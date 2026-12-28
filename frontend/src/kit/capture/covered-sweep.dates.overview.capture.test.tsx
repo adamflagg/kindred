@@ -94,7 +94,8 @@ vi.mock('../../hooks/useMetrics', () => ({
     isLoading: false,
     error: null,
   })),
-  useRegistrationMetrics: vi.fn(() => ({ data: undefined })),
+  // Still on its way: a query's error is null until it fails, and a failed one changes the sentence
+  useRegistrationMetrics: vi.fn(() => ({ data: undefined, error: null })),
 }))
 vi.mock('../../hooks/useSessionLineages', () => ({
   useSessionLineages: () => ({ data: undefined }),

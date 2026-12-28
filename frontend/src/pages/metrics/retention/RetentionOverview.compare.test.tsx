@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import RetentionOverview from './RetentionOverview'
 import type { RetentionMetrics, RetentionRateBarItem } from '../../../types/metrics'
+import { describeRowChange, type RetentionCompareView } from '../../../utils/retentionCompare'
 import { lineageMap, loadedLineages } from '../../../test/lineageFixtures'
 
 const empty = {
@@ -118,6 +119,8 @@ const priorFinal: RetentionMetrics = { ...priorLive, prior_basis: 'final' }
 delete priorFinal.as_of_date
 
 let prior: RetentionMetrics | undefined = priorLive
+/** What this season's own read says differently, for one test. */
+let thisYear: Partial<RetentionMetrics> = {}
 let priorPlaceholder = false
 const useRetentionMetricsMock = vi.fn()
 const refresh = { error: null as Error | null, refetch: vi.fn() }
@@ -135,7 +138,12 @@ vi.mock('../../../hooks/useMetrics', () => ({
         isFetched: priorRefresh.isFetched,
         isPlaceholderData: priorPlaceholder,
       }
-    return { data: current, isLoading: false, error: refresh.error, refetch: refresh.refetch }
+    return {
+      data: { ...current, ...thisYear },
+      isLoading: false,
+      error: refresh.error,
+      refetch: refresh.refetch,
+    }
   },
 }))
 // 2024's 9100031 was renamed into 2025's 9100022, renamed again into 2026's 9100012 (one lineage).
@@ -172,7 +180,7 @@ interface ChartProps {
   title: string
   data: RetentionRateBarItem[]
   onDotClick?: (item: RetentionRateBarItem) => void
-  compare?: { live: boolean }
+  compare?: RetentionCompareView | undefined
 }
 const charts = new Map<string, ChartProps>()
 vi.mock('../../../components/metrics/CssVerticalRetentionBarChart', () => ({
@@ -199,6 +207,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   charts.clear()
   prior = priorLive
+  thisYear = {}
   priorPlaceholder = false
   lineagesState.value = loadedLineages(LINEAGES)
   picked.value = {}
@@ -290,6 +299,15 @@ describe('with one session picked (owner, 2026-12-26: the same sessions as every
       expect(within(card(/^Overall Retention Rate$/)).getByText('▲ +65.5 pts')).toBeInTheDocument()
       expect(screen.getByText('2025 had 0 by this day of 2025 (+1,220)')).toBeInTheDocument()
     })
+  })
+
+  it("says nothing about last year's returners when last year had nobody to follow", () => {
+    pick()
+    prior = priorLive
+    thisYear = { base_year_total: 0, returned_count: 0, overall_retention_rate: 0 }
+    render(<RetentionOverview />)
+    expect(card(/^Returned to 2026$/)).toHaveTextContent('0.0% retention so far')
+    expect(screen.queryByText(/by this day of/)).not.toBeInTheDocument()
   })
 
   it('says nothing when nothing was added', () => {
@@ -518,6 +536,62 @@ describe("when this season's registration dates cannot be used (MG-8)", () => {
     render(<RetentionOverview />)
     expect(screen.queryByText('Still can; registration is open')).not.toBeInTheDocument()
     expect(screen.queryByText('Not yet returned')).not.toBeInTheDocument()
+  })
+})
+
+describe('when the season before last had no campers at all (no camp that summer)', () => {
+  it("shows no change on this year's sessions, and says why, never a gain from nothing", () => {
+    // That year's sessions ran, and nobody in them could have returned: 0% there is no measurement
+    prior = {
+      ...priorFinal,
+      base_year_total: 0,
+      base_season_total: 0,
+      returned_count: 0,
+      overall_retention_rate: 0,
+      by_session: priorFinal.by_session.map((s) => ({
+        ...s,
+        returned_count: 0,
+        retention_rate: 0,
+      })),
+    }
+    render(<RetentionOverview />)
+    const chart = charts.get('Retention by 2026 Session')!
+    expect(chart.data[0]!.priorRate).toBeNull()
+    expect(describeRowChange(0.7, null, chart.compare!)).toBe(
+      'Kindred has no 2024 campers to compare with'
+    )
+  })
+
+  it('still shows it when only the picked session had nobody that year', () => {
+    prior = { ...priorFinal, base_year_total: 0, base_season_total: 1801 }
+    render(<RetentionOverview />)
+    expect(charts.get('Retention by 2026 Session')!.data[0]!.priorRate).toBe(0.5)
+  })
+})
+
+describe("when last year's retention was never read", () => {
+  beforeEach(() => {
+    prior = undefined
+    priorRefresh.error = new Error('down')
+  })
+  afterEach(() => {
+    prior = priorLive
+    priorRefresh.error = null
+  })
+
+  it('keeps "so far" while registration is open', () => {
+    thisYear = { season_live: true }
+    render(<RetentionOverview />)
+    expect(card(/^Not yet returned$/)).toHaveTextContent('Still can; registration is open')
+    expect(card(/^Returned to 2026$/)).toHaveTextContent('65.5% retention so far')
+    expect(screen.queryByText('Did Not Return')).not.toBeInTheDocument()
+    expect(screen.queryByText(/pts|by this day/)).not.toBeInTheDocument()
+  })
+
+  it.each([false, null])('reads as final when it is not known to be open (%s)', (season_live) => {
+    thisYear = { season_live }
+    render(<RetentionOverview />)
+    expect(card(/^Did Not Return$/)).toHaveTextContent('34.5% attrition')
   })
 })
 

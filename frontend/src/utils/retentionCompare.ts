@@ -140,9 +140,16 @@ export interface RetentionCompareView {
   /** Last year's basis in words ("2025 at this registration day", "2025 final"): the tooltip's change. */
   priorLegend: string
   priorYear: number
+  /** The season before last, when Kindred holds no campers of it: last year's rates then measure nothing. */
+  emptyYear?: number
 }
 
-export function retentionCompareView(basis: RetentionBasis, year: number): RetentionCompareView {
+/** `prior` is last year's retention, whose base is the season before last. */
+export function retentionCompareView(
+  basis: RetentionBasis,
+  year: number,
+  prior?: Pick<RetentionMetrics, 'base_season_total'>
+): RetentionCompareView {
   const priorYear = year - 1
   return {
     live: basis.live,
@@ -150,6 +157,7 @@ export function retentionCompareView(basis: RetentionBasis, year: number): Reten
     label: basis.label,
     priorLegend: basis.live ? `${priorYear} at this registration day` : `${priorYear} final`,
     priorYear,
+    ...(prior?.base_season_total === 0 ? { emptyYear: priorYear - 1 } : {}),
   }
 }
 
@@ -300,6 +308,9 @@ export function describeRowChange(
   compare: RetentionCompareView
 ): string {
   const points = pointsBetween(rate, priorRate)
-  if (points === null) return `${compare.priorYear} had no such row`
+  if (points === null)
+    return compare.emptyYear === undefined
+      ? `${compare.priorYear} had no such row`
+      : `Kindred has no ${compare.emptyYear} campers to compare with`
   return `${formatSignedPoints(points)} vs ${compare.priorLegend}`
 }

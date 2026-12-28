@@ -47,6 +47,21 @@ describe('failedReads', () => {
     )
   })
 
+  it("says both when another read of this season's page (`beside`) is out of date, and asks for it", () => {
+    const beside = read({ error: down })
+    const failed = failedReads({
+      main: read(),
+      beside: [beside],
+      compare: read({ data: undefined, error: down }),
+      compareName: 2025,
+    })
+    expect(failed.words).toBe(
+      "Couldn't load 2025, so nothing is compared. The last refresh failed, so this may be out of date."
+    )
+    failed.retry()
+    expect(beside.refetch).toHaveBeenCalledOnce()
+  })
+
   it('names the error of this season when it was never read itself', () => {
     const gone = new Error('gone')
     const failed = failedReads({

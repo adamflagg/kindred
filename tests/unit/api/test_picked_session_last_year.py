@@ -229,6 +229,9 @@ class TestTrendsOverview:
         assert (rows[0].total_enrolled, rows[0].added_in) == (overview.total_enrolled, overview.added_in)
         # The rate into 2026 follows the same campers
         assert charts.years[0].base_count == 12
+        # Its first season is one before the table's rows when both read as many years, so it names its own
+        assert charts.enrollment_by_year[0].added_in == rows[0].added_in
+        assert charts.enrollment_by_year[-1].added_in == []
 
     async def test_it_names_what_was_added_in(self) -> None:
         added = (await self._rows(SECOND))[2026].added_in
@@ -245,6 +248,7 @@ class TestTrendsOverview:
     async def test_with_no_session_picked_nothing_is_added_in(self) -> None:
         assert all(row.added_in == [] for row in (await self._rows(None)).values())
         assert all(row.added_in == [] for row in (await self._rows(None, duration="3-week")).values())
+        assert all(row.added_in == [] for row in (await self._charts(None)).enrollment_by_year)
 
     @pytest.mark.parametrize("pick", [FIRST, SECOND, CLOSING, JOINED])
     async def test_the_retention_rate_follows_the_campers_the_charts_count(self, pick: int) -> None:

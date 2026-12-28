@@ -31,7 +31,8 @@ export interface GroupedBarSeries {
 }
 
 export interface VerticalGroupedBarChartProps {
-  data: Array<{ name: string; [key: string]: string | number | null }>
+  /** `axisLabel` is the axis text when it differs from `name`, which the tooltip and the click keep. */
+  data: Array<{ name: string; axisLabel?: string; [key: string]: string | number | null }>
   series: GroupedBarSeries[]
   title?: string
   height?: number
@@ -242,7 +243,7 @@ export function VerticalGroupedBarChart({
 
         {/* X-axis labels */}
         <VerticalXAxis
-          labels={data.map((d) => d.name)}
+          labels={data.map((d) => d.axisLabel ?? d.name)}
           rotated={shouldRotate}
           marginLeft={yAxisMarginLeft}
           columnSizing={{ ...columnSizing, gap: 0, maxWidth: null, mode: 'normal' as const }}

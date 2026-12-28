@@ -153,8 +153,8 @@ async def get_retention_metrics(
     broken down by gender, grade, session, and years at camp.
     """
     picked = read_picked(session_cm_id, duration, picked_in=picked_in)
-    # A same-point read moves every camp day, so the day is part of its cache key
-    camp_today = get_camp_today() if same_point_of is not None else None
+    # A same-point read moves every camp day, and a season's own read says whether it is still registering
+    camp_today = get_camp_today()
 
     cache_params = {
         "base_year": base_year,
@@ -182,6 +182,7 @@ async def get_retention_metrics(
             include_teen_pipeline=include_teen_pipeline,
             same_point_of=same_point_of,
             today=camp_today,
+            with_season_live=same_point_of is None,
         ),
     )
     metrics_cache.set("retention", result, **cache_params)

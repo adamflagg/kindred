@@ -92,6 +92,7 @@ class RetentionService:
         include_teen_pipeline: bool = False,
         same_point_of: int | None = None,
         today: date | None = None,
+        with_season_live: bool = False,
     ) -> RetentionMetricsResponse:
         """Calculate retention metrics comparing two years.
 
@@ -109,7 +110,10 @@ class RetentionService:
                 #3207 PR 11): while that season is live, as it stood at the registration day that
                 season has reached (who was enrolled then, as Overview counts it); after it, as
                 ``compare_year`` stands now. Every figure follows the one read.
-            today: Override for the camp today (tests). Only a same-point read uses it.
+            today: Override for the camp today (tests).
+            with_season_live: Also say whether ``compare_year`` is still registering (``season_live``), so the page
+                can write "so far" without last year's read. Not with ``same_point_of``: a comparison read is about
+                another season.
 
         Returns:
             RetentionMetricsResponse with all breakdown metrics.
@@ -120,6 +124,10 @@ class RetentionService:
         ) = None
         day_offset: int | None = None
         cutoff: date | None = None
+        season_live: bool | None = None
+        if with_season_live and same_point_of is None:
+            season = await read_live_same_point(self.repo, compare_year, today)
+            season_live = None if season.unavailable is not None else not season.over
         if same_point_of is not None:
             prior_basis = "final"
             live = await read_live_same_point(self.repo, same_point_of, today)
@@ -367,6 +375,7 @@ class RetentionService:
             base_year=base_year,
             compare_year=compare_year,
             base_year_total=base_total,
+            base_season_total=len(person_ids_base_unfiltered),
             returned_count=returned_count,
             overall_retention_rate=overall_rate,
             by_gender=by_gender,
@@ -384,6 +393,7 @@ class RetentionService:
             by_prior_session=by_prior_session,
             session_flow=session_flow,
             aged_out_count=aged_out_count,
+            season_live=season_live,
             prior_basis=prior_basis,
             prior_unavailable_reason=prior_unavailable_reason,
             day_offset=day_offset,

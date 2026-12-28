@@ -25,6 +25,9 @@ import { VerticalStackedBarChart } from '../../../kit/charts/VerticalStackedBarC
 import { VerticalGroupedBarChart } from '../../../kit/charts/VerticalGroupedBarChart'
 import { aggregateCityEnrollmentByRegion, REGION_DISPLAY_NAMES } from '../../../utils/regionUtils'
 import { getYearColor } from '../../../utils/yearColors'
+import { synagogueAxisNames } from '../../../utils/chartLabels'
+import { failedReads } from '../../../utils/failedReads'
+import { namesApart } from '../../../utils/namesApart'
 import { trendDirection } from '../../../utils/trendDirection'
 import { firstSummerYearLabel } from '../../../utils/metricsTransforms'
 import type { YearEnrollment } from '../../../types/metrics'
@@ -171,25 +174,23 @@ export default function TrendsOverview() {
   }, [currentYear])
 
   // Historical trends (enrollment, new vs returning, gender lines)
-  const { data, isLoading, error, refetch, isPlaceholderData } = useHistoricalTrends({
+  const historyRead = useHistoricalTrends({
     ...filterOptions,
     years: yearsParam,
   })
+  const { data, isLoading, isPlaceholderData } = historyRead
 
   // While this season is live, its row compares with last year at the same registration day (decision 7,
   // ruling #66); the server says which basis it used, so a finished season reads final to final.
   const compareYear = currentYear - 1
   // The picked session's id belongs to this season: the server finds last year's sessions for it, as Overview's does
-  const { data: samePointRead, isPlaceholderData: samePointIsLastPick } = useRegistrationMetrics(
-    compareYear,
-    {
-      ...filterOptions,
-      ...(filterOptions.sessionCmId === undefined ? {} : { pickedIn: currentYear }),
-      samePointOf: currentYear,
-    }
-  )
+  const samePointRead = useRegistrationMetrics(compareYear, {
+    ...filterOptions,
+    ...(filterOptions.sessionCmId === undefined ? {} : { pickedIn: currentYear }),
+    samePointOf: currentYear,
+  })
   // Never the last pick's figure beside this one's row
-  const samePointData = samePointIsLastPick ? undefined : samePointRead
+  const samePointData = samePointRead.isPlaceholderData ? undefined : samePointRead.data
   // A length last year ran no camp session of has no figure to compare: no program, never a gain from nothing
   const lengthLine = lengthNotRunLine(filterOptions.duration, {
     primary: { year: currentYear },
@@ -210,19 +211,18 @@ export default function TrendsOverview() {
       : null
 
   // Always fetch 5 years of retention trends for caching; slice when toggling
-  const {
-    data: trendsData,
-    isLoading: trendsLoading,
-    error: trendsError,
-    refetch: refetchTrends,
-    isPlaceholderData: trendsIsLastPick,
-  } = useRetentionTrends(currentYear, {
+  const trendsRead = useRetentionTrends(currentYear, {
     numYears: 5,
     ...filterOptions,
     // Only meaningful in a teen scope; outside one the backend treats it as
     // inert, so don't let hidden state leak into the cache key.
     includeTeenPipeline: scopeHasTeens ? includeTeenPipeline : false,
   })
+  const {
+    data: trendsData,
+    isLoading: trendsLoading,
+    isPlaceholderData: trendsIsLastPick,
+  } = trendsRead
 
   // Slice enrollment data based on expanded toggle (3 or 5 years)
   const enrollmentData = useMemo(() => {
@@ -242,18 +242,26 @@ export default function TrendsOverview() {
     return (trendsData?.years ?? []).slice(-numYearsDisplay)
   }, [trendsData?.years, numYearsDisplay])
 
-  const retry = () => {
-    void refetch()
-    void refetchTrends()
-  }
+  // A finished season has no same day to wait for, but only this season's own read can say it is finished (or that its
+  // registration dates can't be used)
+  const samePointNeeded =
+    trendsIsLastPick ||
+    (trendsData?.prior_basis !== 'final' && trendsData?.prior_basis !== 'unavailable')
+  const failed = failedReads({
+    main: historyRead,
+    beside: [trendsRead],
+    compare: samePointNeeded ? { ...samePointRead, data: samePointData } : null,
+    compareName: `${String(compareYear)} at the same registration day`,
+    without: `${String(currentYear)}'s enrollment change is not shown`,
+  })
 
   if (isLoading || trendsLoading) {
     return <LoadingBlock>Loading historical trends...</LoadingBlock>
   }
 
-  const firstError = (data ? null : error) ?? (trendsData ? null : trendsError)
+  const firstError = (data ? null : historyRead.error) ?? (trendsData ? null : trendsRead.error)
   if (firstError) {
-    return <LoadError label="historical" error={firstError} onRetry={retry} />
+    return <LoadError label="historical" error={firstError} onRetry={failed.retry} />
   }
 
   if (!data || data.years.length === 0) {
@@ -280,8 +288,7 @@ export default function TrendsOverview() {
     samePointUnavailableLine(currentYear, retention) ??
     samePointUnavailableLine(currentYear, samePointData) ??
     lengthLine
-  // Until last year's same day is in, the live row has no change to show. A finished season has no such day to wait for,
-  // but only this season's own read can say it is finished.
+  // Until last year's same day is in, the live row has no change to show
   const samePointPending =
     samePointData === undefined && (trendsIsLastPick || retention?.prior_basis !== 'final')
   const tableNotes = yearNoteCount(live, retention !== undefined)
@@ -321,6 +328,20 @@ export default function TrendsOverview() {
     filterOptions.sessionCmId !== undefined ? 'session' : filterOptions.duration ? 'length' : null
   const change = trendChange(data.years, picked)
 
+  // What each earlier season adds to the picked session. The oldest row's retention follows the campers of the season
+  // before it, which has no row here, so that season comes from the retention read: not while that still shows the last
+  // pick, nor when the oldest row has no rate.
+  const beforeOldest = trendsIsLastPick
+    ? undefined
+    : trendsData?.years.find((t) => t.to_year === earliestYear?.year && t.retention_rate !== null)
+        ?.from_year
+  const seasonsAdded = [
+    ...data.years,
+    ...(trendsData?.enrollment_by_year ?? []).filter((y) => y.year === beforeOldest),
+  ]
+    .map((y) => ({ year: y.year, added: y.added_in ?? [] }))
+    .filter((season) => season.added.length > 0)
+
   const summerYearsFormatter = (key: string | number) => {
     const val = String(key)
     return val === '1' ? '1 Summer' : `${val} Summers`
@@ -329,11 +350,12 @@ export default function TrendsOverview() {
   return (
     // The Year-by-Year table mixes both reads, so the page dims until both show this pick
     <Busy
-      busy={isPlaceholderData || trendsIsLastPick}
-      what={String(currentYear)}
+      busy={isPlaceholderData || trendsIsLastPick || failed.askingAgain}
+      what={String(failed.askingAgain ? compareYear : currentYear)}
       steady
-      refreshFailed={(error ?? trendsError) !== null}
-      onRetry={retry}
+      refreshFailed={failed.error !== null}
+      failedWords={failed.words}
+      onRetry={failed.retry}
     >
       <div className="space-y-6">
         {/* Summary Cards */}
@@ -380,12 +402,8 @@ export default function TrendsOverview() {
         </div>
 
         {/* Every enrolled, cancelled and retention figure here reads these sessions, so the line comes before the charts */}
-        {pickedName !== null && data.years.some((y) => (y.added_in?.length ?? 0) > 0) && (
-          <AddedInSeasonsLine
-            name={pickedName}
-            year={currentYear}
-            seasons={data.years.map((y) => ({ year: y.year, added: y.added_in ?? [] }))}
-          />
+        {pickedName !== null && seasonsAdded.length > 0 && (
+          <AddedInSeasonsLine name={pickedName} year={currentYear} seasons={seasonsAdded} />
         )}
 
         {/* Line Charts */}
@@ -434,8 +452,10 @@ export default function TrendsOverview() {
             {samePoint ? (
               <>
                 <b className="text-foreground font-semibold">vs same point last year.</b> The{' '}
-                {currentYear} retention point and the {currentYear} row are compared with each
-                earlier year at the same registration day ({formatShortDate(samePoint.asOf)}).
+                {currentYear} retention point{' '}
+                {failed.compareUnread ? 'is' : `and the ${String(currentYear)} row are`} compared
+                with each earlier year at the same registration day (
+                {formatShortDate(samePoint.asOf)}).
               </>
             ) : (
               <>
@@ -647,9 +667,10 @@ export default function TrendsOverview() {
               15
             )
             if (chartData.length === 0) return null
+            const axisLabels = namesApart(chartData.map(synagogueAxisNames))
             return (
               <VerticalGroupedBarChart
-                data={chartData}
+                data={chartData.map((d, i) => ({ ...d, axisLabel: axisLabels[i] ?? d.name }))}
                 series={series}
                 title={`Synagogue Distribution (Top 15, ${numYearsDisplay}-Year Comparison)`}
                 height={350}

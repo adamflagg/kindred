@@ -185,7 +185,7 @@ export default function RetentionOverview() {
     returned: data.returned_count,
   })
   const unavailableText = retentionUnavailableText(prior, currentYear)
-  const compare = basis ? retentionCompareView(basis, currentYear) : undefined
+  const compare = basis ? retentionCompareView(basis, currentYear, prior) : undefined
   // What the picked session's group takes in from each season (none with no session picked)
   const seasonsAdded = [
     { year: priorYear, added: data.added_in ?? [] },
@@ -194,10 +194,12 @@ export default function RetentionOverview() {
   // The compare year's dates ('registration_dates_unreadable') are only read while the season is open, so
   // this year's cards still read live with nothing to compare with; the "by this day" line needs a real
   // comparison. This season's own dates (MG-8) can't say whether it is open: those cards read as final.
+  // With last year's never read, this season's own read says it.
   const live =
     basis?.live ??
-    (prior?.prior_basis === 'unavailable' &&
-      prior.prior_unavailable_reason === 'registration_dates_unreadable')
+    (data.season_live === true ||
+      (prior?.prior_basis === 'unavailable' &&
+        prior.prior_unavailable_reason === 'registration_dates_unreadable'))
   // With nothing to compare with yet, every chart reads as before (no half-switched page, #87)
   const pair = <T extends RetentionRateBarItem>(
     bars: T[],
@@ -220,7 +222,8 @@ export default function RetentionOverview() {
   const gradeBars = pair(gradeToBarData(data.by_grade), gradeToBarData(prior?.by_grade))
   const sessionBars = pair(
     sessionToBarData(sortSessionDataByDate(data.by_session, sessionDateLookup)),
-    sessionToBarData(prior?.by_session),
+    // These rows count last year's campers, so with nobody the season before they read 0%: a dash, not a gain from it
+    compare?.emptyYear === undefined ? sessionToBarData(prior?.by_session) : [],
     bySession?.current,
     bySession?.prior
   )
@@ -305,7 +308,7 @@ export default function RetentionOverview() {
             value={data.returned_count}
             subtitle={`${formatRate(data.overall_retention_rate)} ${live ? 'retention so far' : 'retention rate'}`}
             detail={
-              basis?.live && prior && priorRate !== null
+              basis?.live && prior && priorRate !== null && data.base_year_total > 0
                 ? `${priorYear} had ${formatCount(prior.returned_count)} by this day of ${priorYear} (${formatSignedCount(data.returned_count - prior.returned_count)})`
                 : undefined
             }

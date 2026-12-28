@@ -227,6 +227,10 @@ export interface RetentionMetrics {
   base_year: number
   compare_year: number
   base_year_total: number
+  /** The base season's whole summer, whatever is picked: 0 means `by_session` measures nothing. */
+  base_season_total?: number
+  /** The season's own read: is it still registering? null when its dates can't say. */
+  season_live?: boolean | null
   returned_count: number
   overall_retention_rate: number
   by_gender: RetentionByGender[]
@@ -370,6 +374,8 @@ export interface RegionEnrollment {
 }
 
 export interface YearEnrollment {
+  /** With a session picked: the embedded sessions added to its match, as YearMetrics names them. */
+  added_in?: ApiTodayPriorPart[]
   /** Campers in the gender split with no identity answer, counted by the Gender field (ruling 58). */
   gender_fallback_count?: number
   year: number

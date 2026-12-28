@@ -4,6 +4,7 @@
  * rule the approved mock states on its page.
  */
 import { describe, it, expect } from 'vitest'
+import { CONGREGATION_COORDS } from '../data/congregationGeo'
 import { AXIS_LABEL_MAX_PX } from '../kit/charts/chartUtils'
 import {
   AXIS_LABEL_CHAR_BUDGET,
@@ -52,6 +53,25 @@ describe('synagogueChartName', () => {
     expect(synagogueChartName(name)).toBe(name)
   })
 
+  // Owner, 2026-12-28: "Israel" alone reads as the country, not a synagogue.
+  it.each([
+    'Temple Israel',
+    'Kehillat Israel',
+    'Congregation Israel',
+    'Temple Israel of the Valley',
+    'TEMPLE ISRAEL',
+  ])('keeps %s whole, which would shorten to only "Israel"', (name) => {
+    expect(synagogueChartName(name)).toBe(name)
+  })
+
+  it.each([
+    ['Congregation Beth Israel', 'Beth Israel'],
+    ["Congregation B'nai Israel", "B'nai Israel"],
+    ['Temple Israelite Center', 'Israelite Center'],
+  ])('still shortens %s to %s, where Israel is not the whole name', (full, short) => {
+    expect(synagogueChartName(full)).toBe(short)
+  })
+
   it('never shortens a name to nothing or to a bare qualifier', () => {
     expect(synagogueChartName('Temple')).toBe('Temple')
     expect(synagogueChartName('Congregation of the Valley')).toBe('Congregation of the Valley')
@@ -81,6 +101,13 @@ describe('axis names that would read the same', () => {
       'Temple Beth Shalom',
       'Congregation Beth Shalom of the Valley',
     ])
+  })
+
+  it('gives every synagogue on the map its own label, none of them only "Israel"', () => {
+    const names = Object.keys(CONGREGATION_COORDS)
+    const axis = labels(names)
+    expect(new Set(axis).size).toBe(names.length)
+    expect(axis).not.toContain('Israel')
   })
 
   it('keeps going until no label is shared, when a kept full name matches another short one', () => {
