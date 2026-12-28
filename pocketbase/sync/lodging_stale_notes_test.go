@@ -287,7 +287,8 @@ func TestStaleNotes_AnIncompleteReadClosesNothing(t *testing.T) {
 		t.Helper()
 		f = seedStaleFamily(t, testCancelled)
 		f.addStaleGuest(t, testCancelled)
-		return f, f.seedFamilyNote(t), f.seedGuestNote(t)
+		family, guest = f.seedFamilyNote(t), f.seedGuestNote(t)
+		return f, family, guest
 	}
 	disable := func(t *testing.T, f *staleFixture, cmID int, name, target string) {
 		t.Helper()
