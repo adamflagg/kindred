@@ -1,7 +1,7 @@
 import { Calendar } from 'lucide-react'
 import type { ForecastPoint, WeekOption } from '../../types/forecast'
 import { Picker } from '../../kit/Picker'
-import type { PickerOption } from '../../kit/pickerWords'
+import type { PickerOption, PinnedRow } from '../../kit/pickerWords'
 import { isWeek, pointOf } from '../../utils/resolveWeekOffset'
 
 interface WeekSelectorProps {
@@ -20,11 +20,29 @@ const valueOf = (option: WeekOption) => (option.is_today ? TODAY_VALUE : String(
 const choice = (option: WeekOption): PickerOption<string> => ({
   value: valueOf(option),
   label: option.label,
+  short: option.opening ? 'Day 1' : `Week ${String(option.week_number)}`,
 })
 
+/** The key dates: Today, each opening with its first day and its week, and Final. */
+function keyDates(options: WeekOption[]): Array<PinnedRow<string>> {
+  const alone = (option: WeekOption) => ({ choices: [choice(option)] })
+  const openings = options.flatMap((week) =>
+    (week.openings ?? []).map(({ opening, label }) => ({ opening, label, week }))
+  )
+  const inARow = new Set<string | null | undefined>(openings.map(({ opening }) => opening))
+  return [
+    ...options.filter((o) => o.is_today).map(alone),
+    ...openings.map(({ opening, label, week }) => ({
+      label,
+      choices: [...options.filter((o) => o.opening === opening), week].map(choice),
+    })),
+    ...options.filter((o) => !isWeek(o) && !inARow.has(o.opening)).map(alone),
+  ]
+}
+
 /**
- * What Forecast is read at. Every week scrolls, under the month it starts in; Today, each opening's week and first day,
- * and Final stay in view below them (owner, 2026-12-27). An opening's week is in both: the weeks have no gap.
+ * What Forecast is read at. Every week scrolls, under the month it starts in; the key dates stay in view below them
+ * (owner, 2026-12-27). An opening's week is in both, so the weeks have no gap.
  */
 export function SnapshotDateSelector({ point, onPointChange, weekOptions }: WeekSelectorProps) {
   if (!weekOptions.length) return null
@@ -36,19 +54,23 @@ export function SnapshotDateSelector({ point, onPointChange, weekOptions }: Week
   return (
     <div className="flex items-center gap-1.5 text-sm">
       <Calendar className="text-muted-foreground h-3.5 w-3.5" />
-      <Picker
-        label="Forecast week"
-        value={value}
-        options={weekOptions
-          .filter(isPastWeek)
-          .map((o) => ({ ...choice(o), ...(o.month ? { group: o.month } : {}) }))}
-        pinned={weekOptions.filter((o) => o.key_date || !isPastWeek(o)).map(choice)}
-        onChange={(next) => {
-          const picked = weekOptions.find((o) => valueOf(o) === next)
-          onPointChange(!picked || picked.is_today ? null : pointOf(picked))
-        }}
-        align="end"
-      />
+      {/* One width whatever is picked, so the row does not move */}
+      <div className="w-[220px]">
+        <Picker
+          label="Forecast week"
+          value={value}
+          options={weekOptions
+            .filter(isPastWeek)
+            .map((o) => ({ ...choice(o), ...(o.month ? { group: o.month } : {}) }))}
+          pinned={keyDates(weekOptions)}
+          onChange={(next) => {
+            const picked = weekOptions.find((o) => valueOf(o) === next)
+            onPointChange(!picked || picked.is_today ? null : pointOf(picked))
+          }}
+          align="end"
+          fill
+        />
+      </div>
     </div>
   )
 }

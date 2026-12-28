@@ -715,7 +715,7 @@ export const entries: KitEntry[] = [
     status: 'final',
     origin: [SRC + 'kit/Picker.tsx'],
     nearest: ['picker.picker'],
-    note: "choices kept in view under a rule at the foot of the list, while the options scroll above them under headings that stay (Forecast's weeks and key dates)",
+    note: "choices kept in view under a rule at the foot of the list, while the options scroll above them under headings that stay; a labelled row holds its choices side by side (Forecast's weeks and key dates)",
     specimen: () => (
       <Picker
         label="Week"
@@ -724,7 +724,13 @@ export const entries: KitEntry[] = [
           { value: 'w7', label: 'Week 7', group: 'December 2026' },
           { value: 'w6', label: 'Week 6', group: 'December 2026' },
         ]}
-        pinned={[{ value: 'final', label: 'Final' }]}
+        pinned={[
+          {
+            label: 'Early Reg · Dec 3',
+            choices: [{ value: 'day1', label: 'Early Day 1', short: 'Day 1' }],
+          },
+          { choices: [{ value: 'final', label: 'Final' }] },
+        ]}
         onChange={() => {}}
       />
     ),

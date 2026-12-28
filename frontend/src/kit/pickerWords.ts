@@ -12,6 +12,14 @@ export interface PickerOption<V extends string | number> {
   readonly note?: string
   /** The full words behind a short label: the button's title when picked, and the option's hover title. */
   readonly title?: string
+  /** What it reads in a labelled row of `pinned`, where the row says the rest ("Day 1" for "Early Day 1 · Nov 18"). */
+  readonly short?: string
+}
+
+/** One row of the choices a picker keeps in view: a choice, or a muted label with its choices side by side. */
+export interface PinnedRow<V extends string | number> {
+  readonly label?: string
+  readonly choices: ReadonlyArray<PickerOption<V>>
 }
 
 /** A multi picker names its picks while they fit in this many characters, and counts them past it. */

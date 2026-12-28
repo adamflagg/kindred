@@ -13,13 +13,14 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 from functools import cmp_to_key
-from typing import TYPE_CHECKING, Any, Final, Literal
+from typing import TYPE_CHECKING, Any, Final, Literal, cast
 
 from api.schemas.forecast import (
     ForecastLengthTable,
     ForecastResponse,
     Opening,
     SessionForecast,
+    WeekOpening,
     WeekOption,
 )
 from api.services.camp_calendar import (
@@ -233,16 +234,19 @@ class ForecastService:
         total_days = (effective_today - anchor).days
         last_week = total_days // 7 + 1  # 1-based
 
-        # Build tier suffix map: week_number -> suffix label
+        # Build tier suffix map: week_number -> suffix label, and the openings each week has
         tier_suffixes: dict[int, str] = {}
-        for _phase, key, full_label in REGISTRATION_TIERS:
+        openings_in: dict[int, list[WeekOpening]] = {}
+        for phase, key, full_label in REGISTRATION_TIERS:
             tier_str = reg_dates.get(key)
             if tier_str:
                 tier_str = parse_date_only(tier_str)
                 tier_date = date.fromisoformat(tier_str)
                 if tier_date >= anchor:
                     tier_week = (tier_date - anchor).days // 7 + 1  # 1-based
-                    tier_suffixes[tier_week] = full_label.replace("Registration", "Reg")
+                    tier_suffixes[tier_week] = short = full_label.replace("Registration", "Reg")
+                    row = WeekOpening(opening=cast(Opening, phase), label=f"{short} \u00b7 {tier_date:%b %-d}")
+                    openings_in.setdefault(tier_week, []).insert(0, row)
 
         options: list[WeekOption] = []
 
@@ -261,7 +265,7 @@ class ForecastService:
                     day_offset=total_days,
                     label=today_label,
                     is_today=True,
-                    key_date=True,
+                    openings=openings_in.get(last_week, []),
                 )
             )
 
@@ -278,7 +282,6 @@ class ForecastService:
                         label=f"{opening.capitalize()} Day 1 · {read_at - timedelta(days=1):%b %-d}",
                         is_today=False,
                         opening=opening,
-                        key_date=True,
                     )
                 )
 
@@ -302,7 +305,7 @@ class ForecastService:
                     day_offset=week * 7 - 1,
                     label=label,
                     is_today=False,
-                    key_date=suffix is not None,
+                    openings=openings_in.get(week, []),
                     month=_month_of_week(anchor, week),
                 )
             )
@@ -332,7 +335,6 @@ class ForecastService:
                     label="Final",
                     is_today=False,
                     is_final=True,
-                    key_date=True,
                 )
             )
         return options

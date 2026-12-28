@@ -2,7 +2,7 @@ import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from '@headless
 import { ChevronDown } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
 
-import { multiPickerWords, namesOf, type PickerOption } from './pickerWords'
+import { multiPickerWords, namesOf, type PickerOption, type PinnedRow } from './pickerWords'
 import {
   KIT_PICKER,
   KIT_PICKER_FIELD,
@@ -14,6 +14,8 @@ import {
   KIT_PICKER_OPTIONS_PINNED,
   KIT_PICKER_CHECK,
   KIT_PICKER_PINNED,
+  KIT_PICKER_PINNED_LABEL,
+  KIT_PICKER_PINNED_ROW,
   KIT_PICKER_SCROLL,
 } from './tokens'
 import { useHoldEscape } from './useHoldEscape'
@@ -50,7 +52,7 @@ interface SinglePicker<V extends string | number> extends PickerBase<V> {
    * Choices kept in view at the foot of the list, under a rule, while the options scroll above them (Forecast's key
    * dates). One can be an option too: it is ticked in both places.
    */
-  readonly pinned?: ReadonlyArray<PickerOption<V>>
+  readonly pinned?: ReadonlyArray<PinnedRow<V>>
 }
 
 // Compact like the Season picker (owner 2026-12-22): two pickers share the row with the tabs at 1280.
@@ -60,6 +62,9 @@ const ANALYTICS_LIST_BASE =
   'bg-card text-foreground border-border absolute top-[calc(100%+4px)] z-[70] max-h-[270px] w-max max-w-[320px] min-w-full overflow-auto rounded-[10px] border p-1 shadow-lg transition duration-200 ease-out focus:outline-none data-[closed]:-translate-y-1 data-[closed]:opacity-0'
 const ANALYTICS_LIST = `${ANALYTICS_LIST_BASE} left-0`
 const ANALYTICS_LIST_END = `${ANALYTICS_LIST_BASE} right-0`
+
+/** A choice in a labelled row: an option in a column of its own. */
+const PINNED_CHOICE = `${KIT_PICKER_OPTION} text-foreground w-[76px] flex-none`
 
 const BOX =
   'border-border bg-card text-primary-foreground absolute left-1.5 inline-flex h-3 w-3 items-center justify-center rounded-[3px] border text-[9px] leading-none'
@@ -81,11 +86,24 @@ function listOf(look: 'analytics' | undefined, align: 'end' | undefined, pinned:
   return align === 'end' ? list.replace('left-0', 'right-0') : list
 }
 
-/** The picked option in the middle of the part that scrolls, as it opens; Headless only brings it to the edge. */
-function centrePicked(scroller: HTMLDivElement | null): void {
-  const picked = scroller?.querySelector<HTMLElement>('[aria-selected="true"]')
-  if (!scroller || !picked) return
-  scroller.scrollTop = picked.offsetTop - (scroller.clientHeight - picked.offsetHeight) / 2
+/** The part that scrolls beside pinned choices: twelve rows, or what a low window leaves, but never under four. */
+const SCROLL_MOST = 312
+const SCROLL_LEAST = 104
+const WINDOW_MARGIN = 12
+
+/**
+ * As the list opens: the part that scrolls takes the height the window has left over the pinned choices, so they are in
+ * view, and has the picked option in its middle (Headless only brings it to the edge).
+ */
+function settleScroller(scroller: HTMLDivElement | null): void {
+  if (!scroller) return
+  const below = (scroller.nextElementSibling as HTMLElement | null)?.offsetHeight ?? 0
+  const room = window.innerHeight - scroller.getBoundingClientRect().top - below - WINDOW_MARGIN
+  scroller.style.maxHeight = `${String(Math.max(SCROLL_LEAST, Math.min(SCROLL_MOST, Math.floor(room))))}px`
+  const picked = scroller.querySelector<HTMLElement>('[aria-selected="true"]')
+  if (picked) {
+    scroller.scrollTop = picked.offsetTop - (scroller.clientHeight - picked.offsetHeight) / 2
+  }
 }
 
 /** The options, with a heading wherever the group changes. */
@@ -169,16 +187,20 @@ export function Picker<V extends string | number>({
   footnote,
   pinned,
 }: SinglePicker<V>) {
-  const picked =
-    options.find((o) => o.value === value) ?? pinned?.find((choice) => choice.value === value)
+  const picked = [...options, ...(pinned ?? []).flatMap((row) => row.choices)].find(
+    (o) => o.value === value
+  )
   const shown = faceText ?? picked?.label ?? placeholder ?? String(value)
-  const renderOption = (option: PickerOption<V>) => (
+  const renderOption = (option: PickerOption<V>, place?: string) => (
     <ListboxOption
       value={option.value}
       disabled={option.disabled ?? false}
-      className={option.level === 'heading' ? `${KIT_PICKER_OPTION} font-bold` : KIT_PICKER_OPTION}
+      className={
+        place ?? (option.level === 'heading' ? `${KIT_PICKER_OPTION} font-bold` : KIT_PICKER_OPTION)
+      }
       style={option.level === 'indent' ? { paddingLeft: 34 } : undefined}
       {...(option.title === undefined ? {} : { title: option.title })}
+      {...(place === undefined ? {} : { 'aria-label': option.label })}
     >
       {({ selected }) => (
         <>
@@ -187,7 +209,7 @@ export function Picker<V extends string | number>({
               ✓
             </span>
           )}
-          {option.label}
+          {place === undefined ? option.label : (option.short ?? option.label)}
           {option.count !== undefined && (
             <span className="text-muted-foreground ml-auto pl-6 text-[11px] font-normal tabular-nums">
               {option.count}
@@ -208,20 +230,37 @@ export function Picker<V extends string | number>({
         />
         <ListboxOptions transition className={listOf(look, align, pinned !== undefined)}>
           {pinned === undefined ? (
-            <OptionList options={options} render={renderOption} />
+            <OptionList options={options} render={(option) => renderOption(option)} />
           ) : (
             <>
               {options.length > 0 && (
-                <div ref={centrePicked} className={KIT_PICKER_SCROLL} role="presentation">
+                <div ref={settleScroller} className={KIT_PICKER_SCROLL} role="presentation">
                   <OptionList
                     options={options}
-                    render={renderOption}
+                    render={(option) => renderOption(option)}
                     heading={KIT_PICKER_GROUP_HELD}
                   />
                 </div>
               )}
               <div className={KIT_PICKER_PINNED} role="presentation">
-                <OptionList options={pinned} render={renderOption} />
+                {pinned.map((row) =>
+                  row.label === undefined ? (
+                    <OptionList
+                      key={row.choices[0]?.value}
+                      options={row.choices}
+                      render={(option) => renderOption(option)}
+                    />
+                  ) : (
+                    <div key={row.label} className={KIT_PICKER_PINNED_ROW} role="presentation">
+                      <span className={KIT_PICKER_PINNED_LABEL}>{row.label}</span>
+                      {row.choices.map((option) => (
+                        <Fragment key={option.value}>
+                          {renderOption(option, PINNED_CHOICE)}
+                        </Fragment>
+                      ))}
+                    </div>
+                  )
+                )}
               </div>
             </>
           )}

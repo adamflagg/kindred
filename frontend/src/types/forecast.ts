@@ -164,8 +164,8 @@ export interface WeekOption {
   is_today: boolean
   opening?: Opening | null
   is_final?: boolean
-  /** The menu keeps it in view while the weeks scroll. */
-  key_date?: boolean
+  /** The openings in this week, newest first; the label has the date ("Early Reg · Dec 3"). */
+  openings?: { opening: Opening; label: string }[]
   /** The month a week starts in, which it is listed under. */
   month?: string | null
 }

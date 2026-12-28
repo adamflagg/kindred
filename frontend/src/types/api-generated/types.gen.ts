@@ -24541,6 +24541,22 @@ export type WeekFigureOut = {
 }
 
 /**
+ * WeekOpening
+ */
+export type WeekOpening = {
+  /**
+   * Opening
+   */
+  opening: 'priority' | 'early' | 'open'
+  /**
+   * Label
+   *
+   * The opening and its date, e.g. 'Early Reg · Dec 3'
+   */
+  label: string
+}
+
+/**
  * WeekOption
  */
 export type WeekOption = {
@@ -24581,11 +24597,11 @@ export type WeekOption = {
    */
   is_final?: boolean
   /**
-   * Key Date
+   * Openings
    *
-   * A choice the menu keeps in view while the weeks scroll: Today, the week of each opening and its Day 1, and Final
+   * The openings that fall in this week, newest first: the menu keeps them in view while the weeks scroll
    */
-  key_date?: boolean
+  openings?: Array<WeekOpening>
   /**
    * Month
    *

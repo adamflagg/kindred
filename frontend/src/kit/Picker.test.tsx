@@ -4,13 +4,13 @@
  * 12.5px on card white; inside an editor (`size="field"`) it is 30px at 13.5px. A multi-choice
  * picker names its picks while they fit and counts them past that, with every name in the title.
  */
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { Picker, PickerMulti } from './Picker'
-import { multiPickerWords, type PickerOption } from './pickerWords'
+import { multiPickerWords, type PickerOption, type PinnedRow } from './pickerWords'
 
 const PROGRAMS: ReadonlyArray<PickerOption<string>> = [
   { value: 'all', label: 'All' },
@@ -103,13 +103,19 @@ describe('Picker (single)', () => {
 describe('Picker with choices kept in view (`pinned`)', () => {
   const WEEKS: ReadonlyArray<PickerOption<string>> = [
     { value: 'w7', label: 'Week 7', group: 'December' },
-    { value: 'w6', label: 'Week 6 (Opening)', group: 'December' },
+    { value: 'w6', label: 'Week 6 (Opening)', group: 'December', short: 'Week 6' },
     { value: 'w5', label: 'Week 5', group: 'November' },
   ]
-  const KEY: ReadonlyArray<PickerOption<string>> = [
-    { value: 'today', label: 'Today' },
-    { value: 'w6', label: 'Week 6 (Opening)' },
-    { value: 'final', label: 'Final' },
+  const KEY: ReadonlyArray<PinnedRow<string>> = [
+    { choices: [{ value: 'today', label: 'Today' }] },
+    {
+      label: 'Opening · Dec 3',
+      choices: [
+        { value: 'day1', label: 'Opening Day 1 · Dec 3', short: 'Day 1' },
+        { value: 'w6', label: 'Week 6 (Opening)', short: 'Week 6' },
+      ],
+    },
+    { choices: [{ value: 'final', label: 'Final' }] },
   ]
 
   function Weeks({ start = 'w7', weeks = WEEKS }: { start?: string; weeks?: typeof WEEKS }) {
@@ -123,7 +129,7 @@ describe('Picker with choices kept in view (`pinned`)', () => {
   }
   /** The list has faded out. */
   const closed = () => waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
-  /** The part of the list that scrolls: what holds its first choice, and no pinned one. */
+  /** The part of the list that scrolls. */
   const scroller = (list: HTMLElement) => list.querySelector<HTMLElement>('.overflow-y-auto')
 
   it('lists them under the options, outside the part that scrolls', async () => {
@@ -134,12 +140,25 @@ describe('Picker with choices kept in view (`pinned`)', () => {
       'Week 6 (Opening)',
       'Week 5',
       'Today',
-      'Week 6 (Opening)',
+      'Day 1',
+      'Week 6',
       'Final',
     ])
     expect(list).not.toHaveClass('overflow-auto')
     expect(scroller(list)).toHaveTextContent('Week 5')
     expect(scroller(list)).not.toHaveTextContent('Today')
+  })
+
+  it('puts the choices of a labelled row side by side, by their short names', async () => {
+    render(<Weeks />)
+    await open()
+    const row = screen.getByText('Opening · Dec 3').parentElement!
+    expect(within(row).getAllByRole('option')).toHaveLength(2)
+    // The words the button will read are the choice's title and name
+    const day = within(row).getByRole('option', { name: 'Opening Day 1 · Dec 3' })
+    expect(day).toHaveTextContent('Day 1')
+    await userEvent.click(day)
+    expect(face()).toHaveTextContent('Opening Day 1 · Dec 3')
   })
 
   it('picks one, reads it on the button and ticks it', async () => {
@@ -156,7 +175,7 @@ describe('Picker with choices kept in view (`pinned`)', () => {
     render(<Weeks start="w6" />)
     await open()
     const ticked = screen.getAllByRole('option').filter((o) => o.textContent.includes('✓'))
-    expect(ticked.map((o) => o.textContent)).toEqual(['✓Week 6 (Opening)', '✓Week 6 (Opening)'])
+    expect(ticked.map((o) => o.textContent)).toEqual(['✓Week 6 (Opening)', '✓Week 6'])
   })
 
   it('goes from the last option on to them by key, and closes on Esc', async () => {
@@ -174,19 +193,44 @@ describe('Picker with choices kept in view (`pinned`)', () => {
     await closed()
   })
 
-  it('opens with the picked option in the middle of the part that scrolls', async () => {
-    const top = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockReturnValue(900)
-    const own = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(26)
-    const view = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(260)
-    render(<Weeks start="w5" />)
-    expect(scroller(await open())?.scrollTop).toBe(900 - (260 - 26) / 2)
-    for (const spy of [top, own, view]) spy.mockRestore()
+  describe('as it opens', () => {
+    /** The scrolling part starts at 400 with `room` pixels of window below that; the rest is as tall as a row each. */
+    const layout = (room: number) => {
+      vi.stubGlobal('innerHeight', 400 + room)
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 400, 200, 300)
+      )
+      vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockReturnValue(900)
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(26)
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(260)
+    }
+    afterEach(() => {
+      vi.restoreAllMocks()
+      vi.unstubAllGlobals()
+    })
+
+    it('has the picked option in the middle of the part that scrolls', async () => {
+      layout(600)
+      render(<Weeks start="w5" />)
+      expect(scroller(await open())?.scrollTop).toBe(900 - (260 - 26) / 2)
+    })
+
+    it.each([
+      ['a tall window: no more than its own height', 600, '312px'],
+      // 200 less the pinned part (26) and a margin (12)
+      ['a low one: what is left above the pinned part', 200, '162px'],
+      ['hardly any: a few rows all the same', 60, '104px'],
+    ])('fits %s', async (_what, room, height) => {
+      layout(room)
+      render(<Weeks />)
+      expect(scroller(await open())?.style.maxHeight).toBe(height)
+    })
   })
 
   it('shows only them when there is nothing else to list', async () => {
     render(<Weeks start="today" weeks={[]} />)
     expect(scroller(await open())).toBeNull()
-    expect(screen.getAllByRole('option')).toHaveLength(3)
+    expect(screen.getAllByRole('option')).toHaveLength(4)
   })
 })
 

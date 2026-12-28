@@ -31,7 +31,6 @@ describe('SnapshotDateSelector', () => {
       day_offset: 154,
       label: 'Week 22 (Today)',
       is_today: true,
-      key_date: true,
     }),
     weekOption({ week_number: 21, day_offset: 147, label: 'Week 21 · Mar 2' }),
     weekOption({ week_number: 20, day_offset: 140, label: 'Week 20 · Feb 23' }),
@@ -81,7 +80,6 @@ describe('SnapshotDateSelector', () => {
         day_offset: 6,
         week_number: 1,
         opening: 'early',
-        key_date: true,
       }),
       weekOption({ label: 'Week 1 · Mar 3–9', day_offset: 6, week_number: 1 }),
     ])
@@ -98,7 +96,7 @@ describe('SnapshotDateSelector', () => {
 
   it('a past season with nothing picked shows its last week, not Day 1 of an opening', async () => {
     show([
-      weekOption({ label: 'Open Day 1 · Mar 16', day_offset: 15, opening: 'open', key_date: true }),
+      weekOption({ label: 'Open Day 1 · Mar 16', day_offset: 15, opening: 'open' }),
       weekOption({ label: 'Week 41 · Aug 13–19', day_offset: 286, week_number: 41 }),
     ])
     expect(await pickedWeek()).toBe('Week 41 · Aug 13–19')
@@ -113,7 +111,6 @@ describe('SnapshotDateSelector', () => {
           day_offset: 410,
           week_number: 41,
           is_final: true,
-          key_date: true,
         }),
       ],
       286
@@ -128,31 +125,37 @@ describe('SnapshotDateSelector', () => {
 
 // Owner, 2026-12-27: the weeks scroll, and the key dates stay in view below them
 describe('the open menu', () => {
+  const day1 = weekOption({ label: 'Open Day 1 · Dec 10', day_offset: 29, opening: 'open' })
   const season: WeekOption[] = [
     weekOption({ label: 'Week 6 · Dec 17–23', day_offset: 41, month: 'December 2025' }),
     weekOption({
       label: 'Week 5 · Dec 10–16 (Open Reg)',
       day_offset: 34,
       month: 'December 2025',
-      key_date: true,
+      openings: [{ opening: 'open', label: 'Open Reg · Dec 10' }],
     }),
-    weekOption({ label: 'Open Day 1 · Dec 10', day_offset: 29, opening: 'open', key_date: true }),
+    day1,
     weekOption({ label: 'Week 2 · Nov 19–25', day_offset: 13, month: 'November 2025' }),
-    weekOption({ label: 'Final', day_offset: 410, is_final: true, key_date: true }),
+    weekOption({ label: 'Final', day_offset: 410, is_final: true }),
   ]
   const open = async () => {
     await userEvent.click(await weekMenu())
     const list = screen.getByRole('listbox')
     const scrolls = list.querySelector<HTMLElement>('.overflow-y-auto')
     if (!scrolls) throw new Error('Nothing scrolls')
-    return { list, scrolls }
+    const kept = () =>
+      within(list)
+        .getAllByRole('option')
+        .filter((o) => !scrolls.contains(o))
+        .map((o) => o.getAttribute('aria-label') ?? words(o))
+    return { list, scrolls, kept }
   }
-  const labels = (options: HTMLElement[]) => options.map((o) => o.textContent.replace('✓', ''))
+  const words = (option: HTMLElement) => option.textContent.replace('✓', '')
 
   it('scrolls every week under the month it starts in, and only weeks', async () => {
     show(season)
     const { scrolls } = await open()
-    expect(labels(within(scrolls).getAllByRole('option'))).toEqual([
+    expect(within(scrolls).getAllByRole('option').map(words)).toEqual([
       'Week 6 · Dec 17–23',
       'Week 5 · Dec 10–16 (Open Reg)',
       'Week 2 · Nov 19–25',
@@ -161,12 +164,41 @@ describe('the open menu', () => {
     expect(within(scrolls).getByText('November 2025')).toBeInTheDocument()
   })
 
-  it('keeps the openings, their first days and Final below them', async () => {
+  it('keeps each opening below them, its first day beside its week, and then Final', async () => {
     show(season)
     const { list, scrolls } = await open()
-    const kept = within(list)
-      .getAllByRole('option')
-      .filter((o) => !scrolls.contains(o))
-    expect(labels(kept)).toEqual(['Week 5 · Dec 10–16 (Open Reg)', 'Open Day 1 · Dec 10', 'Final'])
+    const row = within(list).getByText('Open Reg · Dec 10').parentElement!
+    expect(scrolls).not.toContainElement(row)
+    expect(within(row).getAllByRole('option').map(words)).toEqual(['Day 1', 'Week 5'])
+    const last = within(list).getAllByRole('option').at(-1)!
+    expect(words(last)).toBe('Final')
+    expect(scrolls).not.toContainElement(last)
+  })
+
+  it('keeps Today first of them, also as the week of an opening', async () => {
+    const { onPointChange } = show(
+      [
+        weekOption({
+          label: 'Week 5 · Dec 10–16 (Open Reg · Today)',
+          day_offset: 28,
+          is_today: true,
+          openings: [{ opening: 'open', label: 'Open Reg · Dec 10' }],
+        }),
+        weekOption({ label: 'Week 4 · Dec 3–9', day_offset: 27, week_number: 4 }),
+      ],
+      27
+    )
+    const { list, kept } = await open()
+    expect(kept()[0]).toBe('Week 5 · Dec 10–16 (Open Reg · Today)')
+    const row = within(list).getByText('Open Reg · Dec 10').parentElement!
+    // Its first day has not been counted yet
+    expect(within(row).getAllByRole('option').map(words)).toEqual(['Week 5'])
+    await userEvent.click(within(row).getByRole('option'))
+    expect(onPointChange).toHaveBeenCalledWith(null)
+  })
+
+  it('leaves no choice out: a first day with no week of its own is a row', async () => {
+    show([weekOption({ label: 'Week 6 · Dec 17–23', day_offset: 41 }), day1])
+    expect((await open()).kept()).toEqual(['Open Day 1 · Dec 10'])
   })
 })

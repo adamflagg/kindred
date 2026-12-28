@@ -414,7 +414,7 @@ class TestWeeksToTheLastProgram:
 
 @pytest.mark.asyncio
 class TestMenuHints:
-    """What the menu keeps in view, and the month each week is listed under."""
+    """The openings the menu keeps in view, and the month each week is listed under."""
 
     async def options(self, service, repo, today: date) -> list[WeekOption]:
         repo.fetch_registration_dates.return_value = {
@@ -425,24 +425,29 @@ class TestMenuHints:
         repo.has_pre_anchor_enrollments.return_value = True
         return await service.get_week_options(year=2026, today=today)
 
-    async def test_the_openings_and_final_are_the_key_dates_of_a_past_season(self, service, mock_repository):
+    async def test_each_opening_is_on_the_week_it_falls_in(self, service, mock_repository):
         found = await self.options(service, mock_repository, date(2027, 2, 1))
-        assert [o.label for o in found if o.key_date] == [
-            "Week 5 \u00b7 Dec 10\u201316 (Open Reg)",
-            "Open Day 1 \u00b7 Dec 10",
-            "Week 4 \u00b7 Dec 3\u20139 (Early Reg)",
-            "Early Day 1 \u00b7 Dec 3",
-            "Week 1 \u00b7 Nov 12\u201318 (Priority Reg)",
-            "Priority Day 1 \u00b7 Nov 12",
-            "Final",
+        assert [(o.week_number, [(w.opening, w.label) for w in o.openings]) for o in found if o.openings] == [
+            (5, [("open", "Open Reg \u00b7 Dec 10")]),
+            (4, [("early", "Early Reg \u00b7 Dec 3")]),
+            (1, [("priority", "Priority Reg \u00b7 Nov 12")]),
         ]
 
-    async def test_today_is_the_first_key_date_of_a_live_season(self, service, mock_repository):
-        found = await self.options(service, mock_repository, date(2025, 12, 20))
-        key = [o for o in found if o.key_date]
-        assert key[0].is_today
-        assert not any(o.is_final for o in key)
-        assert [o.week_number for o in found if not o.key_date] == [3, 2, 0]
+    async def test_the_week_today_is_in_has_its_opening_too(self, service, mock_repository):
+        found = await self.options(service, mock_repository, date(2025, 12, 11))
+        assert found[0].is_today
+        assert [w.opening for w in found[0].openings] == ["open"]
+        # Its first day is read at the end of the day after, which is today
+        assert [o.opening for o in found if o.opening] == ["open", "early", "priority"]
+
+    async def test_two_openings_in_one_week_are_both_on_it(self, service, mock_repository):
+        mock_repository.fetch_registration_dates.return_value = {
+            "priority_reg_date": "2025-11-12",
+            "early_reg_date": "2025-11-17",
+            "open_reg_date": "2025-11-18",
+        }
+        found = await service.get_week_options(year=2026, today=date(2027, 2, 1))
+        assert [w.opening for o in found for w in o.openings] == ["open", "early", "priority"]
 
     async def test_a_week_is_listed_under_the_month_it_starts_in(self, service, mock_repository):
         found = await self.options(service, mock_repository, date(2027, 2, 1))

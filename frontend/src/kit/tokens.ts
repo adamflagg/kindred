@@ -218,9 +218,12 @@ export const KIT_PICKER_GROUP =
  */
 export const KIT_PICKER_OPTIONS_PINNED =
   'bg-card text-foreground border-border absolute top-[calc(100%+4px)] left-0 z-[70] flex w-max max-w-[320px] min-w-full flex-col overflow-hidden rounded-[10px] border shadow-lg transition duration-200 ease-out focus:outline-none data-[closed]:-translate-y-1 data-[closed]:opacity-0'
-export const KIT_PICKER_SCROLL =
-  'relative max-h-[260px] scroll-pt-7 overflow-y-auto overscroll-contain p-1'
+export const KIT_PICKER_SCROLL = 'relative scroll-pt-7 overflow-y-auto overscroll-contain px-1 pb-1'
 export const KIT_PICKER_PINNED = 'border-border flex-none border-t p-1'
+/** A pinned row with a label: its choices stand in columns at the end, so the rows line up. */
+export const KIT_PICKER_PINNED_ROW =
+  'text-muted-foreground flex items-center text-[12.5px] leading-[18px] whitespace-nowrap'
+export const KIT_PICKER_PINNED_LABEL = 'min-w-0 flex-1 pr-3 pl-[22px]'
 /** A group heading that stays at the top of the part that scrolls while its options pass under it. */
 export const KIT_PICKER_GROUP_HELD = `${KIT_PICKER_GROUP} bg-card sticky top-0 z-[1]`
 /** A muted line inside the popover that is not a choice: under an option (`PickerOption.note`) or last (`footnote`). */
