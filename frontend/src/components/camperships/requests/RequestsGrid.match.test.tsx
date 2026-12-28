@@ -31,12 +31,14 @@ function renderGrid(rows: Array<ReturnType<typeof gridRow>>, shown = view) {
   )
 }
 
-const r1Cell = (camper: string) => {
+const roundCell = (camper: string, header: string) => {
   const heads = within(screen.getAllByRole('row')[0] as HTMLElement).getAllByRole('columnheader')
-  const at = heads.findIndex((th) => th.textContent.startsWith('R1'))
+  const at = heads.findIndex((th) => th.textContent.startsWith(header))
   const row = screen.getByText(camper).closest('tr') as HTMLElement
   return within(row).getAllByRole('cell')[at] as HTMLElement
 }
+
+const r1Cell = (camper: string) => roundCell(camper, 'R1')
 
 describe('Round 1 with the camp match', () => {
   it('Round 1 shows the match part under the fund’s name', () => {
@@ -66,6 +68,18 @@ describe('Round 1 with the camp match', () => {
     // The R1 column is narrow: the grid says "match" and keeps the fund's name in the title (the card names it).
     expect(within(cell).getByText('incl. match $500')).toHaveAttribute('title', 'Riverbend Match')
     expect(within(r1Cell('Blake Testcamper')).queryByText(/incl\./)).toBeNull()
+  })
+
+  it('wraps the match part, so its amount is never cut off', () => {
+    renderGrid([
+      gridRow({
+        camper_name: 'Avery Testcamper',
+        rounds: [roundOut(1, 'needs_offer', { decided: 1500, match: 1250 })],
+      }),
+    ])
+    expect(within(r1Cell('Avery Testcamper')).getByText('incl. match $1,250')).toHaveClass(
+      'whitespace-normal'
+    )
   })
 
   it('keeps the match part once a late match is ticked Posted, and drops it while it waits', () => {
@@ -116,5 +130,22 @@ describe('a late match in Needs an offer', () => {
     expect(cellOf('Needs attention')).toHaveTextContent('Late match')
     expect(screen.getByText('Round 1')).toBeInTheDocument()
     expect(screen.queryByText('Round ?')).toBeNull()
+  })
+})
+
+describe('Round 3 waiting for approval', () => {
+  it('wraps the pending amount, so it is never cut off', () => {
+    renderGrid([
+      gridRow({
+        camper_name: 'Avery Testcamper',
+        rounds: [
+          roundOut(1, 'posted', { decided: 800, posted: 800 }),
+          roundOut(3, 'pending_approval', { pending_approval: 1400 }),
+        ],
+      }),
+    ])
+    expect(within(roundCell('Avery Testcamper', 'R3')).getByText('pending $1,400')).toHaveClass(
+      'whitespace-normal'
+    )
   })
 })

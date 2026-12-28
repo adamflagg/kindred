@@ -294,15 +294,16 @@ describe('RequestsGrid', () => {
     expect(within(requester).queryByRole('link')).toBeNull()
   })
 
-  // ux3 requests-11: the Session cell's first element is a truncating span, so DataTable can measure it.
-  it('draws the session as a truncating span that carries its title', () => {
+  // ux3 requests-11: the Session cell's first element is as wide as its words, so DataTable can measure it. A long name
+  // wraps in it (owner, 2026-12-27).
+  it('draws the session in a span as wide as its words, which wraps and never cuts', () => {
     render(<Grid slug="all" />)
     const at = screen.getAllByRole('columnheader').findIndex((th) => th.textContent === 'Session')
     const cell = within(rowOf('Riley Sam')).getAllByRole('cell')[at] as HTMLElement
     const span = cell.firstElementChild as HTMLElement
     expect(span.tagName).toBe('SPAN')
-    expect(span.className).toContain('truncate')
-    expect(span.className).toContain('inline-block')
+    expect(span).toHaveClass('inline-block', 'w-max', 'whitespace-normal')
+    expect(span).not.toHaveClass('truncate')
   })
 
   it("keeps each view's default grouping: All is flat, a queue view is grouped by reason", () => {

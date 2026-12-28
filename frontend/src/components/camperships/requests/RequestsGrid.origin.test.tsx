@@ -7,7 +7,9 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { ApiAidGridRow } from '../../../types/api-types'
+import type { SessionNamer } from '../../../utils/sessionName'
 import { INTAKE_WORDS, originReason } from '../intake/intakeModel'
+import { aidTinyNamer } from '../sessions/sessionShort'
 import { gridRow } from './gridFixtures'
 import { RequestsGrid } from './RequestsGrid'
 import { requestView } from './views'
@@ -18,7 +20,11 @@ const links = { href: () => '/aid/households/1000001', open: vi.fn() }
 const aidRow = (over: Partial<ApiAidGridRow> = {}) =>
   gridRow({ camper_name: 'Pilar Birdsong', ...over })
 
-function renderGrid(rows: ApiAidGridRow[], highlighted: string | null = null) {
+function renderGrid(
+  rows: ApiAidGridRow[],
+  highlighted: string | null = null,
+  sessionOf?: SessionNamer
+) {
   render(
     <MemoryRouter>
       <RequestsGrid
@@ -31,6 +37,7 @@ function renderGrid(rows: ApiAidGridRow[], highlighted: string | null = null) {
         highlighted={highlighted}
         onHighlight={() => undefined}
         links={links}
+        sessionOf={sessionOf}
       />
     </MemoryRouter>
   )
@@ -135,7 +142,7 @@ describe('the Session column with a mark in it', () => {
     expect(sessionWidth()).toBe('136px')
   })
 
-  it('cuts a long session name, never the mark beside it', () => {
+  it('wraps a long session name, never cutting it or the mark, which goes under it', () => {
     renderGrid([
       aidRow({
         came_from: cameFrom({}),
@@ -144,10 +151,11 @@ describe('the Session column with a mark in it', () => {
     ])
     const mark = within(sessionCellOf('Pilar Birdsong')).getByText('added')
     const name = mark.previousElementSibling as HTMLElement
-    expect(name).toHaveClass('min-w-0', 'truncate')
+    expect(name).toHaveClass('whitespace-normal')
+    expect(name).not.toHaveClass('truncate')
     expect(mark).toHaveClass('flex-none')
     // The line is as wide as its words up to the column's own cap (136 less its 18px), whatever the column is now.
-    expect(mark.parentElement).toHaveClass('w-max')
+    expect(mark.parentElement).toHaveClass('w-max', 'flex-wrap')
     expect(mark.parentElement).toHaveStyle({ maxWidth: '118px' })
   })
 
@@ -155,5 +163,31 @@ describe('the Session column with a mark in it', () => {
     drawText(100)
     renderGrid([aidRow()])
     expect(sessionWidth()).toBe('136px')
+  })
+  it('wraps a long name with no mark: two retreats of one season both show theirs whole', () => {
+    const names = ['Teen Winter Retreat', 'Teen Winter Retreat (December)'] as const
+    renderGrid(
+      [
+        aidRow({ session_name: names[0], session_type: 'teen' }),
+        aidRow({
+          request_id: 'reqolder0000001',
+          camper_name: 'Tariq Castellanos',
+          session_name: names[1],
+          session_type: 'teen',
+        }),
+      ],
+      null,
+      aidTinyNamer(names.map((name) => ({ name, session_type: 'teen' })))
+    )
+    for (const [camper, name] of [
+      ['Pilar Birdsong', names[0]],
+      ['Tariq Castellanos', names[1]],
+    ] as const) {
+      const line = within(sessionCellOf(camper)).getByText(name)
+      expect(line).toHaveClass('whitespace-normal', 'w-max')
+      expect(line).not.toHaveClass('truncate')
+      // As wide as its words up to the cap, or a wrapped name would never widen the column past its least width.
+      expect(line).toHaveStyle({ maxWidth: '118px' })
+    }
   })
 })

@@ -54,7 +54,6 @@ import {
   type RequestView,
 } from './views'
 import { TEXT_LOOK } from '../../../kit/textLooks'
-import { KIT_CUT } from '../../../kit/tokens'
 
 export type { HouseholdLinks } from './HouseholdLink'
 
@@ -172,7 +171,11 @@ const OUTSIDE_OF: Partial<Record<GridColumnKey, (row: ApiAidGridRow) => CellOuts
   posted: outsideOfPosted,
 }
 
-/** A Session line with a mark takes no more than the column's own cap (views.ts), so a mark never widens the column. */
+/**
+ * A Session line takes no more than the column's own cap (views.ts), so neither a mark nor a long name widens it past
+ * that. A longer name wraps and is never cut (owner, 2026-12-27). `w-max` in the cell: the line is as wide as its words
+ * whatever the column is now, so DataTable can measure it and give the column its width.
+ */
 const SESSION_FIT = GRID_COLUMNS.session.fitContent
 const SESSION_LINE = { maxWidth: (SESSION_FIT?.max ?? 0) - (SESSION_FIT?.pad ?? 0) }
 
@@ -267,13 +270,23 @@ function renderFor(
         const { text } = sessionCell(row, sessionOf)
         const from = row.came_from ?? null
         const origin = from === null ? null : originOf(from)
-        // A truncating span, so DataTable can measure the name's natural width (ux3 requests-11).
-        if (from === null || origin === null) return <span className={KIT_CUT}>{text}</span>
-        // Where it came from, the household card's own mark (design-language §6). `w-max`: the line is as wide as its
-        // words whatever the column is now, so DataTable measures it whole; at the cap the name cuts, never the mark.
+        if (from === null || origin === null)
+          return (
+            <span
+              className="inline-block w-max align-bottom whitespace-normal"
+              style={SESSION_LINE}
+            >
+              {text}
+            </span>
+          )
+        // Where it came from, the household card's own mark (design-language §6). With no room beside the name, the mark
+        // goes under it.
         return (
-          <span className="inline-flex w-max items-center gap-1 align-bottom" style={SESSION_LINE}>
-            <span className="min-w-0 truncate">{text}</span>
+          <span
+            className="inline-flex w-max flex-wrap items-center gap-x-1 align-bottom"
+            style={SESSION_LINE}
+          >
+            <span className="min-w-0 whitespace-normal">{text}</span>
             <OriginMark
               origin={origin}
               title={originReason(from, INTAKE_WORDS)}
@@ -318,7 +331,9 @@ function renderFor(
         const r3 = roundOf(row, 3)
         if (r3?.status === 'pending_approval') {
           return (
-            <span className={TEXT_LOOK.amberNote}>pending {formatMoney(r3.pending_approval)}</span>
+            <span className={`${TEXT_LOOK.amberNote} whitespace-normal`}>
+              pending {formatMoney(r3.pending_approval)}
+            </span>
           )
         }
         return (
@@ -335,8 +350,13 @@ function renderFor(
           <>
             <Money value={asMoney(GRID_COLUMNS.r1.value(row, ctx))} />
             <OutsideTag cell={outsideOfRound(row, 1)} />
+            {/* Wrapped, or the amount is cut (owner, 2026-12-27). The words reach a little into the cell's left padding:
+                "incl. match" is just wider than the narrow column, and would take a line a word. */}
             {part !== null && (
-              <span className="text-muted-foreground block text-xs" title={part.title}>
+              <span
+                className="text-muted-foreground -ml-1.5 block text-xs whitespace-normal"
+                title={part.title}
+              >
                 {part.text}
               </span>
             )}
