@@ -61,7 +61,7 @@ so a fresh clone or a CI runner has neither.
 
 ```bash
 ./scripts/start_dev.sh                                    # Start all services
-curl -X POST "http://localhost:8090/api/custom/sync/run?year=2026&service=all" # Trigger sync (year is required; N or N−1 runs every job, any other year is a historical replay)
+curl -X POST "http://localhost:8090/api/custom/sync/run?year=2026&service=all" -H "Authorization: $TOKEN" # Trigger sync (TOKEN: an administrator's user token, see README.md § Quick Start; year is required; N or N−1 runs every job, any other year is a historical replay)
 uv run pytest tests/                                      # Python tests
 cd pocketbase && go test ./...                            # Go tests
 cd frontend && npx vitest run                             # Frontend tests (one-shot)

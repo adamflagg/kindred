@@ -61,12 +61,12 @@ Added `[AI-PARSE]` debug logging that activates when `debug=true` is passed:
 ### Usage
 
 ```bash
-# Via API
-curl -X POST "http://127.0.0.1:8090/api/custom/sync/process-requests?session=all&force=true&debug=true&source_field=not_bunk_with"
+# Via API (TOKEN is an administrator's user token, see README.md § Quick Start; the field is now called staff_not_bunk_with)
+curl -X POST "http://127.0.0.1:8090/api/custom/sync/process-requests?session=all&force=true&debug=true&source_field=staff_not_bunk_with" -H "Authorization: $TOKEN"
 
 # Via CLI
 uv run python -m bunking.sync.bunk_request_processor.process_requests \
-  --year 2025 --session all --source-field not_bunk_with --force --clear-existing --debug
+  --year 2025 --session all --source-field staff_not_bunk_with --force --clear-existing --debug
 ```
 
 ## Remaining Issues to Address
@@ -166,7 +166,7 @@ Do not paste the result back into a tracked file.
 ```bash
 # Run full not_bunk_with processing with debug
 uv run python -m bunking.sync.bunk_request_processor.process_requests \
-  --year 2025 --session all --source-field not_bunk_with --force --clear-existing --debug 2>&1 | tee /tmp/debug.log
+  --year 2025 --session all --source-field staff_not_bunk_with --force --clear-existing --debug 2>&1 | tee /tmp/debug.log
 
 # Search for specific person in logs
 grep "Johnson\|1000001" /tmp/debug.log

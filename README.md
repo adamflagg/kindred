@@ -92,10 +92,11 @@ Once services are up:
 - **Vite dev server**: <http://localhost:3000> (HMR for frontend development)
 - **PocketBase Admin**: <http://localhost:8080/_/>
 
-Trigger a CampMinder sync:
+Trigger a CampMinder sync from **Manage › Sync**, or from the command line. The command needs an administrator's user token (a PocketBase superuser's is refused): sign in to the app as an administrator and copy `token` from the `pocketbase_auth` entry in the browser's local storage.
 
 ```bash
-curl -X POST "http://localhost:8090/api/custom/sync/run?year=2026&service=all"
+TOKEN='<admin user token>'
+curl -X POST "http://localhost:8090/api/custom/sync/run?year=2026&service=all" -H "Authorization: $TOKEN"
 ```
 
 ---
