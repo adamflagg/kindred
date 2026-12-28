@@ -41,7 +41,7 @@ func savePermissionWording(t *testing.T, app core.App, values map[string]any) (*
 	}
 	record := core.NewRecord(collection)
 	record.Load(values)
-	return record, app.Save(record)
+	return record, app.Save(record) //nolint:wrapcheck // the tests read the refusal itself
 }
 
 // An admin's own words are in this table on production, so the change must leave every one of them
