@@ -7,6 +7,7 @@ import {
   fetchLatestDebugRun,
   fetchSyncStatusPayload,
   followQueuedUpload,
+  matchingFromPayload,
   readCsvUploadMarker,
   uploadQueuedInPayload,
   type PipelinePhase,
@@ -60,7 +61,14 @@ export function useCsvPipelineStatus() {
       const sync = bunkRequestsSyncFromPayload(syncResult.value)
       const uploadQueued = uploadQueuedInPayload(syncResult.value)
       followQueuedUpload(sync, uploadQueued)
-      return derivePhase(sync, debug, readCsvUploadMarker(), uploadQueued)
+      const matching = matchingFromPayload(syncResult.value)
+      const phase = derivePhase(sync, debug, readCsvUploadMarker(), uploadQueued, matching)
+      // "Done" ends the polling, so a run whose numbers could not be read is asked about again. The
+      // line keeps what it said until then.
+      if (debugResult.status === 'rejected' && phase.phase === 'done' && phase.counts === null) {
+        throw debugResult.reason
+      }
+      return phase
     },
     refetchInterval: (q) => pollIntervalForPhase(q.state.data?.phase),
     staleTime: STALE_TIME_MS,
