@@ -94,7 +94,7 @@ import { SortableColumnHeader, type SortDirection } from '../kit/SortableColumnH
 import { DialogFrame } from '../kit/DialogFrame'
 import { Chip } from '../kit/Chip'
 import { EmptyPanel, LoadingBlock, StateLine } from '../kit/States'
-import { Busy, LoadError } from '../kit/QueryGuard'
+import { Busy, FailedLine, LoadError } from '../kit/QueryGuard'
 import { ToolbarRow, ToolbarText } from '../kit/ToolbarParts'
 import { ToolbarSearch } from '../kit/ToolbarSearch'
 import { SwitchButton } from '../kit/SwitchButton'
@@ -414,7 +414,12 @@ export default function RequestReviewPanel({
   // Stable string key prevents unnecessary refetches when array reference changes
   const personIdsKey = useMemo(() => personIds.join(','), [personIds])
 
-  const { data: persons = [] } = useQuery({
+  const {
+    data: persons,
+    isFetched: namesTried,
+    isRefetchError: namesStale,
+    refetch: refetchNames,
+  } = useQuery({
     queryKey: ['persons-for-requests', personIdsKey, year],
     queryFn: async () => {
       if (personIds.length === 0) return []
@@ -443,9 +448,11 @@ export default function RequestReviewPanel({
   // a fresher record.
   const personMap = useMemo(() => {
     const m = new Map<number, PersonsResponse>(seedMap)
-    for (const p of persons) m.set(p.cm_id, p)
+    for (const p of persons ?? []) m.set(p.cm_id, p)
     return m
   }, [seedMap, persons])
+  // As in CamperRequestSummary: it stays failed until the names are read, also while they are asked for again.
+  const namesFailed = namesTried && persons === undefined
 
   // Staff-review exemption: absorbed-request lookup for the split modal.
   // Merged-away rows scoped by merged_into, used by staff to undo a merge.
@@ -568,6 +575,7 @@ export default function RequestReviewPanel({
     data: expandedSourceLinksData = [],
     isLoading: isLoadingExpandedSourceLinks,
     isLoadingError: expandedSourceLinksFailed,
+    refetch: refetchExpandedSourceLinks,
   } = useQuery({
     queryKey: ['expanded-source-links', expandedMergedRequestId],
     queryFn: async () => {
@@ -1340,9 +1348,11 @@ export default function RequestReviewPanel({
                                           Loading source details...
                                         </StateLine>
                                       ) : expandedSourceLinksFailed ? (
-                                        <StateLine tone="error" as="div">
+                                        <FailedLine
+                                          onRetry={() => void refetchExpandedSourceLinks()}
+                                        >
                                           Couldn&apos;t load the source details.
-                                        </StateLine>
+                                        </FailedLine>
                                       ) : contributingSources.length > 0 ? (
                                         <div className="space-y-3">
                                           {contributingSources.map((source, idx) => {
@@ -1783,8 +1793,16 @@ export default function RequestReviewPanel({
     <Busy
       busy={false}
       what={undefined}
-      refreshFailed={requestsStale}
-      onRetry={() => void refetchRequests()}
+      refreshFailed={requestsStale || namesFailed || namesStale}
+      failedWords={
+        namesFailed
+          ? `Couldn't load the campers' names.${requestsStale ? ' The last refresh failed, so this may be out of date.' : ''}`
+          : undefined
+      }
+      onRetry={() => {
+        if (requestsStale) void refetchRequests()
+        if (namesFailed || namesStale) void refetchNames()
+      }}
     >
       {page}
     </Busy>

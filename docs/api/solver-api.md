@@ -747,6 +747,7 @@ Only campers enrolled in those sessions are in it. Counselors placed in the bunk
     ]
   },
   "health_score": 0.68,
+  "last_year_unread": false,
   "cross_scope_edges": [],
   "cross_scope_nodes": []
 }

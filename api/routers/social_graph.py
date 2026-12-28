@@ -642,6 +642,7 @@ async def get_bunk_social_graph(
             edges=edges,
             metrics=metrics,
             health_score=health_score,
+            last_year_unread=bunk_graph.graph.get("last_year_unread", False),
             cross_scope_edges=cross_scope_edges_out,
             cross_scope_nodes=cross_scope_nodes_out,
         )

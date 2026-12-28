@@ -121,6 +121,28 @@ it('keeps the graph under one line when a later refresh fails, until Try again w
   await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
 })
 
+it("says last year's cabins could not be read, and Try again brings them", async () => {
+  const cabin = (unread: boolean) =>
+    new Response(
+      JSON.stringify({
+        nodes: [{ id: 1, name: 'Camper 1', grade: 5 }],
+        edges: [],
+        metrics: {},
+        last_year_unread: unread,
+      })
+    )
+  api.fetchWithAuth.mockImplementationOnce(() => Promise.resolve(cabin(true)))
+  api.fetchWithAuth.mockImplementation(() => Promise.resolve(cabin(false)))
+  openGraph()
+  expect(await screen.findByText(/Couldn't load last year's cabins/)).toBeInTheDocument()
+  expect(screen.getByText('Graph Legend')).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  await waitFor(() => expect(screen.queryByText(/Couldn't load last year's cabins/)).toBeNull())
+  expect(screen.getByText('Graph Legend')).toBeInTheDocument()
+  expect(graphReads()).toBe(2)
+})
+
 it('counts as "no connections" the campers drawn that way, with and without the other bunks', async () => {
   const camper = (id: number) => ({ id, name: `Camper ${id}`, grade: 5 })
   const line = { weight: 1, edge_type: 'request', request_type: 'bunk_with', reciprocal: false }

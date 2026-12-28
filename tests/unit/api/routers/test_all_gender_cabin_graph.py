@@ -394,7 +394,9 @@ def test_a_cabin_whose_campers_could_not_be_checked_is_an_error_and_is_not_kept(
 
 
 @pytest.mark.parametrize("table", ["persons", "bunk_assignments"])
-def test_a_cabin_without_last_summer_is_drawn_but_not_kept(camp: FakeCamp, client: TestClient, table: str) -> None:
+def test_a_cabin_without_last_summer_is_drawn_and_says_so_but_is_not_kept(
+    camp: FakeCamp, client: TestClient, table: str
+) -> None:
     """Who is joined to whom does not need last summer, so the graph stands. The next one who opens it gets it whole."""
     camp.place(PILAR, MAIN, GIRLS_CABIN)
     camp.place(TARIQ, MAIN, GIRLS_CABIN)
@@ -405,10 +407,12 @@ def test_a_cabin_without_last_summer_is_drawn_but_not_kept(camp: FakeCamp, clien
     graph = _graph(client, bunk=GIRLS_CABIN)
     assert _joined(graph) == [(PILAR, TARIQ, False)]
     assert {n["id"]: n["last_year_bunk"] for n in graph["nodes"]} == {PILAR: None, TARIQ: None}
+    assert graph["last_year_unread"] is True
     camp.unreadable = ""
 
     graph = _graph(client, bunk=GIRLS_CABIN)
     assert {n["id"]: n["last_year_bunk"] for n in graph["nodes"]} == {PILAR: "G-3", TARIQ: None}
+    assert graph["last_year_unread"] is False
 
 
 # Everything the graph of a whole session is made of: who is there, their names, their requests, their cabins.
