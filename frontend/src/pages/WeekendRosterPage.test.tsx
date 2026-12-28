@@ -1902,7 +1902,7 @@ describe('the Requests tab (kindred#2828 ruling 2026-09-25)', () => {
     renderPage('1000002')
     await userEvent.click(screen.getByRole('tab', { name: /Requests/ }))
     expect(screen.getByTestId('location')).toHaveTextContent('/weekend/1000002/requests')
-    expect(screen.getByTestId('requests-queue')).toBeInTheDocument()
+    expect(await screen.findByTestId('requests-queue')).toBeInTheDocument()
   })
 
   it('falls back to Housing where the tab is not offered', () => {
