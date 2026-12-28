@@ -4,7 +4,10 @@ import type { GraphData, GraphNode } from '../../types/graph'
 export type DrawnGraph = Pick<
   GraphData,
   'nodes' | 'edges' | 'warnings' | 'cross_scope_nodes' | 'cross_scope_edges'
->
+> & {
+  /** A session without bunk requests has no graph on the server: its campers are missing beside the others'. */
+  readonly session_left_out?: boolean
+}
 
 const lineKey = (edge: {
   source: number
@@ -53,5 +56,8 @@ export function joinGraphs(
       graphs.flatMap((graph) => graph.warnings ?? []),
       (words) => words
     ),
+    // The server says why a session is empty; one whose cabins are just not chosen comes without a word.
+    session_left_out:
+      nodes.size > 0 && graphs.some((g) => g.nodes.length === 0 && !!g.warnings?.length),
   }
 }

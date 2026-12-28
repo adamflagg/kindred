@@ -139,8 +139,15 @@ export function buildBunkFcoseLayoutOptions(): Record<string, unknown> {
 }
 
 /**
+ * How far a cabin's graph zooms. A cabin whose campers have many friends in other cabins
+ * needs about 0.35 to fit in a laptop's window; at a higher floor its edges were cut off.
+ */
+export const BUNK_GRAPH_ZOOM = { minZoom: 0.25, maxZoom: 3 }
+
+/**
  * Fits the graph in its window. The legend lies over the bottom left corner: when a
- * camper or a name would be under it, the graph takes the room beside it instead.
+ * camper or a name would be under it, the graph takes the room beside it instead,
+ * unless that room is too small to show everybody.
  */
 export function fitBesideLegend(cy: Core, legend: HTMLElement | null): void {
   const padding = 30
@@ -157,7 +164,8 @@ export function fitBesideLegend(cy: Core, legend: HTMLElement | null): void {
   const graph = cy.elements().boundingBox()
   const width = cy.width() - right - 2 * padding
   const fits = Math.min(width / graph.w, (cy.height() - 2 * padding) / graph.h)
-  const zoom = Math.min(Math.max(fits, cy.minZoom()), cy.maxZoom())
+  if (fits < cy.minZoom()) return
+  const zoom = Math.min(fits, cy.maxZoom())
   cy.viewport({
     zoom,
     pan: {

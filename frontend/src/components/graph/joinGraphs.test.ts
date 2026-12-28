@@ -98,4 +98,16 @@ describe('joinGraphs', () => {
     ])
     expect(joined.warnings).toEqual(['No bunk requests found.'])
   })
+
+  it.each([
+    ['one session has no requests', ['No bunk requests found.'], [camper(3)], true],
+    ["one session's cabins are not chosen", [], [camper(3)], false],
+    ['no session has requests', ['No bunk requests found.'], [], false],
+  ])('marks a graph with a session left out when %s', (_when, warnings, others, leftOut) => {
+    const joined = joinGraphs([
+      { sessionCmId: 2000001, graph: graph([], [], { warnings }) },
+      { sessionCmId: 2000002, graph: graph(others) },
+    ])
+    expect(joined.session_left_out).toBe(leftOut)
+  })
 })

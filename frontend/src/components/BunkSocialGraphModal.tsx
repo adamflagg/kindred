@@ -28,6 +28,7 @@ import {
   BUNK_NODE_COLORS,
   CROSS_SCOPE_NODE_COLOR,
   FIRST_YEAR_RING_COLOR,
+  BUNK_GRAPH_ZOOM,
   buildBunkFcoseLayoutOptions,
   buildBunkGraphElements,
   countWithoutConnections,
@@ -340,8 +341,7 @@ export default function BunkSocialGraphModal({
       style: getBunkCytoscapeStyles(),
       // Don't set layout in initialization - we'll run it after adding elements
       // wheelSensitivity: 0.3, // Removed to avoid warning
-      minZoom: 0.5,
-      maxZoom: 3,
+      ...BUNK_GRAPH_ZOOM,
     })
 
     cyRef.current = cy

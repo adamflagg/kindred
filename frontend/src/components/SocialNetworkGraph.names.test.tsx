@@ -346,6 +346,19 @@ describe("a session's all-gender cabins, when they are in two groups", () => {
     )
   })
 
+  it('says so when one of the groups has no requests, so its campers are not drawn', async () => {
+    const words = /no bunk requests yet, so their campers are not drawn/
+    renderCapture(<SocialNetworkGraph sessionCmId={1000001} />)
+    await settled()
+    await userEvent.click(screen.getByRole('button', { name: 'AG' }))
+    expect(screen.queryByText(words)).toBeNull()
+
+    h.query.mockReturnValue(loaded({ ...GRAPH, session_left_out: true }))
+    await userEvent.click(screen.getByRole('button', { name: 'All' }))
+    await userEvent.click(screen.getByRole('button', { name: 'AG' }))
+    expect(await screen.findByText(words)).toBeTruthy()
+  })
+
   it("opens a camper's panel for the group they are in", async () => {
     renderCapture(<SocialNetworkGraph sessionCmId={1000001} />)
     await settled()
@@ -408,5 +421,16 @@ describe('the small reads beside the graph', () => {
     expect(await screen.findByRole('button', { name: 'Boys' })).toBeTruthy()
     expect(screen.queryByText(/No boys bunked/)).toBeNull()
     expect(screen.getByText(/Couldn't load this session's cabins/)).toBeTruthy()
+    // Nothing more is on its way, so it is not "Loading".
+    expect(screen.getByText(EMPTY_NOTE)).toBeTruthy()
+  })
+
+  it('still falls back to everyone when only a later refresh of the cabins failed', async () => {
+    h.names = { error: new Error('server is down'), isFetched: true, refetch: vi.fn() }
+    h.query.mockImplementation((_sessions: number[], scope: { bunks: string[] }) =>
+      loaded(scope.bunks.length > 0 ? EMPTY : GRAPH)
+    )
+    renderCapture(<SocialNetworkGraph sessionCmId={1000001} />, { route: '/?gender=boys' })
+    expect(await screen.findByText(/No boys bunked/)).toBeTruthy()
   })
 })

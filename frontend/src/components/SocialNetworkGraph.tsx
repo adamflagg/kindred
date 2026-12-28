@@ -233,6 +233,9 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
     refetch,
   } = useScopedGraphData(dataSessionCmIds, fetchFilter)
 
+  // With the cabins never read there was nobody to pick, which is not "no boys".
+  const mayDegrade = resolved.active && readFailure(bunkNames) !== 'unread'
+
   // Graceful degradation: an active scope that resolves to zero nodes falls back
   // to the full graph for this data-session. URL keeps ?gender so the scoped view
   // self-restores on a session where that gender IS bunked.
@@ -240,8 +243,7 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
     if (
       !degraded &&
       shouldDegrade({
-        // With the cabins unread there was nobody to pick, which is not "no boys".
-        scopeActive: resolved.active && !bunkNames.error,
+        scopeActive: mayDegrade,
         // The last choice's answer standing in says nothing about this one: an empty AG is not "no boys".
         isLoading: isLoading || isPlaceholderData,
         hasError: error != null,
@@ -250,9 +252,13 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
     ) {
       setDegraded(true)
     }
-  }, [degraded, resolved.active, bunkNames.error, isLoading, isPlaceholderData, error, graphData])
+  }, [degraded, mayDegrade, isLoading, isPlaceholderData, error, graphData])
 
-  const degradeBanner = degraded ? genderBannerText(gender) : ''
+  const banner = degraded
+    ? genderBannerText(gender)
+    : graphData?.session_left_out
+      ? 'Some all-gender cabins have no bunk requests yet, so their campers are not drawn.'
+      : ''
 
   // Suppress the "no data" empty state while a non-empty graph is still coming:
   // (a) an active scope resolved to zero nodes and we're about to degrade, or
@@ -264,7 +270,7 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
   const fallbackPending =
     error == null &&
     (graphData?.nodes.length ?? 0) === 0 &&
-    ((resolved.active && !degraded) || (degraded && isFetching) || isPlaceholderData)
+    ((mayDegrade && !degraded) || (degraded && isFetching) || isPlaceholderData)
   // With an error it is the last good answer: the graph stays, under a line saying the refresh failed.
   const shownGraph =
     isLoading || fallbackPending || !graphData?.nodes.length ? undefined : graphData
@@ -837,10 +843,10 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
         >
           {() => (
             <>
-              {degradeBanner && (
+              {banner && (
                 <div className="border-border flex items-center gap-2 border-b bg-amber-50 px-4 py-2 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
                   <span aria-hidden>⚠</span>
-                  {degradeBanner}
+                  {banner}
                 </div>
               )}
 

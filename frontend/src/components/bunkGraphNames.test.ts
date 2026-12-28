@@ -6,6 +6,7 @@ import fcose from 'cytoscape-fcose'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import {
+  BUNK_GRAPH_ZOOM,
   buildBunkFcoseLayoutOptions,
   buildBunkGraphElements,
   fitBesideLegend,
@@ -95,8 +96,8 @@ it.each([
   for (let i = 0; i < 10; i++) expect(covered(edges).map((c) => c.who)).toEqual([])
 })
 
-/** The graph in a window of 900 by 600, its legend in the bottom left corner. */
-function fitted(places: Array<[number, number]>, legendWidth = 200) {
+/** The graph in a window of 900 by 600 or narrower, its legend in the bottom left corner. */
+function fitted(places: Array<[number, number]>, legendWidth = 200, windowWidth = 900) {
   const sized = (sizes: Record<string, number>) => {
     const box = document.createElement('div')
     box.style.padding = '0px'
@@ -105,11 +106,10 @@ function fitted(places: Array<[number, number]>, legendWidth = 200) {
     return box
   }
   const cy = cytoscape({
-    container: sized({ clientWidth: 900, clientHeight: 600 }),
+    container: sized({ clientWidth: windowWidth, clientHeight: 600 }),
     layout: { name: 'preset' },
     style: getBunkCytoscapeStyles(),
-    minZoom: 0.5,
-    maxZoom: 3,
+    ...BUNK_GRAPH_ZOOM,
   })
   cy.add(buildBunkGraphElements({ nodes: NAMES.slice(0, 4).map(camper), edges: [] }, true))
   cy.nodes().forEach((n, i) => {
@@ -156,3 +156,39 @@ it.each([
     expect(view).toEqual(plain)
   }
 )
+
+it('leaves the graph as it is when there is no room for it beside the legend', () => {
+  const { boxes, view, plain } = fitted(WIDE, 200, 380)
+  expect(view).toEqual(plain)
+  for (const box of boxes) expect(box.x2).toBeLessThanOrEqual(380)
+})
+
+it('can zoom out far enough to show a cabin with a friend in another cabin for every camper', () => {
+  const friends = NAMES.map((name, i) => camper(name, 100 + i))
+  const cy = cytoscape({
+    container: document.createElement('div'),
+    layout: { name: 'preset' },
+    style: getBunkCytoscapeStyles(),
+  })
+  cy.add(
+    buildBunkGraphElements(
+      {
+        nodes: NAMES.map(camper),
+        edges: [asks(1, 2), asks(2, 3), asks(4, 5), asks(6, 7)],
+        cross_scope_nodes: friends,
+        cross_scope_edges: friends.map((friend, i) => ({
+          ...asks(i + 1, friend.id),
+          edge_type: 'request' as const,
+          cross_scope: true as const,
+          confidence: null,
+        })),
+      },
+      true
+    )
+  )
+  cy.layout(buildBunkFcoseLayoutOptions() as unknown as cytoscape.LayoutOptions).run()
+  const graph = cy.elements().boundingBox()
+  cy.destroy()
+  // The graph's own room on a laptop: 70% of a window 800 high, less the margin above and below.
+  expect(500 / graph.h).toBeGreaterThan(BUNK_GRAPH_ZOOM.minZoom)
+})
