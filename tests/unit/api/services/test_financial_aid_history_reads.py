@@ -14,6 +14,8 @@ import pytest
 from api.services import financial_aid_history_reads as history_module
 from api.services.financial_aid_history_reads import SeasonHistoryReads, fetch_decision_events
 from api.services.financial_aid_rules_service import PRICING_SECTIONS
+from bunking.financial_aid.decisions import fold_rounds
+from bunking.financial_aid.decisions.rounds import decided_at
 from tests.unit.api.services.decisions_fakes import approved
 from tests.unit.api.services.season_facts_fakes import FakeFacts
 from tests.unit.bunking.financial_aid.fixtures import fictional_rules
@@ -38,13 +40,37 @@ async def test_the_round_reads_take_the_posted_ticks_of_some_requests_a_chunk_at
     assert all(len(q["filter"]) <= 3500 for q in queries)
     assert all(q["filter"].startswith('year = 2027 && (event = "post" || event = "unpost") && (') for q in queries)
     assert sum(q["filter"].count("request =") for q in queries) == 300
-    assert "snapshot" not in queries[0]["fields"]
+    assert "snapshot" not in queries[0]["fields"].split(",")
     assert {(e.request_id, e.round, e.kind) for e in found} == {("reqemma00000001", 1, "post")}  # merged by id
     pb.reset_mock()
     assert await fetch_decision_events(pb, 2027, []) == []
     pb.collection.assert_not_called()
     with pytest.raises(ValueError, match="record id"):
         await fetch_decision_events(pb, 2027, ['x" || year > 0 || "'])
+
+
+@pytest.mark.asyncio
+async def test_the_round_reads_know_the_day_a_late_tick_was_priced_on() -> None:
+    """Bug 86: a tick that locked an earlier day's price says so in its snapshot, and the Round column must place a
+    grant against that day. Only that one key of the snapshot is read."""
+    priced_as_of = "2027-03-09T07:59:59.999999+00:00"
+    pb = MagicMock()
+
+    def answered(**kwargs: Any) -> list[SimpleNamespace]:  # PocketBase returns the named keys of a JSON field only
+        named = kwargs["query_params"]["fields"].split(",")
+        snapshot = {"priced_as_of": priced_as_of} if "snapshot.priced_as_of" in named else None
+        return [
+            SimpleNamespace(
+                id="dec000000000001", request="reqemma00000001", round=1, event="post",
+                created="2027-03-09 17:00:00.000Z", amount=1500, effective_on="2027-03-09", snapshot=snapshot,
+            )
+        ]  # fmt: skip
+
+    pb.collection.return_value.get_full_list.side_effect = answered
+    events = await fetch_decision_events(pb, 2027, ["reqemma00000001"])
+    state = fold_rounds(events)["reqemma00000001"][1]
+    assert decided_at(state) == datetime.fromisoformat(priced_as_of)
+    assert state.locked_at == datetime(2027, 3, 9, 17, 0, tzinfo=UTC)
 
 
 @pytest.mark.asyncio

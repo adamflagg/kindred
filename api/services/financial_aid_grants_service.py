@@ -83,6 +83,7 @@ from api.services.financial_aid_ledger_service import (
     person_display_name,
 )
 from api.services.financial_aid_program_labels import ProgramLabelLoader
+from api.services.financial_aid_session_resolver import counted_session
 from api.services.lodging_cache_warm import current_season_year
 from bunking.financial_aid.change_diff import changed_fields
 from bunking.financial_aid.change_log import (
@@ -562,6 +563,7 @@ class GrantsService:
                     end_date=str(getattr(s, "end_date", "") or ""),
                     parent_cm_id=int(getattr(s, "parent_id", 0) or 0),
                 )
+        counted = {cm_id: counted_session(cm_id, session_rows) for cm_id in session_rows}
         inputs = RegisterInputs(
             lines=lines,
             placements=placements,
@@ -572,6 +574,7 @@ class GrantsService:
             fund_terms=_season_terms(payers, year),
             household_people=household_people,
             family_households=family_households,
+            weekends={cm_id: weekend for cm_id, weekend in counted.items() if weekend != cm_id},
         )
         rows = build_register(inputs)
         return _Loaded(

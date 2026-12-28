@@ -302,6 +302,22 @@ async def test_a_first_draft_nothing_reads_is_discarded_and_the_reviewed_file_th
 
 
 @pytest.mark.asyncio
+async def test_start_from_last_year_works_again_after_its_first_draft_is_discarded() -> None:
+    """The season reads as having no rules, so the Rules tab offers Start From Last Year; the discarded draft still
+    holds its number, so the new one takes the next."""
+    store = FakeStore()
+    service = await _first_draft(store)
+    first, _ = await service.start_from_last_year(2032, actor=FINANCE)
+    assert first.version == 1
+    await service.discard_first_draft(2032, 1, actor=ADMIN)
+    again, _ = await service.start_from_last_year(2032, actor=FINANCE)
+    assert (again.version, again.parent_year, again.parent_version) == (2, 2031, 1)
+    assert (await service.load(2032)).version == 2
+    [made] = store.operations[-1]
+    assert (made["action"], made["entity_id"]) == ("start_from_last_year", "2032:2")
+
+
+@pytest.mark.asyncio
 async def test_every_live_version_of_an_all_draft_season_is_discarded_in_one_operation() -> None:
     store = FakeStore()
     service = await _first_draft(store)

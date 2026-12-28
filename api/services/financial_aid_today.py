@@ -82,7 +82,7 @@ from api.services.financial_aid_to_place_service import NO_OPEN_LINES, OpenToPla
 from bunking.financial_aid.change_replay import LogRow
 from bunking.financial_aid.decisions.holds import MANUAL_HOLD
 from bunking.financial_aid.decisions.pricing import NO_APPROVED_RULES
-from bunking.financial_aid.decisions.rounds import DecisionEvent
+from bunking.financial_aid.decisions.rounds import DecisionEvent, RoundState, decided_at
 from bunking.financial_aid.received import edit_predecessors, received_dates
 from bunking.financial_aid.rules.schema import AidRules
 from bunking.logging_config import get_logger
@@ -155,6 +155,9 @@ class TodayInputs:
     offset_programs: frozenset[str] | None = None
     # The season's aid application deadline; None: not set. Round 1's clock on Needs an offer starts no earlier.
     deadline: date | None = None
+    # (request, round) -> the earlier day a posted round's price was locked at, where a person ticked it later
+    # (priced_on): a grant known after that day is late, though the round's own Posted day is the tick's.
+    priced_on: Mapping[tuple[str, int], date] = field(default_factory=dict)
 
 
 def _families(rows: Iterable[GridRowOut]) -> int:
@@ -444,6 +447,16 @@ def _disagreements(row: GridRowOut) -> list[float]:
     ]
 
 
+def priced_on(rounds: Mapping[str, Mapping[int, RoundState]]) -> dict[tuple[str, int], date]:
+    """The posted rounds locked at an earlier day's price (rounds.decided_at), and that day."""
+    return {
+        (request_id, n): priced_at.astimezone(CAMP_TZ).date()
+        for request_id, states in rounds.items()
+        for n, state in states.items()
+        if (priced_at := decided_at(state)) is not None and priced_at != state.locked_at
+    }
+
+
 def _late_outside_grant(inputs: TodayInputs) -> list[GridRowOut]:
     """Main spec §10.3: a counted outside grant that became known (D116: the register row's recorded_at, a
     commitment's entry or the line's post, whichever came first) after a round of its request was posted, so the
@@ -478,7 +491,10 @@ def _late_outside_grant(inputs: TodayInputs) -> list[GridRowOut]:
             if row is not None and any(n.code == LOWERED_FOR_COST for n in row.notes or []):
                 continue  # already lowered for the cost in CampMinder: settled, nothing to talk to the family about
             if row is not None and any(
-                r.status == "posted" and not r.clawed_back and r.posted_on is not None and r.posted_on < known
+                r.status == "posted"
+                and not r.clawed_back
+                and (day := inputs.priced_on.get((row.request_id, r.round), r.posted_on)) is not None
+                and day < known
                 for r in row.rounds
             ):
                 late[row.request_id] = row
@@ -1206,6 +1222,7 @@ class TodayService:
             form_intake=look,
             offset_programs=frozenset(document.grants.offset_programs) if document is not None else None,
             deadline=document.milestones.application_deadline if document is not None else None,
+            priced_on=priced_on(season[0].rounds) if season is not None else {},
         )
         if done:
             inputs = _closed_inputs(inputs)

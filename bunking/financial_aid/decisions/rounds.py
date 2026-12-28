@@ -52,6 +52,11 @@ LOADED: Final = frozenset({REPRODUCED, FROM_CAMPMINDER})
 ADDED_AT_CAMPMINDER: Final = "campminder_added"
 
 
+# On a Posted tick's snapshot: the instant whose price it locked, when that is not the tick's own. A person's tick of a
+# withheld round locks its posting-day price (D152), so a grant known after that day was not in it.
+PRICED_AS_OF: Final = "priced_as_of"
+
+
 @dataclass(frozen=True)
 class DecisionEvent:
     """One aid_decisions row. `created` is when Kindred recorded it; `effective_on` is the day it
@@ -143,6 +148,13 @@ _NO_LATE_MATCH: Final[dict[str, Any]] = {
 }
 
 
+def decided_at(state: RoundState) -> datetime | None:
+    """The instant the round's lock was priced on, which decides the grants it counted: a withheld round's posting day
+    (its snapshot's PRICED_AS_OF), else when its tick was recorded. None while not posted."""
+    priced_as_of = (state.snapshot or {}).get(PRICED_AS_OF)
+    return datetime.fromisoformat(priced_as_of) if priced_as_of else state.locked_at
+
+
 def _lock_match(snapshot: Mapping[str, Any] | None) -> Decimal:
     """The match a Posted tick's snapshot says it locked: 0 when the snapshot or its "match" is absent or falsy."""
     held = None if snapshot is None else snapshot.get("match")
@@ -222,7 +234,7 @@ def _apply_match_event(state: RoundState, event: DecisionEvent) -> RoundState:
 def _lowered(state: RoundState, event: DecisionEvent) -> RoundState:
     """`lower` (owner answer to Q1, 2026-12-16): the posted round's lock comes down to `amount`, what CampMinder holds
     for it after the registrar lowered the award for the cost. Everything else the post recorded stands: its decision
-    time (`locked_at`, which decides which grants Round 1 counted), day, receipt, source, ticker and the family's
+    time (`decided_at`, which decides which grants Round 1 counted), day, receipt, source, ticker and the family's
     acceptance. A round not posted has no lock to lower."""
     if not state.posted or state.locked_amount is None or event.amount is None:
         return state

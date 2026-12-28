@@ -42,6 +42,7 @@ from api.services.financial_aid_grants_service import GrantsLoader, OneGrantsLoa
 from api.services.financial_aid_ledger_service import money
 from bunking.financial_aid.calculator.grants import GrantRound, grant_round_at
 from bunking.financial_aid.decisions import DecisionEvent, fold_rounds
+from bunking.financial_aid.decisions.rounds import decided_at
 from bunking.financial_aid.rules.schema import AidRules
 
 _EXCLUDED: Final[Mapping[GrantRound, ShareOffsetOut]] = {
@@ -138,8 +139,8 @@ def offset_as_of(
         share,
         (
             program_key,
-            r1.locked_at if r1 is not None and r1.posted else None,
-            r2.locked_at if r2 is not None and r2.posted else None,
+            decided_at(r1) if r1 is not None and r1.posted else None,
+            decided_at(r2) if r2 is not None and r2.posted else None,
             rules,
         ),
     )
