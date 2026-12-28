@@ -139,8 +139,11 @@ export function LodgingUnitsPanel({ cabinsToMeasure = NO_CABINS }: LodgingUnitsP
   const tableRef = useRef<HTMLTableElement>(null)
   const asked = cabinsToMeasure.join('\n')
   const listed = unitsQuery.isSuccess && !areasQuery.isLoading
+  const shown = useRef('')
   useEffect(() => {
-    if (!listed || asked === '') return
+    // `listed` goes false and true again when a later read fails and the next one works.
+    if (!listed || asked === shown.current) return
+    shown.current = asked
     tableRef.current?.querySelector('tr[data-to-measure]')?.scrollIntoView({ block: 'center' })
   }, [asked, listed])
 

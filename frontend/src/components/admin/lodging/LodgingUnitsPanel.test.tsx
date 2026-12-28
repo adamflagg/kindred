@@ -203,6 +203,22 @@ describe('LodgingUnitsPanel opened from a note on a weekend', () => {
     expect(scrolled).toHaveBeenCalledOnce()
   })
 
+  it('leaves the list where it is when a read fails and the next one works', async () => {
+    await open(['cabin-b'])
+    listLodgingUnits.mockRejectedValueOnce(new Error('offline'))
+    const status = () =>
+      client
+        .getQueryCache()
+        .getAll()
+        .map((query) => query.state.status)
+    await act(() => client.invalidateQueries())
+    await waitFor(() => expect(status()).toContain('error'))
+    await act(() => client.invalidateQueries())
+    await waitFor(() => expect(status()).not.toContain('error'))
+    expect(screen.getByText('Cabin B')).toBeInTheDocument()
+    expect(scrolled).toHaveBeenCalledOnce()
+  })
+
   it('waits for the areas, which decide where each row stands', async () => {
     let areas: (rows: typeof AREAS) => void = () => {}
     listLodgingAreas.mockReturnValue(new Promise((resolve) => (areas = resolve)))
