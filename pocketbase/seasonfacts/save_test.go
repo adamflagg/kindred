@@ -77,6 +77,7 @@ func buildSeason(t *testing.T, app core.App) {
 		&core.NumberField{Name: "cm_id"}, &core.NumberField{Name: "year"}, &core.TextField{Name: "name"},
 		&core.NumberField{Name: "price"}, &core.NumberField{Name: "family_rate_standard"},
 		&core.NumberField{Name: "family_rate_infant"},
+		&core.TextField{Name: "short_name"}, &core.TextField{Name: "tiny_name"}, &core.TextField{Name: "names_given_for"},
 		&core.AutodateField{Name: "updated", OnCreate: true, OnUpdate: true},
 	)
 	must(t, app.Save(sessions))
@@ -321,7 +322,7 @@ func TestTheDeadlineIsSetMovedAndClearedEachWithOneRow(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// Both routes
+// Every route
 // ---------------------------------------------------------------------------
 
 // FastAPI checks the permission, the Round 1 lock and the fee rules, so nobody may come in past it: not a registrar,
@@ -334,9 +335,11 @@ func TestOnlyKindredsServiceMayCall(t *testing.T) {
 	} {
 		s.want(status, who, PricesPath, raiseSessionTwo)
 		s.want(status, who, DeadlinePath, moveDeadline)
+		s.want(status, who, NamesPath, nameSessionTwo)
 	}
 	s.wantFees(sessionTwo, 3000, 0, 0)
 	s.wantDeadline("")
+	s.wantNames(sessionTwo, "", "", "")
 	s.logged(0)
 }
 
@@ -354,6 +357,8 @@ func TestAFailedLogUndoesTheSave(t *testing.T) {
 	s.app.OnRecordCreate(audit.CollectionName).BindFunc(func(*core.RecordEvent) error { return errors.New("disk full") })
 	s.want(http.StatusInternalServerError, "service", PricesPath, raiseSessionTwo)
 	s.want(http.StatusInternalServerError, "service", DeadlinePath, moveDeadline)
+	s.want(http.StatusInternalServerError, "service", NamesPath, nameSessionTwo)
+	s.wantNames(sessionTwo, "", "", "")
 	s.wantFees(sessionTwo, 3000, 0, 0)
 	s.wantDeadline("")
 	s.logged(0)
@@ -372,6 +377,10 @@ func TestABadRequestSavesNothing(t *testing.T) {
 			`{"year":2027,"by":"emma.johnson@example.com"}`, // clearing is an explicit null
 			`{"year":2027,"by":"emma.johnson@example.com","deadline":"03/15/2027"}`,
 			`{"year":2027,"by":"emma.johnson@example.com","deadline":""}`,
+		},
+		NamesPath: {
+			`{"year":2027,"names":[{"cm_id":9100002,"short_name":"Session 2"}]}`,
+			`{"year":0,"by":"emma.johnson@example.com","names":[{"cm_id":9100002,"short_name":"Session 2"}]}`,
 		},
 	} {
 		for _, body := range bodies {

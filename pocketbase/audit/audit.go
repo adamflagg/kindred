@@ -90,6 +90,7 @@ const (
 	ActionImpersonate    = "impersonate"
 	ActionSessionLineage = "session_lineage"
 	ActionSessionFee     = "session_fee"
+	ActionSessionNames   = "session_names"
 	ActionAidDeadline    = "aid_deadline"
 	ActionGeoSave        = "geo_save"
 	ActionGeoUndo        = "geo_undo"
