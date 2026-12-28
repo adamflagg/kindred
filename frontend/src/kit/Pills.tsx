@@ -61,11 +61,18 @@ export function HouseholdChip({ index, name }: { index: number; name: string }) 
  * A closed season's count of its requests (CLOSED-SEASONS-DONE, owner ruling CSD-4; design-language "Closed
  * seasons"): every working count reads 0, and this one stone chip says the requests are still there. Not a link:
  * nothing about a closed season needs opening from the strip. The title (what closed means) comes from the caller.
+ * null draws "—": the season's requests were never recorded.
  */
-export function ClosedChip({ count, title }: { readonly count: number; readonly title: string }) {
+export function ClosedChip({
+  count,
+  title,
+}: {
+  readonly count: number | null
+  readonly title: string
+}) {
   return (
     <span data-testid="closed-chip" className={STRIP_BADGE_CLOSED} title={title}>
-      Closed <i>{count}</i>
+      Closed <i>{count ?? '—'}</i>
     </span>
   )
 }

@@ -473,6 +473,27 @@ async def test_a_grant_on_no_request_says_whether_its_family_applied(requests: A
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("year", "requests", "recorded"),
+    [
+        (2023, _refs(), False),
+        (2025, _refs((1002, 1000101, "withdrawn")), True),  # any request, a closed one too
+        (2026, _refs(), True),  # a new season nobody has applied for yet: a true zero
+    ],
+    ids=["never-recorded", "recorded", "not-yet"],
+)
+async def test_the_register_says_whether_the_seasons_requests_were_recorded(
+    year: int, requests: AsyncMock, recorded: bool
+) -> None:
+    """Owner 286, RULED 2026-12-28: with no request of the season in Kindred, nobody can say a family didn't apply."""
+    repo = _read_repo(postings=[_posting(9001, 500, person_cm_id=1001)])
+    repo.fetch_request_refs = requests
+    out = await _service(repo)[0].read(year)
+    assert out.requests_recorded is recorded
+    assert (out.grants[0].counts, out.grants[0].amount) == (True, 500.0)
+
+
+@pytest.mark.asyncio
 async def test_a_camper_linked_by_a_childhood_household_is_a_second_candidate() -> None:
     """D142 ties only when the household has exactly one camper, counted by the membership rule
     Go's attribution and place() use (own OR childhood household): Olivia's own household is 150

@@ -13,6 +13,7 @@ import { HouseholdLabelText } from '../household/HouseholdLabel'
 import { aidHref, type AidView } from '../view/asOf'
 import { Picker } from '../../../kit/Picker'
 import { DataTable, type DataColumn, type TableCsvExtra } from '../../../kit/DataTable'
+import { AwardsNotRecorded, notRecordedCsv, requestsRead } from '../shell/AwardsNotRecorded'
 import { ProgramWordsNote } from '../shell/ProgramWordsNote'
 import { KIT_BTN, KIT_CUT, KIT_LINK_CELL, KIT_OK_INK, KIT_PMETA } from '../../../kit/tokens'
 import { moneyCsv } from '../../../kit/money'
@@ -27,6 +28,7 @@ import { RegisterOpenRow } from './RegisterOpenRow'
 import {
   filterRegister,
   grantorChoices,
+  needsRequests,
   programChoices,
   readRegisterFilters,
   REGISTER_SHOWS,
@@ -151,7 +153,12 @@ export function RegisterTab({ view }: { view: AidView }) {
   const canWork =
     hasPermission(Permission.FINANCIAL_AID_CASEWORK) && grants.data?.season_done !== true
   const [params, setParams] = useSearchParams()
-  const filters = readRegisterFilters(params)
+  // Question 286: false for a season whose aid requests were never recorded. Nobody can say then who didn't apply, or
+  // what came after the offer.
+  const recorded = grants.data?.requests_recorded !== false
+  const picked = readRegisterFilters(params)
+  const filters =
+    !recorded && needsRequests(picked.show) ? { ...picked, show: 'all' as const } : picked
   const highlighted = params.get('row')
   const [recording, setRecording] = useState(false)
   // The last write's words, until the next (P-26); another season is another page (#2990 F).
@@ -259,21 +266,21 @@ export function RegisterTab({ view }: { view: AidView }) {
         key: 'offsets',
         header: 'Aid request it offsets',
         width: 176,
-        value: (r) => offsetWords(r, needsCamper),
-        title: (r) => offsetTitle(r, needsCamper),
+        value: (r) => offsetWords(r, needsCamper, recorded),
+        title: (r) => offsetTitle(r, needsCamper, recorded),
         render: (r) =>
           r.counts && r.requests.length > 0 ? (
-            offsetWords(r, needsCamper)
+            offsetWords(r, needsCamper, recorded)
           ) : (
-            <span className={KIT_PMETA}>{offsetWords(r, needsCamper)}</span>
+            <span className={KIT_PMETA}>{offsetWords(r, needsCamper, recorded)}</span>
           ),
         mark: offsetsMark,
         // The never-applied note in its own column's footer, beside the total it explains (§10).
         footerNote: (rows) => {
-          const words = neverAppliedShort(rows, needsCamper)
+          const words = neverAppliedShort(rows, needsCamper, recorded)
           return words === '' ? null : <span className={KIT_PMETA}>{words}</span>
         },
-        footerTitle: (rows) => neverAppliedNote(rows, needsCamper) || undefined,
+        footerTitle: (rows) => neverAppliedNote(rows, needsCamper, recorded) || undefined,
       },
       {
         key: 'amount',
@@ -314,7 +321,7 @@ export function RegisterTab({ view }: { view: AidView }) {
     ],
     // The marks are rebuilt each render; their numbers and words are what matter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [view, needsCamper, amountMark?.n, offsetsMark?.n, standsMark?.n, defs.entries]
+    [view, needsCamper, recorded, amountMark?.n, offsetsMark?.n, standsMark?.n, defs.entries]
   )
 
   // Cancelled and Counted lost their columns (ruling 15, ★16); the file keeps both facts.
@@ -340,6 +347,7 @@ export function RegisterTab({ view }: { view: AidView }) {
           year={view.year}
           view={view}
           needsCamper={needsCamper}
+          recorded={recorded}
           onDone={done}
         />
       ) : (
@@ -349,9 +357,10 @@ export function RegisterTab({ view }: { view: AidView }) {
           view={view}
           needsCamper={needsCamper}
           unmapped={unmapped}
+          recorded={recorded}
         />
       ),
-    [view, needsCamper, canWork, done, unmapped]
+    [view, needsCamper, canWork, done, unmapped, recorded]
   )
 
   return (
@@ -397,18 +406,24 @@ export function RegisterTab({ view }: { view: AidView }) {
         )
         return (
           <div className="space-y-2">
+            <AwardsNotRecorded read={requestsRead(data)} view={view} noRequests />
             {/* §18: one flat list with one choice on is the grey switcher, counts inside; it keeps its own row. */}
             <Toolbar
               left={
                 <Segmented<RegisterShow>
                   label="Show"
                   value={filters.show}
-                  options={REGISTER_SHOWS.map((s) => ({
-                    value: s.value,
-                    label: s.label,
-                    count: counts[s.value],
-                    title: s.title,
-                  }))}
+                  options={REGISTER_SHOWS.map((s) =>
+                    !recorded && needsRequests(s.value)
+                      ? {
+                          value: s.value,
+                          label: s.label,
+                          count: null,
+                          title: `Off: the aid requests of ${String(data.year)} weren't recorded`,
+                          disabled: true,
+                        }
+                      : { value: s.value, label: s.label, count: counts[s.value], title: s.title }
+                  )}
                   onChange={(value) => setParam('show', value === 'all' ? null : value)}
                 />
               }
@@ -420,6 +435,7 @@ export function RegisterTab({ view }: { view: AidView }) {
               searchExtra={registerSearch}
               csvFilename={registerCsvName(data.year, filters)}
               csvExtra={csvExtra}
+              csvAppend={notRecordedCsv(data)}
               highlighted={highlighted}
               onHighlight={onHighlight}
               nowrapHeaders

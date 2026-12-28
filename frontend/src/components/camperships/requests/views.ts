@@ -698,6 +698,9 @@ export function countWords(count: ViewCount | null): string {
   return `${String(count.families)} fam · ${String(count.requests)} req`
 }
 
+/** The footer of a season whose requests were never recorded (question 286), in Today's words. */
+export const FOOTER_NOT_RECORDED = '— requests · — families'
+
 /** "6 requests · 5 families" (the grid's footer, round7.html). */
 export function footerWords(count: ViewCount): string {
   const requests = `${String(count.requests)} ${count.requests === 1 ? 'request' : 'requests'}`

@@ -19,12 +19,15 @@ export function CommitmentRow({
   year,
   view,
   needsCamper,
+  recorded,
   onDone,
 }: {
   row: ApiAidGrantRow
   year: number
   view: AidView
   needsCamper: ReadonlySet<number>
+  /** False: the season's aid requests were never recorded (question 286). */
+  recorded: boolean
   onDone: (words: string) => void
 }) {
   const withdraw = useAidWithdrawCommitment()
@@ -87,6 +90,7 @@ export function CommitmentRow({
       row={row}
       view={view}
       needsCamper={needsCamper}
+      recorded={recorded}
       actions={actions}
       editor={editor}
     />

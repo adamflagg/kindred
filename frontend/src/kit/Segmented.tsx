@@ -19,8 +19,8 @@ import {
 export interface SegmentedOption<V extends string> {
   readonly value: V
   readonly label: string
-  /** Shown inside the choice's own segment ("All 16"). */
-  readonly count?: number
+  /** Shown inside the choice's own segment ("All 16"); null draws "—", a count nobody knows. */
+  readonly count?: number | null
   /** A second, amber count in the segment ("2 to link"); 0 or absent draws nothing. */
   readonly flagged?: { readonly count: number; readonly title: string }
   /** The words behind the choice; on a disabled one, why it is off. */

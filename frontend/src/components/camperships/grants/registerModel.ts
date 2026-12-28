@@ -172,11 +172,16 @@ const withSession = (session: string, words: string) =>
  * ("Session 2 · R1 $1,420"), "didn't apply" (a counted row of a family with no request), "applied · no
  * request fits" (a counted row of a family whose requests are for something else), "applied · no camper yet" (a
  * line in the read's needs-a-camper set), else "—" (a reversed line or a cancelled camper's commitment
- * offsets nothing). The session is the row's own: the read names none per share.
+ * offsets nothing). The session is the row's own: the read names none per share. `recorded` false: the season's
+ * requests were never recorded (question 286), so nobody can say a family didn't apply, and that reads "—" too.
  */
-export function offsetWords(row: ApiAidGrantRow, needsCamper: ReadonlySet<number>): string {
+export function offsetWords(
+  row: ApiAidGrantRow,
+  needsCamper: ReadonlySet<number>,
+  recorded = true
+): string {
   if (appliedElsewhere(row)) return 'applied · no request fits'
-  if (didntApply(row, needsCamper)) return "didn't apply"
+  if (didntApply(row, needsCamper)) return recorded ? "didn't apply" : '—'
   if (!row.counts) {
     return row.kind === 'ledger' && needsCamper.has(row.transaction_cm_id)
       ? 'applied · no camper yet'
@@ -189,12 +194,24 @@ export function offsetWords(row: ApiAidGrantRow, needsCamper: ReadonlySet<number
 export const APPLIED_ELSEWHERE =
   'The family applied this season, but none of its aid requests fits this grant: it counts, and offsets nothing'
 
+/** Why a counted grant sits on no request where the season's requests were never recorded (question 286). */
+const REQUESTS_NOT_RECORDED =
+  "This season's aid requests weren't recorded, so nobody can say whether the family applied: the grant counts"
+
+/** Why a `didntApply` row offsets nothing: the cell's title, and the opened row's sentence. */
+export const didntApplyWhy = (recorded: boolean) =>
+  recorded
+    ? 'The family has no aid request this season: the grant counts, and offsets nothing'
+    : REQUESTS_NOT_RECORDED
+
 /** Why a row offsets nothing, as the cell's title (the opened row says the same in a sentence). */
-export function offsetTitle(row: ApiAidGrantRow, needsCamper: ReadonlySet<number>): string {
+export function offsetTitle(
+  row: ApiAidGrantRow,
+  needsCamper: ReadonlySet<number>,
+  recorded = true
+): string {
   if (appliedElsewhere(row)) return APPLIED_ELSEWHERE
-  if (didntApply(row, needsCamper)) {
-    return 'The family has no aid request this season: the grant counts, and offsets nothing'
-  }
+  if (didntApply(row, needsCamper)) return didntApplyWhy(recorded)
   if (row.is_reversed) return 'A reversed line offsets nothing'
   if (row.kind === 'commitment' && row.cancelled) return 'The camper cancelled: it offsets nothing'
   if (!row.counts) {
@@ -254,24 +271,27 @@ function neverApplied(rows: readonly ApiAidGrantRow[], needsCamper: ReadonlySet<
 /**
  * The footer note on the "Aid request it offsets" column, in full (money-grants.html): how many
  * household-level lines of families who didn't apply the total counts, and what they add up to. It is
- * the short note's title. "" when none.
+ * the short note's title. "" when none. `recorded` false: the lines count the same, and who applied isn't said.
  */
 export function neverAppliedNote(
   rows: readonly ApiAidGrantRow[],
-  needsCamper: ReadonlySet<number>
+  needsCamper: ReadonlySet<number>,
+  recorded = true
 ): string {
   const { count, sum } = neverApplied(rows, needsCamper)
   if (count === 0) return ''
-  return `The total counts ${String(count)} household-level ${count === 1 ? 'line' : 'lines'} of families who didn't apply (${formatExactMoney(sum)})`
+  return `The total counts ${String(count)} household-level ${count === 1 ? 'line' : 'lines'}${recorded ? " of families who didn't apply" : ''} (${formatExactMoney(sum)})`
 }
 
 /** The same note short enough for the column's own footer cell (design-language §10). "" when none. */
 export function neverAppliedShort(
   rows: readonly ApiAidGrantRow[],
-  needsCamper: ReadonlySet<number>
+  needsCamper: ReadonlySet<number>,
+  recorded = true
 ): string {
   const { count, sum } = neverApplied(rows, needsCamper)
-  return count === 0 ? '' : `incl. ${formatExactMoney(sum)} didn't apply`
+  if (count === 0) return ''
+  return `incl. ${formatExactMoney(sum)} ${recorded ? "didn't apply" : 'household'}`
 }
 
 /** Why a line is left out of the total, in the mock's words (★16): the amount's title. */

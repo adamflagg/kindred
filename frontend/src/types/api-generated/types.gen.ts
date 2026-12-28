@@ -8010,6 +8010,10 @@ export type GrantsResponse = {
    * Season Done
    */
   season_done?: boolean
+  /**
+   * Requests Recorded
+   */
+  requests_recorded?: boolean
 }
 
 /**
@@ -17697,6 +17701,10 @@ export type RequestsGridResponse = {
    * Season Done
    */
   season_done?: boolean
+  /**
+   * Requests Recorded
+   */
+  requests_recorded?: boolean
 }
 
 /**

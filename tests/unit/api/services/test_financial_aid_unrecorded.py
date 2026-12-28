@@ -193,3 +193,22 @@ async def test_a_closed_seasons_today_says_whether_its_awards_were_recorded(year
 async def test_todays_development_page_prices_no_season_and_says_nothing_of_its_awards() -> None:
     out = await _today(_empty(OLD), season_done=_done).read(OLD, casework=False, finance=False, development=True)
     assert out.awards_recorded is True
+
+
+@pytest.mark.parametrize(("year", "recorded"), [(2023, False), (2026, True), (YEAR, True)])
+async def test_the_requests_list_says_whether_an_empty_season_was_never_recorded(year: int, recorded: bool) -> None:
+    """Owner 286, RULED 2026-12-28: an empty list of 2018 to 2024 is unknown; a new season's is a true zero."""
+    out = await _service(_empty(year))._decisions.grid(year)
+    assert (out.rows, out.requests_recorded) == ([], recorded)
+
+
+async def test_the_requests_list_of_2025_was_recorded_on_a_day_before_its_first_request_too() -> None:
+    decisions = _service(_store())._decisions
+    assert (await decisions.grid(OLD)).requests_recorded is True
+    past = await decisions.grid(OLD, as_of=date(2027, 1, 1))
+    assert (past.rows, past.requests_recorded) == ([], True)
+
+
+async def test_the_requests_list_of_a_past_date_of_a_season_never_recorded_says_so_too() -> None:
+    out = await _service(_empty(2023))._decisions.grid(2023, as_of=date(2027, 1, 1))
+    assert out.requests_recorded is False
