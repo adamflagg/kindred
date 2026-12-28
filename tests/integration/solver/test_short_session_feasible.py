@@ -1,4 +1,4 @@
-"""Regression: Taste 1 scenario is FEASIBLE after impossibility detection.
+"""Regression: the one-week session scenario is FEASIBLE after impossibility detection.
 
 The case (reciprocal bunk_with across grades 3-5) caused Stage 4 hard MSO
 to return INFEASIBLE. With grade_compatibility detection, both reciprocal
@@ -70,7 +70,7 @@ def mock_config():
 
 
 def _build_scenario():
-    """Build the Taste-1 smoking-gun scenario.
+    """Build the one-week-session smoking-gun scenario.
 
     26 female campers:
       9 in grade 3  (cm_ids 1-8 + person 101)

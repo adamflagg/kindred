@@ -768,18 +768,18 @@ class TestDebugParseRepositoryAiP1ReasoningBugs:
 
         mock_orig_request = Mock()
         mock_orig_request.expand = {"requester": mock_requester}
-        mock_orig_request.content = "Kyla Udell"
+        mock_orig_request.content = "Keiko Chukwu"
         mock_orig_request.field = "do_not_share_bunk_with"
 
         # Mock bunk_request with ai_p1_reasoning in COLUMN, not metadata
         mock_bunk_request = Mock()
         mock_bunk_request.id = "br_123"
         mock_bunk_request.request_type = "not_bunk_with"
-        mock_bunk_request.target_name = "Kyla Udell"
+        mock_bunk_request.target_name = "Keiko Chukwu"
         # The reasoning is in the COLUMN, not in metadata
-        mock_bunk_request.ai_p1_reasoning = "Direct mention of name Kyla Udell indicating separation request."
+        mock_bunk_request.ai_p1_reasoning = "Direct mention of name Keiko Chukwu indicating separation request."
         mock_bunk_request.metadata = {
-            "target_name": "Kyla Udell",
+            "target_name": "Keiko Chukwu",
             "keywords_found": [],
             "parse_notes": "Direct separation request",
             # Note: metadata does NOT contain "reasoning" - it's in the column
@@ -809,7 +809,7 @@ class TestDebugParseRepositoryAiP1ReasoningBugs:
         intent = result["parsed_intents"][0]
 
         # This is the bug test: reasoning should come from ai_p1_reasoning column
-        expected_reasoning = "Direct mention of name Kyla Udell indicating separation request."
+        expected_reasoning = "Direct mention of name Keiko Chukwu indicating separation request."
         assert intent["reasoning"] == expected_reasoning, (
             f"reasoning should be '{expected_reasoning}', got '{intent['reasoning']}'. "
             "Bug: debug_parse_repository.py line 373 reads from metadata.get('reasoning') "

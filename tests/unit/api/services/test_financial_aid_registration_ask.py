@@ -35,13 +35,13 @@ from tests.unit.api.services.financial_aid_fakes import SESSIONS, YEAR, FakeAidS
 
 ACTOR = "registrar@example.com"
 
-SESSION_2, AG_2, TASTE_1, QUEST, SCIT = 1000101, 1000103, 1000104, 1000106, 1000107
-TASTE_OF_QUEST, TLI, TWR = 1000109, 1000110, 1000501
+SESSION_2, AG_2, STARTER_1, QUEST, SCIT = 1000101, 1000103, 1000104, 1000106, 1000107
+STARTER_QUEST, TLI, TWR = 1000109, 1000110, 1000501
 FAMILY_CAMP_2, BMITZVAH = 1000203, 1000301
 HEBREW, SCHOOL, OTHER = 1000701, 1000702, 1000703
 
 EXTRA_SESSIONS = (
-    SessionRow(TASTE_OF_QUEST, "Starter Quest", "quest", "2027-06-13"),
+    SessionRow(STARTER_QUEST, "Starter Quest", "quest", "2027-06-13"),
     SessionRow(TLI, "Teen Leadership Institute", "tli", "2027-06-20"),
     SessionRow(TWR, "Teen Winter Retreat", "teen", "2027-12-27"),
     SessionRow(FAMILY_CAMP_2, "Family Camp 2", "family", "2027-06-04"),
@@ -292,8 +292,8 @@ async def test_a_candidate_of_an_unmatched_request_is_held() -> None:
     """Row 6: the request may stand on either session, so neither is a session no request holds."""
     store = make_store()
     store.fa_rows = [summer(EMMA, JOHNSON, "Summer 2027")]
-    register(store, EMMA, JOHNSON, TASTE_1, day="2026-11-12")
-    register(store, EMMA, JOHNSON, TASTE_OF_QUEST, day="2026-12-01")
+    register(store, EMMA, JOHNSON, STARTER_1, day="2026-11-12")
+    register(store, EMMA, JOHNSON, STARTER_QUEST, day="2026-12-01")
     ask(store, EMMA, 1200.0, "2026-11-12T18:00:00.000+00:00")
     assert await told(store) == NOTHING
 
@@ -324,10 +324,10 @@ async def test_one_ask_on_a_day_that_registered_two_sessions_is_ambiguous_for_bo
     ]
     register(store, EMMA, JOHNSON, SESSION_2, day="2026-10-01")
     register(store, NOAH, JOHNSON, SESSION_2, day="2026-10-01")
-    register(store, NOAH, JOHNSON, TASTE_1, day="2026-11-12")
+    register(store, NOAH, JOHNSON, STARTER_1, day="2026-11-12")
     register(store, NOAH, JOHNSON, TWR, day="2026-11-12")
     ask(store, NOAH, 1500.0, "2026-11-12T18:00:00.000+00:00")
-    assert await told(store) == ([(NOAH, TASTE_1), (NOAH, TWR)], [])
+    assert await told(store) == ([(NOAH, STARTER_1), (NOAH, TWR)], [])
     noah = await form_intake_row(store, NOAH)
     assert (noah.why_not, noah.why_not_detail) == ("registration_ask_ambiguous", None)
     assert noah.look_reasons == ["enrolled_no_request"]
@@ -384,10 +384,10 @@ async def test_a_match_only_request_holds_its_session() -> None:
     store = make_store()
     store.fa_rows = [summer(EMMA, JOHNSON, "Session 2")]
     register(store, EMMA, JOHNSON, SESSION_2, day="2026-11-12")
-    register(store, EMMA, JOHNSON, TASTE_1, day="2027-08-20")
+    register(store, EMMA, JOHNSON, STARTER_1, day="2027-08-20")
     ask(store, EMMA, 700.0, "2026-11-12T18:00:00.000+00:00")
-    assert await told(store) == ([], [(EMMA, TASTE_1, True)])
-    item = MatchOnly(JOHNSON, EMMA, TASTE_1, "riverbend_match", Decimal(400), ())
+    assert await told(store) == ([], [(EMMA, STARTER_1, True)])
+    item = MatchOnly(JOHNSON, EMMA, STARTER_1, "riverbend_match", Decimal(400), ())
     writes = await FinancialAidCaseworkService(store).add_match_only_requests(YEAR, [item], "system:ledger")
     await store.commit(writes, actor="system:ledger")
     for _ in range(2):  # and on every later run
@@ -395,7 +395,7 @@ async def test_a_match_only_request_holds_its_session() -> None:
     assert [a.source for a in store.additions.values()] == ["campminder_match"]
     emma = await form_intake_row(store, EMMA)
     assert (emma.why_not, emma.gap_sessions, emma.look_reasons) == (None, [], [])
-    assert sorted((b.origin, b.session_cm_id) for b in emma.became) == [("form", SESSION_2), ("match", TASTE_1)]
+    assert sorted((b.origin, b.session_cm_id) for b in emma.became) == [("form", SESSION_2), ("match", STARTER_1)]
 
 
 # -- rows 10, 11, 15: what a later form, ask or enrolment changes ------------------------------------------------------------
@@ -407,11 +407,11 @@ async def test_a_late_form_opens_the_facts_of_its_own_program() -> None:
     doesn't list is one the amount (typed at Session 2's registration) can't be tied to."""
     store = make_store()
     register(store, NOAH, JOHNSON, SESSION_2, day="2026-10-01")
-    register(store, NOAH, JOHNSON, TASTE_1, day="2026-11-12")
+    register(store, NOAH, JOHNSON, STARTER_1, day="2026-11-12")
     ask(store, NOAH, 1800.0, "2026-10-01T18:00:00.000+00:00")
     assert await told(store) == NOTHING
     store.fa_rows = [summer(NOAH, JOHNSON, "Session 2")]
-    assert await told(store) == ([], [(NOAH, TASTE_1, True)])
+    assert await told(store) == ([], [(NOAH, STARTER_1, True)])
 
 
 @pytest.mark.asyncio
@@ -477,7 +477,7 @@ async def test_an_ag_session_and_its_parent_registered_together_are_one_registra
     store = make_store()
     # Noah's own form (owner 2026-12-09) names Starter Camp 1, registered another day.
     store.fa_rows = [fa_row(NOAH, JOHNSON, summer="Starter Camp 1", summer_ask=3000.0, registration_ask=2000.0)]
-    register(store, NOAH, JOHNSON, TASTE_1, day="2026-10-01")
+    register(store, NOAH, JOHNSON, STARTER_1, day="2026-10-01")
     register(store, NOAH, JOHNSON, SESSION_2, day="2026-11-13", status=parent_status)
     register(store, NOAH, JOHNSON, AG_2, day="2026-11-13")
     ask(store, NOAH, 2000.0, "2026-11-13T18:00:00.000+00:00")

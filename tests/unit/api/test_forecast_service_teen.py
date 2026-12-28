@@ -37,9 +37,9 @@ def _summer_sessions():
     # main session anchors the summer window (2026-06-15 .. 2026-07-05 defaults)
     return {
         1001: create_mock_session(1001, "Session 2", session_type="main"),
-        9236361: create_mock_session(9236361, "Counselor In-Training", session_type="scit"),
-        9236368: create_mock_session(9236368, "Specialist In-Training", session_type="scit"),
-        9274420: create_mock_session(9274420, "Teen Leadership Institute", session_type="tli"),
+        940000005: create_mock_session(940000005, "Counselor In-Training", session_type="scit"),
+        940000007: create_mock_session(940000007, "Specialist In-Training", session_type="scit"),
+        940000008: create_mock_session(940000008, "Teen Leadership Institute", session_type="tli"),
     }
 
 
@@ -50,12 +50,12 @@ def _enrolled():
         create_mock_attendee(2, 1001),
         create_mock_attendee(3, 1001),
         create_mock_attendee(4, 1001),
-        create_mock_attendee(10, 9236361),
-        create_mock_attendee(11, 9236361),
-        create_mock_attendee(12, 9236368),
-        create_mock_attendee(20, 9274420),
-        create_mock_attendee(21, 9274420),
-        create_mock_attendee(22, 9274420),
+        create_mock_attendee(10, 940000005),
+        create_mock_attendee(11, 940000005),
+        create_mock_attendee(12, 940000007),
+        create_mock_attendee(20, 940000008),
+        create_mock_attendee(21, 940000008),
+        create_mock_attendee(22, 940000008),
     ]
 
 
@@ -117,7 +117,7 @@ async def test_teens_included_in_grand_total_when_displayed(service, repo):
 async def test_offseason_teen_excluded_by_window(service, repo):
     sessions = {
         1001: create_mock_session(1001, "Session 2", session_type="main"),
-        9236361: create_mock_session(9236361, "Counselor In-Training", session_type="scit"),
+        940000005: create_mock_session(940000005, "Counselor In-Training", session_type="scit"),
         1300000: create_mock_session(
             1300000,
             "Family Camp 5 CIT",
@@ -127,8 +127,8 @@ async def test_offseason_teen_excluded_by_window(service, repo):
         ),
     }
     enrolled = [
-        create_mock_attendee(10, 9236361),
-        create_mock_attendee(11, 9236361),
+        create_mock_attendee(10, 940000005),
+        create_mock_attendee(11, 940000005),
         create_mock_attendee(99, 1300000),  # must NOT count toward SCIT
     ]
     _wire(service.repository, sessions, enrolled, {})
@@ -188,11 +188,11 @@ def _wire_week_mode(repo, sessions, attendees_by_year, anchors=None):
 async def test_teen_rows_present_in_week_mode(service, repo):
     attendees = [
         _reg_attendee(1, 1001, "2025-10-16", "M"),
-        _reg_attendee(10, 9236361, "2025-10-16", "M"),
-        _reg_attendee(11, 9236361, "2025-10-17", "F"),
-        _reg_attendee(12, 9236368, "2025-10-17", "F"),
-        _reg_attendee(20, 9274420, "2025-10-18", "M"),
-        _reg_attendee(21, 9274420, "2026-03-01", "M"),  # after the offset: not yet registered
+        _reg_attendee(10, 940000005, "2025-10-16", "M"),
+        _reg_attendee(11, 940000005, "2025-10-17", "F"),
+        _reg_attendee(12, 940000007, "2025-10-17", "F"),
+        _reg_attendee(20, 940000008, "2025-10-18", "M"),
+        _reg_attendee(21, 940000008, "2026-03-01", "M"),  # after the offset: not yet registered
     ]
     _wire_week_mode(repo, _summer_sessions(), {2026: attendees})
 
@@ -211,9 +211,9 @@ async def test_grand_total_gender_split_includes_teen_rows(service, repo):
     enrolled = [
         create_mock_attendee(1, 1001, gender="M"),
         create_mock_attendee(2, 1001, gender="F"),
-        create_mock_attendee(10, 9236361, gender="M"),
-        create_mock_attendee(11, 9236368, gender="F"),
-        create_mock_attendee(20, 9274420, gender="F"),
+        create_mock_attendee(10, 940000005, gender="M"),
+        create_mock_attendee(11, 940000007, gender="F"),
+        create_mock_attendee(20, 940000008, gender="F"),
     ]
     _wire(service.repository, _summer_sessions(), enrolled, {})
 
@@ -268,7 +268,7 @@ async def test_teen_rows_carry_prior_by_type(service, repo):
 @pytest.mark.asyncio
 async def test_a_teen_program_with_one_shared_price(service, repo):
     _wire(service.repository, _summer_sessions(), _enrolled(), {"type:scit": {"participant_goal": 50}})
-    repo.fetch_session_prices.return_value = {9236361: Decimal(1800), 9236368: Decimal(1800)}
+    repo.fetch_session_prices.return_value = {940000005: Decimal(1800), 940000007: Decimal(1800)}
 
     result = await service.calculate_forecast(year=2026, session_types=["main", "scit", "tli"])
     scit = next(s for s in result.sessions if s.session_type == "scit")
@@ -281,7 +281,7 @@ async def test_a_teen_program_with_one_shared_price(service, repo):
 @pytest.mark.asyncio
 async def test_a_teen_program_with_differing_prices_has_no_budget_revenue(service, repo):
     _wire(service.repository, _summer_sessions(), _enrolled(), {"type:scit": {"participant_goal": 50}})
-    repo.fetch_session_prices.return_value = {9236361: Decimal(1800), 9236368: Decimal(2000)}
+    repo.fetch_session_prices.return_value = {940000005: Decimal(1800), 940000007: Decimal(2000)}
 
     result = await service.calculate_forecast(year=2026, session_types=["main", "scit", "tli"])
     scit = next(s for s in result.sessions if s.session_type == "scit")
@@ -297,7 +297,7 @@ async def test_a_teen_program_with_differing_prices_has_no_budget_revenue(servic
 async def test_a_teen_program_takes_the_fee_its_priced_sessions_share(service, repo):
     """Owner, round 5 (scan decision 1, "sure, do the fix"): an unpriced session no longer blanks the program."""
     _wire(service.repository, _summer_sessions(), _enrolled(), {"type:scit": {"participant_goal": 50}})
-    repo.fetch_session_prices.return_value = {9236361: Decimal(1800)}  # the SIT session has no price
+    repo.fetch_session_prices.return_value = {940000005: Decimal(1800)}  # the SIT session has no price
 
     result = await service.calculate_forecast(year=2026, session_types=["main", "scit", "tli"])
     scit = next(s for s in result.sessions if s.session_type == "scit")
@@ -324,7 +324,7 @@ async def test_a_teen_row_with_a_price_and_no_goal_adds_no_revenue_to_the_grand_
     """Owner, round 5 ("6 and 5 should agree"): a row with no budget revenue leaves its actual revenue out of the
     totals, teen rows like every other."""
     _wire(service.repository, _summer_sessions(), _enrolled(), {})
-    repo.fetch_session_prices.return_value = {9236361: Decimal(1800), 9236368: Decimal(1800)}
+    repo.fetch_session_prices.return_value = {940000005: Decimal(1800), 940000007: Decimal(1800)}
 
     result = await service.calculate_forecast(year=2026, session_types=["main", "scit", "tli"])
     scit = next(s for s in result.sessions if s.session_type == "scit")
@@ -355,7 +355,7 @@ async def test_a_teen_type_session_with_a_goal_and_a_price_stays_out_of_the_fore
         enrolled,
         {"type:scit": {"participant_goal": 50}, f"session_{retreat}": {"participant_goal": 30}},
     )
-    repo.fetch_session_prices.return_value = {9236361: Decimal(1800), 9236368: Decimal(1800), retreat: Decimal(900)}
+    repo.fetch_session_prices.return_value = {940000005: Decimal(1800), 940000007: Decimal(1800), retreat: Decimal(900)}
 
     result = await service.calculate_forecast(year=2026, session_types=["main", "scit", "tli"])
 

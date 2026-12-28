@@ -55,7 +55,7 @@ def mock_config() -> Generator[Any]:
     directly work without a real PocketBase connection.
 
     Mirrors the proven fixture in tests/integration/solver/
-    test_taste_of_camp_feasible.py so add_constraints() + add_objective()
+    test_short_session_feasible.py so add_constraints() + add_objective()
     run cleanly without a real ConfigLoader.
     """
     cfg = MagicMock()

@@ -24,9 +24,9 @@ from tests.unit.api.conftest import (
     wire_session_lineages,
 )
 
-ONE_WEEK_25 = create_mock_session(1001, "Taste", 2025, "main", "2025-06-15", "2025-06-21")
+ONE_WEEK_25 = create_mock_session(1001, "Starter", 2025, "main", "2025-06-15", "2025-06-21")
 TWO_WEEK_25 = create_mock_session(1002, "Long Stay", 2025, "main", "2025-06-22", "2025-07-05")
-ONE_WEEK_26 = create_mock_session(2001, "Taste", 2026, "main", "2026-06-14", "2026-06-20")
+ONE_WEEK_26 = create_mock_session(2001, "Starter", 2026, "main", "2026-06-14", "2026-06-20")
 TWO_WEEK_26 = create_mock_session(2002, "Long Stay", 2026, "main", "2026-06-21", "2026-07-04")
 SESSIONS = {
     2025: {1001: ONE_WEEK_25, 1002: TWO_WEEK_25},
@@ -204,7 +204,7 @@ class TestThisYearsSessionBarList:
 
         listed = await self._list(repo, session_types=["main", "embedded", "ag"])
 
-        assert listed == {2: ["Taste"], 4: ["Taste"], 6: ["Rock Quest"]}
+        assert listed == {2: ["Starter"], 4: ["Starter"], 6: ["Rock Quest"]}
 
     @pytest.mark.asyncio
     async def test_a_length_picks_no_part_of_the_list(self) -> None:

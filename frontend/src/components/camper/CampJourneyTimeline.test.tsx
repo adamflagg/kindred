@@ -114,12 +114,12 @@ describe('CampJourneyTimeline program-agnostic strings (#2113)', () => {
 
   it('prints the weekend’s subtitle with the mid-form name', () => {
     // The half that tells two numbered weekends apart, and the half CampMinder
-    // buries in a 54-character name. (Owner, 2026-09-22, G2: it now sits UNDER
+    // buries in a long name. (Owner, 2026-09-22, G2: it now sits UNDER
     // the name rather than beside it — pinned in the G2 block below.)
     const history: HistoricalRecord[] = [
       {
         year: 2026,
-        sessionName: 'Family Camp 8: JFAM Weekend w/ SFJCC (w/ kids 10 and under)',
+        sessionName: 'Family Camp 8: JFAM Weekend w/ Cityside JCC (w/ kids 10 and under)',
         sessionType: 'family',
       },
     ]
@@ -133,7 +133,7 @@ describe('CampJourneyTimeline program-agnostic strings (#2113)', () => {
 
     expect(screen.getByText('Family Camp 8')).toBeInTheDocument()
     expect(screen.getByText('JFAM')).toBeInTheDocument()
-    // And NOT the raw 54-character name that made this timeline unreadable.
+    // And NOT the raw long name that made this timeline unreadable.
     expect(screen.queryByText(/w\/ kids 10 and under/)).not.toBeInTheDocument()
   })
 
@@ -456,7 +456,7 @@ describe('CampJourneyTimeline one-grid layout (owner ruling 2026-09-22, G2)', ()
     { year: 2025, sessionName: 'Session 2', sessionType: 'main', bunkName: 'B-4' },
     {
       year: 2024,
-      sessionName: 'Family Camp 8: JFAM Weekend w/ SFJCC (w/ kids 10 and under)',
+      sessionName: 'Family Camp 8: JFAM Weekend w/ Cityside JCC (w/ kids 10 and under)',
       sessionType: 'family',
       bunkName: 'Cedar Lodge',
     },
@@ -549,7 +549,7 @@ describe('CampJourneyTimeline full detail (owner ruling 2026-09-22)', () => {
         history={[
           {
             year: 2024,
-            sessionName: 'Family Camp 8: JFAM Weekend w/ SFJCC (w/ kids 10 and under)',
+            sessionName: 'Family Camp 8: JFAM Weekend w/ Cityside JCC (w/ kids 10 and under)',
             sessionType: 'family',
             bunkName: 'Cedar Lodge',
           },

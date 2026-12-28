@@ -26,11 +26,10 @@ from api.services.lodging_rules import (
     conflict_aware_suggestion,
 )
 
-# Fictional throughout (tests/CLAUDE.md). Household CampMinder ids are ids, not
-# names, so §12.8's own worked figures are carried verbatim.
-THIS_HOUSEHOLD = 7990954
-OTHER_HOUSEHOLD = 10569302
-THIRD_HOUSEHOLD = 8604272
+# Fictional throughout (tests/CLAUDE.md), the household ids too.
+THIS_HOUSEHOLD = 2000001
+OTHER_HOUSEHOLD = 2000003
+THIRD_HOUSEHOLD = 2000002
 
 # IDENTITY IS `compare_party_key`, the join key this surface already shares
 # with `partyKey` in TypeScript -- so a PERSON-grain queue row (adult weekends

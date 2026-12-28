@@ -147,12 +147,12 @@ func TestChoiceStartDate(t *testing.T) {
 func TestChoiceBucket(t *testing.T) {
 	t.Parallel()
 	cases := map[string]string{
-		"Family Camp 1: Memorial Day Weekend (May 28- 31)":                   BucketFamilyCamp,
-		"Family Camp 5: Jewish Families of Color Weekend (September 9 - 12)": BucketFamilyCamp,
-		"Prospective Families Weekend (September 24 - 26)":                   BucketFamilyCamp,
-		"Women's Weekend (October 14 - 17)":                                  BucketAdultWeekend,
-		"Womens Weekend (October 14 - 17)":                                   BucketAdultWeekend,
-		"Men's Weekend (October 21 - 24)":                                    BucketAdultWeekend,
+		"Family Camp 1: Memorial Day Weekend (May 28- 31)":           BucketFamilyCamp,
+		"Family Camp 5: Harvest Families Weekend (September 9 - 12)": BucketFamilyCamp,
+		"Prospective Families Weekend (September 24 - 26)":           BucketFamilyCamp,
+		"Women's Weekend (October 14 - 17)":                          BucketAdultWeekend,
+		"Womens Weekend (October 14 - 17)":                           BucketAdultWeekend,
+		"Men's Weekend (October 21 - 24)":                            BucketAdultWeekend,
 	}
 	for label, want := range cases {
 		if got := ChoiceBucket(label); got != want {

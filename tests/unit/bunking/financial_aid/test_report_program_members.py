@@ -15,8 +15,8 @@ from bunking.financial_aid.reports.programs import (
 )
 from tests.unit.bunking.financial_aid.report_fixtures import req, rnd
 
-SESSION_2, TASTE_1, FAMILY_6 = 1000101, 1000104, 1000202
-SESSIONS = {SESSION_2: "camp_pool", TASTE_1: "camp_pool", FAMILY_6: "weekend_pool"}
+SESSION_2, STARTER_1, FAMILY_6 = 1000101, 1000104, 1000202
+SESSIONS = {SESSION_2: "camp_pool", STARTER_1: "camp_pool", FAMILY_6: "weekend_pool"}
 EMMA, LIAM, NOAH, OLIVIA, RILEY, SAMUEL = (
     f"req{name}00000001" for name in ("emma", "liam", "noah", "oliv", "rile", "samu")
 )
@@ -26,7 +26,7 @@ FIELD = {"apps": "apps", "asks": "asks", "awarded": "awarded_count"}
 def season() -> list[ReportRequest]:
     return [
         req(EMMA, rnd(1, ask="4000", posted="1500"), rnd(2, ask="1000", posted="400")),
-        req(LIAM, rnd(1, ask="2000", posted="1000"), household=1000002, session=TASTE_1),
+        req(LIAM, rnd(1, ask="2000", posted="1000"), household=1000002, session=STARTER_1),
         req(NOAH, rnd(1, ask="3000", posted="900"), household=1000003, standing="cancelled"),
         req(OLIVIA, rnd(1, ask="500"), household=1000004, session=UNMATCHED_SESSION),  # camp_pool, no session
         req(

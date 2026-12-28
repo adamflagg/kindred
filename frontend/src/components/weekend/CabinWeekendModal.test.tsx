@@ -35,8 +35,8 @@ function itemFixture(over: Partial<SessionAttributionQueueItem> = {}): SessionAt
     lastSeen: '2026-08-23 00:00:00.000Z',
     resolvedUnitNames: [],
     candidates: [
-      { sessionCmId: 9309515, short: 'FC2', dateRange: '', isSuggested: true },
-      { sessionCmId: 9309519, short: 'FC6', dateRange: '', isSuggested: false },
+      { sessionCmId: 940000010, short: 'FC2', dateRange: '', isSuggested: true },
+      { sessionCmId: 940000012, short: 'FC6', dateRange: '', isSuggested: false },
     ],
     isStale: false,
     ...over,
@@ -62,7 +62,7 @@ function renderModal(over: Partial<ComponentProps<typeof CabinWeekendModal>> = {
       <CabinWeekendModal
         isOpen
         onClose={vi.fn()}
-        weekendCmId={9309515}
+        weekendCmId={940000010}
         weekendLabel="FC2"
         {...over}
       />
@@ -79,12 +79,12 @@ describe('CabinWeekendModal', () => {
         itemFixture({
           id: 'q1',
           rawValue: 'Ridge I',
-          candidates: [{ sessionCmId: 9309515, short: 'FC2', dateRange: '', isSuggested: true }],
+          candidates: [{ sessionCmId: 940000010, short: 'FC2', dateRange: '', isSuggested: true }],
         }),
         itemFixture({
           id: 'q2',
           rawValue: 'River C',
-          candidates: [{ sessionCmId: 9366768, short: 'RSC', dateRange: '', isSuggested: true }],
+          candidates: [{ sessionCmId: 940000024, short: 'RSC', dateRange: '', isSuggested: true }],
         }),
       ],
       items: [],
@@ -133,7 +133,7 @@ describe('CabinWeekendModal', () => {
         itemFixture({
           id: 'q2',
           rawValue: 'River C',
-          candidates: [{ sessionCmId: 9366768, short: 'RSC', dateRange: '', isSuggested: true }],
+          candidates: [{ sessionCmId: 940000024, short: 'RSC', dateRange: '', isSuggested: true }],
         }),
       ],
       items: [],
@@ -165,7 +165,7 @@ describe('CabinWeekendModal', () => {
 
     await user.click(screen.getByRole('button', { name: /This is FC2/ }))
 
-    expect(confirm).toHaveBeenCalledWith(item, 9309515)
+    expect(confirm).toHaveBeenCalledWith(item, 940000010)
   })
 
   it('closes on Done', async () => {
@@ -311,7 +311,7 @@ describe('the way to every cabin that needs a weekend (#3511)', () => {
     })
     render(
       <MemoryRouter initialEntries={['/weekend/fc2/housing?year=2025&scenario=7']}>
-        <CabinWeekendModal isOpen onClose={vi.fn()} weekendCmId={9309515} weekendLabel="FC2" />
+        <CabinWeekendModal isOpen onClose={vi.fn()} weekendCmId={940000010} weekendLabel="FC2" />
       </MemoryRouter>
     )
     expect(screen.getByRole('link', { name: 'See the full list' })).toHaveAttribute(

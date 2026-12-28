@@ -89,7 +89,7 @@ class TestLocalizeHardMSOInfeasibility:
 
         We test against the skipped-path here because exercising the real
         solve path requires the live ConfigLoader (not the mock), which
-        is already covered via the Taste 1 sweep end-to-end.
+        is already covered via the one-week session sweep end-to-end.
         """
         si = DirectSolverInput(
             year=2026,

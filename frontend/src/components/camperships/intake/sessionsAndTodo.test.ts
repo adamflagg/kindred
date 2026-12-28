@@ -26,7 +26,7 @@ import {
 const S2 = 2000102
 const S3 = 2000103
 const S4 = 2000104
-const TASTE_1 = 2000105
+const S3A = 2000105
 const QUEST = 2000106
 const TWR = 2000108
 const FC3 = 2000203
@@ -37,8 +37,8 @@ const SESSIONS: IntakeSessionOut[] = [
   { session_cm_id: S3, name: 'Session 3', session_type: 'main', program_key: 'summer' },
   { session_cm_id: S4, name: 'Session 4', session_type: 'main', program_key: 'summer' },
   {
-    session_cm_id: TASTE_1,
-    name: 'Taste of Camp 1',
+    session_cm_id: S3A,
+    name: 'Session 3a',
     session_type: 'embedded',
     program_key: 'summer',
   },
@@ -89,10 +89,10 @@ const NOAH = intakeRow({
   camper_name: 'Noah Garcia',
   answers: [],
   registration_ask: { amount: 1500, on: null },
-  enrolled_session_cm_ids: [TASTE_1, FC3],
+  enrolled_session_cm_ids: [S3A, FC3],
   why_not: 'registration_ask_ambiguous',
   gap_sessions: [
-    { session_cm_id: TASTE_1, program_key: 'summer', campminder_amount: null },
+    { session_cm_id: S3A, program_key: 'summer', campminder_amount: null },
     { session_cm_id: FC3, program_key: 'family_camp', campminder_amount: null },
   ],
   can_add: true,
@@ -257,7 +257,7 @@ describe('On the aid form (B3)', () => {
     const alsoSummer = {
       ...kid,
       not_on_form_programs: ['summer'],
-      enrolled_session_cm_ids: [FC3, TASTE_1],
+      enrolled_session_cm_ids: [FC3, S3A],
     }
     expect(onFormLines(alsoSummer, names, PROGRAMS)).toEqual([
       { text: "On the family's form", muted: true },
@@ -312,7 +312,7 @@ describe('Sessions (B3)', () => {
   it('draws the six rows as the mock does', () => {
     expect(line(EMMA)).toEqual(['enrolled S2 request', 'enrolled TWR none'])
     expect(line(MATEO)).toEqual(["enrolled River 'n' Ridge Quest none"])
-    expect(line(NOAH)).toEqual(['enrolled Taste 1 none', 'enrolled FC3 none'])
+    expect(line(NOAH)).toEqual(['enrolled S3a none', 'enrolled FC3 none'])
     expect(line(JOHNSON_FAMILY)).toEqual(['enrolled FC3 request', 'enrolled FC6 none'])
     expect(line(SAM_FAMILY)).toEqual(['enrolled FC3 request', 'enrolled FC6 none'])
     expect(line(LIAM)).toEqual(['left S3 request', 'enrolled S4 none'])
@@ -433,7 +433,7 @@ describe("What to do (B3): the six rows, in the mock's words", () => {
     [
       'Noah',
       NOAH,
-      "The family entered $1,500 at registration, but Noah is in Taste 1 and FC3, so we can't tell which it's for. Add the request to the right one.",
+      "The family entered $1,500 at registration, but Noah is in S3a and FC3, so we can't tell which it's for. Add the request to the right one.",
     ],
     [
       'Johnson',
@@ -482,14 +482,12 @@ describe("What to do (B3): the six rows, in the mock's words", () => {
   })
 
   it("names every session the amount could be for, though a Family Camp weekend's gap sits on the household row", () => {
-    // The API's shape on the preview: Noah's FC3 gap is the household's, so his row's gaps list Taste 1 alone.
+    // The API's shape on the preview: Noah's FC3 gap is the household's, so his row's gaps list S3a alone.
     const row = {
       ...NOAH,
-      gap_sessions: [{ session_cm_id: TASTE_1, program_key: 'summer', campminder_amount: null }],
+      gap_sessions: [{ session_cm_id: S3A, program_key: 'summer', campminder_amount: null }],
     }
-    expect(todoText(row, names, programs)).toMatch(
-      /Noah is in (Taste 1 and FC3|FC3 and Taste 1), so/
-    )
+    expect(todoText(row, names, programs)).toMatch(/Noah is in (S3a and FC3|FC3 and S3a), so/)
   })
 })
 

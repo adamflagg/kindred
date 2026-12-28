@@ -45,9 +45,9 @@ async def test_a_first_build_creates_one_application_per_family_and_one_request_
         "billed",
     )
     # Waitlisted only: registration first (owner ruling 2026-09-27) sets no session until enrolled.
-    taste = store.request_for(person=1000021, program="summer")
-    assert (taste.session_cm_id, taste.session_resolution, taste.status) == (0, "unmatched", "unmatched_session")
-    assert {"code": "unmatched_session", "detail": {"candidates": []}} in [dict(f) for f in taste.flags]
+    starter = store.request_for(person=1000021, program="summer")
+    assert (starter.session_cm_id, starter.session_resolution, starter.status) == (0, "unmatched", "unmatched_session")
+    assert {"code": "unmatched_session", "detail": {"candidates": []}} in [dict(f) for f in starter.flags]
     assert (report.households, report.requests_created, report.rows_without_household, report.rows_without_request) == (
         2,
         3,

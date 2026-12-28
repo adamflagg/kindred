@@ -53,7 +53,7 @@ const SESSIONS = [
   session(1002, 'Session 2', 'main', '2027-06-14', '2027-06-26'),
   session(1003, 'Session 2a', 'embedded', '2027-06-14', '2027-06-22'),
   session(1004, 'Session 3', 'main', '2027-07-01', '2027-07-20'),
-  session(3001, 'Rock and River Quest', 'quest', '2027-06-14', '2027-06-26'),
+  session(3001, 'Pine and Creek Quest', 'quest', '2027-06-14', '2027-06-26'),
   session(4001, 'Family Camp 1: Spring Weekend', 'family', '2027-05-28', '2027-05-31'),
   session(4002, 'Family Camp 2', 'family', '2027-08-20', '2027-08-23'),
   session(4101, 'Adult Reg: Family Camp 1', 'family_adult', '2027-05-28', '2027-05-31', 4001),
@@ -93,7 +93,7 @@ describe('fees by length', () => {
     expect(box('Session 2a Fee')).toHaveClass('text-primary')
     expect(rowOf('session_1003').getByText('filled from Session 2')).toBeInTheDocument()
     expect(box('Session 3 Fee')).toHaveValue('')
-    expect(box('Rock and River Quest Fee')).toHaveValue('')
+    expect(box('Pine and Creek Quest Fee')).toHaveValue('')
     expect(screen.getByText('2 changes not saved')).toBeInTheDocument()
     await user.click(saveButton())
     await waitFor(() =>

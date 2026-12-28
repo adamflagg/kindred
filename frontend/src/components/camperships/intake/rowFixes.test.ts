@@ -14,7 +14,7 @@ import { sessionLines } from './sessionsAndTodo'
 const S2 = 2000102
 const S3 = 2000103
 const S4 = 2000104
-const TASTE_1 = 2000105
+const S3A = 2000105
 const TWR = 2000108
 const FC3 = 2000203
 const FC6 = 2000206
@@ -24,7 +24,7 @@ const SESSIONS: IntakeSessionOut[] = [
   { session_cm_id: S3, name: 'Session 3', session_type: 'main', program_key: 'summer' },
   { session_cm_id: S4, name: 'Session 4', session_type: 'main', program_key: 'summer' },
   {
-    session_cm_id: TASTE_1,
+    session_cm_id: S3A,
     name: 'Starter Camp 1',
     session_type: 'embedded',
     program_key: 'summer',
@@ -61,10 +61,10 @@ const NOAH = intakeRow({
   key: '1:12',
   camper_name: 'Noah Garcia',
   registration_ask: { amount: 1500, on: null },
-  enrolled_session_cm_ids: [TASTE_1, FC3],
+  enrolled_session_cm_ids: [S3A, FC3],
   why_not: 'registration_ask_ambiguous',
   gap_sessions: [
-    { session_cm_id: TASTE_1, program_key: 'summer', campminder_amount: null },
+    { session_cm_id: S3A, program_key: 'summer', campminder_amount: null },
     { session_cm_id: FC3, program_key: 'family_camp', campminder_amount: null },
   ],
   can_add: true,
@@ -171,7 +171,7 @@ describe('chipFix: what a session chip opens, and its tint', () => {
     const row = {
       ...NOAH,
       gap_sessions: [
-        { session_cm_id: TASTE_1, program_key: 'summer', campminder_amount: null },
+        { session_cm_id: S3A, program_key: 'summer', campminder_amount: null },
         {
           session_cm_id: FC3,
           program_key: 'family_camp',
@@ -181,7 +181,7 @@ describe('chipFix: what a session chip opens, and its tint', () => {
       ],
     }
     expect(chips(row)).toEqual([
-      ['amber', 'add', '', TASTE_1],
+      ['amber', 'add', '', S3A],
       [null, 'add', '', FC3],
     ])
   })
@@ -192,7 +192,7 @@ describe('chipFix: what a session chip opens, and its tint', () => {
       ['amber', 'add', '', TWR],
     ])
     expect(chips(NOAH)).toEqual([
-      ['amber', 'add', '', TASTE_1],
+      ['amber', 'add', '', S3A],
       ['amber', 'add', '', FC3],
     ])
   })

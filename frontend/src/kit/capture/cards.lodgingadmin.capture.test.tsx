@@ -206,13 +206,13 @@ const ATTRIBUTION: SessionAttributionQueueItem = {
   resolvedUnitNames: ['Willow 1'],
   candidates: [
     {
-      sessionCmId: 9309515,
+      sessionCmId: 940000010,
       short: 'Family Camp 2',
       dateRange: 'Aug 20–23, 2026',
       isSuggested: true,
     },
     {
-      sessionCmId: 9309519,
+      sessionCmId: 940000012,
       short: 'Family Camp 6',
       dateRange: 'Sep 24–27, 2026',
       isSuggested: false,

@@ -664,11 +664,11 @@ describe('sessionFlowToSankeyData', () => {
     })
     expect(result).not.toBeNull()
 
-    // Source sorted by 2025 dates: Taste (Jun 8), Session 2 (Jun 15), Session 4 (Jul 27)
+    // Source sorted by 2025 dates: Starter Camp (Jun 8), Session 2 (Jun 15), Session 4 (Jul 27)
     expect(result!.nodes[0]!.name).toBe('Starter Camp (from)')
     expect(result!.nodes[1]!.name).toBe('Session 2 (from)')
     expect(result!.nodes[2]!.name).toBe('Session 4 (from)')
-    // Target sorted by 2026 dates: Taste 1 (Jun 7), Session 2 (Jun 14), Session 4 (Jul 26)
+    // Target sorted by 2026 dates: Starter Camp 1 (Jun 7), Session 2 (Jun 14), Session 4 (Jul 26)
     expect(result!.nodes[3]!.name).toBe('Starter Camp 1 (to)')
     expect(result!.nodes[4]!.name).toBe('Session 2 (to)')
     expect(result!.nodes[5]!.name).toBe('Session 4 (to)')

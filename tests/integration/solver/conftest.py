@@ -9,7 +9,7 @@ connection.
 
 Lives in this conftest so future integration tests under
 tests/integration/solver/ can opt in; test_satvar_predicate_alignment.py is
-the current consumer. The sibling test_taste_of_camp_feasible.py keeps its own
+the current consumer. The sibling test_short_session_feasible.py keeps its own
 variant — it runs the full solve()+scoring path and injects the mock itself as
 the ConfigLoader singleton, which the shallow _PenaltyStubLoader here does not
 cover.

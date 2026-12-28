@@ -255,7 +255,7 @@ class TestValidateRequestsCrossSession:
 class TestValidateRequestsPairNoSharedBunk:
     """bunk_with between campers with no shared eligible bunk is impossible.
 
-    The Taste-1 infeasibility uncovered by PR #1391 (Stage 4 hard MSO) traced
+    The one-week session infeasibility uncovered by PR #1391 (Stage 4 hard MSO) traced
     to cross-gender bunk_with MP requests slipping past _validate_requests.
     The hard MP constraint then forced co-placement that gender constraints
     forbid → INFEASIBLE.

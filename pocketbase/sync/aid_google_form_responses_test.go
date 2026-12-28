@@ -1076,7 +1076,7 @@ func TestAidFormChoicesMapByNumberOrNameNotDate(t *testing.T) {
 		// Starts the same day as Family Camp 6: a date match would make FC6 unclear.
 		{cmID: ww2, name: "Mystery Weekend", kind: sessionTypeFamily, startDate: "2027-09-16"},
 	}}
-	fc5Label := "Family Camp 5: Jewish Families of Color Weekend (September 9 - 12)"
+	fc5Label := "Family Camp 5: Harvest Families Weekend (September 9 - 12)"
 	fc6Label := "Family Camp 6 (September 16 - 19)"
 	moved := "Family Camp 6 (September 23 - 26)" // the label's date disagrees with FC6's start
 	pfwLabel := "Prospective Families Weekend (September 24 - 26)"

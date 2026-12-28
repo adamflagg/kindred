@@ -15,40 +15,40 @@ func TestTransformTransactionToPB(t *testing.T) {
 
 	// Build lookup maps for relation resolution
 	lookupMaps := TransactionLookupMaps{
-		FinancialCategories: map[int]string{22650: "pb_cat_22650"},
+		FinancialCategories: map[int]string{99001: "pb_cat_99001"},
 		PaymentMethods:      map[int]string{1: "pb_pm_1"},
-		Sessions:            map[int]string{9335115: "pb_session_9335115"},
+		Sessions:            map[int]string{940000015: "pb_session_940000015"},
 		SessionGroups:       map[int]string{100: "pb_group_100"},
 		Divisions:           map[int]string{85: "pb_div_85"},
-		Persons:             map[int]string{3451504: "pb_person_3451504"},
-		Households:          map[int]string{3539709: "pb_hh_3539709"},
+		Persons:             map[int]string{1000001: "pb_person_1000001"},
+		Households:          map[int]string{2000001: "pb_hh_2000001"},
 	}
 
 	// Mock CampMinder API response (lowercase field names per OpenAPI spec)
 	transactionData := map[string]any{
-		"transactionId":          float64(57783711),
+		"transactionId":          float64(60000001),
 		"transactionNumber":      float64(12345),
 		"season":                 float64(2025),
-		"postDate":               "2025-11-11T17:05:26.363Z",
-		"effectiveDate":          "2025-11-11T00:00:00Z",
+		"postDate":               "2025-11-18T17:20:15.250Z",
+		"effectiveDate":          "2025-11-18T00:00:00Z",
 		"isReversed":             false,
 		"reversalDate":           nil,
-		"financialCategoryId":    float64(22650),
+		"financialCategoryId":    float64(99001),
 		"description":            "Session 2 - Camper Fee",
 		"quantity":               float64(1),
-		"unitAmount":             float64(128.0),
-		"amount":                 float64(128.0),
+		"unitAmount":             float64(120.0),
+		"amount":                 float64(120.0),
 		"recognitionGLAccountId": "1000",
 		"deferralGLAccountId":    "2000",
 		"glAccountNote":          "Test GL note",
 		"transactionNote":        "Test transaction note",
 		"paymentMethodId":        float64(1),
-		"sessionId":              float64(9335115),
+		"sessionId":              float64(940000015),
 		"programId":              float64(500),
 		"sessionGroupId":         float64(100),
 		"divisionId":             float64(85),
-		"personId":               float64(3451504),
-		"householdId":            float64(3539709),
+		"personId":               float64(1000001),
+		"householdId":            float64(2000001),
 		"serviceStartDate":       "2025-06-15T00:00:00Z",
 		"serviceEndDate":         "2025-07-13T00:00:00Z",
 	}
@@ -59,16 +59,16 @@ func TestTransformTransactionToPB(t *testing.T) {
 	}
 
 	t.Run("identity_fields", func(t *testing.T) {
-		verifyIntField(t, pbData, "cm_id", 57783711)
+		verifyIntField(t, pbData, "cm_id", 60000001)
 		verifyIntField(t, pbData, "transaction_number", 12345)
 		verifyIntField(t, pbData, "year", 2025)
 	})
 
 	t.Run("dates", func(t *testing.T) {
-		// postDate is an instant on a Mountain wall clock: 2025-11-11 17:05 MST = 00:05 UTC next day.
-		verifyStringField(t, pbData, "post_date", "2025-11-12 00:05:26Z")
+		// postDate is an instant on a Mountain wall clock: 2025-11-18 17:20 MST = 00:20 UTC next day.
+		verifyStringField(t, pbData, "post_date", "2025-11-19 00:20:15Z")
 		// The three calendar dates stay dates: midnight is not shifted.
-		verifyStringField(t, pbData, "effective_date", "2025-11-11 00:00:00Z")
+		verifyStringField(t, pbData, "effective_date", "2025-11-18 00:00:00Z")
 		verifyStringField(t, pbData, "service_start_date", "2025-06-15 00:00:00Z")
 		verifyStringField(t, pbData, "service_end_date", "2025-07-13 00:00:00Z")
 	})
@@ -88,18 +88,18 @@ func TestTransformTransactionToPB(t *testing.T) {
 
 	t.Run("amounts", func(t *testing.T) {
 		verifyIntField(t, pbData, "quantity", 1)
-		verifyFloatField(t, pbData, "unit_amount", 128.0)
-		verifyFloatField(t, pbData, "amount", 128.0)
+		verifyFloatField(t, pbData, "unit_amount", 120.0)
+		verifyFloatField(t, pbData, "amount", 120.0)
 	})
 
 	t.Run("relations", func(t *testing.T) {
-		verifyStringField(t, pbData, "financial_category", "pb_cat_22650")
+		verifyStringField(t, pbData, "financial_category", "pb_cat_99001")
 		verifyStringField(t, pbData, "payment_method", "pb_pm_1")
-		verifyStringField(t, pbData, "session", "pb_session_9335115")
+		verifyStringField(t, pbData, "session", "pb_session_940000015")
 		verifyStringField(t, pbData, "session_group", "pb_group_100")
 		verifyStringField(t, pbData, "division", "pb_div_85")
-		verifyStringField(t, pbData, "person", "pb_person_3451504")
-		verifyStringField(t, pbData, "household", "pb_hh_3539709")
+		verifyStringField(t, pbData, "person", "pb_person_1000001")
+		verifyStringField(t, pbData, "household", "pb_hh_2000001")
 		verifyIntField(t, pbData, "program_id", 500)
 	})
 }
@@ -231,8 +231,8 @@ func TestTransformTransactionToPB_NullOptionalFields(t *testing.T) {
 	transactionData := map[string]any{
 		"transactionId":          float64(12345),
 		"season":                 float64(2025),
-		"postDate":               "2025-11-11T00:00:00Z",
-		"effectiveDate":          "2025-11-11T00:00:00Z",
+		"postDate":               "2025-11-18T00:00:00Z",
+		"effectiveDate":          "2025-11-18T00:00:00Z",
 		"isReversed":             false,
 		"financialCategoryId":    float64(100),
 		"amount":                 float64(50.0),
@@ -372,7 +372,7 @@ func TestTransformTransactionToPB_KeepsRawIDsThatDoNotResolve(t *testing.T) {
 	data := map[string]any{
 		"transactionId": float64(3), "season": float64(2026), "amount": 10.0,
 		"personId": float64(9100001), "householdId": float64(9110001),
-		"sessionId": float64(9120001), "financialCategoryId": float64(22650),
+		"sessionId": float64(9120001), "financialCategoryId": float64(99001),
 	}
 	pbData, err := s.transformTransactionToPB(data, 2026, lookups)
 	if err != nil {
@@ -381,7 +381,7 @@ func TestTransformTransactionToPB_KeepsRawIDsThatDoNotResolve(t *testing.T) {
 	verifyIntField(t, pbData, "person_cm_id", 9100001)
 	verifyIntField(t, pbData, "household_cm_id", 9110001)
 	verifyIntField(t, pbData, "session_cm_id", 9120001)
-	verifyIntField(t, pbData, "financial_category_cm_id", 22650)
+	verifyIntField(t, pbData, "financial_category_cm_id", 99001)
 	verifyStringField(t, pbData, "household", "pb_hh_9110001")
 	if _, set := pbData["person"]; set {
 		t.Error("person relation must stay unset when the id does not resolve")

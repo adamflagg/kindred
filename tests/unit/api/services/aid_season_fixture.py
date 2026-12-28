@@ -49,7 +49,7 @@ PRIOR_SEASON: Final = YEAR - 1
 # --- CampMinder ids (synthetic) ------------------------------------------------------------------------------------
 JOHNSON, GARCIA, CHEN, SAM, RIVERA, OKAFOR = 6000101, 6000102, 6000103, 6000104, 6000105, 6000106
 EMMA, DANA, LIAM, OLIVIA, RILEY, MAYA, NOAH, AVA, SAMUEL = range(7000101, 7000110)
-SUMMER_SESSION, TASTE_SESSION, FAMILY_CAMP_SESSION = 1000101, 1000104, 1000202
+SUMMER_SESSION, STARTER_SESSION, FAMILY_CAMP_SESSION = 1000101, 1000104, 1000202
 CAMPER_POC_FIELD, ADULT_POC_FIELD, UNRELATED_FIELD = 165525, 209079, 165526
 # Ledger transactions
 T_EMMA_CAMP, T_CHEN_CAMP, T_GARCIA_CAMP, T_EMMA_GRANT, T_OKAFOR_GRANT, T_PRIOR = (
@@ -510,7 +510,7 @@ def _attendees() -> list[Any]:
 
     return [
         attendee("1", EMMA, SUMMER_SESSION, 2, "2027-02-01"),
-        attendee("2", LIAM, TASTE_SESSION, 2, "2027-02-02"),
+        attendee("2", LIAM, STARTER_SESSION, 2, "2027-02-02"),
         attendee("3", OLIVIA, SUMMER_SESSION, 32, "2027-04-10"),  # CampMinder cancelled her registration
         attendee("4", RILEY, FAMILY_CAMP_SESSION, 2, "2027-02-03"),
         attendee("5", MAYA, FAMILY_CAMP_SESSION, 2, "2027-02-03"),
@@ -596,7 +596,7 @@ def _requests() -> list[Any]:
 
     return [
         request(REQ_EMMA, JOHNSON, EMMA, SUMMER_SESSION, 4000.0),
-        request(REQ_LIAM, GARCIA, LIAM, TASTE_SESSION, 1500.0, program_option_text="Starter Camp 1"),
+        request(REQ_LIAM, GARCIA, LIAM, STARTER_SESSION, 1500.0, program_option_text="Starter Camp 1"),
         request(REQ_OLIVIA, CHEN, OLIVIA, SUMMER_SESSION, 3000.0),
         request(
             REQ_SAM,
@@ -810,7 +810,7 @@ def _overrides() -> list[Any]:
         )
 
     return [
-        override("1", T_GARCIA_CAMP, LIAM, TASTE_SESSION),
+        override("1", T_GARCIA_CAMP, LIAM, STARTER_SESSION),
         override("9", T_PRIOR, DANA, SUMMER_SESSION, PRIOR_SEASON),  # look-alike on the same-year-shape txn
     ]
 

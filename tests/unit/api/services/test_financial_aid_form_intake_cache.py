@@ -37,7 +37,7 @@ from tests.unit.api.services.test_financial_aid_form_intake import (
     RILEY,
     SAM,
     SESSION_2,
-    TASTE_1,
+    STARTER_1,
     _d170_store,
     enrolled,
     intake,
@@ -253,7 +253,7 @@ async def test_recording_campminders_round_1_clears_it(listening: None) -> None:
     before = await _cached(store).aid_on_no_request(YEAR)
     assert SAM in {line.household_cm_id for line in before.lines}
     await FinancialAidCaseworkService(store).add_request(
-        YEAR, SAM, RILEY, TASTE_1, 2500.0, "Assessed by phone", ACTOR, round1_campminder=2300.0
+        YEAR, SAM, RILEY, STARTER_1, 2500.0, "Assessed by phone", ACTOR, round1_campminder=2300.0
     )
     after = await _cached(store).aid_on_no_request(YEAR)
     assert SAM not in {line.household_cm_id for line in after.lines}

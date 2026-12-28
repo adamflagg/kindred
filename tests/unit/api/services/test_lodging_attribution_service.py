@@ -24,9 +24,9 @@ from api.services.lodging_roster_service import _resolve_write_in_covers
 
 YEAR = 2026
 
-# CampMinder ids are ids, not names, so §12.8's own worked figures stand.
-HH_AMBIGUOUS = 7990954
-HH_HOLDER = 10569302
+# Made-up household ids, the same two test_lodging_attribution_rules.py uses.
+HH_AMBIGUOUS = 2000001
+HH_HOLDER = 2000003
 
 FC1_PB, FC1 = "s_fc1", 1000001
 FC2_PB, FC2 = "s_fc2", 1000002

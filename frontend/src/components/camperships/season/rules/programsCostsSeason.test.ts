@@ -75,7 +75,7 @@ describe('Adult Reg on the Rules card (owner 2026-12-21)', () => {
 describe('a session nobody has filed (owner 2026-12-21, option A)', () => {
   it('is its own list, never Not open to aid', () => {
     expect(view().unfiled.map((r) => [r.session.name, r.group, r.program])).toEqual([
-      ['Winter Service Weekend', UNFILED, null],
+      ['Winter Helpers Weekend', UNFILED, null],
     ])
     expect(view().notOpen.map((r) => r.session.cmId)).not.toContain(1002402)
     expect(view().notOpen.every((r) => r.group === NOT_OPEN)).toBe(true)
@@ -102,7 +102,7 @@ describe('names on the card', () => {
   it('splits a weekend’s stable name from this year’s', () => {
     expect(cardNames(row(1002202)!)).toMatchObject({
       name: 'Family Camp 2',
-      yearName: 'Keshet LGBTQ+ Family Camp',
+      yearName: 'Pride LGBTQ+ Family Camp',
     })
     expect(cardNames(row(1002203)!)).toMatchObject({ name: 'Family Camp 3', yearName: '' })
     expect(cardNames(row(1002204)!)).toMatchObject({
@@ -119,7 +119,7 @@ describe('names on the card', () => {
   it('names Not open to aid once per program', () => {
     expect(notOpenNames(view().notOpen).map((n) => n.name)).toEqual([
       'Hebrew 1',
-      'Staff Kids at Camp',
+      'Crew Kids at Camp',
     ])
   })
 

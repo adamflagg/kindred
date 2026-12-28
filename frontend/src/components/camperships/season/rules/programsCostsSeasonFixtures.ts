@@ -14,23 +14,23 @@ const s = (
 
 export const SEASON: readonly CatalogSession[] = [
   s(1002101, 'Session 2', '2027-06-20', '2027-07-04', 'main'),
-  s(1002102, 'Quest H20', '2027-07-05', '2027-07-25', 'quest'),
+  s(1002102, 'Quest Lakeshore', '2027-07-05', '2027-07-25', 'quest'),
   s(1002103, 'Counselor In-Training', '2027-06-20', '2027-07-18', 'scit'),
   s(1002104, 'Specialist In-Training', '2027-06-20', '2027-07-18', 'scit'),
   s(1002501, "Camp's B*Mitzvah Program Year 1 - East Bay", '2027-01-10', '2027-05-10', 'bmitzvah'),
   s(1002201, 'Family Camp 1: Memorial Day Weekend', '2027-05-28', '2027-05-31', 'family'),
-  s(1002202, 'Family Camp 2: Keshet LGBTQ+ Family Camp', '2027-08-19', '2027-08-22', 'family'),
+  s(1002202, 'Family Camp 2: Pride LGBTQ+ Family Camp', '2027-08-19', '2027-08-22', 'family'),
   s(1002203, 'Family Camp 3', '2027-08-26', '2027-08-29', 'family'),
   s(1002204, 'Prospective Families Weekend', '2027-09-30', '2027-10-02', 'family'),
   s(1002301, 'Adult Reg: Family Camp 1 (Memorial Day Weekend)', '2027-05-28', '2027-05-31', 'family_adult', 1002201), // prettier-ignore
-  s(1002302, 'Adult Reg: Family Camp 2 (Keshet LGBTQ Weekend)', '2027-08-19', '2027-08-22', 'family_adult', 1002202), // prettier-ignore
+  s(1002302, 'Adult Reg: Family Camp 2 (Pride LGBTQ Weekend)', '2027-08-19', '2027-08-22', 'family_adult', 1002202), // prettier-ignore
   s(1002303, 'Adult Reg: Family Camp 3', '2027-08-26', '2027-08-29', 'family_adult', 1002203),
   s(1002309, 'Adult Reg: Lakeside Weekend', '2027-10-08', '2027-10-10', 'family_adult'),
   s(1002401, "Women's Weekend", '2027-10-14', '2027-10-17', 'adult'),
-  s(1002402, 'Winter Service Weekend', '2027-12-17', '2027-12-19', 'adult'),
+  s(1002402, 'Winter Helpers Weekend', '2027-12-17', '2027-12-19', 'adult'),
   s(1002901, 'Hebrew 1 - Wednesdays at 4pm', '2027-01-06', '2027-05-26', 'hebrew'),
   s(1002902, 'Hebrew 1 - Wednesdays at 5:00pm', '2027-01-06', '2027-05-26', 'hebrew'),
-  s(1002903, 'Staff Kids at Camp', '2027-06-20', '2027-08-15', 'other'),
+  s(1002903, 'Crew Kids at Camp', '2027-06-20', '2027-08-15', 'other'),
 ]
 
 export const SEASON_GROUPS: readonly ApiAidGroup[] = [
@@ -39,7 +39,7 @@ export const SEASON_GROUPS: readonly ApiAidGroup[] = [
   { pool: 'weekend_pool', label: 'Weekend Programs', equity_class: 'family' },
 ]
 
-/** Winter Service Weekend is in no program; Adult Reg: Family Camp 3 is listed nowhere, so it follows its weekend. */
+/** Winter Helpers Weekend is in no program; Adult Reg: Family Camp 3 is listed nowhere, so it follows its weekend. */
 export function seasonDoc(): ProgramsCostsDoc {
   const open = { cost_source: 'catalog' as const, table_from_equity_class: true }
   return {

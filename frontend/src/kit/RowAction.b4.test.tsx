@@ -125,7 +125,7 @@ describe('stacked lines in a narrow action column (B4 review, 2026-12-08)', () =
       {
         id: 'a',
         specs: [
-          { label: 'Cancel Request…', tone: 'main', tag: 'Taste 1', onClick: vi.fn() },
+          { label: 'Cancel Request…', tone: 'main', tag: 'Session 1', onClick: vi.fn() },
           { label: 'Check Request…', tone: 'main', tag: 'River `n` Ridge Quest', onClick: vi.fn() },
         ],
       },

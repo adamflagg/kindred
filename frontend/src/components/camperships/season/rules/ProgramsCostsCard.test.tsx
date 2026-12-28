@@ -682,12 +682,12 @@ describe('a season of weekends', () => {
     edit()
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
     const ask = within(screen.getByTestId('pc-unfiled'))
-    expect(ask.getByText('Winter Service Weekend')).toBeInTheDocument()
+    expect(ask.getByText('Winter Helpers Weekend')).toBeInTheDocument()
     expect(ask.getByText('Dec 17–19')).toBeInTheDocument()
     expect(ask.getByRole('button', { name: 'Group: Choose a group' })).toBeInTheDocument()
     await userEvent.click(ask.getByRole('button', { name: 'Not Open to Aid' }))
     expect(screen.queryByTestId('pc-unfiled')).toBeNull()
-    expect(screen.getByTestId('pc-group-none')).toHaveTextContent('Winter Service Weekend')
+    expect(screen.getByTestId('pc-group-none')).toHaveTextContent('Winter Helpers Weekend')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(writes.send).toHaveBeenCalled())
     const sent = writes.send.mock.calls[0]?.[0] as {
@@ -715,7 +715,7 @@ describe('a season of weekends', () => {
     const filed = within(screen.getByTestId('pc-row-1002402'))
     await userEvent.click(filed.getByRole('button', { name: 'Group: Not open to aid' }))
     await userEvent.click(screen.getByRole('option', { name: 'No group yet' }))
-    expect(screen.getByTestId('pc-unfiled')).toHaveTextContent('Winter Service Weekend')
+    expect(screen.getByTestId('pc-unfiled')).toHaveTextContent('Winter Helpers Weekend')
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   })
 
@@ -789,16 +789,16 @@ describe('a season of weekends', () => {
   it('counts the names in the Not open to aid line, a program with two class times once', () => {
     render(<ProgramsCostsCard {...seasonProps()} />)
     expect(screen.getByTestId('pc-not-open')).toHaveTextContent(
-      'Not open to aid (2) Hebrew 1 · Staff Kids at Camp'
+      'Not open to aid (2) Hebrew 1 · Crew Kids at Camp'
     )
   })
 
   it('counts the same while editing, and says how many rows an open fold holds when that is more', async () => {
     edit()
     const none = screen.getByTestId('pc-group-none')
-    expect(none).toHaveTextContent('(2) Hebrew 1 · Staff Kids at Camp')
+    expect(none).toHaveTextContent('(2) Hebrew 1 · Crew Kids at Camp')
     await userEvent.click(screen.getByRole('button', { name: /Not open to aid$/ }))
-    expect(none).toHaveTextContent('(2 names, 3 rows) Hebrew 1 · Staff Kids at Camp')
+    expect(none).toHaveTextContent('(2 names, 3 rows) Hebrew 1 · Crew Kids at Camp')
     await userEvent.click(screen.getByRole('button', { name: 'Not Open to Aid' }))
     expect(none).toHaveTextContent('(3 names, 4 rows)')
   })
@@ -815,7 +815,7 @@ describe('a season of weekends', () => {
   it('folds Not open to aid while editing, opening on a click', async () => {
     edit()
     expect(screen.queryByTestId('pc-row-1002901')).toBeNull()
-    expect(screen.getByTestId('pc-group-none')).toHaveTextContent('Hebrew 1 · Staff Kids at Camp')
+    expect(screen.getByTestId('pc-group-none')).toHaveTextContent('Hebrew 1 · Crew Kids at Camp')
     await userEvent.click(screen.getByRole('button', { name: /Not open to aid/ }))
     expect(screen.getByTestId('pc-row-1002901')).toBeInTheDocument()
   })

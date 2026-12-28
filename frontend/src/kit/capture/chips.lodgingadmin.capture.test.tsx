@@ -155,13 +155,13 @@ function attributionItem(
     resolvedUnitNames: ['Willow 1'],
     candidates: [
       {
-        sessionCmId: 9309515,
+        sessionCmId: 940000010,
         short: 'Family Camp 2',
         dateRange: 'Aug 20–23, 2026',
         isSuggested: true,
       },
       {
-        sessionCmId: 9309519,
+        sessionCmId: 940000012,
         short: 'Family Camp 6',
         dateRange: 'Sep 24–27, 2026',
         isSuggested: false,
@@ -294,8 +294,8 @@ describe('chip capture 03b: lodging admin', () => {
           rawValue: 'Ridge 4',
           householdCmId: 2000002,
           candidates: [
-            { sessionCmId: 9309519, short: 'FC6', dateRange: '', isSuggested: true },
-            { sessionCmId: 9309521, short: 'FC8', dateRange: '', isSuggested: false },
+            { sessionCmId: 940000012, short: 'FC6', dateRange: '', isSuggested: true },
+            { sessionCmId: 940000013, short: 'FC8', dateRange: '', isSuggested: false },
           ],
         }),
       ],
@@ -304,7 +304,7 @@ describe('chip capture 03b: lodging admin', () => {
     })
     render(
       <MemoryRouter>
-        <CabinWeekendModal isOpen onClose={vi.fn()} weekendCmId={9309515} weekendLabel="FC2" />
+        <CabinWeekendModal isOpen onClose={vi.fn()} weekendCmId={940000010} weekendLabel="FC2" />
       </MemoryRouter>
     )
     expectFixture('chip', 'cabin-weekend-modal-two-items', normalisedHtml(document.body))

@@ -92,11 +92,11 @@ describe('CamperLink', () => {
 
     it('renders as plain text when personCmId is negative (placeholder)', () => {
       renderWithRouter(
-        <CamperLink personCmId={-707171137} displayName="Ella Lanford" isConfirmed={true} />
+        <CamperLink personCmId={-675018308} displayName="Fiona Lindqvist" isConfirmed={true} />
       )
 
       expect(screen.queryByRole('link')).not.toBeInTheDocument()
-      expect(screen.getByText('Ella Lanford')).toBeInTheDocument()
+      expect(screen.getByText('Fiona Lindqvist')).toBeInTheDocument()
     })
 
     it('renders as plain text when personCmId is zero', () => {
