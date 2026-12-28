@@ -161,6 +161,12 @@ func TestRosterCamperName(t *testing.T) {
 		{"falls back to first name", "", "Oliver", "Chen", "Oliver Chen"},
 		{"falls back when preferred is whitespace", " ", "Oliver", "Chen", "Oliver Chen"},
 		{"no surname", "", "Oliver", "", "Oliver"},
+		// The last name typed into the nickname too: written once, as the weekend cards do.
+		{"nickname is the last name", "Garcia", "Samuel", "Garcia", "Samuel Garcia"},
+		{"nickname is the whole name", "Olivia Chen", "Olivia", "Chen", "Olivia Chen"},
+		{"nickname with the last name after it", "Livvy chen", "Olivia", "Chen", "Livvy Chen"},
+		{"last name of several words", "Emmy van der Berg", "Emma", "Van Der Berg", "Emmy Van Der Berg"},
+		{"only whole words count", "Ashlee", "Samuel", "Lee", "Ashlee Lee"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

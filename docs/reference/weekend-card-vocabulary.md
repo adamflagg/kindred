@@ -277,6 +277,12 @@ resolved by an implementer without guessing.
   summer's card nor the family's. The gate is
   `isAdultSessionType(sessionType)`: a lone Adult Reg adult on a Family Camp
   board keeps `Age N` and last year's cabin on a line 2 of their own.
+- **A past season's weekend shows how old people were on its first day**
+  (kindred#2819, owner ruling 2026-12-26), worked out from the birthdate and
+  blank without one: cards, Roster, side panels, printed board and the exported
+  roster file. A season is past from January 1, West Coast time. This season
+  and coming ones keep CampMinder's own age (kindred#2088), and the exported
+  file the age on the day it is made.
 - **A click anywhere on a card opens the party**, except on its marks and its
   note corner, which answer for themselves. One rule for family and guest cards.
 - **An adult-weekend guest's need glyphs come from the guest's own answers**

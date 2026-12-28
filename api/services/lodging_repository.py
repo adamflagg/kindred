@@ -1022,8 +1022,9 @@ class LodgingRepository:
         """One person's year-scoped `persons` rows, newest year first
         (camper journey, kindred#2776).
 
-        Read for three facts at the viewed year: the household, CampMinder's
-        age, and the most recent non-zero `years_at_camp`. Keyed on the
+        Read for three facts at the viewed year: the household, whether they
+        were 21 or over (CampMinder's age, or the birthdate for a past year),
+        and the most recent non-zero `years_at_camp`. Keyed on the
         CampMinder id, the cross-season identity thread.
         """
         if person_cm_id <= 0:

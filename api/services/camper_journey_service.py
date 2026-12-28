@@ -50,7 +50,7 @@ from api.schemas.lodging import (
     PersonHousingResponse,
     PersonHousingWeekend,
 )
-from api.services.lodging_roster_service import LodgingRosterService
+from api.services.lodging_roster_service import LodgingRosterService, _as_date, is_past_season
 from api.services.person_housing_service import PersonHousingService
 from api.utils.age import ADULT_AGE as ADULT_AGE  # the age a viewer sees the family weekends at (api/utils/age.py)
 from api.utils.session_metrics import SUMMER_TEEN_TYPES
@@ -76,8 +76,8 @@ class PersonJourneyFacts(NamedTuple):
 
     household_id: int | None
     summers: int
-    # CampMinder's own age >= ADULT_AGE. Decides whether parent family-camp
-    # rows join the journey.
+    # ADULT_AGE or over in the viewed year (`_was_adult`). Decides whether
+    # parent family-camp rows join the journey.
     is_adult: bool
 
 
@@ -128,6 +128,20 @@ def _is_teen_program(session_type: str) -> bool:
     return session_type in SUMMER_TEEN_TYPES
 
 
+def _was_adult(view: Any, view_year: int) -> bool:
+    """Whether the person was ADULT_AGE or over in `view_year` (kindred#2819).
+
+    This year and a coming one read CampMinder's own age. In a past year that column holds the age at the row's last
+    sync, so the birthdate decides instead: the age reached by December 31 of that year. The whole year counts, so
+    nobody who was an adult on the page in December stops being one on January 1. With no birthdate (CampMinder then
+    sends no age either) the stored value stands.
+    """
+    birthdate = _as_date(_str(view, "birthdate")) if is_past_season(view_year) else None
+    if birthdate is not None:
+        return view_year - birthdate.year >= ADULT_AGE
+    return float(getattr(view, "age", 0) or 0) >= ADULT_AGE
+
+
 def person_journey_facts(rows: Sequence[Any], view_year: int) -> PersonJourneyFacts:
     """What the journey needs from the person's year-scoped rows.
 
@@ -153,11 +167,10 @@ def person_journey_facts(rows: Sequence[Any], view_year: int) -> PersonJourneyFa
         0,
     )
     household_id = _int(view, "household_id") if view is not None else 0
-    age = float(getattr(view, "age", 0) or 0) if view is not None else 0.0
     return PersonJourneyFacts(
         household_id=household_id if household_id > 0 else None,
         summers=summers,
-        is_adult=age >= ADULT_AGE,
+        is_adult=view is not None and _was_adult(view, view_year),
     )
 
 

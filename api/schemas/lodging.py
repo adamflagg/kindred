@@ -865,11 +865,12 @@ class PartyAdult(BaseModel):
     # derives a name from it.
     last_name: str = ""
     relationship: str = ""
-    # kindred#2767. CampMinder's own `persons.age` (yy.mm), mirroring
-    # `PartyChild.age` -- never derived from a birthdate. Set ONLY on an
-    # adult-weekend guest, whose party is one enrolled person. A household
-    # adult comes from the family_camp_adults form, which has no age, so it
-    # stays None there. None (and CampMinder's 0) render nothing, never "Age 0".
+    # kindred#2767. CampMinder's own `persons.age` (yy.mm), or on a past
+    # season's weekend the age on its first day (kindred#2819), mirroring
+    # `PartyChild.age`. Set on an adult-weekend guest and an Adult Reg adult. A
+    # household adult comes from the family_camp_adults form, which has no age,
+    # so it stays None there. None (and CampMinder's 0) render nothing, never
+    # "Age 0".
     age: float | None = None
     # This adult registered on the paired Adult Reg form (OD-52).
     adult_reg: bool = False
@@ -894,13 +895,15 @@ class PartyChild(BaseModel):
     # children (4.7%), measured 2026-08-09. Blank only when persons.last_name
     # is blank, which no rostered 2026 child is.
     last_name: str = ""
+    # yy.mm: CampMinder's own age this season and later, the age on the
+    # weekend's first day for a past season (kindred#2819, `_shown_age`).
     age: float | None = None
     # Whether this child is under 24 months at the reference date -- the
     # weekend's start on the roster, the historical year's start on a journey
     # row. kindred#2480's rule: filter and mark key on ONE server-computed
     # answer so they can never disagree.
     #
-    # ⚠️ NOT derived from `age`. That column is CampMinder's yy.mm snapshot and
+    # ⚠️ NOT derived from `age`. This season that is CampMinder's yy.mm snapshot and
     # thresholding on it is forbidden -- see `_has_child_under_two`. Measured
     # over 717 rostered 2026 children: `age <= 2` marks 47, birthdate marks 43,
     # so age produces four false positives and misses none.

@@ -2,6 +2,7 @@ package sync
 
 import (
 	"errors"
+	"maps"
 	"strings"
 	"testing"
 	"time"
@@ -565,6 +566,51 @@ func TestBuildFamilyCampRosterUsesTheGivenInstantForAges(t *testing.T) {
 	}
 	if got := earlier.Blocks[0].People[0].Age; got != "7" {
 		t.Errorf("age two days earlier = %q, want %q -- ages must follow the export instant", got, "7")
+	}
+}
+
+// TestBuildFamilyCampRosterPastSeasonUsesTheFirstDayForAges pins kindred#2819: a file made for a past
+// season's weekend prints the ages people were on its first day, as the Roster tab does. The season turns past at
+// midnight on the West Coast.
+func TestBuildFamilyCampRosterPastSeasonUsesTheFirstDayForAges(t *testing.T) {
+	t.Parallel()
+	f := newRosterFixture(t)
+	household := f.addHousehold(9001)
+	// 7 on the first day (2026-08-20), 8 the next day; an infant; and no birthdate at all.
+	f.addCamper(household, &rosterTestPerson{CMID: 1, First: "Emma", Last: "Johnson", Birthdate: "2018-08-21"})
+	f.addCamper(household, &rosterTestPerson{CMID: 2, First: "Liam", Last: "Johnson", Birthdate: "2025-12-20"})
+	f.addCamper(household, &rosterTestPerson{CMID: 3, First: "Olivia", Last: "Johnson"})
+
+	ages := func(on time.Time) map[string]string {
+		t.Helper()
+		roster, err := BuildFamilyCampRoster(f.app, rosterYear, cmIDFamilyCamp1, on)
+		if err != nil {
+			t.Fatalf("build on %s: %v", on, err)
+		}
+		out := map[string]string{}
+		for _, person := range roster.Blocks[0].People {
+			out[person.Name] = person.Age
+		}
+		return out
+	}
+
+	for _, tc := range []struct {
+		name string
+		on   time.Time
+		want map[string]string
+	}{
+		{
+			"the last minute of the season's year", time.Date(2026, time.December, 31, 23, 59, 0, 0, campLocation()),
+			map[string]string{"Emma Johnson": "8", "Liam Johnson": "1", "Olivia Johnson": ""},
+		},
+		{
+			"the first minute of the next", time.Date(2027, time.January, 1, 0, 0, 0, 0, campLocation()),
+			map[string]string{"Emma Johnson": "7", "Liam Johnson": "8 mos", "Olivia Johnson": ""},
+		},
+	} {
+		if got := ages(tc.on); !maps.Equal(got, tc.want) {
+			t.Errorf("%s: ages = %v, want %v", tc.name, got, tc.want)
+		}
 	}
 }
 
