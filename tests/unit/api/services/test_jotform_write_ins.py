@@ -359,8 +359,10 @@ class TestLinkWriteIn:
     @pytest.mark.asyncio
     async def test_the_board_checks_the_filing_belongs_to_the_weekend_before_writing(self) -> None:
         service = JotformAdminService(_repo(fetch_submission=_sub("s14")))
-        await service.check_write_in_filing("6600000000000000014", YEAR, 1000002)
+        await service.check_write_in_filing("6600000000000000014", YEAR, 1000002, "u_cedar", "Pat Doe")
         with pytest.raises(JotformValidationError):
-            await service.check_write_in_filing("6600000000000000014", YEAR, 1000003)
+            await service.check_write_in_filing("6600000000000000014", YEAR, 1000003, "u_cedar", "Pat Doe")
         with pytest.raises(JotformNotFoundError):
-            await JotformAdminService(_repo()).check_write_in_filing("6600000000000000099", YEAR, 1000002)
+            await JotformAdminService(_repo()).check_write_in_filing(
+                "6600000000000000099", YEAR, 1000002, "u_cedar", "Pat Doe"
+            )

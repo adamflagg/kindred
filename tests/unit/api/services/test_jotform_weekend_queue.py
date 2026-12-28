@@ -988,6 +988,16 @@ class TestTwoFilersSharingOneLink:
         repo.update_submission.assert_not_awaited()
 
     @pytest.mark.asyncio
+    async def test_a_new_write_in_made_from_it_is_refused_before_the_board_writes(self) -> None:
+        """The board saves the write-in and then links it, so a refusal that
+        came only from the link would leave one with no link."""
+        service = JotformAdminService(self._repo())
+
+        with pytest.raises(JotformValidationError, match="Olivia Chen"):
+            await service.check_write_in_filing("6600000000000000041", YEAR, WW_CM, "u_fern", "Emma Johnson")
+        await service.check_write_in_filing("6600000000000000041", YEAR, WW_CM, "u_fern", "Emma & Olivia")
+
+    @pytest.mark.asyncio
     async def test_a_copy_of_the_party_under_its_own_name_is_still_suggested_and_linked(self) -> None:
         repo = self._repo(_write_in("d1", "emma & olivia", unit="u_fern", scenario="scn_a"))
 
@@ -1011,6 +1021,37 @@ class TestTwoFilersSharingOneLink:
         )
 
         assert {s.filer_name for s in suggestions} == {"Emma Johnson"}
+        assert [c.args[:3] for c in repo.set_write_in_key.await_args_list] == [
+            ("lodging_write_ins_draft", "d1", "k-party")
+        ]
+
+    @pytest.mark.asyncio
+    async def test_nor_are_they_when_one_has_a_nickname_and_the_same_emergency_phone(self) -> None:
+        repo = self._repo(_write_in("d1", "Elizabeth Chen", unit="u_fern", scenario="scn_a"), second=("Liz", "Chen"))
+        form = SimpleNamespace(**{**vars(FORM), "field_map": {**FORM.field_map, "emergency_phone": "9"}})
+        repo.fetch_forms.return_value = [form, FORM_MW]
+        phones = [
+            SimpleNamespace(
+                submission=record_id,
+                question_id="9",
+                question_type="control_textbox",
+                answer_text="555-010-0199",
+                answer_json=None,
+            )
+            for record_id in ("s41", "s42")
+        ]
+        repo.fetch_answers.return_value = [
+            *_answers("s41", "Elizabeth", "Chen"),
+            *_answers("s42", "Liz", "Chen"),
+            *phones,
+        ]
+
+        suggestions = (await _weekend(repo, scenario="scn_a")).write_in_link_suggestions
+        await JotformAdminService(repo).link_write_in(
+            "6600000000000000041", "u_fern", "Elizabeth Chen", "staff@example.com"
+        )
+
+        assert "Elizabeth Chen" in {s.filer_name for s in suggestions}
         assert [c.args[:3] for c in repo.set_write_in_key.await_args_list] == [
             ("lodging_write_ins_draft", "d1", "k-party")
         ]

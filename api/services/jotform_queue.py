@@ -260,7 +260,8 @@ def same_link_siblings(sub: QueueSubmission, subs: Sequence[QueueSubmission]) ->
 def other_filers_on_link(sub: QueueSubmission, subs: Sequence[QueueSubmission]) -> list[QueueSubmission]:
     """Other people's filings linked to the same write-in as `sub`: a party of
     several. Their shared key belongs on the party's own copies only. On one
-    person's write-in it would show everybody's requests."""
+    person's write-in it would show everybody's requests. One person who filed
+    under two forms of their name (`same_person`) is no party."""
     if sub.write_in_key == "":
         return []
     return [
@@ -270,6 +271,7 @@ def other_filers_on_link(sub: QueueSubmission, subs: Sequence[QueueSubmission]) 
         and o.match_status == "write_in"
         and o.write_in_key == sub.write_in_key
         and not same_filer(sub, o)
+        and not same_person(sub, o)
     ]
 
 

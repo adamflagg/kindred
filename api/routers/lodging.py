@@ -432,13 +432,20 @@ async def set_availability(
     turns one rename into two rows now that step 8 has narrowed the index.
     """
     # kindred#2759 follow-up: a write-in made FROM a Jotform filing. The
-    # filing is checked BEFORE anything is written, so one from another weekend
-    # refuses the whole request rather than leaving an unlinked write-in; the
-    # link follows the write, addressed the way the board addresses the row.
+    # filing is checked BEFORE anything is written, so one from another weekend,
+    # or one that shares its write-in with somebody else's, refuses the whole
+    # request rather than leaving an unlinked write-in; the link follows the
+    # write, addressed the way the board addresses the row.
     jotform = _jotform() if request.jotform_submission_id is not None else None
     if jotform is not None and request.jotform_submission_id is not None:
         try:
-            await jotform.check_write_in_filing(request.jotform_submission_id, request.year, request.session_cm_id)
+            await jotform.check_write_in_filing(
+                request.jotform_submission_id,
+                request.year,
+                request.session_cm_id,
+                request.unit_id,
+                request.occupant_name,
+            )
         except JotformNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except JotformValidationError as exc:

@@ -20,6 +20,7 @@ import { stubWindowReportError } from '../test/test-helpers'
 const sessionsQuery = {
   data: undefined as unknown,
   isLoading: false,
+  isFetched: false,
   error: null as Error | null,
   refetch: vi.fn(),
 }
@@ -392,6 +393,7 @@ beforeEach(() => {
   sessionsQuery.data = { year: 2026, sessions: [FAMILY_CAMP_1, WOMENS] }
   sessionsQuery.isLoading = false
   sessionsQuery.error = null
+  sessionsQuery.isFetched = false
   sessionsQuery.refetch.mockReset()
   rosterQuery.data = { year: 2026, session_cm_id: 1000001, parties: [], units: [], counts: {} }
   rosterQuery.isLoading = false
@@ -740,6 +742,15 @@ describe('the list of weekends has not been read', () => {
 
     expect(screen.getByText(words)).toBeInTheDocument()
     expect(screen.queryByText(/not found|No data available/)).not.toBeInTheDocument()
+  })
+
+  it('draws nothing of the weekend while Try again asks for it, though the roster is here', () => {
+    sessionsQuery.data = undefined
+    sessionsQuery.isFetched = true
+    renderPage('1000002')
+
+    expect(screen.getByText('Loading sessions...')).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: /Housing/ })).not.toBeInTheDocument()
   })
 
   it('keeps the page when only a later refresh of it failed', () => {

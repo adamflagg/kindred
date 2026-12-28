@@ -231,7 +231,9 @@ export default function WeekendRosterPage() {
       retry: () => void sessionsQuery.refetch(),
     },
   })
-  const selectedCmId = opened?.cm_id ?? (sessionsPending ? numericRef : null)
+  // Nor does the Try again after it, whose roster may be here at once.
+  const firstRead = sessionsPending && !sessionsQuery.isFetched
+  const selectedCmId = opened?.cm_id ?? (firstRead ? numericRef : null)
 
   // The season's own address, keeping the tab and the query -- except the
   // Roster tab's filters, once the weekend itself has changed: one picked on a

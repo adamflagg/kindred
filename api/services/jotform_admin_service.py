@@ -231,6 +231,20 @@ def _field_maps(forms: Sequence[Any]) -> dict[str, dict[str, Any]]:
 _Siblings = Callable[[QueueSubmission, Sequence[QueueSubmission]], list[QueueSubmission]]
 
 
+def _key_of(row: Any) -> str:
+    return str(getattr(row, "write_in_key", "") or "")
+
+
+def _rows_of(weekend_rows: list[tuple[str, Any]], unit_id: str, name: str) -> list[tuple[str, Any]]:
+    """The rows of one write-in, addressed as the board addresses it: the live one and its copies."""
+    return [
+        (table, row)
+        for table, row in weekend_rows
+        if str(getattr(row, "unit", "") or "") == unit_id
+        and str(getattr(row, "occupant_name", "") or "").strip() == name
+    ]
+
+
 class JotformAdminService:
     def __init__(self, repository: JotformRepository, *, queue_cache: LodgingYearCache | None = None) -> None:
         self.repository = repository
@@ -668,12 +682,81 @@ class JotformAdminService:
             "restored" if restored else "unlinked",
         )
 
-    async def check_write_in_filing(self, submission_id: str, year: int, session_cm_id: int) -> None:
-        """Refuse, before the board writes anything, a filing that is not this
-        weekend's: a write-in made from it would be linked to the wrong board."""
+    async def check_write_in_filing(
+        self, submission_id: str, year: int, session_cm_id: int, unit_id: str, occupant_name: str
+    ) -> None:
+        """Refuse, before the board writes anything, what the link after it would
+        refuse: a filing of another weekend, and one that shares its write-in with
+        somebody else's (`_link_key`). The write-in would stay there unlinked."""
         record = await self._submission(submission_id)
         if int(record.year) != year or int(record.session_cm_id) != session_cm_id:
             raise JotformValidationError("That Jotform filing belongs to another weekend")
+        if str(getattr(record, "match_status", "") or "") == "write_in":
+            weekend_rows = await self._weekend_write_ins(year, session_cm_id)
+            name = occupant_name.strip()
+            await self._link_key(record, weekend_rows, _rows_of(weekend_rows, unit_id, name), name)
+
+    async def _weekend_write_ins(self, year: int, session_cm_id: int) -> list[tuple[str, Any]]:
+        """The weekend's write-in rows with their table: the live board's and every scenario's."""
+        return [
+            (table, row)
+            for table, fetched in (
+                (LODGING_WRITE_INS, await self.repository.fetch_live_write_ins(year, session_cm_id=session_cm_id)),
+                (
+                    LODGING_WRITE_INS_DRAFT,
+                    await self.repository.fetch_draft_write_ins(year, session_cm_id=session_cm_id),
+                ),
+            )
+            for row in fetched
+            if int(getattr(row, "session_cm_id", 0) or 0) == session_cm_id
+        ]
+
+    async def _link_key(
+        self, record: Any, weekend_rows: list[tuple[str, Any]], rows: list[tuple[str, Any]], name: str
+    ) -> tuple[str, str, set[str]]:
+        """The key that links `record` to `rows`, the write-in called `name`; the
+        key the filing already has, if any; and the keys other filings hold."""
+        # A filing already linked elsewhere -- the Requests tab's suggested
+        # link, made in another scenario (kindred#2828 ruling 2026-09-25) --
+        # keeps its key, so linking it here does not unlink it there. Only a
+        # key another filing holds wins over it (a party of several); a key
+        # nobody holds any more is stale and is replaced.
+        #
+        # "Linked elsewhere" means some row of the weekend still carries the
+        # key. One no row carries was dropped with its write-in, and a pull
+        # planned since then clears the filing by comparing against exactly
+        # that key (sync `saveMatch`): re-using it would let that pull erase
+        # the link being made now, so such a filing gets a fresh key.
+        own = _key_of(record) if str(getattr(record, "match_status", "") or "") == "write_in" else ""
+        if own and not any(_key_of(row) == own for _, row in weekend_rows):
+            own = ""
+        held: set[str] = set()
+        if own:
+            held = {
+                _key_of(other)
+                # A key is minted per write-in of one weekend, so only that
+                # weekend's filings can hold one of these rows' keys.
+                for other in await self.repository.fetch_submissions(
+                    int(record.year), session_cm_id=int(record.session_cm_id)
+                )
+                if str(other.id) != str(record.id)
+                and str(getattr(other, "match_status", "") or "") == "write_in"
+                and _key_of(other)
+            }
+            key = next((_key_of(row) for _, row in rows if _key_of(row) in held), "") or own
+            # A key two people share goes on copies of their one write-in, never
+            # on a write-in of another name: that card would show both requests.
+            party = {fold(str(row.occupant_name or "")) for _, row in weekend_rows if _key_of(row) == own}
+            if key == own and own in held and fold(name) not in party:
+                others = await self._siblings(record, other_filers_on_link)
+                if others:
+                    names = " and ".join(sorted({o.submitted_name or "somebody else" for o in others}))
+                    raise JotformValidationError(
+                        f"This filing shares a write-in with {names}. Unlink this filing first, then link it here."
+                    )
+        else:
+            key = next((_key_of(row) for _, row in rows if _key_of(row)), "") or secrets.token_hex(8)
+        return key, own, held
 
     async def link_write_in(
         self, submission_id: str, unit_id: str, occupant_name: str, actor: str
@@ -691,71 +774,15 @@ class JotformAdminService:
         record = await self._submission(submission_id)
         year, session_cm_id = int(record.year), int(record.session_cm_id)
         name = occupant_name.strip()
-        weekend_rows: list[tuple[str, Any]] = [
-            (table, row)
-            for table, fetched in (
-                (LODGING_WRITE_INS, await self.repository.fetch_live_write_ins(year, session_cm_id=session_cm_id)),
-                (
-                    LODGING_WRITE_INS_DRAFT,
-                    await self.repository.fetch_draft_write_ins(year, session_cm_id=session_cm_id),
-                ),
-            )
-            for row in fetched
-            if int(getattr(row, "session_cm_id", 0) or 0) == session_cm_id
-        ]
-        rows = [
-            (table, row)
-            for table, row in weekend_rows
-            if str(getattr(row, "unit", "") or "") == unit_id
-            and str(getattr(row, "occupant_name", "") or "").strip() == name
-        ]
+        weekend_rows = await self._weekend_write_ins(year, session_cm_id)
+        rows = _rows_of(weekend_rows, unit_id, name)
         if not rows:
             raise JotformValidationError("That write-in is not on this weekend's board")
 
-        def key_of(row: Any) -> str:
-            return str(getattr(row, "write_in_key", "") or "")
-
-        # A filing already linked elsewhere -- the Requests tab's suggested
-        # link, made in another scenario (kindred#2828 ruling 2026-09-25) --
-        # keeps its key, so linking it here does not unlink it there. Only a
-        # key another filing holds wins over it (a party of several); a key
-        # nobody holds any more is stale and is replaced.
-        #
-        # "Linked elsewhere" means some row of the weekend still carries the
-        # key. One no row carries was dropped with its write-in, and a pull
-        # planned since then clears the filing by comparing against exactly
-        # that key (sync `saveMatch`): re-using it would let that pull erase
-        # the link being made now, so such a filing gets a fresh key.
-        own = key_of(record) if str(getattr(record, "match_status", "") or "") == "write_in" else ""
-        if own and not any(key_of(row) == own for _, row in weekend_rows):
-            own = ""
-        held: set[str] = set()
-        if own:
-            held = {
-                key_of(other)
-                # A key is minted per write-in of one weekend, so only that
-                # weekend's filings can hold one of these rows' keys.
-                for other in await self.repository.fetch_submissions(year, session_cm_id=session_cm_id)
-                if str(other.id) != str(record.id)
-                and str(getattr(other, "match_status", "") or "") == "write_in"
-                and key_of(other)
-            }
-            key = next((key_of(row) for _, row in rows if key_of(row) in held), "") or own
-            # A key two people share goes on copies of their one write-in, never
-            # on a write-in of another name: that card would show both requests.
-            party = {fold(str(row.occupant_name or "")) for _, row in weekend_rows if key_of(row) == own}
-            if key == own and own in held and fold(name) not in party:
-                others = await self._siblings(record, other_filers_on_link)
-                if others:
-                    names = " and ".join(sorted({o.submitted_name or "somebody else" for o in others}))
-                    raise JotformValidationError(
-                        f"This filing shares a write-in with {names}. Unlink this filing first, then link it here."
-                    )
-        else:
-            key = next((key_of(row) for _, row in rows if key_of(row)), "") or secrets.token_hex(8)
+        key, own, held = await self._link_key(record, weekend_rows, rows, name)
         siblings = await self._siblings(record, waiting_siblings)
         for table, row in rows:
-            current = key_of(row)
+            current = _key_of(row)
             if not current or (own and current != key and current not in held):
                 await self.repository.set_write_in_key(table, str(row.id), key)
         return await self._decide(
