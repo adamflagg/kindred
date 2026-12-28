@@ -59,7 +59,9 @@ const ran = (...ids: number[]) =>
     name: NAMES[cm_id] ?? '',
     session_type: cm_id === 9100005 ? 'scit' : 'main',
   }))
+/** With a length picked: Session 9 is on neither list, as it is at another length that season. */
 const RUN: SessionsRun = {
+  byLength: true,
   current: ran(9100001, 9100002, 9100003, 9100005),
   prior: ran(9100001, 9100002, 9100004, 9100005),
 }
@@ -222,6 +224,18 @@ describe('Registration › Overview', () => {
     show([enrolled(9100006, 7), enrolled(9100003, 9)], [enrolled(9100001, 40)])
     expect(cells(TABLE, 'Session 9').slice(1)).toEqual(['7', '0', 'another length in 2026'])
     expect(cells(TABLE, 'Session 7').at(-1)).toBe('NEW')
+  })
+
+  // One lineage can hold two types: a session that was a quest last season is off At Camp's list for its type
+  it('says nothing of length with no length picked', () => {
+    scope({ ...RUN, byLength: false })
+    show([enrolled(9100001, 50)], [enrolled(9100006, 7)])
+    expect(cells('Session Enrollment Comparison', 'Session 9').at(-1)).toBe('GONE')
+    expect(rowOf('Session Details', 'Session 9')).toHaveTextContent('not offered in 2027')
+    cleanup()
+
+    show([enrolled(9100006, 7)], [enrolled(9100001, 40)])
+    expect(cells('Session Enrollment Comparison', 'Session 9').at(-1)).toBe('NEW')
   })
 
   it('keeps the added rows off the session charts', () => {

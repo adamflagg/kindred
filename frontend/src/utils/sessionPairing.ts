@@ -128,6 +128,8 @@ export interface RunSession {
 export interface SessionsRun {
   current: readonly RunSession[]
   prior: readonly RunSession[]
+  /** Both lists are cut to one picked length: only then can a session be missing for its length. */
+  byLength?: boolean
 }
 
 /** One set of by-session rows per season. */
@@ -185,14 +187,15 @@ export function sessionsWithNobody(
 
 /**
  * Whether a prior session left without a match runs this season all the same, at another length than the one picked:
- * both seasons' rows are cut to that length, so a session whose length changed is left without its match.
+ * both seasons' rows are cut to that length, so a session whose length changed is left without its match. With no length
+ * picked it is missing for another reason, such as its type.
  */
 export function otherLengthTest(
   currentRows: readonly PairableSession[],
   { lineages, year, priorYear }: PairingSeasons,
   run: SessionsRun | undefined
 ): (prior: PairableSession) => boolean {
-  if (!run) return () => false
+  if (!run?.byLength) return () => false
   const shown = new Set([
     ...currentRows.map((r) => r.session_cm_id),
     ...run.current.map((s) => s.cm_id),
@@ -227,7 +230,7 @@ export function otherLengthWords(
       otherLengthTest(
         rows.prior,
         { lineages, year: priorYear, priorYear: year },
-        run && { current: run.prior, prior: run.current }
+        run && { ...run, current: run.prior, prior: run.current }
       ),
       priorYear
     ),
@@ -281,8 +284,8 @@ export function uncomparedRows<T extends PairableSession & { session_name: strin
  * `pairSessionsOneToOne`: render with `matchKey="pairKey"`. A current row and its one prior row
  * share a pairKey; values are never added together. A session both seasons `run` with a row in only
  * one of them is paired at 0 (`sessionsWithNobody`, last in its season); a row nothing paired keeps a
- * key of its own and shows as NEW or GONE, or as `otherLengthWords` has it. Each side keeps its own order. `rows` is the same sessions in the
- * table's order, for the page's Session Details.
+ * key of its own and shows as NEW or GONE, or as `otherLengthWords` has it. Each side keeps its own order.
+ * `rows` is the same sessions in the table's order, for the page's Session Details.
  */
 export function pairedSummaryItems<T extends PairableSession & { session_name: string }>(
   current: readonly T[],

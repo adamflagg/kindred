@@ -33,6 +33,7 @@ import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { usePriorityRegDate } from '../../../hooks/useRegistrationDates'
 import { useTodayRecent, useTodaySessions } from '../../../hooks/useToday'
 import { useVelocity } from '../../../hooks/useVelocity'
+import { readFailure } from '../../../utils/failedReads'
 import { formatCount } from '../../../utils/numberFormat'
 import { DELTA_INK, type DeltaKind } from '../../../utils/deltaTokens'
 import { formatShortDate } from '../../../kit/dates'
@@ -152,9 +153,14 @@ function StatusRows({
   )
 }
 
-/** A status's campers: 0 while its first read is on its way, null when that failed. */
-const statusCount = (read: { data: RegistrationMetrics | undefined; error: Error | null }) =>
-  read.data?.total_enrolled ?? (read.error ? null : 0)
+/**
+ * A status's campers: 0 while its first read is on its way. Null when that failed, also while Try again waits, when the
+ * read has no error and may be handed the last scope's figure.
+ */
+const statusCount = (read: ReturnType<typeof useRegistrationMetrics>): number | null =>
+  readFailure(read) === 'unread' || (read.isFetched && read.isPlaceholderData)
+    ? null
+    : (read.data?.total_enrolled ?? 0)
 
 function Hero({
   title,

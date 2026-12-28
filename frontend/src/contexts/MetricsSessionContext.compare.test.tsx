@@ -90,12 +90,14 @@ describe('sessionsRun: the sessions each season ran in the scope on screen', () 
     const { sessionsRun } = open('?compare=2026').result.current
     expect(ids(sessionsRun?.current)).toEqual([1, 2])
     expect(ids(sessionsRun?.prior)).toEqual([1, 6])
+    expect(sessionsRun?.byLength).toBe(false)
   })
 
   it('follows a picked length in both seasons', () => {
     const { sessionsRun } = open('?compare=2026&duration=2-week').result.current
     expect(ids(sessionsRun?.current)).toEqual([1])
     expect(ids(sessionsRun?.prior)).toEqual([1])
+    expect(sessionsRun?.byLength).toBe(true)
   })
 
   it('holds the picked session alone this season', () => {

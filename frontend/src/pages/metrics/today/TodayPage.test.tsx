@@ -339,8 +339,8 @@ describe('Today › other statuses', () => {
         const read =
           reads.get(status) ??
           (failed.includes(status)
-            ? q(undefined, { error: new Error('no answer') })
-            : q(reg(2027, { total_enrolled: 0 })))
+            ? q(undefined, { error: new Error('no answer'), isFetched: true })
+            : q(reg(2027, { total_enrolled: 0 }), { isFetched: true }))
         reads.set(status, read)
         return read as unknown as ReturnType<typeof useRegistrationMetrics>
       })
@@ -364,6 +364,38 @@ describe('Today › other statuses', () => {
       failing(['applied', 'incomplete'])
       expect(within(hero()).getByTestId('status-Incomplete')).toHaveTextContent('—')
       expect(hero()).toHaveTextContent('Waiting for approval and Incomplete could not be loaded.')
+    })
+
+    // A read with no data loses its error while it is asked again, and is handed the last scope's figure meanwhile
+    it.each([
+      ['nothing', undefined, false],
+      ["another filter's count", reg(2027, { total_enrolled: 9 }), true],
+    ])('keeps the dash while Try again waits, with %s to draw', (_, data, isPlaceholderData) => {
+      vi.mocked(useRegistrationMetrics).mockImplementation(
+        (_year, options) =>
+          (options?.statuses === 'applied'
+            ? q(data, { isFetched: true, isPlaceholderData })
+            : q(reg(2027, { total_enrolled: 0 }), {
+                isFetched: true,
+              })) as unknown as ReturnType<typeof useRegistrationMetrics>
+      )
+      renderPage()
+      expect(within(hero()).getByTestId('status-Waiting for approval')).toHaveTextContent(
+        'Waiting for approval ›—'
+      )
+      expect(hero()).toHaveTextContent('Waiting for approval could not be loaded.')
+    })
+
+    it('has no row while the first read is on its way', () => {
+      vi.mocked(useRegistrationMetrics).mockImplementation(
+        () =>
+          q(undefined, { isLoading: true, isFetched: false }) as unknown as ReturnType<
+            typeof useRegistrationMetrics
+          >
+      )
+      renderPage()
+      expect(within(hero()).queryByTestId('status-Waiting for approval')).toBeNull()
+      expect(hero()).not.toHaveTextContent('could not be loaded')
     })
   })
 
@@ -1380,6 +1412,19 @@ describe('Today › Newly enrolled', () => {
       'Starter Camp, AG 2 (7-8)'
     )
     expect(recent()).not.toHaveTextContent('All-Gender Cabin')
+  })
+
+  it('keeps the full name of a cabin whose short name is a bare "AG", which names no session', () => {
+    const cabin = 'Starter Camp (All-Gender Cabin)'
+    vi.mocked(useTodayRecent).mockReturnValue(
+      q({
+        ...RECENT,
+        session_types: { [cabin]: 'ag' },
+        lines: [{ ...RECENT.lines[0], sessions: [cabin] }],
+      }) as unknown as ReturnType<typeof useTodayRecent>
+    )
+    renderPage()
+    expect(within(recent()).getAllByRole('listitem')[0]).toHaveTextContent(`Liam Garcia · ${cabin}`)
   })
 
   it('"View all" opens the drill-down at Enrollments for the window', () => {
