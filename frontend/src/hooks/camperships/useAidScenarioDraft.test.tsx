@@ -98,6 +98,36 @@ describe('useAidScenarioDraft', () => {
     expect(result.current.edits.get('awards.minimum')).toBe('abc')
   })
 
+  it('keeps a good tier box typed while another tier box is bad, and records both once it is fixed', async () => {
+    const { result } = setup()
+    act(() => result.current.type('tiers.count', ''))
+    act(() => result.current.type('tiers.width', '12345'))
+    await act(async () => {
+      await result.current.release()
+    })
+    expect(calls).toEqual([]) // nothing could be applied, so nothing is recorded
+    expect([...result.current.edits]).toEqual([
+      ['tiers.count', ''],
+      ['tiers.width', '12345'],
+    ])
+    act(() => result.current.type('awards.minimum', '125'))
+    await act(async () => {
+      await result.current.release() // the minimum is recorded; the width still waits
+    })
+    expect([...result.current.edits.keys()]).toEqual(['tiers.count', 'tiers.width'])
+    act(() => result.current.type('tiers.count', '2'))
+    await act(async () => {
+      await result.current.release()
+    })
+    expect(
+      (calls.at(-1)?.[1] as { document: { tiers: { bands: unknown } } }).document.tiers.bands
+    ).toEqual([
+      { lower: '0', upper: '12345' },
+      { lower: '12346', upper: null },
+    ])
+    expect(result.current.edits.size).toBe(0)
+  })
+
   it('records one release with the typed document and drops the edits it recorded', async () => {
     const { result } = setup()
     act(() => result.current.type('awards.minimum', '125'))

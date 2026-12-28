@@ -1,6 +1,7 @@
 """What the committee compares (sub-project 9c; spec §7.4, §9.7 RPT-17, RPT-18, RPT-32; D132) through the scenarios
 service, with real pricing over a frozen fictional season (decisions_fakes): Emma's family has 60,000 (tier 2: 75% of
-2,000 = 1,500) and Liam's 90,000 (tier 3: 55% = 1,100), each asking 4,000; the total budget is 500,000.
+2,000 = 1,500) and Liam's 90,000 (tier 3: 55% = 1,100), each asking 4,000, which counts at the session's 2,000
+(owner ruling 233); the total budget is 500,000.
 
 Last season (2026) is a second fake store: Emma's Round 1 was posted at 1,500 (tier 2 at the lock) and her 400
 appeal at 300, Liam's Round 1 at 1,100 (tier 3), and Riley's request was never posted; every lock is dated Mar 9
@@ -157,10 +158,10 @@ async def test_compare_carries_each_columns_round1_by_tier_and_its_share_of_the_
             for r in column.committee.round1_by_tier
         ]
         assert rows == [
-            ("camp", 2, 1, Decimal(4000), Decimal(75), Decimal("37.5"), Decimal(1500), Decimal("1500.00")),
-            ("camp", 3, 1, Decimal(4000), Decimal(55), Decimal("27.5"), Decimal(1100), Decimal("1100.00")),
-            (None, 2, 1, Decimal(4000), None, Decimal("37.5"), Decimal(1500), Decimal("1500.00")),  # All
-            (None, 3, 1, Decimal(4000), None, Decimal("27.5"), Decimal(1100), Decimal("1100.00")),
+            ("camp", 2, 1, Decimal(2000), Decimal(75), Decimal("75.0"), Decimal(1500), Decimal("1500.00")),
+            ("camp", 3, 1, Decimal(2000), Decimal(55), Decimal("55.0"), Decimal(1100), Decimal("1100.00")),
+            (None, 2, 1, Decimal(2000), None, Decimal("75.0"), Decimal(1500), Decimal("1500.00")),  # All
+            (None, 3, 1, Decimal(2000), None, Decimal("55.0"), Decimal(1100), Decimal("1100.00")),
         ]
 
 
@@ -196,9 +197,40 @@ async def test_an_option_kept_before_sp9c_is_priced_again_for_its_committee_rows
     assert kept.results.committee_rows
     assert kept.committee is not None
     assert [(r.table, r.tier, r.asked) for r in kept.committee.round1_by_tier][:2] == [
-        ("camp", 2, Decimal(4000)),
-        ("camp", 3, Decimal(4000)),
+        ("camp", 2, Decimal(2000)),  # each asks 4,000 of a 2,000 session: counted at the cost (owner ruling 233)
+        ("camp", 3, Decimal(2000)),
     ]
+
+
+@pytest.mark.asyncio
+async def test_figures_stored_before_asks_counted_at_the_cost_are_priced_again() -> None:
+    """Owner ruling 233: a kept option's and the draft's stored rows hold asks as typed. Compare and the sandbox price
+    them again, so no column shows a typed ask beside capped ones."""
+    world = await _started()
+    for collection in (AID_SCENARIO_OPTIONS, AID_SCENARIO_TRAIL):
+        for row in world.store.rows[collection]:
+            stored = {key: value for key, value in row.results.items() if key != "asks_at_cost"}
+            for rows in ("by_tier", "by_table"):
+                stored[rows] = [{**tier, "asked": "9000"} for tier in stored[rows]]
+            row.results = stored
+    comparison = await world.service.compare(YEAR, FINANCE, ["A"], rules=True)
+    for column in comparison.columns:
+        assert column.committee is not None
+        assert [r.asked for r in column.committee.round1_by_tier if r.table is None] == [Decimal(2000), Decimal(2000)]
+    draft = (await world.service.workspace(YEAR, FINANCE)).draft
+    assert draft is not None
+    assert draft.results is not None
+    assert [t.asked for t in draft.results.by_tier] == [Decimal(2000), Decimal(2000)]
+
+
+@pytest.mark.asyncio
+async def test_figures_stored_with_asks_at_the_cost_are_read_not_priced_again() -> None:
+    """Regression guard: a current option's stored figures are still reused (a marker value proves the read)."""
+    world = await _started()
+    [row] = world.store.rows[AID_SCENARIO_OPTIONS]
+    row.results = {**row.results, "at_minimum": 77}
+    comparison = await world.service.compare(YEAR, FINANCE, ["A"], draft=False)
+    assert [column.results.at_minimum for column in comparison.columns] == [77]
 
 
 # --- RPT-17 / RPT-32: last season, posted ------------------------------------------------------------------------

@@ -41,7 +41,8 @@ from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Final, Protocol
 
-from bunking.financial_aid.decisions import PricedRequest, RoundState, RoundView
+from bunking.financial_aid.decisions import PricedRequest, RoundState, RoundView, session_cost
+from bunking.financial_aid.decisions.budget import appeal_ask_at_cost
 from bunking.financial_aid.money import HUNDRED, ZERO
 from bunking.financial_aid.rules import AidRules, SectionName
 from bunking.financial_aid.rules.lookup import resolved_table
@@ -51,8 +52,8 @@ from bunking.financial_aid.scenarios.results import (
     TableTierRow,
     TierRow,
     TierTally,
-    appeal_ask,
     counted,
+    round1_ask,
     round1_table,
     round2_rows,
     round2_table,
@@ -117,7 +118,7 @@ class TierCompareRow:
     pct_of_ask: Decimal | None
     round1: Decimal
     average_round1: Decimal | None
-    held: int  # the tier's live requests whose Round 1 is held: in none of the figures above
+    held: int  # the tier's live requests whose Round 1 is held: only a posted match of theirs is above, in `round1`
     held_asked: Decimal = ZERO  # their Round 1 asks, counted apart (a held family's grant can't be counted yet)
     # Counted requests with no Round 1 ask: in `requests` and `round1` (so the average Round 1), but out of the
     # ask-based figures (`asked`, `average_ask`, `pct_of_ask`), which stay like for like.
@@ -182,7 +183,7 @@ def _round1_row(table: str | None, row: TierRow | TableTierRow, document: AidRul
         fee_pct=fee_pct(document, table, row.tier),
         pct_of_ask=pct(row.round1 - row.no_ask_round1, asked),
         round1=row.round1,
-        average_round1=_average(row.round1, row.requests),
+        average_round1=_average(row.round1 - row.uncounted_match, row.requests),
         held=row.held,
         held_asked=row.held_asked,
         no_ask=row.no_ask,
@@ -309,7 +310,8 @@ def posted_season(
 ) -> PostedSeason:
     """Posted money by tier. A round's tier and program are those its lock recorded, else the request's own now;
     its table is that program's under `document` (the rules that priced the season). Appeals are live requests
-    with a Round 2 ask not clawed back (the budget's rule); only a posted Round 2 is money here."""
+    with a Round 2 ask not clawed back (the budget's rule); only a posted Round 2 is money here. Asks count at most
+    the session's cost, as the option columns' do (owner 2026-12-27)."""
     tiers: dict[int, TierTally] = defaultdict(TierTally)
     tables: dict[tuple[str, int], TierTally] = defaultdict(TierTally)
     appeals: dict[tuple[str, int], AppealTally] = defaultdict(AppealTally)
@@ -317,6 +319,7 @@ def posted_season(
     locks: list[datetime] = []
     for p in priced:
         states = rounds.get(p.request_id, {})
+        cost = session_cost(p, document)
         view1 = p.view(1)
         amount = _posted(view1)
         if view1 is not None and amount is not None:
@@ -328,9 +331,9 @@ def posted_season(
                 not_in_tiers += amount
             else:
                 program = _at_lock(states.get(1), "program_key") or p.program_key
-                tiers[tier].add(p, amount, view1.ask)
+                tiers[tier].add(p, amount, round1_ask(view1, cost))
                 table = round1_table(document, program) if document is not None else ""
-                tables[(table, tier)].add(p, amount, view1.ask)
+                tables[(table, tier)].add(p, amount, round1_ask(view1, cost))
         view2 = p.view(2)
         money2 = _posted(view2)
         if money2 is not None:
@@ -338,7 +341,7 @@ def posted_season(
             if (locked_at := states[2].locked_at if 2 in states else None) is not None:
                 locks.append(locked_at)
         tier2 = _tier(p, states.get(2), states.get(1))
-        asked2 = appeal_ask(view2)
+        asked2 = appeal_ask_at_cost(p, cost)
         if tier2 is not None and asked2 is not None:
             program2 = _at_lock(states.get(2), "program_key") or p.program_key
             table2 = round2_table(document, program2) if document is not None else ""

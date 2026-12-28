@@ -39,7 +39,7 @@ from decimal import Decimal
 from typing import Final
 
 from api.services.financial_aid_calc_inputs import effective_ask, rules_program_key
-from api.services.financial_aid_decisions_service import Season, session_cost
+from api.services.financial_aid_decisions_service import Season
 from api.services.financial_aid_grants_register import outside_grants_by_request
 from api.services.financial_aid_intake_types import (
     ORIGIN_MATCH,
@@ -51,7 +51,7 @@ from api.services.financial_aid_intake_types import (
     RequestRecord,
     request_origin,
 )
-from bunking.financial_aid.decisions import PricedRequest, RoundState, RoundView, round_exists
+from bunking.financial_aid.decisions import PricedRequest, RoundState, RoundView, round_exists, session_cost
 from bunking.financial_aid.decisions.budget import counted_part
 from bunking.financial_aid.money import ZERO
 from bunking.financial_aid.received import edit_predecessors

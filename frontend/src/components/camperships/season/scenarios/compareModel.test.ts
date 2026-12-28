@@ -282,12 +282,26 @@ describe('the rows (§S5 H; N3, N4, N10)', () => {
       ['no appeals yet', 'muted'],
       ['$20,500', null],
     ])
-    expect(row('Round 3')?.cells.map((c) => c.text)).toEqual([
-      'none yet',
-      'none yet',
-      'none yet',
-      '$0',
+    // Round 3's own amount (owner ruling 210): Remaining already takes it off.
+    expect(row('Round 3')?.cells.map((c) => [c.text, c.tone ?? null])).toEqual([
+      ['$950', null],
+      ['$950', null],
+      ['$950', null],
+      ['$0', null],
     ])
+  })
+
+  it('keeps Round 3 at "none yet" while a column has no Round 3 money', () => {
+    const none = compareRows(
+      compareSources(
+        compareOut({
+          columns: [{ ...KEPT_B, results: { ...KEPT_B.results, round3: 0 } }, KEPT_B],
+        }),
+        false
+      ),
+      { byTier: false, locked: true, effectName: 'Rules v4', names: NAMES }
+    ).find((r) => r.label === 'Round 3')
+    expect(none?.cells).toEqual([{ text: 'none yet', tone: 'muted' }, { text: '$950' }])
   })
 
   it('counts requests up and down against the rules in effect, never on the rules or last season', () => {
