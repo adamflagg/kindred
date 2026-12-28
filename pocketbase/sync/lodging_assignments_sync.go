@@ -646,6 +646,13 @@ type ingestContext struct {
 // else -- one weekend, a staff-confirmed weekend, a season before capture
 // began, a value with no usable clock -- takes the path below, unchanged.
 func (s *LodgingAssignmentsSync) ingestValue(in *ingestContext) (ignored bool) {
+	// Before the name is looked up, so a name only cancelled people typed never
+	// joins the Unresolved names list (kindred#2762). No comparison with a
+	// family's cabin either: their cabin_conflict rows are left as they are.
+	if len(in.Candidates) == 0 && s.cancelled.has(in.HouseholdCMID, in.PersonCMID) {
+		s.issues.HoldConflictsFor(in.PersonCMID)
+		return true
+	}
 	if weekends, ok := s.historyWeekends(in); ok {
 		s.ingestFromHistory(in, weekends)
 		return false
@@ -673,9 +680,6 @@ func (s *LodgingAssignmentsSync) ingestValue(in *ingestContext) (ignored bool) {
 		// No weekend, so no comparison with a family's cabin either: the
 		// person's cabin_conflict rows are left as they are (OD-52).
 		s.issues.HoldConflictsFor(in.PersonCMID)
-		if attr.Reason == attrNoSession && s.cancelled.has(in.HouseholdCMID, in.PersonCMID) {
-			return true
-		}
 		s.issues.Record(Issue{
 			Kind:             attr.Reason,
 			RawValue:         in.Raw,
