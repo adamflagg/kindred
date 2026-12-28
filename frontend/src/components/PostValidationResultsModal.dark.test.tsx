@@ -353,6 +353,14 @@ describe('Check Bunking, the top of the window', () => {
     }
   )
 
+  // Declined requests, or those of campers who left, can outlast a session's last camper.
+  it('is not green for a session with no campers whose requests do not count', () => {
+    const empty = { total_campers: 0, assigned_campers: 0 }
+    const top = head(0, [], { ...nothingCounts('none_count', 0), ...empty })
+    expect(within(top).getByRole('heading', { name: 'Needs Work' })).toBeInTheDocument()
+    expect(top.className).toMatch(/(^|\s)from-red-/)
+  })
+
   // The owner, Dec 27 (question 274): this happens only when the request file was not uploaded.
   describe('of a session with no requests at all', () => {
     it.each([

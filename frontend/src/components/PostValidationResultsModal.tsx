@@ -934,8 +934,8 @@ export function PostCheckContents({
 
     const everyonePlaced = withoutCabin === 0
     // When no request counts the server's rate is 0, which is no sign of a bad plan: only the cabins count then (owner,
-    // 2026-12-27, questions 251 and 264).
-    const met = noScore ? 1 : satisfactionRate
+    // 2026-12-27, questions 251 and 264). A session with no campers has no plan to praise.
+    const met = noScore && statistics.total_campers > 0 ? 1 : satisfactionRate
 
     // Red first. Then green, only when everyone has a cabin and at least 70% of requests are met (owner, 2026-12-27),
     // whether or not an amber family or cabin is left to look at. Else amber or red by how many are met.
