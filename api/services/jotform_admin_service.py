@@ -749,7 +749,7 @@ class JotformAdminService:
                 if others:
                     names = " and ".join(sorted({o.submitted_name or "somebody else" for o in others}))
                     raise JotformValidationError(
-                        f"This filing shares a write-in with {names}. Unlink it first, then link it here."
+                        f"This filing shares a write-in with {names}. Unlink this filing first, then link it here."
                     )
         else:
             key = next((key_of(row) for _, row in rows if key_of(row)), "") or secrets.token_hex(8)
