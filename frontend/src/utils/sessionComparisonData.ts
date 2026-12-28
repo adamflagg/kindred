@@ -2,7 +2,12 @@ import type { SessionBreakdown } from '../types/metrics'
 import type { ApiOverviewPair, ApiTodayPriorPart } from '../types/api-types'
 import { buildSessionDetailRows } from '../components/metrics/sessionDetailRows'
 import { transformSessionData, type ChartDataPoint } from './metricsTransforms'
-import { pairSessions, type PairingSeasons } from './sessionPairing'
+import {
+  otherLengthWords,
+  pairSessions,
+  type PairingSeasons,
+  type SessionsRun,
+} from './sessionPairing'
 import { rollUpTliSessions } from './tliRollup'
 import type { SessionDateLookup, SessionTypeLookup } from './sessionUtils'
 
@@ -20,7 +25,8 @@ export interface ComparePoint {
  * Each current row and the prior row(s) it pairs with share a `pairKey`; render the table with
  * `matchKey="pairKey"`. Several prior teen rows sum into one compare item; a prior session with
  * no pair keeps its own key and shows as GONE. Order is the chart order of each year. A session that ran
- * with nobody in it comes in as a row at 0 (`sessionsAtZero`), so it pairs instead of reading NEW or GONE.
+ * with nobody in it comes in as a row at 0 (`sessionsAtZero`), so it pairs instead of reading NEW or GONE. With `run`,
+ * a session the other season ran at another length says that instead (`otherLengthWords`).
  */
 export function buildSessionComparisonData(
   currentRows: readonly SessionBreakdown[] | undefined,
@@ -28,11 +34,17 @@ export function buildSessionComparisonData(
   seasons: PairingSeasons,
   sessionDateLookup: SessionDateLookup,
   sessionTypeLookup?: SessionTypeLookup,
-  serverPairs?: readonly ApiOverviewPair[]
+  serverPairs?: readonly ApiOverviewPair[],
+  run?: SessionsRun
 ): { primaryData: ChartDataPoint[]; compareData: ComparePoint[] } {
   const current = rollUpTliSessions(currentRows ?? [])
   const prior = rollUpTliSessions(priorRows ?? [])
   const { pairs, retired } = pairSessions(current, prior, seasons)
+  const otherLength = otherLengthWords(
+    { current: currentRows ?? [], prior: priorRows ?? [] },
+    seasons,
+    run
+  )
 
   const pairKeyOfCurrent = new Map<SessionBreakdown, string>()
   const pairOfPrior = new Map<SessionBreakdown, { key: string; currentIndex: number }>()
@@ -63,7 +75,11 @@ export function buildSessionComparisonData(
   const primaryData = transformSessionData(current, sessionDateLookup, sessionTypeLookup).map(
     (point) => {
       const row = currentRowOf(point)
-      return { ...point, pairKey: (row && pairKeyOfCurrent.get(row)) ?? `current-${point['id']}` }
+      return {
+        ...point,
+        pairKey: (row && pairKeyOfCurrent.get(row)) ?? `current-${point['id']}`,
+        ...(row && otherLength.current(row)),
+      }
     }
   )
 
@@ -84,7 +100,7 @@ export function buildSessionComparisonData(
         value: existing.value + point.value,
       })
     } else {
-      compareByKey.set(pair.key, { ...point, pairKey: pair.key })
+      compareByKey.set(pair.key, { ...point, pairKey: pair.key, ...otherLength.prior(row) })
     }
   }
   // The sessions a split or a merge links read as Session Details reads them (one rule, `buildSessionDetailRows`)

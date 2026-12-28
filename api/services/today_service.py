@@ -790,6 +790,7 @@ class TodayService:
             year=year,
             since=(camp_today - timedelta(days=RECENT_DAYS - 1)).isoformat(),
             today=camp_today.isoformat(),
+            session_types=types_by_name({sid: sessions[sid] for sid in summer if sid in sessions}),
             lines=lines,
             enrollments=enrollments,
             waitlist_joins=count_waitlist_joins(

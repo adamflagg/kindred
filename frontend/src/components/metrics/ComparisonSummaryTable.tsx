@@ -5,6 +5,7 @@
  *
  * A row only one year has reads NEW or GONE. With `matchKey` that means a row with no match, so a session both
  * years ran keeps its change when it is at 0 in one; categories matched by name (grade, gender) read a 0 as absent.
+ * A row whose item has `unmatched` words reads those instead: a session the other year ran at another length.
  */
 
 import type { ReactNode } from 'react'
@@ -234,7 +235,7 @@ export function ComparisonSummaryTable({
           </thead>
           <tbody>
             {merged.map((row) => {
-              const unmatched = unmatchedOf(row)
+              const unmatched = row.unmatched ?? unmatchedOf(row)
               const isNew = onlyInOf(row) === 'primary'
               const isGone = onlyInOf(row) === 'compare'
 

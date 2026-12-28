@@ -331,6 +331,42 @@ describe('Today › other statuses', () => {
     expect(within(hero()).queryByTestId('status-Incomplete')).toBeNull()
   })
 
+  describe('a count that could not be loaded', () => {
+    const failing = (failed: string[]) => {
+      const reads = new Map<string, ReturnType<typeof q>>()
+      vi.mocked(useRegistrationMetrics).mockImplementation((_year, options) => {
+        const status = String(options?.statuses)
+        const read =
+          reads.get(status) ??
+          (failed.includes(status)
+            ? q(undefined, { error: new Error('no answer') })
+            : q(reg(2027, { total_enrolled: 0 })))
+        reads.set(status, read)
+        return read as unknown as ReturnType<typeof useRegistrationMetrics>
+      })
+      renderPage()
+      return reads
+    }
+
+    it('keeps its row with a dash, and says so with Try again', () => {
+      const reads = failing(['applied'])
+      const row = within(hero()).getByTestId('status-Waiting for approval')
+      expect(row).toHaveTextContent('Waiting for approval ›—')
+      expect(row).not.toHaveTextContent('0')
+      expect(within(hero()).queryByTestId('status-Incomplete')).toBeNull()
+      expect(hero()).toHaveTextContent('Waiting for approval could not be loaded.')
+      fireEvent.click(within(hero()).getByRole('button', { name: 'Try again' }))
+      expect(reads.get('applied')?.refetch).toHaveBeenCalledOnce()
+      expect(reads.get('incomplete')?.refetch).not.toHaveBeenCalled()
+    })
+
+    it('names both when both failed', () => {
+      failing(['applied', 'incomplete'])
+      expect(within(hero()).getByTestId('status-Incomplete')).toHaveTextContent('—')
+      expect(hero()).toHaveTextContent('Waiting for approval and Incomplete could not be loaded.')
+    })
+  })
+
   it('Waiting for approval and Incomplete link to Overview like Waitlisted and Cancelled (OQ-122)', () => {
     withHero({ applied: 3, incomplete: 2 })
     renderPage()
@@ -1322,6 +1358,28 @@ describe('Today › Newly enrolled', () => {
     expect(within(recent()).getAllByRole('listitem')[0]).toHaveTextContent(
       'Starter Camp, Session 4'
     )
+  })
+
+  it("writes an all-gender cabin's short name, folded and open", () => {
+    const cabin = 'All-Gender Cabin-Session 2 (7th & 8th grades)'
+    vi.mocked(useTodayRecent).mockReturnValue(
+      q({
+        ...RECENT,
+        session_types: { 'Starter Camp': 'embedded', [cabin]: 'ag' },
+        lines: [
+          { ...RECENT.lines[0], sessions: [cabin, 'Starter Camp'] },
+          { ...RECENT.lines[1], sessions: ['Starter Camp', cabin] },
+        ],
+      }) as unknown as ReturnType<typeof useTodayRecent>
+    )
+    renderPage()
+    const items = within(recent()).getAllByRole('listitem')
+    expect(items[0]).toHaveTextContent('Liam Garcia · AG 2 (7-8)')
+    fireEvent.click(within(items[1] as HTMLElement).getByRole('button', { name: '+1 more' }))
+    expect(within(recent()).getAllByRole('listitem')[1]).toHaveTextContent(
+      'Starter Camp, AG 2 (7-8)'
+    )
+    expect(recent()).not.toHaveTextContent('All-Gender Cabin')
   })
 
   it('"View all" opens the drill-down at Enrollments for the window', () => {

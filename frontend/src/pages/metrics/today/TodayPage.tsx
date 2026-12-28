@@ -3,6 +3,7 @@
  *
  * - Hero: enrolled campers split Returning / New to camp, against the same day last year (decision 7),
  *   with Waitlisted and Cancelled under it, and Waiting for approval and Incomplete only when non-zero (decision 14).
+ *   One whose count could not be loaded keeps its row with a dash, and a line says so.
  *   Around an opening, when many wait for approval, a line says so and the changes turn grey (owner, 2026-12-22).
  *   Registration never closes, so every change compares on the same day, all season; no "started" pill.
  * - Session fill (SessionFillCard), Pace (PaceCard) and Newly enrolled (RecentSignupsCard).
@@ -62,7 +63,8 @@ import { WaitingLine, WaitingScope } from '../../../kit/WaitingLine'
 
 interface StatusRow {
   label: 'Waitlisted' | 'Cancelled' | 'Waiting for approval' | 'Incomplete'
-  now: number
+  /** Null when the count could not be loaded: a dash. */
+  now: number | null
   prior: number | null
   kind: DeltaKind
   href: string | null
@@ -73,18 +75,22 @@ function StatusRows({
   basis,
   sameNote,
   dashNote,
+  onRetry,
 }: {
   rows: StatusRow[]
   /** The "vs" header, or null with no comparison (hidden). */
   basis: string | null
   sameNote: number | undefined
   dashNote: number | undefined
+  /** Reads again the counts that could not be loaded. */
+  onRetry: () => void
 }) {
   const location = useLocation()
   // PM-9 = A (owner, 2026-12-08, #3455 call 2): no last-year tick; last year is the number beside the bar.
   // Owner, 2026-12-08: the bars scale to this year's larger row (the longer fills the track), as no tick explains
   // an empty stretch sized to last year's count.
-  const scale = Math.max(1, ...rows.map((r) => r.now))
+  const scale = Math.max(1, ...rows.map((r) => r.now ?? 0))
+  const failed = rows.filter((r) => r.now === null).map((r) => r.label)
   const grid = { gridTemplateColumns: '165px minmax(0,1fr) 90px 190px' }
   return (
     <div className="border-border mt-3 border-t pt-2.5">
@@ -99,7 +105,8 @@ function StatusRows({
         </span>
       </div>
       {rows.map((r) => {
-        const pct = (r.now / scale) * 100
+        const now = r.now ?? 0
+        const pct = (now / scale) * 100
         return (
           <div
             key={r.label}
@@ -120,9 +127,11 @@ function StatusRows({
             <div className="relative">
               <RatioBar pct={pct} />
             </div>
-            <span className="text-right font-semibold tabular-nums">{formatCount(r.now)}</span>
+            <span className="text-right font-semibold tabular-nums">
+              {r.now === null ? '—' : formatCount(r.now)}
+            </span>
             <span className="text-right">
-              <Change now={r.now} prior={r.prior} kind={r.kind} testId="status-change" />
+              <Change now={now} prior={r.prior} kind={r.kind} testId="status-change" />
               {r.prior == null && dashNote !== undefined && <DefRef n={dashNote} />}
               {r.prior != null && (
                 <span className="text-muted-foreground tabular-nums">
@@ -134,9 +143,18 @@ function StatusRows({
           </div>
         )
       })}
+      {failed.length > 0 && (
+        <FailedLine className="mt-1" onRetry={onRetry}>
+          {failed.join(' and ')} could not be loaded.
+        </FailedLine>
+      )}
     </div>
   )
 }
+
+/** A status's campers: 0 while its first read is on its way, null when that failed. */
+const statusCount = (read: { data: RegistrationMetrics | undefined; error: Error | null }) =>
+  read.data?.total_enrolled ?? (read.error ? null : 0)
 
 function Hero({
   title,
@@ -152,6 +170,7 @@ function Hero({
   priorYear,
   notes,
   onSplit,
+  onRetryStatuses,
 }: {
   title: string
   dayWords: string | null
@@ -159,8 +178,9 @@ function Hero({
   prior: RegistrationMetrics | undefined
   /** #51: one session picked with embedded sessions folded in, its and their campers once each. */
   headlinePrior: number | null
-  applied: number
-  incomplete: number
+  /** Null when the count could not be loaded, and `incomplete` too. */
+  applied: number | null
+  incomplete: number | null
   /** Enough wait for approval to say so beside the comparison (`useWaitingForApproval`), else null. */
   waiting: number | null
   basis: PriorBasis
@@ -169,6 +189,7 @@ function Hero({
   priorYear: number
   notes: { enrolled?: number | undefined; same?: number | undefined; dash?: number | undefined }
   onSplit: (value: 'new' | 'returning') => void
+  onRetryStatuses: () => void
 }) {
   const vs = basisWords(basis, priorYear)
   const point = vs.replace(/^vs /, '')
@@ -209,8 +230,8 @@ function Hero({
       href: '/analytics/registration/cancellations',
     },
   ]
-  // Decision 14: two rows, each only when non-zero, never added into Enrolled. Last year's can't be rebuilt.
-  if (applied > 0)
+  // Decision 14: two rows, each only when it is not known to be zero, never added into Enrolled. Last year's can't be rebuilt.
+  if (applied !== 0)
     statusRows.push({
       label: 'Waiting for approval',
       now: applied,
@@ -218,7 +239,7 @@ function Hero({
       kind: 'neutral',
       href: '/analytics/registration/overview',
     })
-  if (incomplete > 0)
+  if (incomplete !== 0)
     statusRows.push({
       label: 'Incomplete',
       now: incomplete,
@@ -280,6 +301,7 @@ function Hero({
         basis={basis === 'none' ? null : vs}
         sameNote={notes.same}
         dashNote={notes.dash}
+        onRetry={onRetryStatuses}
       />
     </HeroCard>
   )
@@ -372,8 +394,8 @@ export default function TodayPage() {
   const noProgram = byLength ? fillNoProgram : null
   const basis: PriorBasis = noProgram !== null ? 'none' : sameDay
   const prior = basis === 'same_point' ? comparison?.data : undefined
-  const appliedCount = applied.data?.total_enrolled ?? 0
-  const incompleteCount = incomplete.data?.total_enrolled ?? 0
+  const appliedCount = statusCount(applied)
+  const incompleteCount = statusCount(incomplete)
   // Velocity's answer knows whether the season is live; this page compares the same day even after it is over
   const waiting = useWaitingForApproval(
     year,
@@ -390,7 +412,7 @@ export default function TodayPage() {
     priorYear,
     dash:
       basis === 'same_point' &&
-      (prior?.total_waitlisted == null || appliedCount > 0 || incompleteCount > 0),
+      (prior?.total_waitlisted == null || appliedCount !== 0 || incompleteCount !== 0),
     fill,
     fillFailed: sessions.error !== null && sessions.data === undefined,
     recent: recentShown,
@@ -478,6 +500,10 @@ export default function TodayPage() {
                   label: value === 'new' ? 'New Campers' : 'Returning Campers',
                 })
               }
+              onRetryStatuses={() => {
+                if (appliedCount === null) void applied.refetch()
+                if (incompleteCount === null) void incomplete.refetch()
+              }}
             />
           )}
         </CardState>

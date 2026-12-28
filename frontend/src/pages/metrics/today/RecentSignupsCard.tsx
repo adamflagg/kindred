@@ -12,6 +12,7 @@ import { formatShortDate } from '../../../kit/dates'
 import { KIT_LINK_SM, KIT_SMALL } from '../../../kit/tokens'
 import { StatusPill } from '../../../kit/Pills'
 import { formatCount } from '../../../utils/numberFormat'
+import { listedSessionName } from '../../../utils/sessionName'
 import { DELTA_INK } from '../../../utils/deltaTokens'
 import type { ApiRecentSignupLine, ApiRecentSignups } from '../../../types/api-types'
 import { Card, CardHead } from '../../../kit/CardSurface'
@@ -42,6 +43,7 @@ export function RecentSignupsCard({
     })
 
   const hasLines = data.lines.length > 0
+  const short = (name: string) => listedSessionName(name, data.session_types ?? {})
 
   return (
     <Card as="section" surface="flat" className="overflow-hidden" testId="today-recent">
@@ -65,7 +67,8 @@ export function RecentSignupsCard({
           {data.lines.map((line) => {
             const key = `${String(line.person_id)}-${line.day}`
             const isOpen = open.has(key)
-            const more = line.sessions.length - 1
+            const sessions = line.sessions.map(short)
+            const more = sessions.length - 1
             const name = (
               <Link
                 to={keepSeason(`/camper/${String(line.person_id)}`, search)}
@@ -83,7 +86,7 @@ export function RecentSignupsCard({
                 <span className={`text-center font-bold ${DELTA_INK.good}`}>＋</span>
                 {isOpen ? (
                   <span className="min-w-0">
-                    {name} · {line.sessions.join(', ')}{' '}
+                    {name} · {sessions.join(', ')}{' '}
                     <button
                       type="button"
                       data-app-chrome
@@ -96,7 +99,7 @@ export function RecentSignupsCard({
                 ) : (
                   <span className="flex min-w-0 items-baseline gap-1">
                     <span className="min-w-0 truncate">
-                      {name} · {line.sessions[0]}
+                      {name} · {sessions[0]}
                     </span>
                     {more > 0 && (
                       <button

@@ -49,16 +49,18 @@ describe('GeoProgress', () => {
     expect(onShowUnmapped).toHaveBeenCalledOnce()
   })
 
-  it('says so when every known name is on the map, and is not pressable then', () => {
+  // Not "is on the map": Analytics' map draws only the schools near the Bay Area, and counts the rest as not mapped.
+  it('says so when every known name has a spot, and is not pressable then', () => {
     render(<GeoProgress gaps={read(16, 0, 2, 0)} category="school" onShowUnmapped={vi.fn()} />)
-    expect(screen.getByText('Every known school is on the map')).toBeInTheDocument()
+    expect(screen.getByText('Every known school has a spot')).toBeInTheDocument()
+    expect(screen.queryByText(/on the map/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('claims nothing about the map while no name is matched', () => {
+  it('claims nothing about spots while no name is matched', () => {
     render(<GeoProgress gaps={read(0, 1, 2, 0)} category="city" onShowUnmapped={vi.fn()} />)
     expect(keys()[0]).toBe('0 matched')
-    expect(screen.queryByText(/on the map/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/on the map|has a spot/)).not.toBeInTheDocument()
   })
 
   it('draws nothing in a season with no names', () => {
