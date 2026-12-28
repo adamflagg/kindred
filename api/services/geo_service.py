@@ -395,8 +395,9 @@ class GeoService:
     ) -> set[str]:
         """Fetch PB IDs of persons with active enrolled attendee records.
 
-        Results are cached in a module-level dict keyed by ("active", year, session_types, picked). TTL is _PERSON_ID_CACHE_TTL_SECONDS; the cache is
-        also cleared by POST /api/metrics/cache/invalidate after CampMinder sync.
+        Results are cached in a module-level dict keyed by ("active", year, session_types, picked).
+        TTL is _PERSON_ID_CACHE_TTL_SECONDS; the cache is also cleared by POST /api/metrics/cache/invalidate
+        after CampMinder sync.
         """
         cache_key = ("active", year, tuple(session_types or []), picked)
         now = time.monotonic()

@@ -98,7 +98,9 @@ class CancellationService:
         Args:
             year: The year to analyze.
             session_types: Optional session type filter (default: all summer).
-            session_cm_id: Optional specific session filter.
+            picked: The session or session length picked. A session picked in another season than ``year``
+                (``picked_in``) reads the sessions it compares with here: its match, plus the embedded sessions added to
+                it (``pick_in_season``), on one ``by_session`` row. ``added_in`` names them.
             same_point_of: Read ``year`` as a comparison for this season (PM-8 A, decision 7): while that
                 season is live, at the registration day it has reached; after it, as ``year`` stands now.
                 Cancelled by then = a cancellation dated (``enrollment_date``) on or before the cutoff;
@@ -108,9 +110,6 @@ class CancellationService:
                 read too: a season whose history starts after its registration did has no figure to
                 compare). Re-enrolled counts who re-enrolled and is enrolled in the picked scope.
             today: Override for the camp today (tests). Only a same-point read uses it.
-            picked_in: The season ``session_cm_id`` was picked in (default ``year``). Another season than ``year`` reads
-                the sessions the pick compares with here: its match, plus the embedded sessions added to it
-                (``pick_in_season``), on one ``by_session`` row. ``added_in`` names them.
 
         Returns:
             CancellationMetricsResponse with summary counts and breakdowns.

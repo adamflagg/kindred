@@ -119,9 +119,12 @@ class RegistrationService:
             year: The year to get metrics for.
             session_types: Optional list of session types to filter.
             status_filter: Optional status filter (default: enrolled).
-            session_cm_id: Optional specific session ID to filter.
-            duration: Optional duration category (e.g., "1-week", "2-week") to filter
-                sessions by length.
+            picked: The session or session length picked. ``all_parts`` is Today's, Overview's and Geo's rule for a
+                session that runs in parts (a split): count every part, each camper once, as Velocity, Cancellations and
+                Waitlist count the same pick. Else the session alone. One picked in another season than ``year``
+                (``picked_in``) reads the sessions it compares with here: its match, every part, plus the embedded
+                sessions added to it (``pick_in_season``), each camper once and on one ``by_session`` row. ``added_in``
+                names them.
             same_point_of: Read ``year`` as a comparison for this season (decision 7): while that
                 season is live, at the registration day it has reached (who was enrolled then,
                 ``day_enrolled.py``); after it, as ``year`` stands now.
@@ -130,11 +133,6 @@ class RegistrationService:
             all_year: Today's rule (PM-8 A): read ``year`` at the same registration day even after
                 ``same_point_of``'s season is over, never at its final. With no anchor to read a day
                 from, ``prior_basis`` is 'unavailable' (no comparison, never a substitute).
-            all_parts: Today's, Overview's and Geo's rule for a picked session that runs in parts (a split): count every part, each
-                camper once, as Velocity, Cancellations and Waitlist count the same pick. Else the session alone.
-            picked_in: The season ``session_cm_id`` was picked in. Another season than ``year`` reads the sessions the
-                pick compares with here: its match, every part, plus the embedded sessions added to it
-                (``pick_in_season``), each camper once and on one ``by_session`` row. ``added_in`` names them.
 
         Returns:
             RegistrationMetricsResponse with all breakdown metrics.

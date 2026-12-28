@@ -359,11 +359,11 @@ class ForecastService:
         Args:
             year: The year to forecast.
             session_types: Session types to include (default: main, embedded, ag, quest).
-            session_cm_id: Filter to a specific session (AG children included).
+            picked: The session (AG children included) or session length picked. A length is a plain filter: the rows of
+                that length, with the figures they have without it.
             day_offset: Days since registration anchor. When set, count who was enrolled at the end of that day
                 (``day_enrolled.py``), and the prior years at the same day of theirs.
                 When None, uses live attendee data; prior years are still counted by the day enrolled.
-            duration: A session length. A plain filter: the rows of that length, with the figures they have without it.
             today: Override for the current date (for testing). Defaults to get_camp_today().
                 Only live mode reads it: while the season is live, prior years are
                 compared at the same registration day, not at their final.

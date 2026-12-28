@@ -86,10 +86,8 @@ class RetentionTrendsService:
             current_year: The current/most recent year.
             num_years: Number of year-to-year transitions to include (default: 3).
             session_types: Optional list of session types to filter.
-            session_cm_id: Optional specific session ID to filter.
-            duration: Optional duration category (e.g., "1-week", "2-week"). With the view and the
-                picked session it narrows a year when it is the base of a transition, never when it
-                is the year returned to (any summer program there is a return).
+            picked: The session or session length picked. With the view it narrows a year when it is the
+                base of a transition, never when it is the year returned to (any summer program there is a return).
             include_teen_pipeline: When True, credit the grade-10 -> teen-program
                 bridge (so grade-10 campers are kept in the base pool), for every scope.
             same_point: While ``current_year`` is live, give each transition its retention at the

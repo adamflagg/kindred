@@ -72,14 +72,13 @@ class WaitlistService:
         Args:
             year: The year to analyze.
             session_types: Optional session type filter (default: all summer).
-            session_cm_id: Optional specific session filter.
+            picked: The session or session length picked. A session picked in another season than ``year``
+                (``picked_in``) reads the sessions it compares with here: its match, plus the embedded sessions added to
+                it (``pick_in_season``), on one ``by_session`` row. ``added_in`` names them.
             same_point_of: Read ``year`` as a comparison for this season (PM-8 A). A past waitlist can't
                 be rebuilt for a day, so while that season is live the response says the comparison is
                 unavailable; after it, ``year`` as it stands is the comparison ("final").
             today: Override for the camp today (tests). Only a same_point_of read uses it.
-            picked_in: The season ``session_cm_id`` was picked in (default ``year``). Another season than ``year`` reads
-                the sessions the pick compares with here: its match, plus the embedded sessions added to it
-                (``scope_across_seasons``), on one ``by_session`` row. ``added_in`` names them.
 
         Returns:
             WaitlistMetricsResponse with summary counts and breakdowns.

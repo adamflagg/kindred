@@ -103,11 +103,10 @@ class Day1Service:
                 summer behaviour (At Camp + Quest); teens (scit/tli) are counted
                 whenever the request is scoped (``session_types``, a single
                 session, or a duration).
-            session_cm_id: Optional single session (with its AG cabins), picked from
-                ``year``'s list. Prior years count what every page compares it with
+            picked: The session length picked, or the single session (with its AG cabins),
+                from ``year``'s list. Prior years count what every page compares it with
                 (``scope_across_seasons``): its match by session lineage, plus that year's
                 embedded sessions added to it, named in ``added_in``; no match counts 0.
-            duration: Optional duration category ("1-week", ...).
 
         Each tier lists only the categories in scope: a program outside it has no entry, because a 0
         there reads as "no sign-ups". One in scope with no sign-ups is listed at 0. The page draws one

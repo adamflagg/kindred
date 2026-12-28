@@ -57,13 +57,11 @@ class HistoricalService:
         Args:
             years: List of years to analyze. Default: last 5 years from current year.
             session_types: Optional list of session types to filter.
-            session_cm_id: Optional session CampMinder ID to filter by.
-                The picker lists the newest season's sessions, so the pick is read in
+            picked: The session or session length picked.
+                The picker lists the newest season's sessions, so a session is read in
                 the newest year holding the id, and found in every other year by its
                 session lineage, plus the embedded sessions added to it (each year's
                 ``added_in``); a year with no match reads 0.
-            duration: Optional duration category (e.g., "1-week", "2-week") to filter
-                sessions by length.
 
         Returns:
             HistoricalTrendsResponse with trend data.

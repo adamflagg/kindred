@@ -99,10 +99,10 @@ class RetentionService:
             base_year: The base year (e.g., 2025).
             compare_year: The comparison year (e.g., 2026).
             session_types: Optional list of session types to filter.
-            session_cm_id: Optional specific session ID to filter.
-            duration: Optional duration category (e.g., "1-week", "2-week"). Narrows the BASE
-                season only; so does a picked session. A camper returned when they are in any summer
-                program this year.
+            picked: The session or session length picked. It narrows the BASE season only: a camper returned when they
+                are in any summer program this year. A session is ``compare_year``'s unless ``picked_in`` says another
+                season; the base season reads the sessions it compares with there (``pick_in_season``): its match, plus
+                the embedded sessions added to it. ``added_in`` names them.
             include_teen_pipeline: credit grade-10 campers who continue into a summer
                 teen program (the main->teen bridge).
             same_point_of: Read ``compare_year`` as a comparison for this season (decision 7,
@@ -110,9 +110,6 @@ class RetentionService:
                 season has reached (who was enrolled then, as Overview counts it); after it, as
                 ``compare_year`` stands now. Every figure follows the one read.
             today: Override for the camp today (tests). Only a same-point read uses it.
-            picked_in: The season ``session_cm_id`` was picked in (default ``compare_year``). The base season reads the
-                sessions the pick compares with there (``pick_in_season``): its match, plus the embedded sessions added
-                to it. ``added_in`` names them.
 
         Returns:
             RetentionMetricsResponse with all breakdown metrics.
