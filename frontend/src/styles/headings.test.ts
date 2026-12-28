@@ -137,12 +137,13 @@ describe('heading styles', () => {
     }
   )
 
+  // In the three searches below, a heading the kit cuts, `<Cut as="h3" … />`, counts too.
   it('every heading written in the app falls on the side its size says', () => {
     const wrong: string[] = []
     let small = 0
     for (const [path, text] of Object.entries(SOURCES))
       for (const [, tag = '', className = ''] of text.matchAll(
-        /<(h[1-3])\b[^>]*?className="([^"]*)"/g
+        /<(?:Cut\b[^>]*?\bas=")?(h[1-3])\b[^>]*?className="([^"]*)"/g
       )) {
         const want = wantsSmall(className)
         if (want) small += 1
@@ -163,7 +164,7 @@ describe('heading styles', () => {
     for (const [path, text] of Object.entries(SOURCES)) {
       // `<h3 className={LOOK}>` and `<h2 className={`${LOOK} more`}>`
       for (const [, tag = '', whole, name = whole ?? '', rest = ''] of text.matchAll(
-        /<(h[1-3])\b[^>]*?className=\{(?:([A-Z][\w.]*)\}|`\$\{([A-Z][\w.]*)\}([^`$]*)`)/g
+        /<(?:Cut\b[^>]*?\bas=")?(h[1-3])\b[^>]*?className=\{(?:([A-Z][\w.]*)\}|`\$\{([A-Z][\w.]*)\}([^`$]*)`)/g
       )) {
         const own = new RegExp(`const ${name} =\\s*'([^']*)'`).exec(text)?.[1]
         const look = SHARED[name] ?? own
@@ -190,9 +191,8 @@ describe('heading styles', () => {
     let worked = 0
     for (const [path, text] of Object.entries(SOURCES))
       // `<h3 className={`text-sm ${tone}`}>` and `<h1 className={on ? 'text-lg' : 'text-xl'}>`: every string in it at once
-      // A heading the kit cuts, `<Cut as="h3" className={…} />`, is one too.
       for (const [, tag = '', expression = ''] of text.matchAll(
-        /<(?:Cut as=")?(h[1-3])\b[^>]*?className=\{([^A-Z][\s\S]*?)\}\s*(?:\/?>|[a-z][\w-]*=)/g
+        /<(?:Cut\b[^>]*?\bas=")?(h[1-3])\b[^>]*?className=\{([^A-Z][\s\S]*?)\}\s*(?:\/?>|[a-z][\w-]*=)/g
       )) {
         if (/^`\$\{[A-Z][\w.]*\}[^`$]*`$/.test(expression.trim())) continue // a named look, checked above
         const className = expression.replace(/[`'"${}?:()]/g, (c) => (c === ':' ? c : ' '))
