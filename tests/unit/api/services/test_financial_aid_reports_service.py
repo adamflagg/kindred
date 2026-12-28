@@ -1292,7 +1292,7 @@ async def test_an_outside_budget_round_carries_its_decision_type_as_its_funder()
         status="posted",
         ask=Decimal(7000),
         decided=None,
-        locked=Decimal(6770),
+        locked=Decimal(6800),
         accepted=True,
         pending=None,
         counts_toward_budget=False,
@@ -1300,7 +1300,7 @@ async def test_an_outside_budget_round_carries_its_decision_type_as_its_funder()
         decision_type="full_cost",
     )
     outside = _round(1, view, None, r1_ask=None, tier_now=2, home_pool="camp_pool")
-    assert (outside.outside_funder, outside.locked, outside.outside_posted) == ("full_cost", None, Decimal(6770))
+    assert (outside.outside_funder, outside.locked, outside.outside_posted) == ("full_cost", None, Decimal(6800))
     inside = _round(1, replace(view, counts_toward_budget=True), None, r1_ask=None, tier_now=2, home_pool="camp_pool")
     assert inside.outside_funder is None
 

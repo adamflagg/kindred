@@ -98,16 +98,16 @@ describe('Add a Request…', () => {
     expect(screen.getByLabelText('Ask')).toHaveValue('2500')
     const box = screen.getByRole('checkbox', {
       // The kit's caption ("Round 1") and the sentence both label the box.
-      name: /Record CampMinder's \$2,258 as Round 1, posted \(Feb 20\)$/,
+      name: /Record CampMinder's \$2,200 as Round 1, posted \(Feb 20\)$/,
     })
     expect(box).toBeChecked()
     const first = () => effectLines()[0]!
-    expect(first()).toHaveTextContent('→ Round 1 $2,258, posted: the money counts in Camp & Quest')
+    expect(first()).toHaveTextContent('→ Round 1 $2,200, posted: the money counts in Camp & Quest')
     // No aid form at all: a blank application is made.
     expect(screen.getByText('No aid form: a blank application is made')).toBeInTheDocument()
     await userEvent.click(box)
     expect(first()).toHaveTextContent(
-      "→ Needs an offer, Round 1; CampMinder's $2,258 counts once Round 1 is decided"
+      "→ Needs an offer, Round 1; CampMinder's $2,200 counts once Round 1 is decided"
     )
   })
 
@@ -123,7 +123,7 @@ describe('Add a Request…', () => {
       session_cm_id: S3,
       ask: 2500,
       reason: 'Assessed by phone',
-      round1_campminder: 2258,
+      round1_campminder: 2200,
     })
   })
 
@@ -155,7 +155,7 @@ describe('Add a Request…', () => {
     answer = () =>
       new Response(
         JSON.stringify({
-          detail: 'CampMinder shows $2,258 on no request for that family and session, not $2,000',
+          detail: 'CampMinder shows $2,200 on no request for that family and session, not $2,000',
         }),
         { status: 422 }
       )
@@ -164,7 +164,7 @@ describe('Add a Request…', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add Request' }))
     expect(
       await screen.findByText(
-        'CampMinder shows $2,258 on no request for that family and session, not $2,000'
+        'CampMinder shows $2,200 on no request for that family and session, not $2,000'
       )
     ).toBeInTheDocument()
     expect(screen.getByLabelText('Reason')).toHaveValue('Assessed by phone')

@@ -147,11 +147,11 @@ def test_campminder_aid_on_no_request_sits_below_the_line_by_pool_and_never_in_r
         RULES,
         outside_grants={},
         campminder_off_requests={
-            "camp_pool": OffRequestAid(Decimal(2258), 1),
+            "camp_pool": OffRequestAid(Decimal(2200), 1),
             TOTAL: OffRequestAid(Decimal(2366), 2),
         },
     )
-    assert pool_of(budget, "camp_pool").below.campminder_aid_off_requests == OffRequestAid(Decimal(2258), 1)
+    assert pool_of(budget, "camp_pool").below.campminder_aid_off_requests == OffRequestAid(Decimal(2200), 1)
     assert pool_of(budget, "weekend_pool").below.campminder_aid_off_requests == OffRequestAid(ZERO, 0)
     assert budget.total.below.campminder_aid_off_requests == OffRequestAid(Decimal(2366), 2)
     assert budget.total.total.remaining == plain.total.total.remaining

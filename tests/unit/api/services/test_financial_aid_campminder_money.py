@@ -85,9 +85,9 @@ def on_no_request(
 
 
 def test_a_family_with_no_request_counts_in_its_sessions_pool_and_the_total() -> None:
-    out = on_no_request([line(1, 1000001, "2258", session=SUMMER)], [])
-    assert out["camp_pool"] == OffRequestAid(Decimal(2258), 1)
-    assert out[TOTAL] == OffRequestAid(Decimal(2258), 1)
+    out = on_no_request([line(1, 1000001, "2200", session=SUMMER)], [])
+    assert out["camp_pool"] == OffRequestAid(Decimal(2200), 1)
+    assert out[TOTAL] == OffRequestAid(Decimal(2200), 1)
 
 
 def test_money_on_a_session_the_family_asked_for_is_on_a_request() -> None:
@@ -106,15 +106,15 @@ def test_a_request_of_any_status_takes_its_session() -> None:
 def test_a_siblings_money_on_a_session_no_request_names_counts() -> None:
     """The wrong-sibling case: the household asked for summer, CampMinder paid a weekend the household asked nothing for."""
     out = on_no_request(
-        [line(1, 1000001, "1067", session=WEEKEND, person=1000012)], [Req("r1", 1000001, 1000011, SUMMER)]
+        [line(1, 1000001, "1100", session=WEEKEND, person=1000012)], [Req("r1", 1000001, 1000011, SUMMER)]
     )
-    assert out == {"weekend_pool": OffRequestAid(Decimal(1067), 1), TOTAL: OffRequestAid(Decimal(1067), 1)}
+    assert out == {"weekend_pool": OffRequestAid(Decimal(1100), 1), TOTAL: OffRequestAid(Decimal(1100), 1)}
 
 
 def test_a_linked_households_request_takes_the_money() -> None:
     """C3: CampMinder posted the family's aid under its other household id (aid_household_links)."""
     out = on_no_request(
-        [line(1, 1000002, "5822", session=SUMMER)],
+        [line(1, 1000002, "5800", session=SUMMER)],
         [Req("r1", 1000001, 1000011, SUMMER)],
         [Link(1000001, "fam-a"), Link(1000002, "fam-a")],
     )
@@ -123,18 +123,18 @@ def test_a_linked_households_request_takes_the_money() -> None:
 
 def test_an_excluded_link_joins_nothing() -> None:
     out = on_no_request(
-        [line(1, 1000002, "5822", session=SUMMER)],
+        [line(1, 1000002, "5800", session=SUMMER)],
         [Req("r1", 1000001, 1000011, SUMMER)],
         [Link(1000001, "fam-a"), Link(1000002, "fam-a", excluded=True)],
     )
-    assert out[TOTAL] == OffRequestAid(Decimal(5822), 1)
+    assert out[TOTAL] == OffRequestAid(Decimal(5800), 1)
 
 
 def test_a_request_with_no_session_takes_its_campers_money() -> None:
     """The loader gives a request intake couldn't match to a session the sheet's session; with no sheet, the camper's
     money is taken to be on it, as the loader posted it."""
     out = on_no_request(
-        [line(1, 1000001, "7178", session=SUMMER, person=1000011)],
+        [line(1, 1000001, "7200", session=SUMMER, person=1000011)],
         [Req("r1", 1000001, 1000011, 0, status="unmatched_session")],
     )
     assert out == {}
@@ -142,7 +142,7 @@ def test_a_request_with_no_session_takes_its_campers_money() -> None:
 
 def test_a_request_with_no_session_takes_household_money() -> None:
     out = on_no_request(
-        [line(1, 1000001, "1160", session=SUMMER)], [Req("r1", 1000001, 1000011, 0, status="unmatched_session")]
+        [line(1, 1000001, "1200", session=SUMMER)], [Req("r1", 1000001, 1000011, 0, status="unmatched_session")]
     )
     assert out == {}
 
@@ -156,7 +156,7 @@ def test_a_request_with_no_session_leaves_a_siblings_money() -> None:
 
 
 def test_reversed_money_is_not_counted() -> None:
-    assert on_no_request([line(1, 1000001, "2258", session=SUMMER, reversed_=True)], []) == {}
+    assert on_no_request([line(1, 1000001, "2200", session=SUMMER, reversed_=True)], []) == {}
 
 
 def test_money_with_no_session_on_a_family_with_no_request_counts_in_the_total_only() -> None:
@@ -167,7 +167,7 @@ def test_money_with_no_session_on_a_family_with_no_request_counts_in_the_total_o
 def test_money_no_one_request_can_take_on_a_family_that_asked_is_not_counted() -> None:
     """The loader's "not placeable on one request": the family's requests carry the sheet's decision for it."""
     out = on_no_request(
-        [line(1, 1000001, "323")], [Req("r1", 1000001, 1000011, SUMMER), Req("r2", 1000001, 1000012, WEEKEND)]
+        [line(1, 1000001, "300")], [Req("r1", 1000001, 1000011, SUMMER), Req("r2", 1000001, 1000012, WEEKEND)]
     )
     assert out == {}
 
@@ -257,7 +257,7 @@ def test_a_pinned_twr_line_with_no_twr_request_counts_on_no_request_in_its_pool(
 
 def test_the_lines_on_no_request_name_their_family_x_session_and_sum_to_the_line() -> None:
     lines = [
-        line(1, 1000001, "2258", session=SUMMER, person=1000011),
+        line(1, 1000001, "2200", session=SUMMER, person=1000011),
         line(2, 1000001, "100", session=SUMMER, person=1000012),  # a sibling's money joins the family x session
         line(3, 1000002, "350", session=WEEKEND),
         line(4, 1000003, "75"),  # no session can be told, on a family with no request: TOTAL only
@@ -293,7 +293,7 @@ def _record(household: int, person: int, session: int, *, status: str, option_ke
         program_option_text="",
         program_option_key=option_key,
         session_resolution="staff",
-        ask=2258.0,
+        ask=2200.0,
         headcount_non_infant=0,
         headcount_infant=0,
         headcount_source="",
@@ -310,7 +310,7 @@ def _addition(household: int, person: int, session: int, *, retired: bool) -> Ad
         person_cm_id=person,
         program_key="summer",
         session_cm_id=session,
-        ask=2258.0,
+        ask=2200.0,
         source="staff",
         reason="Assessed by phone",
         actor="registrar@example.com",
@@ -323,14 +323,14 @@ def test_a_removed_added_request_holds_no_campminder_money() -> None:
 
     addition = _addition(1000001, 1000011, SUMMER, retired=True)
     removed = _record(1000001, 1000011, SUMMER, status="withdrawn", option_key=addition.option_key)
-    money = [line(1, 1000001, "2258", session=SUMMER, person=1000011)]
+    money = [line(1, 1000001, "2200", session=SUMMER, person=1000011)]
     assert aid_on_no_request_lines(money, reads([removed])) == []  # D170 reads every status: the request holds it
     assert holding_requests([removed], [addition]) == []
     # The D170 functions apply that filter themselves, from the raw requests and the additions.
     found = aid_on_no_request_lines(money, reads([removed], additions=[addition]))
     assert [a.line.transaction_cm_id for a in found] == [1]
     assert campminder_money(money, reads([removed], additions=[addition])).no_request == {
-        (1000001, SUMMER): Decimal(2258)
+        (1000001, SUMMER): Decimal(2200)
     }
 
 
@@ -390,10 +390,10 @@ def test_money_credited_to_no_camper_with_one_enrolled_is_held_only_by_that_camp
 
 
 def test_a_family_camp_household_request_holds_every_line_on_its_weekend() -> None:
-    money = [line(1, HOME, "300", session=WEEKEND, person=KID_A), line(2, HOME, "158", session=WEEKEND)]
+    money = [line(1, HOME, "300", session=WEEKEND, person=KID_A), line(2, HOME, "150", session=WEEKEND)]
     d170 = reads([Req("r1", HOME, 0, WEEKEND)], attendees=_kids_enrolled(KID_A, KID_B, session=WEEKEND))
     assert aid_on_no_request_lines(money, d170) == []
-    assert aid_on_request(money, d170) == {(HOME, 0, WEEKEND): Decimal(458)}
+    assert aid_on_request(money, d170) == {(HOME, 0, WEEKEND): Decimal(450)}
 
 
 def test_a_siblings_unmatched_request_still_takes_a_credited_campers_money_only_if_it_is_theirs() -> None:

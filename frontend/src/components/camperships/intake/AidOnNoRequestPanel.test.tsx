@@ -94,10 +94,10 @@ describe("Season's CampMinder aid on no request, opened in place", () => {
     )
     expect(within(lucas).getByText('Session 3')).toBeInTheDocument()
     expect(within(lucas).getByText('Mar 9')).toBeInTheDocument()
-    expect(within(lucas).getByText('$2,258').className).toMatch(/amber/)
+    expect(within(lucas).getByText('$2,200').className).toMatch(/amber/)
     expect(within(rowOf('⌂ Daniel & Priya Chen-Okafor')).getByText('FC2')).toBeInTheDocument()
     expect(screen.getByText('2 families · 2 lines')).toBeInTheDocument()
-    expect(screen.getByText('$2,716').className).toMatch(/amber/)
+    expect(screen.getByText('$2,650').className).toMatch(/amber/)
   })
 
   it('names a session in full when another of the season, on no line here, has the same short name', async () => {
@@ -126,7 +126,7 @@ describe("Season's CampMinder aid on no request, opened in place", () => {
     await screen.findByText('Lucas Garcia')
     expect(screen.queryByText('⌂ Daniel & Priya Chen-Okafor')).toBeNull()
     expect(screen.getByText('1 family · 1 line')).toBeInTheDocument()
-    expect(screen.getAllByText('$2,258').length).toBe(2) // the line and its total
+    expect(screen.getAllByText('$2,200').length).toBe(2) // the line and its total
   })
 
   it('opens Add a Request… right there, pre-filled: the suggested session, the registration ask, Round 1 ticked', async () => {
@@ -142,7 +142,7 @@ describe("Season's CampMinder aid on no request, opened in place", () => {
     await waitFor(() => expect(screen.getByLabelText('Ask')).toHaveValue('2500'))
     expect(
       screen.getByRole('checkbox', {
-        name: /Record CampMinder's \$2,258 as Round 1, posted \(Mar 9\)$/,
+        name: /Record CampMinder's \$2,200 as Round 1, posted \(Mar 9\)$/,
       })
     ).toBeChecked()
   })
@@ -161,14 +161,14 @@ describe("Season's CampMinder aid on no request, opened in place", () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add Request' }))
     await waitFor(() =>
       expect(setStatus).toHaveBeenCalledWith(
-        '✓ Lucas Garcia · S3 added · $2,258 now counts as Posted in Camp & Quest'
+        '✓ Lucas Garcia · S3 added · $2,200 now counts as Posted in Camp & Quest'
       )
     )
     const post = fetchSpy.mock.calls.find(([, init]) => init?.method === 'POST')!
     expect(post[0]).toBe('/api/financial-aid/requests/2026/additions')
     expect(JSON.parse(post[1]!.body as string)).toMatchObject({
       ask: 2500,
-      round1_campminder: 2258,
+      round1_campminder: 2200,
     })
   })
 

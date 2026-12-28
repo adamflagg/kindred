@@ -721,7 +721,7 @@ describe('the fold lines carry what the table, strip and notes did (spec §5.2 F
 
   it('shows CampMinder aid on no request as families only, titled, opening in place (D170; owner Q4-A)', () => {
     const data = structuredClone(BUDGET)
-    data.total.below.campminder_aid_off_requests = { amount: 3783, families: 4 }
+    data.total.below.campminder_aid_off_requests = { amount: 3750, families: 4 }
     read = { data, isLoading: false, error: null }
     renderAt('/aid/season/rounds-budget?open=lines:below')
     expect(keys('data-below-line')).toEqual([
@@ -737,7 +737,7 @@ describe('the fold lines carry what the table, strip and notes did (spec §5.2 F
       within(row).getByRole('button', { name: /CampMinder aid on no request/ })
     ).toHaveAttribute('title', expect.stringContaining('not in Committed or Remaining'))
     expect(within(row).getByText('4 fam')).toBeInTheDocument()
-    expect(within(row).getByText('$3,783')).toBeInTheDocument()
+    expect(within(row).getByText('$3,750')).toBeInTheDocument()
     expect(within(row).getByText('posted in CampMinder, on no request')).toHaveAttribute(
       'title',
       expect.stringContaining('every season from 2027')
@@ -751,13 +751,13 @@ describe('the fold lines carry what the table, strip and notes did (spec §5.2 F
       '/aid/requests/intake?show=all&cmaid=1&year=2027'
     )
     expect(screen.getByTestId('fold-lines')).toHaveTextContent(
-      '10 held requests · CampMinder aid on no request $3,783'
+      '10 held requests · CampMinder aid on no request $3,750'
     )
   })
 
   it('opens the CampMinder-aid line in place onto its families, the open state in the URL (owner Q4-A)', async () => {
     const data = structuredClone(BUDGET)
-    data.total.below.campminder_aid_off_requests = { amount: 3783, families: 4 }
+    data.total.below.campminder_aid_off_requests = { amount: 3750, families: 4 }
     read = { data, isLoading: false, error: null }
     renderAt('/aid/season/rounds-budget?open=lines:below')
     expect(screen.queryByTestId('aid-on-no-request-panel')).toBeNull()
@@ -782,8 +782,8 @@ describe('the fold lines carry what the table, strip and notes did (spec §5.2 F
 
   it("opens the CampMinder-aid line onto the selected pool's lines only (?pool=)", async () => {
     const data = structuredClone(BUDGET)
-    data.total.below.campminder_aid_off_requests = { amount: 3783, families: 4 }
-    for (const p of data.pools) p.below.campminder_aid_off_requests = { amount: 3783, families: 4 }
+    data.total.below.campminder_aid_off_requests = { amount: 3750, families: 4 }
+    for (const p of data.pools) p.below.campminder_aid_off_requests = { amount: 3750, families: 4 }
     read = { data, isLoading: false, error: null }
     const pool = data.pools.find((p) => p.pool !== '')!.pool
     renderAt(

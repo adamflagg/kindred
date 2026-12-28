@@ -429,16 +429,16 @@ def _siblings() -> tuple[list[LoadRequest], list[SheetAward]]:
 def _under_linked() -> list[CampLine]:
     # CampMinder posted both campers' awards under the family's other household id.
     return [
-        _line("2911", household=LINKED),
-        _line("2911", txn=1000901, household=LINKED, person=1000003),
+        _line("2900", household=LINKED),
+        _line("2900", txn=1000901, household=LINKED, person=1000003),
     ]
 
 
 def test_lines_under_a_linked_household_land_on_the_familys_requests_in_that_session() -> None:
     requests, awards = _siblings()
     plan = _plan(awards, requests, _under_linked(), links=[_link(1000001), _link(LINKED)])
-    assert sum([*_posts(plan, EMMA).values(), *_posts(plan, LIAM).values()], Decimal(0)) == Decimal(5822)
-    assert (plan.campminder_on_loaded, plan.campminder_unloaded) == (Decimal(5822), Decimal(0))
+    assert sum([*_posts(plan, EMMA).values(), *_posts(plan, LIAM).values()], Decimal(0)) == Decimal(5800)
+    assert (plan.campminder_on_loaded, plan.campminder_unloaded) == (Decimal(5800), Decimal(0))
     assert "campminder_without_load" not in _kinds(plan)
 
 
@@ -448,14 +448,14 @@ def test_without_a_link_lines_under_another_household_stay_off_the_requests() ->
     assert (_posts(plan, EMMA), _posts(plan, LIAM)) == ({1: Decimal(0)}, {1: Decimal(0)})
     assert [
         (r.kind, r.household_cm_id, r.campminder_amount) for r in plan.report if r.kind != "campminder_differs"
-    ] == [("campminder_without_load", LINKED, Decimal(5822))]
+    ] == [("campminder_without_load", LINKED, Decimal(5800))]
 
 
 def test_an_excluded_link_does_not_join_the_households() -> None:
     requests, awards = _siblings()
     plan = _plan(awards, requests, _under_linked(), links=[_link(1000001), _link(LINKED, excluded=True)])
     assert (_posts(plan, EMMA), _posts(plan, LIAM)) == ({1: Decimal(0)}, {1: Decimal(0)})
-    assert plan.campminder_unloaded == Decimal(5822)
+    assert plan.campminder_unloaded == Decimal(5800)
 
 
 def test_a_households_own_request_in_the_session_keeps_its_line_when_a_linked_household_has_one_too() -> None:
@@ -484,8 +484,8 @@ def test_the_report_lists_every_line_a_household_link_placed() -> None:
     plan = _plan(awards, requests, _under_linked(), links=[_link(1000001), _link(LINKED)])
     via = [r for r in plan.report if r.kind == "campminder_via_link"]
     assert [(r.household_cm_id, r.person_cm_id, r.session_cm_id, r.campminder_amount) for r in via] == [
-        (LINKED, 1000002, 1000102, Decimal(2911)),
-        (LINKED, 1000003, 1000102, Decimal(2911)),
+        (LINKED, 1000002, 1000102, Decimal(2900)),
+        (LINKED, 1000003, 1000102, Decimal(2900)),
     ]
     for row in via:
         assert "1000001" in row.note  # the household whose request it went to
@@ -1494,23 +1494,23 @@ TWR_SESSION = 1000103  # a second session of the same camper (a winter retreat),
 
 def test_a_person_level_repost_and_credit_unpinned_leave_the_sheet_standing() -> None:
     plan = _plan(
-        [_award(stage="3 Accepted", appeal=Decimal(1000), r2=Decimal(600), extra=Decimal(1004))],  # 4,604 on the sheet
-        lines=[_line("3604", level="person", session=0), _line("250", txn=1000901, level="person", session=0)],
+        [_award(stage="3 Accepted", appeal=Decimal(1000), r2=Decimal(600), extra=Decimal(1000))],  # 4,600 on the sheet
+        lines=[_line("3600", level="person", session=0), _line("250", txn=1000901, level="person", session=0)],
     )
-    assert sum(_posts(plan).values(), Decimal(0)) == Decimal(4604)
-    assert plan.campminder_unplaced == Decimal(3854)
+    assert sum(_posts(plan).values(), Decimal(0)) == Decimal(4600)
+    assert plan.campminder_unplaced == Decimal(3850)
     assert "campminder_unmatched" in _kinds(plan)
     assert "campminder_differs" not in _kinds(plan)
 
 
 def test_a_person_level_credit_beside_a_pinned_award_is_reported_unplaced() -> None:
     plan = _plan(
-        [_award(stage="3 Accepted", appeal=Decimal(1000), r2=Decimal(600), extra=Decimal(3578))],  # 7,178
-        lines=[_line("7178", level="override"), _line("495", txn=1000901, level="person", session=0)],
+        [_award(stage="3 Accepted", appeal=Decimal(1000), r2=Decimal(600), extra=Decimal(3600))],  # 7,200
+        lines=[_line("7200", level="override"), _line("500", txn=1000901, level="person", session=0)],
     )
-    assert sum(_posts(plan).values(), Decimal(0)) == Decimal(7178)
+    assert sum(_posts(plan).values(), Decimal(0)) == Decimal(7200)
     unplaced = [r for r in plan.report if r.kind == "campminder_unplaced"]
-    assert [(r.household_cm_id, r.campminder_amount) for r in unplaced] == [(1000001, Decimal(495))]
+    assert [(r.household_cm_id, r.campminder_amount) for r in unplaced] == [(1000001, Decimal(500))]
     assert "campminder_differs" not in _kinds(plan)
 
 
@@ -1518,15 +1518,15 @@ def test_pinned_twr_credits_and_a_pinned_repost_load_each_request_at_campminders
     twr = "reqtwr000000001"
     requests = [_request(), _request(twr, session=TWR_SESSION)]
     awards = [
-        _award(r1=Decimal(3604)),
+        _award(r1=Decimal(3600)),
         _award(row=3, session_cm_id=TWR_SESSION, request=req(session_cm_id=TWR_SESSION), r1=Decimal(250)),
     ]
     lines = [
-        _line("3604", level="override"),
+        _line("3600", level="override"),
         _line("250", txn=1000901, session=TWR_SESSION, level="override"),
     ]
     plan = _plan(awards, requests, lines)
-    assert (_posts(plan, EMMA), _posts(plan, twr)) == ({1: Decimal(3604)}, {1: Decimal(250)})
+    assert (_posts(plan, EMMA), _posts(plan, twr)) == ({1: Decimal(3600)}, {1: Decimal(250)})
     assert plan.campminder_unplaced == Decimal(0)
     assert "campminder_differs" not in _kinds(plan)
     assert "campminder_unplaced" not in _kinds(plan)

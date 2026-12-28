@@ -78,12 +78,12 @@ describe('the Budget heading and the fold lines (spec §5.2 F)', () => {
   })
 
   it('says demand in whole dollars, as every other figure on the page (rounds-17)', () => {
-    const real = {
+    const withCents = {
       ...BUDGET.total,
-      demand: { ...BUDGET.total.demand, round2_asked: 9704.4, round1_unmet: 3566095.61 },
+      demand: { ...BUDGET.total.demand, round2_asked: 9700.4, round1_unmet: 3500000.61 },
     }
-    expect(demandSummary(real)).toBe(
-      'Round 2 asks so far $9,704 (33 req) · Round 1 unmet ask $3,566,096 (47 req)'
+    expect(demandSummary(withCents)).toBe(
+      'Round 2 asks so far $9,700 (33 req) · Round 1 unmet ask $3,500,001 (47 req)'
     )
   })
 
@@ -104,14 +104,14 @@ describe('belowSummary: CampMinder aid on no request (D170)', () => {
   }
 
   it('names it last on the folded line, as the mock does', () => {
-    expect(belowSummary(withAid(null, 3783), null)).toBe(
-      'outside grants $49,700 · a named outside fund $21,840 · 10 held requests · CampMinder aid on no request $3,783'
+    expect(belowSummary(withAid(null, 3750), null)).toBe(
+      'outside grants $49,700 · a named outside fund $21,840 · 10 held requests · CampMinder aid on no request $3,750'
     )
   })
 
   it("names a pool's own share on that pool's line", () => {
-    expect(belowSummary(withAid('pool_b', 1067), 'pool_b')).toBe(
-      'outside grants $3,100 · 1 held request · CampMinder aid on no request $1,067'
+    expect(belowSummary(withAid('pool_b', 1100), 'pool_b')).toBe(
+      'outside grants $3,100 · 1 held request · CampMinder aid on no request $1,100'
     )
   })
 

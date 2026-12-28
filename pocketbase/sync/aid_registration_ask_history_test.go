@@ -152,7 +152,7 @@ func TestAskHistory_TransitionRowParsesAmount(t *testing.T) {
 	cases := []struct {
 		raw  string
 		want float64
-	}{{"3,695", 3695}, {"$4000", 4000}, {"250.", 250}, {"", 0}, {"abc", 0}}
+	}{{"3,600", 3600}, {"$4000", 4000}, {"250.", 250}, {"", 0}, {"abc", 0}}
 	for _, c := range cases {
 		app := newAskHookApp(t)
 		askCreate(t, app, cmIDCAFinancialAssistanceAmount, "100", askAt1, false)
