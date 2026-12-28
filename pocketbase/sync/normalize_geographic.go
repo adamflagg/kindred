@@ -294,8 +294,8 @@ func (n *NormalizeGeographicSync) nameSeason(ctx context.Context, year int) (*na
 func (n *NormalizeGeographicSync) loadAttendeeGeoData(ctx context.Context, year int) ([]attendeeGeoData, error) {
 	var result []attendeeGeoData
 
-	// Load congregation field definition ID
-	congregationFieldID, err := n.getCongregationFieldID()
+	// Load congregation field definition IDs
+	congregationFieldIDs, err := n.congregationFieldIDs()
 	if err != nil {
 		slog.Warn("Could not find congregation field definition", "error", err)
 		// Continue without congregation data
@@ -303,8 +303,8 @@ func (n *NormalizeGeographicSync) loadAttendeeGeoData(ctx context.Context, year 
 
 	// Load person congregations from person_custom_values
 	congregationByPersonPBID := make(map[string]string)
-	if congregationFieldID != "" {
-		congregationByPersonPBID, err = n.loadPersonCongregations(year, congregationFieldID)
+	if len(congregationFieldIDs) > 0 {
+		congregationByPersonPBID, err = n.loadPersonCongregations(year, congregationFieldIDs)
 		if err != nil {
 			slog.Warn("Could not load person congregations", "error", err)
 			// Continue without congregation data
@@ -450,69 +450,67 @@ func (n *NormalizeGeographicSync) loadAttendeeGeoData(ctx context.Context, year 
 	return result, nil
 }
 
-// getCongregationFieldID returns the PocketBase ID of the congregation question: the one with its
-// CampMinder number, else one with its name (questionName).
-func (n *NormalizeGeographicSync) getCongregationFieldID() (string, error) {
-	records, err := n.App.FindRecordsByFilter(
-		"custom_field_defs",
-		"cm_id = {:cm_id} || name = {:name}",
-		"",
-		0,
-		0,
-		dbx.Params{"cm_id": congregationQuestionCMID, "name": congregationQuestion},
-	)
+// congregationFieldIDs returns the PocketBase ID of every question questionName calls the congregation
+// one: there are two when staff retire it by rewording it and ask it again under the old name. The one
+// with the known CampMinder number comes last, so its answer wins where a person has both.
+func (n *NormalizeGeographicSync) congregationFieldIDs() ([]string, error) {
+	records, err := n.App.FindAllRecords("custom_field_defs")
 	if err != nil {
-		return "", fmt.Errorf("finding the congregation question: %w", err)
+		return nil, fmt.Errorf("finding the congregation question: %w", err)
 	}
-	id := ""
+	var ids []string
 	for _, record := range records {
-		if record.GetInt("cm_id") == congregationQuestionCMID {
-			return record.Id, nil
-		}
-		if id == "" && questionName(record) == congregationQuestion {
-			id = record.Id
+		switch {
+		case questionName(record) != congregationQuestion:
+		case record.GetInt("cm_id") == congregationQuestionCMID:
+			ids = append(ids, record.Id)
+		default:
+			ids = slices.Insert(ids, 0, record.Id)
 		}
 	}
-	if id == "" {
-		return "", fmt.Errorf("congregation field not found")
+	if len(ids) == 0 {
+		return nil, fmt.Errorf("congregation field not found")
 	}
-	return id, nil
+	return ids, nil
 }
 
-// loadPersonCongregations loads congregation values from person_custom_values
-func (n *NormalizeGeographicSync) loadPersonCongregations(year int, fieldID string) (map[string]string, error) {
+// loadPersonCongregations loads congregation values from person_custom_values, a later question's over an
+// earlier one's. If one can't be read it returns none: half the answers would clear the rest.
+func (n *NormalizeGeographicSync) loadPersonCongregations(year int, fieldIDs []string) (map[string]string, error) {
 	result := make(map[string]string)
 
-	filter := `field_definition = {:fieldID} && year = {:year} && value != ""`
-	filterParams := dbx.Params{"fieldID": fieldID, "year": year}
-	page := 1
-	perPage := 500
+	for _, fieldID := range fieldIDs {
+		filter := `field_definition = {:fieldID} && year = {:year} && value != ""`
+		filterParams := dbx.Params{"fieldID": fieldID, "year": year}
+		page := 1
+		perPage := 500
 
-	for {
-		records, err := n.App.FindRecordsByFilter(
-			"person_custom_values",
-			filter,
-			"-created",
-			perPage,
-			(page-1)*perPage,
-			filterParams,
-		)
-		if err != nil {
-			return nil, fmt.Errorf("querying person_custom_values page %d: %w", page, err)
-		}
-
-		for _, record := range records {
-			personPBID := record.GetString("person")
-			value := record.GetString("value")
-			if personPBID != "" && value != "" {
-				result[personPBID] = value
+		for {
+			records, err := n.App.FindRecordsByFilter(
+				"person_custom_values",
+				filter,
+				"-created",
+				perPage,
+				(page-1)*perPage,
+				filterParams,
+			)
+			if err != nil {
+				return nil, fmt.Errorf("querying person_custom_values page %d: %w", page, err)
 			}
-		}
 
-		if len(records) < perPage {
-			break
+			for _, record := range records {
+				personPBID := record.GetString("person")
+				value := record.GetString("value")
+				if personPBID != "" && value != "" {
+					result[personPBID] = value
+				}
+			}
+
+			if len(records) < perPage {
+				break
+			}
+			page++
 		}
-		page++
 	}
 
 	slog.Info("Loaded person congregations", "count", len(result))

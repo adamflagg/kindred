@@ -182,6 +182,9 @@ func TestReadersByName(t *testing.T) {
 		{"aid and Analytics, by number", 78044, []string{"CA-Donation amount", "Donation"}, []string{}},
 		{"weekend and Analytics, by number", cmIDAdditionalAdults, []string{fieldAdditionalAdults, "Adults"}, []string{}},
 		{"Analytics only, by number", 209430, []string{"Total Adults-FC", "Adults"}, []string{}},
+		// Analytics knows only its own numbers, so another question with one of its names is counted.
+		{"another numbered question took an Analytics name", 36528,
+			[]string{"Family Camp-Anything else", "Total Adults-FC"}, []string{"analytics"}},
 		// A job that fills a Google Sheets tab still finds it by name.
 		{"found by number in Geo Data, by name in household_demographics", congregationQuestionCMID,
 			[]string{congregationQuestion, "Congregation"}, []string{"household_demographics"}},

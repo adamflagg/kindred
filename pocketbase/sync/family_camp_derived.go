@@ -2075,9 +2075,8 @@ func mentionsFridge(text string) bool {
 // defensive successors: that list has them because CampMinder demonstrably
 // misspells "Accommodation" with one m -- it is how the live adult gate is
 // spelled -- and no comparable misspelling of these two has ever been observed.
-// The name-routing fragility is identical, so a rename here would silently stop
-// population too; inventing spellings nobody has seen is a guess, and this
-// comment is the warning instead.
+// A rename needs none (both are known by number, in questionNames); inventing
+// spellings nobody has seen, for a question made again, is a guess.
 var bathroomExplainFieldNames = []string{
 	"Housing-Bathroom",
 	"Bathroom-Yes",

@@ -73,10 +73,13 @@ func readersByName(cmID int, names ...string) []string {
 	if uncollectedFieldCMIDs[cmID] {
 		return readers
 	}
-	_, numbered := questionNames[cmID]
+	name, numbered := questionNames[cmID]
 	for _, reader := range questionReaders {
-		if numbered && slices.Contains(numberReaders, reader.id) {
-			continue // it finds this one by number, so a rename is nothing to it
+		// It finds this one by number, so a rename is nothing to it. Analytics knows only its own
+		// questions' numbers (QUESTION_NUMBERS), and takes any other question that gets one of their names.
+		if numbered && slices.Contains(numberReaders, reader.id) &&
+			(reader.id != "analytics" || slices.Contains(analyticsQuestions, name)) {
+			continue
 		}
 		if slices.ContainsFunc(names, reader.reads) {
 			readers = append(readers, reader.id)

@@ -251,42 +251,66 @@ func TestARenamedAidQuestionStillFillsItsColumn(t *testing.T) {
 	}
 }
 
+// Geo Data reads every question questionName calls the congregation one, as the form jobs do.
 func TestTheCongregationQuestionIsFoundByNumberFirst(t *testing.T) {
 	t.Parallel()
 	const number = 34485
 	for _, tc := range []struct {
 		what string
 		defs map[int]string
-		want int
+		want []int
 	}{
-		{"today's name", map[int]string{7: "Shirt Size", number: congregationQuestion}, number},
-		{"renamed", map[int]string{number: "Your synagogue"}, number},
-		{"renamed, and another question took its name",
-			map[int]string{7: congregationQuestion, number: "Your synagogue"}, number},
-		{"deleted and made again", map[int]string{7: "Shirt Size", 8: congregationQuestion}, 8},
-		{"a question with its own number took the name", map[int]string{36526: congregationQuestion}, 0},
-		{"gone", map[int]string{7: "Shirt Size"}, 0},
+		{"today's name", map[int]string{7: "Shirt Size", number: congregationQuestion}, []int{number}},
+		{"renamed", map[int]string{number: "Your synagogue"}, []int{number}},
+		{"renamed and kept, and made again", // the numbered one comes last, so its answer wins
+			map[int]string{7: congregationQuestion, number: "Your synagogue"}, []int{7, number}},
+		{"deleted and made again", map[int]string{7: "Shirt Size", 8: congregationQuestion}, []int{8}},
+		{"made again with a space after it", map[int]string{8: congregationQuestion + " "}, []int{8}},
+		{"a question with its own number took the name", map[int]string{36526: congregationQuestion}, []int{}},
+		{"gone", map[int]string{7: "Shirt Size"}, []int{}},
 	} {
 		t.Run(tc.what, func(t *testing.T) {
 			t.Parallel()
 			app := newFieldDefsTestApp(t, tc.defs)
-			id, err := (&NormalizeGeographicSync{App: app}).getCongregationFieldID()
-			if tc.want == 0 {
-				if err == nil {
-					t.Fatalf("found %q, want none", id)
+			ids, err := (&NormalizeGeographicSync{App: app}).congregationFieldIDs()
+			if (err != nil) != (len(tc.want) == 0) {
+				t.Fatalf("found %q, error %v; want %v", ids, err, tc.want)
+			}
+			got := []int{}
+			for _, id := range ids {
+				found, err := app.FindRecordById("custom_field_defs", id)
+				if err != nil {
+					t.Fatal(err)
 				}
-				return
+				got = append(got, found.GetInt("cm_id"))
 			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			var found *core.Record
-			if found, err = app.FindRecordById("custom_field_defs", id); err != nil {
-				t.Fatal(err)
-			}
-			if got := found.GetInt("cm_id"); got != tc.want {
-				t.Errorf("found question %d, want %d", got, tc.want)
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("found questions %v, want %v", got, tc.want)
 			}
 		})
 	}
+}
+
+// Staff retire a question by rewording it, and ask it again in a new one under the old name.
+func TestTheCongregationQuestionAskedAgainKeepsBothQuestionsAnswers(t *testing.T) {
+	t.Parallel()
+	s := newGeoSeason(t, nil)
+	retired := s.save("custom_field_defs", map[string]any{"cm_id": 34485, "name": "OLD congregation"})
+	asked := s.save("custom_field_defs", map[string]any{"cm_id": 900001, "name": congregationQuestion})
+	answer := func(question, person *core.Record, value string) {
+		s.save("person_custom_values", map[string]any{
+			"person": person.Id, "field_definition": question.Id, "value": value, "year": overrideYear,
+		})
+	}
+	early, late, both := s.camper(map[string]any{}), s.camper(map[string]any{}), s.camper(map[string]any{})
+	answer(retired, early, "Beth One")
+	answer(asked, late, "Beth Two")
+	answer(asked, both, "Beth Two")
+	answer(retired, both, "Beth One")
+
+	s.mustSync()
+
+	s.expect("answered the retired question", early, "normalized_congregation", "Beth One")
+	s.expect("answered the new one", late, "normalized_congregation", "Beth Two")
+	s.expect("answered both", both, "normalized_congregation", "Beth One")
 }
