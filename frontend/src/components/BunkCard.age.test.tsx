@@ -116,9 +116,7 @@ describe('BunkCard ages on a past-year board', () => {
     { name: 'AG-8', gender: 'Mixed' },
     { name: 'AG-8', gender: 'F' },
   ])('shows the range without a warning in an all-gender cabin ($name, $gender)', (cabin) => {
-    const { container } = render(
-      <BunkCard bunk={{ ...bunk, ...cabin } as BunkWithCampers} defaultCapacity={12} />
-    )
+    const { container } = render(<BunkCard bunk={{ ...bunk, ...cabin }} defaultCapacity={12} />)
     expect(screen.getByText(/^Ages:/).textContent).toBe('Ages: 11.04 - 13.05')
     expect(container.textContent).not.toMatch(/⚠️|Age Spread/)
     expect(container.querySelector('[data-bunk-card]')).not.toHaveClass('border-destructive/50')
