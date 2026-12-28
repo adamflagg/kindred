@@ -143,10 +143,6 @@ function CountRow({
 const familiesToCall = (side: Stats, report: ImpossibilityReport | undefined) =>
   side && report ? countFamilies(buildFamilyRows(side, report)) : undefined
 
-/** Fewer campers with a cabin is worse (owner, 2026-12-27, question 225); more of them was not ruled, so it is plain. */
-const placedChange = ({ left, right }: { left: number; right: number }) =>
-  right < left ? changeOf(left, right, true) : undefined
-
 export function HowTheyCompare({
   isLoading,
   error,
@@ -222,7 +218,8 @@ export function HowTheyCompare({
             label="Campers placed"
             before={moves.totalCampers.left}
             after={moves.totalCampers.right}
-            change={placedChange(moves.totalCampers)}
+            // More campers with a cabin is better, fewer is worse (owner, 2026-12-27, questions 225 and 256).
+            change={changeOf(moves.totalCampers.left, moves.totalCampers.right, true)}
             testId="compare-placed"
           />
           <p

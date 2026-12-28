@@ -153,13 +153,13 @@ describe('HowTheyCompare', () => {
       expect(ink(row)).toBeNull()
   })
 
-  it('is worse when fewer campers have a cabin, and says nothing of more (question 225)', () => {
+  it('is worse when fewer campers have a cabin (question 225) and better when more do (question 256)', () => {
     const { unmount } = draw()
     expect(ink('compare-placed')).toEqual(['down', 'worse'])
     expect(reds('compare-placed')).toEqual([false, true])
     unmount()
     draw({ moves: { ...MOVES, totalCampers: { left: 102, right: 106 } } })
-    expect(ink('compare-placed')).toBeNull()
+    expect(ink('compare-placed')).toEqual(['up', 'better'])
     expect(reds('compare-placed')).toEqual([false, false])
   })
 

@@ -801,7 +801,13 @@ export function PostCheckContents({
         } else {
           detail = sub.targetName ? (
             <span>
-              Wanted {sub.targetName} · <em>&ldquo;{sub.rawText}&rdquo;</em>
+              Wanted {sub.targetName}
+              {sub.rawText?.trim() && (
+                <>
+                  {' '}
+                  · <em>&ldquo;{sub.rawText.trim()}&rdquo;</em>
+                </>
+              )}
             </span>
           ) : (
             <span>{sub.detail}</span>
@@ -812,8 +818,6 @@ export function PostCheckContents({
       return { ...r, subRows: decoratedSubRows }
     })
   }, [baseRows])
-
-  const errorCount = issues.filter((i) => i.severity === 'error').length
 
   // Per-row severity: impossible_request rows are keyed by their first reason code;
   // all other cohorts map to COHORT_SEVERITY (all currently 'red').
@@ -903,16 +907,27 @@ export function PostCheckContents({
     const redTotal = redFamilies + redCabins
     const totalActionable = familyCount + cabinCount
 
+    const withoutCabin = statistics.unassigned_campers
+
     const sublabelParts = [
+      withoutCabin > 0
+        ? `${withoutCabin} ${withoutCabin === 1 ? 'camper' : 'campers'} without a cabin`
+        : null,
       familyCount > 0
         ? `${familyCount} ${familyCount === 1 ? 'family' : 'families'} to contact`
         : null,
       cabinCount > 0 ? `${cabinCount} ${cabinCount === 1 ? 'cabin' : 'cabins'} to review` : null,
     ].filter(Boolean) as string[]
-    const sublabel = totalActionable === 0 ? 'Nothing to review' : sublabelParts.join(' · ')
+    const sublabel = sublabelParts.join(' · ') || 'Nothing to review'
 
-    // Counts campers. `errorCount` counts problem lines: one line says how many have no cabin, and an over-full cabin is one too.
-    const everyonePlaced = statistics.unassigned_campers === 0
+    const everyonePlaced = withoutCabin === 0
+    // With no requests at all the server's rate is 0, which is no sign of a bad plan: only the cabins count then (owner,
+    // 2026-12-27, question 251). `total_requests` alone can't tell: it leaves out a camper who has no cabin yet.
+    const noRequests =
+      statistics.total_campers > 0 &&
+      statistics.total_requests === 0 &&
+      statistics.campers_with_no_requests === statistics.total_campers
+    const met = noRequests ? 1 : satisfactionRate
 
     // Red first. Then green, only when everyone has a cabin and at least 70% of requests are met (owner, 2026-12-27),
     // whether or not an amber family or cabin is left to look at. Else amber or red by how many are met.
@@ -924,7 +939,7 @@ export function PostCheckContents({
         tone: 'stop' as const,
       }
     }
-    if (totalActionable > 0 && satisfactionRate >= 0.7 && everyonePlaced) {
+    if (totalActionable > 0 && met >= 0.7 && everyonePlaced) {
       return {
         label: 'Looks good',
         sublabel,
@@ -932,7 +947,7 @@ export function PostCheckContents({
         tone: 'ok' as const,
       }
     }
-    if (satisfactionRate >= PARENT_SATISFACTION_TARGET && everyonePlaced) {
+    if (met >= PARENT_SATISFACTION_TARGET && everyonePlaced) {
       return {
         label: 'Excellent!',
         sublabel: 'Bunking looks great',
@@ -940,19 +955,19 @@ export function PostCheckContents({
         tone: 'ok' as const,
       }
     }
-    if (satisfactionRate >= 0.7 && everyonePlaced) {
+    if (met >= 0.7 && everyonePlaced) {
       return {
         label: 'Looking Good',
-        sublabel: `${Math.round(satisfactionRate * 100)}% requests satisfied`,
+        sublabel: `${Math.round(met * 100)}% requests satisfied`,
         icon: CheckCircle2,
         tone: 'ok' as const,
       }
     }
     return {
-      label: satisfactionRate >= 0.5 ? 'Needs Attention' : 'Needs Work',
+      label: met >= 0.5 ? 'Needs Attention' : 'Needs Work',
       sublabel,
-      icon: satisfactionRate >= 0.5 ? AlertCircle : AlertTriangle,
-      tone: satisfactionRate >= 0.5 ? ('warn' as const) : ('stop' as const),
+      icon: met >= 0.5 ? AlertCircle : AlertTriangle,
+      tone: met >= 0.5 ? ('warn' as const) : ('stop' as const),
     }
   }
 
@@ -1347,11 +1362,8 @@ export function PostCheckContents({
             />
           </div>
           {!hideCloseButton && onClose && (
-            <button
-              onClick={onClose}
-              className={satisfactionRate >= 0.7 && errorCount === 0 ? KIT_BTN : KIT_BTN2}
-            >
-              {satisfactionRate >= 0.7 && errorCount === 0 ? 'Looks Great!' : 'Close'}
+            <button onClick={onClose} className={status.tone === 'ok' ? KIT_BTN : KIT_BTN2}>
+              {status.tone === 'ok' ? 'Looks Great!' : 'Close'}
             </button>
           )}
         </div>
