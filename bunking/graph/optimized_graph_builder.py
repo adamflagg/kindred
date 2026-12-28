@@ -7,6 +7,7 @@ while maintaining all data fields and readability.
 
 import time
 from collections import defaultdict
+from collections.abc import Sequence
 from itertools import batched
 from typing import Any
 
@@ -25,6 +26,7 @@ from bunking.logging_config import get_logger
 from .social_graph_builder import (
     SocialGraphBuilder,
     _confidence_or_default,
+    any_session,
     build_request_edge_attrs,
 )
 
@@ -39,6 +41,7 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
         year: int,
         session_cm_id: int,
         scenario_id: str | None = None,
+        related_session_cm_ids: Sequence[int] = (),
     ) -> nx.DiGraph:
         """Build social network with performance optimizations.
 
@@ -49,6 +52,8 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
                 bunk assignments are sourced from the ``bunk_assignments_draft``
                 collection filtered by scenario. When absent, assignments come
                 from the production ``bunk_assignments`` collection (CampMinder).
+            related_session_cm_ids: As in ``build_bunk_graph``: read these sessions
+                as one graph. Left out, the graph holds ``session_cm_id`` alone.
 
         Optimizations:
         - Batch node/edge operations
@@ -61,6 +66,7 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
             + (f", scenario {scenario_id}" if scenario_id else "")
         )
         start_time = time.perf_counter()
+        session_cm_ids = related_session_cm_ids or (session_cm_id,)
 
         # Initialize graph
         self.graph = nx.DiGraph()
@@ -70,7 +76,7 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
             attendees = self.pb.collection(ATTENDEES).get_full_list(
                 batch=PB_PAGE_SIZE,
                 query_params={
-                    "filter": f"session.cm_id = {session_cm_id} && year = {year} && status_id = 2 && {LIVE_FILTER}"
+                    "filter": f"{any_session('session.cm_id', session_cm_ids)} && year = {year} && status_id = 2 && {LIVE_FILTER}"
                 },
             )
             logger.info(f"Found {len(attendees)} active attendees for session {session_cm_id}")
@@ -83,15 +89,14 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
             return self.graph
 
         # Pre-fetch all person records at once (attendees uses person_id field)
-        person_cm_ids: list[int] = []
-        for a in attendees:
-            pid = getattr(a, "person_id", None)
-            if pid is not None:
-                person_cm_ids.append(pid)
+        # A camper enrolled in two of the sessions has a row in each: once is enough.
+        person_cm_ids: list[int] = list(
+            dict.fromkeys(pid for a in attendees if (pid := getattr(a, "person_id", None)) is not None)
+        )
         persons_map = self._batch_fetch_persons(person_cm_ids, year)
 
         # Get all bunk requests for these people
-        requests = self._batch_fetch_requests(person_cm_ids, session_cm_id, year)
+        requests = self._batch_fetch_requests(person_cm_ids, session_cm_ids, year)
 
         # Group requests by person and target for efficient processing
         # bunk_requests uses requester_id and requestee_id fields
@@ -108,7 +113,7 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
 
         logger.info(f"Processing {len(requests)} bunk requests")
 
-        bunk_by_person = self._session_bunk_by_person(year, session_cm_id, scenario_id)
+        bunk_by_person = self._session_bunk_by_person(year, session_cm_ids, scenario_id)
 
         # Prepare batch node data
         node_data = []
@@ -204,15 +209,17 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
 
         return self.graph
 
-    def _session_bunk_by_person(self, year: int, session_cm_id: int, scenario_id: str | None) -> dict[int, int | None]:
-        """person cm_id -> bunk cm_id for the session, from ONE assignments read.
+    def _session_bunk_by_person(
+        self, year: int, session_cm_ids: Sequence[int], scenario_id: str | None
+    ) -> dict[int, int | None]:
+        """person cm_id -> bunk cm_id for the sessions, from ONE assignments read.
 
         When scenario_id is provided, source from the bunk_assignments_draft
         collection (scenario data); otherwise use the production
         bunk_assignments collection (CampMinder sync data).
 
         Replaces a `get_first_list_item` per attendee. That returned the first
-        matching row, so the first row per person wins here too. A row whose
+        matching row, so the first row with a cabin wins here too. A row whose
         bunk relation is empty (a camper parked in Unassigned) maps to None,
         and a person with no row is absent (the caller reads None). A failed
         read leaves every node unbunked, as each failed lookup did before.
@@ -222,13 +229,13 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
             assignments = self.pb.collection(assignment_collection).get_full_list(
                 batch=PB_PAGE_SIZE,
                 query_params={
-                    "filter": f"session.cm_id = {session_cm_id} && year = {year}{scenario_clause}",
+                    "filter": f"{any_session('session.cm_id', session_cm_ids)} && year = {year}{scenario_clause}",
                     "expand": "person,bunk",
                     "fields": "expand.person.cm_id,expand.bunk.cm_id",
                 },
             )
         except Exception as e:
-            logger.error(f"Error fetching bunk assignments for session {session_cm_id}: {e}")
+            logger.error(f"Error fetching bunk assignments for sessions {list(session_cm_ids)}: {e}")
             return {}
 
         bunk_by_person: dict[int, int | None] = {}
@@ -237,7 +244,7 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
             person_data = expand.get("person") if isinstance(expand, dict) else getattr(expand, "person", None)
             bunk_data = expand.get("bunk") if isinstance(expand, dict) else getattr(expand, "bunk", None)
             person_cm_id = getattr(person_data, "cm_id", None) if person_data else None
-            if person_cm_id is None or person_cm_id in bunk_by_person:
+            if person_cm_id is None or bunk_by_person.get(person_cm_id) is not None:
                 continue
             bunk_by_person[person_cm_id] = bunk_data.cm_id if bunk_data and hasattr(bunk_data, "cm_id") else None
         return bunk_by_person
@@ -264,7 +271,7 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
 
         return persons_map
 
-    def _batch_fetch_requests(self, person_cm_ids: list[int], session_cm_id: int, year: int) -> list[Any]:
+    def _batch_fetch_requests(self, person_cm_ids: list[int], session_cm_ids: Sequence[int], year: int) -> list[Any]:
         """Fetch all bunk requests in batches.
 
         Note: bunk_requests uses requester_id and session_id fields (not person_cm_id/session_cm_id).
@@ -275,7 +282,7 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
         batch_size = 100
         for batch_ids in batched(person_cm_ids, batch_size, strict=False):
             person_filter = " || ".join([f"requester_id = {int(pid)}" for pid in batch_ids])
-            filter_str = f'({person_filter}) && session_id = {session_cm_id} && year = {year} && status = "resolved" && {NOT_MERGED_AWAY_FILTER}'
+            filter_str = f'({person_filter}) && {any_session("session_id", session_cm_ids)} && year = {year} && status = "resolved" && {NOT_MERGED_AWAY_FILTER}'
 
             try:
                 requests = self.pb.collection(BUNK_REQUESTS).get_full_list(
