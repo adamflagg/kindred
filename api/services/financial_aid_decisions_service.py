@@ -4595,7 +4595,7 @@ class FinancialAidDecisionsService:
 
     def _recorded_matches(self, season: Season, plan: MatchPlan) -> list[AidWrite]:
         """R-d: the `match` each MatchRecord records (actor system:ledger, source campminder), and a late one's
-        `match_post` at once, dated the posting's day."""
+        `match_post` at once, dated the posting's day, unless a person undid it (MatchRecord.tick)."""
         out: list[AidWrite] = []
         for found in plan.record:
             request = season.requests[found.request_id]
@@ -4611,7 +4611,7 @@ class FinancialAidDecisionsService:
                     note="CampMinder posted the camp's match before it was recorded here",
                 )
             )
-            if found.late:
+            if found.tick:
                 out.append(
                     self._write(
                         request,

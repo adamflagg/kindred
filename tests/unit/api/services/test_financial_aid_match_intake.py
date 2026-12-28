@@ -15,7 +15,17 @@ from typing import Any
 import pytest
 
 import api.schemas.financial_aid_decisions as schemas
-from api.schemas.financial_aid_decisions import AskIn, CancellationIn, GridRowOut, PreviewIn, Round3AmountIn
+from api.schemas.financial_aid_decisions import (
+    AskIn,
+    CancellationIn,
+    GridRowOut,
+    MatchIn,
+    PostedIn,
+    PostedRow,
+    PreviewIn,
+    Round3AmountIn,
+    UnpostIn,
+)
 from api.services.financial_aid_campminder_money import D170Reads, aid_on_no_request_lines, family_camp_sessions
 from api.services.financial_aid_casework_service import FinancialAidCaseworkService
 from api.services.financial_aid_decisions_service import (
@@ -54,6 +64,7 @@ EMMA_P, LIAM_P, HOUSEHOLD = 1000011, 1000012, 1000001
 SESSION_2, SESSION_2A, QUEST = 1000101, 1000102, 1000106
 MAR8 = datetime(2027, 3, 8, 18, 0, tzinfo=UTC)
 LEDGER = "system:ledger"
+REGISTRAR = "registrar@example.com"
 
 
 def _terms(key: str, side: str, *, by_request: bool = False) -> FundTerms:
@@ -145,7 +156,7 @@ async def test_the_planner_records_a_placed_match_line_and_makes_a_match_only_re
     _match_line(store, 9001, "500", session=SESSION_2)
     _match_line(store, 9002, "400", person=LIAM_P, session=SESSION_2)
     plan = await _plan(store)
-    assert plan.record == (MatchRecord(EMMA, MATCH_FUND, Decimal(500), date(2027, 3, 8), late=False),)
+    assert plan.record == (MatchRecord(EMMA, MATCH_FUND, Decimal(500), date(2027, 3, 8), tick=False),)
     (only,) = plan.create
     assert replace(only, lines=()) == MatchOnly(HOUSEHOLD, LIAM_P, SESSION_2, MATCH_FUND, Decimal(400), ())
     assert [line.transaction_cm_id for line in only.lines] == [9002]
@@ -194,6 +205,71 @@ async def test_campminder_first_on_a_posted_round_1_records_and_ticks_a_late_mat
     row = await _grid_row(store, EMMA)
     assert row.confirmation is not None
     assert row.confirmation.status == "confirmed"
+
+
+async def _late_match_undone(store: FakeDecisionsStore) -> FinancialAidDecisionsService:
+    """The ledger recorded and ticked Emma's late 500 match on her posted 1,500 Round 1, and staff undid its Posted."""
+    seed_request(store, EMMA)
+    _event(store, EMMA, "post", amount=Decimal(1500), effective_on=date(2027, 3, 8), lock_source="ledger")
+    seed_line(store, 9000, "1500", posted=MAR8)
+    _match_line(store, 9001, "500", session=SESSION_2)
+    service = _service(store)
+    await service.ledger_ticks(YEAR)
+    assert _state(store).late_match_posted is True
+    await service.undo_posted(YEAR, UnpostIn(request_id=EMMA, round=1, match=True, reason="wrong camper"), REGISTRAR)
+    return service
+
+
+async def _match_stop(store: FakeDecisionsStore) -> list[tuple[int, str, bool]]:
+    return [(u.round, u.code, u.match) for u in (await _grid_row(store, EMMA)).unticked]
+
+
+@pytest.mark.asyncio
+async def test_a_match_staff_undid_and_removed_comes_back_without_its_posted_tick() -> None:
+    """Owner ruling 208 (2026-12-26). CampMinder still holds the match, so the next run shows it again, but a person
+    took its Posted off, so only a person ticks it again. It stops at "undone", as after the undo alone."""
+    store = _store()
+    service = await _late_match_undone(store)
+    after_the_undo = await _match_stop(store)
+    await service.record_match(EMMA, MatchIn(fund_key=MATCH_FUND, amount=Decimal(0), note="wrong camper"), REGISTRAR)
+    assert _state(store).match is None
+    before = len(store.events)
+    out = await service.ledger_ticks(YEAR)
+    assert _new_events(store, before) == [(EMMA, "match", Decimal(500))]
+    assert (out.matches_recorded, out.ticked) == (1, 0)
+    state = _state(store)
+    assert (state.match, state.late_match_posted, state.locked_amount) == (Decimal(500), False, Decimal(1500))
+    assert await _match_stop(store) == after_the_undo == [(1, "undone", True)]
+    # The night after, nothing more: it waits for a person, whose tick takes.
+    before = len(store.events)
+    await service.ledger_ticks(YEAR)
+    assert store.events[before:] == []
+    await service.tick_posted(
+        YEAR, PostedIn(rows=[PostedRow(request_id=EMMA, round=1, amount=Decimal(500), match=True)]), REGISTRAR
+    )
+    assert _state(store).locked_amount == Decimal(2000)
+
+
+@pytest.mark.asyncio
+async def test_a_removed_matchs_money_never_ticks_an_appeal() -> None:
+    """Why the line is not skipped: with no match standing, its 500 would read as a posted Round 2."""
+    store = _store()
+    service = await _late_match_undone(store)
+    await service.record_match(EMMA, MatchIn(fund_key=MATCH_FUND, amount=Decimal(0), note="wrong camper"), REGISTRAR)
+    await service.key_ask(EMMA, AskIn(round=2, amount=Decimal(400), asked_on=date(2027, 3, 9)), REGISTRAR)
+    await service.ledger_ticks(YEAR)
+    await service.ledger_ticks(YEAR)
+    assert [e.round for e in store.events if e.kind == "post"] == [1]
+    assert _state(store).late_match_posted is False
+
+
+@pytest.mark.asyncio
+async def test_a_match_staff_undid_but_left_recorded_is_left_as_it_is() -> None:
+    store = _store()
+    service = await _late_match_undone(store)
+    before = len(store.events)
+    out = await service.ledger_ticks(YEAR)
+    assert (store.events[before:], out.matches_recorded, out.ticked) == ([], 0, 0)
 
 
 @pytest.mark.asyncio

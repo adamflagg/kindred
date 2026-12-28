@@ -1553,6 +1553,28 @@ async def test_a_grant_row_with_no_session_has_an_empty_session_type() -> None:
     assert row.session_type == ""
 
 
+@pytest.mark.asyncio
+async def test_an_adult_reg_guests_grant_sits_on_their_request_and_keeps_its_own_session() -> None:
+    """The pairing (parent_id) comes from the registration's own session: the weekend itself has no registration here."""
+    weekend, adult_reg = 1000206, 1000296
+    guest = _attendee(1001, adult_reg, session_type="family_adult")
+    guest.expand["session"].parent_id = weekend
+    line = _posting(9001, 500, person_cm_id=1001, attributed_session_cm_id=adult_reg, program_family="family_camp")
+    repo = _read_repo(postings=[line])
+    repo.fetch_enrollments = AsyncMock(return_value=[guest])
+    repo.fetch_request_refs = AsyncMock(
+        return_value=[
+            SimpleNamespace(
+                id="req-own", household_cm_id=100, person_cm_id=1001, session_cm_id=weekend, status="active"
+            )
+        ]
+    )
+    service, _ = _service(repo)
+    (row,) = (await service.read(2031)).grants
+    assert [(s.request_id, s.amount) for s in row.requests] == [("req-own", 500.0)]
+    assert (row.session_cm_id, row.session_name, row.session_type) == (adult_reg, "Session 96", "family_adult")
+
+
 # --- who pays, kept in step with the grantor directory (who-pays PR 1, dual write) ----------------------------------
 
 NOW_STAMP = "2031-02-01 18:30:00.000Z"
