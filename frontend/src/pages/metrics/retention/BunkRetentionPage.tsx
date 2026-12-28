@@ -16,7 +16,7 @@ import { useMetricsSessions } from '../../../hooks/useMetricsSessions'
 import { useBunkStaff } from '../../../hooks/useBunkStaff'
 import { buildSessionDateLookup } from '../../../utils/sessionUtils'
 import { SessionBunkHeatmap } from '../../../components/metrics/SessionBunkHeatmap'
-import { Busy, QueryGuard } from '../../../kit/QueryGuard'
+import { Busy, FailedLine, QueryGuard } from '../../../kit/QueryGuard'
 import { EmptyPanel } from '../../../kit/States'
 export default function BunkRetentionPage() {
   const { currentYear } = useCurrentYear()
@@ -38,7 +38,13 @@ export default function BunkRetentionPage() {
   } = useBunkStaff(hasPermission(Permission.STAFF_HIRING) ? priorYear : 0)
 
   // The rows are last year's sessions, so they stand in last year's order.
-  const { data: priorSessions, isLoading: sessionsLoading } = useMetricsSessions(priorYear)
+  const {
+    data: priorSessions,
+    isLoading: sessionsLoading,
+    isPlaceholderData: otherSeasonsOrder,
+    isError: sessionsFailed,
+    refetch: refetchSessions,
+  } = useMetricsSessions(priorYear)
   const sessionDateLookup = useMemo(
     () => buildSessionDateLookup(priorSessions ?? []),
     [priorSessions]
@@ -61,7 +67,7 @@ export default function BunkRetentionPage() {
 
       <QueryGuard
         onRetry={() => void refetch()}
-        isPlaceholderData={isPlaceholderData}
+        isPlaceholderData={isPlaceholderData || otherSeasonsOrder}
         loadingLabel={String(currentYear)}
         isLoading={isLoading || sessionsLoading}
         error={error}
@@ -78,6 +84,12 @@ export default function BunkRetentionPage() {
               failedWords={bunkStaffData ? undefined : 'The counselors could not be loaded.'}
               onRetry={() => void refetchStaff()}
             >
+              {sessionsFailed && !priorSessions && (
+                <FailedLine onRetry={() => void refetchSessions()}>
+                  Last year&apos;s session dates could not be loaded, so the sessions may be out of
+                  order.
+                </FailedLine>
+              )}
               <div data-tour="retention-bunks-heatmap">
                 <SessionBunkHeatmap
                   data={data.by_session_bunk}

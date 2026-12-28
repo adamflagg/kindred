@@ -1,5 +1,5 @@
 /** Bunk Analysis and Staff Analysis list last year's sessions, so they stand in last year's order (bug 157). */
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -49,19 +49,26 @@ const lastSeason = [
 vi.mock('../../../hooks/useMetricsSession', () => ({
   useMetricsSession: () => ({ campSessions: thisSeason }),
 }))
-let isLoading = false
+const refetch = vi.fn()
+/** What the read of the session list says in place of its answer. */
+let state: Record<string, unknown> = {}
 vi.mock('../../../hooks/useMetricsSessions', () => ({
-  useMetricsSessions: (year: number) =>
-    isLoading
-      ? { data: undefined, isLoading }
-      : { data: year === 2025 ? lastSeason : thisSeason, isLoading },
+  useMetricsSessions: (year: number) => ({
+    data: year === 2025 ? lastSeason : thisSeason,
+    isLoading: false,
+    isPlaceholderData: false,
+    isError: false,
+    refetch,
+    ...state,
+  }),
 }))
 
 import BunkRetentionPage from './BunkRetentionPage'
 import StaffCabinAnalysisPage from './StaffCabinAnalysisPage'
 
 beforeEach(() => {
-  isLoading = false
+  state = {}
+  refetch.mockClear()
 })
 
 describe.each([
@@ -87,9 +94,26 @@ describe.each([
   })
 
   it("waits for last year's dates, so nothing changes places on the page", () => {
-    isLoading = true
+    state = { data: undefined, isLoading: true }
     open()
     expect(screen.getByText(/^Loading/)).toBeInTheDocument()
     expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  it("after a switch of season, does not pass the other season's order off as its own", () => {
+    state = { data: thisSeason, isPlaceholderData: true }
+    open()
+    expect(screen.getByText(/^Loading/)).toBeInTheDocument()
+    const table = screen.queryByRole('table')
+    if (table) expect(table.closest('[inert]')).not.toBeNull()
+  })
+
+  it('says so when the dates could not be loaded, with Try again, and keeps the rates', () => {
+    state = { data: undefined, isError: true }
+    open()
+    expect(screen.getByRole('table')).toBeInTheDocument()
+    const line = screen.getByText(/session dates could not be loaded/)
+    fireEvent.click(within(line).getByRole('button', { name: 'Try again' }))
+    expect(refetch).toHaveBeenCalledTimes(1)
   })
 })

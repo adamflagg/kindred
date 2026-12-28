@@ -16,7 +16,7 @@ import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useStaffRetentionData } from '../../../hooks/useStaffRetentionData'
 import type { StaffRetentionRow } from '../../../hooks/useStaffRetentionData'
 import { useMetricsSessions } from '../../../hooks/useMetricsSessions'
-import { QueryGuard } from '../../../kit/QueryGuard'
+import { FailedLine, QueryGuard } from '../../../kit/QueryGuard'
 import { SortableColumnHeader, type SortDirection } from '../../../kit/SortableColumnHeader'
 import { BunkCellTooltip } from '../../../components/metrics/BunkStaffTooltip'
 import type { BunkStaffInfo } from '../../../hooks/useBunkStaff'
@@ -65,7 +65,13 @@ export default function StaffCabinAnalysisPage() {
     priorYear,
     currentYear
   )
-  const { data: priorSessions, isLoading: sessionsLoading } = useMetricsSessions(priorYear)
+  const {
+    data: priorSessions,
+    isLoading: sessionsLoading,
+    isPlaceholderData: otherSeasonsOrder,
+    isError: sessionsFailed,
+    refetch: refetchSessions,
+  } = useMetricsSessions(priorYear)
   const [sortField, setSortField] = useState<SortField>('name')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
   const [hoveredCell, setHoveredCell] = useState<HoveredCell | null>(null)
@@ -195,7 +201,7 @@ export default function StaffCabinAnalysisPage() {
       </div>
 
       <QueryGuard
-        isLoading={isLoading || sessionsLoading}
+        isLoading={isLoading || sessionsLoading || otherSeasonsOrder}
         error={error}
         data={guardData}
         label="staff retention"
@@ -203,169 +209,177 @@ export default function StaffCabinAnalysisPage() {
         emptyMessage="No staff retention data available"
       >
         {() => (
-          <Card pad="4" tour="retention-staff-table">
-            <div className="mb-3 flex justify-end">
-              <TableExportButtons
-                filename={csvFilename(currentYear, 'Staff cabin analysis')}
-                headers={[
-                  'Staff',
-                  ...(hasStatus ? ['Status'] : []),
-                  ...sortedSessions.flatMap((session) =>
-                    Array.from({ length: cabinsIn(session) }, (_, i) =>
-                      i === 0
-                        ? [`${session} bunk`, `${session} retention %`]
-                        : [`${session} bunk ${i + 1}`, `${session} bunk ${i + 1} retention %`]
-                    ).flat()
-                  ),
-                  'Overall retention %',
-                ]}
-                rows={sortedRows.map((row) => [
-                  row.name,
-                  ...(hasStatus ? [row.status ?? ''] : []),
-                  ...sortedSessions.flatMap((session) =>
-                    Array.from({ length: cabinsIn(session) }, (_, i) => {
-                      const cell = row.sessionData.get(session)?.[i]
-                      return cell
-                        ? [cell.bunkName, Math.round(cell.retentionRate * 1000) / 10]
-                        : [null, null]
-                    }).flat()
-                  ),
-                  Math.round(row.overallRetention * 1000) / 10,
-                ])}
-              />
-            </div>
-            <div className="overflow-x-auto">
-              <table className={LOOK.table} role="table">
-                <thead>
-                  <tr data-tour="retention-staff-header-row">
-                    <SortableColumnHeader
-                      label="Staff"
-                      direction={sortDirectionFor('name')}
-                      onSort={() => handleSort('name')}
-                      className={LOOK.pinHead}
-                      buttonClassName={`${KIT_TH_GREY} hover:text-foreground px-3 py-2 font-medium select-none`}
-                    />
-                    {sortedSessions.map((session) => (
-                      <th
-                        key={session}
-                        role="columnheader"
-                        className={LOOK.th}
-                        colSpan={colSpan(cabinsIn(session))}
-                      >
-                        {session}
-                      </th>
-                    ))}
-                    <SortableColumnHeader
-                      label="Overall"
-                      direction={sortDirectionFor('overall')}
-                      onSort={() => handleSort('overall')}
-                      className={LOOK.pinEnd}
-                      buttonClassName={`${KIT_TH_GREY} hover:text-foreground justify-center px-3 py-2 text-center font-medium select-none`}
-                    />
-                  </tr>
-                </thead>
-                <tbody>
-                  {sortedRows.map((row) => (
-                    <tr key={row.personId}>
-                      <th scope="row" className={LOOK.pinCell}>
-                        {row.status && row.status !== 'active' ? (
-                          <>
-                            <span className="line-through opacity-60">{row.name}</span>{' '}
-                            <span className="text-muted-foreground text-[10px] font-normal">
-                              ({row.status})
-                            </span>
-                          </>
-                        ) : (
-                          row.name
-                        )}
-                        {/* OD-08: a counselor CampMinder no longer returns keeps the row, marked. */}
-                        {row.retiredAt !== undefined && (
-                          <div className="mt-0.5 font-normal">
-                            <RetiredMark retiredAt={row.retiredAt} />
-                          </div>
-                        )}
-                      </th>
-                      {sortedSessions.map((session) => {
-                        const cabins = row.sessionData.get(session)
-                        if (!cabins) {
-                          return (
-                            <td
-                              key={session}
-                              className={LOOK.tdEmpty}
-                              colSpan={colSpan(cabinsIn(session))}
-                            >
-                              ---
-                            </td>
-                          )
-                        }
-                        // The last cabin takes the columns this counselor leaves over.
-                        return cabins.map((data, i) => (
-                          <td
-                            key={`${session}|${data.bunkName}`}
-                            colSpan={colSpan(i === cabins.length - 1 ? cabinsIn(session) - i : 1)}
-                            className={`${LOOK.td} ${getRetentionCellColor(data.retentionRate)}`}
-                            onMouseEnter={(e) =>
-                              handleMouseEnter(e, row.personId, session, data.bunkName)
-                            }
-                            onMouseMove={handleMouseMove}
-                            onMouseLeave={handleMouseLeave}
-                          >
-                            <div className="text-[10px] leading-tight opacity-80">
-                              {data.bunkName}
-                            </div>
-                            <div className="font-bold">{formatRate(data.retentionRate)}</div>
-                          </td>
-                        ))
-                      })}
-                      <td
-                        className={`${LOOK.tdOverall} ${getRetentionCellColor(row.overallRetention)}`}
-                        onMouseEnter={(e) =>
-                          handleMouseEnter(e, row.personId, '__overall__', 'Overall')
-                        }
-                        onMouseMove={handleMouseMove}
-                        onMouseLeave={handleMouseLeave}
-                      >
-                        {formatRate(row.overallRetention)}
-                      </td>
+          <>
+            {sessionsFailed && !priorSessions && (
+              <FailedLine onRetry={() => void refetchSessions()}>
+                Last year&apos;s session dates could not be loaded, so the sessions may be out of
+                order.
+              </FailedLine>
+            )}
+            <Card pad="4" tour="retention-staff-table">
+              <div className="mb-3 flex justify-end">
+                <TableExportButtons
+                  filename={csvFilename(currentYear, 'Staff cabin analysis')}
+                  headers={[
+                    'Staff',
+                    ...(hasStatus ? ['Status'] : []),
+                    ...sortedSessions.flatMap((session) =>
+                      Array.from({ length: cabinsIn(session) }, (_, i) =>
+                        i === 0
+                          ? [`${session} bunk`, `${session} retention %`]
+                          : [`${session} bunk ${i + 1}`, `${session} bunk ${i + 1} retention %`]
+                      ).flat()
+                    ),
+                    'Overall retention %',
+                  ]}
+                  rows={sortedRows.map((row) => [
+                    row.name,
+                    ...(hasStatus ? [row.status ?? ''] : []),
+                    ...sortedSessions.flatMap((session) =>
+                      Array.from({ length: cabinsIn(session) }, (_, i) => {
+                        const cell = row.sessionData.get(session)?.[i]
+                        return cell
+                          ? [cell.bunkName, Math.round(cell.retentionRate * 1000) / 10]
+                          : [null, null]
+                      }).flat()
+                    ),
+                    Math.round(row.overallRetention * 1000) / 10,
+                  ])}
+                />
+              </div>
+              <div className="overflow-x-auto">
+                <table className={LOOK.table} role="table">
+                  <thead>
+                    <tr data-tour="retention-staff-header-row">
+                      <SortableColumnHeader
+                        label="Staff"
+                        direction={sortDirectionFor('name')}
+                        onSort={() => handleSort('name')}
+                        className={LOOK.pinHead}
+                        buttonClassName={`${KIT_TH_GREY} hover:text-foreground px-3 py-2 font-medium select-none`}
+                      />
+                      {sortedSessions.map((session) => (
+                        <th
+                          key={session}
+                          role="columnheader"
+                          className={LOOK.th}
+                          colSpan={colSpan(cabinsIn(session))}
+                        >
+                          {session}
+                        </th>
+                      ))}
+                      <SortableColumnHeader
+                        label="Overall"
+                        direction={sortDirectionFor('overall')}
+                        onSort={() => handleSort('overall')}
+                        className={LOOK.pinEnd}
+                        buttonClassName={`${KIT_TH_GREY} hover:text-foreground justify-center px-3 py-2 text-center font-medium select-none`}
+                      />
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {sortedRows.map((row) => (
+                      <tr key={row.personId}>
+                        <th scope="row" className={LOOK.pinCell}>
+                          {row.status && row.status !== 'active' ? (
+                            <>
+                              <span className="line-through opacity-60">{row.name}</span>{' '}
+                              <span className="text-muted-foreground text-[10px] font-normal">
+                                ({row.status})
+                              </span>
+                            </>
+                          ) : (
+                            row.name
+                          )}
+                          {/* OD-08: a counselor CampMinder no longer returns keeps the row, marked. */}
+                          {row.retiredAt !== undefined && (
+                            <div className="mt-0.5 font-normal">
+                              <RetiredMark retiredAt={row.retiredAt} />
+                            </div>
+                          )}
+                        </th>
+                        {sortedSessions.map((session) => {
+                          const cabins = row.sessionData.get(session)
+                          if (!cabins) {
+                            return (
+                              <td
+                                key={session}
+                                className={LOOK.tdEmpty}
+                                colSpan={colSpan(cabinsIn(session))}
+                              >
+                                ---
+                              </td>
+                            )
+                          }
+                          // The last cabin takes the columns this counselor leaves over.
+                          return cabins.map((data, i) => (
+                            <td
+                              key={`${session}|${data.bunkName}`}
+                              colSpan={colSpan(i === cabins.length - 1 ? cabinsIn(session) - i : 1)}
+                              className={`${LOOK.td} ${getRetentionCellColor(data.retentionRate)}`}
+                              onMouseEnter={(e) =>
+                                handleMouseEnter(e, row.personId, session, data.bunkName)
+                              }
+                              onMouseMove={handleMouseMove}
+                              onMouseLeave={handleMouseLeave}
+                            >
+                              <div className="text-[10px] leading-tight opacity-80">
+                                {data.bunkName}
+                              </div>
+                              <div className="font-bold">{formatRate(data.retentionRate)}</div>
+                            </td>
+                          ))
+                        })}
+                        <td
+                          className={`${LOOK.tdOverall} ${getRetentionCellColor(row.overallRetention)}`}
+                          onMouseEnter={(e) =>
+                            handleMouseEnter(e, row.personId, '__overall__', 'Overall')
+                          }
+                          onMouseMove={handleMouseMove}
+                          onMouseLeave={handleMouseLeave}
+                        >
+                          {formatRate(row.overallRetention)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
 
-            {/* Legend */}
-            <KeyRow
-              variant="heat"
-              lead="Retention:"
-              tour="retention-staff-legend"
-              items={[
-                {
-                  key: 'low',
-                  swatch: <KeySwatch shape="heat" tone={HEAT_TONE.low} />,
-                  label: 'Low (<40%)',
-                },
-                {
-                  key: 'mid',
-                  swatch: <KeySwatch shape="heat" tone={HEAT_TONE.mid} />,
-                  label: 'Mid (40-60%)',
-                },
-                {
-                  key: 'high',
-                  swatch: <KeySwatch shape="heat" tone={HEAT_TONE.high} />,
-                  label: 'High (≥60%)',
-                },
-              ]}
-            />
+              {/* Legend */}
+              <KeyRow
+                variant="heat"
+                lead="Retention:"
+                tour="retention-staff-legend"
+                items={[
+                  {
+                    key: 'low',
+                    swatch: <KeySwatch shape="heat" tone={HEAT_TONE.low} />,
+                    label: 'Low (<40%)',
+                  },
+                  {
+                    key: 'mid',
+                    swatch: <KeySwatch shape="heat" tone={HEAT_TONE.mid} />,
+                    label: 'Mid (40-60%)',
+                  },
+                  {
+                    key: 'high',
+                    swatch: <KeySwatch shape="heat" tone={HEAT_TONE.high} />,
+                    label: 'High (≥60%)',
+                  },
+                ]}
+              />
 
-            <BunkCellTooltip
-              bunkName={tooltipData?.bunkName ?? ''}
-              retention={tooltipData?.retention ?? { returnedCount: 0, baseCount: 0, rate: 0 }}
-              staff={tooltipData?.staff}
-              staffLabel="Co-Staff"
-              isVisible={!!tooltipData}
-              position={tooltipPos}
-            />
-          </Card>
+              <BunkCellTooltip
+                bunkName={tooltipData?.bunkName ?? ''}
+                retention={tooltipData?.retention ?? { returnedCount: 0, baseCount: 0, rate: 0 }}
+                staff={tooltipData?.staff}
+                staffLabel="Co-Staff"
+                isVisible={!!tooltipData}
+                position={tooltipPos}
+              />
+            </Card>
+          </>
         )}
       </QueryGuard>
     </div>
