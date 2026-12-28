@@ -267,7 +267,7 @@ def _ramp_assessment(value: str) -> RampAssessment:
     inside `build_roster`, which 500s the roster endpoint.
 
     ⚠️ AND UNDER THE FIELD'S NEW ROLE THE RAILING CUTS THE OTHER WAY, SO WIDEN
-    BOTH OR NEITHER. `has_ramp` is provenance now -- the record of the 14 cabins
+    BOTH OR NEITHER. `has_ramp` is provenance now -- the record of the cabins
     staff walked. If a later migration adds a fourth grade and this tuple is not
     widened WITH it, a genuine staff assessment is silently rewritten to `""` =
     NOT ASSESSED in the very payload that exists to preserve it. That is a
@@ -275,7 +275,7 @@ def _ramp_assessment(value: str) -> RampAssessment:
     `api/schemas/lodging.py` and this tuple are one list in two places; a
     migration touching `has_ramp`'s values must move both.
 
-    Blank already means NOT ASSESSED -- 104 of the 118 production rows are
+    Blank already means NOT ASSESSED -- most production rows are
     blank -- and coercing either case to "no" is the inversion the select
     exists to prevent.
     """
@@ -465,15 +465,15 @@ def _adult_display_name(adult: Any) -> str:
 
     `name` is the COLUMN OF RECORD for an attending adult, and the split
     columns are a best-effort Adult-1/2-only extra: first_name/last_name are
-    empty for 100% of adult_number 3-5 rows in every measured year, and
+    empty for all adult_number 3-5 rows in every measured year, and
     last_name is empty for all of 2026 (kindred#1945).
 
     THE FALLBACK IS LOAD-BEARING -- do not "simplify" it away on the grounds
     that `name` is authoritative. Re-measured against production 2026-08-09:
-    376 of the 382 rostered 2026 households have a non-blank `name`; the
-    fallback rescues 5 of the remaining 6, taking coverage to 381/382. For
-    those 5 it is the only thing that renders an adult at all. Equally, never
-    conclude a row is empty from the split columns alone: 196 real adults
+    nearly all rostered 2026 households have a non-blank `name`, and the
+    fallback rescues almost all of the rest. For those it is the only thing
+    that renders an adult at all. Equally, never
+    conclude a row is empty from the split columns alone: many real adults
     across 2022-2026 are blank in first_name/last_name and populated in
     `name`.
     """
@@ -558,13 +558,13 @@ def _request_blocks(values: Sequence[RequestValueRow]) -> list[RequestTextBlock]
     snapshot rather than a preference:
 
     * Dedup is per FIELD, on case-folded text -- not per household. Today's
-      ingest dedupes across fields, which hides the 4 rostered households
+      ingest dedupes across fields, which hides the rostered households
       whose same sentence really was written into two different questions;
       splitting by field re-exposes them, correctly.
-    * A repeated answer collapses to ONE entry naming EVERY contributor. 48
-      of the 131 (household, field) sibling groups are exact duplicates --
+    * A repeated answer collapses to ONE entry naming EVERY contributor. Over
+      a third of (household, field) sibling groups are exact duplicates --
       one parent's answer copied onto each child's record -- so rendering it
-      twice is noise, while dropping a name misstates who asked. The other 83
+      twice is noise, while dropping a name misstates who asked. The others
       genuinely disagree and stay separate.
     * Blocks follow `REQUEST_TEXT_SOURCES`: family-authored first, staff notes
       last. Entries within a block sort by contributor then text, so the
@@ -958,7 +958,7 @@ def _party_child(
         person_cm_id=_i(child, "cm_id"),
         display_name=_person_display_name(child),
         # The same column `_person_display_name` appends, sent separately so
-        # the client never has to split it back off (kindred#2180) -- 32 of
+        # the client never has to split it back off (kindred#2180) -- some of
         # 2026's rostered children have a SPACE inside their own last_name,
         # for which that split is wrong.
         last_name=_s(child, "last_name"),
@@ -968,8 +968,8 @@ def _party_child(
         #
         # DO NOT threshold the infant discount on this field, here or
         # client-side (kindred#2046). yy.mm means months never exceed `.11`, so
-        # `age < 1.5` is really "under 24 months" -- 44 children on 2026's
-        # rostered cohort against the derived rule's 26. `_consumes_a_bed`
+        # `age < 1.5` is really "under 24 months" -- on 2026's rostered
+        # cohort far more children than the derived rule. `_consumes_a_bed`
         # reads `birthdate` instead.
         age=_shown_age(child, as_of),
         is_under_two=is_under_two,
@@ -1027,7 +1027,7 @@ def _housing_state(cabin: str, year_has_any_cabin: bool) -> HousingState:
     means two different things depending on whether the year recorded housing
     for anybody at all (`LodgingRepository.year_has_any_cabin`).
 
-    * 2017-2021 record 1,433 family registrations and ZERO cabin assignments,
+    * 2017-2021 record family registrations and ZERO cabin assignments,
       so nothing can be said -- "unknown".
     * 2022-2025 and 2026 record cabins for other households, so a blank is a
       real absence -- "not_placed". The client words it: "not yet placed" for
@@ -1092,17 +1092,17 @@ def _household_sort_name(children: list[Any], display_name: str) -> str:
     surname is its adults'. That column is DEAD UPSTREAM: its two CampMinder
     sources (`Family Camp-P1/P2 Last Name`, cm_id 216785/216786) stopped being
     populated after 2022, so measured against the production snapshot the
-    column holds 0 of 834 rows in 2026 and 2 rows a year in 2023-2025. The rung
+    column is empty in 2026 and all but empty in 2023-2025. The rung
     could not fire on any current weekend -- retiring it moved the sort key for
-    ZERO of the 382 rostered 2026 households -- while its docstring described a
+    NONE of the rostered 2026 households -- while its docstring described a
     walk over "adults 1-2" that in fact reached nothing.
 
     Do NOT reinstate it by deriving a surname from the combined `name` column
     instead. `name` is a whole name typed into a field CampMinder labels "First
-    Name" (773 of 788 2026 values contain a space), so a last-token split is a
+    Name" (nearly all 2026 values contain a space), so a last-token split is a
     heuristic, and the rung it would shadow -- the child's `last_name` -- is a
     real column that is actually populated. Never persist such a derivation
-    back to the database either; a split that works on ~95% mishandles the rest
+    back to the database either; a split that works on most mishandles the rest
     permanently.
     """
     for child in children:
@@ -1117,8 +1117,8 @@ def _is_planning_inventory(unit: LodgingUnitSummary) -> bool:
 
     THE SAME PREDICATE the board applies in `boardLayout.isPlanningInventory`
     (frontend). If the two drift, the Housing tab and the stats bar describe
-    different weekends -- the board drawing 81 cards beside a bar reporting
-    102 units is exactly the disagreement this shape exists to prevent.
+    different weekends -- the board drawing one number of cards beside a bar
+    reporting more units is exactly the disagreement this shape exists to prevent.
 
     Reads RESOLVED availability rather than the standing role, so a staff
     cabin released to families for one weekend rejoins the inventory; hiding
@@ -1271,8 +1271,8 @@ def write_in_covers(
 
     THE DESCENDANT STEP RETURNS ALL OF THEM (kindred#2381), and that is the
     arity fix. A merged container draws in place of its rooms, so returning the
-    first match dropped every other occupant off the board -- four of them on
-    the one 2026 container that carries four -- and made each clear look like a
+    first match dropped every other occupant off the board -- several of them on
+    one 2026 container -- and made each clear look like a
     failed click as the card re-resolved to the next room.
 
     ⚠️ AND SO DOES THE OWN STEP, WHICH THIS DOCSTRING USED TO CALL
@@ -1494,7 +1494,7 @@ def write_in_covers(
                 # does not correct anything: it RE-OPENS the room --
                 # `unit_sleeps=0` -> `consumed=0` -> the retired unit reads as
                 # having free beds it does not have. Latent today (the
-                # snapshot has all 118 units active) but reachable wherever an
+                # snapshot has every unit active) but reachable wherever an
                 # inactive unit still draws -- the map popover does.
                 unit_sleeps=(capacity_by_code.get(source.code) if source.is_active or relation == "own" else 0),
             )
@@ -1561,7 +1561,7 @@ def _resolve_family_availability(
     build-once discipline `_BathroomIndex` follows, and for the same reason.
     It is `_effective_sleeps` rather than `unit.sleeps` so a combined house is
     judged on its whole-house total and a written-into ROOM on the room's own
-    spots; reading `unit.sleeps` here would judge all fifteen production
+    spots; reading `unit.sleeps` here would judge all production
     containers at `sleeps = 0`. That is the CARD's OWN capacity
     (`capacity_by_code.get(unit.code)`) only -- each LOAD's capacity (the
     spots the covering unit itself claims) reads `cover.unit_sleeps` instead
@@ -1587,8 +1587,8 @@ def _resolve_family_availability(
     cover resolves to 0, not None. It is the same 0 `free_family_spots` returns
     for a covered cabin nobody has measured -- "covered, and the remainder is
     not computable" -- which keeps availability derived from `free > 0` alone
-    rather than growing a second boolean path. Not live (0 of 118 production
-    units have a blank code, and no write-in points at one); reachable because
+    rather than growing a second boolean path. Not live (no production
+    unit has a blank code, and no write-in points at one); reachable because
     the admin UI can create one and the schema does not forbid it.
     """
     free_by_unit: dict[str, int | None] = {}
@@ -1838,7 +1838,7 @@ def _effective_sleeps(unit: LodgingUnitSummary, unit_index: _BathroomIndex) -> i
     # THIRD caller now, built in `build_roster` from the same `unit_index`
     # `_build_counts` receives, and it needs this walk before `_build_counts`
     # ever runs. Reading raw `unit.sleeps` there instead published a
-    # combined container's own DELTA -- 0 on all 15 production containers --
+    # combined container's own DELTA -- 0 on every production container --
     # as its cover's `unit_sleeps`, which is not "unmeasured", it is "the
     # wrong number": `write_in_demand` clamps `consumed` to it and reports a
     # five-spot house as full.
@@ -1853,9 +1853,9 @@ def _effective_sleeps(unit: LodgingUnitSummary, unit_index: _BathroomIndex) -> i
     # spots, and equally must not drag its whole house into "unknown".
     #
     # NOT additionally filtered by `_is_planning_inventory`, and that
-    # is deliberate rather than an oversight. Six active
-    # `staff_default` leaves sit under active containers in production
-    # (44 family_pool + 6 staff_default under 15 containers), and the
+    # is deliberate rather than an oversight. Some active
+    # `staff_default` leaves sit under active containers in production,
+    # beside the family_pool ones, and the
     # SUM below has counted their spots since kindred#2041 -- a family
     # holding the whole house holds that room too, which is what
     # "combined" means. Gating the unknown on a narrower leaf set than
@@ -1978,10 +1978,10 @@ def _resolve_power_coverage(units: list[LodgingUnitSummary], index: _BathroomInd
     """Fill in every unit's `power_coverage` in place — kindred#1912.
 
     Beside `_resolve_party_bathroom` above, and for the identical reason: a
-    container's registry row describes the CONTAINER, not its rooms. Twelve of
-    the fourteen 2026 family-pool containers record `has_power = 0` while
+    container's registry row describes the CONTAINER, not its rooms. Most of
+    the 2026 family-pool containers record `has_power = 0` while
     every leaf beneath them has power, so the board judging a drop against the
-    row marks twelve entirely-powered buildings unpowered.
+    row marks entirely-powered buildings unpowered.
 
     Resolved SERVER-SIDE and never stored. The admin panels write
     `lodging_units` straight to PocketBase from the browser
@@ -2014,7 +2014,7 @@ def _resolve_power_coverage(units: list[LodgingUnitSummary], index: _BathroomInd
     of the function, and the two halves rest on different evidence:
 
     * The FALSE half is the measurement this resolver was built on:
-      THIRTEEN of the fifteen 2026 containers record `has_power = 0` while
+      MOST of the 2026 containers record `has_power = 0` while
       their rooms are powered. Publishing that as "nothing here has power"
       states a fact no row supports, in the plausible-looking direction, so
       a container's `0` is discarded and a container with no active room
@@ -2096,9 +2096,9 @@ def _resolve_ramp_coverage(units: list[LodgingUnitSummary], index: _BathroomInde
     `is_accessible`". Re-measure there.
 
     It is also the column staff actually answered. `has_ramp` is editable
-    NOWHERE in the product, so blank meant "never asked" on 104 of 118 units;
+    NOWHERE in the product, so blank meant "never asked" on most units;
     `is_accessible` is `AMENITY_FLAGS` entry 6 on the confirm form and was
-    answered for all 118.
+    answered for all of them.
 
     So this became an ORDINARY caller of `_resolve_amenity_coverage`, with
     nothing of its own left: the five-grade `ramp_coverage()` grader is gone
@@ -2117,8 +2117,8 @@ def _resolve_ramp_coverage(units: list[LodgingUnitSummary], index: _BathroomInde
     back. It ships because container-level accessibility is precisely what
     the owner asked for when he ruled (his worked example sets it on two
     multi-storey buildings at three container levels at once), and because
-    the blast radius is zero: `is_accessible = 1` on exactly two of the 118
-    rows, both LEAVES, with no container carrying it. Exempting this one
+    the blast radius is zero: `is_accessible = 1` on very few
+    rows, all LEAVES, with no container carrying it. Exempting this one
     field from the shared walk is a design change that reopens the ruling,
     not a tidy-up.
 
@@ -2138,8 +2138,8 @@ def _resolve_ac_coverage(units: list[LodgingUnitSummary], index: _BathroomIndex)
 
     The fourth caller of `_resolve_amenity_coverage`, and the last amenity on
     the card that had no resolver at all: `has_ac` sat in the schema between
-    two fields that both have twins, and three surfaces read it raw. Seven of
-    the 15 production containers record `has_ac = 0` with AC-bearing rooms.
+    two fields that both have twins, and three surfaces read it raw. About half
+    the production containers record `has_ac = 0` with AC-bearing rooms.
 
     Display only -- see the schema field. Every rule this walk applies is
     `_resolve_power_coverage`'s, unchanged.
@@ -2155,7 +2155,7 @@ def _resolve_heat_coverage(units: list[LodgingUnitSummary], index: _BathroomInde
     registry file and the PocketBase column. Owner ruling 2026-08-17: heat
     and AC are TWO icons, not one combined "temperature control" mark,
     because `has_ac` is a strict subset of `has_heat` on the 2026 snapshot
-    (16 rooms are heated but not cooled) and folding them would hide that.
+    (some rooms are heated but not cooled) and folding them would hide that.
 
     Every rule `_resolve_power_coverage` established applies here unchanged.
     Display only -- as of kindred#2646 the card reads it: a `Flame` mark on
@@ -2170,8 +2170,8 @@ def _resolve_weatherized_coverage(units: list[LodgingUnitSummary], index: _Bathr
     The sixth caller of `_resolve_amenity_coverage`, and `is_weatherized`'s
     first appearance in `api/` at all, for the same reason `heat_coverage`
     above is new: the ruled icon set (2026-08-17/18) needs it and nothing
-    published it before now. 96 of 118 production units are weatherized; the
-    22 that are not split 13 containers / 9 leaves, and every one of those 13
+    published it before now. Most production units are weatherized; those
+    that are not are containers and leaves, and every one of those
     containers is weatherized nowhere beneath it either -- so `some` never
     occurs on production data, though this walk can return it exactly as
     `ac_coverage` and `fridge_coverage` do.
@@ -2195,8 +2195,8 @@ def _resolve_bathroom(units: list[LodgingUnitSummary], index: _BathroomIndex) ->
     the twin of those six in its walk and its `is_active` filter, and the
     last amenity that was still answered from the unit's own row.
 
-    All 15 production containers store `bathroom = "none"` (a building is not
-    a room) while 13 of them have at least one room that records one, so every
+    All production containers store `bathroom = "none"` (a building is not
+    a room) while most of them have at least one room that records one, so every
     whole-house card drew no bathroom while both its rooms drew one the moment
     staff split it.
 
@@ -2312,7 +2312,7 @@ def _resolve_amenity_coverage(
     did were the odd ones out; and kindred#2500 carries the VALUES forward
     across a season roll while clearing only the flag, so an unconfirmed row
     holds last season's confirmed value rather than a guess. Suppressing it
-    would assert nothing about 118 cabins that demonstrably have power while
+    would assert nothing about cabins that demonstrably have power while
     hiding what staff did record.
 
     ⚠️ THE `grade` PARAMETER IS GONE, and its removal is the point of
@@ -3349,8 +3349,8 @@ class LodgingRosterService:
         children_by_year: dict[int, list[Any]] = {}
         # kindred#2420: each traced child's age has to be computed at THAT
         # CHILD'S OWN family session start, not at the year's earliest
-        # camp-wide family session -- a season runs several (6 to 10 a year
-        # on the production snapshot, from May through December), and a
+        # camp-wide family session -- a season runs several (from May
+        # through December), and a
         # household attends whichever one it booked, not necessarily the
         # first of the year. Keyed the same way `seen_by_year` below is, so
         # the year's earliest of THIS CHILD'S OWN attendee rows wins, ties
@@ -3361,8 +3361,8 @@ class LodgingRosterService:
         # which gives one child TWO enrolled family attendee rows in the same
         # year -- both expanding to the SAME `persons` record, because
         # `persons` is per-year rather than per-enrollment. Measured on the
-        # production snapshot 2026-08-09: 9 to 20 children a year from 2017
-        # on, across 64 distinct (household, year) pairs.
+        # production snapshot 2026-08-09: it happens to some children in every
+        # year from 2017 on.
         #
         # Keyed on the CampMinder person id, which is the identity the wire
         # already publishes the child under (`PartyChild.person_cm_id`) and
@@ -3451,7 +3451,7 @@ class LodgingRosterService:
         # from custom values keyed on household and year, so a waitlisted or
         # cancelled family had both. That is the defect staff reported --
         # "these families have cancelled for FC2, but still show" -- and it
-        # drops 2,264 household-years on the production snapshot, 56 of them
+        # drops many household-years on the production snapshot, few of them
         # in 2026.
         #
         # ⚠️ AN ENROLLED CHILD IS THE ONLY CAMPMINDER EVIDENCE OF A FAMILY
@@ -3470,19 +3470,19 @@ class LodgingRosterService:
         # THE PAPER EXCEPTION, and it is the one thing a cabin can prove. A
         # paper registration leaves no attendee row at all, but staff still
         # type where the family slept -- and somebody with a cabin slept here.
-        # 57 household-years, 51 of them in 2022, the post-COVID restart when
-        # paper was heaviest; 0 to 3 a year since.
+        # Nearly all of them are in 2022, the post-COVID restart when paper was
+        # heaviest; hardly any since.
         #
         # ⛔ THE CABIN ALONE IS NOT ENOUGH, and this is the half that is easy
         # to get wrong. A household whose child was booked and then CANCELLED
         # also holds a cabin, because staff assigned it first and nothing
-        # clears the field. 101 household-years look exactly like that and
+        # clears the field. Many household-years look exactly like that and
         # must NOT render. The discriminator is whether a family-session row
         # exists AT ALL -- a cancellation leaves one, a paper registration
         # leaves none -- which is why the read above returns every status.
         #
         # Nothing before 2022 is rescued: `cabin_assignment` is blank on all
-        # 1,433 rows from 2017-2021, so 2020 (cancelled after enrollment) and
+        # rows from 2017-2021, so 2020 (cancelled after enrollment) and
         # 2021 (cancelled before it) drop in full, as they should.
         # Stripped: a string of spaces names no cabin, so it proves nothing.
         paper_registration_years = {
@@ -4424,7 +4424,7 @@ class LodgingRosterService:
 
         * The gate normaliser requires the sentence to mention sharing before a
           leading "no" reads as a decline, because the modes field's own
-          "No requests" option -- 209 rows across 2025-2026 -- otherwise parses
+          "No requests" option -- a common answer -- otherwise parses
           as a hard no and silently strips the household's pairing eligibility.
         * NEAR and WITH are tested independently, not as ordered arms, so an
           option naming more than one sets both.
@@ -4439,7 +4439,7 @@ class LodgingRosterService:
         say which source field and which child produced each sentence -- both
         facts the `'; '` join destroys, and neither recoverable from the
         column afterwards. A household with no values still gets a summary:
-        112 of 382 rostered 2026 households have no free-text signal at all.
+        nearly a third of rostered 2026 households have no free-text signal at all.
         """
         blocks = _request_blocks(request_values)
         if registration is None:
@@ -4524,12 +4524,12 @@ class LodgingRosterService:
         No medical record reaches this method, and that is deliberate
         (kindred#1889). It used to take one to set `has_medical_narrative`
         from the mere presence of text in any narrative column -- a flag that was
-        true for 745/745 households in 2026 and 100.0% in every year measured,
+        true for every household in every year measured,
         because these questions store their negative answer as the word "No".
 
         The flag is gone rather than filtered. Normalising the boilerplate
-        negatives still lands at 67.7% / 52.6% / 55.9% across 2024-26, and a
-        flag that swings 15 points a year on answer phrasing is not a signal.
+        negatives still leaves it true for over half of them, and a flag that
+        swings widely from year to year on answer phrasing is not a signal.
         Deriving it from the housing-relevant columns instead was considered
         and rejected: the five housing booleans above already answer that
         question from the ingest's option-level classification, and inferring
@@ -4548,10 +4548,10 @@ class LodgingRosterService:
         service can see:
 
         * `needs_power` came from `bool(cpap_info)`. The CPAP fields are
-          multi-option selects, and 75 answers say the need is *"not CPAP
+          multi-option selects, and many answers say the need is *"not CPAP
           related"* -- narrative presence reads those as power (kindred#1875).
         * `needs_private_bathroom` came from `FAM CAMP-bathroom` alone, so it
-          missed `Adult-Bathroom` and those same 75 bathroom answers.
+          missed `Adult-Bathroom` and those same bathroom answers.
         * `accommodation_is_mandatory` came from `not opt_out_vip` (a since-
           retired Yes-pole column), which was OR'd across household members
           and inverted on conflict (kindred#1874).
@@ -4621,7 +4621,7 @@ class LodgingRosterService:
         #
         # A NON-combined container is still excluded, for the original reason:
         # it carries a whole-building aggregate its rooms already report, and
-        # counting both double-counts spots (408 vs a true 389). What changed is
+        # counting both double-counts spots. What changed is
         # that "container" stopped being the same question as "not drawn".
         #
         # Owner ruling, kindred#2041: a container's `sleeps` is a DELTA over
@@ -4641,8 +4641,8 @@ class LodgingRosterService:
         # branch dropped unmeasured leaves from its sum, so it could never
         # return None, which structurally excluded every container from
         # `units_capacity_unknown` and let a half-measured house report a
-        # confident undercount. Latent when fixed -- 0 of 15 active production
-        # containers had an unmeasured active leaf, so no reported number moved
+        # confident undercount. Latent when fixed -- no active production
+        # container had an unmeasured active leaf, so no reported number moved
         # -- and live the moment staff add a room with no spot count under a
         # combined house.
         drawn = [u for u in drawn_units(units) if u.is_active]

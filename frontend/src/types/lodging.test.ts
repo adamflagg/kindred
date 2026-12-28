@@ -59,7 +59,7 @@ const _exhaustivePartyChild: Required<PartyChildRow> = {
   person_cm_id: 1000001,
   display_name: 'Ava Martinez Garcia',
   // The STRUCTURED surname, not the trailing token of `display_name` — for
-  // 4.7% of 2026's rostered children those two disagree, and this fixture
+  // some of 2026's rostered children those two disagree, and this fixture
   // value is one of them.
   last_name: 'Martinez Garcia',
   age: 9,
@@ -121,11 +121,11 @@ const _exhaustiveHouseholdJourneyRow: Required<HouseholdJourneyRow> = {
   // renders the present-day registry name.
   cabin_name: 'Meadow House 1',
   // What staff typed that season. Provenance, not a name, and the two
-  // DISAGREE here on purpose: that disagreement is 716 of 1,861 rows on the
+  // DISAGREE here on purpose: that disagreement is over a third of the rows on the
   // snapshot, and it is the only case the card shows this field in.
   cabin_name_raw: 'Old Meadow 1',
   // kindred#2393. The weekends the household attended that year, earliest
-  // first. Two of them here on purpose: that is the 64-of-5,438 case the
+  // first. Two of them here on purpose: that is the rare case the
   // field exists for, and it is also why the row below refuses to pin the
   // cabin.
   sessions: [
@@ -374,7 +374,7 @@ void _exhaustiveRequestTextBlock
 
 /**
  * `contributors` is a LIST because one parent's answer is routinely written
- * onto every enrolled child's record — 48 of 131 sibling groups in the 2026
+ * onto every enrolled child's record — over a third of sibling groups in the 2026
  * snapshot are exact duplicates, and they collapse to one entry naming both.
  */
 const _exhaustiveRequestTextEntry: Required<RequestTextEntryRow> = {
@@ -482,8 +482,8 @@ const _exhaustiveLodgingUnit: Required<LodgingUnitRow> = {
   has_power: false,
   // ADDITIVE to `has_power`, never a replacement (kindred#1912): the raw flag
   // is the registry's own fact about the ROW, and this is the same question
-  // resolved over the rooms the slot actually contains. Twelve of the
-  // fourteen 2026 family-pool containers disagree with themselves on it.
+  // resolved over the rooms the slot actually contains. Most of the
+  // 2026 family-pool containers disagree with themselves on it.
   power_coverage: 'none',
   has_ac: false,
   // The AC twin of `power_coverage`, resolved over the same leaf walk.
@@ -512,9 +512,9 @@ const _exhaustiveLodgingUnit: Required<LodgingUnitRow> = {
   // `CloudOff` on the AND-policy's complement.
   weatherized_coverage: 'none',
   // THREE-VALUE select plus blank, never a bool. `'no'` is a TRUTHY string, so
-  // anything filtering this on truthiness renders the glyph on the four cabins
+  // anything filtering this on truthiness renders the glyph on the cabins
   // staff assessed as having no ramp. PROVENANCE ONLY since kindred#2327 —
-  // nothing grades from it; it is the record of the 14 cabins staff walked.
+  // nothing grades from it; it is the record of the cabins staff walked.
   has_ramp: '',
   // The step-free twin of `power_coverage`, resolved over the same leaf walk
   // and speaking the SAME four grades as the other three since kindred#2327:
@@ -522,7 +522,7 @@ const _exhaustiveLodgingUnit: Required<LodgingUnitRow> = {
   // went with the `has_ramp` reading.
   ramp_coverage: 'none',
   // The column step-free is graded FROM. `AMENITY_FLAGS` entry 6 on the admin
-  // confirm form, so unlike `has_ramp` it was answered for all 118 units.
+  // confirm form, so unlike `has_ramp` it was answered for every unit.
   is_accessible: false,
   is_confirmed: true,
   is_active: true,

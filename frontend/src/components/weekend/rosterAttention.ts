@@ -5,8 +5,8 @@
  * distinction is what keeps the roster from being a list of names.
  *
  * Ranking only works on signals that discriminate. Measured against real 2026
- * data, `needs_resolution` was true for 44 of 62 parties and
- * `has_medical_narrative` for 62 of 62 — both the normal state, so neither
+ * data, `needs_resolution` was true for most parties and
+ * `has_medical_narrative` for every one — both the normal state, so neither
  * escalated a row. BOTH HAVE SINCE BEEN DELETED OUTRIGHT for exactly that
  * reason: the medical flag by kindred#1889, and `needs_resolution` on
  * 2026-08-27, once it was measured as `bool(request_text or blocks)` — true
@@ -270,10 +270,10 @@ function worstCard(cards: readonly LodgingUnitRow[]): LodgingUnitRow | undefined
  * That made the grade a coin flip AND put it at odds with the other two
  * surfaces that grade the same family. `LodgingUnitCard` grades its occupants
  * against the card it drew, and `MapUnitPopover` calls `partyAttention` with
- * the map's drawn unit — for a combined house, the container. Seven 2026
+ * the map's drawn unit — for a combined house, the container. Some 2026
  * placements resolved to a different unit here than on those two. No verdict
  * differed on that data, but only by luck: every container and every leaf
- * resolves `power_coverage: 'all'`, while two containers have leaves that
+ * resolves `power_coverage: 'all'`, while some containers have leaves that
  * disagree on `has_fridge`, so the container resolves `fridge_coverage: 'some'`
  * where one leaf says `all` and the other `none`. Flipping two ids in the
  * relation flipped the answer.
@@ -432,8 +432,8 @@ export interface AttentionSection {
  * Group parties by attention level, most urgent first, dropping empty levels.
  *
  * Returns a single section when the whole roster shares one state — an
- * untouched adult weekend is 123 unplaced parties, and heading that with
- * "Needs a cabin (123)" tells the reader nothing they cannot already see.
+ * untouched adult weekend is all unplaced parties, and heading that with
+ * "Needs a cabin" and the full count tells the reader nothing they cannot already see.
  * Callers use `length > 1` to decide whether to draw section headers.
  */
 export function attentionSections(
@@ -466,8 +466,8 @@ export { indexUnitsByCode } from './unitLevel'
  * Family spaces whose capacity nobody has recorded.
  *
  * Deliberately not `counts.units_capacity_unknown`. That count used to span
- * staff holds too — reporting 5 on real 2026 data where only 2 of the 79
- * placeable spaces were unmeasured — but no longer does: `_build_counts` now
+ * staff holds too — reporting more on real 2026 data than there were
+ * unmeasured placeable spaces — but no longer does: `_build_counts` now
  * excludes staff housing from the planning inventory, so on that same data the
  * two agree.
  *
@@ -481,7 +481,7 @@ export { indexUnitsByCode } from './unitLevel'
  * returns next weekend. The two diverge only when a write-in has actually
  * CLOSED the space (`free <= 0`, or an unmeasured wholesale claim), not merely
  * when one is recorded — and closed spaces are reachable: the write-in table
- * holds rows in production (24 published as of the 2026 snapshot, moved out
+ * holds rows in production (published ones as of the 2026 snapshot, moved out
  * of `lodging_availability` by 1500000162).
  *
  * It sits beside the BED count on the stats bar, and beds there are
@@ -545,7 +545,7 @@ export function cabinsWithoutSleeps(units: LodgingUnitRow[]): string[] {
  * unknown. Inactive leaves are skipped in both directions: a retired room adds
  * no beds and must not park its house in the unmeasured list forever.
  *
- * Leaves are NOT additionally filtered by inventory class, deliberately. Six
+ * Leaves are NOT additionally filtered by inventory class, deliberately. Some
  * active `staff_default` leaves sit under active containers in production and
  * the backend's sum has counted their beds since kindred#2041 — a family
  * holding the whole house holds that room too, which is what "combined" means.

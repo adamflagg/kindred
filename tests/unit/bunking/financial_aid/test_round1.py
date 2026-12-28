@@ -345,7 +345,7 @@ def test_the_minimum_can_be_capped_at_what_the_family_still_owes(capped: bool, g
 
 
 def test_the_minimum_is_not_capped_unless_the_season_says_so() -> None:
-    # 2026's document has no such setting; it must keep pricing as the sheet did (494/494 parity).
+    # 2026's document has no such setting; it must keep pricing as the sheet did (full parity).
     assert fictional_rules().grants.minimum_capped_at_share is False
 
 

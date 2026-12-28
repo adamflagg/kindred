@@ -3,9 +3,9 @@
  * problem.
  *
  * A slot, not a column. A summer bunk column is tall because it holds 10–14
- * campers; a lodging unit holds nothing, one party, or — three times in the
- * whole of 2026 — two parties who agreed to share. 82 rooms cannot be 82
- * columns, so these are small cards in a wrapping grid.
+ * campers; a lodging unit holds nothing, one party, or — rarely — two
+ * parties who agreed to share. A property's worth of rooms cannot each be a
+ * column, so these are small cards in a wrapping grid.
  *
  * The card asserts nothing it cannot support. `sleeps: null` means UNKNOWN and
  * renders as an em dash: the API already maps PocketBase's stored 0 to null,
@@ -97,7 +97,7 @@ import { KIT_ROW_BTN } from '../../kit/tokens'
  * outranked it, so every share worth an alarm was already caught. The one
  * occupancy warning that was genuinely rare — a second party in a unit
  * classified `single_party` — was a chip on a channel of its own, and
- * kindred#2072 struck that too: it never fired, because all 23 room-sharing
+ * kindred#2072 struck that too: it never fired, because all the room-sharing
  * cards in the registry are classified `shareable`.
  *
  * With that ring gone, nothing here writes `box-shadow` inline any more, so
@@ -124,7 +124,7 @@ import { KIT_ROW_BTN } from '../../kit/tokens'
  * tint, so `dropTarget`'s own background wins outright.
  *
  * Module scope, not component state: this table references nothing per-card
- * and would otherwise be rebuilt on every one of up to ~82 cards on a board.
+ * and would otherwise be rebuilt on every card on a board.
  */
 const RING_CLASSES: Record<'dropTarget' | 'consentFlagged' | 'plain', string> = {
   dropTarget: 'border-primary ring-primary/50 bg-primary/5 ring-2',
@@ -354,11 +354,11 @@ export interface LodgingUnitCardProps {
   /**
    * Every UNPLACED party on the weekend — the picker's list (kindred#2080).
    *
-   * NEVER pre-filtered by fit, on the owner's ruling: 36 of 118 units answer
-   * the bathroom need against 66 of 479 registrations asking for one, so a
+   * NEVER pre-filtered by fit, on the owner's ruling: a minority of units answer
+   * the bathroom need and many registrations ask for one, so a
    * list narrowed to "what fits" would be empty most of the time.
    * `placementCandidates` annotates and orders them instead, and carries the
-   * arithmetic — including why the supply figure read 6 until 2026-08-20.
+   * arithmetic — including why the supply looked far smaller until 2026-08-20.
    */
   unplacedParties?: RosterPartyRow[]
   /**
@@ -485,7 +485,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
    * a ruling rather than an omission (vocabulary §3).
    *
    *   `Building`  — cut 2026-08-19, owner ruling.
-   *   `Staff`     — cut. All 25 staff units fail `isPlanningInventory`, so no
+   *   `Staff`     — cut. All staff units fail `isPlanningInventory`, so no
    *                 staff card is ever drawn on this board.
    *   `Released`  — cut with the whole release workflow: it needs a staff unit
    *                 or an existing override, and `lodging_availability` is
@@ -517,13 +517,13 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
    * ★ `Sharing unset` BECAME `Reconfirm space`, AND THE GATE MOVED COLUMNS —
    * ruling 23, and the gate is the substance of it.
    *
-   * The old chip fired on `shareability`, where all 118 registry rows are
-   * classified: 44 shareable, 74 single_party, 0 unset. It could not appear.
+   * The old chip fired on `shareability`, where every registry row is
+   * classified and none is unset. It could not appear.
    * Keyed on `is_confirmed` it becomes the mark staff actually want — "nobody
    * has checked this cabin this season" — and it goes live the moment
    * kindred#2500 makes a new year start unconfirmed: every unit flagged at
    * season start, worked down as staff check them. Today it draws on nothing,
-   * because production is 118 of 118 confirmed.
+   * because every production unit is confirmed.
    *
    * `shareabilityBadge` itself stays in `unitBadges.ts` for `MapUnitPopover`,
    * which still draws `Shared OK` — a permission that has to be legible on a
@@ -534,7 +534,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
    * ⚠️ THE WHOLE SPACE, NOT THE CONTAINER ROW (owner ruling 2026-08-20). This
    * read the RAW `unit.sleeps`, which under kindred#2041's delta ruling is a
    * container's beds in space belonging to no single room — the corridor, not
-   * the house. All 15 production containers record 0 there, which the API maps
+   * the house. Every production container records 0 there, which the API maps
    * to `null`, so every combined house drew `3/—` — "capacity not recorded" —
    * about a building whose rooms are measured and whose beds the backend has
    * summed since #2041.
@@ -550,8 +550,8 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
    * other made consistent.
    *
    * ⚠️ A NO-OP FOR EVERY LEAF: `effectiveSleeps` short-circuits on anything
-   * that is not a container and returns `unit.sleeps` unchanged, so 103 of the
-   * 118 registry rows draw exactly what they drew before. It also keeps the
+   * that is not a container and returns `unit.sleeps` unchanged, so every
+   * leaf row draws exactly what it drew before. It also keeps the
    * refusal — one unmeasured ACTIVE room leaves the whole total `null` rather
    * than summing what happens to be measured.
    */
@@ -682,8 +682,8 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
   // spelling, the split would have had to find all three.
   //
   // A LIST since kindred#2381. A merged container draws in place of its rooms,
-  // so every write-in beneath it lands on this card — four of them on the one
-  // 2026 building that carries four — and each entry pairs the occupant with
+  // so every write-in beneath it lands on this card — several of them on one
+  // 2026 building — and each entry pairs the occupant with
   // the row that holds it, so the card's own X can name that row and no other.
   const writeIns = writeInEntries(unit)
   // Renamed from `held` with kindred#2432, and the rename is the point: this
@@ -834,7 +834,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
    * (since kindred#2432) understate a shared space. kindred#2503 gave the row
    * a `party_size`, so the write-in's own party contributes here whenever
    * somebody recorded it, and contributes NOTHING when nobody did — which is
-   * the state every one of the 24 production rows is in today, so nothing on
+   * the state every production row is in today, so nothing on
    * the board moves on day one.
    *
    * `writeInPeople` is `writeInDemand`'s `sized`, never `consumed`: the
@@ -1029,9 +1029,9 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
   /*
    * Where the family in flight stands against this space — one `DragFit`,
    * resolved by `needsFit.ts` against the SERVER's resolved coverage rather
-   * than the unit's own row. Twelve of the fourteen 2026 family-pool
+   * than the unit's own row. Most of the 2026 family-pool
    * containers record `has_power = 0` while every leaf beneath them has
-   * power, so judging a building by the raw flag would mark twelve
+   * power, so judging a building by the raw flag would mark
    * entirely-powered buildings unpowered. The TITLE ROW's own plug reads the
    * same resolved field since kindred#2072's T2.
    *
@@ -1241,7 +1241,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
     unit.bathroom !== undefined && unit.bathroom !== 'none' && unit.bathroom !== 'unknown'
 
   /* `power_coverage`, NEVER the raw `has_power` — see `needsFit` above.
-     The raw flag drew no plug on twelve entirely-powered buildings, and
+     The raw flag drew no plug on entirely-powered buildings, and
      T2 would have made that the first thing staff read.
 
      PRESENCE again, so `some` draws the plug: the mark says the
@@ -1252,9 +1252,9 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
     (unit.power_coverage ?? 'unknown') !== 'none' &&
     (unit.power_coverage ?? 'unknown') !== 'unknown'
 
-  /* NO DEMAND COUNTERPART, and that is measured rather than assumed: 0
-     of 184 housing narratives mention air conditioning, against 54 for
-     a bathroom, 34 for CPAP power and 11 for a fridge — so the same
+  /* NO DEMAND COUNTERPART, and that is measured rather than assumed: no
+     2026 housing narrative mentions air conditioning, where plenty name
+     a bathroom, CPAP power or a fridge — so the same
      scan that found the others found none of these. It stays because
      staff place against it; what it gets no glyph for is family DEMAND.
      The `Snowflake` mark is the UNIT's own amenity mark and still
@@ -1264,9 +1264,9 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
      ⚠️ `ac_coverage`, NEVER THE RAW `has_ac` — kindred#2502, and the
      LAST of this row's three marks to move. The plug above it made the
      same move at kindred#2072 for the same reason, and the server's own
-     count is the measurement: `_resolve_ac_coverage` records that SEVEN
-     of the 15 production containers carry `has_ac = 0` with AC-bearing
-     rooms, so the raw read drew no snowflake on seven buildings that
+     count is the measurement: `_resolve_ac_coverage` records that about
+     half the production containers carry `has_ac = 0` with AC-bearing
+     rooms, so the raw read drew no snowflake on buildings that
      are air-conditioned throughout.
 
      It was also a CONTRADICTION rather than only an omission. #2502
@@ -1281,8 +1281,8 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
      disagree with that here, because AC has no demand side at all.
 
      ⚠️ ALSO THE FIRST MARK THE CAP DROPS, on the owner's own priority
-     order (`amenityCap.ts`'s `AMENITY_PRIORITY`) — 0 of 184 housing
-     narratives ask for it, so it is the least staff need this row can
+     order (`amenityCap.ts`'s `AMENITY_PRIORITY`) — no 2026 housing
+     narrative asks for it, so it is the least staff need this row can
      lose. */
   const acMarkPresent =
     (unit.ac_coverage ?? 'unknown') !== 'none' && (unit.ac_coverage ?? 'unknown') !== 'unknown'
@@ -1313,7 +1313,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
      row describes the container, not its rooms. Owner ruling
      2026-08-17: heat and AC are TWO icons, not one combined
      "temperature control" mark, because `has_ac` is a strict subset of
-     `has_heat` on the 2026 snapshot (16 rooms are heated but not
+     `has_heat` on the 2026 snapshot (some rooms are heated but not
      cooled) and folding them would hide that.
 
      PRESENCE, exactly like the three marks before it: `some` draws the
@@ -1323,7 +1323,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
 
      ⚠️ THERMOMETER, NOT A FLAME, and the distinction is a real one in
      the schema. `has_space_heater` is a SEPARATE column from `has_heat`
-     (44 rows vs 34 on the 2026 snapshot) and the admin registry draws
+     (more rows carry it on the 2026 snapshot) and the admin registry draws
      THAT one with the flame — portable heat — while built-in heat gets
      the thermometer. A flame here would mean one thing on this card and
      a different thing in the form staff confirm from. */
@@ -1334,7 +1334,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
      NOT weatherized, rather than when it has an amenity. Owner ruling
      2026-08-18 (kindred#2327) called for "a struck-through icon" here
      on purpose: the fact worth a staff member's attention is the
-     warning, not the amenity — 22 of 118 production units are not
+     warning, not the amenity — some production units are not
      weatherized, and a family placed expecting insulation a building
      does not have is the failure this mark exists to prevent.
 
@@ -1488,14 +1488,14 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
        * sets. A summer bunk card holds 10–14 campers, so 16px of padding and a
        * 12px rhythm are a small fraction of a tall card. A lodging card holds
        * nothing, one party, or occasionally two — at `p-4` the chrome was most
-       * of an empty card, and 81% of live cards are empty. The review artifact
+       * of an empty card, and most live cards are empty. The review artifact
        * measured `p-2.5 px-3` plus `gap-2` at 148px off the board, 8.3%, and
        * with B·2's dropped well min-height about −15% of column height — the
        * two were measured together and found perfectly additive.
        *
        * ⚠️ DRIVEN IN A BROWSER AFTERWARDS THE WHOLE STAGE LANDS BIGGER: the
        * 2026 board's scroll height goes 7000px → 5286px (−24.5%) and the sum
-       * of its 73 card heights 19937px → 14373px (−27.9%). The difference is
+       * of its card heights 19937px → 14373px (−27.9%). The difference is
        * not padding — the mock measured the geometry alone, where the shipped
        * change also removed the empty-state sentence, the meta row and five
        * chips. The card is shorter because it SAYS LESS, and only secondarily
@@ -1508,10 +1508,10 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
       className={`card-lodge flex flex-col gap-2 p-2.5 px-3 ${cardStateClassName}`}
     >
       {/* THE TITLE ROW — T2, and the amenities ride it as a VARIABLE BLOCK.
-          A fixed three-icon slot truncates six of the 73 drawn names at the
-          280px column, and truncates the WRONG END: those six are a numbered
+          A fixed three-icon slot truncates several of the drawn names at the
+          280px column, and truncates the WRONG END: those are a numbered
           series whose only distinguishing character is the last one, so a
-          fixed slot leaves six identical-looking cards. Drawn only when the
+          fixed slot leaves identical-looking cards. Drawn only when the
           room has them, the block fits every card with ≥31px to spare. The
           board lives in a 280–292px band, so it sits on the cliff rather than
           past it — do not assume a wider column will save it. */}
@@ -1643,10 +1643,10 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
           deleting the row literally would have deleted two marks by accident.
 
           Conditional rather than rehomed, on the owner's ruling: on today's
-          data neither fires — 0 of 118 inactive, 118 of 118 confirmed — so
+          data neither fires — no unit inactive, every unit confirmed — so
           every live card gets ruling 12's outcome including its 12px gap, and
           both marks keep a home for when kindred#2500 makes a new season start
-          unconfirmed and flags all 118 at once. */}
+          unconfirmed and flags every unit at once. */}
       {(needsReconfirm || unit.is_active === false) && (
         <div
           data-testid="unit-meta"
@@ -1706,7 +1706,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
         the 188px occupied median so rows started closer together. What paid
         for it was the empty-state sentence sitting in the middle of that
         space; with `Drop families here` struck there is nothing in an empty
-        well to give height TO, and 81% of live cards are empty. Measured with
+        well to give height TO, and most live cards are empty. Measured with
         B·1 and found perfectly additive: about −15% of column height together.
       */}
       <div data-testid="occupant-well" className="flex flex-1 flex-col gap-2">
@@ -1905,7 +1905,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
             it stood down for a write-in because "Drop families here" under a
             named occupant describes the wrong space.
 
-            At 81% of live cards empty it was the most-repeated sentence on the
+            With most live cards empty it was the most-repeated sentence on the
             board, and the dashed border plus an empty well already say it.
 
             ⚠️ `lodging-board-vs-summer.md` §3 argued FOR this text — that
@@ -1955,9 +1955,9 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
               width is what buys it: a candidate row carries party size against
               the beds left, the need glyphs coloured against this room, last
               year's cabin and a fit verdict, none of which fits in a 244px
-              card. It also collapses ~82 mounted comboboxes to one.
+              card. It also collapses a mounted combobox per card to one.
 
-              NAMED FOR THE CABIN, as the combobox was: ~82 controls all called
+              NAMED FOR THE CABIN, as the combobox was: a boardful of controls all called
               "Assign" is unusable, and the visible word is the only thing that
               fits on the pill. AND NAMED FOR WHAT THIS CARD CAN ACTUALLY DO —
               on the CampMinder mirror there is no scenario, so nothing can be
@@ -2049,7 +2049,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
           nothing here sits inside the card's own stacking context or its
           `overflow-hidden` grid — and, more to the point, the whole
           annotate-and-sort over the unplaced queue happens for one card
-          rather than for all ~82. */}
+          rather than for all of them. */}
       {assignOpen && (
         <AssignFamilyModal
           isOpen={assignOpen}
@@ -2144,7 +2144,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
  * identity changes on every `over` transition — dnd-kit publishes through
  * React context, which has no selective subscription, so every subscriber
  * re-renders on every flip. With the hooks inside the card body that meant
- * all ~73 card bodies re-rendered each time the pointer crossed a cabin
+ * every card body re-rendered each time the pointer crossed a cabin
  * boundary (measured: 47% of a drag's wall-clock spent in long tasks).
  * Here the hooks live in a shell whose whole job is to read them; the body
  * is `memo`'d, and on an `over` flip exactly TWO bodies re-render — the card
@@ -2186,7 +2186,7 @@ export function LodgingUnitCard(props: LodgingUnitCardProps) {
   // on the board's hatch channel (#1912), never refused at the door, so
   // refusing here would turn an advisory signal into a hard block. This once
   // read "every cabin is unconfirmed until staff walk the property" — no longer
-  // true, 118 of 118 confirmed in the production snapshot of 2026-08-06 — but
+  // true, every unit was confirmed in the production snapshot of 2026-08-06 — but
   // the rule never depended on it.
   //
   // Disabled for every card while a MERGE drag is in flight: without this, a

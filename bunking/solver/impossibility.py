@@ -13,8 +13,10 @@ is impossible) is derived from the per-request predicates above.
 Both ``api.routers.solver.pre_validate_solver`` and
 ``DirectBunkingSolver._validate_requests`` delegate here. The registry
 discipline test (``tests/unit/solver/impossibility/test_registry.py``)
-asserts every per-request/per-pair hard-constraint module has a matching
-predicate.
+checks the registered predicates against ``EXPECTED_HARD_PREDICATES``, a
+list kept by hand in that file. It does not find constraint modules by
+itself: when you add a hard constraint, add its predicate's name to the
+list, or a missing predicate goes unnoticed.
 """
 
 from collections import defaultdict

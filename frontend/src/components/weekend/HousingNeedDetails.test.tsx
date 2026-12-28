@@ -178,9 +178,8 @@ describe('HousingNeedDetails', () => {
   // `step_free` (`needGlyphs.ts` lists it as the sole `explainSources` for
   // each) -- so a household asking for accommodation, a fridge and a
   // step-free room used to see the identical paragraph under three
-  // consecutive labels. Measured on the 2026 roster's 392 rostered
-  // households: 10 see it repeated -- 9 twice, 1 three times -- which is all
-  // 6 fridge households and 5 of the 7 step-free ones. This is the same
+  // consecutive labels. On the 2026 roster that was every household asking
+  // for a fridge and most of the step-free ones. This is the same
   // defect the owner ruled on 2026-08-23 for `bathroom_explain`/`step_free`
   // (see `needGlyphs.ts`'s own note on that ruling): one glyph, one
   // paragraph, never re-quoted under a second label.
@@ -218,12 +217,12 @@ describe('HousingNeedDetails', () => {
   // comment (`api/schemas/lodging.py`) documents `needs_fridge` and
   // `needs_step_free` as "NOT GATED on `needs_accommodation`" as a CODE
   // decision, but on the current snapshot every household raising either
-  // flag also raises `needs_accommodation` (6 of 6 fridge, 9 of 9 mobility;
-  // kindred#2572's re-measure), so the failing combination hits zero
+  // flag also raises `needs_accommodation`, fridge and mobility alike
+  // (kindred#2572's re-measure), so the failing combination hits no
   // households today. It is worth fixing anyway because nothing in the data
   // model enforces that co-occurrence -- the Family Camp Information form is
   // documented as a re-submittable, per-child "drift engine"
-  // (`docs/reference/family-camp-field-provenance.md` §3c), and 3 ungated
+  // (`docs/reference/family-camp-field-provenance.md` §3c), and ungated
   // rows already exist (narrating through the bathroom question instead).
   // One of them gaining accommodation text turns this live.
   it('renders the fridge paragraph for a household that asks for a fridge alone', () => {
@@ -278,7 +277,7 @@ describe('HousingNeedDetails', () => {
     // The special-needs row is the ONLY one with no flag behind it, so a
     // household whose sole disclosure is `special_needs_info` renders nothing
     // until the query settles -- and an empty section is indistinguishable
-    // from "nothing on file". 18 of the 392 rostered 2026 households.
+    // from "nothing on file". Several rostered 2026 households are like that.
     // Found by CodeRabbit on kindred#2577.
     medicalLoading = true
     medical = { ...DEFAULT_MEDICAL, bathroom_explain: '', special_needs_info: '' }

@@ -10,7 +10,7 @@
  * This file used to state, as its contract, that `request_text` is ONE
  * pre-joined string that is never split back apart. That is still true of
  * `request_text` itself — the ingest joins its source fields with `'; '` and
- * 10 of 422 non-blank 2026 values contain that separator themselves, so the
+ * some non-blank 2026 values contain that separator themselves, so the
  * join really is irreversible — but it is no longer what the panel renders.
  * The server sends `request_blocks` beside it: one block per source field,
  * one entry per distinct answer, every contributing child named. The
@@ -80,10 +80,10 @@
  * the joined fallback fires only when NO blocks arrive at all).
  *
  * Shape it is built against, measured on the 2026 production snapshot over
- * the 382 households rostered into a family session: 270 carry any text, 142
- * of them in one source field, 90 in two, 29 in three and 9 in four; the
- * heaviest household renders seven entries across those blocks and 1,109
- * characters, in a 416px panel.
+ * the households rostered into a family session: most carry some text, about
+ * half of those in one source field, fewer in two, three or at most four; the
+ * heaviest household renders seven entries across those blocks and over a
+ * thousand characters, in a 416px panel.
  */
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
@@ -343,7 +343,7 @@ describe('per-field split', () => {
     // attribution). The field is misnamed at source — nothing to do with
     // COVID — and it is the FAMILY CAMP INFORMATION form's names box
     // (provenance doc §3 row 2, staff-read; write timestamps sit a median
-    // 0.0d from the shared-cabin multi's across 252 people). An ORDINARY
+    // 0.0d from the shared-cabin multi's). An ORDINARY
     // block now (owner ruling 2026-08-27) -- no proximity tick needed, no
     // pairing with row 2. It just folds like any other field.
     render(
@@ -389,11 +389,10 @@ describe('per-field split', () => {
     // Measured before this ruling on the PRODUCTION snapshot
     // (`pocketbase/pb_data/data-prod.db`, not the sibling dev `data.db`),
     // scoped to `attendees.status_id = 2`, `camp_sessions.session_type =
-    // 'family'`, year 2026 (392 households): 260 households carry this
-    // text -- 202 with a tick (an interim fix showed the ticked marks'
-    // shorthand alone), 58 without one (the SAME interim fix showed the
-    // field's friendly name alone). Same field, two different labels, 22%
-    // of the time. Now: same label every time, because the note is its own
+    // 'family'`, year 2026: most households carrying this text had a tick
+    // (an interim fix showed the ticked marks' shorthand alone), the others
+    // had none (the SAME interim fix showed the field's friendly name
+    // alone). Same field, two different labels. Now: same label every time, because the note is its own
     // row, entirely separate from whether row 2 (the ticked-marks row) also
     // renders.
     const noTick = render(
@@ -924,7 +923,7 @@ describe('the heaviest real household still fits a 416px panel', () => {
   })
 
   it('renders four blocks and seven entries without collapsing any of them', () => {
-    // The measured worst case: 9 households render four source fields, and
+    // The measured worst case: a few households render four source fields, and
     // one renders seven distinct answers across them. `Share Bunk With` and
     // `Internal Bunk Notes` are opened explicitly since both start folded
     // (kindred#2476 / 2026-08-21).
@@ -980,7 +979,7 @@ describe('a fold belongs to the household it was made on', () => {
   // `ShareRequestPanel` instance receives the next household's `party`.
   // Keying a block on its source field alone therefore carried the fold
   // across -- `COVID-19 Bunking Requests` is the field this exact bug was
-  // found on (205 of 382 rostered households share it), and it is an
+  // found on (about half the rostered households share it), and it is an
   // ordinary fold-loop block again (owner ruling 2026-08-27), so this test
   // uses the real field once more.
   it('reopens a folded source field when the next household is shown', () => {

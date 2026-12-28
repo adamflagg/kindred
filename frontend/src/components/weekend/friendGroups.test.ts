@@ -7,7 +7,7 @@
  * `camper.last_name`, and the weekend equivalent is `party.sort_name`, NOT
  * `party.display_name`. `display_name` is CampMinder's `mailing_title` — a
  * postal salutation that kindred#2074 removed from the family card because it
- * disagreed with the attending adult list on 26.7% of 2026's rostered
+ * disagreed with the attending adult list on about a quarter of 2026's rostered
  * households. A friend group naming families from it would reintroduce
  * exactly what that ruling deleted.
  */

@@ -3,12 +3,12 @@
  *
  * ## Why the roster row does not draw this
  *
- * `HouseholdRosterRow` renders once per roster row, 62 to a page, so drawing it
- * must never read the medical endpoint — 62 rows would fire 62 gated requests.
+ * `HouseholdRosterRow` renders once per roster row, so drawing it must never
+ * read the medical endpoint — a full roster would fire one gated request a row.
  * Its need icons read one household's words once their bubble is opened.
  * This component exists only inside `FamilyDetailsPanel`, which shows ONE
  * household, and the roster never imports it. A component that cannot be
- * mounted on 62 rows cannot make 62 requests: the guarantee is a fact about
+ * mounted on every row cannot make a request per row: the guarantee is a fact about
  * the module graph rather than a rule someone has to remember.
  *
  * That is a REQUEST-VOLUME boundary, not a privacy one. Private data --
@@ -25,13 +25,13 @@
  *
  * The need and its explain used to render twice in this section -- the gate as
  * an amber row from `family_camp_registrations`, the narrative as a red row
- * from `family_camp_medical`, one directly below the other. Measured on the
- * 2026 roster they fired on exactly the same households: bathroom 42/42,
- * accommodation 29/29, zero on either side alone. #2255 proposed collapsing
+ * from `family_camp_medical`, one directly below the other. On the 2026 roster
+ * they fired on exactly the same households, bathroom and accommodation alike,
+ * and never on one side alone. #2255 proposed collapsing
  * the duplicate behind a click; this removes it.
  *
  * NO GATE PILL. The row renders because the gate was Yes, so a pill restates
- * the row's own existence -- `cpap_gate = yes` matched `needs_power` 29 of 29.
+ * the row's own existence -- `cpap_gate = yes` matched `needs_power` every time.
  * NO SEVERITY FILL, because the glyph carries the ink and the board struck the
  * `need` amber tone. The blocker is the one exception.
  *
@@ -273,9 +273,8 @@ export function HousingNeedDetails({
   // for BOTH `fridge` and `step_free` (`needGlyphs.ts` lists it as the sole
   // `explainSources` for each) -- so a household asking for accommodation, a
   // fridge and a step-free room used to see the identical paragraph under
-  // three consecutive labels. Measured on the 2026 roster's 392 rostered
-  // households: 10 see it repeated -- 9 twice, 1 three times -- which is all
-  // 6 fridge households and 5 of the 7 step-free ones. This is the same
+  // three consecutive labels. On the 2026 roster that was every household
+  // asking for a fridge and most of the step-free ones. This is the same
   // defect the owner ruled on 2026-08-23 for `bathroom_explain`/`step_free`
   // (see `needGlyphs.ts`'s own note on that ruling): one glyph, one
   // paragraph, never re-quoted under a second label. THE ROW STILL RENDERS
@@ -291,22 +290,18 @@ export function HousingNeedDetails({
   // `seenTexts` with `accommodation_explain`, and a later `fridge` or
   // `step_free` row (both read the same field through `needExplainTexts`)
   // rendered with zero text instead of one paragraph. That combination is
-  // LATENT rather than live, but not because every household is gated:
-  // `AccessibilityFlagSummary`'s own schema comment (`api/schemas/lodging.py`)
-  // documents `needs_fridge`/`needs_step_free` as NOT GATED on
-  // `needs_accommodation` as a CODE decision, and on the rostered 392 cohort
-  // fridge IS fully gated (6 of 6) but step-free is NOT (5 of 7; 11 of 14
-  // across all 481 2026 registrations) -- 2 of the 7 rostered step-free
-  // households (3 of 14 overall) raise no `needs_accommodation` at all. What
-  // actually keeps this latent is narrower: both of those 2 rostered ungated
-  // households have an EMPTY `accommodation_explain` and narrate through
-  // `bathroom_explain` instead, so there is currently nothing in that field
-  // for a poisoned `seenTexts` to swallow -- zero households on either
-  // cohort hit the failing combination. Nothing in the data model enforces
+  // LATENT rather than live: `AccessibilityFlagSummary`'s own schema comment
+  // (`api/schemas/lodging.py`) documents `needs_fridge`/`needs_step_free` as
+  // NOT GATED on `needs_accommodation` as a CODE decision, but since
+  // kindred#2572 every 2026 household raising either flag also raises
+  // `needs_accommodation`. The ungated households have an EMPTY
+  // `accommodation_explain` and narrate through `bathroom_explain` instead,
+  // which no longer raises step-free, so no household hits the failing
+  // combination. Nothing in the data model enforces
   // that emptiness, though -- the Family Camp Information form is a
   // re-submittable, per-child "drift engine"
   // (`docs/reference/family-camp-field-provenance.md` §3c), so one of those
-  // two households writing into the accommodation box instead turns this
+  // households writing into the accommodation box instead turns this
   // live. That is why `rawAccommodationText` below stays UNDEDUPED, and
   // `dedupe()` is called only inside the branch that pushes the row
   // consuming it.
@@ -325,7 +320,7 @@ export function HousingNeedDetails({
   const rows: PanelRow[] = []
 
   // 1. The blocker: "I am only able to attend with this accommodation in
-  //    place." True for 2 of 392 rostered 2026 households, and the single
+  //    place." Rare on the 2026 roster, and the single
   //    highest-stakes fact in this section.
   if (mandatory) {
     rows.push({
@@ -382,8 +377,8 @@ export function HousingNeedDetails({
   // all. `Special needs` is different: it is the only row with no flag behind
   // it and renders on TEXT alone, so a household whose sole disclosure is
   // `special_needs_info` renders NOTHING until the query settles -- and an
-  // empty section is exactly what "nothing on file" looks like. That is 18 of
-  // the 392 rostered 2026 households, so it is not a corner case.
+  // empty section is exactly what "nothing on file" looks like. Several
+  // rostered 2026 households are like that, so it is not a corner case.
   //
   // GATED ON `canRead` EXPLICITLY, not left to the query's `enabled` flag.
   // React Query does report `isLoading: false` for a disabled query, so this
