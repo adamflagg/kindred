@@ -474,6 +474,7 @@ describe('VelocityPage: the seasons beside the chart', () => {
     mockChart.daily = [
       { day_offset: 0, gross_enrolled: 40, gross_enrolled_2025: 30 },
       { day_offset: 6, gross_enrolled: 110, gross_enrolled_2025: 97 },
+      { day_offset: 7, gross_enrolled: null, gross_enrolled_2025: 99 },
       { day_offset: 286, gross_enrolled: null, gross_enrolled_2025: 150 },
     ]
     mockState.data = {
@@ -537,8 +538,39 @@ describe('VelocityPage: the seasons beside the chart', () => {
     expect(seasons().getByText('Different calendars.').parentElement).toHaveTextContent(
       '2026 opened to all 7 days later than 2025'
     )
+    // The ring is explained where the calendars are, on the view that has rings
+    const note = () => seasons().queryByText(/marks the day an earlier season opened to all/)
+    expect(note()).toBeVisible()
+    openView('Ahead or behind')
+    expect(seasons().getByText('Different calendars.')).toBeVisible()
+    expect(note()).toBeNull()
     openView('Week by week')
     expect(seasons().queryByText('Different calendars.')).toBeNull()
+  })
+
+  it('explains the rings of the other seasons when the compared one opened on the same day', () => {
+    const open = (date: string) => ({ phase: 'open', date, label: 'Open', week_number: 1 })
+    show({
+      phase_markers: [open('2026-01-15')],
+      prior_year_season_starts: { 2025: '2025-01-03', 2024: '2024-01-03' },
+      prior_year_phase_markers: { 2025: [open('2025-01-17')], 2024: [open('2024-01-10')] },
+    })
+    // The page's own chart rows are mocked: the older season is on its line
+    mockChart.daily = mockChart.daily.map((row) => ({ ...row, gross_enrolled_2024: 50 }))
+    mockControls.selectedPriorYears = [2025, 2024]
+    mockState.data = {
+      ...mockState.data,
+      prior_years: [
+        ...mockState.data.prior_years,
+        { ...mockState.data.prior_years[0]!, year: 2024 },
+      ],
+    }
+    openView(ENROLLED)
+    openView('Applications')
+    expect(chart()).toHaveAttribute('data-rings', '2024 opens to all, day 8')
+    expect(seasons().getByText('Different calendars.').parentElement).toHaveTextContent(
+      /^Different calendars\. marks the day an earlier season opened to all/
+    )
   })
 
   it('"Ahead or behind" is there while a season is compared', () => {
@@ -975,6 +1007,22 @@ describe('VelocityPage: By session shows who is ahead (PR 12, rulings #92 to #10
     expect(cellOf('Session 2')).toHaveTextContent('−8')
     expect(cellOf('Session 3')).toHaveTextContent('−1')
     expect(cellOf('Session 4')).toHaveTextContent('new')
+  })
+
+  it('a click on "vs 2025" puts the most behind first, a second one the most ahead', () => {
+    usePace('same_point')
+    renderEnrolled()
+    const order = () =>
+      within(card())
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => row.firstElementChild?.textContent)
+    const heading = within(card()).getByRole('button', { name: /^vs 2025/ })
+    fireEvent.click(heading)
+    expect(order()).toEqual(['Session 2', 'Session 3', 'Session 1', 'Session 4'])
+    fireEvent.click(heading)
+    // A new session has no change, so it stays last
+    expect(order()).toEqual(['Session 1', 'Session 3', 'Session 2', 'Session 4'])
   })
 
   it('counts them beside its heading, and says what level and new are', () => {

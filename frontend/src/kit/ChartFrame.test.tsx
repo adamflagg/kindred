@@ -61,14 +61,14 @@ describe('ChartFrame head', () => {
     )
   })
 
-  it('headline says the card’s finding in the sans face, larger than a title', () => {
+  it('headline says the card’s finding in the sans face, larger than a title, and in print in the paper’s', () => {
     const { container } = render(
       <ChartFrame head="headline" title="5 more than last year">
         x
       </ChartFrame>
     )
     expect(container.querySelector('h3')?.className).toBe(
-      'text-foreground mb-1 font-sans text-[19px] leading-snug font-bold tracking-normal'
+      'text-foreground mb-1 font-sans text-[19px] leading-snug font-bold tracking-normal print:[font-family:inherit]'
     )
   })
 

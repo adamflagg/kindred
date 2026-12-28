@@ -22,7 +22,7 @@ import {
   useXAxisScale,
   useYAxisScale,
 } from 'recharts'
-import type { BarShapeProps, MouseHandlerDataParam } from 'recharts'
+import type { BarShapeProps, MouseHandlerDataParam, PlotArea } from 'recharts'
 import { formatShortDate } from '../dates'
 import { formatCount, formatSignedCount } from '../../utils/numberFormat'
 import {
@@ -33,6 +33,9 @@ import {
   CHART_MUTED,
   CHART_PRIMARY,
 } from './chartLook'
+import { nearestOf, placeWords } from './placeWords'
+import type { Point } from './placeWords'
+import { SeasonRing } from './SeasonRing'
 import { SEASON_AHEAD, SEASON_BEHIND } from './seasonLook'
 import type {
   ChartMark,
@@ -141,15 +144,14 @@ interface LineEnd {
 }
 
 const LABEL_ROW = 14
+const WORDS_HEIGHT = 13
 /** From a line's end to its name, past the dash in the line's colour. */
 const NAME_AT = 21
 
+type Scale = (value: number) => number | undefined
+
 /** Each season's name where its line ends. Lines that end together have their names stacked upwards, from the lowest. */
-function EndLabels({ ends }: { readonly ends: readonly LineEnd[] }) {
-  const xOf = useXAxisScale()
-  const yOf = useYAxisScale()
-  const plot = usePlotArea()
-  if (!xOf || !yOf || !plot) return null
+function placeNames(ends: readonly LineEnd[], xOf: Scale, yOf: Scale, plot: PlotArea) {
   const placed = ends
     .flatMap(({ line, at, value }) => {
       const x = xOf(at)
@@ -176,6 +178,15 @@ function EndLabels({ ends }: { readonly ends: readonly LineEnd[] }) {
     for (const other of taken)
       if (Math.abs(other.labelY - end.labelY) < LABEL_ROW) end.labelY = other.labelY - LABEL_ROW
   })
+  return placed
+}
+
+function EndLabels({ ends }: { readonly ends: readonly LineEnd[] }) {
+  const xOf = useXAxisScale()
+  const yOf = useYAxisScale()
+  const plot = usePlotArea()
+  if (!xOf || !yOf || !plot) return null
+  const placed = placeNames(ends, xOf, yOf, plot)
   return (
     <g pointerEvents="none">
       {placed.map(({ line, x, y, labelY: at }) => {
@@ -213,31 +224,91 @@ function EndLabels({ ends }: { readonly ends: readonly LineEnd[] }) {
   )
 }
 
-function Rings({ rings }: { readonly rings: readonly ChartRing[] }) {
+/** A mark on a line. One with words has them beside it, off every line, flag and name; with no room, the ring alone. */
+function Rings({
+  rings,
+  rows,
+  lines,
+  marks,
+  ends,
+}: {
+  readonly rings: readonly ChartRing[]
+  /** The days shown. */
+  readonly rows: readonly SeasonChartRow[]
+  readonly lines: readonly SeasonLine[]
+  readonly marks: readonly ChartMark[]
+  readonly ends: readonly LineEnd[]
+}) {
   const xOf = useXAxisScale()
   const yOf = useYAxisScale()
   const plot = usePlotArea()
-  if (!xOf || !yOf || !plot) return null
+  if (!xOf || !yOf || !plot || rings.length === 0) return null
+  const [right, bottom] = [plot.x + plot.width, plot.y + plot.height]
+  const drawn = rings.flatMap((ring) => {
+    const x = xOf(ring.at)
+    const y = yOf(ring.y)
+    const shown = x !== undefined && y !== undefined && x >= plot.x && x <= right
+    return shown ? [{ ...ring, x, y }] : []
+  })
+  const pointAt = (day: number | null, value: number | null): Point[] => {
+    const x = day === null ? undefined : xOf(day)
+    const y = value === null ? undefined : yOf(value)
+    return x === undefined || y === undefined ? [] : [{ x, y }]
+  }
+  const paths = [
+    ...lines.map((line) =>
+      rows.flatMap((row) => pointAt(numberOf(row, 'day_offset'), numberOf(row, line.key)))
+    ),
+    ...marks.map(({ at }) =>
+      [plot.y, bottom].flatMap((y) => {
+        const x = xOf(at)
+        return x === undefined ? [] : [{ x, y }]
+      })
+    ),
+  ]
+  const taken = [
+    ...placeNames(ends, xOf, yOf, plot).map(({ line, x, labelY }) => ({
+      left: x,
+      top: labelY - LABEL_ROW / 2,
+      right: x + NAME_AT + line.label.length * LETTER,
+      bottom: labelY + LABEL_ROW / 2,
+    })),
+    ...drawn.map(({ x, y }) => ({ left: x - 6, top: y - 6, right: x + 6, bottom: y + 6 })),
+  ]
   return (
     <g pointerEvents="none">
-      {rings.map((ring) => {
-        const x = xOf(ring.at)
-        const y = yOf(ring.y)
-        if (x === undefined || y === undefined || x < plot.x || x > plot.x + plot.width) return null
+      {/* The first season's on top, as its line is */}
+      {[...drawn].reverse().map((ring) => {
+        const box =
+          ring.text === undefined
+            ? null
+            : placeWords({
+                at: ring,
+                width: ring.text.length * LETTER,
+                height: WORDS_HEIGHT,
+                within: { left: plot.x, top: plot.y, right, bottom },
+                lines: paths,
+                boxes: taken,
+              })
+        const end = box && nearestOf(ring, box)
         return (
-          <g key={ring.text}>
-            <circle cx={x} cy={y} r={4} fill={CHART_CARD} stroke={ring.color} strokeWidth={2} />
-            <line
-              x1={x + 4}
-              y1={y + 4}
-              x2={x + 14}
-              y2={y + 20}
-              stroke={CHART_INK}
-              strokeWidth={0.75}
-            />
-            <text x={x + 17} y={y + 28} fontSize={11} fill={CHART_INK} style={HALO}>
-              {ring.text}
-            </text>
+          <g key={`${ring.color}-${String(ring.at)}`} data-ring={ring.at}>
+            {end && (
+              <line
+                x1={ring.x}
+                y1={ring.y}
+                x2={end.x}
+                y2={end.y}
+                stroke={CHART_INK}
+                strokeWidth={0.75}
+              />
+            )}
+            <SeasonRing cx={ring.x} cy={ring.y} color={ring.color} />
+            {box && (
+              <text x={box.left} y={box.bottom - 3} fontSize={11} fill={CHART_INK} style={HALO}>
+                {ring.text}
+              </text>
+            )}
           </g>
         )
       })}
@@ -516,8 +587,8 @@ export const SeasonTotalChart = memo(function SeasonTotalChart({
             />
           ))}
           <ZIndexLayer zIndex={600}>
-            <Rings rings={rings} />
             <EndLabels ends={ends} />
+            <Rings rings={rings} rows={shown} lines={lines} marks={marks} ends={ends} />
           </ZIndexLayer>
           {drawn && dragArea(drawn)}
         </ComposedChart>

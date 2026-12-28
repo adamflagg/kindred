@@ -44,6 +44,7 @@ import { CancelMark, IdChip, StatusPill } from '../Pills'
 import { RankList } from '../RankList'
 import { ChangeBars } from '../ChangeBars'
 import { SeasonTotalChart, SeasonWeekChart } from '../charts/SeasonCharts'
+import { SeasonRing, SeasonRingKey } from '../charts/SeasonRing'
 import { SeasonTable } from '../charts/SeasonTable'
 import { seasonColor } from '../charts/seasonLook'
 import { RegStatusMark } from '../RegStatusMark'
@@ -362,7 +363,7 @@ export const entries: KitEntry[] = [
     'chart.season-total',
     'chart',
     'SeasonTotalChart',
-    'seasons laid over each other by registration day: openings and today flagged, each named at its end; drag to zoom',
+    'seasons laid over each other by registration day: openings and today flagged, a ring where another season opened, each named at its end; drag to zoom',
     [],
     () => (
       <div>
@@ -382,9 +383,34 @@ export const entries: KitEntry[] = [
           start="2026-11-04"
           range={[0, 34]}
           marks={[{ at: 14, text: 'Open to all', color: 'var(--opening-open)' }]}
+          rings={[{ at: 21, y: 96, color: seasonColor(1), text: '2026 opens to all, day 22' }]}
           height={260}
         />
       </div>
+    )
+  ),
+  make(
+    'chart.season-ring',
+    'chart',
+    'SeasonRing',
+    "a ring on a season's line, in its colour: a day that was another day for the season on screen",
+    ['chart.season-total', 'chart.season-ring-key'],
+    () => (
+      <svg width={12} height={12}>
+        <SeasonRing cx={6} cy={6} color={seasonColor(1)} />
+      </svg>
+    )
+  ),
+  make(
+    'chart.season-ring-key',
+    'chart',
+    'SeasonRingKey',
+    'the same ring in a line of words, once on the page, to say what it means',
+    ['chart.season-ring'],
+    () => (
+      <p>
+        <SeasonRingKey /> marks the day an earlier season opened to all.
+      </p>
     )
   ),
   make(

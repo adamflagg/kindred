@@ -12,11 +12,13 @@ import {
   openingMarks,
   openingRings,
   restDay,
+  ringNote,
   runningRows,
   seasonLines,
   weeklyRows,
 } from './seasonView'
 import type { SeasonView } from './seasonView'
+import { seasonColor } from '../../kit/charts/seasonLook'
 
 const day = (offset: number, applied: number, enrolled: number, cancelled = 0): DailyDataPoint => ({
   date: `day ${String(offset)}`,
@@ -428,14 +430,92 @@ describe('seasons that opened on other days', () => {
     expect(differentCalendarsLine(view({ comparisonYear: null }))).toBeNull()
   })
 
-  it("rings the compared season's own line where its opening begins", () => {
-    // Opened on day 2 (the third day): the line's value as that day began, the day before's end
-    const early = answer()
-    early.prior_year_phase_markers![2026]![1]!.date = '2025-11-07'
-    expect(openingRings(view({ data: early }))).toEqual([
-      expect.objectContaining({ at: 1, y: 41, text: '2026 opens to all, day 3' }),
+  /** Five earlier seasons, each opened to all on its own day (counted from 0); this one on day 14, the 15th. */
+  const OPENED = { 2026: 21, 2025: 22, 2024: 22, 2023: 14, 2022: 21 }
+  const starts = (year: number) => `${String(year - 1)}-11-05`
+  const later = (year: number, days: number) =>
+    new Date(Date.parse(`${starts(year)}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
+  function seasons(
+    opened: Readonly<Record<number, number>> = OPENED,
+    over: Partial<SeasonView> = {}
+  ) {
+    const years = Object.keys(opened).map(Number)
+    const data = answer({
+      prior_years: years.map((year) => ({ year, daily: [], weekly: [] })),
+      prior_year_season_starts: Object.fromEntries(years.map((y) => [y, starts(y)])),
+      prior_year_phase_markers: Object.fromEntries(
+        years.map((y) => [
+          y,
+          [{ phase: 'open', date: later(y, opened[y]!), label: 'Open', week_number: 1 }],
+        ])
+      ),
+    })
+    return view({
+      data,
+      selectedYears: years,
+      daily: Array.from({ length: 30 }, (_, offset) => ({
+        day_offset: offset,
+        gross_enrolled: offset,
+        ...Object.fromEntries(years.map((y) => [`gross_enrolled_${String(y)}`, y + offset])),
+      })),
+      ...over,
+    })
+  }
+
+  it('rings every season on its own line at the day it opened to all, where that is another day', () => {
+    // 2023 opened on this season's day, so it has no ring; only the most recent has the words
+    expect(openingRings(seasons())).toEqual([
+      { at: 21, y: 2026 + 21, color: seasonColor(1), text: '2026 opens to all, day 22' },
+      { at: 22, y: 2025 + 22, color: seasonColor(2) },
+      { at: 22, y: 2024 + 22, color: seasonColor(3) },
+      { at: 21, y: 2022 + 21, color: seasonColor(5) },
     ])
-    expect(openingRings(view())).toEqual([])
+  })
+
+  it('gives the words to the most recent season that has a ring, compared or not', () => {
+    const words = (opened: Readonly<Record<number, number>>) =>
+      openingRings(seasons(opened)).map((r) => r.text)
+    expect(words({ 2026: 14, 2025: 20, 2024: 16 })).toEqual([
+      '2025 opens to all, day 21',
+      undefined,
+    ])
+    expect(words({ 2026: 14 })).toEqual([])
+  })
+
+  it('rings nothing where a date or the figure is missing', () => {
+    expect(openingRings(seasons({ 2026: 40 }))).toEqual([])
+    const undated = seasons({ 2026: 21 })
+    expect(openingRings({ ...undated, data: { ...undated.data, phase_markers: [] } })).toEqual([])
+    expect(openingRings(view({ data: answer({ prior_year_phase_markers: {} }) }))).toEqual([])
+  })
+
+  it('by gender rings each of the season’s lines, with the words at the highest', () => {
+    const series = [
+      { key: 'F', gender: 'F', label: 'Girls', color: 'pink' },
+      { key: 'M', gender: 'M', label: 'Boys', color: 'blue' },
+    ]
+    const split = seasons(
+      { 2026: 21 },
+      {
+        split: true,
+        genderSeries: series,
+        daily: [{ day_offset: 21, gross_enrolled_F_2026: 8, gross_enrolled_M_2026: 12 }],
+      }
+    )
+    expect(openingRings(split)).toEqual([
+      { at: 21, y: 8, color: 'pink' },
+      { at: 21, y: 12, color: 'blue', text: '2026 opens to all, day 22' },
+    ])
+  })
+
+  it('says what a ring is, and which day each season opened once there are several', () => {
+    expect(ringNote(seasons())).toBe(
+      'marks the day an earlier season opened to all, where that wasn’t day 15 as in 2027. Day 22: 2026 and 2022. Day 23: 2025 and 2024.'
+    )
+    expect(ringNote(seasons({ 2026: 21 }))).toBe(
+      'marks the day an earlier season opened to all, where that wasn’t day 15 as in 2027.'
+    )
+    expect(ringNote(seasons({ 2026: 14 }))).toBeNull()
   })
 
   it('names each opening on the chart, and today', () => {

@@ -251,7 +251,9 @@ same-day one (`at_current_point`, `applications_at_current_point`, `prior_year_c
 another day it is that day of each season's line. Before opening day no two seasons share a day (`_week0` squeezes each
 run-up on its own), so a day pointed at there has figures but no change, and "Ahead or behind" starts at day 1. A ticked season the answer left out keeps its row, with dashes. Seasons
 are laid over each other by registration day, so `prior_year_phase_markers` gives each compared season's own openings: the
-page marks the days on which one season was open to all and the other not yet.
+page marks the days on which one season was open to all and the other not yet, and rings every earlier season's line at
+the day it opened to all, where that is another registration day than this season's (`openingRings`; owner, 2026-12-27).
+Only the most recent ring has words; the line under the table says what a ring is (`ringNote`).
 
 - **Applications** (`gross_enrolled`, the default): each camper once, from their first application in scope. Nothing
   comes off it. A session row counts a camper once in each session they applied to, so the rows can add up to more than

@@ -10,7 +10,8 @@ import { sortRows, type SortDir, type SortValue } from '../utils/tableSort'
  */
 export function useTableSort<K extends string>(
   leadField: K,
-  textFields: readonly K[] = [leadField],
+  /** The columns whose first click goes up: text, A to Z, and a change ranked from the most behind. */
+  risingFields: readonly K[] = [leadField],
   /** Which way the natural order runs along the lead column (a list ranked by count runs high to low). */
   leadDirection: SortDirection = 'ascending'
 ) {
@@ -20,7 +21,7 @@ export function useTableSort<K extends string>(
     setState((prev) =>
       prev?.field === field
         ? { field, dir: prev.dir === 'asc' ? 'desc' : 'asc' }
-        : { field, dir: textFields.includes(field) ? 'asc' : 'desc' }
+        : { field, dir: risingFields.includes(field) ? 'asc' : 'desc' }
     )
 
   const direction = (field: K): SortDirection | null => {

@@ -212,6 +212,21 @@ describe('SessionBreakdownTable sort and CSV (#3207 PR 10)', () => {
     expect(screen.getByRole('button', { name: /download csv/i })).toBeInTheDocument()
   })
 
+  it('a column that asks for its lowest first gets it on the first click, and flips', () => {
+    render(
+      <SessionBreakdownTable
+        sortedBySession={sessions}
+        priorSessionMap={new Map()}
+        columns={[columns[0]!, { ...columns[1]!, lowestFirst: true }]}
+        exportFile="2026-x-2026-10-15.csv"
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: /^Enrolled/ }))
+    expect(names()).toEqual(['Session A', 'Session C', 'Session B'])
+    fireEvent.click(screen.getByRole('button', { name: /^Enrolled/ }))
+    expect(names()).toEqual(['Session B', 'Session C', 'Session A'])
+  })
+
   it('a column can be in the copy and the CSV alone', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.assign(navigator, { clipboard: { writeText } })

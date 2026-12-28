@@ -12,9 +12,9 @@ export type ChartFrameHead = 'stack' | 'tight' | 'split' | 'baseline' | 'small' 
 const H3_STACK = 'text-foreground mb-4 text-base font-semibold'
 const H3_TIGHT = 'text-foreground mb-2 text-base font-semibold'
 const H3_PLAIN = 'text-foreground text-base font-semibold'
-/** A finding in words, not a name ("96 campers have applied, 6 more than 2026 …"). */
+/** A finding in words, not a name ("96 campers have applied, 6 more than 2026 …"). On paper it wears the page's letter. */
 const H3_HEADLINE =
-  'text-foreground mb-1 font-sans text-[19px] leading-snug font-bold tracking-normal'
+  'text-foreground mb-1 font-sans text-[19px] leading-snug font-bold tracking-normal print:[font-family:inherit]'
 const H3_SMALL = 'text-foreground mb-3 text-sm font-semibold'
 
 function Head({

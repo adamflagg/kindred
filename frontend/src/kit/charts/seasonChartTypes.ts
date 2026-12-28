@@ -23,12 +23,12 @@ export interface ChartMark {
   today?: boolean
 }
 
-/** A ring on a line, with its words beside it. */
+/** A ring on a line. Words are for one of them: the page says once what a ring means. */
 export interface ChartRing {
   at: number
   y: number
   color: string
-  text: string
+  text?: string
 }
 
 export type SeasonChartRow = Record<string, string | number | boolean | null>

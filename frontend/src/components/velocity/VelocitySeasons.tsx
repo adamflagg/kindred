@@ -10,6 +10,7 @@ import { DefinitionNotes, DefRef } from '../../kit/DefinitionNotes'
 import type { DefinitionNote } from '../../kit/DefinitionNotes'
 import { Segmented } from '../../kit/Segmented'
 import { SeasonTotalChart, SeasonWeekChart } from '../../kit/charts/SeasonCharts'
+import { SeasonRingKey } from '../../kit/charts/SeasonRing'
 import { SeasonTable } from '../../kit/charts/SeasonTable'
 import type { SeasonTableRow } from '../../kit/charts/SeasonTable'
 import type { SeasonChartRow, SeasonLine } from '../../kit/charts/seasonChartTypes'
@@ -28,6 +29,7 @@ import {
   openingRings,
   restDay,
   restWeek,
+  ringNote,
   runningRows,
   seasonLines,
   totalKeyOf,
@@ -194,6 +196,8 @@ export function VelocitySeasons({
     .filter((year) => !controls.selectedPriorYears.includes(year))
   const oneMost = split && controls.selectedPriorYears.length > 0
   const calendars = weekly ? null : differentCalendarsLine(view)
+  // The rings are on the running total
+  const rings = chart === 'total' ? ringNote(view) : null
   // By gender the names are long: "Another identity 2026"
   const endRoom = split ? 32 + 7 * Math.max(...drawn.lines.map((line) => line.label.length)) : 60
 
@@ -336,9 +340,15 @@ export function VelocitySeasons({
                 ...(split && { hint: 'Limited to 1 prior year when gender split is on' }),
               }}
             />
-            {calendars && (
+            {(calendars ?? rings) && (
               <p className={`${KIT_SMALL} border-border mt-4 border-t pt-3`}>
                 <b className="text-foreground">Different calendars.</b> {calendars}
+                {rings && (
+                  <>
+                    {' '}
+                    <SeasonRingKey /> <span>{rings}</span>
+                  </>
+                )}
               </p>
             )}
             {addedIn && <div className="border-border mt-4 border-t pt-3">{addedIn}</div>}

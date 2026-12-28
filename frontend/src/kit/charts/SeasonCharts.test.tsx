@@ -100,6 +100,69 @@ describe('SeasonTotalChart', () => {
     expect(words()).toContain('2026 opens to all, day 12')
   })
 
+  it('draws a ring that has no words, and explains nothing at it', () => {
+    const rings = [
+      { at: 10, y: 107, color: 'blue', text: '2026 opens to all, day 11' },
+      { at: 12, y: 109, color: 'red' },
+      { at: 60, y: 157, color: 'green' },
+    ]
+    render(<SeasonTotalChart {...props} rings={rings} range={[-7, 34]} />)
+    // The third is outside the days shown
+    expect(
+      [...document.querySelectorAll('[data-ring] circle')]
+        .map((c) => c.getAttribute('stroke'))
+        .sort()
+    ).toEqual(['blue', 'red'])
+    expect(words().filter((w) => w?.includes('opens to all'))).toHaveLength(1)
+  })
+
+  it('never lays the words of a ring over a line, a flag or a name', () => {
+    // Six seasons close together: below and beside the ring there is a line everywhere
+    const many = Array.from({ length: 6 }, (_, i) => ({
+      ...THEN,
+      key: `s${String(i)}`,
+      label: `20${String(20 + i)}`,
+    }))
+    const rows = DAYS.map((row) => ({
+      ...row,
+      ...Object.fromEntries(
+        many.map((line, i) => [line.key, (row.day_offset + 7) * (2 + i * 0.35)])
+      ),
+    }))
+    for (const at of [3, 14, 21, 30]) {
+      const text = `2025 opens to all, day ${String(at + 1)}`
+      const y = (at + 7) * (2 + 5 * 0.35)
+      const { unmount } = render(
+        <SeasonTotalChart
+          {...props}
+          rows={rows}
+          lines={[NOW, ...many]}
+          marks={[{ at: at + 2, text: 'Today', color: 'black', today: true }]}
+          rings={[{ at, y, color: 'blue', text }]}
+          range={[-7, 40]}
+        />
+      )
+      const words = [...document.querySelectorAll('svg text')].find((t) => t.textContent === text)
+      expect(words).toBeDefined()
+      const [left, base] = [Number(words?.getAttribute('x')), Number(words?.getAttribute('y'))]
+      const [right, top] = [left + text.length * 6, base - 9]
+      const inside = (x: number, py: number) => x > left && x < right && py > top && py < base + 2
+      for (const path of document.querySelectorAll('.recharts-line-curve')) {
+        const points = [...(path.getAttribute('d') ?? '').matchAll(/([\d.]+),([\d.]+)/g)].map(
+          (m) => [Number(m[1]), Number(m[2])] as const
+        )
+        points.slice(1).forEach(([x2, y2], i) => {
+          const [x1, y1] = points[i]!
+          for (let k = 0; k <= 10; k += 1)
+            expect(inside(x1 + ((x2 - x1) * k) / 10, y1 + ((y2 - y1) * k) / 10)).toBe(false)
+        })
+      }
+      const flag = Number(document.querySelector('[data-mark] line')?.getAttribute('x1'))
+      expect(flag > left && flag < right).toBe(false)
+      unmount()
+    }
+  })
+
   it('leaves a name at the height of its own line when others crowd at the bottom', () => {
     const low = Array.from({ length: 5 }, (_, i) => ({
       ...THEN,

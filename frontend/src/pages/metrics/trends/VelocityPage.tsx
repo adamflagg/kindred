@@ -382,6 +382,7 @@ export default function VelocityPage() {
               )
             },
             className: pace ? 'text-left w-[250px]' : 'text-right',
+            lowestFirst: true,
           } satisfies SessionColumnDef,
         ]
       : []),

@@ -365,25 +365,58 @@ export function differentCalendarsLine(view: SeasonView): string | null {
   return `${String(data.year)} opened to all ${formatCount(last - first)} days ${days.theirs > days.mine ? 'sooner' : 'later'} than ${String(comparisonYear)}, counted from ${from}. From day ${String(first + 1)} to day ${String(last + 1)} the two are not like for like.`
 }
 
-/** A ring on the compared season's line where it opened to everyone: its value as that day began. */
+/** Each line of an earlier season that opened to everyone on another day than this one: where on it, and which day. */
+function openedElsewhere(view: SeasonView) {
+  const { data, daily, count } = view
+  const mine = openingDay(data.phase_markers, data.season_start)
+  if (mine === null) return []
+  return seasonLines(view, totalKeyOf(count)).flatMap(({ key, year, now, color }) => {
+    const at = now
+      ? null
+      : openingDay(data.prior_year_phase_markers?.[year], data.prior_year_season_starts[year])
+    if (at === null || at === mine) return []
+    const y = numberAt(
+      daily.find((r) => r['day_offset'] === at),
+      key
+    )
+    return y === null ? [] : [{ year, at, y, color }]
+  })
+}
+
+/**
+ * A ring on each of them at that day. Only the most recent season's has words, or the chart would be full of them
+ * (owner, 2026-12-27); by gender they are at the higher line.
+ */
 export function openingRings(view: SeasonView): ChartRing[] {
-  const days = openings(view)
-  if (!days || view.comparisonYear === null || view.split) return []
-  const year = view.comparisonYear
-  const at = days.theirs - 1
-  const y = numberAt(
-    view.daily.find((r) => r['day_offset'] === at),
-    `${totalKeyOf(view.count)}_${String(year)}`
-  )
-  if (y === null) return []
-  return [
-    {
-      at,
-      y,
-      color: seasonColor(view.data.year - year),
-      text: `${String(year)} opens to all, day ${String(days.theirs + 1)}`,
-    },
-  ]
+  const opened = openedElsewhere(view)
+  const latest = Math.max(...opened.map((o) => o.year))
+  const named = opened
+    .filter((o) => o.year === latest)
+    .reduce<(typeof opened)[number] | null>((top, o) => (top && top.y >= o.y ? top : o), null)
+  return opened.map((o) => ({
+    at: o.at,
+    y: o.y,
+    color: o.color,
+    ...(o === named && { text: `${String(o.year)} opens to all, day ${String(o.at + 1)}` }),
+  }))
+}
+
+const inWords = (years: readonly number[]) =>
+  years.length < 2 ? years.join() : `${years.slice(0, -1).join(', ')} and ${String(years.at(-1))}`
+
+/** What a ring is, after a drawn one, and with several which day each season opened. Null when there is none. */
+export function ringNote(view: SeasonView): string | null {
+  const { data } = view
+  const opened = openedElsewhere(view)
+  const mine = openingDay(data.phase_markers, data.season_start)
+  if (opened.length === 0 || mine === null) return null
+  const days = new Map<number, Set<number>>()
+  for (const { at, year } of opened) days.set(at, (days.get(at) ?? new Set()).add(year))
+  const several = new Set(opened.map((o) => o.year)).size > 1
+  const named = [...days]
+    .sort(([a], [b]) => a - b)
+    .map(([at, years]) => ` Day ${String(at + 1)}: ${inWords([...years])}.`)
+  return `marks the day an earlier season opened to all, where that wasn’t day ${String(mine + 1)} as in ${String(data.year)}.${several ? named.join('') : ''}`
 }
 
 /** The days with how far this season is ahead of the compared one: null where the two have no figure for the same day. */
