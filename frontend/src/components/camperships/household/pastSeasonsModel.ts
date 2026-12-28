@@ -201,7 +201,12 @@ function beyondNote(
   const theirs = campersBehind(campers, more, (c) => c.camp_beyond_rounds)
   const who =
     theirs.length === 0 ? '' : ` for ${and(theirs.map((c) => c.first_name || 'one camper'))}`
-  return [`CampMinder holds ${formatMoneyGap(more)} more camp aid${who} than the rounds add up to.`]
+  const amount = formatMoneyGap(more)
+  return [
+    totals.rounds?.some((round) => round !== null) === true
+      ? `CampMinder holds ${amount} more camp aid${who} than the rounds add up to.`
+      : `CampMinder holds ${amount} of camp aid${who}, and no round is posted.`,
+  ]
 }
 
 /** Aid past the price. One camper's never lowers a sibling's share, so with several it is said of the one it is on. */

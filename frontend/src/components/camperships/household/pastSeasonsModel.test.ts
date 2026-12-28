@@ -335,10 +335,23 @@ describe('what changed, and what is not known', () => {
     expect(only(season(2026, [EMMA, LIAM], more(BOTH, 0))).notes).toEqual([])
   })
 
+  it('says so when CampMinder holds camp aid and no round is posted', () => {
+    const none = { ...EMMA, rounds: [null, null, null], camp_beyond_rounds: 1500 }
+    expect(only(season(2027, [none], none, { so_far: true })).notes).toEqual([
+      'CampMinder holds $1,500 of camp aid, and no round is posted.',
+    ])
+  })
+
   it('says why the total is more than the rounds under Across programs too', () => {
     const across = MARCHETTI.across[0]!
     const read = pastSeasons({
-      across: [{ ...across, year: 2026, totals: { ...across.totals, camp_beyond_rounds: 700 } }],
+      across: [
+        {
+          ...across,
+          year: 2026,
+          totals: { ...across.totals, rounds: [1000, null, null], camp_beyond_rounds: 700 },
+        },
+      ],
     })
     expect(entry(read, 2026, 'Across programs').notes[1]).toBe(
       'CampMinder holds $700 more camp aid than the rounds add up to.'
