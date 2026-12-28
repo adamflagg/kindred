@@ -23,8 +23,9 @@ from bunking.models_v2 import (
     DirectSolverOutput,
 )
 from bunking.satisfaction import weight_for
-from bunking.satisfaction.batch import satisfied_request_ids_by_person
-from bunking.satisfaction.bucket import RequestBucket, is_counted_request
+from bunking.satisfaction.batch import satisfied_request_ids_by_person, staff_separations_broken
+from bunking.satisfaction.bucket import RequestBucket, is_counted_request, is_material_parent_request
+from bunking.satisfaction.predicate import is_request_satisfied
 from bunking.sync.bunk_request_processor.core.models import RequestType
 
 from .callbacks import BestBoundCallback, SolverProgressCallback
@@ -48,7 +49,7 @@ from .constraints.level_progression import add_level_progression_constraints
 from .constraints.overflow_minimization import add_overflow_minimization_objective
 from .constraints.parent_paramount import add_must_satisfy_one_request_constraints
 from .constraints.staff_separation import add_staff_separation_constraints
-from .feasibility import RequestValidationSummary
+from .feasibility import CamperWithoutFamilyRequest, RequestValidationSummary
 from .feasibility import check_feasibility as _check_feasibility
 from .feasibility import find_infeasibility_cause as _find_infeasibility_cause
 from .logging import ConstraintLogger
@@ -1610,6 +1611,8 @@ class DirectBunkingSolver:
         mp_requests_satisfied = 0
         mp_campers_total = 0
         mp_campers_satisfied = 0
+        without_family_request: list[CamperWithoutFamilyRequest] = []
+        bunk_names = {b.campminder_id: b.name for b in self.bunks}
         all_campers_total = 0
         all_campers_satisfied = 0
         all_requests_total = 0
@@ -1653,6 +1656,19 @@ class DirectBunkingSolver:
                     if requester is not None and requester.session_cm_id in ag_session_ids:
                         ag_suppressed_request_ids.add(r.id)
 
+        # The working set drops every request toward a camper in a locked cabin, but a family's do-not-bunk
+        # toward one is met by these cabins, so its camper is not one who got no family request.
+        working_ids = {r.id for r in self.input.requests}
+        met_by_locked_cabin = {
+            r.requester_person_cm_id
+            for r in self._full_input.requests
+            if r.id not in working_ids
+            and r.request_type == "not_bunk_with"
+            and r.status == "resolved"
+            and is_material_parent_request(r)
+            and is_request_satisfied(r.model_dump(), person_to_bunk)
+        }
+
         for person_cm_id, requests in self.input.requests_by_person.items():
             # Frozen locked-roster campers are removed from the working set, so
             # they have no row in person_to_bunk; skip them. The must-place
@@ -1693,6 +1709,13 @@ class DirectBunkingSolver:
                 mp_campers_total += 1
                 if any(r.id in satisfied_ids_for_person for r in resolved_possible_mp):
                     mp_campers_satisfied += 1
+                # One nobody could promise can still come true in the final cabins, and that counts as met.
+                elif person_cm_id not in met_by_locked_cabin and not any(
+                    r.id in satisfied_ids_for_person for r in resolved_mp
+                ):
+                    without_family_request.append(
+                        {"person_cm": person_cm_id, "bunk_name": bunk_names[person_to_bunk[person_cm_id]]}
+                    )
 
             # Request-level "Request rate" (any source).
             all_requests_total += len(resolved_possible)
@@ -1745,10 +1768,21 @@ class DirectBunkingSolver:
         self.request_validation_summary["staff_nbw_yielded_count"] = len(self.staff_nbw_yields)
         self.request_validation_summary["staff_nbw_yielded"] = list(self.staff_nbw_yields)
 
+        self.request_validation_summary["staff_separations_broken"] = staff_separations_broken(
+            self.input, assignments, self.staff_nbw_yields
+        )
+
         # Parent NBW yields (#1638 Stream C) — sole-MP parent separations that
-        # yielded to a sole-MP parent bunk_with. Populated at add_constraints time.
-        self.request_validation_summary["parent_nbw_yielded_count"] = len(self.parent_nbw_yields)
-        self.request_validation_summary["parent_nbw_yielded"] = list(self.parent_nbw_yields)
+        # yielded to a sole-MP parent bunk_with. Planned at add_constraints time; only the pairs
+        # the final cabins put together are reported, since break-glass can still keep one apart.
+        parent_nbw_yielded = [
+            y
+            for y in self.parent_nbw_yields
+            if y["subject_cm"] in person_to_bunk
+            and person_to_bunk[y["subject_cm"]] == person_to_bunk.get(y["target_cm"])
+        ]
+        self.request_validation_summary["parent_nbw_yielded_count"] = len(parent_nbw_yielded)
+        self.request_validation_summary["parent_nbw_yielded"] = parent_nbw_yielded
 
         # PR1 symmetric met/total counts -- mirror the bucket-aware unmet keys
         # above with positive-side counts. Consumers (debug page) derive unmet
@@ -1757,6 +1791,7 @@ class DirectBunkingSolver:
         self.request_validation_summary["mp_requests_satisfied"] = mp_requests_satisfied
         self.request_validation_summary["mp_campers_total"] = mp_campers_total
         self.request_validation_summary["mp_campers_satisfied"] = mp_campers_satisfied
+        self.request_validation_summary["campers_without_family_request"] = without_family_request
         self.request_validation_summary["all_campers_total"] = all_campers_total
         self.request_validation_summary["all_campers_satisfied"] = all_campers_satisfied
         self.request_validation_summary["all_requests_total"] = all_requests_total

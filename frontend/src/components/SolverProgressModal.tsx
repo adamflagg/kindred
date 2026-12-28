@@ -5,7 +5,7 @@
  * that shows meaningful feedback during the optimization process.
  */
 
-import { useEffect, useState, useCallback } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { DialogFrame } from '../kit/DialogFrame'
 import {
@@ -19,13 +19,24 @@ import {
   Clock,
   Target,
   AlertTriangle,
-  ShieldAlert,
   X,
   Minimize2,
 } from 'lucide-react'
-import { KIT_BTN, KIT_GLYPH_BTN } from '../kit/tokens'
+import { Card } from '../kit/CardSurface'
+import { Chip } from '../kit/Chip'
+import { FigureStrip, StripFigure } from '../kit/FigureStrip'
+import { StateLine } from '../kit/States'
+import {
+  KIT_BODY,
+  KIT_BTN,
+  KIT_GLYPH_BTN,
+  KIT_SMALL,
+  KIT_WARN_INK,
+  KIT_WARN_LINE,
+} from '../kit/tokens'
 import { skippedHeading } from '../services/solver'
 import type { SkippedCamper } from '../types/api-generated'
+import { bunkAreaTone } from '../utils/bunkAreaTone'
 
 // Solver progress phases
 export type SolverPhase =
@@ -38,11 +49,24 @@ export type SolverPhase =
   | 'failed'
   | 'applying'
 
-/** A staff-separation yield with names already resolved (by SessionView). */
-export interface ResolvedStaffSeparationYield {
+/** A parent do-not-bunk that yielded to a parent bunk-with, with names already resolved (by SessionView). */
+export interface ResolvedParentSeparationYield {
   subjectName: string
   targetName: string
   protectedCamperName: string
+}
+
+/** Two campers staff asked to keep apart who share a cabin in the finished plan. */
+export interface BrokenKeepApart {
+  names: [string, string]
+  cabin: string
+  /** Who gets a family request because the keep-apart gave way: a first name, or the full one if the pair share it. */
+  gaveWayFor?: string
+}
+
+export interface CamperInCabin {
+  name: string
+  cabin: string
 }
 
 // Stats from solver results
@@ -60,10 +84,14 @@ export interface SolverResultStats {
         affected_campers: number
       }
     | undefined
+  /** The run's cabins are on the board: not when staff said no to applying it, or while a delayed save waits. */
+  saved?: boolean | undefined
   /** Campers the solver placed whose cabin could not be saved, and why. */
   skipped_campers?: SkippedCamper[] | undefined
-  staff_separation_yields?: ResolvedStaffSeparationYield[] | undefined
-  parent_separation_yields?: ResolvedStaffSeparationYield[] | undefined
+  staff_keep_aparts_broken?: BrokenKeepApart[] | undefined
+  parent_separation_yields?: ResolvedParentSeparationYield[] | undefined
+  /** Campers with a family request the solver could have met, and none was. */
+  campers_without_family_request?: CamperInCabin[] | undefined
 }
 
 export interface SolverProgressState {
@@ -99,56 +127,56 @@ const phaseConfig: Record<
     label: 'Starting Up',
     sublabel: 'Preparing optimization engine...',
     icon: Sparkles,
-    color: 'text-amber-500',
+    color: 'text-amber-500 dark:text-amber-400',
     bgGlow: 'from-amber-500/10',
   },
   loading: {
     label: 'Loading Data',
     sublabel: 'Gathering camper information...',
     icon: Users,
-    color: 'text-blue-500',
+    color: 'text-blue-500 dark:text-blue-400',
     bgGlow: 'from-blue-500/10',
   },
   searching: {
     label: 'Searching',
     sublabel: 'Finding valid bunk arrangements...',
     icon: Target,
-    color: 'text-amber-500',
+    color: 'text-amber-500 dark:text-amber-400',
     bgGlow: 'from-amber-500/15',
   },
   optimizing: {
     label: 'Optimizing',
     sublabel: 'Maximizing request satisfaction...',
     icon: Flame,
-    color: 'text-orange-500',
+    color: 'text-orange-500 dark:text-orange-400',
     bgGlow: 'from-orange-500/20',
   },
   finalizing: {
     label: 'Finalizing',
     sublabel: 'Polishing the solution...',
     icon: TreePine,
-    color: 'text-green-500',
+    color: 'text-green-500 dark:text-green-400',
     bgGlow: 'from-green-500/15',
   },
   completed: {
     label: 'Complete',
     sublabel: 'Optimization finished!',
     icon: CheckCircle2,
-    color: 'text-green-500',
+    color: 'text-green-500 dark:text-green-400',
     bgGlow: 'from-green-500/20',
   },
   failed: {
     label: 'Failed',
     sublabel: 'Unable to find a solution',
     icon: XCircle,
-    color: 'text-red-500',
+    color: 'text-red-500 dark:text-red-400',
     bgGlow: 'from-red-500/15',
   },
   applying: {
     label: 'Applying',
     sublabel: 'Saving assignments...',
     icon: ArrowRight,
-    color: 'text-blue-500',
+    color: 'text-blue-500 dark:text-blue-400',
     bgGlow: 'from-blue-500/15',
   },
 }
@@ -172,7 +200,7 @@ function EmberParticles() {
       {[...Array(6)].map((_, i) => (
         <div
           key={i}
-          className="animate-float absolute h-1 w-1 rounded-full bg-amber-400/60"
+          className="animate-float absolute h-1 w-1 rounded-full bg-amber-400/60 dark:bg-amber-300/60"
           style={{
             left: `${15 + i * 15}%`,
             animationDelay: `${i * 0.5}s`,
@@ -235,60 +263,118 @@ function ProgressRing({
   )
 }
 
-// Stats card for results display
-function StatCard({
-  icon: Icon,
-  label,
-  value,
-  subvalue,
-  highlight,
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+
+/** One thing staff should know about the run: a heading, why it happened, a line each, and what to do. */
+function Notice({
+  title,
+  why,
+  next,
+  children,
 }: {
-  icon: React.ElementType
-  label: string
-  value: string | number
-  subvalue?: string | undefined
-  highlight?: boolean | undefined
+  title: string
+  why?: string
+  next?: string | false | undefined
+  /** The lines, as list items. */
+  children?: ReactNode
 }) {
   return (
-    <div
-      className={`flex items-center gap-3 rounded-xl p-3 ${highlight ? 'bg-green-50 ring-1 ring-green-200 dark:bg-green-950/30 dark:ring-green-800' : 'bg-muted/50'} `}
-    >
-      <div
-        className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg ${highlight ? 'bg-green-100 dark:bg-green-900/50' : 'bg-background'} `}
-      >
-        <Icon
-          className={`h-5 w-5 ${highlight ? 'text-green-600 dark:text-green-400' : 'text-muted-foreground'}`}
-        />
-      </div>
+    <div className={`${KIT_WARN_LINE} ${KIT_BODY} flex items-start gap-2 px-3 py-2`}>
+      <AlertTriangle className={`${KIT_WARN_INK} mt-0.5 h-4 w-4 flex-shrink-0`} />
       <div className="min-w-0 flex-1">
-        <p className="text-muted-foreground text-xs tracking-wide uppercase">{label}</p>
-        <p
-          className={`text-lg font-semibold ${highlight ? 'text-green-700 dark:text-green-300' : ''}`}
-        >
-          {value}
-        </p>
-        {subvalue && <p className="text-muted-foreground text-xs">{subvalue}</p>}
+        <b className={KIT_WARN_INK}>{title}</b>
+        {why && <p className={KIT_SMALL}>{why}</p>}
+        {children}
+        {next && <p className={`${KIT_SMALL} mt-1`}>{next}</p>}
       </div>
     </div>
   )
 }
 
-/** An amber heading over one line per camper or pair staff should know about. */
-function AmberNotice({ title, lines }: { title: string; lines: string[] }) {
+const CabinChip = ({ name }: { name: string }) => (
+  <Chip shape="pill" tone={bunkAreaTone(name)}>
+    {name}
+  </Chip>
+)
+
+/** Everything the finished run could not do, worst first. */
+function RunNotices({ stats }: { stats: SolverResultStats }) {
+  const skipped = stats.skipped_campers ?? []
+  const keepAparts = stats.staff_keep_aparts_broken ?? []
+  const parentYields = stats.parent_separation_yields ?? []
+  const leftOut = stats.campers_without_family_request ?? []
+  const impossible = stats.request_validation?.impossible_requests ?? 0
   return (
-    <div className="rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200 dark:bg-amber-950/30 dark:ring-amber-800">
-      <div className="flex items-start gap-3">
-        <AlertTriangle className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600 dark:text-amber-400" />
-        <div>
-          <p className="text-sm font-medium text-amber-700 dark:text-amber-300">{title}</p>
-          <ul className="mt-1 space-y-1 text-xs text-amber-600 dark:text-amber-400">
-            {lines.map((line, i) => (
-              <li key={i}>{line}</li>
+    <>
+      {skipped.length > 0 && (
+        <Notice
+          title={skippedHeading(skipped.length)}
+          next={
+            skipped.length === 1
+              ? 'This camper stays where they were.'
+              : 'They stay where they were.'
+          }
+        >
+          <ul className="mt-1 space-y-0.5">
+            {skipped.map(({ person_cm_id, name, reason }) => (
+              <li key={person_cm_id}>{`${name}: ${reason}`}</li>
             ))}
           </ul>
-        </div>
-      </div>
-    </div>
+        </Notice>
+      )}
+      {keepAparts.length > 0 && (
+        <Notice
+          title={`${plural(keepAparts.length, 'staff keep-apart')} not kept`}
+          why="The solver found no plan that meets every staff and family request, so it put these pairs in one cabin."
+          next={stats.saved && 'To fix one, move a camper on the board.'}
+        >
+          <ul className="mt-1 space-y-0.5">
+            {keepAparts.map(({ names: [one, other], cabin, gaveWayFor }) => (
+              <li key={`${one}|${other}|${cabin}`}>
+                <b>{one}</b> and{' '}
+                <span className="whitespace-nowrap">
+                  <b>{other}</b> <CabinChip name={cabin} />
+                </span>
+                {gaveWayFor !== undefined && (
+                  <p className={KIT_SMALL}>Together so that {gaveWayFor} gets a family request.</p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Notice>
+      )}
+      {/* #1638 Stream C — parent "keep-apart" overridden by a parent "bunk-with". */}
+      {parentYields.length > 0 && (
+        <Notice
+          title={`${parentYields.length} parent “do-not-bunk”${parentYields.length === 1 ? '' : 's'} overridden`}
+        >
+          <ul className="mt-1 space-y-0.5">
+            {parentYields.map((y) => (
+              <li key={`${y.subjectName}|${y.targetName}`}>
+                {`${y.subjectName} ↔ ${y.targetName} — placed together to honor ${y.protectedCamperName}'s only parent request; ${y.subjectName}'s parent asked to keep them apart`}
+              </li>
+            ))}
+          </ul>
+        </Notice>
+      )}
+      {leftOut.length > 0 && (
+        <Notice title={`${plural(leftOut.length, 'camper')} got none of their family requests`}>
+          <ul className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5">
+            {leftOut.map(({ name, cabin }) => (
+              <li key={`${name}|${cabin}`}>
+                <b>{name}</b> <CabinChip name={cabin} />
+              </li>
+            ))}
+          </ul>
+        </Notice>
+      )}
+      {impossible > 0 && (
+        <Notice
+          title={`${plural(impossible, 'request')} skipped`}
+          why="Open Pre-Check for the breakdown by reason"
+        />
+      )}
+    </>
   )
 }
 
@@ -320,6 +406,14 @@ export default function SolverProgressModal({
   ].includes(phase)
   const isComplete = phase === 'completed'
   const isFailed = phase === 'failed'
+  const brokenKeepAparts = isComplete ? (stats?.staff_keep_aparts_broken?.length ?? 0) : 0
+
+  const Mark = brokenKeepAparts > 0 ? AlertTriangle : config.icon
+
+  let sublabel = config.sublabel
+  if (isFailed && saveFailed) sublabel = 'Problem saving the results'
+  if (brokenKeepAparts > 0)
+    sublabel = `${stats?.saved ? 'Saved, but ' : ''}${plural(brokenKeepAparts, 'staff keep-apart')} ${brokenKeepAparts === 1 ? 'was' : 'were'} not kept.`
 
   // Calculate progress percentage based on elapsed time and phase
   const progressPercent = isInProgress
@@ -327,6 +421,9 @@ export default function SolverProgressModal({
     : isComplete
       ? 100
       : 0
+
+  const satisfied = stats?.satisfied_request_count ?? stats?.satisfied_constraints ?? 0
+  const total = stats?.total_requests ?? stats?.total_constraints ?? 0
 
   // Calculate estimated time remaining
   const estimatedRemaining = Math.max(0, timeLimit - elapsedSeconds)
@@ -340,42 +437,50 @@ export default function SolverProgressModal({
     <DialogFrame variant="progress" onScrimClick={isInProgress ? undefined : onClose}>
       {/* Ambient glow background */}
       <div
-        className={`absolute inset-0 bg-gradient-to-b ${config.bgGlow} pointer-events-none to-transparent opacity-50`}
+        className={`absolute inset-0 bg-gradient-to-b ${brokenKeepAparts > 0 ? 'from-amber-500/15' : config.bgGlow} pointer-events-none to-transparent opacity-50`}
       />
 
       {/* Ember particles for in-progress states */}
       {isInProgress && <EmberParticles />}
 
-      {/* Header */}
-      <div className="relative flex items-start justify-between px-6 pt-5 pb-4">
-        <div>
-          <h2 className="font-display text-foreground text-xl font-bold">{config.label}</h2>
-          <p className="text-muted-foreground mt-0.5 text-sm">
-            {isFailed && saveFailed ? 'Problem saving the results' : config.sublabel}
-          </p>
-          {scenarioName && (
-            <p className="text-primary mt-1 text-xs font-medium">Scenario: {scenarioName}</p>
-          )}
+      {/* The card never outgrows the screen: only the notices scroll, so the figures and Done stay in view. */}
+      <div className="relative flex max-h-[calc(100dvh-2rem)] flex-col">
+        {/* Header */}
+        <div
+          data-testid="solver-head"
+          className={`flex items-start justify-between px-5 pt-4 ${isInProgress ? 'pb-4' : 'pb-3'}`}
+        >
+          <div className="flex items-start gap-2.5">
+            {!isInProgress && (
+              <Mark
+                className={`mt-1 h-5 w-5 flex-shrink-0 ${brokenKeepAparts > 0 ? KIT_WARN_INK : config.color}`}
+              />
+            )}
+            <div>
+              <h2 className="font-display text-foreground text-xl font-bold">{config.label}</h2>
+              <p className="text-muted-foreground mt-0.5 text-sm">{sublabel}</p>
+              {scenarioName && (
+                <p className="text-primary mt-1 text-xs font-medium">Scenario: {scenarioName}</p>
+              )}
+            </div>
+          </div>
+          <div className="flex items-center gap-1">
+            {onMinimize && isInProgress && (
+              <button onClick={onMinimize} className={KIT_GLYPH_BTN} aria-label="Minimize">
+                <Minimize2 className="text-muted-foreground h-4 w-4" />
+              </button>
+            )}
+            {!isInProgress && (
+              <button onClick={onClose} className={KIT_GLYPH_BTN} aria-label="Close">
+                <X className="text-muted-foreground h-4 w-4" />
+              </button>
+            )}
+          </div>
         </div>
-        <div className="flex items-center gap-1">
-          {onMinimize && isInProgress && (
-            <button onClick={onMinimize} className={KIT_GLYPH_BTN} aria-label="Minimize">
-              <Minimize2 className="text-muted-foreground h-4 w-4" />
-            </button>
-          )}
-          {!isInProgress && (
-            <button onClick={onClose} className={KIT_GLYPH_BTN} aria-label="Close">
-              <X className="text-muted-foreground h-4 w-4" />
-            </button>
-          )}
-        </div>
-      </div>
 
-      {/* Main content */}
-      <div className="relative px-6 pb-6">
         {/* Progress visualization for in-progress states */}
         {isInProgress && (
-          <div className="flex flex-col items-center py-6">
+          <div className="flex flex-col items-center px-6 pt-6 pb-12">
             {/* Progress ring with icon */}
             <div className="relative">
               <ProgressRing progress={progressPercent} size={140} strokeWidth={10} />
@@ -408,8 +513,8 @@ export default function SolverProgressModal({
                 const currentIndex = phases.indexOf(phase)
 
                 let dotClass: string
-                if (i === currentIndex) dotClass = 'w-8 bg-amber-500'
-                else if (i < currentIndex) dotClass = 'w-2 bg-green-500'
+                if (i === currentIndex) dotClass = 'w-8 bg-amber-500 dark:bg-amber-400'
+                else if (i < currentIndex) dotClass = 'w-2 bg-green-500 dark:bg-green-400'
                 else dotClass = 'w-2 bg-muted'
 
                 return (
@@ -425,130 +530,51 @@ export default function SolverProgressModal({
 
         {/* Results display for completed state */}
         {isComplete && stats && (
-          <div className="space-y-4 py-2">
-            {/* Success header */}
-            <div className="flex items-center justify-center gap-3 py-4">
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-green-100 to-emerald-100 ring-4 ring-green-200 dark:from-green-900/50 dark:to-emerald-900/50 dark:ring-green-800">
-                <CheckCircle2 className="h-8 w-8 text-green-600 dark:text-green-400" />
-              </div>
-            </div>
-
-            {/* Stats grid */}
-            <div className="grid grid-cols-2 gap-3">
-              <StatCard
-                icon={Target}
-                label="Requests Satisfied"
-                value={`${stats.satisfied_request_count ?? stats.satisfied_constraints ?? 0}/${stats.total_requests ?? stats.total_constraints ?? 0}`}
-                subvalue={formatPercentage(
-                  stats.satisfied_request_count ?? stats.satisfied_constraints ?? 0,
-                  stats.total_requests ?? stats.total_constraints ?? 0
-                )}
-                highlight
-              />
-              <StatCard
-                icon={Clock}
-                label="Duration"
-                value={formatTime(stats.duration_seconds ?? elapsedSeconds)}
+          <>
+            <FigureStrip testId="solver-figures">
+              <StripFigure
+                value={`${satisfied}/${total}`}
+                note={formatPercentage(satisfied, total)}
+                label="Requests satisfied"
               />
               {stats.assignments_changed !== undefined && (
-                <StatCard
-                  icon={ArrowRight}
-                  label="Campers Moved"
-                  value={stats.assignments_changed}
-                  subvalue={stats.assignments_changed === 0 ? 'No changes needed' : undefined}
-                />
+                <StripFigure value={stats.assignments_changed} label="Campers moved" />
               )}
               {stats.new_assignments !== undefined && (
-                <StatCard icon={Users} label="New Assignments" value={stats.new_assignments} />
+                <StripFigure value={stats.new_assignments} label="New assignments" />
               )}
+              <StripFigure
+                value={formatTime(stats.duration_seconds ?? elapsedSeconds)}
+                label="Duration"
+              />
+            </FigureStrip>
+
+            <div className="border-border min-h-0 space-y-2 overflow-y-auto border-b px-5 py-3 empty:hidden">
+              <RunNotices stats={stats} />
             </div>
-
-            {stats.skipped_campers && stats.skipped_campers.length > 0 && (
-              <AmberNotice
-                title={skippedHeading(stats.skipped_campers.length)}
-                lines={stats.skipped_campers.map(({ name, reason }) => `${name}: ${reason}`)}
-              />
-            )}
-
-            {/* Validation warnings */}
-            {stats.request_validation && stats.request_validation.impossible_requests > 0 && (
-              <div className="flex items-start gap-3 rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200 dark:bg-amber-950/30 dark:ring-amber-800">
-                <AlertTriangle className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600 dark:text-amber-400" />
-                <div>
-                  <p className="text-sm font-medium text-amber-700 dark:text-amber-300">
-                    {stats.request_validation.impossible_requests} requests skipped
-                  </p>
-                  <p className="mt-0.5 text-xs text-amber-600 dark:text-amber-400">
-                    Open Pre-Check for the breakdown by reason
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {/* #1638 — staff separations that had to yield to protect a parent-paramount request. */}
-            {stats.staff_separation_yields && stats.staff_separation_yields.length > 0 && (
-              <AmberNotice
-                title={`${stats.staff_separation_yields.length} staff separation${
-                  stats.staff_separation_yields.length === 1 ? '' : 's'
-                } overridden`}
-                lines={stats.staff_separation_yields.map(
-                  (y) =>
-                    `${y.subjectName} ↔ ${y.targetName} — placed together so ${y.protectedCamperName} keeps one family request`
-                )}
-              />
-            )}
-
-            {/* #1638 Stream C — parent "keep-apart" overridden by a parent "bunk-with". */}
-            {stats.parent_separation_yields && stats.parent_separation_yields.length > 0 && (
-              <div className="rounded-xl bg-rose-50 p-3 ring-1 ring-rose-200 dark:bg-rose-950/30 dark:ring-rose-800">
-                <div className="flex items-start gap-3">
-                  <ShieldAlert className="mt-0.5 h-5 w-5 flex-shrink-0 text-rose-600 dark:text-rose-400" />
-                  <div>
-                    <p className="text-sm font-medium text-rose-700 dark:text-rose-300">
-                      {stats.parent_separation_yields.length} parent &ldquo;do-not-bunk&rdquo;
-                      {stats.parent_separation_yields.length === 1 ? '' : 's'} overridden
-                    </p>
-                    <ul className="mt-1 space-y-1 text-xs text-rose-600 dark:text-rose-400">
-                      {stats.parent_separation_yields.map((y, i) => (
-                        <li key={i}>
-                          {y.subjectName} ↔ {y.targetName} — placed together to honor{' '}
-                          {y.protectedCamperName}&apos;s only parent request; {y.subjectName}
-                          &apos;s parent asked to keep them apart
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
+          </>
         )}
 
-        {/* Error display for failed state */}
         {isFailed && (
-          <div className="py-4">
-            <div className="flex items-center justify-center gap-3 py-4">
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-red-100 to-rose-100 ring-4 ring-red-200 dark:from-red-900/50 dark:to-rose-900/50 dark:ring-red-800">
-                <XCircle className="h-8 w-8 text-red-600 dark:text-red-400" />
-              </div>
-            </div>
-
-            <div className="mt-4 rounded-xl bg-red-50 p-4 ring-1 ring-red-200 dark:bg-red-950/30 dark:ring-red-800">
-              <p className="text-sm text-red-700 dark:text-red-300">{errorMessage}</p>
+          <div className="min-h-0 overflow-y-auto px-5">
+            <Card surface="flat" pad="3" tint="rose" testId="solver-failure">
+              <StateLine tone="error">{errorMessage}</StateLine>
               {!saveFailed && (
-                <p className="mt-2 text-xs text-red-600 dark:text-red-400">
+                <p className={`${KIT_SMALL} mt-1`}>
                   Try using &quot;Pre-Check&quot; to identify unsatisfiable constraints.
                 </p>
               )}
-            </div>
+            </Card>
           </div>
         )}
 
         {/* Action button */}
         {!isInProgress && (
-          <button onClick={onClose} className={`${KIT_BTN} mt-4 w-full`}>
-            {isComplete ? 'Done' : 'Close'}
-          </button>
+          <div className="px-5 py-3">
+            <button onClick={onClose} className={`${KIT_BTN} w-full`}>
+              {isComplete ? 'Done' : 'Close'}
+            </button>
+          </div>
         )}
       </div>
     </DialogFrame>,

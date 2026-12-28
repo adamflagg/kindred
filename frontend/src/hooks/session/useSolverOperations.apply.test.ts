@@ -124,7 +124,7 @@ describe.each([
   })
 
   it('succeeds and refreshes the board when everyone was saved', async () => {
-    expect(await run(solver({ autoApplyEnabled }))).toMatchObject({ success: true })
+    expect(await run(solver({ autoApplyEnabled }))).toMatchObject({ success: true, saved: true })
     expect(staleKeys()).toEqual(BOARD_KEYS)
     expect(toast.error).not.toHaveBeenCalled()
   })
@@ -134,6 +134,25 @@ describe.each([
     expect(await run(solver({ autoApplyEnabled }))).toMatchObject({
       success: true,
       skipped: SKIPPED,
+    })
+  })
+})
+
+describe('a finished run that is not saved, or not yet, does not claim to be', () => {
+  it('when staff say no', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(false)
+    expect(await run(solver({ autoApplyEnabled: false }))).toMatchObject({
+      success: true,
+      saved: false,
+    })
+    expect(staleKeys()).toEqual([])
+  })
+
+  it('when the save is set to wait', async () => {
+    vi.useFakeTimers()
+    expect(await run(solver({ autoApplyTimeout: 5 }))).toMatchObject({
+      success: true,
+      saved: false,
     })
   })
 })

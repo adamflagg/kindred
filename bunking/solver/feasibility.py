@@ -22,6 +22,7 @@ from bunking.solver.working_set import reduce_to_working_set
 if TYPE_CHECKING:
     from bunking.config import ConfigLoader
     from bunking.models_v2 import DirectBunk, DirectBunkRequest, DirectPerson, DirectSolverInput
+    from bunking.satisfaction.batch import BrokenStaffSeparation
     from bunking.solver.impossibility import ImpossibilityReport
     from bunking.solver.logging import ConstraintLogger
 
@@ -38,6 +39,11 @@ class _RequestValidationSummaryBase(TypedDict, total=True):
     impossible_requests: int
     impossible_by_reason: dict[str, dict[str, int]]
     affected_campers: int
+
+
+class CamperWithoutFamilyRequest(TypedDict):
+    person_cm: int
+    bunk_name: str
 
 
 class RequestValidationSummary(_RequestValidationSummaryBase, total=False):
@@ -62,10 +68,14 @@ class RequestValidationSummary(_RequestValidationSummaryBase, total=False):
     staff_nbw_yielded_count: int
     staff_nbw_yielded: list[dict[str, Any]]
     # Parent not_bunk_with separations that yielded to a sole-MP parent bunk_with
-    # (#1638 Stream C). Same entry shape as staff_nbw_yielded. Consumed by the
-    # rose advisory card in the solver-success modal.
+    # (#1638 Stream C), where the finished cabins put the pair together. Same entry
+    # shape as staff_nbw_yielded. Consumed by the notice in the solver results window.
     parent_nbw_yielded_count: int
     parent_nbw_yielded: list[dict[str, Any]]
+    # What the finished cabins did not honour; the results window lists both. staff_nbw_yielded is a plan
+    # made before the solve, these are read after it.
+    staff_separations_broken: list[BrokenStaffSeparation]
+    campers_without_family_request: list[CamperWithoutFamilyRequest]
 
 
 CabinArea = Literal["boys", "girls", "ag"]

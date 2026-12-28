@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, it, expect } from 'vitest'
 import type { SkippedCamper } from '../types/api-generated'
 import SolverProgressModal, {
@@ -56,7 +56,7 @@ describe('SolverProgressModal material-only count passthrough (Group 65 #1539)',
   })
 })
 
-const completedWithYields: SolverProgressState = {
+const completedWithBrokenKeepAparts: SolverProgressState = {
   isOpen: true,
   phase: 'completed',
   elapsedSeconds: 60,
@@ -66,41 +66,151 @@ const completedWithYields: SolverProgressState = {
     total_requests: 220,
     duration_seconds: 60,
     new_assignments: 100,
-    staff_separation_yields: [
-      {
-        subjectName: 'Emma Johnson',
-        targetName: 'Liam Garcia',
-        protectedCamperName: 'Liam Garcia',
-      },
+    saved: true,
+    staff_keep_aparts_broken: [
+      { names: ['Pilar Birdsong', 'Odette Fairweather'], cabin: 'G-2' },
+      { names: ['Tariq Castellanos', 'Bruno Rook'], cabin: 'B-5', gaveWayFor: 'Bruno' },
     ],
   },
 }
 
-describe('SolverProgressModal staff-separation yields (#1638)', () => {
-  it('renders the yield advisory when yields are present', () => {
-    render(<SolverProgressModal state={completedWithYields} onClose={() => {}} />)
-    expect(screen.getByText(/staff separation/i)).toBeInTheDocument()
-    expect(screen.getByText(/Emma Johnson/)).toBeInTheDocument()
-    expect(screen.getByText(/Liam Garcia/)).toBeInTheDocument()
+describe('SolverProgressModal staff keep-aparts that were not kept', () => {
+  const show = (stats: SolverProgressState['stats']) =>
+    render(
+      <SolverProgressModal
+        state={{
+          ...completedWithBrokenKeepAparts,
+          stats: { ...completedWithBrokenKeepAparts.stats, ...stats },
+        }}
+        onClose={() => {}}
+      />
+    )
+  const lines = () => screen.getAllByRole('listitem').map((li) => li.textContent)
+
+  it('lists each pair and the cabin they share, in one list', () => {
+    show({})
+    expect(screen.getByText('2 staff keep-aparts not kept')).toBeInTheDocument()
+    expect(lines()).toEqual([
+      'Pilar Birdsong and Odette Fairweather G-2',
+      'Tariq Castellanos and Bruno Rook B-5Together so that Bruno gets a family request.',
+    ])
   })
 
-  it('says the pair was placed together so the camper keeps one family request', () => {
-    // A yield also happens when every one of a camper's family wishes was blocked, so the row
-    // must not claim the protected request was the camper's only one.
-    render(<SolverProgressModal state={completedWithYields} onClose={() => {}} />)
+  it('says what the cabin beside a pair is', () => {
+    show({})
     expect(
-      screen.getByText(/placed together so Liam Garcia keeps one family request/)
+      screen.getByText(
+        'The solver found no plan that meets every staff and family request, so it put these pairs in one cabin.'
+      )
     ).toBeInTheDocument()
-    expect(screen.queryByText(/only honorable parent request/)).toBeNull()
   })
 
-  it('omits the advisory when there are no yields', () => {
-    const noYields: SolverProgressState = {
-      ...completedWithYields,
-      stats: { ...completedWithYields.stats, staff_separation_yields: [] },
+  it('never leaves a cabin on a line of its own under a pair with long names', () => {
+    show({})
+    for (const [last, cabin] of [
+      ['Odette Fairweather', 'G-2'],
+      ['Bruno Rook', 'B-5'],
+    ] as const) {
+      const together = screen.getByText(cabin).parentElement
+      expect(together).toHaveClass('whitespace-nowrap')
+      expect(together).toHaveTextContent(`${last} ${cabin}`)
     }
-    render(<SolverProgressModal state={noYields} onClose={() => {}} />)
-    expect(screen.queryByText(/staff separation/i)).toBeNull()
+  })
+
+  it('lines the campers up in two columns', () => {
+    show({ campers_without_family_request: [{ name: 'Bruno Rook', cabin: 'B-5' }] })
+    expect(screen.getAllByRole('list').at(-1)).toHaveClass('grid', 'grid-cols-2')
+  })
+
+  it('shows a cabin as a chip', () => {
+    show({ campers_without_family_request: [{ name: 'Pilar Birdsong', cabin: 'G-7' }] })
+    for (const cabin of ['G-2', 'B-5', 'G-7'])
+      expect(screen.getByText(cabin)).toHaveClass('rounded-full')
+  })
+
+  it('says so in the header, and asks nothing before saving', () => {
+    show({})
+    expect(screen.getByText('Saved, but 2 staff keep-aparts were not kept.')).toBeInTheDocument()
+    expect(screen.queryByText('Optimization finished!')).not.toBeInTheDocument()
+    expect(screen.getByText('To fix one, move a camper on the board.')).toBeInTheDocument()
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['', 'Done'])
+  })
+
+  it('does not say Saved, or point at the board, when nothing was saved', () => {
+    show({ saved: false })
+    expect(screen.getByText('2 staff keep-aparts were not kept.')).toBeInTheDocument()
+    expect(screen.queryByText(/^Saved/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/move a camper on the board/)).not.toBeInTheDocument()
+  })
+
+  it('says one keep-apart, not one keep-aparts', () => {
+    show({
+      staff_keep_aparts_broken: [{ names: ['Pilar Birdsong', 'Odette Fairweather'], cabin: 'G-2' }],
+    })
+    expect(screen.getByText('1 staff keep-apart not kept')).toBeInTheDocument()
+    expect(screen.getByText('Saved, but 1 staff keep-apart was not kept.')).toBeInTheDocument()
+  })
+
+  it('says nothing when they were all kept', () => {
+    show({ staff_keep_aparts_broken: [] })
+    expect(screen.queryByText(/keep-apart/)).not.toBeInTheDocument()
+    expect(screen.getByText('Optimization finished!')).toBeInTheDocument()
+  })
+
+  it('names each camper who got none of their family requests, with their cabin', () => {
+    show({
+      campers_without_family_request: [
+        { name: 'Pilar Birdsong', cabin: 'G-2' },
+        { name: 'Bruno Rook', cabin: 'B-5' },
+      ],
+    })
+    expect(screen.getByText('2 campers got none of their family requests')).toBeInTheDocument()
+    expect(lines().slice(-2)).toEqual(['Pilar Birdsong G-2', 'Bruno Rook B-5'])
+  })
+
+  it('says one camper, not one campers', () => {
+    show({ campers_without_family_request: [{ name: 'Bruno Rook', cabin: 'B-5' }] })
+    expect(screen.getByText('1 camper got none of their family requests')).toBeInTheDocument()
+  })
+})
+
+describe('SolverProgressModal figures', () => {
+  const show = (stats: SolverProgressState['stats']) =>
+    render(
+      <SolverProgressModal state={{ ...completedWithBrokenKeepAparts, stats }} onClose={() => {}} />
+    )
+  const figures = () =>
+    [...screen.getByTestId('solver-figures').children].map((figure) => figure.textContent)
+
+  it('puts every figure of the run in one row', () => {
+    show({
+      satisfied_request_count: 200,
+      total_requests: 220,
+      duration_seconds: 75,
+      assignments_changed: 3,
+      new_assignments: 100,
+    })
+    expect(figures()).toEqual([
+      '200/220 91%Requests satisfied',
+      '3Campers moved',
+      '100New assignments',
+      '1m 15sDuration',
+    ])
+  })
+
+  it('leaves out a figure the run did not report', () => {
+    show({ satisfied_request_count: 0, total_requests: 0, duration_seconds: 5 })
+    expect(figures()).toEqual(['0/0 0%Requests satisfied', '5sDuration'])
+  })
+
+  it('keeps the mark for how it went beside the title, not in a space of its own', () => {
+    show({ satisfied_request_count: 1, total_requests: 1 })
+    const head = screen.getByTestId('solver-head')
+    expect(within(head).getByText('Complete')).toBeInTheDocument()
+    expect(
+      document.querySelectorAll('svg.lucide-circle-check, svg.lucide-check-circle-2')
+    ).toHaveLength(1)
+    expect(head.querySelector('svg.lucide-circle-check, svg.lucide-check-circle-2')).not.toBeNull()
   })
 })
 
@@ -175,6 +285,15 @@ describe('SolverProgressModal failures', () => {
     expect(screen.getByText(/Pre-Check/)).toBeInTheDocument()
   })
 
+  it('a failure has its mark beside the title and one red note, not a panel of its own', () => {
+    render(<Failed />)
+    fireEvent.click(screen.getByText('go'))
+    expect(screen.getByTestId('solver-head').querySelector('svg.lucide-circle-x')).not.toBeNull()
+    const note = screen.getByTestId('solver-failure')
+    expect(note).toHaveTextContent('What went wrong')
+    expect(note.querySelector('svg')).toBeNull()
+  })
+
   it('a failed save does not say there was no solution, or send staff to Pre-Check', () => {
     render(<Failed how="save" />)
     fireEvent.click(screen.getByText('go'))
@@ -213,8 +332,19 @@ describe('SolverProgressModal skipped campers', () => {
     expect(screen.getByText("The solver's cabin was not saved for 1 camper")).toBeInTheDocument()
   })
 
+  it('says they keep the cabin they had', () => {
+    show([PILAR, TARIQ])
+    expect(screen.getByText('They stay where they were.')).toBeInTheDocument()
+  })
+
+  it('says it of one camper, not of several', () => {
+    show([PILAR])
+    expect(screen.getByText('This camper stays where they were.')).toBeInTheDocument()
+  })
+
   it('says nothing when everyone was saved', () => {
     show([])
     expect(screen.queryByText(/was not saved/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/where they were/)).not.toBeInTheDocument()
   })
 })
