@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi } from 'vitest'
 import { SnapshotDateSelector } from './SnapshotDateSelector'
-import type { WeekOption } from '../../types/forecast'
+import { pickedWeek, pickWeek, weekMenu } from '../../test/forecastWeekMenu'
+import type { ForecastPoint, WeekOption } from '../../types/forecast'
 
 function weekOption(overrides: Partial<WeekOption> = {}): WeekOption {
   return {
@@ -14,146 +15,158 @@ function weekOption(overrides: Partial<WeekOption> = {}): WeekOption {
   }
 }
 
+const show = (weekOptions: WeekOption[], point: ForecastPoint = null) => {
+  const onPointChange = vi.fn()
+  const menu = (at: ForecastPoint) => (
+    <SnapshotDateSelector point={at} onPointChange={onPointChange} weekOptions={weekOptions} />
+  )
+  const { container, rerender } = render(menu(point))
+  return { container, onPointChange, at: (next: ForecastPoint) => rerender(menu(next)) }
+}
+
 describe('SnapshotDateSelector', () => {
   const weekOptions: WeekOption[] = [
-    weekOption({ week_number: 22, day_offset: 154, label: 'Week 22 (Today)', is_today: true }),
+    weekOption({
+      week_number: 22,
+      day_offset: 154,
+      label: 'Week 22 (Today)',
+      is_today: true,
+      key_date: true,
+    }),
     weekOption({ week_number: 21, day_offset: 147, label: 'Week 21 · Mar 2' }),
     weekOption({ week_number: 20, day_offset: 140, label: 'Week 20 · Feb 23' }),
   ]
 
   it('renders nothing when no week options available', () => {
-    const { container } = render(
-      <SnapshotDateSelector point={null} onPointChange={vi.fn()} weekOptions={[]} />
-    )
-    expect(container.firstChild).toBeNull()
+    expect(show([]).container.firstChild).toBeNull()
   })
 
-  it('shows today option as default selection', () => {
-    render(<SnapshotDateSelector point={null} onPointChange={vi.fn()} weekOptions={weekOptions} />)
-    const select = screen.getByRole<HTMLSelectElement>('combobox')
-    expect(select.value).toBe('__today__')
+  it('shows today option as default selection', async () => {
+    show(weekOptions)
+    expect(await pickedWeek()).toBe('Week 22 (Today)')
   })
 
   it('calls onPointChange with day_offset when week selected', async () => {
-    const onPointChange = vi.fn()
-    render(
-      <SnapshotDateSelector point={null} onPointChange={onPointChange} weekOptions={weekOptions} />
-    )
-    const select = screen.getByRole('combobox')
-    await userEvent.selectOptions(select, '147')
+    const { onPointChange } = show(weekOptions)
+    await pickWeek('Week 21 · Mar 2')
     expect(onPointChange).toHaveBeenCalledWith(147)
   })
 
   it('calls onPointChange with null when Today selected', async () => {
-    const onPointChange = vi.fn()
-    render(
-      <SnapshotDateSelector point={147} onPointChange={onPointChange} weekOptions={weekOptions} />
-    )
-    const select = screen.getByRole('combobox')
-    await userEvent.selectOptions(select, '__today__')
+    const { onPointChange } = show(weekOptions, 147)
+    await pickWeek('Week 22 (Today)')
     expect(onPointChange).toHaveBeenCalledWith(null)
   })
 
-  it('shows selected day offset as current value', () => {
-    render(<SnapshotDateSelector point={147} onPointChange={vi.fn()} weekOptions={weekOptions} />)
-    const select = screen.getByRole<HTMLSelectElement>('combobox')
-    expect(select.value).toBe('147')
+  it('shows selected day offset as current value', async () => {
+    show(weekOptions, 147)
+    expect(await pickedWeek()).toBe('Week 21 · Mar 2')
   })
 
-  it('defaults to first historical option when no today option and no point is picked', () => {
-    const pastSeasonOptions: WeekOption[] = [
-      weekOption({
-        week_number: 41,
-        day_offset: 286,
-        label: 'Week 41 · Aug 13–19',
-        is_today: false,
-      }),
-      weekOption({
-        week_number: 40,
-        day_offset: 279,
-        label: 'Week 40 · Aug 6–12',
-        is_today: false,
-      }),
-    ]
-
-    const onPointChange = vi.fn()
-    render(
-      <SnapshotDateSelector
-        point={null}
-        onPointChange={onPointChange}
-        weekOptions={pastSeasonOptions}
-      />
-    )
-
-    const select = screen.getByRole<HTMLSelectElement>('combobox')
+  it('defaults to first historical option when no today option and no point is picked', async () => {
+    show([
+      weekOption({ week_number: 41, day_offset: 286, label: 'Week 41 · Aug 13–19' }),
+      weekOption({ week_number: 40, day_offset: 279, label: 'Week 40 · Aug 6–12' }),
+    ])
     // Should show first historical option, not a broken __today__ value
-    expect(select.value).toBe('286')
+    expect(await pickedWeek()).toBe('Week 41 · Aug 13–19')
   })
 
   // An opening's Day 1 can fall on the same registration day as a week's end, so the day can't be its value
   it('tells Day 1 of an opening from the week that ends the same day', async () => {
-    const onPointChange = vi.fn()
-    const options = [
+    const { onPointChange, at } = show([
       weekOption({ label: 'Week 3 (Today)', day_offset: 15, week_number: 3, is_today: true }),
       weekOption({
         label: 'Early Day 1 · Mar 8',
         day_offset: 6,
         week_number: 1,
         opening: 'early',
+        key_date: true,
       }),
       weekOption({ label: 'Week 1 · Mar 3–9', day_offset: 6, week_number: 1 }),
-    ]
-    const { rerender } = render(
-      <SnapshotDateSelector point={null} onPointChange={onPointChange} weekOptions={options} />
-    )
-    const select = screen.getByRole<HTMLSelectElement>('combobox')
-    await userEvent.selectOptions(select, 'Early Day 1 · Mar 8')
+    ])
+    await pickWeek('Early Day 1 · Mar 8')
     expect(onPointChange).toHaveBeenLastCalledWith('early')
-    await userEvent.selectOptions(select, 'Week 1 · Mar 3–9')
+    await pickWeek('Week 1 · Mar 3–9')
     expect(onPointChange).toHaveBeenLastCalledWith(6)
 
-    rerender(
-      <SnapshotDateSelector point="early" onPointChange={onPointChange} weekOptions={options} />
-    )
-    expect(select.selectedOptions[0]).toHaveTextContent('Early Day 1')
-    rerender(<SnapshotDateSelector point={6} onPointChange={onPointChange} weekOptions={options} />)
-    expect(select.selectedOptions[0]).toHaveTextContent('Week 1')
+    at('early')
+    expect(await pickedWeek()).toContain('Early Day 1')
+    at(6)
+    expect(await pickedWeek()).toContain('Week 1')
   })
 
-  it('a past season with nothing picked shows its last week, not Day 1 of an opening', () => {
-    render(
-      <SnapshotDateSelector
-        point={null}
-        onPointChange={vi.fn()}
-        weekOptions={[
-          weekOption({
-            label: 'Open Day 1 · Mar 16',
-            day_offset: 15,
-            opening: 'open',
-          }),
-          weekOption({ label: 'Week 41 · Aug 13–19', day_offset: 286, week_number: 41 }),
-        ]}
-      />
-    )
-    expect(screen.getByRole<HTMLSelectElement>('combobox').value).toBe('286')
+  it('a past season with nothing picked shows its last week, not Day 1 of an opening', async () => {
+    show([
+      weekOption({ label: 'Open Day 1 · Mar 16', day_offset: 15, opening: 'open', key_date: true }),
+      weekOption({ label: 'Week 41 · Aug 13–19', day_offset: 286, week_number: 41 }),
+    ])
+    expect(await pickedWeek()).toBe('Week 41 · Aug 13–19')
   })
 
   it('picks Final by name, not by its day', async () => {
-    const onPointChange = vi.fn()
-    const options = [
-      weekOption({ label: 'Week 41 · Aug 13–19', day_offset: 286, week_number: 41 }),
-      weekOption({ label: 'Final', day_offset: 410, week_number: 41, is_final: true }),
-    ]
-    const { rerender } = render(
-      <SnapshotDateSelector point={286} onPointChange={onPointChange} weekOptions={options} />
+    const { onPointChange, at } = show(
+      [
+        weekOption({ label: 'Week 41 · Aug 13–19', day_offset: 286, week_number: 41 }),
+        weekOption({
+          label: 'Final',
+          day_offset: 410,
+          week_number: 41,
+          is_final: true,
+          key_date: true,
+        }),
+      ],
+      286
     )
-    const select = screen.getByRole<HTMLSelectElement>('combobox')
-    await userEvent.selectOptions(select, 'Final')
+    await pickWeek('Final')
     expect(onPointChange).toHaveBeenLastCalledWith('final')
 
-    rerender(
-      <SnapshotDateSelector point="final" onPointChange={onPointChange} weekOptions={options} />
-    )
-    expect(select.selectedOptions[0]).toHaveTextContent('Final')
+    at('final')
+    expect(await pickedWeek()).toBe('Final')
+  })
+})
+
+// Owner, 2026-12-27: the weeks scroll, and the key dates stay in view below them
+describe('the open menu', () => {
+  const season: WeekOption[] = [
+    weekOption({ label: 'Week 6 · Dec 17–23', day_offset: 41, month: 'December 2025' }),
+    weekOption({
+      label: 'Week 5 · Dec 10–16 (Open Reg)',
+      day_offset: 34,
+      month: 'December 2025',
+      key_date: true,
+    }),
+    weekOption({ label: 'Open Day 1 · Dec 10', day_offset: 29, opening: 'open', key_date: true }),
+    weekOption({ label: 'Week 2 · Nov 19–25', day_offset: 13, month: 'November 2025' }),
+    weekOption({ label: 'Final', day_offset: 410, is_final: true, key_date: true }),
+  ]
+  const open = async () => {
+    await userEvent.click(await weekMenu())
+    const list = screen.getByRole('listbox')
+    const scrolls = list.querySelector<HTMLElement>('.overflow-y-auto')
+    if (!scrolls) throw new Error('Nothing scrolls')
+    return { list, scrolls }
+  }
+  const labels = (options: HTMLElement[]) => options.map((o) => o.textContent.replace('✓', ''))
+
+  it('scrolls every week under the month it starts in, and only weeks', async () => {
+    show(season)
+    const { scrolls } = await open()
+    expect(labels(within(scrolls).getAllByRole('option'))).toEqual([
+      'Week 6 · Dec 17–23',
+      'Week 5 · Dec 10–16 (Open Reg)',
+      'Week 2 · Nov 19–25',
+    ])
+    expect(within(scrolls).getByText('December 2025')).toBeInTheDocument()
+    expect(within(scrolls).getByText('November 2025')).toBeInTheDocument()
+  })
+
+  it('keeps the openings, their first days and Final below them', async () => {
+    show(season)
+    const { list, scrolls } = await open()
+    const kept = within(list)
+      .getAllByRole('option')
+      .filter((o) => !scrolls.contains(o))
+    expect(labels(kept)).toEqual(['Week 5 · Dec 10–16 (Open Reg)', 'Open Day 1 · Dec 10', 'Final'])
   })
 })

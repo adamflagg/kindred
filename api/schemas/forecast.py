@@ -33,6 +33,15 @@ class WeekOption(BaseModel):
             "neither `day_offset` nor `opening`"
         ),
     )
+    key_date: bool = Field(
+        default=False,
+        description=(
+            "A choice the menu keeps in view while the weeks scroll: Today, the week of each opening and its Day 1, and Final"
+        ),
+    )
+    month: str | None = Field(
+        None, description="The month a week starts in, e.g. 'December 2026': the heading it is listed under"
+    )
 
 
 class SessionForecast(BaseModel):

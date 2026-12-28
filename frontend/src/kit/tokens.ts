@@ -212,6 +212,17 @@ export const KIT_PICKER_OPTION =
 /** A group heading inside the popover (programs under their pool). */
 export const KIT_PICKER_GROUP =
   'text-muted-foreground px-2.5 pt-1.5 pb-0.5 text-[11px] font-bold tracking-[.05em] uppercase'
+/**
+ * The popover with choices kept in view (`Picker`'s `pinned`): the options scroll in a part of their own (`_SCROLL`), and
+ * the pinned ones stand under a rule at its foot. A low window takes its height from the part that scrolls.
+ */
+export const KIT_PICKER_OPTIONS_PINNED =
+  'bg-card text-foreground border-border absolute top-[calc(100%+4px)] left-0 z-[70] flex w-max max-w-[320px] min-w-full flex-col overflow-hidden rounded-[10px] border shadow-lg transition duration-200 ease-out focus:outline-none data-[closed]:-translate-y-1 data-[closed]:opacity-0'
+export const KIT_PICKER_SCROLL =
+  'relative max-h-[260px] scroll-pt-7 overflow-y-auto overscroll-contain p-1'
+export const KIT_PICKER_PINNED = 'border-border flex-none border-t p-1'
+/** A group heading that stays at the top of the part that scrolls while its options pass under it. */
+export const KIT_PICKER_GROUP_HELD = `${KIT_PICKER_GROUP} bg-card sticky top-0 z-[1]`
 /** A muted line inside the popover that is not a choice: under an option (`PickerOption.note`) or last (`footnote`). */
 export const KIT_PICKER_NOTE =
   'text-muted-foreground max-w-[300px] pt-px pr-2.5 pb-[3px] pl-[22px] text-[11px] leading-[15px]'

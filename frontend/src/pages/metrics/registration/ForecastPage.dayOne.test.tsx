@@ -2,12 +2,12 @@
  * Forecast at Day 1 of a registration opening (owner, 2026-12-22): each season is read at the end of the day after its own opening, never at the same count of days since the first.
  */
 import { render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ForecastResponse, SessionForecast, WeekOption } from '../../../types/forecast'
 import { sectionTotals } from '../../../test/forecastTotals'
+import { pickedWeek, pickWeek, weekMenu } from '../../../test/forecastWeekMenu'
 
 const mockFetch = vi.fn()
 const season = { year: 2027 }
@@ -117,8 +117,7 @@ function show() {
 
 const asked = () =>
   mockFetch.mock.calls.map(([url]) => new URL(String(url), 'http://localhost').searchParams)
-const picker = () => screen.findByRole<HTMLSelectElement>('combobox', { name: 'Forecast week' })
-const pickEarly = async () => userEvent.selectOptions(await picker(), early.label)
+const pickEarly = () => pickWeek(early.label)
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -132,7 +131,7 @@ describe('Forecast at Day 1 of an opening', () => {
   it('asks for the opening, not for a day, and says the day each season is read at', async () => {
     serve()
     show()
-    await picker()
+    await weekMenu()
     serve(AT_EARLY)
     await pickEarly()
 
@@ -155,7 +154,7 @@ describe('Forecast at Day 1 of an opening', () => {
   it('a week still asks for its day', async () => {
     serve()
     show()
-    await userEvent.selectOptions(await picker(), 'Week 3')
+    await pickWeek('Week 3')
     await waitFor(() => expect(asked().at(-1)?.get('day_offset')).toBe('20'))
     expect(asked().at(-1)?.has('opening')).toBe(false)
   })
@@ -168,7 +167,7 @@ describe('Forecast at Day 1 of an opening', () => {
     again()
     await waitFor(() => expect(asked().at(-1)?.get('year')).toBe('2026'))
     expect(asked().at(-1)?.get('opening')).toBe('early')
-    expect((await picker()).selectedOptions[0]).toHaveTextContent('Early Day 1')
+    expect(await pickedWeek()).toContain('Early Day 1')
   })
 
   it("never asks a season for an opening it doesn't have", async () => {
@@ -230,14 +229,14 @@ describe('Forecast, changing seasons with a week in force', () => {
     weeks[2027] = loaded([liveToday, week(4), week(3)])
     serve()
     const { again } = show()
-    await picker()
+    await weekMenu()
     await goTo(2026, again)
     await waitFor(() => expect(daysAsked(2026)).toContain('34'))
 
     season.year = 2027
     again()
     await liveRead(2027)
-    expect((await picker()).selectedOptions[0]).toHaveTextContent('Week 5 (Today)')
+    expect(await pickedWeek()).toContain('Week 5 (Today)')
     // The live read, never this week as it stood on a day
     expect(daysAsked(2027)).toEqual([null])
   })
@@ -247,7 +246,7 @@ describe('Forecast, changing seasons with a week in force', () => {
     weeks[2027] = loaded([])
     serve()
     const { again } = show()
-    await userEvent.selectOptions(await picker(), 'Week 4')
+    await pickWeek('Week 4')
     await waitFor(() => expect(daysAsked(2026)).toContain('27'))
 
     await goTo(2027, again)
@@ -268,12 +267,12 @@ describe('Forecast, changing seasons with a week in force', () => {
     weeks[2027] = notLoaded
     serve()
     const { again } = show()
-    await userEvent.selectOptions(await picker(), 'Week 4')
+    await pickWeek('Week 4')
     await goTo(2027, again)
     expect(daysAsked(2027)).toEqual(['27'])
 
     weeks[2027] = loaded([today, week(4), week(3)])
     again()
-    expect((await picker()).selectedOptions[0]).toHaveTextContent('Week 4')
+    expect(await pickedWeek()).toContain('Week 4')
   })
 })

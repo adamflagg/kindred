@@ -1,12 +1,11 @@
 // Commit A for plan 05, Analytics: select and picker looks pinned on the unmigrated code. The selectors follow
-// SnapshotDateSelector.test, CompareYearSelector.test and MetricsSessionSelector.test.
+// CompareYearSelector.test and MetricsSessionSelector.test.
 import { fireEvent, render as rtlRender, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, it, vi } from 'vitest'
 
 import { CompareYearSelector } from '../../components/metrics/CompareYearSelector'
 import { MetricsSessionSelector } from '../../components/metrics/MetricsSessionSelector'
-import { SnapshotDateSelector } from '../../components/metrics/SnapshotDateSelector'
 import { useMetricsSession, type MetricsSessionContextType } from '../../hooks/useMetricsSession'
 import { capture } from './pickerHelpers'
 
@@ -23,21 +22,6 @@ afterEach(() => {
 })
 
 describe('plan 05 capture: metrics selectors', () => {
-  it('captures snapshot-date-selector', async () => {
-    const view = rtlRender(
-      <SnapshotDateSelector
-        point={null}
-        onPointChange={vi.fn()}
-        weekOptions={[
-          { week_number: 22, day_offset: 154, label: 'Week 22 (Today)', is_today: true },
-          { week_number: 21, day_offset: 147, label: 'Week 21 · Mar 2', is_today: false },
-          { week_number: 20, day_offset: 140, label: 'Week 20 · Feb 23', is_today: false },
-        ]}
-      />
-    )
-    await capture('snapshot-date-selector', view.container.firstElementChild)
-  })
-
   function compare(compareYear: number | null) {
     return rtlRender(
       <CompareYearSelector

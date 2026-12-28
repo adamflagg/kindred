@@ -4,7 +4,7 @@
  * 12.5px on card white; inside an editor (`size="field"`) it is 30px at 13.5px. A multi-choice
  * picker names its picks while they fit and counts them past that, with every name in the title.
  */
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -96,6 +96,97 @@ describe('Picker (single)', () => {
   it('can be switched off', () => {
     render(<Picker label="Program" disabled value="all" options={PROGRAMS} onChange={vi.fn()} />)
     expect(screen.getByRole('button', { name: /Program/ })).toBeDisabled()
+  })
+})
+
+// Forecast's week menu (question 260, owner 2026-12-27): the key dates stay in view under a list that scrolls.
+describe('Picker with choices kept in view (`pinned`)', () => {
+  const WEEKS: ReadonlyArray<PickerOption<string>> = [
+    { value: 'w7', label: 'Week 7', group: 'December' },
+    { value: 'w6', label: 'Week 6 (Opening)', group: 'December' },
+    { value: 'w5', label: 'Week 5', group: 'November' },
+  ]
+  const KEY: ReadonlyArray<PickerOption<string>> = [
+    { value: 'today', label: 'Today' },
+    { value: 'w6', label: 'Week 6 (Opening)' },
+    { value: 'final', label: 'Final' },
+  ]
+
+  function Weeks({ start = 'w7', weeks = WEEKS }: { start?: string; weeks?: typeof WEEKS }) {
+    const [value, setValue] = useState(start)
+    return <Picker label="Week" value={value} options={weeks} pinned={KEY} onChange={setValue} />
+  }
+  const face = () => screen.getByRole('button', { name: /^Week/ })
+  const open = async () => {
+    await userEvent.click(face())
+    return screen.getByRole('listbox')
+  }
+  /** The list has faded out. */
+  const closed = () => waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
+  /** The part of the list that scrolls: what holds its first choice, and no pinned one. */
+  const scroller = (list: HTMLElement) => list.querySelector<HTMLElement>('.overflow-y-auto')
+
+  it('lists them under the options, outside the part that scrolls', async () => {
+    render(<Weeks />)
+    const list = await open()
+    expect(screen.getAllByRole('option').map((o) => o.textContent.replace('✓', ''))).toEqual([
+      'Week 7',
+      'Week 6 (Opening)',
+      'Week 5',
+      'Today',
+      'Week 6 (Opening)',
+      'Final',
+    ])
+    expect(list).not.toHaveClass('overflow-auto')
+    expect(scroller(list)).toHaveTextContent('Week 5')
+    expect(scroller(list)).not.toHaveTextContent('Today')
+  })
+
+  it('picks one, reads it on the button and ticks it', async () => {
+    render(<Weeks />)
+    await open()
+    await userEvent.click(screen.getByRole('option', { name: 'Final' }))
+    expect(face()).toHaveTextContent('Final')
+    await closed()
+    await open()
+    expect(screen.getByRole('option', { name: /Final/ })).toHaveTextContent('✓')
+  })
+
+  it('ticks a choice in both places when it is in both', async () => {
+    render(<Weeks start="w6" />)
+    await open()
+    const ticked = screen.getAllByRole('option').filter((o) => o.textContent.includes('✓'))
+    expect(ticked.map((o) => o.textContent)).toEqual(['✓Week 6 (Opening)', '✓Week 6 (Opening)'])
+  })
+
+  it('goes from the last option on to them by key, and closes on Esc', async () => {
+    render(<Weeks start="w5" />)
+    await open()
+    await userEvent.keyboard('{ArrowDown}{Enter}')
+    expect(face()).toHaveTextContent('Today')
+    await closed()
+    await open()
+    await userEvent.keyboard('{End}{Enter}')
+    expect(face()).toHaveTextContent('Final')
+    await closed()
+    await open()
+    await userEvent.keyboard('{Escape}')
+    await closed()
+  })
+
+  it('opens with the picked option in the middle of the part that scrolls', async () => {
+    const top = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockReturnValue(900)
+    const own = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(26)
+    const view = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(260)
+    render(<Weeks start="w5" />)
+    expect(scroller(await open())?.scrollTop).toBe(900 - (260 - 26) / 2)
+    for (const spy of [top, own, view]) spy.mockRestore()
+  })
+
+  it('shows only them when there is nothing else to list', async () => {
+    render(<Weeks start="today" weeks={[]} />)
+    expect(scroller(await open())).toBeNull()
+    expect(screen.getAllByRole('option')).toHaveLength(3)
   })
 })
 

@@ -7,10 +7,14 @@ import {
   KIT_PICKER,
   KIT_PICKER_FIELD,
   KIT_PICKER_GROUP,
+  KIT_PICKER_GROUP_HELD,
   KIT_PICKER_NOTE,
   KIT_PICKER_OPTION,
   KIT_PICKER_OPTIONS,
+  KIT_PICKER_OPTIONS_PINNED,
   KIT_PICKER_CHECK,
+  KIT_PICKER_PINNED,
+  KIT_PICKER_SCROLL,
 } from './tokens'
 import { useHoldEscape } from './useHoldEscape'
 
@@ -42,6 +46,11 @@ interface SinglePicker<V extends string | number> extends PickerBase<V> {
   readonly align?: 'end'
   /** A muted line under a rule at the foot of the list, not a choice. */
   readonly footnote?: string
+  /**
+   * Choices kept in view at the foot of the list, under a rule, while the options scroll above them (Forecast's key
+   * dates). One can be an option too: it is ticked in both places.
+   */
+  readonly pinned?: ReadonlyArray<PickerOption<V>>
 }
 
 // Compact like the Season picker (owner 2026-12-22): two pickers share the row with the tabs at 1280.
@@ -66,25 +75,35 @@ function wrapOf(fill: boolean | undefined, className: string | undefined): strin
 }
 
 /** The list's class; at the end of a row it opens from the button's right edge. */
-function listOf(look: 'analytics' | undefined, align: 'end' | undefined): string {
+function listOf(look: 'analytics' | undefined, align: 'end' | undefined, pinned: boolean): string {
   if (look === 'analytics') return align === 'end' ? ANALYTICS_LIST_END : ANALYTICS_LIST
-  return align === 'end' ? KIT_PICKER_OPTIONS.replace('left-0', 'right-0') : KIT_PICKER_OPTIONS
+  const list = pinned ? KIT_PICKER_OPTIONS_PINNED : KIT_PICKER_OPTIONS
+  return align === 'end' ? list.replace('left-0', 'right-0') : list
+}
+
+/** The picked option in the middle of the part that scrolls, as it opens; Headless only brings it to the edge. */
+function centrePicked(scroller: HTMLDivElement | null): void {
+  const picked = scroller?.querySelector<HTMLElement>('[aria-selected="true"]')
+  if (!scroller || !picked) return
+  scroller.scrollTop = picked.offsetTop - (scroller.clientHeight - picked.offsetHeight) / 2
 }
 
 /** The options, with a heading wherever the group changes. */
 function OptionList<V extends string | number>({
   options,
   render,
+  heading: headingClass = KIT_PICKER_GROUP,
 }: {
   options: ReadonlyArray<PickerOption<V>>
   render: (option: PickerOption<V>) => ReactNode
+  heading?: string
 }) {
   return options.map((option, index) => {
     const heading = option.group !== undefined && option.group !== options[index - 1]?.group
     return (
       <Fragment key={String(option.value)}>
         {heading && (
-          <div className={KIT_PICKER_GROUP} role="presentation">
+          <div className={headingClass} role="presentation">
             {option.group}
           </div>
         )}
@@ -148,9 +167,36 @@ export function Picker<V extends string | number>({
   faceText,
   align,
   footnote,
+  pinned,
 }: SinglePicker<V>) {
-  const picked = options.find((o) => o.value === value)
+  const picked =
+    options.find((o) => o.value === value) ?? pinned?.find((choice) => choice.value === value)
   const shown = faceText ?? picked?.label ?? placeholder ?? String(value)
+  const renderOption = (option: PickerOption<V>) => (
+    <ListboxOption
+      value={option.value}
+      disabled={option.disabled ?? false}
+      className={option.level === 'heading' ? `${KIT_PICKER_OPTION} font-bold` : KIT_PICKER_OPTION}
+      style={option.level === 'indent' ? { paddingLeft: 34 } : undefined}
+      {...(option.title === undefined ? {} : { title: option.title })}
+    >
+      {({ selected }) => (
+        <>
+          {selected && (
+            <span className={KIT_PICKER_CHECK} aria-hidden>
+              ✓
+            </span>
+          )}
+          {option.label}
+          {option.count !== undefined && (
+            <span className="text-muted-foreground ml-auto pl-6 text-[11px] font-normal tabular-nums">
+              {option.count}
+            </span>
+          )}
+        </>
+      )}
+    </ListboxOption>
+  )
   return (
     <Listbox value={value} onChange={onChange} disabled={disabled ?? false}>
       <div className={wrapOf(fill, className)}>
@@ -160,37 +206,25 @@ export function Picker<V extends string | number>({
           label={label}
           className={look === 'analytics' ? ANALYTICS_BUTTON : faceOf(size, fill)}
         />
-        <ListboxOptions transition className={listOf(look, align)}>
-          <OptionList
-            options={options}
-            render={(option) => (
-              <ListboxOption
-                value={option.value}
-                disabled={option.disabled ?? false}
-                className={
-                  option.level === 'heading' ? `${KIT_PICKER_OPTION} font-bold` : KIT_PICKER_OPTION
-                }
-                style={option.level === 'indent' ? { paddingLeft: 34 } : undefined}
-                {...(option.title === undefined ? {} : { title: option.title })}
-              >
-                {({ selected }) => (
-                  <>
-                    {selected && (
-                      <span className={KIT_PICKER_CHECK} aria-hidden>
-                        ✓
-                      </span>
-                    )}
-                    {option.label}
-                    {option.count !== undefined && (
-                      <span className="text-muted-foreground ml-auto pl-6 text-[11px] font-normal tabular-nums">
-                        {option.count}
-                      </span>
-                    )}
-                  </>
-                )}
-              </ListboxOption>
-            )}
-          />
+        <ListboxOptions transition className={listOf(look, align, pinned !== undefined)}>
+          {pinned === undefined ? (
+            <OptionList options={options} render={renderOption} />
+          ) : (
+            <>
+              {options.length > 0 && (
+                <div ref={centrePicked} className={KIT_PICKER_SCROLL} role="presentation">
+                  <OptionList
+                    options={options}
+                    render={renderOption}
+                    heading={KIT_PICKER_GROUP_HELD}
+                  />
+                </div>
+              )}
+              <div className={KIT_PICKER_PINNED} role="presentation">
+                <OptionList options={pinned} render={renderOption} />
+              </div>
+            </>
+          )}
           {footnote !== undefined && (
             <>
               <div className="border-border mx-1 my-[3px] border-t" role="presentation" />

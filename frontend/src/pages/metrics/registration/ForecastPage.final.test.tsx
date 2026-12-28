@@ -3,12 +3,12 @@
  * away the first time a season is opened, while the layout asks whether that season has anyone in it.
  */
 import { render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, useLocation } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ForecastResponse, SessionForecast, WeekOption } from '../../../types/forecast'
 import { sectionTotals } from '../../../test/forecastTotals'
+import { pickedWeek as picked, pickWeek as pick } from '../../../test/forecastWeekMenu'
 
 const mockFetch = vi.fn()
 const season = { year: 2026 }
@@ -95,9 +95,6 @@ function show(link = '/') {
   }
 }
 
-const picker = () => screen.findByRole<HTMLSelectElement>('combobox', { name: 'Forecast week' })
-const pick = async (label: string) => userEvent.selectOptions(await picker(), label)
-const picked = async () => (await picker()).selectedOptions[0]?.textContent
 /** What the season's table was asked for, newest last. */
 const asked = (year: number) =>
   mockFetch.mock.calls
@@ -208,6 +205,7 @@ describe('the picked week', () => {
     await pick('Week 5 (Today)')
     expect(at.search).toBe('?view=all')
   })
+
   it("leaves the link with an opening the season doesn't have: today's week was not picked", async () => {
     weeks[2025] = [week(41), week(5), week(1), final]
     const { at, goTo } = show('/?view=all')
@@ -221,6 +219,67 @@ describe('the picked week', () => {
   it('says it is loading while a link waits for the weeks of its season', () => {
     weeks[2026] = undefined
     show('/?week=final')
+    expect(screen.getByText('Loading forecast data...')).toBeInTheDocument()
+    expect(asked(2026)).toEqual([])
+  })
+})
+
+// From a season's sign-ups in November until the last program of the season before, in December (question 260)
+describe('a season still running while the next one signs up', () => {
+  beforeEach(() => {
+    season.year = 2026
+    weeks[2026] = [
+      week(54, { day_offset: 376, label: 'Week 54 (Today)', is_today: true }),
+      week(53),
+      week(41),
+      week(5),
+      early,
+      week(1),
+    ]
+  })
+
+  it("opens on the newest season's week, as a finished one does, and can be read as of today", async () => {
+    const { at } = show('/?view=all')
+    expect(await picked()).toBe('Week 5')
+    expect(asked(2026)).toEqual(['34'])
+
+    await pick('Week 54 (Today)')
+    expect(await screen.findByText(/^Budget goals and revenue projections/)).toBeInTheDocument()
+    expect(asked(2026).at(-1)).toBe('now')
+    expect(await picked()).toBe('Week 54 (Today)')
+    expect(at.search).toBe('?view=all&week=today')
+  })
+
+  it('leaves the link in the newest season, where nothing picked is Today', async () => {
+    const { at, goTo } = show('/?view=all&week=today')
+    expect(await picked()).toBe('Week 54 (Today)')
+    goTo(2027)
+    await waitFor(() => expect(asked(2027)).toEqual(['now']))
+    expect(await picked()).toBe('Week 5 (Today)')
+    expect(at.search).toBe('?view=all')
+  })
+
+  it("is on the newest season's week again in a season that is over: its Today is not a week there", async () => {
+    const { at, goTo } = show('/?week=today')
+    await picked()
+    goTo(2025)
+    await waitFor(() => expect(asked(2025)).toEqual(['34']))
+    expect(at.search).toBe('')
+  })
+
+  it('reads Final, picked in a finished season, as of today', async () => {
+    season.year = 2025
+    const { at, goTo } = show('/?week=final')
+    expect(await picked()).toBe('Final')
+    goTo(2026)
+    await waitFor(() => expect(asked(2026)).toEqual(['now']))
+    expect(await picked()).toBe('Week 54 (Today)')
+    expect(at.search).toBe('?week=today')
+  })
+
+  it('waits for its weeks before it reads a link to Today', () => {
+    weeks[2026] = undefined
+    show('/?week=today')
     expect(screen.getByText('Loading forecast data...')).toBeInTheDocument()
     expect(asked(2026)).toEqual([])
   })

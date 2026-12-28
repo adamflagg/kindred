@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 from functools import cmp_to_key
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Final, Literal
 
 from api.schemas.forecast import (
     ForecastLengthTable,
@@ -25,6 +25,7 @@ from api.schemas.forecast import (
 from api.services.camp_calendar import (
     REGISTRATION_TIERS,
     SEASON_WEEKS,
+    camp_week_offset,
     format_week_date_range,
     get_camp_today,
 )
@@ -104,6 +105,31 @@ def _page_row_compare(a: Any, b: Any) -> int:
     return (suffix_a > suffix_b) - (suffix_a < suffix_b)
 
 
+# The programs outside summer, by the section that lists them and in its order (``forecast_programs.py``). An Adult Reg is
+# counted on its weekend's row
+WEEKEND_TYPES: Final = ("family", "family_adult", "adult", "teen")
+BAY_AREA_TYPES: Final = ("bmitzvah", "hebrew")
+
+
+def _last_listed_week(attendees: Iterable[Any], anchor: date) -> int:
+    """The last week Forecast's menu lists: the one the season's last program starts in, or ``SEASON_WEEKS`` when that is
+    later (question 260, owner, 2026-12-27). ``attendees`` are the season's enrolled, so a session made in advance with
+    nobody in it holds no week open. Summer is over by ``SEASON_WEEKS``."""
+    starts = [
+        date.fromisoformat(start[:10])
+        for attendee in attendees
+        if (session := get_session_from_expand(attendee)) is not None
+        and session.session_type in (*WEEKEND_TYPES, *BAY_AREA_TYPES)
+        and (start := str(session.start_date or ""))
+    ]
+    return max([SEASON_WEEKS, *(camp_week_offset(start, anchor) + 1 for start in starts)])
+
+
+def _month_of_week(anchor: date, week: int) -> str:
+    """The month week ``week`` starts in; week 0 is the 7 days before the anchor."""
+    return f"{anchor + timedelta(days=(week - 1) * 7):%B %Y}"
+
+
 def _week0_start(anchor: date, offset: int, week0_window: bool) -> date | None:
     """Week 0's week mode counts registrations from a week before the anchor; every other read has no lower bound."""
     return anchor - timedelta(days=7) if offset < 0 and week0_window else None
@@ -176,8 +202,9 @@ class ForecastService:
           the full week before it, below its own week (owner, 2026-12-22)
         - Weeks get tier suffixes (Priority Reg, Early Reg, Open Reg) based on reg dates
         - If today falls on an exact week boundary, no duplicate is created
-        - Past seasons (today > anchor + SEASON_WEEKS) cap at SEASON_WEEKS with no Today entry, and end with Final: the
-          read with no day, as the fall weekends sign people up after the last week (ruling 227, owner, 2026-12-27)
+        - The weeks go on to the one the season's last program starts in (``_last_listed_week``). Once it has passed there
+          is no Today entry, and the list ends with Final: the read with no day (ruling 227 and question 260, owner,
+          2026-12-27)
 
         Args:
             year: The camp year to look up registration dates for.
@@ -196,15 +223,15 @@ class ForecastService:
         if anchor is None or today < anchor:
             return []
 
-        # Cap past seasons at the season end boundary (inclusive last day of
-        # final week — contrast with velocity_service._season_end which uses
-        # exclusive boundary for datetime filtering)
-        season_end_date = anchor + timedelta(days=SEASON_WEEKS * 7 - 1)
+        # Cap past seasons at the last day of the last listed week (inclusive). Longer than Velocity's and Pace's
+        # SEASON_WEEKS, whose charts are summer's
+        final_week = _last_listed_week(await self.repository.fetch_attendees(year), anchor)
+        season_end_date = anchor + timedelta(days=final_week * 7 - 1)
         is_past_season = today > season_end_date
         effective_today = season_end_date if is_past_season else today
 
         total_days = (effective_today - anchor).days
-        last_week = min(total_days // 7 + 1, SEASON_WEEKS)  # 1-based, capped
+        last_week = total_days // 7 + 1  # 1-based
 
         # Build tier suffix map: week_number -> suffix label
         tier_suffixes: dict[int, str] = {}
@@ -234,6 +261,7 @@ class ForecastService:
                     day_offset=total_days,
                     label=today_label,
                     is_today=True,
+                    key_date=True,
                 )
             )
 
@@ -250,12 +278,13 @@ class ForecastService:
                         label=f"{opening.capitalize()} Day 1 · {read_at - timedelta(days=1):%b %-d}",
                         is_today=False,
                         opening=opening,
+                        key_date=True,
                     )
                 )
 
         # Build completed week entries
         if is_past_season:
-            # Past season: all weeks from SEASON_WEEKS down to 1
+            # Past season: every week, the last one down to 1
             weeks_to_show = set(range(1, last_week + 1))
         else:
             # Current season: completed weeks below today
@@ -273,6 +302,8 @@ class ForecastService:
                     day_offset=week * 7 - 1,
                     label=label,
                     is_today=False,
+                    key_date=suffix is not None,
+                    month=_month_of_week(anchor, week),
                 )
             )
 
@@ -287,6 +318,7 @@ class ForecastService:
                     day_offset=-1,
                     label=f"Week 0 · {week0_range} (Pre-Reg)",
                     is_today=False,
+                    month=_month_of_week(anchor, 0),
                 )
             )
 
@@ -300,6 +332,7 @@ class ForecastService:
                     label="Final",
                     is_today=False,
                     is_final=True,
+                    key_date=True,
                 )
             )
         return options

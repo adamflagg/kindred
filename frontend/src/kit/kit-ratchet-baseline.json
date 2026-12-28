@@ -10,7 +10,6 @@
     "components/CreateRequestModal.tsx": 2,
     "components/MergeRequestsModal.tsx": 1,
     "components/metrics/CompareYearSelector.tsx": 2,
-    "components/metrics/SnapshotDateSelector.tsx": 1,
     "components/weekend/AssignFamilyModal.tsx": 2,
     "components/weekend/WriteInCard.tsx": 1
   },
@@ -363,7 +362,7 @@
     "kit/registry/overlays.tsx#drawer": 8,
     "kit/registry/overlays.tsx#popover": 42,
     "kit/registry/overlays.tsx#toast": 2,
-    "kit/registry/pickers.tsx#picker": 49,
+    "kit/registry/pickers.tsx#picker": 48,
     "kit/registry/states.tsx#state": 3,
     "kit/registry/tables.tsx#table": 32,
     "kit/registry/tabs.tsx#switch": 4,

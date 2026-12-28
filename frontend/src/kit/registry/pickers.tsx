@@ -231,21 +231,14 @@ export const entries: KitEntry[] = [
     'picker.native-chart-zoom',
     'chartZoom',
     ['pages/metrics/trends/VelocityPage.tsx', 'pages/metrics/trends/CancellationVelocityPage.tsx'],
-    ['picker.native-forecast-week', 'picker.native-compare-year'],
-    'Captured native select look chartZoom.'
-  ),
-  native(
-    'picker.native-forecast-week',
-    'forecastWeek',
-    ['components/metrics/SnapshotDateSelector.tsx'],
     ['picker.native-compare-year'],
-    'Captured native select look forecastWeek.'
+    'Captured native select look chartZoom.'
   ),
   native(
     'picker.native-compare-year',
     'compareYear',
     ['components/metrics/CompareYearSelector.tsx'],
-    ['picker.native-forecast-week', 'picker.native-field'],
+    ['picker.native-field'],
     'Captured native select look compareYear.'
   ),
   native(
@@ -710,6 +703,28 @@ export const entries: KitEntry[] = [
         value="a"
         size="field"
         options={[{ value: 'a', label: 'Emma Johnson' }]}
+        onChange={() => {}}
+      />
+    ),
+  },
+  {
+    id: 'picker.picker-pinned',
+    family: 'picker',
+    export: 'Picker',
+    variant: 'pinned',
+    status: 'final',
+    origin: [SRC + 'kit/Picker.tsx'],
+    nearest: ['picker.picker'],
+    note: "choices kept in view under a rule at the foot of the list, while the options scroll above them under headings that stay (Forecast's weeks and key dates)",
+    specimen: () => (
+      <Picker
+        label="Week"
+        value="final"
+        options={[
+          { value: 'w7', label: 'Week 7', group: 'December 2026' },
+          { value: 'w6', label: 'Week 6', group: 'December 2026' },
+        ]}
+        pinned={[{ value: 'final', label: 'Final' }]}
         onChange={() => {}}
       />
     ),

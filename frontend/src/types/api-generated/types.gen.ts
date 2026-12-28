@@ -24580,6 +24580,18 @@ export type WeekOption = {
    * The last choice, 'Final', in place of Today once the weeks have run out: who is enrolled now, asked for with neither `day_offset` nor `opening`
    */
   is_final?: boolean
+  /**
+   * Key Date
+   *
+   * A choice the menu keeps in view while the weeks scroll: Today, the week of each opening and its Day 1, and Final
+   */
+  key_date?: boolean
+  /**
+   * Month
+   *
+   * The month a week starts in, e.g. 'December 2026': the heading it is listed under
+   */
+  month?: string | null
 }
 
 /**

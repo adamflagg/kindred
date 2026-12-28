@@ -1,22 +1,22 @@
 import { useEffect } from 'react'
 import { useSearchParams } from 'react-router'
-import type { ForecastPoint } from '../types/forecast'
+import type { ForecastPick, ForecastPoint } from '../types/forecast'
 import { pointOf, resolveWeekOffset } from '../utils/resolveWeekOffset'
 import { useCurrentYear } from './useCurrentYear'
 import { useWeekOptions } from './useWeekOptions'
 
 const WEEK_PARAM = 'week'
-const NAMED: readonly unknown[] = ['priority', 'early', 'open', 'final']
+const NAMED: readonly unknown[] = ['priority', 'early', 'open', 'final', 'today']
 
-/** `?week=35`, `early` or `final`; null (nothing picked) for anything else. A week is read at its last day. */
-function parseWeek(raw: string | null): ForecastPoint {
-  if (NAMED.includes(raw)) return raw as ForecastPoint
+/** `?week=35`, `early`, `final` or `today`; null (nothing picked) for anything else. A week is read at its last day. */
+function parseWeek(raw: string | null): ForecastPick {
+  if (NAMED.includes(raw)) return raw as ForecastPick
   if (raw === null || !/^\d{1,2}$/.test(raw)) return null
   const week = Number(raw)
   return week === 0 ? -1 : week * 7 - 1
 }
 
-const weekOf = (point: ForecastPoint) =>
+const weekOf = (point: ForecastPick) =>
   typeof point === 'number' ? String(Math.floor(point / 7) + 1) : point
 
 /**
@@ -36,7 +36,9 @@ export function useForecastPoint() {
   const { data: latestYearOptions = [] } = useWeekOptions(latestYear)
   const todayWeek = latestYearOptions.find((o) => o.is_today)?.week_number ?? null
 
-  const setPoint = (point: ForecastPoint) =>
+  const older = currentYear < latestYear
+
+  const setPick = (point: ForecastPick) =>
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev)
@@ -51,25 +53,27 @@ export function useForecastPoint() {
   // Where the pick lands in this season; undefined when it stands. Only once the season's weeks have loaded: while they
   // load, or when they fail to, the pick is kept. Read while drawing, so once they are known another season's day is
   // never asked for
-  const moved = weekOptions && resolveWeekOffset(picked, weekOptions, todayWeek)
+  const moved = weekOptions && resolveWeekOffset(picked, weekOptions, todayWeek, older)
   const landed = moved === undefined ? picked : moved
   // The link follows a pick that landed elsewhere, so it does not come back behind the season. A name this season does
-  // not have leaves the link: the week it lands on is the page's own choice
+  // not have leaves the link: the week it lands on is the page's own choice. Today by name is no such choice
   useEffect(() => {
     if (picked === null || weekOf(landed) === weekOf(picked)) return
-    setPoint(typeof picked === 'string' ? null : landed)
+    setPick(typeof picked === 'string' && landed !== 'today' ? null : landed)
   })
 
   // A name picked in another season is asked for only once this one is known to have it
   const offered =
-    typeof landed !== 'string' || (weekOptions ?? []).some((o) => pointOf(o) === landed)
-  const point = offered ? landed : null
+    typeof landed !== 'string' ||
+    (weekOptions ?? []).some((o) => (landed === 'today' ? o.is_today : pointOf(o) === landed))
+  const point = offered && landed !== 'today' ? landed : null
   // Nothing picked reads the season as it is now, which is its Final once its weeks have run out
   const over = weekOptions?.some((o) => o.is_final) ?? false
 
   return {
     point: point === null && over ? ('final' as const) : point,
-    setPoint,
+    /** Null is Today, which an older season's link says by name. */
+    setPoint: (next: ForecastPoint) => setPick(next === null && older ? 'today' : next),
     weekOptions: weekOptions ?? [],
     /** The pick is a name this season is not yet known to have: ask for nothing until it is. */
     waiting: !offered && isPending,

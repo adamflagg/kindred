@@ -32,8 +32,9 @@ REGISTRATION_PHASE_KEYS: frozenset[str] = frozenset(key for _, key, _ in REGISTR
 
 # Maximum weeks from season start containing meaningful registration data.
 # Camp historically ends between week 39.6 and 41.3 relative to season start
-# (derived from 2017-2026 data). A chart extent (Velocity's x-axis, Forecast's week
-# options, Today's Pace curve). It no longer decides when a season stops being live:
+# (derived from 2017-2026 data). A chart extent (Velocity's x-axis, Today's Pace
+# curve) and the fewest weeks Forecast's menu lists: that one goes on to the season's last
+# program (forecast_service._last_listed_week). It no longer decides when a season stops being live:
 # that is the day its last summer session starts (same_point.season_end, PM-8 A), with
 # this window only as the fallback for a season with no readable session dates.
 SEASON_WEEKS = 41

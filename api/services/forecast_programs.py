@@ -34,6 +34,8 @@ from api.services.applications import applied_on, is_applicant, synced_live
 from api.services.camp_calendar import REGISTRATION_TIERS, get_camp_today
 from api.services.day_enrolled import by_day_enrolled, enrolled_on
 from api.services.family_camp_people import SeasonFamilies, WeekendPeople, families_of, weekend_people
+from api.services.forecast_service import BAY_AREA_TYPES as _BAY_AREA
+from api.services.forecast_service import WEEKEND_TYPES as _WEEKEND
 from api.services.forecast_service import ReadDay, read_day
 from api.services.metrics_repository import FamilyRate
 from api.services.reconstruction import parse_date_only, people_once
@@ -53,9 +55,6 @@ logger = get_logger(__name__)
 
 _ENROLLED: Final = 2
 _WAITLISTED: Final = 8
-# Each section's session types, in the order it lists them. An Adult Reg is counted on its weekend's row
-_WEEKEND: Final = ("family", "family_adult", "adult", "teen")
-_BAY_AREA: Final = ("bmitzvah", "hebrew")
 _FAMILY_CAMP: Final = frozenset({"family", "family_adult"})
 
 

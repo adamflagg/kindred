@@ -11,10 +11,6 @@ const LOOKS_TODAY: Array<[NativeSelectLook, string]> = [
   ['field', KIT_FIELD_SELECT],
   ['chartZoom', 'border-border bg-card text-foreground rounded border px-2 py-1 text-xs'],
   [
-    'forecastWeek',
-    'border-border bg-background text-foreground focus:ring-primary rounded-lg border px-2 py-1 text-sm focus:ring-1 focus:outline-none',
-  ],
-  [
     'compareYear',
     'border-border bg-background text-foreground focus:ring-primary rounded-lg border px-3 py-1.5 text-sm focus:ring-2 focus:outline-none',
   ],
