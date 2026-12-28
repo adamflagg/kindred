@@ -416,6 +416,9 @@ const USER_ROLE_NAME_KEYS: Record<string, { before: string; after: string }> = {
   user: { before: 'user_before', after: 'user' },
 }
 
+/** What the admin wrote first, since the cell shows three. */
+const PERMISSION_FIELDS = ['name', 'description', 'base_name', 'base_description', 'codename']
+
 /** `detail[key]` when it resolved to a name, else the raw stored value —
  * covers rows written before this resolution existed (no `role_before`/
  * `user`/`user_before`), which fall back to the id they always had. */
@@ -425,7 +428,7 @@ function resolvedOrRaw(detail: Record<string, unknown>, key: string, raw: unknow
 }
 
 /**
- * The changed fields, in the order the server listed them. A `user_roles`
+ * The changed fields, in the order the server listed them (a permission's: the name first). A `user_roles`
  * create/delete is shown as the role name (there is no `fields` array for a
  * grant/removal). An update falls through to the generic before/after path,
  * since it carries real fields (controller ruling) — except that its `role`
@@ -449,7 +452,16 @@ export function fieldChanges(entry: AuditEntry): FieldChange[] {
   const isUserRoleUpdate = entry.collection === 'user_roles' && entry.action === 'update'
   const detail = detailOf(entry)
   const sameName = GEO_ACTIONS.has(entry.action) && keepsName(entry)
-  const fields = (entry.fields ?? []).filter((field) => !(sameName && field === 'becomes'))
+  const logged = (entry.fields ?? []).filter((field) => !(sameName && field === 'becomes'))
+  // A permission's row holds a name and words, each with the default under it, and mostly one is blank.
+  const fields =
+    entry.collection === 'permission_descriptions'
+      ? PERMISSION_FIELDS.filter(
+          (field) =>
+            logged.includes(field) &&
+            [before, after].some((side) => formatValue(side[field]) !== null)
+        )
+      : logged
   return fields.map((field) => {
     const nameKeys = isUserRoleUpdate ? USER_ROLE_NAME_KEYS[field] : undefined
     if (nameKeys) {

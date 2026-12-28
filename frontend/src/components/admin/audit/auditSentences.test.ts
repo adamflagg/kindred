@@ -631,6 +631,31 @@ describe('describeEntry', () => {
   })
 })
 
+describe('a permission’s own name and words in Before and After', () => {
+  const row = (over: Partial<AuditEntry>) =>
+    fieldChanges(entry({ type: 'roles', collection: 'permission_descriptions', ...over }))
+
+  it('leads with what the admin wrote, and leaves out a part blank on both sides', () => {
+    expect(
+      row({
+        action: 'delete',
+        fields: ['base_description', 'base_name', 'codename', 'description', 'name'],
+        before: {
+          base_description: '',
+          base_name: 'Family detail',
+          codename: 'financial_aid.view',
+          description: '',
+          name: 'Aid details',
+        },
+      })
+    ).toEqual([
+      { field: 'name', before: 'Aid details', after: null },
+      { field: 'base_name', before: 'Family detail', after: null },
+      { field: 'codename', before: 'financial_aid.view', after: null },
+    ])
+  })
+})
+
 // The server's search looks for these same sentences (api/services/admin_audit_log_words.py).
 describe('the lines the search is held to', () => {
   interface Line {

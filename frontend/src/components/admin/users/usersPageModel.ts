@@ -275,7 +275,7 @@ export function mergeDescriptions<E extends RegistryEntry>(
     const renamed = Boolean(o?.name)
     return {
       entry,
-      description: o?.description ? o.description : entry.description,
+      description: o && edited ? o.description : entry.description,
       override: o,
       edited,
       defaultChanged: edited && o?.base_description !== entry.description,
