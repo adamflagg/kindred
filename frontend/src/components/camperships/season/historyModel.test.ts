@@ -294,6 +294,47 @@ describe('who, what kind, and the action words', () => {
     )
   })
 
+  it('says which act a decision row was: a round’s amount, an award type, a match (bug 153)', () => {
+    const words = (code: string) => actionWords('aid_decisions', code)
+    // The server tells one logged `award` or `match` apart by what the row recorded.
+    expect(words('award_round_1')).toBe('Round 1 amount entered')
+    expect(words('award_round_2')).toBe('Round 2 amount entered')
+    expect(words('award_type')).toBe('Award type set')
+    expect(words('unmark')).toBe('Award type removed')
+    expect(words('match')).toBe('Match entered')
+    expect(words('match_removed')).toBe('Match removed')
+    expect(words('match_post')).toBe('Match posted')
+    expect(words('match_unpost')).toBe('Match Posted undone')
+    expect(words('lower')).toBe('Lowered for the cost')
+    const op = {
+      ...OP_POSTED,
+      counts: [{ entity: 'aid_decisions', action: 'award_type', rows: 1 }],
+      summary: '1 request · 1 family',
+    }
+    expect(operationWords(op).what).toBe('Award type set · 1 request · 1 family')
+  })
+
+  it('names what a match, its Posted tick and a lowering recorded, and an award type in words', () => {
+    const fields = (action: string, after: Record<string, unknown>) =>
+      rowView(
+        row({
+          entity: 'aid_decisions',
+          entity_id: 'req000000000011:1',
+          action,
+          after,
+          changes: Object.entries(after).map(([key, value]) => ({
+            path: [key],
+            kind: 'added' as const,
+            after: value,
+          })),
+        })
+      ).lines
+    expect(fields('match', { amount: '400' })).toEqual(['Match: $400'])
+    expect(fields('match_post', { amount: '400' })).toEqual(['Locked amount: $400'])
+    expect(fields('lower', { amount: '900' })).toEqual(['Locked amount: $900'])
+    expect(fields('award_type', { decision_type: 'full_cost' })).toEqual(['Award type: Full cost'])
+  })
+
   it("words a gap row's Mark Reviewed and its undo in staff words (OD-19)", () => {
     expect(actionWords('aid_intake_gap_reviews', 'review_intake_gap')).toBe(
       'Marked reviewed: no request needed'
@@ -1025,6 +1066,34 @@ describe('the opened row (spec §7.2 D)', () => {
       round: 'R1',
       amount: 1420,
     })
+  })
+
+  it('lists what each of 3+ updated requests changed, never a table of dashes (bug 33)', () => {
+    const changed = (n: number, action: string, after: Record<string, unknown>) =>
+      row({
+        entity: 'aid_requests',
+        entity_id: `req${String(n).padStart(12, '0')}`,
+        action,
+        after,
+        camper_name: 'Emma Johnson',
+        household_cm_id: 1000001,
+        request_id: `req${String(n).padStart(12, '0')}`,
+        changes: [{ path: ['status'], kind: 'changed', before: 'unmatched', after: 'active' }],
+      })
+    const updates = [1, 2, 3].map((n) => changed(n, 'update', { status: 'active' }))
+    const { groups, rest } = compactGroups(updates, LIVE)
+    expect(groups).toEqual([])
+    expect(rest).toEqual(updates)
+    expect(changeItems(rowView(first(rest)))).toEqual([
+      { label: 'Status', before: 'Unmatched', after: 'Active' },
+    ])
+    // A created request records its ask, so three or more keep their table.
+    const created = compactGroups(
+      [1, 2, 3].map((n) => changed(n, 'create', { ask: 1200 })),
+      LIVE
+    )
+    expect(created.rest).toEqual([])
+    expect(created.groups[0]).toMatchObject({ amountLabel: 'Ask', total: 3600 })
   })
 
   it('requestHref: a camper links to its request on the household page, keeping the as-of (spec §7.5)', () => {

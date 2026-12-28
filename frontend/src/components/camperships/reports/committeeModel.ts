@@ -1,7 +1,7 @@
 /**
  * The committee's year-over-year tables (spec §9.7 RPT-1, 2, 6, 7, 8, 13, 24; D132, D133, D155;
  * owner N2 (C); the approved final mock reports-yoy.html). Pure. Each season row carries its basis,
- * P (the dashboard's Posted) or r (as reported, typed once), and every figure, %, band and over/under is
+ * P (the dashboard's Posted) or r (as reported, typed once), marked beside its year, and every figure, %, band and over/under is
  * the server's (D21: "the dashboard computes every %" means the server does). Four tables: the phases,
  * the cutoff, the budget, and appeals with Round 1's % of ask merged; the columns the dashboard added
  * beyond finance's slides are `csvOnly` (hidden, kept in the CSV).
@@ -88,10 +88,21 @@ export function phaseLabels(committee: ApiAidCommitteeReport): PhaseLabels {
     : { offered: first.offered_label, end: first.end_of_season_label }
 }
 
-/** Every table's season cell: "to date" while the season's phases say it still moves. */
-function season(committee: ApiAidCommitteeReport, year: number, basis: 'P' | 'r'): ReportValue {
+/** A table's rows, for its marks: the tables start in different seasons, so each reads its own. */
+type BasisRows = ReadonlyArray<{ readonly basis: 'P' | 'r' }>
+
+/**
+ * A table's season cell: "to date" while the season's phases say it still moves, and its mark. An r season's figures
+ * come from the old sheets, so it always says so; P only sets a season apart where the table holds r ones too.
+ */
+function season(
+  committee: ApiAidCommitteeReport,
+  rows: BasisRows,
+  year: number,
+  basis: 'P' | 'r'
+): ReportValue {
   const toDate = committee.phases.some((p) => p.year === year && p.basis === basis && p.to_date)
-  return seasonCell(year, basis, toDate, isMixedBasis(committee.phases.map((p) => p.basis)))
+  return seasonCell(year, basis, toDate, basis === 'r' || isMixedBasis(rows.map((r) => r.basis)))
 }
 
 const OFFERED_TITLE = 'The lock as posted; a later cancellation never reduces it'
@@ -143,7 +154,7 @@ export function phaseColumns(
 
 export function phaseRows(committee: ApiAidCommitteeReport, share: PhaseShare): ReportRow[] {
   return committee.phases.map((row: ApiAidPhaseRow) => {
-    const cells: ReportValue[] = [season(committee, row.year, row.basis)]
+    const cells: ReportValue[] = [season(committee, committee.phases, row.year, row.basis)]
     for (let i = 0; i < PHASE_NAMES.length; i += 1) {
       const end = share === 'budget' ? row.pct_of_budget[i] : row.share_of_phases[i]
       cells.push(
@@ -249,7 +260,7 @@ function applicationLine(
     key,
     kind: total ? 'total' : 'body',
     cells: [
-      season(committee, row.year, row.basis),
+      season(committee, committee.applications, row.year, row.basis),
       poolCell(row.pool_label, row.kind, indent),
       textValue(row.cutoff === null ? '—' : formatShortDate(row.cutoff)),
       at[0] ?? countValue(null),
@@ -345,7 +356,7 @@ const ROUND_TITLES = [
 
 export function budgetColumns(noteOf: NoteOf): ReportColumn[] {
   return [
-    { key: 'season', header: 'Season', width: 128 },
+    { key: 'season', header: 'Season', note: noteOf('as_reported'), width: 128 },
     { key: 'pool', header: 'Pool', align: 'left', width: 158 },
     {
       key: 'budget',
@@ -394,7 +405,7 @@ export function budgetRows(committee: ApiAidCommitteeReport, pools: PoolsView): 
     key,
     kind: total ? 'total' : 'body',
     cells: [
-      season(committee, row.year, row.basis),
+      season(committee, committee.budget, row.year, row.basis),
       poolCell(
         row.pool_label,
         row.kind,
@@ -492,7 +503,12 @@ export function appealsRows(committee: ApiAidCommitteeReport, pools: PoolsView):
     const headline = round1.find((r) => r.kind === 'headline')
     const split = round1.filter((r) => r.kind === 'pool' || r.kind === 'no_pool')
     const basis = appeal?.basis ?? round1[0]?.basis ?? 'r'
-    const seasonValue = season(committee, year, basis)
+    const seasonValue = season(
+      committee,
+      [...committee.appeals, ...committee.round1_pct],
+      year,
+      basis
+    )
     const appealCells: ReportValue[] = [
       countValue(appeal?.applications ?? null),
       countValue(appeal?.appeals ?? null),

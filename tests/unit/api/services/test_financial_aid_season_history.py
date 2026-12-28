@@ -507,6 +507,52 @@ def test_each_amount_keeps_its_own_basis_and_none_is_added_to_another() -> None:
     assert summary_words(f) == ("3 requests · 2 families · $1,500 locked · $780 entered for Round 3 · $1,200 asked")
 
 
+def test_a_late_matchs_own_posted_tick_counts_as_locked() -> None:
+    """A match recorded after Round 1 was posted is ticked Posted on its own (`match_post`) and added to the round's
+    lock (rounds._apply_match_event), and the save's own total counts it: the History line says the same total."""
+    rows = [
+        _row("a1", "aid_decisions", f"{EMMA}:1", OP_A, action="post", after={"amount": "1500"}),
+        _row("a2", "aid_decisions", f"{SAMUEL}:1", OP_A, action="match_post", after={"amount": "400"}),
+        # A lowering records the round's NEW total and a recorded match is not posted yet: neither is added.
+        _row("a3", "aid_decisions", f"{LIAM}:1", OP_A, action="lower", after={"amount": "900"}),
+        _row("a4", "aid_decisions", f"{LIAM}:1", OP_A, action="match", after={"amount": "250"}),
+    ]
+    (op,) = _ops(*rows)
+    f = figures(op, SUBJECTS, {r.id: r.after for r in rows})
+    assert f.locked == Decimal(1900)
+    assert summary_words(f) == "3 requests · 2 families · $1,900 locked"
+
+
+DECISION_ROWS: tuple[tuple[str, str, int, dict[str, Any], str], ...] = (
+    ("r3", "award", 3, {"amount": "780", "round": 3}, "award"),
+    # A 2026 load writes the sheet's Round 1 and Round 2 amounts as `award` rows.
+    ("r1", "award", 1, {"amount": "1200", "round": 1}, "award_round_1"),
+    ("r2", "award", 2, {"amount": "300", "round": 2}, "award_round_2"),
+    ("tp", "award", 1, {"amount": "0", "round": 1, "decision_type": "full_cost"}, "award_type"),
+    # A type that carries an amount of its own is an amount entered for that round.
+    ("ta", "award", 1, {"amount": "500", "round": 1, "decision_type": "full_cost"}, "award_round_1"),
+    ("ms", "match", 1, {"amount": "400", "round": 1}, "match"),
+    ("mr", "match", 1, {"amount": "0", "round": 1}, "match_removed"),
+    ("po", "post", 1, {"amount": "0", "round": 1}, "post"),
+)
+
+
+@pytest.mark.parametrize(("rid", "logged", "n", "after", "shown"), DECISION_ROWS)
+@pytest.mark.asyncio
+async def test_a_decisions_line_and_its_opened_row_name_what_was_recorded_not_only_the_logs_code(
+    rid: str, logged: str, n: int, after: dict[str, Any], shown: str
+) -> None:
+    """The log's one `award` code covers a Round 3 amount, a loaded Round 1 or 2 amount and an award type's mark:
+    the list line and the opened row say which."""
+    reads = _Reads(_row(rid, "aid_decisions", f"{EMMA}:{n}", OP_A, action=logged, after=after), subjects=SEASON)
+    service = SeasonHistoryService(reads)
+    (line,) = (await service.page(2027, HistoryFilter(), page=1, per_page=50)).operations
+    assert [(c.entity, c.action, c.rows) for c in line.counts] == [("aid_decisions", shown, 1)]
+    detail = await service.operation(2027, OP_A, rules=False)
+    assert detail.operation.counts == line.counts
+    assert [r.action for r in detail.rows] == [shown]
+
+
 def test_a_zero_lock_is_a_real_zero_and_an_operation_without_money_says_none() -> None:
     zero = _row("z1", "aid_decisions", f"{LIAM}:1", OP_A, action="post", after={"amount": "0"})
     (op,) = _ops(zero)

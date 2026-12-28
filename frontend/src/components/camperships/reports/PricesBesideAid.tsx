@@ -8,6 +8,7 @@ import type { AidView } from '../view/asOf'
 import {
   PRICES_DESCRIPTION,
   PRICES_READING,
+  PRICES_RETREAT,
   pricesColumns,
   pricesCsvName,
   pricesHeading,
@@ -59,6 +60,7 @@ export function PricesBesideAid({
             footnote={
               <>
                 {unpriced !== null ? <p>{unpriced}</p> : null}
+                <p>{PRICES_RETREAT}</p>
                 <p>{PRICES_READING}</p>
               </>
             }

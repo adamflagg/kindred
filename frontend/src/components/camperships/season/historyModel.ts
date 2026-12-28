@@ -171,6 +171,17 @@ const ACTION_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> =
   aid_decisions: {
     ask: 'Ask entered',
     award: 'Round 3 amount entered',
+    // One logged `award` or `match` covers different acts; the server tells them apart (`shown_action`).
+    award_round_1: 'Round 1 amount entered',
+    award_round_2: 'Round 2 amount entered',
+    award_type: 'Award type set',
+    unmark: 'Award type removed',
+    match: 'Match entered',
+    match_removed: 'Match removed',
+    match_post: 'Match posted',
+    match_unpost: 'Match Posted undone',
+    // The registrar lowered the award in CampMinder for the cost, and Posted followed it.
+    lower: 'Lowered for the cost',
     approve: 'Round 3 approved',
     refuse: 'Round 3 refused',
     post: 'Posted',
@@ -479,6 +490,7 @@ const CODE_FIELDS: ReadonlySet<string> = new Set([
   'payer',
   'side',
   'funder_type',
+  'decision_type',
 ])
 /**
  * An application's income figures read as money (`total_gross_income`, a housing
@@ -488,6 +500,7 @@ const MONEY_FIGURE = /income|expense|savings|rent|housing/
 /** Fields whose name staff read as a word, not as the field's code. */
 const FIELD_LABELS: Readonly<Record<string, string>> = {
   lock_source: 'Locked by',
+  decision_type: 'Award type',
   session_cm_id: 'Session',
   household_cm_id: 'Household',
   grantor_key: 'Grantor',
@@ -681,7 +694,9 @@ function correctsMoney(row: ApiAidHistoryRow): boolean {
 /** The mock's words for a decision's `amount`: what the number is, by the row's action. */
 function amountLabel(row: ApiAidHistoryRow): string | null {
   if (row.entity !== 'aid_decisions') return null
-  if (row.action === 'post') return 'Locked amount'
+  // A late match's tick locks its own amount; a lowering records what the round is locked at now.
+  if (['post', 'match_post', 'lower'].includes(row.action)) return 'Locked amount'
+  if (row.action === 'match') return 'Match'
   const round = row.after?.['round'] ?? row.before?.['round']
   return row.action === 'ask' && typeof round === 'number' ? `Round ${String(round)} ask` : null
 }
@@ -1095,9 +1110,10 @@ export function requestHref(
 }
 
 /**
- * Each group of 3+ request rows with one action becomes a compact table; everything else stays a row
- * block. Grant placements group at 1+, only the `place` action: the removes that cancel a placement are
- * not listed, only counted (`omitted`) while a placements table is drawn.
+ * Each group of 3+ decision rows with one action, or 3+ created requests, becomes a compact table;
+ * everything else stays a row block. Any other change to a request has no amount for the table to hold,
+ * so its rows list what changed. Grant placements group at 1+, only the `place` action: the removes that
+ * cancel a placement are not listed, only counted (`omitted`) while a placements table is drawn.
  */
 export function compactGroups(
   rows: readonly ApiAidHistoryRow[],
@@ -1108,6 +1124,7 @@ export function compactGroups(
   for (const r of rows) {
     if (!COMPACT_ENTITIES.has(r.entity)) continue
     if (r.entity === PLACEMENTS && r.action !== 'place') continue
+    if (r.entity === 'aid_requests' && r.action !== 'create') continue
     const key = `${r.entity}|${r.action}`
     buckets.set(key, [...(buckets.get(key) ?? []), r])
   }
