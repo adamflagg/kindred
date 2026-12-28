@@ -44,13 +44,17 @@ const CHECKS: readonly Call[] = [
   ['the award preview', (f) => previewAidEdit(f, id, body)],
   ['the award type preview', (f) => previewAidAwardType(f, id, body)],
   ['the placement preview', (f) => previewAidPlacement(f, 2026, 7, body)],
-  ['a scenario worked out', (f) => evaluateAidScenario(f, 2026, body)],
   ['fit to budget', (f) => fitAidScenario(f, 2026, body)],
-  ['the session link plan', (f) => planEdit(f, body)],
 ]
 
-// The saves nearest to those checks, and the runs that leave something behind.
+// The saves nearest to those checks, the runs that leave something behind, and the two POSTs that
+// store nothing but go out first for a change staff made: cut off there, the change is never sent.
 const SAVES: readonly Call[] = [
+  ['a session link, planned first', (f) => planEdit(f, body)],
+  [
+    "a scenario's typed figure, priced before it is recorded",
+    (f) => evaluateAidScenario(f, 2026, body),
+  ],
   ['a solver run', (f) => solverService.runSolver('101', 2026, id, f)],
   ['a solver sweep', (f) => postRunSweep(f, body)],
   ['applying a solver run', (f) => solverService.applySolverResults(id, f)],
