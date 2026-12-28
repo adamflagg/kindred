@@ -108,8 +108,14 @@ describe('Analytics pages (hooks)', () => {
           totalBaseCount: 20,
           totalReturnedCount: 14,
           sessionData: new Map([
-            ['Session 1', { bunkName: 'B-3', baseCount: 10, returnedCount: 8, retentionRate: 0.8 }],
-            ['Session 2', { bunkName: 'B-5', baseCount: 10, returnedCount: 6, retentionRate: 0.6 }],
+            [
+              'Session 1',
+              [{ bunkName: 'B-3', baseCount: 10, returnedCount: 8, retentionRate: 0.8 }],
+            ],
+            [
+              'Session 2',
+              [{ bunkName: 'B-5', baseCount: 10, returnedCount: 6, retentionRate: 0.6 }],
+            ],
           ]),
         }),
         staffRow({
@@ -119,7 +125,10 @@ describe('Analytics pages (hooks)', () => {
           totalBaseCount: 10,
           totalReturnedCount: 3,
           sessionData: new Map([
-            ['Session 1', { bunkName: 'G-1', baseCount: 10, returnedCount: 3, retentionRate: 0.3 }],
+            [
+              'Session 1',
+              [{ bunkName: 'G-1', baseCount: 10, returnedCount: 3, retentionRate: 0.3 }],
+            ],
           ]),
         }),
       ],

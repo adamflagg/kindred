@@ -193,6 +193,9 @@ class TestPermissionInfo:
         assert "admin-only" not in text
         assert "Pay is not shown" in text
         assert "resigned or was dismissed shows for admins only" in text
+        # Both tabs ask the same route (owner ruling 281).
+        assert "Staff Analysis" in text
+        assert "Bunk Analysis" in text
 
     def test_descriptions_name_everything_the_permission_does(self):
         """The Permissions tab is the map of who can do what (owner ruling 261), so a line leaves nothing out."""

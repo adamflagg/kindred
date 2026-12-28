@@ -46,7 +46,7 @@ const row = (
   personId: string,
   name: string,
   overall: number,
-  sessionData: Map<string, ReturnType<typeof cell>>
+  sessionData: Map<string, Array<ReturnType<typeof cell>>>
 ) =>
   ({
     personId,
@@ -110,11 +110,11 @@ describe('legend capture: retention heat key', () => {
         'Emma Johnson',
         0.7,
         new Map([
-          ['Session 1', cell('B-3', 10, 8, 0.8)],
-          ['Session 2', cell('B-5', 10, 6, 0.5)],
+          ['Session 1', [cell('B-3', 10, 8, 0.8)]],
+          ['Session 2', [cell('B-5', 10, 6, 0.5)]],
         ])
       ),
-      row('102', 'Liam Garcia', 0.3, new Map([['Session 1', cell('G-1', 10, 3, 0.3)]])),
+      row('102', 'Liam Garcia', 0.3, new Map([['Session 1', [cell('G-1', 10, 3, 0.3)]]])),
     ]
     const { container } = render(
       <QueryClientProvider

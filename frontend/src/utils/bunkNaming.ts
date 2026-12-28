@@ -26,3 +26,12 @@ export const extractSortKey = (name: string): { primary: number; secondary: stri
   if (match?.[1]) return { primary: parseInt(match[1], 10), secondary: name }
   return { primary: 999, secondary: name }
 }
+
+/** A cabin's place among those of its side: Aleph, Bet, then by number. */
+export function bunkSortKey(bunk: string): number {
+  const level = bunk.replace(/^(AG-|[BG]-)/, '')
+  if (level === 'Aleph') return -2
+  if (level === 'Bet') return -1
+  const n = parseInt(level, 10)
+  return isNaN(n) ? 999 : n
+}

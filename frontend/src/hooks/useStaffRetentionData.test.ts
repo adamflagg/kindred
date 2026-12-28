@@ -88,7 +88,7 @@ describe('buildStaffRetentionData', () => {
 
       const result = buildStaffRetentionData(bunkStaff, retention)
 
-      const sessionData = result.staffRows[0]!.sessionData.get('Session 1')
+      const sessionData = result.staffRows[0]!.sessionData.get('Session 1')?.[0]
       expect(sessionData).toBeDefined()
       expect(sessionData!.bunkName).toBe('B-1')
       expect(sessionData!.baseCount).toBe(10)
@@ -156,8 +156,8 @@ describe('buildStaffRetentionData', () => {
       const row = result.staffRows[0]!
 
       expect(row.sessionData.size).toBe(2)
-      expect(row.sessionData.get('Session 1')!.bunkName).toBe('G-2')
-      expect(row.sessionData.get('Session 3')!.bunkName).toBe('G-4')
+      expect(row.sessionData.get('Session 1')!.map((c) => c.bunkName)).toEqual(['G-2'])
+      expect(row.sessionData.get('Session 3')!.map((c) => c.bunkName)).toEqual(['G-4'])
     })
   })
 
@@ -402,6 +402,33 @@ describe('buildStaffRetentionData', () => {
     })
   })
 
+  it('puts the cabins of one session in cabin order: Aleph and Bet before the numbers, as on Bunk Analysis', () => {
+    const bunks = ['B-10', 'G-5', 'B-3', 'AG-8', 'B-Bet', 'B-Aleph']
+    const { staffRows } = buildStaffRetentionData(
+      new Map(
+        bunks.map((bunk) => [
+          `Session 2|${bunk}`,
+          [{ name: 'Pilar Birdsong', personId: '2000001' }],
+        ])
+      ),
+      bunks.map((bunk) => ({
+        session: 'Session 2',
+        bunk,
+        base_count: 8,
+        returned_count: 6,
+        retention_rate: 0.75,
+      }))
+    )
+    expect(staffRows[0]?.sessionData.get('Session 2')?.map((c) => c.bunkName)).toEqual([
+      'AG-8',
+      'B-Aleph',
+      'B-Bet',
+      'B-3',
+      'B-10',
+      'G-5',
+    ])
+  })
+
   describe('edge cases', () => {
     it('should handle zero base_count without division by zero', () => {
       const bunkStaff = new Map<string, BunkStaffInfo[]>([
@@ -436,7 +463,7 @@ describe('module exports', () => {
     const activeRow: StaffRetentionRow = {
       personId: '1',
       name: 'Emma Johnson',
-      sessionData: new Map<string, StaffSessionData>(),
+      sessionData: new Map<string, StaffSessionData[]>(),
       overallRetention: 0,
       totalBaseCount: 0,
       totalReturnedCount: 0,
@@ -448,7 +475,7 @@ describe('module exports', () => {
     const dismissedRow: StaffRetentionRow = {
       personId: '2',
       name: 'Liam Garcia',
-      sessionData: new Map<string, StaffSessionData>(),
+      sessionData: new Map<string, StaffSessionData[]>(),
       overallRetention: 0,
       totalBaseCount: 0,
       totalReturnedCount: 0,
@@ -460,7 +487,7 @@ describe('module exports', () => {
     const noStatusRow: StaffRetentionRow = {
       personId: '3',
       name: 'Olivia Chen',
-      sessionData: new Map<string, StaffSessionData>(),
+      sessionData: new Map<string, StaffSessionData[]>(),
       overallRetention: 0,
       totalBaseCount: 0,
       totalReturnedCount: 0,

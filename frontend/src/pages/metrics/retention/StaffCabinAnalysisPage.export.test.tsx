@@ -32,7 +32,7 @@ const row = (name: string, status?: string): StaffRetentionRow => ({
   name,
   ...(status ? { status } : {}),
   sessionData: new Map([
-    ['Session 2', { bunkName: 'B-3', baseCount: 10, returnedCount: 6, retentionRate: 0.6 }],
+    ['Session 2', [{ bunkName: 'B-3', baseCount: 10, returnedCount: 6, retentionRate: 0.6 }]],
   ]),
   overallRetention: 0.6,
   totalBaseCount: 10,
