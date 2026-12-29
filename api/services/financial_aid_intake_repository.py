@@ -427,7 +427,7 @@ def _correction(record: Any) -> CorrectionRecord:
         original_value=_str(getattr(record, "original_value", "")),
         reason=_str(record.reason),
         actor=_str(record.actor),
-        created=_str(getattr(record, "created", "")),
+        created=_stamp(getattr(record, "created", "")),
     )
 
 
