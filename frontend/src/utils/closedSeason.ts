@@ -4,8 +4,8 @@
  * programs still running after the Oct 15 rollover.
  *
  * The server owns the rule (api/services/aid_season_state.py `is_season_done`, the same as the sync's
- * `isClosedSeasonFor` in pocketbase/sync/year.go) and every Camperships read carries its answer as `season_done`;
- * Camperships gates its clicks on that, never on this. This copy only draws, where there is no read of its own to ask:
+ * `isClosedSeasonFor` in pocketbase/sync/year.go) and Camperships' own reads carry its answer as `season_done`;
+ * Camperships gates its clicks on that, never on this. This copy only draws, where no such read answers for everyone:
  * the season picker's lighter grey, and the band's "closed, shown as history" on Money, Season and Reports (CSD-2,
  * `useAidSeasonClosed`). `configured` 0 or undefined (not known yet) marks nothing.
  */
