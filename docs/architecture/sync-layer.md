@@ -680,7 +680,9 @@ sweep, so its next success replaces a failure of `attendees` on the page; `sync_
 Both ask for a list of ids, in several requests when one address can't hold it
 (`docs/reference/go-sync-patterns.md` § "Asking CampMinder for a List of IDs"). They write after the last
 answer is in. A refused request stores nothing, sweeps nothing and fails the run, with CampMinder's
-answer as the error.
+answer as the error. The exception is `persons`' last step, the aid adults (`aid_adults.go`): it asks for
+the relatives after the people and households are written and swept, so a refusal there fails the run but
+leaves those in place.
 
 ### A read that fails before the writes stops the run
 

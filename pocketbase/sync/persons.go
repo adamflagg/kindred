@@ -411,12 +411,13 @@ func (s *PersonsSync) processPersonBatches(
 		}
 		fetched = append(fetched, persons)
 	}
+	// The last look at ctx: from here on, stopping would leave people without their household too.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 
 	s.SyncSuccessful = len(fetched) > 0 && len(fetched[0]) > 0
 	for i, persons := range fetched {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
 		s.recordNotReturned(batches[i], persons, camperIDsSet, year)
 		s.processBatchPersons(persons, camperIDsSet, existingPersons, tagDefsByName, divisionsByID, year, result)
 		fetched[i] = nil // written: free it before the next batch
@@ -571,8 +572,11 @@ func (s *PersonsSync) updateRelationsAndCleanup(
 	}
 
 	// deleteHouseholdOrphans has no guard, so its error is only ever a real query
-	// failure; the caveat above does not apply to this one.
-	if err := s.deleteHouseholdOrphans(year, processedHouseholdIDs); err != nil {
+	// failure; the caveat above does not apply to this one. It does not read SyncSuccessful either,
+	// so an answer with nobody in it, which skips the persons sweep, has to skip this one here.
+	if !s.SyncSuccessful {
+		slog.Info("Skipping orphan deletion due to sync failure", "entity", "household")
+	} else if err := s.deleteHouseholdOrphans(year, processedHouseholdIDs); err != nil {
 		slog.Error("Failed to sweep orphaned households", "error", err)
 		s.Stats.Errors++
 	}

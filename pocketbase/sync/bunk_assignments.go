@@ -113,7 +113,7 @@ func (s *BunkAssignmentsSync) Sync(ctx context.Context) error {
 		return nil
 	}
 
-	slog.Info("Loaded bunk plans and bunks", "bunkPlans", len(bunkPlanIDs), "bunks", len(bunkIDs))
+	slog.Info("Loaded bunk plans and bunks", "bunkPlanRows", len(bunkPlanIDs), "bunks", len(bunkIDs))
 
 	// Fetch every assignment before writing any: a run with a refused request stores nothing and
 	// sweeps nothing.
@@ -138,7 +138,7 @@ func (s *BunkAssignmentsSync) Sync(ctx context.Context) error {
 
 	// Force WAL checkpoint to ensure data is flushed.
 	//
-	// This precedes the sweepErr return deliberately: the fetch loop above has
+	// This precedes the sweepErr return deliberately: the loop above has
 	// already written this run's assignments, and those writes are still in the
 	// WAL on the failure path too. Checkpointing after the return would strand
 	// them. staff_applications.go and staff_vehicle_info.go order it the same

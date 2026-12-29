@@ -223,7 +223,8 @@ call that sends a list:
 - one failed request is an error for the whole call, never a shorter answer.
 
 A job fetches everything before it writes (`bunk_assignments`, `persons`), so a refused request stores
-nothing and sweeps nothing.
+nothing and sweeps nothing. The persons job's aid step asks after those writes: a refusal there is counted
+as an error.
 
 ## Orphan Detection
 

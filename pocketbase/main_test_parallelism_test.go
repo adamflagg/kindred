@@ -202,6 +202,8 @@ var serialGroups = []struct {
 			"TestBunkAssignmentsSync_StoresTheSameHoweverManyPlansTheSeasonHas",
 			"TestBunkAssignmentsSync_ARefusedRequestStoresAndSweepsNothing",
 			"TestPersonsSync_ARefusedRequestStoresAndSweepsNobody",
+			"TestPersonsSync_ARunStoppedWhileWritingStillLinksEveryone",
+			"TestPersonsSync_AnAnswerWithNobodyRetiresNoHousehold",
 			"TestAFailedLookupAndARefusedSweepAreBothNamed",
 			"TestADivisionThatLosesItsParentLosesItInKindredToo",
 			"TestADivisionThatMovesIsCountedOnce",

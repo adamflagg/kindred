@@ -1,6 +1,7 @@
 package sync
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -19,10 +20,11 @@ import (
 // longListCampMinder answers persons by id and bunk assignments by plan and bunk, one page each,
 // and like CampMinder answers HTTP 500 to an address that is too long. refuse picks more to refuse.
 type longListCampMinder struct {
-	groups   []map[string]any
-	refuse   func(url.Values) bool
-	answered int // people and groups sent so far
-	refused  int
+	groups    []map[string]any
+	household int // every person's household, when set
+	refuse    func(url.Values) bool
+	answered  int // people and groups sent so far
+	refused   int
 }
 
 func (f *longListCampMinder) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -35,8 +37,12 @@ func (f *longListCampMinder) RoundTrip(req *http.Request) (*http.Response, error
 	case "persons":
 		for _, id := range q["id"] {
 			n, _ := strconv.Atoi(id)
-			rows = append(rows, map[string]any{"ID": n, "CamperDetails": map[string]any{},
-				"Name": map[string]any{"First": "Emma", "Last": "Johnson"}})
+			person := map[string]any{"ID": n, "CamperDetails": map[string]any{},
+				"Name": map[string]any{"First": "Emma", "Last": "Johnson"}}
+			if f.household > 0 {
+				person["Households"] = map[string]any{"PrincipalHousehold": map[string]any{"ID": f.household}}
+			}
+			rows = append(rows, person)
 		}
 	case "bunks/assignments":
 		for _, g := range f.groups {
@@ -195,5 +201,59 @@ func TestPersonsSync_ARefusedRequestStoresAndSweepsNobody(t *testing.T) {
 	if all, before := countRows(t, app, "persons", "id != ''"),
 		countRows(t, app, "persons", "cm_id = 9300009 && retired_at = ''"); all != 1 || before != 1 {
 		t.Errorf("%d persons stored, %d of them from before the run; want only that one", all, before)
+	}
+}
+
+// Once the first person is written the run writes everyone and links them to their households, even
+// when it is stopped in between: stopping there would leave people without a household.
+//
+// Not parallel: t.Setenv for the client and the season, and serveCampMinder swaps a global.
+func TestPersonsSync_ARunStoppedWhileWritingStillLinksEveryone(t *testing.T) {
+	t.Setenv("CAMPMINDER_SEASON_ID", fmt.Sprint(quietTestYear-1)) // the aid step is not run
+	app := newUnreadableReadsApp(t)
+	const people = 501 // one more than a batch
+	for i := range people {
+		saveRecord(t, app, attendeesCollection,
+			map[string]any{"person_id": 10_000_001 + i, "status_id": 2, "year": quietTestYear})
+	}
+	campMinder := &longListCampMinder{household: 7}
+	campMinder.serve(t)
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	app.OnRecordAfterCreateSuccess("persons").BindFunc(func(e *core.RecordEvent) error {
+		stop()
+		return e.Next()
+	})
+
+	if err := NewPersonsSync(app, newTestCampMinderClient(t, quietTestYear)).Sync(ctx); err != nil {
+		t.Errorf("Sync: %v", err)
+	}
+
+	if ctx.Err() == nil {
+		t.Fatal("the run was never stopped")
+	}
+	if n := countRows(t, app, "persons", "household != ''"); n != people {
+		t.Errorf("%d persons have a household, want all %d", n, people)
+	}
+}
+
+// CampMinder naming nobody is not "everyone has left": neither the people nor their households are
+// retired.
+//
+// Not parallel: t.Setenv for the client and the season, and serveCampMinder swaps a global.
+func TestPersonsSync_AnAnswerWithNobodyRetiresNoHousehold(t *testing.T) {
+	t.Setenv("CAMPMINDER_SEASON_ID", fmt.Sprint(quietTestYear-1)) // the aid step is not run
+	app := newUnreadableReadsApp(t)
+	saveRecord(t, app, attendeesCollection, map[string]any{"person_id": 1, "status_id": 2, "year": quietTestYear})
+	saveRecord(t, app, "persons", map[string]any{"cm_id": 1, "year": quietTestYear})
+	saveRecord(t, app, "households", map[string]any{"cm_id": 7, "year": quietTestYear})
+	serveCampMinder(t, fakeCampMinder{"staff": {}, "persons": {}})
+
+	quietVerdict(NewPersonsSync(app, newTestCampMinderClient(t, quietTestYear)))
+
+	for _, collection := range []string{"persons", "households"} {
+		if n := countRows(t, app, collection, "retired_at = ''"); n != 1 {
+			t.Errorf("%d live rows in %s, want the one stored before the run", n, collection)
+		}
 	}
 }
