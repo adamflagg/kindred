@@ -151,7 +151,7 @@ func TestGetBunkAssignments_StopsRetryingWhenTheContextEnds(t *testing.T) {
 	srv := slowThenOK(&calls, 100, `{"Results":[]}`)
 	defer srv.Close()
 
-	_, err := shortTimeoutClient(srv).GetBunkAssignments(ctx, []int{1}, []int{2}, 1, 500)
+	_, err := shortTimeoutClient(srv).GetBunkAssignments(ctx, []int{1}, []int{2}, 500)
 	if err == nil {
 		t.Fatal("GetBunkAssignments returned nil error")
 	}

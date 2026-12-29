@@ -656,63 +656,40 @@ func (c *Client) GetAttendeesPage(page, pageSize int) (results []map[string]any,
 	return response.Results, hasMore, nil
 }
 
-// GetPersons retrieves person records by IDs
+// GetPersons retrieves person records by IDs, in several requests when the list is too long for one
+// (long_lists.go). An error means no records at all: a part that failed is never left out of the
+// answer.
 func (c *Client) GetPersons(ctx context.Context, personIDs []int) ([]map[string]any, error) {
-	if len(personIDs) == 0 {
-		return nil, nil
+	params := url.Values{}
+	params.Set(paramClientID, c.clientID)
+	params.Set(paramSeasonID, strconv.Itoa(c.seasonID))
+	for _, include := range []string{
+		"includecamperdetails", "includecontactdetails", "includerelatives",
+		"includefamilypersons", "includehouseholddetails", "includetags",
+	} {
+		params.Set(include, paramValueTrue)
 	}
 
-	// Build URL with multiple ID parameters matching Python implementation
-	personsURL := fmt.Sprintf("%s/persons", c.apiBase())
-
-	// Start with standard parameters
-	values := url.Values{}
-	values.Add(paramClientID, c.clientID)
-	values.Add(paramSeasonID, strconv.Itoa(c.seasonID))
-	values.Add("includecamperdetails", paramValueTrue)
-	values.Add("includecontactdetails", paramValueTrue)
-	values.Add("includerelatives", paramValueTrue)
-	values.Add("includefamilypersons", paramValueTrue)
-	values.Add("includehouseholddetails", paramValueTrue)
-	values.Add("includetags", paramValueTrue)
-	values.Add(paramPageNumber, "1")
-	values.Add(paramPageSize, strconv.Itoa(len(personIDs)))
-
-	// Add multiple ID parameters, filtering out invalid IDs
-	validIDCount := 0
-	for _, id := range personIDs {
-		if id > 0 { // Only include valid positive IDs
-			values.Add("id", strconv.Itoa(id))
-			validIDCount++
+	const idParam = "id"
+	var people []map[string]any
+	requests := c.listRequests("persons", params, newIDList(idParam, personIDs))
+	for i, request := range requests {
+		// One page: a person is one row, so the page is as long as the list.
+		body, err := c.getListPage(ctx, "persons", request, 1, len(request[idParam]))
+		if err != nil {
+			return nil, fmt.Errorf("persons request %d of %d: %w", i+1, len(requests), err)
 		}
+
+		var response struct {
+			TotalCount int              `json:"TotalCount"`
+			Results    []map[string]any `json:"Results"`
+		}
+		if err := json.Unmarshal(body, &response); err != nil {
+			return nil, fmt.Errorf("decode persons response: %w", err)
+		}
+		people = append(people, response.Results...)
 	}
-
-	// If no valid IDs after filtering, return early
-	if validIDCount == 0 {
-		return nil, nil
-	}
-
-	// Update pagesize to reflect actual count after filtering
-	values.Set(paramPageSize, strconv.Itoa(validIDCount))
-
-	fullURL := fmt.Sprintf("%s?%s", personsURL, values.Encode())
-
-	// Use makeRequestWithURL since we built a custom URL
-	body, err := c.makeRequestWithURL(ctx, "GET", fullURL)
-	if err != nil {
-		return nil, err
-	}
-
-	var response struct {
-		TotalCount int              `json:"TotalCount"`
-		Results    []map[string]any `json:"Results"`
-	}
-
-	if err := json.Unmarshal(body, &response); err != nil {
-		return nil, fmt.Errorf("decode persons response: %w", err)
-	}
-
-	return response.Results, nil
+	return people, nil
 }
 
 // GetPersonsPage retrieves all persons with pagination (no seasonid for latest data)
@@ -816,48 +793,50 @@ func (c *Client) GetBunkPlansPage(page, pageSize int) (results []map[string]any,
 	return response.Results, hasMore, nil
 }
 
-// GetBunkAssignments retrieves bunk assignments for specified bunk plans and bunks
+// GetBunkAssignments retrieves every bunk assignment of the given bunk plans in the given bunks: all
+// pages, of several requests when the two lists are too long for one (long_lists.go). An error means no
+// assignments at all: a part or page that failed is never left out of the answer.
 func (c *Client) GetBunkAssignments(
-	ctx context.Context, bunkPlanIDs, bunkIDs []int, page, pageSize int,
+	ctx context.Context, bunkPlanIDs, bunkIDs []int, pageSize int,
 ) ([]map[string]any, error) {
-	// Build URL with multiple ID parameters
-	assignURL := fmt.Sprintf("%s/bunks/assignments", c.apiBase())
+	params := url.Values{}
+	params.Set(paramClientID, c.clientID)
+	params.Set(paramSeasonID, strconv.Itoa(c.seasonID))
 
-	// Start with standard parameters
-	values := url.Values{}
-	values.Add(paramClientID, c.clientID)
-	values.Add(paramSeasonID, strconv.Itoa(c.seasonID))
-	values.Add(paramPageNumber, strconv.Itoa(page))
-	values.Add(paramPageSize, strconv.Itoa(pageSize))
+	const path = "bunks/assignments"
+	var groups []map[string]any
+	// Each plan and bunk pair is in one request, so a pair an earlier request brought is a repeat.
+	pair := func(group map[string]any) string { return fmt.Sprint(group["BunkPlanID"], " ", group["BunkID"]) }
+	brought := map[string]bool{}
+	requests := c.listRequests(path, params, newIDList("bunkplanids", bunkPlanIDs), newIDList("bunkids", bunkIDs))
+	for i, request := range requests {
+		earlier := len(groups)
+		for page := 1; ; page++ {
+			body, err := c.getListPage(ctx, path, request, page, pageSize)
+			if err != nil {
+				return nil, fmt.Errorf("bunk assignments request %d of %d, page %d: %w", i+1, len(requests), page, err)
+			}
 
-	// Add multiple bunk plan IDs
-	for _, id := range bunkPlanIDs {
-		values.Add("bunkplanids", strconv.Itoa(id))
+			var response struct {
+				Results []map[string]any `json:"Results"`
+			}
+			if err := json.Unmarshal(body, &response); err != nil {
+				return nil, fmt.Errorf("decode assignments response: %w", err)
+			}
+			if len(response.Results) == 0 {
+				break
+			}
+			for _, group := range response.Results {
+				if !brought[pair(group)] {
+					groups = append(groups, group)
+				}
+			}
+		}
+		for _, group := range groups[earlier:] {
+			brought[pair(group)] = true
+		}
 	}
-
-	// Add multiple bunk IDs
-	for _, id := range bunkIDs {
-		values.Add("bunkids", strconv.Itoa(id))
-	}
-
-	fullURL := fmt.Sprintf("%s?%s", assignURL, values.Encode())
-
-	// Use makeRequestWithURL which now has rate limit handling
-	body, err := c.makeRequestWithURL(ctx, "GET", fullURL)
-	if err != nil {
-		return nil, err
-	}
-
-	var response struct {
-		Results []map[string]any `json:"Results"`
-		Count   int              `json:"count"`
-	}
-
-	if err := json.Unmarshal(body, &response); err != nil {
-		return nil, fmt.Errorf("decode assignments response: %w", err)
-	}
-
-	return response.Results, nil
+	return groups, nil
 }
 
 // CloneWithYear creates a new client instance with a different year.

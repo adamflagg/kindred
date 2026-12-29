@@ -210,6 +210,22 @@ for {
 - `DefaultPageSize = 100` -- General purpose
 - `LargePageSize = 500` -- High-volume operations
 
+## Asking CampMinder for a List of IDs
+
+Two endpoints take a list in the address, one parameter per id: `GET /persons` (`GetPersons`) and
+`GET /bunks/assignments` (`GetBunkAssignments`). An address that is too long gets HTTP 500, not a short
+answer. Both build their requests with `listRequests` (`campminder/long_lists.go`), and so must any new
+call that sends a list:
+
+- each id is sent once, lowest first;
+- a list that doesn't fit in `maxAddressLength` goes in several requests, each read to its own last page;
+- with two lists, each pair of ids is in exactly one request;
+- one failed request is an error for the whole call, never a shorter answer.
+
+A job fetches everything before it writes (`bunk_assignments`, `persons`), so a refused request stores
+nothing and sweeps nothing. The persons job's aid step asks after those writes: a refusal there is counted
+as an error.
+
 ## Orphan Detection
 
 After processing all CampMinder records, delete PocketBase records that no longer exist in CampMinder:

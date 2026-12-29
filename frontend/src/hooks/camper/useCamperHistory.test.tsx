@@ -167,7 +167,7 @@ describe('useCamperHistory', () => {
   it('merges current-year + prior fetcher rows and surfaces a 2022 gap year, sorted -year', async () => {
     priorRows = [
       { year: 2023, sessionName: 'Session 3', sessionType: 'main', bunkName: 'G-8B' },
-      { year: 2022, sessionName: 'Session 3', sessionType: 'main' }, // CM gap: no bunk
+      { year: 2022, sessionName: 'Session 3', sessionType: 'main' }, // no bunk stored
     ]
     const camper = currentCamper({ sessionCmId: 500, sessionType: 'main', bunkName: 'Cabin 5' })
     const { result } = renderHook(() => useCamperHistory(8000101, YEAR, camper, [camper]), {
