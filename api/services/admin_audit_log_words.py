@@ -110,7 +110,7 @@ SYNC_NAME: dict[str, str] = {
     "financial_aid_applications": "FA Applications",
     "aid_postings": "Aid Ledger",
     "grant_placements": "Grant Placements",
-    "household_demographics": "Demographics",
+    "household_demographics": "Demographics",  # the job is gone; its old lines still say this
     "camper_transportation": "Transportation",
     "camper_dietary": "Dietary",
     "quest_registrations": "Quest Regs",

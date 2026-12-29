@@ -20,7 +20,6 @@ import {
   Home,
   Sparkles,
   HandCoins,
-  Heart,
   Database,
   GitBranch,
   Bus,
@@ -273,13 +272,6 @@ export const YEAR_SYNC_TYPES = [
     syncedSeasonsOnly: true,
   },
   {
-    id: 'household_demographics',
-    name: 'Demographics',
-    icon: Heart,
-    color: 'text-pink-500',
-    phase: 'transform' as SyncPhase,
-  },
-  {
     id: 'camper_transportation',
     name: 'Transportation',
     icon: Bus,
@@ -408,9 +400,18 @@ export const SYNC_TYPES = [...GLOBAL_SYNC_TYPES, ...YEAR_SYNC_TYPES] as const
 
 export type SyncJobId = (typeof SYNC_TYPES)[number]['id']
 
+/** Jobs that are gone, by the name their card had: old Audit Log lines still say it. */
+export const RETIRED_JOB_NAMES: Readonly<Record<string, string>> = {
+  household_demographics: 'Demographics',
+}
+
 /** What every message calls a job: its card's name. A job this build has no card for reads as its id, in words. */
 export function syncJobName(jobId: string): string {
-  return SYNC_TYPES.find((type) => type.id === jobId)?.name ?? jobId.replace(/_/g, ' ')
+  return (
+    SYNC_TYPES.find((type) => type.id === jobId)?.name ??
+    RETIRED_JOB_NAMES[jobId] ??
+    jobId.replace(/_/g, ' ')
+  )
 }
 
 // Backward compatibility alias

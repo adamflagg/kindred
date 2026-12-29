@@ -363,7 +363,7 @@ var serviceGrainDeclarations = []ServiceGrain{
 	{Service: "household_custom_values_family_camp", SameGrainAs: "household_custom_values"},
 
 	// ------------------------------------------------------------- Transform
-	// Ten of the services below carry their own deleteOrphans without embedding
+	// Several services below carry their own orphan sweep without embedding
 	// BaseSyncService at all -- OrphanSweepGuard's doc comment names them. They
 	// build the collapse guard themselves, but the key pair is not readable from
 	// one call site, so declaring one here would assert something nothing reads.
@@ -443,12 +443,6 @@ var serviceGrainDeclarations = []ServiceGrain{
 	{Service: "grant_placements",
 		WritesNothing: "POSTs to FastAPI's grant placement recorder (grant_placements.go); every " +
 			"aid_grant_placements row it causes is appended by the Python side"},
-
-	{Service: "household_demographics", Writes: []CollectionGrain{{
-		Collection: "household_demographics",
-		NoGrain: "HouseholdDemographicsSync.deleteOrphans is hand-rolled -- one of the " +
-			"services that do not embed BaseSyncService",
-	}}},
 
 	{Service: "camper_dietary", Writes: []CollectionGrain{{
 		Collection: "camper_dietary",

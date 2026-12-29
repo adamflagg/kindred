@@ -557,9 +557,9 @@ func (s *PersonsSync) updateRelationsAndCleanup(
 	//
 	// One caveat, recorded so the next reader does not think it was overlooked:
 	// deleteOrphans returns the collapse guard's REFUSAL as well as real query
-	// failures, and household_demographics.go's deleteOrphans doc argues a refusal
-	// is not an infrastructure failure and must not be counted (kindred#2293).
-	// That argument rests on the refusal already reaching the operator as the error
+	// failures, and the derived jobs (camper_dietary.go and its kind) do not count a
+	// refusal: it is the guard working, not an infrastructure failure (kindred#2293).
+	// That rests on the refusal already reaching the operator as the error
 	// Sync() returns, which is true there and false here. So it is counted, and the
 	// refusal's own message -- thresholds, ratio and hint -- is preserved in the
 	// Error log line below; only the run's summary string generalises to

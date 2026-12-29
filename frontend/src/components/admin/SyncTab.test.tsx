@@ -1,9 +1,9 @@
 /**
  * Regression test for #1881: SyncTab's generic sync card computed its Run button's `disabled`
  * state from a hand-maintained list — `isRunning || isPending || runIndividualSync.isPending ||
- * runOnDemandSync.isPending` — that never referenced any of the eleven type-specific mutation
+ * runOnDemandSync.isPending` — that never referenced any of the ten type-specific mutation
  * hooks (family_camp_derived, lodging_assignments, staff_skills,
- * financial_aid_applications, aid_postings, household_demographics, camper_dietary,
+ * financial_aid_applications, aid_postings, camper_dietary,
  * camper_transportation, quest_registrations, staff_applications, staff_vehicle_info). A
  * double-click on one of those cards could submit a second request before status polling
  * flipped the card to "running".
@@ -71,7 +71,6 @@ vi.mock('../../hooks/useSyncCompletionToasts', () => ({
       get aid_postings() {
         return aidPostingsStatus
       },
-      household_demographics: idleStatus,
       camper_dietary: idleStatus,
       quest_registrations: idleStatus,
       staff_applications: idleStatus,
@@ -125,9 +124,6 @@ vi.mock('../../hooks/useFinancialAidApplicationsSync', () => ({
 }))
 vi.mock('../../hooks/useAidPostingsSync', () => ({
   useAidPostingsSync: () => notPending,
-}))
-vi.mock('../../hooks/useHouseholdDemographicsSync', () => ({
-  useHouseholdDemographicsSync: () => notPending,
 }))
 // The mutation under test: camper_dietary was one of the ten hooks missing from the disabled
 // condition entirely. Marking it pending must disable ONLY the Dietary card.

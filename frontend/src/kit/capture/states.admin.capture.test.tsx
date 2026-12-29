@@ -128,9 +128,6 @@ vi.mock('../../hooks/useFinancialAidApplicationsSync', () => ({
   useFinancialAidApplicationsSync: () => mut('x4'),
 }))
 vi.mock('../../hooks/useAidPostingsSync', () => ({ useAidPostingsSync: () => mut('x5') }))
-vi.mock('../../hooks/useHouseholdDemographicsSync', () => ({
-  useHouseholdDemographicsSync: () => mut('x6'),
-}))
 vi.mock('../../hooks/useCamperDietarySync', () => ({ useCamperDietarySync: () => mut('x7') }))
 vi.mock('../../hooks/useCamperTransportationSync', () => ({
   useCamperTransportationSync: () => mut('x8'),

@@ -169,7 +169,7 @@ var syncJobMeta = []JobMeta{
 	// Depends on attendees and divisions. Combined sync: a single CampMinder API call
 	// populates both the persons and households tables (tags are stored as a multi-select
 	// relation on persons). Hourly as well as nightly; the transform jobs that read persons
-	// (demographics, transportation, geography) stay nightly.
+	// (transportation, geography) stay nightly.
 	{ID: "persons", Phase: PhaseSource,
 		Description: "Persons + households from CampMinder",
 		Cadences:    CadenceHourly | CadenceDaily, Triggers: TriggerIndividualRoute | TriggerPhaseRun | TriggerFullRun},
@@ -278,9 +278,6 @@ var syncJobMeta = []JobMeta{
 		Description: "Record where the grants register placed each grant (Camperships past dates)",
 		Cadences:    CadenceDaily, Triggers: TriggerPhaseRun | TriggerFullRun,
 		SyncedSeasonsOnly: true},
-	{ID: "household_demographics", Phase: PhaseTransform,
-		Description: "Compute household demographics from custom values",
-		Cadences:    CadenceDaily, Triggers: TriggerIndividualRoute | TriggerPhaseRun | TriggerFullRun},
 	{ID: "camper_dietary", Phase: PhaseTransform,
 		Description: "Extract camper dietary/allergy info from custom values",
 		Cadences:    CadenceDaily, Triggers: TriggerIndividualRoute | TriggerPhaseRun | TriggerFullRun},
@@ -653,10 +650,10 @@ type Stats struct {
 	Skipped     int `json:"skipped"`
 	// SkippedValues counts discarded custom-field VALUES, not records (kindred#2356).
 	// camper_transportation.go, staff_applications.go, staff_vehicle_info.go,
-	// quest_registrations.go, and household_demographics.go all discard individual
-	// unmapped BUS-*/App-*/SVI-*/Quest-*/Q-*/HH-* answers while still creating the
+	// and quest_registrations.go all discard individual
+	// unmapped BUS-*/App-*/SVI-*/Quest-*/Q-* answers while still creating the
 	// record they belong to (see the routed-field cases in their own
-	// loadPersonCustomValues / aggregateToRows tests) -- before this counter existed,
+	// loadPersonCustomValues tests) -- before this counter existed,
 	// those discards were folded into Skipped, so a toast with more skipped than
 	// created looked like that many records were dropped, when they were really
 	// individual answers across some subset of the rows that WERE created.
@@ -3077,11 +3074,6 @@ func (o *Orchestrator) servicesForYear(year int, debug bool) map[string]Service 
 	grantPlacements.Record = TriggerGrantPlacements
 	s.add("grant_placements", grantPlacements)
 
-	// Household demographics (computed from HH- fields + household custom values)
-	householdDemographics := NewHouseholdDemographicsSync(o.app)
-	householdDemographics.Year = year
-	s.add("household_demographics", householdDemographics)
-
 	// Camper dietary (derived from Family Medical-* fields)
 	camperDietary := NewCamperDietarySync(o.app)
 	camperDietary.Year = year
@@ -3837,9 +3829,6 @@ func (o *Orchestrator) InitializeSyncServices() error {
 	grantPlacementsDefaultSync := NewGrantPlacementsSync()
 	grantPlacementsDefaultSync.Record = TriggerGrantPlacements
 	o.RegisterService("grant_placements", grantPlacementsDefaultSync)
-
-	// Household demographics (computes from HH- fields + household custom values - on-demand)
-	o.RegisterService("household_demographics", NewHouseholdDemographicsSync(o.app))
 
 	// Camper dietary (computes from Family Medical-* fields)
 	o.RegisterService("camper_dietary", NewCamperDietarySync(o.app))

@@ -11,7 +11,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import type { AuditEntry } from '../../../types/auditLog'
-import { SYNC_PHASES, SYNC_TYPES } from '../syncTypes'
+import { RETIRED_JOB_NAMES, SYNC_PHASES, SYNC_TYPES } from '../syncTypes'
 import {
   TYPE_LABEL,
   describeEntry,
@@ -700,7 +700,7 @@ describe('the lines the search is held to', () => {
   it('the sync cards’ names', () => {
     const names = (list: ReadonlyArray<{ id: string; name: string }>) =>
       Object.fromEntries(list.map(({ id, name }) => [id, name]))
-    expect(names(SYNC_TYPES)).toEqual(shared.sync_names)
+    expect({ ...names(SYNC_TYPES), ...RETIRED_JOB_NAMES }).toEqual(shared.sync_names)
     expect(names(SYNC_PHASES)).toEqual(shared.sync_phases)
   })
 

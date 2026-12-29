@@ -225,7 +225,6 @@ export interface SyncStatusResponse {
   financial_aid_applications: SyncStatus
   aid_postings: SyncStatus
   grant_placements: SyncStatus // Campership 3c-2: the grant placement log, after aid_postings
-  household_demographics: SyncStatus
   camper_dietary: SyncStatus
   camper_transportation: SyncStatus
   quest_registrations: SyncStatus

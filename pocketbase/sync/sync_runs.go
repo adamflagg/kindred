@@ -27,7 +27,7 @@ import (
 // job-type-specific counters as omitempty fields, and the columns mirror that exactly.
 //
 // The rule for what gets a column is: store what cannot be reconstructed, derive what can.
-// So there is deliberately no `kind` column — `household_demographics` is always a transform
+// So there is deliberately no `kind` column — `camper_dietary` is always a transform
 // and `bunks` is always an API sync, so storing it would duplicate a static fact and create a
 // second place for it to be wrong. `trigger` gets a column for the opposite reason: nothing
 // in a finished row says whether it came from the 3am cron or an operator pressing a button.

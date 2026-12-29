@@ -21,6 +21,7 @@ particular `processAdults` no longer merges in load order: kindred#2520 added
 `customValueEntry.personCMID` and sorts by it, so the winner is repeatable across a resync
 (`loadPersonCustomValues` still pages by `id`, only for safe paging). Where a section below says
 a site "sorts by `id`" or is "unfixed", re-check the code before relying on it.
+`household_demographics` (`#2260`) is gone altogether since 2026-12-28, its job and its table: nothing read it.
 
 ---
 

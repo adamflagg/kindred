@@ -207,7 +207,7 @@ For jobs with other custom parameters (session, etc.), similar pattern applies.
 
 An export somebody asks for has no such filter and writes every tab. In the automatic runs (`GOOGLE_SHEETS_AUTO_EXPORT=true`), three exceptions rewrite a tab whose own job changed nothing. Sunday's 02:00 run writes every tab of both synced seasons and of the globals workbook: a job a staff member runs on its own saves its rows without exporting them, the nightly then finds nothing left to change, and this is what brings that tab up to date within a week. The tabs of every hourly job (sessions, attendees, persons and households, bunk assignments) are always written by a nightly or full run, because the hourly run has already saved the day's changes (`Orchestrator.exportFilter`). And when a workbook's `sheets_workbooks` row says `error`, or no export has filled the workbook yet, the next export writes every tab; the row goes back to `ok` only when all of them were written.
 
-**Removing a tab takes two edits.** The exporter never deletes a tab it stopped writing, so take the table out of the export configs and add the tab's exact name to `retiredExportTabs` (`sync/multi_workbook_export.go`). The next export of the current season deletes it from every season's workbook, the seasons it does not export included, even when nothing changed. While the export is paused no nightly does that, so press **Full Export** after the deploy; one season's own button on Manage > Sheets ("Export 2027") clears that season's workbook only (`SyncForYears`). `person_custom_values` and `household_custom_values` left this way and must not come back: their tabs copied every custom answer, unfiltered (`TestCustomValuesAreNeverExportedToSheets`). `household_demographics` left the same way (`TestHouseholdDemographicsAreNeverExportedToSheets`): it holds what families answered about their home and background, and no page in Kindred reads that table. (The camper page's Congregation comes from the same CampMinder question, but through `persons.normalized_congregation`.)
+**Removing a tab takes two edits.** The exporter never deletes a tab it stopped writing, so take the table out of the export configs and add the tab's exact name to `retiredExportTabs` (`sync/multi_workbook_export.go`). The next export of the current season deletes it from every season's workbook, the seasons it does not export included, even when nothing changed. While the export is paused no nightly does that, so press **Full Export** after the deploy; one season's own button on Manage > Sheets ("Export 2027") clears that season's workbook only (`SyncForYears`). `person_custom_values` and `household_custom_values` left this way and must not come back: their tabs copied every custom answer, unfiltered (`TestCustomValuesAreNeverExportedToSheets`). The Household Demographics tab left the same way, and its table went after it: `household_demographics` and its nightly job copied what families answered about their home and background, and nothing read the copy (migration `1500000299`). The answers themselves stay in the two custom-values tables. (The camper page's Congregation comes from the same CampMinder question, but through `persons.normalized_congregation`.)
 
 **The two rows above are independent.** A job may need a `SyncJobToCollections` entry and **no**
 export config at all — that is the correct shape for anything writing data that must never reach a
@@ -294,7 +294,6 @@ history anywhere in the database.
 | `camper_transportation`  | How a camper arrives and leaves                       | person × session                                           | applies                                                                                                                                             |
 | `quest_registrations`    | Answers from the Quest registration form              | person × year                                              | applies                                                                                                                                             |
 | `staff_skills`           | Skills and certifications staff report                | person, not enrollment                                     | does not apply — staff are not attendees                                                                                                            |
-| `household_demographics` | Family background, custody and congregation answers   | **(household, person, year)** — re-grained by kindred#2260 | applies to the person-attributed rows, which are nearly all; the few `person_id = 0` rows carry genuinely household-level answers and are outside it |
 
 **The point worth stating plainly: a dashboard that reads `camper_dietary` unfiltered is wrong by enough
 to matter, in both seasons measured.** That gap is the whole reason this rule exists: the three
@@ -306,14 +305,6 @@ carry stale rows for people no longer actively enrolled.
 only so the export-skip optimisation knows which collections a sync job writes; nothing there touches
 a row. The one real live reader, `GetReadableYearExports()`, covers `staff_skills`: staff are not
 attendees, so it genuinely has no enrollment to check.
-
-⚠️ **`household_demographics` has no reader either, since its Sheets tab was dropped (kindred#2836),
-and it IS inside the predicate.** kindred#2260 re-grained it to one row per (household, person, year),
-so nearly every row is attributed to a specific camper.
-`loadPersonHouseholdMapping` admits any person with a household that year **regardless of enrollment
-status**, so a cancelled camper keeps a row. Anyone adding a reader of this table must decide the
-enrollment question deliberately rather than inheriting the old "household-grain, does not apply"
-answer, which was true before that change and is false now.
 
 This rule is written down for whoever builds the first reader of `camper_dietary`,
 `camper_transportation`, or `quest_registrations` — a future staff dashboard or PDF export — so that
@@ -530,7 +521,7 @@ A historical replay differs from a synced season's run in three more ways:
   rows they kept ("Keeping orphans on a historical or closed-season run"). CampMinder's answer for an old season
   drifts from what Kindred stored (merges, purges, staff-only people the feed no longer returns),
   and a deleted session takes that season's bunk assignments, bunk plans and lodging rows with it,
-  a deleted person its bunk assignments, aid applications, demographics, original bunk requests
+  a deleted person its bunk assignments, aid applications, original bunk requests
   and custom values, a deleted household its `family_camp_*` rows.
 - **A closed season (older than N−1, `isClosedSeason`) also keeps its custom values and what is
   derived from them** (owner ruling NOD-DB-6 = A): the `person_custom_values` and
@@ -541,7 +532,7 @@ A historical replay differs from a synced season's run in three more ways:
   replay and for a named single job of a closed year (`?service=X&year=<closed>`).
   `family_camp_derived` and `financial_aid_applications` also decide it from their own year, so
   their Manage > Sync cards and Run Phase transform keep too. The family-camp dry run reports these
-  rows as `kept`, never `would_delete`. `household_demographics`, `camper_dietary`,
+  rows as `kept`, never `would_delete`. `camper_dietary`,
   `camper_transportation` and `quest_registrations` keep and count their sweeps the same way (see
   the next bullet). Every other sweep runs, the attendees sweep included.
   A duplicate adult slot (`dedupeAdultSlots`' loser) is kept on a closed season too: the newer
@@ -550,7 +541,7 @@ A historical replay differs from a synced season's run in three more ways:
 - **A closed season's custom values, and every job built from them, create but never update**
   (owner ruling 2026-12-08, `sync/closed_season_create_only.go`). The set
   (`closedSeasonCreateOnlyJobs`): `person_custom_values` and `household_custom_values` (scoped
-  variants included), `family_camp_derived`, `financial_aid_applications`, `household_demographics`,
+  variants included), `family_camp_derived`, `financial_aid_applications`,
   `camper_dietary`, `camper_transportation`, `quest_registrations`, `lodging_assignments`,
   `staff_skills`, `staff_applications` and `staff_vehicle_info`. CampMinder answers an old season
   with present-day values, so a missing row is created (an old season's aid-form rows or cabins

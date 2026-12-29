@@ -162,9 +162,8 @@ func TestReadersByName(t *testing.T) {
 			[]string{"analytics", "financial_aid_applications"}},
 		{"Analytics only", 1, []string{"Total Adults-FC", "Adults"}, []string{"analytics"}},
 		{"buses", 1, []string{"BUS-to camp", "Bus"}, []string{"camper_transportation"}},
-		{"congregation, read twice", 1, []string{"HH-Name of Congregation", "Congregation"},
-			[]string{"household_demographics", "normalize_geographic"}},
-		{"household side", 1, []string{"Custody Issues", "Custody"}, []string{"household_demographics"}},
+		{"congregation", 1, []string{"HH-Name of Congregation", "Congregation"}, []string{"normalize_geographic"}},
+		{"family background, collected and read by no job", 1, []string{"Custody Issues", "Custody"}, []string{}},
 		{"Quest", 1, []string{"Q-Why come?", "Why"}, []string{"quest_registrations"}},
 		{"staff application", 1, []string{"App-Qualifications", "Skills"}, []string{"staff_applications"}},
 		{"staff vehicle", 1, []string{"SVI-which friend", "Friend"}, []string{"staff_vehicle_info"}},
@@ -185,9 +184,8 @@ func TestReadersByName(t *testing.T) {
 		// Analytics knows only its own numbers, so another question with one of its names is counted.
 		{"another numbered question took an Analytics name", 36528,
 			[]string{"Family Camp-Anything else", "Total Adults-FC"}, []string{"analytics"}},
+		{"congregation, by number", congregationQuestionCMID, []string{congregationQuestion, "Congregation"}, []string{}},
 		// A job that fills a Google Sheets tab still finds it by name.
-		{"found by number in Geo Data, by name in household_demographics", congregationQuestionCMID,
-			[]string{congregationQuestion, "Congregation"}, []string{"household_demographics"}},
 		{"found by number on the weekend, by name in camper_dietary", 36870,
 			[]string{"Family Medical-Allergies", "Allergies"}, []string{"camper_dietary"}},
 		{"no longer collected", raceFieldCMID, []string{"BUS-to camp", "Bus"}, []string{}},

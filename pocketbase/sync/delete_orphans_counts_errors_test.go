@@ -17,8 +17,7 @@ import (
 // One case per representative service is enough to pin the shape -- see
 // kindred#2347's "one test per file is overkill" note -- rather than
 // duplicating this across all eight files it touches. camper_dietary and
-// quest_registrations cover the simple map[string]string existing-set shape;
-// household_demographics covers the composite-key shape.
+// quest_registrations cover the simple map[string]string existing-set shape.
 func TestPerServiceDeleteOrphansCountsBlockedDeletesAsErrors(t *testing.T) {
 	t.Parallel()
 
@@ -77,41 +76,6 @@ func TestPerServiceDeleteOrphansCountsBlockedDeletesAsErrors(t *testing.T) {
 			makeQuestRegistrationKey(9001, 2026): {personID: 9001, year: 2026},
 		}
 		existing := map[string]string{makeQuestRegistrationKey(9002, 2026): orphan.Id}
-
-		deleted, err := s.deleteOrphans(context.Background(), records, existing, 2026)
-		if err != nil {
-			t.Fatalf("deleteOrphans: %v", err)
-		}
-		if deleted != 0 {
-			t.Errorf("deleted = %d, want 0 -- the delete was blocked", deleted)
-		}
-		if s.Stats.Errors != 1 {
-			t.Errorf("Stats.Errors = %d, want 1 -- a blocked delete must count as a failure", s.Stats.Errors)
-		}
-	})
-
-	t.Run("household_demographics", func(t *testing.T) {
-		t.Parallel()
-		app := newOrphanSweepTestApp(t, "household_demographics", "household", "person_id")
-		col, err := app.FindCollectionByNameOrId("household_demographics")
-		if err != nil {
-			t.Fatalf("find household_demographics: %v", err)
-		}
-		orphan := core.NewRecord(col)
-		orphan.Set("household", "hh_fixed")
-		orphan.Set("person_id", 2)
-		orphan.Set("year", 2026)
-		if saveErr := app.Save(orphan); saveErr != nil {
-			t.Fatalf("save orphan: %v", saveErr)
-		}
-		blockDeleteWithRequiredRelation(t, app, col, orphan.Id)
-
-		s := NewHouseholdDemographicsSync(app)
-		s.SyncSuccessful = true
-		records := map[string]*householdDemographicsRecord{
-			MakeCompositeKey("hh_fixed", 1, 2026): {householdPBID: "hh_fixed", personCMID: 1, year: 2026},
-		}
-		existing := map[string]string{MakeCompositeKey("hh_fixed", 2, 2026): orphan.Id}
 
 		deleted, err := s.deleteOrphans(context.Background(), records, existing, 2026)
 		if err != nil {

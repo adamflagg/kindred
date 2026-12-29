@@ -19,8 +19,7 @@ import (
 // count of the last run alone would be gone at the next one.
 const renameNoticeDays = 30
 
-// congregationQuestion is the one question normalize_geographic reads. household_demographics reads
-// it too, by its name.
+// congregationQuestion is the one question normalize_geographic reads.
 const (
 	congregationQuestion     = "HH-Name of Congregation"
 	congregationQuestionCMID = 34485
@@ -54,7 +53,6 @@ var questionReaders = []struct {
 	{"camper_transportation", routes(MapTransportationFieldToColumn)},
 	{serviceNameFamilyCampDerived, func(name string) bool { return routedFamilyCampFields[normalizeFieldName(name)] }},
 	{serviceNameFinancialAidApplications, func(name string) bool { return isFAFieldName(normalizeFieldName(name)) }},
-	{serviceNameHouseholdDemographics, routes(MapHHFieldToColumn, MapHouseholdFieldToColumn)},
 	{"normalize_geographic", func(name string) bool { return name == congregationQuestion }},
 	{"quest_registrations", routes(MapQuestFieldToColumn)},
 	{serviceNameStaffApplications, routes(MapStaffAppFieldToColumn)},

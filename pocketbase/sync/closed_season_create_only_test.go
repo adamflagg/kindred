@@ -21,7 +21,7 @@ func TestClosedSeasonCreateOnlySet(t *testing.T) {
 	want := []string{
 		serviceNamePersonCustomValues, serviceNameHouseholdCustomValues,
 		serviceNameFamilyCampDerived, serviceNameFinancialAidApplications,
-		"household_demographics", "camper_dietary", "camper_transportation", "quest_registrations",
+		"camper_dietary", "camper_transportation", "quest_registrations",
 		"lodging_assignments", "staff_skills", "staff_applications", "staff_vehicle_info",
 	}
 	got := slices.Sorted(slices.Values(closedSeasonCreateOnlyJobs))
@@ -56,9 +56,9 @@ func TestClosedSeasonCreateOnlyReachesTheRealInstances(t *testing.T) {
 			t.Errorf("%s (%T) cannot be switched to a closed-season run", id, svc)
 		}
 	}
-	// Eight derived jobs, the two custom-values jobs and their two scoped variants.
-	if checked != 12 {
-		t.Errorf("checked %d instances, want 12", checked)
+	// Seven derived jobs, the two custom-values jobs and their two scoped variants.
+	if checked != 11 {
+		t.Errorf("checked %d instances, want 11", checked)
 	}
 }
 
@@ -108,7 +108,7 @@ func TestRunWrappersSwitchAClosedSeasonsCreateOnlyJobs(t *testing.T) {
 		closed bool
 	}{
 		{"card, closed year", "camper_dietary", 2019, "card", true},
-		{"card, 2025 is closed", "household_demographics", 2025, "card", true},
+		{"card, 2025 is closed", "camper_transportation", 2025, "card", true},
 		{"card, N-1", "camper_dietary", 2026, "card", false},
 		{"card, primary", "camper_dietary", 2027, "card", false},
 		{"card, job outside the set", "normalize_geographic", 2019, "card", false},

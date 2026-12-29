@@ -495,14 +495,6 @@ func InitializeSyncService(app *pocketbase.PocketBase, e *core.ServeEvent) error
 		return handleAidPostingsSync(e, scheduler)
 	}))
 
-	// Household demographics sync
-	// Computes demographics from HH- custom values + household custom values
-	// Accepts required ?year=YYYY parameter
-	e.Router.POST("/api/custom/sync/household-demographics",
-		requireAdmin(func(e *core.RequestEvent) error {
-			return handleHouseholdDemographicsSync(e, scheduler)
-		}))
-
 	// Camper dietary sync
 	// Extracts Family Medical-* fields from person_custom_values
 	// Accepts required ?year=YYYY parameter
@@ -2923,60 +2915,6 @@ func handleFinancialAidApplicationsSync(e *core.RequestEvent, scheduler *Schedul
 
 	return e.JSON(http.StatusOK, map[string]any{
 		"message":  "Financial aid applications extraction started",
-		"status":   "started",
-		"syncType": syncType,
-		"year":     year,
-		"dry_run":  dryRun,
-	})
-}
-
-// handleHouseholdDemographicsSync handles the household demographics computation endpoint
-// Accepts required ?year=YYYY parameter to compute demographics for a specific year
-func handleHouseholdDemographicsSync(e *core.RequestEvent, scheduler *Scheduler) error {
-	orchestrator := scheduler.GetOrchestrator()
-	syncType := serviceNameHouseholdDemographics
-
-	// Parse required year parameter
-	yearParam := e.Request.URL.Query().Get("year")
-	if yearParam == "" {
-		return e.JSON(http.StatusBadRequest, map[string]any{
-			"error": errMissingYearParam,
-		})
-	}
-
-	year, err := strconv.Atoi(yearParam)
-	if err != nil || !ValidSyncYear(year) {
-		return e.JSON(http.StatusBadRequest, map[string]any{
-			"error": fmt.Sprintf("Invalid year parameter. Must be between %d and %d.",
-				syncYearMin, syncYearMax),
-		})
-	}
-
-	// Parse optional dry-run parameter
-	dryRunParam := e.Request.URL.Query().Get("dry_run")
-	dryRun := dryRunParam == boolTrueStr || dryRunParam == "1"
-
-	// Request-scoped instance — never the shared registered singleton (#1881).
-	service := NewHouseholdDemographicsSync(e.App)
-	service.Year = year
-	service.DryRun = dryRun
-
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
-	defer cancel()
-
-	origin := newBatch(triggerManual).forYear(year).forDryRun(dryRun)
-	if err := orchestrator.RunSingleSyncWithService(ctx, syncType, service, origin); err != nil {
-		return e.JSON(http.StatusConflict, map[string]any{
-			"error":    "Household demographics computation already in progress",
-			"status":   "running",
-			"syncType": syncType,
-		})
-	}
-
-	slog.Info("Starting household_demographics computation", "year", year, "dry_run", dryRun)
-
-	return e.JSON(http.StatusOK, map[string]any{
-		"message":  "Household demographics computation started",
 		"status":   "started",
 		"syncType": syncType,
 		"year":     year,

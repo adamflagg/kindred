@@ -51,7 +51,7 @@ var allowedDirectApps = map[string]string{
 	// replays every pb_migrations/*.js through jsvm, so it is testing the real
 	// migrations rather than a fixture. It runs only in the Migrations & Schema
 	// Agreement job, without the race detector, and stays as it is.
-	"main_anonymous_access_test.go:newMigratedTestApp": "replays pb_migrations on an empty dir (!race)",
+	"main_anonymous_access_test.go:newTestAppMigratedFrom": "replays pb_migrations on an empty dir (!race)",
 
 	// These clone the database the Migrations job's smoke test booted with the
 	// real pb_migrations (KINDRED_PROD_SCHEMA_DB), so the schema under test is

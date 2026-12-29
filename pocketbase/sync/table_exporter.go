@@ -81,7 +81,6 @@ var SyncJobToCollections = map[string][]string{
 	"staff_skills":               {"staff_skills"},
 	"financial_aid_applications": {"financial_aid_applications"},
 	"aid_postings":               {"aid_postings", "aid_sources", "aid_household_links"},
-	"household_demographics":     {"household_demographics"},
 	"camper_dietary":             {"camper_dietary"},
 	"camper_transportation":      {"camper_transportation"},
 	"quest_registrations":        {"quest_registrations"},
@@ -809,9 +808,6 @@ func GetReadableYearExports() []ExportConfig {
 		// Person and Household Custom Values are deliberately absent: they copied every custom
 		// answer, unfiltered, to the same wider audience (owner ruling 2026-12-23). Guarded by
 		// TestCustomValuesAreNeverExportedToSheets; deleteRetiredTabs removes the old tabs.
-		// Household Demographics is absent too (owner ruling 2026-12-26): it held what families
-		// answered about their home and background, and no page in Kindred reads that table.
-		// Guarded by TestHouseholdDemographicsAreNeverExportedToSheets.
 	}
 }
 
