@@ -46,17 +46,19 @@ const HEADROOM_PX = 8
 describe('session label width (no label is cut)', () => {
   it.each(LONGEST_REAL_LABELS)('fits %s whole', (raw, type, px) => {
     // The short form never cuts a name itself, so the column has to fit it whole.
-    expect(sessionName(raw, type, 'short')).not.toMatch(/(\.\.\.|…)$/)
+    expect(sessionName(raw, type, 'short', 2027)).not.toMatch(/(\.\.\.|…)$/)
     expect(SESSION_LABEL_WIDTH).toBeGreaterThanOrEqual(px + HEADROOM_PX)
   })
 
   it('the short form of the longest real names is the full name (nothing to measure but it)', () => {
-    expect(sessionName('Teen Leadership Institute', 'tli', 'short')).toBe(
+    expect(sessionName('Teen Leadership Institute', 'tli', 'short', 2027)).toBe(
       'Teen Leadership Institute'
     )
-    expect(sessionName('Northwest Trail Quest', 'quest', 'short')).toBe('Northwest Trail Quest')
-    expect(sessionName('Trail Sisters Quest', 'quest', 'short')).toBe('Trail Sisters Quest')
-    expect(sessionName('All-Gender Cabin-Session 3 (9th & 10th grades)', 'ag', 'short')).toBe(
+    expect(sessionName('Northwest Trail Quest', 'quest', 'short', 2027)).toBe(
+      'Northwest Trail Quest'
+    )
+    expect(sessionName('Trail Sisters Quest', 'quest', 'short', 2027)).toBe('Trail Sisters Quest')
+    expect(sessionName('All-Gender Cabin-Session 3 (9th & 10th grades)', 'ag', 'short', 2027)).toBe(
       'AG 3 (9-10)'
     )
   })
@@ -83,17 +85,19 @@ describe('Cancellations by Session', () => {
   it('labels each bar with the short session name', () => {
     const { data, sorted } = transformCancelSessionData(
       [cancelRow(1, 'Session 1'), cancelRow(2, AG_RAW)] as never,
+      2027,
       dates,
       types
     )
     const ag = data[sorted.findIndex((s) => s.session_name === AG_RAW)]
-    expect(ag?.name).toBe(sessionName(AG_RAW, 'ag', 'short'))
+    expect(ag?.name).toBe(sessionName(AG_RAW, 'ag', 'short', 2027))
     expect(ag?.name).not.toBe(AG_RAW)
   })
 
   it('keeps the sorted rows in step with the bars, so a click opens the right session', () => {
     const { data, sorted } = transformCancelSessionData(
       [cancelRow(2, AG_RAW), cancelRow(1, 'Session 1')] as never,
+      2027,
       dates,
       types
     )
@@ -103,7 +107,8 @@ describe('Cancellations by Session', () => {
         sessionName(
           sorted[i]?.session_name ?? '',
           types[sorted[i]?.session_name as keyof typeof types],
-          'short'
+          'short',
+          2027
         )
       )
     })
@@ -128,12 +133,13 @@ describe('Waitlist by Session', () => {
           enrolled_in: [{ session_cm_id: 1, session_name: AG_RAW, session_type: 'ag', count: 1 }],
         },
       ] as never,
+      2027,
       dates,
       types
     )
-    expect(data[0]?.name).toBe(sessionName(AG_RAW, 'ag', 'short'))
+    expect(data[0]?.name).toBe(sessionName(AG_RAW, 'ag', 'short', 2027))
     expect(segments.find((s) => s.key === 'session_1')?.label).toBe(
-      sessionName(AG_RAW, 'ag', 'short')
+      sessionName(AG_RAW, 'ag', 'short', 2027)
     )
   })
 

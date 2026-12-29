@@ -1,8 +1,10 @@
+import type { ReactElement } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../contexts/AuthContext'
 import { FullPageSpinner } from '../kit/States'
 
-export const ProtectedRoute = () => {
+/** `children` is what a signed-in person gets: the routes themselves, or a gate of its own in front of them. */
+export const ProtectedRoute = ({ children = <Outlet /> }: { children?: ReactElement }) => {
   const { user, isLoading, isBypassMode } = useAuth()
   const location = useLocation()
 
@@ -15,7 +17,7 @@ export const ProtectedRoute = () => {
 
   // In bypass mode, always allow access (AuthContext provides mock user)
   if (isBypassMode) {
-    return <Outlet />
+    return children
   }
 
   if (!user) {
@@ -26,5 +28,5 @@ export const ProtectedRoute = () => {
   }
 
   // If authenticated, render the child routes
-  return <Outlet />
+  return children
 }

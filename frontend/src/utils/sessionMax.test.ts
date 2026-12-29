@@ -5,7 +5,9 @@ import { maxGap, maxWaits, placesLeft } from './sessionMax'
 describe('maxGap: why a session shows no Max', () => {
   it('says Max not set, and names nothing when nothing is set', () => {
     expect(maxGap()).toBe('Max not set')
-    expect(maxGap(maxWaits({ session_name: 'Session 2', max_missing: null }))).toBe('Max not set')
+    expect(maxGap(maxWaits({ session_name: 'Session 2', max_missing: null }, 2027))).toBe(
+      'Max not set'
+    )
   })
 
   it('names what waits for one when the others have theirs', () => {
@@ -14,7 +16,7 @@ describe('maxGap: why a session shows no Max', () => {
       session_type: 'main',
       max_missing: ['Session 2', 'All-Gender Cabin-Session 2 (7th & 8th grades)'],
     }
-    expect(maxGap(maxWaits(row))).toBe('Max not set for Session 2, AG 2 (7-8)')
+    expect(maxGap(maxWaits(row, 2027))).toBe('Max not set for Session 2, AG 2 (7-8)')
   })
 })
 

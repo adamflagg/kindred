@@ -200,7 +200,8 @@ export function HouseholdYearMembersModal({
   const headcount = adults.length + children.length
   const tabNames = seasonSessionNames(
     sessions.map((session) => ({ name: session.name ?? '', session_type: 'family' })),
-    'tiny'
+    'tiny',
+    row.year ?? 0
   )
 
   const header = (

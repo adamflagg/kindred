@@ -60,7 +60,7 @@ function detailRows(
   isComparing: boolean,
   links: Record<string, string> = {}
 ) {
-  return buildSessionDetailRows(current, prior, isComparing, seasons(current, prior, links))
+  return buildSessionDetailRows(2027, current, prior, isComparing, seasons(current, prior, links))
 }
 
 describe('buildSessionDetailRows', () => {
@@ -117,7 +117,7 @@ describe('buildSessionDetailRows', () => {
   })
 
   it('waits for the lineage map: without one there is no comparison', () => {
-    const rows = buildSessionDetailRows([s('Session A', 10)], [s('Session A', 8)], true, null)
+    const rows = buildSessionDetailRows(2027, [s('Session A', 10)], [s('Session A', 8)], true, null)
 
     expect(rows).toEqual([expect.objectContaining({ priorEnrolled: null, retired: false })])
   })
@@ -392,7 +392,7 @@ describe('a picked session that is one of several (a split or a merge)', () => {
 
   it('compares every part of a split together on one row, as the cards above do', () => {
     const current = [north, south]
-    const rows = buildSessionDetailRows(current, [three], true, linked(current, [three]), {
+    const rows = buildSessionDetailRows(2027, current, [three], true, linked(current, [three]), {
       enrolled: 84,
       prior: 89,
     })
@@ -416,7 +416,7 @@ describe('a picked session that is one of several (a split or a merge)', () => {
       s('Session 6 East', 50, { session_cm_id: 1000061 }),
       s('Session 6 West', 50, { session_cm_id: 1000062 }),
     ]
-    const rows = buildSessionDetailRows(current, prior, true, linked(current, prior), {
+    const rows = buildSessionDetailRows(2027, current, prior, true, linked(current, prior), {
       enrolled: 50,
       prior: 50,
     })
@@ -430,7 +430,7 @@ describe('a picked session that is one of several (a split or a merge)', () => {
     const current = [north, south]
     const prior = current.map((r) => ({ ...r, count: r.count - 3 }))
     // One lineage in both seasons, so either part's lineage reaches both of last year's
-    const rows = buildSessionDetailRows(current, prior, true, linked(current, prior), {
+    const rows = buildSessionDetailRows(2027, current, prior, true, linked(current, prior), {
       enrolled: 84,
       prior: 80,
     })
@@ -442,7 +442,7 @@ describe('a picked session that is one of several (a split or a merge)', () => {
 
   it('puts the comparison on the part that kept its id, else the lowest id, as Today does', () => {
     const lead = (current: SessionBreakdown[], prior: SessionBreakdown[]) =>
-      buildSessionDetailRows(current, prior, true, linked(current, prior), {
+      buildSessionDetailRows(2027, current, prior, true, linked(current, prior), {
         enrolled: 84,
         prior: 89,
       }).map((r) => [r.sessionName, r.priorEnrolled, r.delta, r.together])
@@ -460,16 +460,16 @@ describe('a picked session that is one of several (a split or a merge)', () => {
     const prior = [three]
     const plain = linked([north], prior)
     const picked = { enrolled: 47, prior: 88 }
-    expect(buildSessionDetailRows([north], prior, true, plain, picked)).toEqual(
-      buildSessionDetailRows([north], prior, true, plain)
+    expect(buildSessionDetailRows(2027, [north], prior, true, plain, picked)).toEqual(
+      buildSessionDetailRows(2027, [north], prior, true, plain)
     )
     const parts = [north, south]
     const none = linked(parts, [])
-    expect(buildSessionDetailRows(parts, [], true, none, { enrolled: 84, prior: 0 })).toEqual(
-      buildSessionDetailRows(parts, [], true, none)
+    expect(buildSessionDetailRows(2027, parts, [], true, none, { enrolled: 84, prior: 0 })).toEqual(
+      buildSessionDetailRows(2027, parts, [], true, none)
     )
     // No session picked: each part pairs by itself, as before
-    const all = buildSessionDetailRows(parts, prior, true, linked(parts, prior))
+    const all = buildSessionDetailRows(2027, parts, prior, true, linked(parts, prior))
     expect(all.map((r) => [r.priorEnrolled, r.delta, r.together])).toEqual([
       [89, -41, null],
       [null, null, null],
@@ -522,7 +522,7 @@ describe('with no session picked, a split and a merge count as Today counts them
   const prior = [s('Session 2', 55, { session_cm_id: 1000002 }), three, sixEast, sixWest]
 
   it("reads a split on one row in Today's words, each camper once", () => {
-    const rows = buildSessionDetailRows(current, prior, true, seasonsOf, undefined, pairs)
+    const rows = buildSessionDetailRows(2027, current, prior, true, seasonsOf, undefined, pairs)
     expect(
       rows
         .filter((r) => !r.retired)
@@ -536,7 +536,7 @@ describe('with no session picked, a split and a merge count as Today counts them
   })
 
   it('totals the compared campers, not the placements, and adds each split once', () => {
-    const rows = buildSessionDetailRows(current, prior, true, seasonsOf, undefined, pairs)
+    const rows = buildSessionDetailRows(2027, current, prior, true, seasonsOf, undefined, pairs)
     expect(sessionDetailTotals(rows)).toMatchObject({
       enrolled: 186,
       priorEnrolled: 55 + 84 + 68,
@@ -546,23 +546,31 @@ describe('with no session picked, a split and a merge count as Today counts them
   })
 
   it('does not move a plain link, and keeps the old pairing until the pairs arrive', () => {
-    const without = buildSessionDetailRows(current, prior, true, seasonsOf)
-    const withNone = buildSessionDetailRows(current, prior, true, seasonsOf, undefined, [])
+    const without = buildSessionDetailRows(2027, current, prior, true, seasonsOf)
+    const withNone = buildSessionDetailRows(2027, current, prior, true, seasonsOf, undefined, [])
     expect(withNone).toEqual(without)
-    const withPairs = buildSessionDetailRows(current, prior, true, seasonsOf, undefined, pairs)
+    const withPairs = buildSessionDetailRows(
+      2027,
+      current,
+      prior,
+      true,
+      seasonsOf,
+      undefined,
+      pairs
+    )
     expect(withPairs[0]).toEqual(without[0])
   })
 
   it('leaves a split alone when a part is not in view', () => {
-    const rows = buildSessionDetailRows([north], [three], true, seasonsOf, undefined, pairs)
-    expect(rows).toEqual(buildSessionDetailRows([north], [three], true, seasonsOf))
+    const rows = buildSessionDetailRows(2027, [north], [three], true, seasonsOf, undefined, pairs)
+    expect(rows).toEqual(buildSessionDetailRows(2027, [north], [three], true, seasonsOf))
   })
 
   it('ignores the pairs when a session is picked, which the cards decide', () => {
     const picked = { enrolled: 84, prior: 89 }
     const two = [north, south]
-    expect(buildSessionDetailRows(two, [three], true, seasonsOf, picked, pairs)).toEqual(
-      buildSessionDetailRows(two, [three], true, seasonsOf, picked)
+    expect(buildSessionDetailRows(2027, two, [three], true, seasonsOf, picked, pairs)).toEqual(
+      buildSessionDetailRows(2027, two, [three], true, seasonsOf, picked)
     )
   })
 
@@ -592,12 +600,13 @@ describe('with no session picked, a split and a merge count as Today counts them
     const seasonsFor = { lineages: lineagesOf, year: 2026, priorYear: 2025 }
 
     it('puts the added session in the row and drops its own "not offered" row', () => {
-      const before = buildSessionDetailRows([host], [priorHost, embedded], true, seasonsFor)
+      const before = buildSessionDetailRows(2027, [host], [priorHost, embedded], true, seasonsFor)
       expect(before.map((r) => [r.sessionName, r.priorEnrolled, r.retired])).toEqual([
         ['Session 2', 55, false],
         ['Session 2a', 30, true],
       ])
       const rows = buildSessionDetailRows(
+        2027,
         [host],
         [priorHost, embedded],
         true,
@@ -613,16 +622,25 @@ describe('with no session picked, a split and a merge count as Today counts them
 
     it('leaves the Total alone unless a camper was in both', () => {
       const before = sessionDetailTotals(
-        buildSessionDetailRows([host], [priorHost, embedded], true, seasonsFor)
+        buildSessionDetailRows(2027, [host], [priorHost, embedded], true, seasonsFor)
       )
       const after = sessionDetailTotals(
-        buildSessionDetailRows([host], [priorHost, embedded], true, seasonsFor, undefined, folded)
+        buildSessionDetailRows(
+          2027,
+          [host],
+          [priorHost, embedded],
+          true,
+          seasonsFor,
+          undefined,
+          folded
+        )
       )
       expect(after).toEqual(before)
     })
 
     it('keeps the embedded session as its own row when the split it was added to is not fully in view', () => {
       const lonely = buildSessionDetailRows(
+        2027,
         [north],
         [three, embedded],
         true,
@@ -648,6 +666,7 @@ describe('with no session picked, a split and a merge count as Today counts them
 
     it('keeps the embedded session as its own row when the server did not fold it', () => {
       const rows = buildSessionDetailRows(
+        2027,
         [host],
         [priorHost, embedded],
         true,

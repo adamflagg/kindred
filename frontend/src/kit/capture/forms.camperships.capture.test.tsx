@@ -81,7 +81,7 @@ describe('checkbox capture: camperships household, intake and money', () => {
           response={DANA}
           link={DANA_LINK}
           year={2027}
-          names={sessionIndex(ADULT_SESSIONS)}
+          names={sessionIndex(ADULT_SESSIONS, 2027)}
           onLink={vi.fn(() => Promise.resolve())}
           onCancel={vi.fn()}
           search={vi.fn(() => Promise.resolve([]))}

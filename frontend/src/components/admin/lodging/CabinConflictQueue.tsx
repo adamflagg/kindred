@@ -40,10 +40,11 @@ import { Card } from '../../../kit/CardSurface'
 
 const NOTHING_WAITING = 'No cabin conflicts.'
 
-function weekendLabels(weekends: readonly CabinConflictWeekend[]): string[] {
+function weekendLabels(weekends: readonly CabinConflictWeekend[], year: number): string[] {
   const names = seasonSessionNames(
     weekends.map((w) => ({ name: w.name, session_type: w.sessionType })),
-    'short'
+    'short',
+    year
   )
   return weekends.map((w, i) =>
     w.name === '' ? `session ${String(w.sessionCmId)}` : (names[i] ?? w.name)
@@ -51,9 +52,9 @@ function weekendLabels(weekends: readonly CabinConflictWeekend[]): string[] {
 }
 
 /** The row's one sentence, in the owner's plain wording. */
-function cabinConflictSentence(item: CabinConflictItem): string {
+function cabinConflictSentence(item: CabinConflictItem, year: number): string {
   const adult = item.adultName || `person ${String(item.personCmId)}`
-  const weekends = weekendLabels(item.weekends).join(' and ')
+  const weekends = weekendLabels(item.weekends, year).join(' and ')
   return `CampMinder has a different cabin for ${adult} than for their family at ${weekends}.`
 }
 
@@ -105,7 +106,7 @@ export function CabinConflictQueue() {
               <Card key={item.id} pad="4" className="flex flex-col gap-3">
                 <div>
                   <p className="text-foreground text-sm font-semibold">
-                    {cabinConflictSentence(item)}
+                    {cabinConflictSentence(item, currentYear)}
                   </p>
                   <p className="text-muted-foreground text-xs">
                     Their cabin in CampMinder:{' '}

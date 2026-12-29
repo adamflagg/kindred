@@ -61,8 +61,10 @@ const TOTAL_OF_COLUMN: Readonly<Record<string, ApiAidLedgerTotal>> = {
 const householdSessionsOf = (r: ApiAidLedgerFamily) => r.household_sessions ?? []
 /** A family whose lines sit on Family Camp household requests (mock `famCell` / `campersCell`). */
 const isHousehold = (r: ApiAidLedgerFamily) => householdSessionsOf(r).length > 0
-const campersWords = (r: ApiAidLedgerFamily) =>
-  isHousehold(r) ? householdCampersWords(r.campers, householdSessionsOf(r)) : r.campers.join(', ')
+const campersWords = (r: ApiAidLedgerFamily, year: number) =>
+  isHousehold(r)
+    ? householdCampersWords(r.campers, householdSessionsOf(r), year)
+    : r.campers.join(', ')
 const campersTitle = (r: ApiAidLedgerFamily) =>
   isHousehold(r)
     ? `${householdSessionsOf(r)
@@ -269,12 +271,12 @@ function FamilyTable({
         key: 'campers',
         header: 'Campers',
         width: 220,
-        value: (r) => campersWords(r),
+        value: (r) => campersWords(r, view.year),
         title: (r) => campersTitle(r),
         render: (r) =>
           isHousehold(r) ? (
             <span className={r.campers.length === 0 ? 'text-muted-foreground' : undefined}>
-              {campersWords(r)}
+              {campersWords(r, view.year)}
             </span>
           ) : r.campers.length === 0 ? (
             <span className="text-muted-foreground">—</span>

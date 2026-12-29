@@ -218,14 +218,17 @@ export function linesHeading(
 }
 
 /** A household's sessions in the tiny form, once each: "FC4, FC5". Two that would read the same go longer (#2790). */
-export const householdSessionsTiny = (sessions: readonly TypedSessionName[]): string =>
-  [...new Set(seasonSessionNames(sessions, 'tiny'))].join(', ')
+export const householdSessionsTiny = (
+  sessions: readonly TypedSessionName[],
+  year: number
+): string => [...new Set(seasonSessionNames(sessions, 'tiny', year))].join(', ')
 
 /** Family Camp household rows' Campers cell (mock `campersCell`): the campers, then "FC4, WW · household". */
 export function householdCampersWords(
   campers: readonly string[],
-  sessions: readonly TypedSessionName[]
+  sessions: readonly TypedSessionName[],
+  year: number
 ): string {
-  const tiny = householdSessionsTiny(sessions)
+  const tiny = householdSessionsTiny(sessions, year)
   return [...(campers.length > 0 ? [campers.join(', ')] : []), `${tiny} · household`].join(' · ')
 }

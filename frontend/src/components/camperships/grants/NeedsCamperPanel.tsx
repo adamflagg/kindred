@@ -125,7 +125,7 @@ export function NeedsCamperPanel({
             <div className={KIT_PMETA}>No suggestion: pick the camper.</div>
           ) : (
             <div>
-              <b>{suggestionShort(need, sessions)}</b>
+              <b>{suggestionShort(need, sessions, year)}</b>
             </div>
           )}
           {evidenceLines(need).map((fact) => (
@@ -141,7 +141,7 @@ export function NeedsCamperPanel({
         </div>
         <div className={LAST} data-panel="actions">
           <div className={KIT_PANEL_HEAD}>What Confirm does</div>
-          <EffectList lines={grantEffects(need, sessions)} />
+          <EffectList lines={grantEffects(need, sessions, year)} />
           {canWork && !another && (
             <div className="flex flex-wrap gap-2 pt-1">
               {suggestion !== null && (

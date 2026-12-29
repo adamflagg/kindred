@@ -119,9 +119,9 @@ function GrantLinesBody({
         },
         render: (n) =>
           n.suggestion === null ? (
-            <span className={KIT_SMALL}>{suggestionShort(n, sessions)}</span>
+            <span className={KIT_SMALL}>{suggestionShort(n, sessions, view.year)}</span>
           ) : (
-            <span className="font-bold">{suggestionShort(n, sessions)}</span>
+            <span className="font-bold">{suggestionShort(n, sessions, view.year)}</span>
           ),
       },
       {

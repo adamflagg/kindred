@@ -84,8 +84,8 @@ export const nameOf = (row: ApiAidGridRow) => camperLabel(row)
 export function tickPlan(
   rows: readonly ApiAidGridRow[],
   action: TickAction,
-  hiddenKeys: ReadonlySet<string> = new Set(),
-  sessionOf?: SessionNamer
+  hiddenKeys: ReadonlySet<string> | undefined,
+  sessionOf: SessionNamer
 ): TickPlan {
   // A camper with two requests would read twice: the session tells them apart.
   const seen = new Map<string, number>()
@@ -102,7 +102,7 @@ export function tickPlan(
       requestId: row.request_id,
       householdCmId: row.household_cm_id,
       label: labelOf(row),
-      hidden: hiddenKeys.has(row.request_id),
+      hidden: hiddenKeys?.has(row.request_id) ?? false,
     }
     const target = acceptedTarget(row)
     if (target !== null) ticks.push({ ...base, action: 'accepted', round: target.round })

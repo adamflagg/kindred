@@ -89,7 +89,8 @@ function housings(row: HouseholdJourneyRow): Housing[] {
   const weekend = (name = '') => ({ name, session_type: 'family' })
   const namer = seasonNamer(
     sessions.map((session) => weekend(session.name)),
-    'tiny'
+    'tiny',
+    row.year ?? 0
   )
   const tiny = (name: string | undefined) => namer(weekend(name))
   const perWeekend = row.weekend_cabins ?? []

@@ -48,6 +48,7 @@ describe('useAidSessionCatalog (spec §5.3)', () => {
       sort: 'start_date,sort_order,cm_id',
     })
     expect(result.current?.[1]).toEqual({
+      year: 2027,
       cmId: 1000103,
       name: 'AG Session 2',
       startDate: '2027-06-20 00:00:00.000Z',

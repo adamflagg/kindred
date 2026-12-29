@@ -343,7 +343,7 @@ export default function WeekendRosterPage() {
   const parties = useMemo(() => rosterQuery.data?.parties ?? [], [rosterQuery.data])
   const units = useMemo(() => rosterQuery.data?.units ?? [], [rosterQuery.data])
   // The weekend as its title prints it; the Adult Reg labels reuse it (OD-52).
-  const nameOf = seasonNamer(sessions, 'short')
+  const nameOf = seasonNamer(sessions, 'short', currentYear)
   const weekendName = selectedSession ? nameOf(selectedSession) : ''
 
   // These two build a whole model to read a length — `countBoardSlots` indexes
@@ -494,7 +494,12 @@ export default function WeekendRosterPage() {
                 : resolving
                   ? 'Loading weekends…'
                   : missing?.status === 'none'
-                    ? sessionName(missing.from.name, missing.from.session_type, 'short')
+                    ? sessionName(
+                        missing.from.name,
+                        missing.from.session_type,
+                        'short',
+                        missing.from.year
+                      )
                     : missing?.status === 'failed'
                       ? 'Weekend not loaded'
                       : 'Weekend not found'

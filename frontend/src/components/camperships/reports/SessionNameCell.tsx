@@ -13,9 +13,11 @@ import { sessionNameTitle } from './sessionNameTitle'
 export function SessionNameCell({
   name,
   sessionType,
+  year,
 }: {
   readonly name: string
   readonly sessionType: string
+  readonly year: number
 }) {
   const textRef = useRef<HTMLSpanElement>(null)
   // The cell is watched, not the name: a short name keeps its own width while the column grows.
@@ -25,7 +27,7 @@ export function SessionNameCell({
   useLayoutEffect(() => {
     shortRef.current = short
   }, [short])
-  const shortForm = aidCellShortName(name, sessionType)
+  const shortForm = aidCellShortName(name, sessionType, year)
 
   // A new name starts from the full form again.
   const [seen, setSeen] = useState(name)

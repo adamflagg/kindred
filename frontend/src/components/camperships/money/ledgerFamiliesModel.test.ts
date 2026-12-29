@@ -135,14 +135,14 @@ describe('householdCampersWords', () => {
   const family = (name: string) => ({ name, session_type: 'family' })
 
   it('names each weekend once, in the tiny form', () => {
-    expect(householdCampersWords([], [family('Family Camp 4'), family('Family Camp 4')])).toBe(
-      'FC4 · household'
-    )
+    expect(
+      householdCampersWords([], [family('Family Camp 4'), family('Family Camp 4')], 2027)
+    ).toBe('FC4 · household')
   })
 
   it('keeps two weekends whose tiny names are the same apart', () => {
-    expect(householdCampersWords([], [family('2021 Family Camp 6'), family('Family Camp 6')])).toBe(
-      '2021 Family Camp 6, Family Camp 6 · household'
-    )
+    expect(
+      householdCampersWords([], [family('2021 Family Camp 6'), family('Family Camp 6')], 2027)
+    ).toBe('2021 Family Camp 6, Family Camp 6 · household')
   })
 })

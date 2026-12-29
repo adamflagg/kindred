@@ -17,8 +17,8 @@ export interface ForecastRead {
   readonly hasPriorDay: boolean
   /** The session length picked. Rows of any other length are out of view. */
   readonly picked: string | null
-  /** The short name of a session the answer lists by name alone, in any of its seasons. */
-  readonly short: (name: string) => string
+  /** The short name of a session of `year` that the answer lists by name alone. */
+  readonly short: (year: number) => (name: string) => string
 }
 
 export function ForecastFrame({ children }: { children: ReactNode }) {

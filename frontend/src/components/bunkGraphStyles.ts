@@ -208,6 +208,7 @@ export interface BunkGraphElementsInput {
 export function buildBunkGraphElements(
   data: BunkGraphElementsInput,
   showCrossScopeEdges: boolean,
+  year: number,
   rng: () => number = Math.random
 ): ElementDefinition[] {
   const elements: ElementDefinition[] = []
@@ -246,7 +247,7 @@ export function buildBunkGraphElements(
         id: nodeId,
         label: `${node.name} (${formatGradeOrdinal(node.grade)})${
           node.last_year_bunk && node.last_year_session
-            ? `\n${sessionName(node.last_year_session, node.last_year_session_type ?? '', 'tiny')}: ${node.last_year_bunk}`
+            ? `\n${sessionName(node.last_year_session, node.last_year_session_type ?? '', 'tiny', year - 1)}: ${node.last_year_bunk}`
             : ''
         }`,
         fullName: node.name,

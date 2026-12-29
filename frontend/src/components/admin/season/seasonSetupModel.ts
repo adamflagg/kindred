@@ -202,9 +202,10 @@ const isCollapsed = (s: SetupSession) =>
  * that would print the same print in full, which holds that half already.
  */
 export function setupNames(
-  season: readonly TypedSessionName[]
+  season: readonly TypedSessionName[],
+  year: number
 ): (s: TypedSessionName) => { name: string; yearName: string } {
-  const nameOf = seasonNamer(season, 'short')
+  const nameOf = seasonNamer(season, 'short', year)
   return (s) => {
     switch (s.session_type) {
       case 'ag':
@@ -254,7 +255,8 @@ export function buildRows(
   sessions: readonly SetupSession[],
   gradeRecords: readonly ConfigRow[],
   budgetRecords: readonly ConfigRow[],
-  facts: SetupFacts
+  facts: SetupFacts,
+  year: number
 ): SetupRow[] {
   const prices = new Map(facts.prices.map((p) => [p.cm_id, p]))
   const readOnlyOf = (cmId: number): ReadOnlyReason | null => {
@@ -313,7 +315,7 @@ export function buildRows(
     }
   }
 
-  const nameOf = setupNames(sessions)
+  const nameOf = setupNames(sessions, year)
   const sessionRow = (s: SetupSession): SetupRow => {
     const own = prices.get(s.cm_id)
     // Family Camp holds the two per-person rates and no price; every other section holds a price and no rates (the

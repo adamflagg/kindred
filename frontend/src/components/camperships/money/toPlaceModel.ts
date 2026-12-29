@@ -164,8 +164,8 @@ export function candidateDetail(candidate: ApiAidToPlaceCandidate): string {
 }
 
 /** A candidate's session in a one-line cell (§14): FC2 for a Family Camp weekend, the short form for the rest. */
-export const candidateSession = (candidate: ApiAidToPlaceCandidate): string =>
-  aidSessionName(candidate.session, candidate.session_type ?? '')
+export const candidateSession = (candidate: ApiAidToPlaceCandidate, year: number): string =>
+  aidSessionName(candidate.session, candidate.session_type ?? '', year)
 
 /** A household-level candidate (a Family Camp request, person 0). */
 const isHouseholdCandidate = (candidate: ApiAidToPlaceCandidate) =>
@@ -176,7 +176,11 @@ const isHouseholdCandidate = (candidate: ApiAidToPlaceCandidate) =>
  * request "⌂ Mia & Noah Johnson · FC2": the line's own household by its label, another household that
  * shares the request by its family. The full session name belongs in a title (`candidateLabel`).
  */
-export function candidateShort(candidate: ApiAidToPlaceCandidate, line: ApiAidToPlaceLine): string {
+export function candidateShort(
+  candidate: ApiAidToPlaceCandidate,
+  line: ApiAidToPlaceLine,
+  year: number
+): string {
   const who = isHouseholdCandidate(candidate)
     ? `⌂ ${
         candidate.household_cm_id === line.household_cm_id
@@ -184,7 +188,7 @@ export function candidateShort(candidate: ApiAidToPlaceCandidate, line: ApiAidTo
           : `${candidate.family || 'The'} household`
       }`
     : candidate.camper
-  const session = candidateSession(candidate)
+  const session = candidateSession(candidate, year)
   return session === '' ? who : `${who} · ${session}`
 }
 
@@ -273,7 +277,7 @@ export function suggestionWords(line: ApiAidToPlaceLine): string {
 }
 
 /** The suggestion in a cell, short and bold (§16, mock `suggShort`): where it goes, the split's amounts, or why there is none. */
-export function suggestionShort(line: ApiAidToPlaceLine): string {
+export function suggestionShort(line: ApiAidToPlaceLine, year: number): string {
   const suggestion = line.suggestion
   if (suggestion === null) {
     if (line.reason === 'no_request') return 'Nothing to suggest: no request'
@@ -285,7 +289,7 @@ export function suggestionShort(line: ApiAidToPlaceLine): string {
   const [only] = suggestion.parts
   if (suggestion.parts.length === 1 && only !== undefined) {
     const c = line.candidates.find((x) => x.request_id === only.request_id)
-    return `Place on ${c === undefined ? 'another request' : candidateShort(c, line)}`
+    return `Place on ${c === undefined ? 'another request' : candidateShort(c, line, year)}`
   }
   return `Split ${suggestion.parts.map((p) => formatExactMoney(p.amount)).join(' / ')}`
 }
@@ -329,11 +333,11 @@ function noRequestEvidence(line: ApiAidToPlaceLine): string[] {
  * The suggestion's evidence, one fact per line (§16: never a · chain that wraps): each of the server's
  * facts with a ✓; for equal matches, the two ○ facts that say why the dashboard doesn't choose.
  */
-export function evidenceLines(line: ApiAidToPlaceLine): string[] {
+export function evidenceLines(line: ApiAidToPlaceLine, year: number): string[] {
   if (line.suggestion !== null) return line.suggestion.evidence.map((e) => `✓ ${e.text}`)
   const tied = equalMatches(line)
   if (tied.length < 2) return noRequestEvidence(line)
-  const names = tied.map((c) => candidateShort(c, line))
+  const names = tied.map((c) => candidateShort(c, line, year))
   const list =
     names.length === 2
       ? names.join(' and ')
@@ -365,8 +369,8 @@ const joinWords = (texts: readonly string[]) =>
 const postedDay = (iso: string) => formatShortDate(iso)
 
 /** The labels a request id reads as in "Places $X on …" and "Marks Posted · …": who · session, short. */
-function requestShort(line: ApiAidToPlaceLine): ReadonlyMap<string, string> {
-  return new Map(line.candidates.map((c) => [c.request_id, candidateShort(c, line)] as const))
+function requestShort(line: ApiAidToPlaceLine, year: number): ReadonlyMap<string, string> {
+  return new Map(line.candidates.map((c) => [c.request_id, candidateShort(c, line, year)] as const))
 }
 
 /**
@@ -378,11 +382,12 @@ function requestShort(line: ApiAidToPlaceLine): ReadonlyMap<string, string> {
  */
 export function confirmEffects(
   line: ApiAidToPlaceLine,
+  year: number,
   would: PlacementWould | null = line.suggestion
 ): EffectLine[] {
   if (would === null) return []
   if (line.suggestion === null && would.parts === undefined) return []
-  const labels = requestShort(line)
+  const labels = requestShort(line, year)
   const labelOf = (id: string) => labels.get(id) ?? 'another request'
   const parts = would.parts ?? line.suggestion?.parts ?? []
   const ticks = would.would_tick ?? []
@@ -473,7 +478,7 @@ export function confirmEffects(
  * What Confirm says for a line the dashboard has no suggestion for (mock `fx`): ○ why there is nothing to
  * mark Posted and → what to do instead, so the opened row's "What Confirm does" is never empty.
  */
-export function noSuggestionEffects(line: ApiAidToPlaceLine): EffectLine[] {
+export function noSuggestionEffects(line: ApiAidToPlaceLine, year: number): EffectLine[] {
   if (line.suggestion !== null) return []
   if (line.reason === 'no_request') {
     const why = line.no_request
@@ -495,7 +500,7 @@ export function noSuggestionEffects(line: ApiAidToPlaceLine): EffectLine[] {
   }
   const tied = equalMatches(line)
   if (tied.length >= 2) {
-    const names = tied.map((c) => candidateShort(c, line))
+    const names = tied.map((c) => candidateShort(c, line, year))
     return [
       {
         sym: 'hand',
@@ -529,10 +534,11 @@ export function effectsPlain(lines: readonly EffectLine[]): string {
  */
 export function confirmLines(
   line: ApiAidToPlaceLine,
+  year: number,
   would: PlacementWould | null = line.suggestion
 ): EffectLine[] {
   if (line.suggestion === null || would === null) return []
-  return confirmEffects(line, would)
+  return confirmEffects(line, year, would)
 }
 
 /** The table's "What Confirm does" cell: a symbol, a few words, the full ones in the title (§13). */
@@ -545,7 +551,7 @@ export interface ConfirmCell {
 /** Rounds in short form, each once: a split can leave the same round on two requests (the title names both). */
 const roundList = (rounds: readonly number[]) => [...new Set(rounds)].map(round).join(', ')
 
-export function confirmCell(line: ApiAidToPlaceLine): ConfirmCell {
+export function confirmCell(line: ApiAidToPlaceLine, year: number): ConfirmCell {
   const suggestion = line.suggestion
   if (suggestion === null) {
     if (line.reason === 'no_request') {
@@ -569,7 +575,7 @@ export function confirmCell(line: ApiAidToPlaceLine): ConfirmCell {
   const withheld = suggestion.would_not_tick ?? []
   const left = suggestion.would_leave ?? []
   const byHand = [...withheld.map((n) => n.round), ...left.map((l) => l.round)]
-  const title = effectsPlain(confirmEffects(line, suggestion))
+  const title = effectsPlain(confirmEffects(line, year, suggestion))
   const posted =
     marks.length === 1 && marks[0] !== undefined
       ? `${round(marks[0].round)} Posted · ${formatExactMoney(suggestion.would_lock ?? 0)}`
@@ -594,8 +600,8 @@ export function confirmCell(line: ApiAidToPlaceLine): ConfirmCell {
 const SYM_CHAR = { ok: '✓', hand: '○', warn: '⚠' } as const
 
 /** The cell as one plain string for sorting, searching and the CSV: "✓ R2 Posted · $780". */
-export function confirmSummary(line: ApiAidToPlaceLine): string {
-  const cell = confirmCell(line)
+export function confirmSummary(line: ApiAidToPlaceLine, year: number): string {
+  const cell = confirmCell(line, year)
   return cell.sym === null ? cell.words : `${SYM_CHAR[cell.sym]} ${cell.words}`
 }
 

@@ -140,7 +140,7 @@ export default function ForecastPage() {
     showPrior,
     hasPriorDay: !data.opening || data.prior_as_of_date != null,
     picked: data.duration ?? null,
-    short: (name) => listedSessionName(name, data.session_types ?? {}),
+    short: (year) => (name) => listedSessionName(name, data.session_types ?? {}, year),
   }
 
   const sections: SectionInView[] = buildForecastSections(allSessions, data).map((section) => {
@@ -157,7 +157,9 @@ export default function ForecastPage() {
       // A cabin stays under its session. MG-8: a sort left on a prior column that is no longer shown leaves the rows in
       // order.
       groups: sort.apply(section.groups, ({ session }, field) =>
-        !showPrior && PRIOR_FIELDS.has(field) ? null : forecastSortValue(session, field)
+        !showPrior && PRIOR_FIELDS.has(field)
+          ? null
+          : forecastSortValue(session, field, currentYear)
       ),
     }
   })
@@ -190,10 +192,20 @@ export default function ForecastPage() {
   const grandNotes = showGrandTotal
     ? [
         ...(countsLessThanEnrolled(grand_total)
-          ? [{ key: 'goal-total', text: <GoalCountNote total={grand_total} rows={everySession} /> }]
+          ? [
+              {
+                key: 'goal-total',
+                text: <GoalCountNote year={currentYear} total={grand_total} rows={everySession} />,
+              },
+            ]
           : []),
         ...(maxCountsLessThanEnrolled(grand_total)
-          ? [{ key: 'max-total', text: <MaxCountNote total={grand_total} rows={everySession} /> }]
+          ? [
+              {
+                key: 'max-total',
+                text: <MaxCountNote year={currentYear} total={grand_total} rows={everySession} />,
+              },
+            ]
           : []),
       ]
     : []

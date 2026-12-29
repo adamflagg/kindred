@@ -21,7 +21,7 @@ vi.mock('../../../contexts/AuthContext', () => ({
   useAuth: () => ({ isLoading: false, user: { id: 'u1' } }),
 }))
 
-const names = sessionIndex(SESSIONS)
+const names = sessionIndex(SESSIONS, 2027)
 const VIEW = { year: 2027, asOf: { kind: 'live' as const } }
 
 /** One the retired registration rule left stored reads as an added request. */

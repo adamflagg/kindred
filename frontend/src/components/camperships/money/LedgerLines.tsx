@@ -107,7 +107,7 @@ export function LedgerLines({
         width: 140,
         value: (l) =>
           l.camper === '' && sessionsOf(l).length > 0
-            ? householdSessionsTiny(sessionsOf(l))
+            ? householdSessionsTiny(sessionsOf(l), view.year)
             : l.camper,
         title: (l) =>
           l.camper !== ''
@@ -125,7 +125,7 @@ export function LedgerLines({
           ) : sessionsOf(l).length > 0 ? (
             <span className="text-muted-foreground inline-flex items-center gap-1">
               <Home className="inline-block h-3 w-3" />
-              {householdSessionsTiny(sessionsOf(l))}
+              {householdSessionsTiny(sessionsOf(l), view.year)}
             </span>
           ) : (
             <span className="text-muted-foreground">—</span>

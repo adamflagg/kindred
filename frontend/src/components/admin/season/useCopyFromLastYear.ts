@@ -109,7 +109,10 @@ function previewOf(
   const priceOf = new Map(now.facts.prices.map((p) => [p.cm_id, p]))
   const live = liveOnly(now.sessions)
   // The names the card shows, out of the sessions it lists (`useAdminSessions`), so a weekend reads the same in both.
-  const nameOf = setupNames(live.filter((s) => !priceOf.get(s.cm_id)?.placeholder))
+  const nameOf = setupNames(
+    live.filter((s) => !priceOf.get(s.cm_id)?.placeholder),
+    year
+  )
   const targets = live.map((s) => ({ ...s, name: nameOf(s).name }))
   const takesAFee = (s: SessionData) => {
     const p = priceOf.get(s.cm_id)

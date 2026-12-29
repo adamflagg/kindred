@@ -136,7 +136,7 @@ export function BulkGrantDialog({
               key={need.grant.transaction_cm_id}
               title={`${labelWords(familyLabel(need.grant, need.grant.family_name))}: ${grantLineWords(need)} → ${suggestionCell(need, sessions)}`}
             >
-              {`${labelWords(familyLabel(need.grant, need.grant.family_name))}: ${formatExactMoney(need.grant.amount)} · ${need.grant.grantor_key === '' ? need.grant.description || 'no grantor yet' : need.grant.grantor_name} → ${suggestionShort(need, sessions)}`}
+              {`${labelWords(familyLabel(need.grant, need.grant.family_name))}: ${formatExactMoney(need.grant.amount)} · ${need.grant.grantor_key === '' ? need.grant.description || 'no grantor yet' : need.grant.grantor_name} → ${suggestionShort(need, sessions, year)}`}
               {hidden ? ' (hidden by the search)' : ''}
             </li>
           ))}

@@ -178,6 +178,7 @@ const ids = (programs: Record<string, unknown>, key: string) =>
 // card when they read the same; side by side when their price or settings differ.
 describe('shareRows (SCIT, owner 2026-10-10)', () => {
   const SPECIALIST = {
+    year: 2027,
     cmId: 1000108,
     name: 'Specialist In-Training',
     startDate: '2027-06-20',

@@ -3,7 +3,7 @@ import { sessionName } from './sessionName'
 
 function displayName(session: NamedSession, program: 'summer' | 'weekend'): string {
   return program === 'weekend'
-    ? sessionName(session.name, session.session_type, 'short')
+    ? sessionName(session.name, session.session_type, 'short', session.year)
     : session.name
 }
 

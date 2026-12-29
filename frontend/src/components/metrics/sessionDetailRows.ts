@@ -58,12 +58,12 @@ export interface PickedCampers {
   prior: number
 }
 
-function maxWords(row: SessionBreakdown) {
+function maxWords(row: SessionBreakdown, year: number) {
   const { count, capacity, max_with } = row
   const others = max_with?.join(', ') ?? null
   const none = capacity === null && count > 0
   return {
-    noMax: none ? (others === null ? notSet(maxWaits(row)) : `counted with ${others}`) : null,
+    noMax: none ? (others === null ? notSet(maxWaits(row, year)) : `counted with ${others}`) : null,
     maxWith: capacity === null ? null : others,
     inMax: capacity !== null || others !== null,
   }
@@ -175,6 +175,7 @@ function applyServerPairs(
  * picked one from a session not offered.
  */
 export function buildSessionDetailRows(
+  year: number,
   currentRows: readonly SessionBreakdown[],
   priorRows: readonly SessionBreakdown[] | null | undefined,
   isComparing: boolean,
@@ -204,7 +205,7 @@ export function buildSessionDetailRows(
       enrolled: session.count,
       capacity: session.capacity,
       utilization: session.utilization,
-      ...maxWords(session),
+      ...maxWords(session, year),
       priorName: only && only.session_name !== session.session_name ? only.session_name : null,
       priorEnrolled,
       delta: priorEnrolled != null ? session.count - priorEnrolled : null,
@@ -293,7 +294,15 @@ export function sessionsAtZero(
   serverPairs?: readonly ApiOverviewPair[]
 ): { current: SessionBreakdown[]; prior: SessionBreakdown[] } {
   if (!run) return { current: [], prior: [] }
-  const rows = buildSessionDetailRows(currentRows, priorRows, true, seasons, undefined, serverPairs)
+  const rows = buildSessionDetailRows(
+    seasons.year,
+    currentRows,
+    priorRows,
+    true,
+    seasons,
+    undefined,
+    serverPairs
+  )
   const notOffered = new Set(rows.filter((r) => r.retired).map((r) => r.priorCmId))
   const comparedWithNothing = new Set(
     rows.filter((r) => !r.retired && !r.partOfLead && r.priorEnrolled === null).map((r) => r.cmId)

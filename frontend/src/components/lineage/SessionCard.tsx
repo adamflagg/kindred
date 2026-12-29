@@ -89,7 +89,7 @@ export function SessionCard({
         s.riders.length > 0 ? (
           <>
             <CornerDownRight />
-            <span className="truncate">{riderWords(s.riders)}</span>
+            <span className="truncate">{riderWords(s.riders, s.year)}</span>
           </>
         ) : undefined
       }

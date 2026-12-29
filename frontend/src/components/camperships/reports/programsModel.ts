@@ -194,10 +194,11 @@ export function programRows(
             ...textValue(session.session_name),
             title: sessionNameTitle(session.session_name, type),
             display: shared
-              ? aidCellShortName(session.session_name, type)
+              ? aidCellShortName(session.session_name, type, programs.year)
               : createElement(SessionNameCell, {
                   name: session.session_name,
                   sessionType: type,
+                  year: programs.year,
                 }),
           },
           session

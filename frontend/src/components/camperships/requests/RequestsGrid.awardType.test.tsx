@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { gridRow } from './gridFixtures'
 import { RequestsGrid } from './RequestsGrid'
 import { filterRows, NO_FILTERS, requestView } from './views'
+import { aidTinyNamer } from '../sessions/sessionShort'
 
 const view = requestView('all')
 const links = {
@@ -17,6 +18,7 @@ function renderGrid(rows: Array<ReturnType<typeof gridRow>>) {
   render(
     <MemoryRouter>
       <RequestsGrid
+        sessionOf={aidTinyNamer([], 2027)}
         rows={filterRows(rows, view.key, NO_FILTERS)}
         view={view}
         showIds={false}

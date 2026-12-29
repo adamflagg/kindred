@@ -105,38 +105,42 @@ describe('a no-request line says why', () => {
   })
 
   it('names the camper without an application, by first name', () => {
-    expect(evidenceLines(line({ kind: 'person_no_application', person: 'Riley Sam' }))).toEqual([
-      '○ Riley has no application this season',
-    ])
+    expect(
+      evidenceLines(line({ kind: 'person_no_application', person: 'Riley Sam' }), 2027)
+    ).toEqual(['○ Riley has no application this season'])
   })
 
   it("says no one applied when the line is the household's", () => {
-    expect(evidenceLines(line({ kind: 'household_no_application', person: '' }))).toEqual([
+    expect(evidenceLines(line({ kind: 'household_no_application', person: '' }), 2027)).toEqual([
       '○ no one in the household applied this season',
     ])
   })
 
   it('says a request was withdrawn, and says so in what Confirm does too', () => {
     const withdrawn = line({ kind: 'withdrawn', person: 'Riley Sam' })
-    expect(evidenceLines(withdrawn)).toEqual(["○ Riley's request was withdrawn"])
-    expect(noSuggestionEffects(withdrawn)[0]?.text).toBe(": Riley's request was withdrawn")
+    expect(evidenceLines(withdrawn, 2027)).toEqual(["○ Riley's request was withdrawn"])
+    expect(noSuggestionEffects(withdrawn, 2027)[0]?.text).toBe(": Riley's request was withdrawn")
   })
 
   it("says the household's request was withdrawn when the request names no camper", () => {
     const withdrawn = line({ kind: 'withdrawn', person: '' })
-    expect(evidenceLines(withdrawn)).toEqual(["○ the household's request was withdrawn"])
-    expect(noSuggestionEffects(withdrawn)[0]?.text).toBe(": the household's request was withdrawn")
+    expect(evidenceLines(withdrawn, 2027)).toEqual(["○ the household's request was withdrawn"])
+    expect(noSuggestionEffects(withdrawn, 2027)[0]?.text).toBe(
+      ": the household's request was withdrawn"
+    )
   })
 
   it('keeps the old words for a read that carries no reason', () => {
-    expect(evidenceLines(line('absent'))).toEqual([])
-    expect(noSuggestionEffects(line('absent'))[0]?.text).toBe(': no application this season')
+    expect(evidenceLines(line('absent'), 2027)).toEqual([])
+    expect(noSuggestionEffects(line('absent'), 2027)[0]?.text).toBe(': no application this season')
   })
 
   it("offers 'if it's outside money' only when the posting's note is there to suggest it", () => {
-    expect(noSuggestionEffects(line(null, 'full-ride program'))[0]?.then).toBe(
+    expect(noSuggestionEffects(line(null, 'full-ride program'), 2027)[0]?.then).toBe(
       "→ Reclassify… if it's outside money, or Leave With a Note…"
     )
-    expect(noSuggestionEffects(line(null))[0]?.then).toBe('→ Reclassify… or Leave With a Note…')
+    expect(noSuggestionEffects(line(null), 2027)[0]?.then).toBe(
+      '→ Reclassify… or Leave With a Note…'
+    )
   })
 })

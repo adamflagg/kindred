@@ -134,7 +134,7 @@ const PINS: FormPins[] = [
 describe('pins: one output per form', () => {
   for (const { form, pins } of PINS) {
     it.each(pins)(`${form}: %s (%s) → %s`, (name, sessionType, expected) => {
-      expect(sessionName(name, sessionType, form)).toBe(expected)
+      expect(sessionName(name, sessionType, form, 2027)).toBe(expected)
     })
   }
 })
@@ -193,26 +193,26 @@ describe('#2763 record-adapter pins', () => {
       ['', '', ''],
     ]
     it.each(pins)('%s (%s) → %s', (name, sessionType, expected) => {
-      expect(getSessionShortName({ session_type: sessionType, name })).toBe(expected)
+      expect(getSessionShortName({ year: 2027, session_type: sessionType, name })).toBe(expected)
     })
 
     it('keeps each missing-name fallback', () => {
       expect(getSessionShortName(undefined)).toBe(null)
-      expect(getSessionShortName({ session_type: 'ag' })).toBe('AG')
-      expect(getSessionShortName({ session_type: 'ag', name: '' })).toBe('AG')
-      expect(getSessionShortName({ session_type: 'quest' })).toBe('Quest')
-      expect(getSessionShortName({ session_type: 'quest', name: '' })).toBe('')
-      expect(getSessionShortName({ session_type: 'adult' })).toBe(null)
-      expect(getSessionShortName({ session_type: 'adult', name: '' })).toBe(null)
-      expect(getSessionShortName({ session_type: 'main' })).toBe(null)
-      expect(getSessionShortName({ session_type: 'main', name: '' })).toBe('')
+      expect(getSessionShortName({ year: 2027, session_type: 'ag' })).toBe('AG')
+      expect(getSessionShortName({ year: 2027, session_type: 'ag', name: '' })).toBe('AG')
+      expect(getSessionShortName({ year: 2027, session_type: 'quest' })).toBe('Quest')
+      expect(getSessionShortName({ year: 2027, session_type: 'quest', name: '' })).toBe('')
+      expect(getSessionShortName({ year: 2027, session_type: 'adult' })).toBe(null)
+      expect(getSessionShortName({ year: 2027, session_type: 'adult', name: '' })).toBe(null)
+      expect(getSessionShortName({ year: 2027, session_type: 'main' })).toBe(null)
+      expect(getSessionShortName({ year: 2027, session_type: 'main', name: '' })).toBe('')
     })
 
     it('does NOT infer AG from the name of an untyped record', () => {
       // A record reaching the chip without a session_type gets its raw name.
-      expect(getSessionShortName({ name: 'All-Gender Cabin-Session 2 (7th & 8th grades)' })).toBe(
-        'All-Gender Cabin-Session 2 (7th & 8th grades)'
-      )
+      expect(
+        getSessionShortName({ year: 2027, name: 'All-Gender Cabin-Session 2 (7th & 8th grades)' })
+      ).toBe('All-Gender Cabin-Session 2 (7th & 8th grades)')
     })
   })
 

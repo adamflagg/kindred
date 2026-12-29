@@ -99,6 +99,7 @@ export function waitlistSessionChartHeight(rows: number): number {
 // eslint-disable-next-line react-refresh/only-export-components
 export function transformWaitlistSessionData(
   bySession: WaitlistSessionBreakdown[],
+  year: number,
   sessionDateLookup: Record<string, string>,
   sessionTypeLookup: Record<string, string>
 ) {
@@ -109,7 +110,7 @@ export function transformWaitlistSessionData(
       // The shared short form (board 6), not CampMinder's raw name.
       enrolledSessions.set(
         enrolled.session_cm_id,
-        sessionName(enrolled.session_name, enrolled.session_type, 'short')
+        sessionName(enrolled.session_name, enrolled.session_type, 'short', year)
       )
     }
   }
@@ -124,7 +125,7 @@ export function transformWaitlistSessionData(
   ]
   const data: StackedBarDataItem[] = sorted.map((item) => {
     const point: StackedBarDataItem = {
-      name: sessionName(item.session_name, item.session_type, 'short'),
+      name: sessionName(item.session_name, item.session_type, 'short', year),
       total: item.no_enrollment + item.has_enrollment,
       no_enrollment: item.no_enrollment,
     }
@@ -234,16 +235,26 @@ export default function WaitlistAnalysis() {
   const primarySession = useMemo(
     () =>
       data
-        ? transformWaitlistSessionData(data.by_session, sessionDateLookup, sessionTypeLookup)
+        ? transformWaitlistSessionData(
+            data.by_session,
+            currentYear,
+            sessionDateLookup,
+            sessionTypeLookup
+          )
         : null,
-    [data, sessionDateLookup, sessionTypeLookup]
+    [data, currentYear, sessionDateLookup, sessionTypeLookup]
   )
   const compSession = useMemo(
     () =>
       compData
-        ? transformWaitlistSessionData(compData.by_session, sessionDateLookup, sessionTypeLookup)
+        ? transformWaitlistSessionData(
+            compData.by_session,
+            compareYear ?? currentYear - 1,
+            sessionDateLookup,
+            sessionTypeLookup
+          )
         : null,
-    [compData, sessionDateLookup, sessionTypeLookup]
+    [compData, compareYear, currentYear, sessionDateLookup, sessionTypeLookup]
   )
 
   const lineagesNeeded = compareYear !== null

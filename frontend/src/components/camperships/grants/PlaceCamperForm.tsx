@@ -47,7 +47,7 @@ export function PlaceCamperForm({
 }) {
   const place = useAidPlaceGrants()
   const season = useAidSessionRecords(year)
-  const nameOf = useMemo(() => aidSessionNamer([...(season?.values() ?? [])]), [season])
+  const nameOf = useMemo(() => aidSessionNamer([...(season?.values() ?? [])], year), [season, year])
   const fresh = useFreshAidGrants()
   const [only] = need.candidates
   const [person, setPerson] = useState(() =>
@@ -119,7 +119,7 @@ export function PlaceCamperForm({
   const waiting = person !== '' && needsSessionPick(need, Number(person), sessionPick)
   const sessionChoices: Array<PickerOption<string>> = [
     ...(waiting ? [{ value: '', label: 'Pick a session' }] : []),
-    ...sessionOptions(sessions, nameOf),
+    ...sessionOptions(sessions, year, nameOf),
   ]
   const [onlySession] = sessions
 

@@ -58,7 +58,7 @@ import {
   SEGMENTS,
 } from './intakeModel'
 
-const names = sessionIndex(SESSIONS)
+const names = sessionIndex(SESSIONS, 2027)
 const programs = { summer: 'At Camp', twr: 'Teen Programs', tbm: 'TBM', family_camp: 'Family Camp' }
 
 describe('segments (owner Q3-A: the server decides Needs a look)', () => {
@@ -123,21 +123,21 @@ describe('sessionIndex over the season', () => {
     ])
 
   it('takes the longer name when only the season holds the session it clashes with', () => {
-    expect(words(sessionIndex(list, season))).toEqual([
+    expect(words(sessionIndex(list, 2027, season))).toEqual([
       ['AG 2 (5-6)', 'AG 2 (5-6)', 'AG 2 (5-6)'],
       ["Women's Weekend (2 nights)", "Women's Weekend (2 nights)", "Women's Weekend (2 nights)"],
     ])
   })
 
   it('names from its own list until the season is read', () => {
-    expect(words(sessionIndex(list))).toEqual([
+    expect(words(sessionIndex(list, 2027))).toEqual([
       ['AG 2', 'AG 2 (5-6)', 'AG 2 (5-6)'],
       ['WW', "Women's Weekend", "Women's Weekend"],
     ])
   })
 
   it('still names a session the season read leaves out', () => {
-    expect(tinyName(9300201, sessionIndex(list, season.slice(2)))).toBe('AG 2 (5-6)')
+    expect(tinyName(9300201, sessionIndex(list, 2027, season.slice(2)))).toBe('AG 2 (5-6)')
   })
 
   it('keeps both in-training sessions the one SCIT', () => {
@@ -147,10 +147,10 @@ describe('sessionIndex over the season', () => {
       session_type: 'scit',
       program_key: 'summer',
     }
-    const index = sessionIndex(
-      [cit],
-      [cit, { name: 'Specialist In-Training', session_type: 'scit' }]
-    )
+    const index = sessionIndex([cit], 2027, [
+      cit,
+      { name: 'Specialist In-Training', session_type: 'scit' },
+    ])
     expect([tinyName, shortName, cellName].map((name) => name(9300203, index))).toEqual([
       'SCIT',
       'SCIT',
@@ -717,7 +717,7 @@ describe('registration ask only, per kind of program (IN-BUCKETS)', () => {
 })
 
 describe('Form asked for the adult aid form (adult aid form mock v2, K1 a and callout 2)', () => {
-  const adultNames = sessionIndex([...SESSIONS, ...ADULT_SESSIONS])
+  const adultNames = sessionIndex([...SESSIONS, ...ADULT_SESSIONS], 2027)
   const words = { ...programs, adult_weekend: 'Adult Weekends' }
   const grace = {
     ...EMMA,

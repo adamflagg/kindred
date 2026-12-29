@@ -177,7 +177,7 @@ export function PlaceEditor({
       ) : refused !== null ? (
         <p className={KIT_AMBER_NOTE}>{refused}</p>
       ) : answer !== null ? (
-        <EffectList lines={confirmEffects(line, answer)} />
+        <EffectList lines={confirmEffects(line, year, answer)} />
       ) : current && preview.isError ? (
         <p className={KIT_AMBER_NOTE}>
           {`Couldn't work out what placing this does: ${preview.error.message} `}
@@ -239,7 +239,7 @@ export function PlaceEditor({
           <>
             <EditorGrid columns={2}>
               {line.candidates.map((c) => (
-                <EditorField key={c.request_id} label={candidateShort(c, line)}>
+                <EditorField key={c.request_id} label={candidateShort(c, line, year)}>
                   <input
                     type="text"
                     inputMode="decimal"
@@ -288,7 +288,7 @@ export function PlaceEditor({
                       ask(wholeLineOn(line, c.request_id), 0)
                     }}
                   />
-                  <span>{candidateShort(c, line)}</span>
+                  <span>{candidateShort(c, line, year)}</span>
                 </label>
                 <span className={KIT_POPEN_META}>{`· ${candidateDetail(c)}`}</span>
               </li>

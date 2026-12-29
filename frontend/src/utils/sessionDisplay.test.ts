@@ -9,7 +9,7 @@ import type { Session } from '../types/app-types'
 
 describe('sessionDisplay utilities', () => {
   // Cast helper for partial session mocks (only fields relevant to test)
-  const s = (partial: Record<string, unknown>) => partial as Session
+  const s = (partial: Record<string, unknown>) => ({ year: 2027, ...partial }) as Session
 
   // Mock sessions for testing parent relationships
   const mockAllSessions: Session[] = [

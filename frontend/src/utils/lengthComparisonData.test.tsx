@@ -42,7 +42,8 @@ describe('buildLengthComparisonData', () => {
         ]),
       ],
       dates,
-      types
+      types,
+      { year: 2027, priorYear: 2026 }
     )
     expect(primaryData).toEqual([{ name: '2-week', value: 142, sessions: 'Session 2 · Session 3' }])
     expect(compareData).toEqual([
@@ -55,7 +56,8 @@ describe('buildLengthComparisonData', () => {
       [len('3-week', [[1, 'Session 4', 49]])],
       [len('2-week', [[11, 'Session 4', 52]])],
       dates,
-      types
+      types,
+      { year: 2027, priorYear: 2026 }
     )
     const merged = mergeDataForComparison(primaryData, compareData)
     expect(merged.map((r) => [r.name, r.primaryValue, r.compareValue])).toEqual([
@@ -74,7 +76,8 @@ describe('buildLengthComparisonData', () => {
       ],
       [],
       dates,
-      types
+      types,
+      { year: 2027, priorYear: 2026 }
     )
     expect(primaryData[0]?.sessions).toBe('Session 3 North · Session 3 South')
   })
@@ -97,7 +100,8 @@ describe('buildLengthComparisonData', () => {
         ]),
       ],
       dates,
-      types
+      types,
+      { year: 2027, priorYear: 2026 }
     )
     expect(primaryData).toEqual([{ name: '2-week', value: 70, sessions: 'Session 2' }])
     expect(compareData).toEqual([{ name: '3-week', value: 11, sessions: 'Embedded · AG 2' }])
@@ -106,11 +110,16 @@ describe('buildLengthComparisonData', () => {
   it('leaves out a session whose type the response does not give, rather than guess', () => {
     const noType = len('2-week', [[1, 'Session 2', 70]])
     delete noType.sessions[0]?.session_type
-    expect(buildLengthComparisonData([noType], [], dates, types).primaryData).toEqual([])
+    expect(
+      buildLengthComparisonData([noType], [], dates, types, { year: 2027, priorYear: 2026 })
+        .primaryData
+    ).toEqual([])
   })
 
   it('is empty when a season has no lengths', () => {
-    expect(buildLengthComparisonData(undefined, undefined, dates, types)).toEqual({
+    expect(
+      buildLengthComparisonData(undefined, undefined, dates, types, { year: 2027, priorYear: 2026 })
+    ).toEqual({
       primaryData: [],
       compareData: [],
     })

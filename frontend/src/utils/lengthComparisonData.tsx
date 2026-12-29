@@ -27,7 +27,8 @@ export interface LengthPoint {
 function lengthPoints(
   allRows: readonly SessionLengthBySessionBreakdown[] | undefined,
   dateLookup: SessionDateLookup,
-  typeLookup: SessionTypeLookup
+  typeLookup: SessionTypeLookup,
+  year: number
 ): LengthPoint[] {
   // A length counts camp sessions only (owner's rule, #3663): a quest or a teen program can change length from one
   // season to the next. The session's own type decides, never its name; a session with no type is left out.
@@ -39,7 +40,7 @@ function lengthPoints(
   })
   // As the session charts name them: two that would print the same use the next longer name
   const every = rows.flatMap((r) => r.sessions)
-  const names = seasonSessionNames(every.map(namedRow), 'short')
+  const names = seasonSessionNames(every.map(namedRow), 'short', year)
   const named = new Map(every.map((s, i) => [s.session_name, names[i]]))
   return rows.map((row) => ({
     name: row.length_category,
@@ -57,11 +58,12 @@ export function buildLengthComparisonData(
   current: readonly SessionLengthBySessionBreakdown[] | undefined,
   prior: readonly SessionLengthBySessionBreakdown[] | undefined,
   dateLookup: SessionDateLookup,
-  typeLookup: SessionTypeLookup
+  typeLookup: SessionTypeLookup,
+  seasons: { year: number; priorYear: number }
 ): { primaryData: LengthPoint[]; compareData: LengthPoint[] } {
   return {
-    primaryData: lengthPoints(current, dateLookup, typeLookup),
-    compareData: lengthPoints(prior, dateLookup, typeLookup),
+    primaryData: lengthPoints(current, dateLookup, typeLookup, seasons.year),
+    compareData: lengthPoints(prior, dateLookup, typeLookup, seasons.priorYear),
   }
 }
 

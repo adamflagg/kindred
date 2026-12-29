@@ -19,6 +19,7 @@ import type { ApiAidGridRow } from '../../../types/api-types'
 import { gridRow, roundOut, ROW_EMMA, ROW_SAMUEL } from './gridFixtures'
 import { RequestsGrid } from './RequestsGrid'
 import { requestView } from './views'
+import { aidTinyNamer } from '../sessions/sessionShort'
 
 const links = {
   href: (row: ApiAidGridRow) => `/aid/households/${String(row.household_cm_id)}?year=2027`,
@@ -43,6 +44,7 @@ function Grid({
   return (
     <MemoryRouter>
       <RequestsGrid
+        sessionOf={aidTinyNamer([], 2027)}
         rows={rows}
         view={requestView(slug)}
         showIds={false}

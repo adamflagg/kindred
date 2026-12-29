@@ -275,7 +275,9 @@ export function cardView(
   // The whole season, retired sessions too: they still hold a name on the Weekend list.
   const nameOf = seasonNamer(
     sessions.map((s) => ({ name: s.name, session_type: s.type })),
-    'short'
+    'short',
+    // One season's, and with none there is no name to give
+    sessions[0]?.year ?? 0
   )
   const rowOf = (session: CatalogSession): CardRow => {
     const { key, program, open, pool } = programOf(session)
@@ -542,12 +544,12 @@ export interface CardNames {
 
 /** A row's words: the Camperships short name, or a weekend's stable name and this year's apart. */
 export function cardNames(row: Pick<CardRow, 'session' | 'shortName'>): CardNames {
-  const { name, type } = row.session
-  const full = sessionName(name, type, 'full')
+  const { name, type, year } = row.session
+  const full = sessionName(name, type, 'full', year)
   // An Adult Reg session with a row of its own matches no weekend: its CampMinder name is the one to look for there.
   // One in-training session on its own row keeps its name too: "SCIT" is the two together (owner 2026-10-10).
   if (type === 'family_adult' || type === 'scit') return { name: full, yearName: '', full }
-  const short = row.shortName ?? sessionName(name, type, 'short')
+  const short = row.shortName ?? sessionName(name, type, 'short', year)
   const yearName = WEEKEND_TYPES.has(type) && short !== name ? splitWeekendName(name).qualifier : ''
   return { name: short, yearName, full }
 }

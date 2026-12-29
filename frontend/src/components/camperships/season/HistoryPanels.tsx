@@ -177,7 +177,7 @@ function RowBlock({
 }) {
   const v = rowView(row, sessions)
   const camperHref = requestHref(row, v.householdCmId, view)
-  const session = rowSession(row, sessions)
+  const session = rowSession(row, view.year, sessions)
   const items = changeItems(v)
   return (
     <div data-history-row className="flex flex-col items-start gap-0.5">

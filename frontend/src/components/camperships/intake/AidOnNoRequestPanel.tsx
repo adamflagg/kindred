@@ -90,8 +90,8 @@ function Lines({
   const say = useContext(SeasonStatusContext)
   const season = useAidSessionRecords(view.year)
   const names: SessionIndex = useMemo(
-    () => sessionIndex(read.sessions, season?.values()),
-    [read.sessions, season]
+    () => sessionIndex(read.sessions, view.year, season?.values()),
+    [read.sessions, season, view.year]
   )
   const [adding, setAdding] = useState<string | null>(null)
   const shown = useMemo(() => linesInPool(read.lines, pool), [read.lines, pool])

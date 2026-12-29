@@ -22,19 +22,23 @@ describe('sessionCell (§14: tiny everywhere, the full name in the title)', () =
       session_name: 'Family Camp 4: Labor Day Weekend (w/ kids 10 and under)',
       session_type: 'family',
     })
-    expect(sessionCell(fc)).toEqual({
+    expect(sessionCell(fc, aidTinyNamer([], 2027))).toEqual({
       text: 'FC4',
       title: 'Family Camp 4: Labor Day Weekend (w/ kids 10 and under)',
     })
-    expect(sessionCell(gridRow({ session_name: 'Session 2', session_type: 'main' })).text).toBe(
-      'S2'
-    )
+    expect(
+      sessionCell(
+        gridRow({ session_name: 'Session 2', session_type: 'main' }),
+        aidTinyNamer([], 2027)
+      ).text
+    ).toBe('S2')
     expect(
       sessionCell(
         gridRow({
           session_name: 'All-Gender Cabin-Session 2 (7th & 8th grades)',
           session_type: 'ag',
-        })
+        }),
+        aidTinyNamer([], 2027)
       ).text
     ).toBe('AG 2')
   })
@@ -42,7 +46,10 @@ describe('sessionCell (§14: tiny everywhere, the full name in the title)', () =
   // Owner 2026-10-10 ("approved to combine SCIT"): both In-Training sessions read "SCIT" in Camperships.
   it('reads either SCIT session as "SCIT", the full CampMinder name in the title', () => {
     expect(
-      sessionCell(gridRow({ session_name: 'Specialist In-Training', session_type: 'scit' }))
+      sessionCell(
+        gridRow({ session_name: 'Specialist In-Training', session_type: 'scit' }),
+        aidTinyNamer([], 2027)
+      )
     ).toEqual({ text: 'SCIT', title: 'Specialist In-Training' })
   })
 
@@ -51,7 +58,10 @@ describe('sessionCell (§14: tiny everywhere, the full name in the title)', () =
       'All-Gender Cabin-Session 2 (5th & 6th grades)',
       'All-Gender Cabin-Session 2 (7th & 8th grades)',
     ]
-    const season = aidTinyNamer(names.map((name) => ({ name, session_type: 'ag' })))
+    const season = aidTinyNamer(
+      names.map((name) => ({ name, session_type: 'ag' })),
+      2027
+    )
     const cells = names.map((session_name) =>
       sessionCell(gridRow({ session_name, session_type: 'ag' }), season)
     )
@@ -62,13 +72,13 @@ describe('sessionCell (§14: tiny everywhere, the full name in the title)', () =
   })
 
   it('falls back when the row carries no session_type (an older read)', () => {
-    const cell = sessionCell(gridRow({ session_name: 'Session 3' }))
+    const cell = sessionCell(gridRow({ session_name: 'Session 3' }), aidTinyNamer([], 2027))
     expect(cell.title).toBe('Session 3')
     expect(cell.text).not.toBe('')
   })
 
   it('is the dash with the unclear words when no session matched', () => {
-    expect(sessionCell(gridRow({ session_name: '' }))).toEqual({
+    expect(sessionCell(gridRow({ session_name: '' }), aidTinyNamer([], 2027))).toEqual({
       text: '—',
       title: SESSION_UNCLEAR_TITLE,
     })

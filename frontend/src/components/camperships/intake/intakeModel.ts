@@ -40,12 +40,13 @@ export type SessionIndex = ReadonlyMap<number, IndexedSession>
  */
 export function sessionIndex(
   sessions: readonly IntakeSessionOut[],
+  year: number,
   season: Iterable<TypedSessionName> = []
 ): SessionIndex {
   const all = [...season, ...sessions]
-  const tiny = aidTinyNamer(all)
-  const short = aidSessionNamer(all)
-  const cell = aidCellShortNamer(all)
+  const tiny = aidTinyNamer(all, year)
+  const short = aidSessionNamer(all, year)
+  const cell = aidCellShortNamer(all, year)
   return new Map(
     sessions.map((s) => [s.session_cm_id, { ...s, tiny: tiny(s), short: short(s), cell: cell(s) }])
   )

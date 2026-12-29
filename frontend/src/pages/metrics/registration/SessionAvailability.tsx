@@ -741,7 +741,7 @@ export default function SessionAvailability() {
                               {ag_sessions.map((session) => (
                                 <tr key={session.session_cm_id}>
                                   <td className={LOOK.pinCell}>
-                                    {sessionName(session.session_name, 'ag', 'short')}
+                                    {sessionName(session.session_name, 'ag', 'short', currentYear)}
                                   </td>
                                   <AGSessionRow session={session} {...waitlistHandlers} />
                                 </tr>

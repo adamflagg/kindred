@@ -16,11 +16,13 @@ import type { FormIntakeRowOut } from './intakeTypes'
  * registration ask), and opens Add a Request… on one. A camper CampMinder links to no household cannot be added.
  */
 export function FindUnlistedPanel({
+  year,
   season,
   onAdded,
   onClose,
 }: {
   /** The season's sessions (useAidSessionRecords), which decide the names that would read the same. */
+  year: number
   season?: SessionRecords | undefined
   onAdded: (row: FormIntakeRowOut, status: string) => void
   onClose: () => void
@@ -29,8 +31,8 @@ export function FindUnlistedPanel({
   const [picked, setPicked] = useState<FormIntakeRowOut | null>(null)
   const read = useAidIntakeUnlisted(query)
   const names = useMemo(
-    () => sessionIndex(read.data?.sessions ?? [], season?.values()),
-    [read.data, season]
+    () => sessionIndex(read.data?.sessions ?? [], year, season?.values()),
+    [read.data, season, year]
   )
   const box = useRef<HTMLInputElement>(null)
   useEffect(() => box.current?.focus(), [])

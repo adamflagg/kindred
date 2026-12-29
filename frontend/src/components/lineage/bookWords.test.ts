@@ -57,10 +57,13 @@ describe('captionOf', () => {
 describe('riderWords', () => {
   it('names an AG cabin by the short name the app uses, and an adult registration in words', () => {
     expect(
-      riderWords([
-        { name: 'All-Gender Cabin-Session 2 (7th & 8th grades)', session_type: 'ag' },
-        { name: 'Adult Reg: Weekend 1', session_type: 'family_adult' },
-      ])
+      riderWords(
+        [
+          { name: 'All-Gender Cabin-Session 2 (7th & 8th grades)', session_type: 'ag' },
+          { name: 'Adult Reg: Weekend 1', session_type: 'family_adult' },
+        ],
+        2027
+      )
     ).toBe('with AG 2 (7-8), adult registration')
   })
 })

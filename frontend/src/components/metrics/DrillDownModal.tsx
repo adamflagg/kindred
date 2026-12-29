@@ -60,18 +60,20 @@ function shownName(a: DrilldownAttendee): string {
 }
 
 /** Get display session name: comma-joined if multi-session, fallback to single session_name. */
-function getSessionDisplay(a: DrilldownAttendee): string {
+function getSessionDisplay(a: DrilldownAttendee, year: number): string {
   if (a.sessions && a.sessions.length > 0) {
-    return a.sessions.map((s) => sessionName(s.session_name, s.session_type, 'short')).join(', ')
+    return a.sessions
+      .map((s) => sessionName(s.session_name, s.session_type, 'short', year))
+      .join(', ')
   }
-  return sessionName(a.session_name, a.session_type, 'short')
+  return sessionName(a.session_name, a.session_type, 'short', year)
 }
 
 /** Get enrolled sessions display: comma-joined or "—" if empty. */
-function getEnrolledDisplay(a: DrilldownAttendee): string {
+function getEnrolledDisplay(a: DrilldownAttendee, year: number): string {
   if (a.enrolled_sessions && a.enrolled_sessions.length > 0) {
     return a.enrolled_sessions
-      .map((s) => sessionName(s.session_name, s.session_type, 'short'))
+      .map((s) => sessionName(s.session_name, s.session_type, 'short', year))
       .join(', ')
   }
   return '—'
@@ -246,6 +248,8 @@ export function DrillDownModal({
     opensAtEnrollments ? 'desc' : 'asc'
   )
   const isRetentionDrilldown = !!filter?.retentionContext
+  // Who came back is read one season later than the session they came from
+  const enrolledYear = filter?.retentionContext?.compareYear ?? year
   const isCancellationDrilldown = filter?.type.startsWith('cancellation_') ?? false
   // These cancellation types use default layout (School + Session columns)
   const isCancellationDefaultLayout =
@@ -350,13 +354,13 @@ export function DrillDownModal({
             isDefaultLayout ? (a.school ?? null) : null,
             a.city ?? null,
             a.state ?? null,
-            getSessionDisplay(a),
-            isDefaultLayout ? null : getEnrolledDisplay(a),
+            getSessionDisplay(a, year),
+            isDefaultLayout ? null : getEnrolledDisplay(a, enrolledYear),
           ],
           withoutQuotes(searchTerm)
         )
       ),
-    [rows, searchTerm, isDefaultLayout]
+    [rows, searchTerm, isDefaultLayout, year, enrolledYear]
   )
 
   // Sort attendees
@@ -388,20 +392,20 @@ export function DrillDownModal({
           bVal = b.city?.toLowerCase() ?? ''
           break
         case 'session':
-          aVal = getSessionDisplay(a).toLowerCase()
-          bVal = getSessionDisplay(b).toLowerCase()
+          aVal = getSessionDisplay(a, year).toLowerCase()
+          bVal = getSessionDisplay(b, year).toLowerCase()
           break
         case 'years':
           aVal = a.years_at_camp ?? 0
           bVal = b.years_at_camp ?? 0
           break
         case 'enrolled':
-          aVal = getEnrolledDisplay(a).toLowerCase()
-          bVal = getEnrolledDisplay(b).toLowerCase()
+          aVal = getEnrolledDisplay(a, enrolledYear).toLowerCase()
+          bVal = getEnrolledDisplay(b, enrolledYear).toLowerCase()
           break
         case 'enrolled_current':
-          aVal = getEnrolledDisplay(a).toLowerCase()
-          bVal = getEnrolledDisplay(b).toLowerCase()
+          aVal = getEnrolledDisplay(a, enrolledYear).toLowerCase()
+          bVal = getEnrolledDisplay(b, enrolledYear).toLowerCase()
           break
         case 'registration':
           aVal = registeredKey(a, showEnrolledOn)
@@ -431,7 +435,7 @@ export function DrillDownModal({
       return aName < bName ? -1 : aName > bName ? 1 : 0
     })
     return sorted
-  }, [filteredAttendees, sortField, sortDirection, showEnrolledOn])
+  }, [filteredAttendees, sortField, sortDirection, showEnrolledOn, year, enrolledYear])
 
   // Each household sits where its first camper sits in the sort (#39); search empties drop out,
   // but a group keeps the name and town its whole household gives it.
@@ -493,24 +497,24 @@ export function DrillDownModal({
     ]
     const middle: CsvColumn[] = isWaitlistDrilldown
       ? [
-          ['Waitlisted For', getSessionDisplay],
-          ['Enrolled In', getEnrolledDisplay],
+          ['Waitlisted For', (a) => getSessionDisplay(a, year)],
+          ['Enrolled In', (a) => getEnrolledDisplay(a, enrolledYear)],
           ['Applied', formatRegistrationDate],
         ]
       : isRetentionDrilldown
         ? [
-            ['Prior Session', getSessionDisplay],
-            ['Session', getEnrolledDisplay],
+            ['Prior Session', (a) => getSessionDisplay(a, year)],
+            ['Session', (a) => getEnrolledDisplay(a, enrolledYear)],
           ]
         : isCancellationSpecial
           ? [
-              ['Cancelled Session', getSessionDisplay],
-              ['Enrolled In', getEnrolledDisplay],
+              ['Cancelled Session', (a) => getSessionDisplay(a, year)],
+              ['Enrolled In', (a) => getEnrolledDisplay(a, enrolledYear)],
               ['Registered', (a) => formatDay(a.effective_date)],
               ['Cancelled', (a) => formatCampDay(a.enrollment_date)],
             ]
           : [
-              ['Session', getSessionDisplay],
+              ['Session', (a) => getSessionDisplay(a, year)],
               ['Registered', formatRegistered],
               ...(showEnrolledOn
                 ? [
@@ -660,19 +664,21 @@ export function DrillDownModal({
             : attendee.city
           : '—'}
       </td>
-      <td className={LOOK.td}>{getSessionDisplay(attendee)}</td>
+      <td className={LOOK.td}>{getSessionDisplay(attendee, year)}</td>
       {isWaitlistDrilldown && (
         <td
           className={`${LOOK.tdText} max-w-[180px] truncate`}
-          title={getEnrolledDisplay(attendee)}
+          title={getEnrolledDisplay(attendee, enrolledYear)}
         >
-          {getEnrolledDisplay(attendee)}
+          {getEnrolledDisplay(attendee, enrolledYear)}
         </td>
       )}
       {isWaitlistDrilldown && <td className={LOOK.td}>{formatRegistrationDate(attendee)}</td>}
       {isRetentionDrilldown && (
         <td className={LOOK.td}>
-          {getEnrolledDisplay(attendee) !== '—' ? getEnrolledDisplay(attendee) : '—'}
+          {getEnrolledDisplay(attendee, enrolledYear) !== '—'
+            ? getEnrolledDisplay(attendee, enrolledYear)
+            : '—'}
           {!attendee.is_returning && (
             <Chip shape="pill" tone="amber" className="ml-1.5">
               DNR
@@ -684,9 +690,9 @@ export function DrillDownModal({
         <>
           <td
             className={`${LOOK.tdText} max-w-[180px] truncate`}
-            title={getEnrolledDisplay(attendee)}
+            title={getEnrolledDisplay(attendee, enrolledYear)}
           >
-            {getEnrolledDisplay(attendee)}
+            {getEnrolledDisplay(attendee, enrolledYear)}
           </td>
           <td className={LOOK.td}>{formatDay(attendee.effective_date)}</td>
           <td className={LOOK.td}>{formatCampDay(attendee.enrollment_date)}</td>

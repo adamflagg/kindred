@@ -37,7 +37,7 @@ function renderGrid(
         highlighted={highlighted}
         onHighlight={() => undefined}
         links={links}
-        sessionOf={sessionOf}
+        sessionOf={sessionOf ?? aidTinyNamer([], 2027)}
       />
     </MemoryRouter>
   )
@@ -178,7 +178,10 @@ describe('the Session column with a mark in it', () => {
         }),
       ],
       null,
-      aidTinyNamer(names.map((name) => ({ name, session_type: 'teen' })))
+      aidTinyNamer(
+        names.map((name) => ({ name, session_type: 'teen' })),
+        2027
+      )
     )
     for (const [camper, name] of [
       ['Pilar Birdsong', names[0]],

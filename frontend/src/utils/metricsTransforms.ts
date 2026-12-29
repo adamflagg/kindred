@@ -90,6 +90,7 @@ export function transformAgeData(data: AgeBandBreakdown[] | undefined): ChartDat
 
 export function transformSessionData(
   data: SessionBreakdown[] | undefined,
+  year: number,
   sessionDateLookup: SessionDateLookup,
   sessionTypeLookup?: SessionTypeLookup
 ): ChartDataPoint[] {
@@ -97,7 +98,7 @@ export function transformSessionData(
   const sorted = sessionTypeLookup
     ? sortSessionDataByCampThenQuest(data, sessionDateLookup, sessionTypeLookup)
     : sortSessionDataByDate(data, sessionDateLookup)
-  const names = seasonSessionNames(sorted.map(namedRow), 'short')
+  const names = seasonSessionNames(sorted.map(namedRow), 'short', year)
   return sorted.map((s, i) => ({
     name: s.session_name === '' ? 'Unknown' : (names[i] ?? s.session_name),
     value: s.count,

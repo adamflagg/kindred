@@ -165,8 +165,8 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
   // Until the season's sessions are read, only the sessions on this list decide the names that would read the same.
   const season = useAidSessionRecords(view.year)
   const names = useMemo(
-    () => sessionIndex(data.sessions, season?.values()),
-    [data.sessions, season]
+    () => sessionIndex(data.sessions, view.year, season?.values()),
+    [data.sessions, season, view.year]
   )
   const definitions = useAidDefinitions(SURFACE)
   const { entries, numberOf } = definitions
@@ -684,6 +684,7 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
         belowToolbar={
           finding && canWork ? (
             <FindUnlistedPanel
+              year={view.year}
               season={season}
               onAdded={onAdded}
               onClose={() => setFinding(false)}

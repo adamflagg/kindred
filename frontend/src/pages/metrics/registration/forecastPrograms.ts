@@ -13,13 +13,16 @@ import { csvLine, outsideLabel, type CsvColumns, type CsvLine } from './forecast
 type NamedProgram = Pick<ApiProgramForecast, 'name' | 'program_type'>
 
 /** As the summer rows are named. A weekend's theme moves between numbers, so it is in the second line (`rowWords`). */
-export const programName = ({ name, program_type }: NamedProgram) =>
-  sessionName(name, program_type, 'short')
+export const programName = ({ name, program_type }: NamedProgram, year: number) =>
+  sessionName(name, program_type, 'short', year)
 
 /** `programName` over programs of one season: two that would print the same both print in full (kindred#2790). */
-export function programNamer(season: readonly NamedProgram[]): (program: NamedProgram) => string {
+export function programNamer(
+  season: readonly NamedProgram[],
+  year: number
+): (program: NamedProgram) => string {
   const typed = ({ name, program_type }: NamedProgram) => ({ name, session_type: program_type })
-  const nameOf = seasonNamer(season.map(typed), 'short')
+  const nameOf = seasonNamer(season.map(typed), 'short', year)
   return (program) => nameOf(typed(program))
 }
 
@@ -71,7 +74,7 @@ export function programCsvRows(data: ApiForecastPrograms, columns: CsvColumns): 
     const line = (name: string, figures: ApiProgramForecast) =>
       csvLine(columns, section.total.name, name, figures)
     const gone = section.not_offered
-    const nameOf = programNamer(section.rows)
+    const nameOf = programNamer(section.rows, data.year)
     return [
       ...section.rows.map((r) => line(nameOf(r), r)),
       ...(gone && columns.showPrior

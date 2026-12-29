@@ -57,13 +57,13 @@ const FULL = 'All-Gender Cabin-Session 2 (7th & 8th grades)'
 
 describe('SessionNameCell', () => {
   it('shows the full name when it fits the column on one line', () => {
-    render(<SessionNameCell name={FULL} sessionType="ag" />)
+    render(<SessionNameCell name={FULL} sessionType="ag" year={2027} />)
     expect(screen.getByText(FULL)).toBeInTheDocument()
   })
 
   it('swaps to the short form when the full name does not fit, and keeps the full name as the title', () => {
     room = 200
-    render(<SessionNameCell name={FULL} sessionType="ag" />)
+    render(<SessionNameCell name={FULL} sessionType="ag" year={2027} />)
     expect(screen.getByText('AG 2 (7-8)')).toBeInTheDocument()
     expect(screen.queryByText(FULL)).toBeNull()
     expect(screen.getByText('AG 2 (7-8)').closest('span[title]')).toHaveAttribute('title', FULL)
@@ -71,13 +71,13 @@ describe('SessionNameCell', () => {
 
   it('cuts a short form that still cannot fit with an ellipsis', () => {
     room = 20
-    render(<SessionNameCell name={FULL} sessionType="ag" />)
+    render(<SessionNameCell name={FULL} sessionType="ag" year={2027} />)
     expect(screen.getByText('AG 2 (7-8)')).toHaveClass('truncate')
   })
 
   it('returns to the full name when the column grows, and swaps again when it shrinks', () => {
     room = 200
-    render(<SessionNameCell name={FULL} sessionType="ag" />)
+    render(<SessionNameCell name={FULL} sessionType="ag" year={2027} />)
     expect(screen.getByText('AG 2 (7-8)')).toBeInTheDocument()
     room = 1000
     act(() => observed?.())
@@ -89,14 +89,14 @@ describe('SessionNameCell', () => {
 
   it('watches the cell, not the name: a short name keeps its own width while the column grows', () => {
     room = 200
-    render(<SessionNameCell name={FULL} sessionType="ag" />)
+    render(<SessionNameCell name={FULL} sessionType="ag" year={2027} />)
     expect(watched).toEqual([screen.getByText('AG 2 (7-8)').closest('span[title]')])
   })
 
   it('marks a Family Camp session with a house and says each app is a household; its short form has no subtitle', () => {
     room = 200
     const full = 'Family Camp 3: Young Families Weekend (w/ kids 10 and under)'
-    render(<SessionNameCell name={full} sessionType="family" />)
+    render(<SessionNameCell name={full} sessionType="family" year={2027} />)
     expect(screen.getByText('Family Camp 3')).toBeInTheDocument()
     const cell = screen.getByText('Family Camp 3').closest('span[title]') as HTMLElement
     expect(cell).toHaveAttribute('title', `${full} · household requests: each app is a household`)
@@ -105,17 +105,19 @@ describe('SessionNameCell', () => {
 
   it('shortens a family name ending in a named weekend to that weekend when it does not fit (final mock NAMED_WEEKENDS)', () => {
     room = 140
-    render(<SessionNameCell name="Sprouts Winter Family Camp" sessionType="family" />)
+    render(<SessionNameCell name="Sprouts Winter Family Camp" sessionType="family" year={2027} />)
     expect(screen.getByText('Winter Family Camp')).toBeInTheDocument()
   })
 
   it('draws no house for a session that is not Family Camp', () => {
-    const { container } = render(<SessionNameCell name="Session 2" sessionType="main" />)
+    const { container } = render(
+      <SessionNameCell name="Session 2" sessionType="main" year={2027} />
+    )
     expect(container.querySelector('svg')).toBeNull()
   })
 
   it('shows a name with no type as it is when it fits', () => {
-    render(<SessionNameCell name="Session not matched" sessionType="" />)
+    render(<SessionNameCell name="Session not matched" sessionType="" year={2027} />)
     expect(screen.getByText('Session not matched')).toBeInTheDocument()
   })
 })

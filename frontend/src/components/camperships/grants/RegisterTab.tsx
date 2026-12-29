@@ -265,13 +265,13 @@ export function RegisterTab({ view }: { view: AidView }) {
         key: 'offsets',
         header: 'Aid request it offsets',
         width: 176,
-        value: (r) => offsetWords(r, needsCamper, recorded),
+        value: (r) => offsetWords(r, view.year, needsCamper, recorded),
         title: (r) => offsetTitle(r, needsCamper, recorded),
         render: (r) =>
           r.counts && r.requests.length > 0 ? (
-            offsetWords(r, needsCamper, recorded)
+            offsetWords(r, view.year, needsCamper, recorded)
           ) : (
-            <span className={KIT_PMETA}>{offsetWords(r, needsCamper, recorded)}</span>
+            <span className={KIT_PMETA}>{offsetWords(r, view.year, needsCamper, recorded)}</span>
           ),
         mark: offsetsMark,
         // The never-applied note in its own column's footer, beside the total it explains (§10).

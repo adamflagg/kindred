@@ -15,7 +15,7 @@ const { FindUnlistedPanel } = await import('../../components/camperships/intake/
 
 describe('plan 06 capture: find-unlisted search', () => {
   it('find-unlisted-search', () => {
-    render(<FindUnlistedPanel onAdded={vi.fn()} onClose={vi.fn()} />)
+    render(<FindUnlistedPanel year={2027} onAdded={vi.fn()} onClose={vi.fn()} />)
     const box = screen.getByRole('searchbox', { name: "A camper's name" })
     expectFixture(
       'toolbar',
