@@ -15,7 +15,10 @@ vi.mock('../../hooks/usePermissions', () => ({
     hasPermission: (p: string) => ['financial_aid.view'].includes(p),
   }),
 }))
-vi.mock('../../hooks/useCurrentYear', () => ({ useYear: () => 2027 }))
+vi.mock('../../hooks/useCurrentYear', () => ({
+  useYear: () => 2027,
+  useConfiguredYear: () => 2027,
+}))
 vi.mock('../../pages/PermissionDeniedPage', () => ({ default: () => <div>Permission denied</div> }))
 vi.mock('../../hooks/camperships/useAidBudget', () => ({
   useAidBudget: () => ({ data: BUDGET, isLoading: false, error: null }),

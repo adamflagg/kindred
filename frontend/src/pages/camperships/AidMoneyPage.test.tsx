@@ -19,8 +19,9 @@ let granted: string[] = []
 vi.mock('../../hooks/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: (p: string) => granted.includes(p) }),
 }))
+let season = 2027
 vi.mock('../../hooks/useCurrentYear', () => ({
-  useYear: () => 2027,
+  useYear: () => season,
   useConfiguredYear: () => 2027,
 }))
 vi.mock('../PermissionDeniedPage', () => ({ default: () => <div>Permission denied</div> }))
@@ -81,6 +82,7 @@ beforeEach(() => {
     return Promise.resolve(new Response('{}', { status: 404 }))
   })
   granted = ['financial_aid.view']
+  season = 2027
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2027-06-03T18:00:00Z'))
 })
@@ -289,5 +291,37 @@ describe('the To place tab count (M5)', () => {
     renderAt('/aid/money/funders')
     expect(screen.queryByRole('link', { name: /To place/ })).toBeNull()
     expect(fetchSpy.mock.calls.some(([url]) => String(url).includes('/to-place'))).toBe(false)
+  })
+})
+
+describe('a closed season on Money (owner ruling CSD-2)', () => {
+  const tabs = ['ledger', 'to-place', 'grants', 'funders']
+
+  it.each(tabs)('says so in the band on %s, in place of "(live)"', (tab) => {
+    granted = ['financial_aid.view', 'financial_aid.grantors']
+    season = 2025
+    renderAt(`/aid/money/${tab}`)
+    expect(
+      screen.getByText('Season 2025 · what CampMinder posted · closed, shown as history')
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/\(live\)/)).toBeNull()
+  })
+
+  it('says it on the band of a tab development may not open too', () => {
+    granted = DEVELOPMENT
+    season = 2025
+    renderAt('/aid/money/ledger')
+    expect(screen.getByText(/opens Money › Funders only/)).toBeInTheDocument()
+    expect(
+      screen.getByText('Season 2025 · what CampMinder posted · closed, shown as history')
+    ).toBeInTheDocument()
+  })
+
+  it.each([2026, 2027])('keeps %i, still open, live', (year) => {
+    season = year
+    renderAt('/aid/money/ledger')
+    expect(
+      screen.getByText(`Season ${String(year)} · what CampMinder posted · as of Jun 3 (live)`)
+    ).toBeInTheDocument()
   })
 })

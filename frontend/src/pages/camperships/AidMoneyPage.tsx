@@ -19,6 +19,7 @@ import { toPlaceCount } from '../../components/camperships/money/toPlaceModel'
 import { aidSection, resolveAidTab, visibleTabs } from '../../config/aidNav'
 import { useAidAsOf } from '../../hooks/camperships/useAidAsOf'
 import { useAidGrants } from '../../hooks/camperships/useAidGrants'
+import { useAidSeasonClosed } from '../../hooks/camperships/useAidSeasonClosed'
 import { useAidToPlace } from '../../hooks/camperships/useAidToPlace'
 import { useYear } from '../../hooks/useCurrentYear'
 import { usePermissions } from '../../hooks/usePermissions'
@@ -41,6 +42,7 @@ export default function AidMoneyPage() {
   const { hasPermission } = usePermissions()
   const year = useYear()
   const asOf = useAidAsOf()
+  const closed = useAidSeasonClosed()
   const view = useMemo((): AidView => ({ year, asOf }), [year, asOf])
   // The To place tab's count (M5): camp aid's open_count plus the outside-grant lines that need a
   // camper, both season-wide whatever `?household=` says. The reads are the tab's own cache entries
@@ -66,6 +68,7 @@ export default function AidMoneyPage() {
               title={MONEY.label}
               subtitle={`Season ${String(year)} · what CampMinder posted`}
               asOf={asOf}
+              closed={closed}
             />
           }
           tabs={<AidTabNav section={MONEY} tabs={mine} view={view} />}
@@ -116,6 +119,7 @@ export default function AidMoneyPage() {
             title={MONEY.label}
             subtitle={`Season ${String(year)} · what CampMinder posted`}
             asOf={asOf}
+            closed={closed}
             // §6: no sentence row that pushes the page down; the pill says which tabs show today.
             asOfTitle={
               asOf.kind === 'past'
