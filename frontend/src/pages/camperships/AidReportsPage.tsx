@@ -15,6 +15,7 @@ import { aidSection, resolveAidTab, visibleTabs } from '../../config/aidNav'
 import { useAidStatistics } from '../../hooks/camperships/useAidStatistics'
 import { readStatisticsChoice } from '../../components/camperships/reports/reportParams'
 import { useAidAsOf } from '../../hooks/camperships/useAidAsOf'
+import { useAidSeasonClosed } from '../../hooks/camperships/useAidSeasonClosed'
 import { useYear } from '../../hooks/useCurrentYear'
 import { usePermissions } from '../../hooks/usePermissions'
 import PermissionDeniedPage from '../PermissionDeniedPage'
@@ -49,6 +50,7 @@ export default function AidReportsPage() {
   const { hasPermission } = usePermissions()
   const year = useYear()
   const asOf = useAidAsOf()
+  const closed = useAidSeasonClosed()
   const view = useMemo((): AidView => ({ year, asOf }), [year, asOf])
   const tab = tabParam
   const resolved = resolveAidTab(REPORTS, tab, { hasPermission })
@@ -65,6 +67,7 @@ export default function AidReportsPage() {
               title={REPORTS.label}
               subtitle={`Season ${String(year)}`}
               asOf={asOf}
+              closed={closed}
             />
           }
           tabs={
@@ -113,7 +116,8 @@ export default function AidReportsPage() {
               at === 'zip-codes' ? (
                 `Where ${String(year)} campers live, by ZIP: counts and dollars, never a family`
               ) : at === 'development' ? (
-                'Aid by season, for grant writing: numbers and quantities, never a family'
+                // It names no season of its own, so a closed one is named with the band's closed words (CSD-2).
+                `Aid by season, for grant writing: numbers and quantities, never a family${closed ? ` · Season ${String(year)}` : ''}`
               ) : at === 'statistics' ? (
                 <StatisticsSubtitle year={year} />
               ) : (
@@ -121,6 +125,7 @@ export default function AidReportsPage() {
               )
             }
             asOf={asOf}
+            closed={closed}
           />
         }
         tabs={<AidTabNav section={REPORTS} tabs={resolved.tabs} view={view} />}

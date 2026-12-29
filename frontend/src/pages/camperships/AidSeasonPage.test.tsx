@@ -18,7 +18,11 @@ let granted: string[] = []
 vi.mock('../../hooks/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: (p: string) => granted.includes(p) }),
 }))
-vi.mock('../../hooks/useCurrentYear', () => ({ useYear: () => 2027 }))
+let season = 2027
+vi.mock('../../hooks/useCurrentYear', () => ({
+  useYear: () => season,
+  useConfiguredYear: () => 2027,
+}))
 vi.mock('../PermissionDeniedPage', () => ({ default: () => <div>Permission denied</div> }))
 // A warm cache: the read returns its data whether or not a caller enables it (Task 5 m2).
 let budget: ApiAidBudget = BUDGET
@@ -134,6 +138,7 @@ function renderAt(path: string) {
 
 beforeEach(() => {
   granted = REGISTRAR
+  season = 2027
   budget = BUDGET
   draft = rulesDraft()
   approvedDone = false
@@ -384,5 +389,24 @@ describe('a done season on the tab bar (spec §11.3)', () => {
       screen.getByText("The dashboard's season couldn't be read; try again shortly")
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Unlock…' })).toBeNull()
+  })
+})
+
+describe('a closed season on Season (owner ruling CSD-2)', () => {
+  it.each(['rounds-budget', 'scenarios', 'rules', 'history'])(
+    'says so in the band on %s, in place of "(live)"',
+    (tab) => {
+      granted = [...REGISTRAR, 'financial_aid.rules']
+      season = 2025
+      renderAt(`/aid/season/${tab}`)
+      expect(screen.getByText('Season 2025 · closed, shown as history')).toBeInTheDocument()
+      expect(screen.queryByText(/\(live\)/)).toBeNull()
+    }
+  )
+
+  it.each([2026, 2027])('keeps %i, still open, live', (year) => {
+    season = year
+    renderAt('/aid/season/rounds-budget')
+    expect(screen.getByText(`Season ${String(year)} · as of Apr 10 (live)`)).toBeInTheDocument()
   })
 })

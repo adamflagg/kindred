@@ -12,7 +12,11 @@ let granted: string[] = []
 vi.mock('../../hooks/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: (p: string) => granted.includes(p) }),
 }))
-vi.mock('../../hooks/useCurrentYear', () => ({ useYear: () => 2027 }))
+let season = 2027
+vi.mock('../../hooks/useCurrentYear', () => ({
+  useYear: () => season,
+  useConfiguredYear: () => 2027,
+}))
 let rulesVersion: number | null = 3
 vi.mock('../../hooks/camperships/useAidStatistics', () => ({
   useAidStatistics: () => ({ data: { rules_version: rulesVersion } }),
@@ -53,6 +57,7 @@ function renderAt(path: string) {
 
 beforeEach(() => {
   granted = FINANCE
+  season = 2027
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2027-04-10T18:00:00Z'))
 })
@@ -209,5 +214,50 @@ describe('AidReportsPage (spec §9.1; D64, D65)', () => {
     expect(screen.getByText('This view shows today: it has no past date.')).toBeInTheDocument()
     renderAt('/aid/reports/statistics?as_of=2027-03-08')
     expect(screen.getAllByText('This view shows today: it has no past date.')).toHaveLength(1)
+  })
+})
+
+describe('a closed season on Reports (owner ruling CSD-2)', () => {
+  it.each([
+    [
+      'statistics',
+      "Season 2025 · from the dashboard's Posted amounts and the typed history · rules v3 · closed, shown as history",
+    ],
+    [
+      'year-over-year',
+      "Season 2025 · from the dashboard's Posted amounts and the typed history · closed, shown as history",
+    ],
+    // Its subtitle names no season, so the closed words bring it.
+    [
+      'development',
+      'Aid by season, for grant writing: numbers and quantities, never a family · Season 2025 · closed, shown as history',
+    ],
+    [
+      'zip-codes',
+      'Where 2025 campers live, by ZIP: counts and dollars, never a family · closed, shown as history',
+    ],
+  ])('says so in the band on %s, in place of "(live)"', (tab, words) => {
+    rulesVersion = 3
+    season = 2025
+    renderAt(`/aid/reports/${tab}`)
+    expect(screen.getByText(words)).toBeInTheDocument()
+    expect(screen.queryByText(/\(live\)/)).toBeNull()
+  })
+
+  it('says it on the band of a report the user may not open too', () => {
+    granted = DEVELOPMENT
+    season = 2025
+    renderAt('/aid/reports/year-over-year')
+    expect(screen.getByText('Season 2025 · closed, shown as history')).toBeInTheDocument()
+  })
+
+  it.each([2026, 2027])('keeps %i, still open, live', (year) => {
+    season = year
+    renderAt('/aid/reports/development')
+    expect(
+      screen.getByText(
+        'Aid by season, for grant writing: numbers and quantities, never a family · as of Apr 10 (live)'
+      )
+    ).toBeInTheDocument()
   })
 })

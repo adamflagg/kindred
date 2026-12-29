@@ -32,6 +32,7 @@ import { AidTabNav } from '../../components/camperships/shell/AidTabNav'
 import { aidSection, resolveAidTab } from '../../config/aidNav'
 import { useAidAsOf } from '../../hooks/camperships/useAidAsOf'
 import { useAidBudget } from '../../hooks/camperships/useAidBudget'
+import { useAidSeasonClosed } from '../../hooks/camperships/useAidSeasonClosed'
 import { useYear } from '../../hooks/useCurrentYear'
 import { usePermissions } from '../../hooks/usePermissions'
 import type { ApiAidRulesSection } from '../../types/api-types'
@@ -74,6 +75,7 @@ export default function AidSeasonPage() {
   const { hasPermission } = usePermissions()
   const year = useYear()
   const asOf = useAidAsOf()
+  const closed = useAidSeasonClosed()
   const view = useMemo((): AidView => ({ year, asOf }), [year, asOf])
   const [tabRowSlot, setTabRowSlot] = useState<HTMLElement | null>(null)
   // The result of an action inside Rounds & budget (Add a Request… on the CampMinder-aid line), before Download CSV.
@@ -136,6 +138,7 @@ export default function AidSeasonPage() {
                     subtitle={`Season ${String(year)}`}
                     // A past date covers the Remaining line on every tab, so its pill shows on every tab (I6).
                     asOf={asOf}
+                    closed={closed}
                     stats={onRounds ? <BudgetStats /> : undefined}
                   />
                 }
