@@ -75,7 +75,7 @@ func savedNameOf(record *core.Record) (saved savedName, ok bool) {
 	return saved, saved.name != "" && saved.becomes != "" && saved.name != saved.becomes
 }
 
-// isSpot reports a row that only says where a place is: typed by staff, or looked up by Auto-fill.
+// isSpot reports a row that only says where a place is: typed by staff, or looked up by Auto-fill or the nightly.
 func isSpot(record *core.Record) bool {
 	return record.GetString("raw_value") == "" &&
 		(record.GetFloat("lat") != 0 || record.GetFloat("lng") != 0 || record.GetString("nominatim_status") != "")

@@ -10,12 +10,15 @@ This service provides:
 
 import asyncio
 import json
+import re
 import threading
 import time
+from collections import defaultdict
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from importlib.resources import files
-from typing import Any
+from typing import Any, NamedTuple
 
 import httpx
 from pocketbase.errors import ClientResponseError
@@ -42,7 +45,13 @@ from api.schemas.geo import (
     SourceItem,
     SourcesResponse,
 )
-from api.services.geo_saved_names import SavedNameChangedError, SavedNameGoneError, list_items, saves_for
+from api.services.geo_saved_names import (
+    SavedNameChangedError,
+    SavedNameGoneError,
+    is_nightly_spot,
+    list_items,
+    saves_for,
+)
 from api.services.lodging_cache_warm import synced_season_years
 from api.services.metrics_repository import MetricsRepository
 from api.services.pb_read import pb_read
@@ -55,7 +64,7 @@ from api.utils.session_metrics import Picked
 from bunking.clear_guard import ClearGuard
 from bunking.geo_normalizer.known_schools import rename_listed_schools
 from bunking.geo_normalizer.normalizer import is_us, normalize_city_value
-from bunking.geo_normalizer.school_levels import Place, school_map
+from bunking.geo_normalizer.school_levels import Place, km_between, school_map
 from bunking.logging_config import get_logger
 from pocketbase import PocketBase
 
@@ -173,6 +182,24 @@ def _is_in(hit: dict[str, Any], state: str, country: str) -> bool:
     return in_state and country.lower() in ("", address.get("country_code"))
 
 
+def _hit_coords(hit: dict[str, Any]) -> tuple[float, float]:
+    return float(hit["lat"]), float(hit["lon"])
+
+
+def _in_doubt(hits: list[dict[str, Any]]) -> bool:
+    """Whether the first hit may not be the town that was meant: it's a whole state, or a namesake far from it is
+    nearly as well known. Windsor in Ontario has one in Nova Scotia; London's in Scotland is a hamlet.
+
+    `importance` runs from 0 to 1 and follows how much is written about a place.
+    """
+    first, *others = hits
+    known = first.get("importance", 0) - 0.25
+    return first.get("addresstype") == "state" or any(
+        other.get("importance", 0) >= known and km_between(_hit_coords(first), _hit_coords(other)) > 50
+        for other in others
+    )
+
+
 def _town(name: str, state: str) -> tuple[str, str]:
     """The town and state to look a city up by. Its name says which town it is.
 
@@ -184,7 +211,7 @@ def _town(name: str, state: str) -> tuple[str, str]:
 
 
 async def geocode_location(
-    name: str, city: str, state: str, country: str = "", *, raise_errors: bool = False
+    name: str, city: str, state: str, country: str = "", *, raise_errors: bool = False, sure: bool = False
 ) -> tuple[float, float] | None:
     """Geocode a location using Nominatim (OpenStreetMap).
 
@@ -196,6 +223,7 @@ async def geocode_location(
         state: State abbreviation
         country: Two-letter country code. Empty means the US when the state is one of its states.
         raise_errors: Raise when no answer came, instead of returning None as for a place that wasn't found.
+        sure: Refuse the hit when the country has another town of that name that may be meant (`_in_doubt`).
 
     Returns:
         (lat, lng) tuple if successful, None otherwise.
@@ -220,13 +248,63 @@ async def geocode_location(
                 headers={"User-Agent": "Kindred/1.0"},
                 timeout=10.0,
             )
-            hit = next((h for h in response.json() if _is_in(h, state, country)), None)
-            return (float(hit["lat"]), float(hit["lon"])) if hit else None
+            hits = [h for h in response.json() if _is_in(h, state, country)]
+            if not hits or (sure and _in_doubt(hits)):
+                return None
+            return _hit_coords(hits[0])
     except Exception:
         logger.warning("Geocoding failed for %s", place, exc_info=True)
         if raise_errors:
             raise
         return None
+
+
+# ============================================================================
+# Towns abroad, which the nightly looks up by itself
+# ============================================================================
+
+TOWNS_A_NIGHT = 50  # OpenStreetMap asks for few requests, one a second at most
+_NO_ANSWERS_IN_A_ROW = 3  # then the service is down or refuses us, and the rest waits for the next night
+_ASK_AGAIN_FOR = timedelta(days=7)
+_ONE_NIGHT = timedelta(hours=12)  # both synced seasons' runs are in it, and the next night's are not
+
+# In `notes` of a town's row while the service hasn't answered about it. Its `nominatim_status` says "no_result", since
+# a row without one would approve the name.
+NO_ANSWER_YET = "OpenStreetMap has not answered yet"
+
+# A family may type more than a town in the town's box. Only words go out, and none that end or begin like a street.
+_TOWN_WORDS = re.compile(r"[^\W\d_]+(?:(?:\. |[ .'\u2019-])[^\W\d_]+)*\.?")
+_STREET = re.compile(
+    r".* (?:street|st\.?|road|rd\.?|avenue|ave\.?|lane|drive)|(?:rue|calle|avenida|via|rehov) .*", re.IGNORECASE
+)
+
+
+class TownsAbroadDone(NamedTuple):
+    asked: int = 0
+    found: int = 0
+    no_answer: int = 0
+    waiting: int = 0
+    """Left for the next night."""
+
+
+def _is_only_a_town(name: str) -> bool:
+    return bool(_TOWN_WORDS.fullmatch(name)) and not _STREET.fullmatch(name)
+
+
+def _towns_abroad(mappings: list[Any]) -> dict[str, str]:
+    """Each town whose campers all live in one country abroad, with that country's two letters."""
+    countries: dict[str, set[str]] = defaultdict(set)
+    for m in mappings:
+        countries[m.normalized_value].add((m.address_country or "").strip().upper())
+    return {
+        name: country
+        for name, (country, *others) in sorted(countries.items())
+        if not others and not is_us(country) and re.fullmatch("[A-Z]{2}", country) and _is_only_a_town(name)
+    }
+
+
+def _has_no_answer_yet(row: Any) -> bool:
+    return bool(is_nightly_spot(row) and row.notes == NO_ANSWER_YET)
 
 
 # ============================================================================
@@ -250,9 +328,9 @@ def _approved(overrides: list[Any]) -> dict[str, Any]:
     """The rows of the names staff approved or created, by name. `overrides` are in the order of `saves_for`.
 
     A name merged away or rejected since is not among them. An alias names its target only to point at it, so it
-    decides nothing about that name.
+    decides nothing about that name, and neither does a spot the nightly looked up.
     """
-    newest = {ov.canonical_name: ov for ov in overrides if ov.override_type != "alias"}
+    newest = {ov.canonical_name: ov for ov in overrides if ov.override_type != "alias" and not is_nightly_spot(ov)}
     return {name: ov for name, ov in newest.items() if ov.override_type == "canonical"}
 
 
@@ -573,12 +651,17 @@ class GeoService:
         mappings = self._campers_once(mappings_raw, person_ids)
         overrides = saves_for(year, overrides_raw)
 
-        # Build set of canonical names that have override coords
-        override_coord_names = {ov.canonical_name for ov in overrides if _saved_coords(ov)}
-
         # Names staff approved or created. One without coordinates lacks a spot, not a decision,
         # so it belongs with the listed names.
         approved_names = _approved(overrides).keys()
+
+        # Build set of canonical names that have override coords. A name nobody approved still waits for staff
+        # when only the nightly gave it a spot (`find_towns_abroad`).
+        override_coord_names = {
+            ov.canonical_name
+            for ov in overrides
+            if _saved_coords(ov) and (not is_nightly_spot(ov) or ov.canonical_name in canonical_values | approved_names)
+        }
 
         # Group mappings by normalized_value
         groups: dict[str, dict[str, Any]] = {}
@@ -732,10 +815,14 @@ class GeoService:
         # a save for next season moves nobody in a closed one until Normalize Geo is run for it.
         latest_override_type: dict[str, str] = {}
         for ov in overrides:
+            existing = all_canonicals.get(ov.canonical_name)
+            if is_nightly_spot(ov) and (existing is None or existing.source == "suggested"):
+                if existing:  # the spot of a name nobody approved (`find_towns_abroad`)
+                    existing.has_coords = _saved_coords(ov) is not None
+                continue
             latest_override_type[ov.canonical_name] = ov.override_type
             if ov.override_type != "canonical":
                 continue
-            existing = all_canonicals.get(ov.canonical_name)
             has_coords = _saved_coords(ov) is not None or (existing.has_coords if existing else False)
             all_canonicals[ov.canonical_name] = CanonicalEntry(
                 canonical_name=ov.canonical_name,
@@ -837,8 +924,9 @@ class GeoService:
         )
 
     async def place_coords(self, year: int) -> list[PlaceCoords]:
-        """What the Geographic map draws over its own table, one spot per place: the ones staff saved that count in
-        `year`, and for a school name that several towns have, the school nearest that season's campers."""
+        """What the Geographic map draws over its own table, one spot per place: the ones that staff saved or that
+        were looked up and count in `year`, staff's first, and for a school name that several towns have, the school
+        nearest that season's campers."""
         found: tuple[list[Any], list[Any]] = await asyncio.gather(
             self._page(GEO_OVERRIDES, self._overrides_query(None, year)),
             self._page(
@@ -854,7 +942,7 @@ class GeoService:
             ("school", name): PlaceCoords(category="school", name=name, lat=place.at[0], lng=place.at[1])
             for name, place in self._schools_near_their_campers(signups).items()
         }
-        for ov in saves_for(year, rows):
+        for ov in sorted(saves_for(year, rows), key=is_nightly_spot, reverse=True):  # the last one stands
             if coords := _saved_coords(ov):
                 places[(ov.category, ov.canonical_name)] = PlaceCoords(
                     category=ov.category, name=ov.canonical_name, lat=coords[0], lng=coords[1]
@@ -1126,7 +1214,7 @@ class GeoService:
             name for name in names_in_use & (canonical_values | approved.keys()) if name not in static_coords
         ]
 
-        checked_names = {o.canonical_name for o in overrides if o.nominatim_status}
+        checked_names = {o.canonical_name for o in overrides if o.nominatim_status and not is_nightly_spot(o)}
         coord_override_names = {o.canonical_name for o in overrides if _saved_coords(o)}
         not_placed = {name for name in missing_coords if name not in coord_override_names}
         candidates = [name for name in missing_coords if name in not_placed - checked_names]
@@ -1218,3 +1306,69 @@ class GeoService:
             "no_answer": sorted(no_answer),
             "paused": False,
         }
+
+    async def find_towns_abroad(self, year: int) -> TownsAbroadDone:
+        """Look up the spot of each town abroad in `year` that nobody decided about, once.
+
+        Called by the Normalize Geo sync after it stored the season's names. The spot approves nothing: the name stays
+        on Geographic Data until staff approve it. Only the town and its country go out. A doubtful answer is kept as
+        "no_result", like none at all. When the service doesn't answer, the next nights ask again, for a week.
+        """
+        mappings_raw, overrides_raw = await asyncio.gather(
+            self._page(NORMALIZED_MAPPINGS, {"filter": f'category = "city" && year = {year}'}),
+            self._page(GEO_OVERRIDES, self._overrides_query("city", year)),
+        )
+        mappings: list[Any] = mappings_raw
+        rows: list[Any] = saves_for(year, overrides_raw)
+        now = datetime.now(UTC).replace(tzinfo=None)  # the SDK reads PocketBase's times as naive UTC
+
+        looked_up = {row.canonical_name: row for row in rows if is_nightly_spot(row)}
+        decided = {
+            row.canonical_name.lower() for row in rows if row.override_type != "alias" and not is_nightly_spot(row)
+        }
+
+        def is_due(name: str) -> bool:
+            if name.lower() in decided:
+                return False
+            row = looked_up.get(name)
+            return row is None or (
+                _has_no_answer_yet(row) and now - row.updated > _ONE_NIGHT and now - row.created < _ASK_AGAIN_FOR
+            )
+
+        due = {name: country for name, country in _towns_abroad(mappings).items() if is_due(name)}
+        room = TOWNS_A_NIGHT - sum(now - row.updated <= _ONE_NIGHT for row in looked_up.values())
+        asked = found = no_answer = in_a_row = 0
+        for name, country in list(due.items())[: max(room, 0)]:
+            if in_a_row == _NO_ANSWERS_IN_A_ROW:
+                break
+            asked += 1
+            spot, notes = None, ""
+            try:
+                spot = await geocode_location("", name, "", country, raise_errors=True, sure=True)
+                in_a_row = 0
+            except Exception:  # logged there
+                notes = NO_ANSWER_YET
+                no_answer += 1
+                in_a_row += 1
+            found += spot is not None
+            await self._keep_lookup(looked_up.get(name), name, country, year, spot, notes)
+            await asyncio.sleep(1.0)
+        return TownsAbroadDone(asked=asked, found=found, no_answer=no_answer, waiting=len(due) - asked)
+
+    async def _keep_lookup(
+        self, row: Any, name: str, country: str, year: int, spot: tuple[float, float] | None, notes: str
+    ) -> None:
+        body: dict[str, Any] = {
+            "category": "city",
+            "override_type": "canonical",
+            "canonical_name": name,
+            "address_country": country,
+            "nominatim_status": "resolved" if spot else "no_result",
+            "notes": notes,
+        }
+        if spot:
+            body["lat"], body["lng"] = spot
+        if row:
+            await asyncio.to_thread(self.pb.collection(GEO_OVERRIDES).update, row.id, body)
+        else:
+            await asyncio.to_thread(self.pb.collection(GEO_OVERRIDES).create, body | {"year": year})

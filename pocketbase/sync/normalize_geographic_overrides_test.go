@@ -31,6 +31,7 @@ type geoSeason struct {
 	near    map[string]string      // what /congregations-near answers: "typed|town" -> name
 	askedOf []townAnswer           // what /congregations-near was asked
 	known   map[string][]knownName // the names the matcher was last sent, by category
+	spotsOf []string               // the seasons /towns-abroad was asked to look up
 }
 
 // newGeoSeason starts an empty season. groups is what the name matcher answers:
@@ -46,6 +47,11 @@ func newGeoSeason(t *testing.T, groups map[string]string) *geoSeason {
 		}
 		if r.URL.Path == congregationsNearPath {
 			s.askedOf = s.answerByTown(w, r, s.near)
+			return
+		}
+		if r.URL.Path == townsAbroadPath {
+			s.spotsOf = append(s.spotsOf, r.URL.Query().Get("year"))
+			_ = json.NewEncoder(w).Encode(townsAbroadResponse{Asked: 1, Found: 1})
 			return
 		}
 		var fields map[string]json.RawMessage

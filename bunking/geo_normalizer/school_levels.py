@@ -63,7 +63,7 @@ class Place(NamedTuple):
     at: Coords
 
 
-def _km(a: Coords, b: Coords) -> float:
+def km_between(a: Coords, b: Coords) -> float:
     lat_a, lng_a, lat_b, lng_b = map(math.radians, (*a, *b))
     chord = math.sin((lat_b - lat_a) / 2) ** 2 + math.cos(lat_a) * math.cos(lat_b) * math.sin((lng_b - lng_a) / 2) ** 2
     return 2 * 6371 * math.asin(math.sqrt(chord))
@@ -164,13 +164,13 @@ class SchoolMap:
                 continue
             # A school in the campers' own town comes before one just over its border
             elsewhere, _, nearest = min(
-                (place.town.lower() != town_name.lower(), _km(centre, place.at), place) for place in places
+                (place.town.lower() != town_name.lower(), km_between(centre, place.at), place) for place in places
             )
             if elsewhere and self.km_from(town, nearest.at) > NEAR_ANOTHER_TOWN_KM:
                 continue  # theirs is one the list lacks, or they moved
             campers[nearest] += count
             for place in places:
-                away[place] += count * _km(centre, place.at)
+                away[place] += count * km_between(centre, place.at)
         return max(sorted(campers), key=lambda place: (campers[place], -away[place]), default=None)
 
     def spot_of(self, town: str) -> Coords | None:
@@ -186,7 +186,7 @@ class SchoolMap:
     def km_from(self, town: str, at: Coords) -> float:
         """How far a place is from "City, ST", measured like a school. Far, when the town is on no list."""
         spots = self._sure_spots(town) if town in self._towns else [self.spot_of(town)]
-        return min((_km(at, spot) for spot in spots if spot), default=math.inf)
+        return min((km_between(at, spot) for spot in spots if spot), default=math.inf)
 
     def _carrying(self, words: list[str]) -> set[int]:
         """The schools whose name has every one of these words in it, and maybe more."""
@@ -220,7 +220,10 @@ class SchoolMap:
 
     def _km_from(self, town_name: str, centre: Coords, at: Coords) -> float:
         schools = self._schools_in.get(town_name.lower(), ())
-        return min(_km(at, spot) for spot in (centre, *(at for at in schools if _km(centre, at) <= TOWN_REACH_KM)))
+        return min(
+            km_between(at, spot)
+            for spot in (centre, *(at for at in schools if km_between(centre, at) <= TOWN_REACH_KM))
+        )
 
     def _is_surely_near(self, town: str, i: int) -> bool:
         """In the town, or near it without counting a school of the town that may have a wrong spot.
@@ -229,17 +232,17 @@ class SchoolMap:
         """
         place = self._places[i]
         return place.town.lower() == town.rpartition(", ")[0].lower() or any(
-            _km(place.at, spot) <= NEAR_KM for spot in self._sure_spots(town)
+            km_between(place.at, spot) <= NEAR_KM for spot in self._sure_spots(town)
         )
 
     @cache  # noqa: B019 -- one map for the life of the process
     def _sure_spots(self, town: str) -> list[Coords]:
         centre = self._towns[town]
         schools = self._schools_in.get(town.rpartition(", ")[0].lower(), ())
-        spots, rest = [centre], [at for at in schools if _km(centre, at) <= TOWN_REACH_KM]
+        spots, rest = [centre], [at for at in schools if km_between(centre, at) <= TOWN_REACH_KM]
         for spot in spots:  # grows as it goes
-            spots += [at for at in rest if _km(spot, at) <= TOWN_STEP_KM]
-            rest = [at for at in rest if _km(spot, at) > TOWN_STEP_KM]
+            spots += [at for at in rest if km_between(spot, at) <= TOWN_STEP_KM]
+            rest = [at for at in rest if km_between(spot, at) > TOWN_STEP_KM]
         return spots
 
 
