@@ -176,3 +176,8 @@ describe('the old /user and /users addresses keep the season', () => {
     expect(appSource).not.toContain(`<Navigate to="/${page}"`)
   })
 })
+
+it('an address that no longer exists goes home in the season it names', () => {
+  const appSource = readFileSync(resolve(__dirname, './App.tsx'), 'utf-8')
+  expect(appSource).toContain('<Route path="*" element={<SeasonRedirect to="/" />} />')
+})

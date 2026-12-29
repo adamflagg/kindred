@@ -91,6 +91,7 @@ interface CamperDetailBodyProps {
   appCurrentYear: number
   person: PersonsResponse | null | undefined
   allBunkRequests: EnhancedBunkRequest[]
+  requestsLoading: boolean
   /** The read failed and there are no rows to show in its place. */
   requestsFailed: boolean
   /** Asks again for every read on the page that failed. */
@@ -122,6 +123,7 @@ function CamperDetailBody({
   appCurrentYear,
   person,
   allBunkRequests,
+  requestsLoading,
   requestsFailed,
   onRetryFailedReads,
   originalBunkData,
@@ -264,6 +266,7 @@ function CamperDetailBody({
                 enrolledCampers={enrolledCampers}
                 sessionShortName={sessionShortName}
                 allBunkRequests={allBunkRequests}
+                requestsLoading={requestsLoading}
                 requestsFailed={requestsFailed}
                 onRetryRequests={onRetryFailedReads}
                 agePreferenceRequests={agePreferenceRequests}
@@ -283,7 +286,9 @@ function CamperDetailBody({
               )}
 
               {/* Parsed Bunk Requests (admin only) */}
-              {isAdmin && !requestsFailed && <ParsedRequestsPanel requests={allBunkRequests} />}
+              {isAdmin && !requestsFailed && !requestsLoading && (
+                <ParsedRequestsPanel requests={allBunkRequests} />
+              )}
             </>
           )}
         </div>
@@ -407,6 +412,7 @@ export default function CamperDetail() {
   // Fetch all bunk requests using extracted hook
   const {
     allBunkRequests,
+    isLoading: requestsLoading,
     unread: requestsUnread,
     refreshFailed: requestsStale,
   } = useAllBunkRequests(camper?.person_cm_id, currentYear)
@@ -520,6 +526,7 @@ export default function CamperDetail() {
         appCurrentYear={appCurrentYear}
         person={person}
         allBunkRequests={allBunkRequests}
+        requestsLoading={requestsLoading}
         requestsFailed={requestsUnread}
         onRetryFailedReads={retryFailedReads}
         originalBunkData={originalBunkData}

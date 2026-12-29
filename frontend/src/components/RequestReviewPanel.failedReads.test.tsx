@@ -235,6 +235,27 @@ describe('RequestReviewPanel when the list cannot be read', () => {
       await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
     })
 
+    it("share one line with the camper's other requests when both failed, and Try again asks for both", async () => {
+      await openRow()
+      reads.requests.mockImplementation(failing)
+      reads.sources.mockImplementation(failing)
+      await act(() =>
+        Promise.all([
+          client.invalidateQueries({ queryKey: queryKeys.expandedSourceLinksPrefix() }),
+          client.invalidateQueries({ queryKey: queryKeys.camperRequestSummary(42, 2026) }),
+        ])
+      )
+      await waitFor(() =>
+        expect(client.getQueryState(queryKeys.camperRequestSummary(42, 2026))?.status).toBe('error')
+      )
+      expect(await screen.findAllByText(/The last refresh failed/)).toHaveLength(1)
+
+      reads.requests.mockResolvedValue([REQUEST])
+      reads.sources.mockResolvedValue([])
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
+    })
+
     it("join the page's own line when both failed", async () => {
       await openRow()
       reads.requests.mockImplementation(failing)

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router'
+import { BrowserRouter, Routes, Route, useParams } from 'react-router'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { KitToaster } from './kit/Toaster'
 import { ThemeProvider } from './contexts/ThemeContext'
@@ -811,7 +811,7 @@ function App() {
                           />
 
                           {/* Catch-all redirect */}
-                          <Route path="*" element={<Navigate to="/" replace />} />
+                          <Route path="*" element={<SeasonRedirect to="/" />} />
                         </Route>
                       </Routes>
                     </ErrorBoundary>

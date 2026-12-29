@@ -61,6 +61,8 @@ interface BunkingStatusPanelProps {
   enrolledCampers?: Camper[]
   sessionShortName: string
   allBunkRequests: EnhancedBunkRequest[]
+  /** The requests have not been read yet: say so, never "none on file". */
+  requestsLoading?: boolean
   /** The requests could not be read: say so, never "none on file". */
   requestsFailed?: boolean
   onRetryRequests?: (() => void) | undefined
@@ -85,6 +87,7 @@ export function BunkingStatusPanel({
   enrolledCampers,
   sessionShortName,
   allBunkRequests,
+  requestsLoading = false,
   requestsFailed = false,
   onRetryRequests,
   agePreferenceRequests,
@@ -378,6 +381,8 @@ export function BunkingStatusPanel({
               <FailedLine onRetry={onRetryRequests} className="">
                 Couldn&apos;t load bunk requests.
               </FailedLine>
+            ) : requestsLoading ? (
+              <StateLine loading>Loading bunk requests...</StateLine>
             ) : (
               <StateLine>No bunk requests on file</StateLine>
             )}
