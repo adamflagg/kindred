@@ -13,7 +13,14 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Request
 
-from api.schemas.season_facts import AidDeadlineIn, SeasonFactsOut, SeasonSessionNamesIn, SessionPricesIn
+from api.schemas.season_facts import (
+    AidDeadlineIn,
+    SeasonFactsOut,
+    SeasonSessionNamesIn,
+    SeasonSessionNamesOut,
+    SessionNamesRow,
+    SessionPricesIn,
+)
 from api.services.financial_aid_rules_service import AidRulesRepository, FinancialAidRulesService
 from api.services.season_facts_repository import Editor, SeasonFactsRepository
 from api.services.season_facts_service import (
@@ -106,6 +113,28 @@ async def set_session_prices(
 
 def _names_service() -> SessionNamesService:
     return SessionNamesService(SessionNamesRepository(pb))
+
+
+@router.get("/{year}/session-names", response_model=SeasonSessionNamesOut)
+async def read_session_names(
+    year: _Year,
+    user: AuthUser = Depends(require_permission(Permission.REGISTRATION_MANAGE)),
+) -> SeasonSessionNamesOut:
+    """The season's sessions with what each one's two boxes hold; one with a blank short name still needs one."""
+    return SeasonSessionNamesOut(
+        year=year,
+        names=[
+            SessionNamesRow(
+                cm_id=b.session.cm_id,
+                name=b.session.name,
+                session_type=b.session.session_type,
+                short_name=b.names.short,
+                tiny_name=b.names.tiny,
+                named_as=b.named_as,
+            )
+            for b in await _names_service().boxes(year)
+        ],
+    )
 
 
 @router.put("/{year}/session-names", status_code=204)

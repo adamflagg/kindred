@@ -1,7 +1,7 @@
 """What Kindred calls each session of a season: a short name for most pages, a tiny one for a cell with no room.
 
 Staff type them on Manage > Registration, and they are stored on the session's own `camp_sessions` row. This module
-holds the rules and does no I/O: what a save may hold (`checked_names`), what a new season's session starts with
+holds the rules and does no I/O: what each box holds (`session_boxes`), what a save may hold (`checked_names`), what a new season's session starts with
 (`carried_names`), and the one-time fill of the seasons the old rule named (`filled_names`).
 
 What a page prints from them: `bunking/session_name.py`. An Adult Reg session has no names of its own: it reads as its
@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Final
 
 from bunking.session_lineage import SCOPE_TYPES, SessionLineages
@@ -101,6 +101,39 @@ def _shown(session: NamedSession, names: Names, form: Form) -> str:
 
 def _stored(session: NamedSession) -> Names:
     return Names(session.short_name, session.tiny_name)
+
+
+# -- the boxes ---------------------------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class SessionBox:
+    """One session staff can name. A blank short name is a missing one. `named_as` is what CampMinder called the session
+    when its names were given, where it has since renamed it; blank otherwise."""
+
+    session: NamedSession
+    names: Names
+    named_as: str
+
+
+def session_boxes(season: Sequence[NamedSession], holders: Collection[int]) -> list[SessionBox]:
+    """A season's boxes, in date order. Up to `LAST_RULE_SEASON` one nobody filled holds the names the one-time fill would
+    store, which are those its pages show, so it is not listed as missing before the fill has run."""
+    boxes = [
+        # Names staff cleared up to that season are the old rule's again.
+        replace(s, names_given_for="") if _stored(s) == NO_NAMES else s
+        for s in season
+        if _has_box(s, holders)
+    ]
+    ruled: dict[int, Names] = {}
+    if boxes and boxes[0].year <= LAST_RULE_SEASON:
+        # Without who signed up, which only tells one season's unused copies apart.
+        filled = filled_names(boxes, {s.cm_id for s in boxes}, holders)
+        ruled = {f.session.cm_id: f.names for f in filled}
+    return [
+        SessionBox(s, ruled.get(s.cm_id, _stored(s)), s.names_given_for if s.names_given_for != s.name else "")
+        for s in sorted(boxes, key=lambda s: (s.start_date, s.cm_id))
+    ]
 
 
 # -- a save --------------------------------------------------------------------------------------------------------------

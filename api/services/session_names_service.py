@@ -23,9 +23,11 @@ from bunking.session_names import (
     FilledNames,
     NamedSession,
     Names,
+    SessionBox,
     carried_names,
     checked_names,
     filled_names,
+    session_boxes,
     sessions_from_records,
 )
 
@@ -90,6 +92,11 @@ class SessionNamesService:
 
     async def _read(self) -> _Seasons:
         return _Seasons(*await asyncio.gather(self._repo.sessions(), self._repo.lineage_rows()))
+
+    async def boxes(self, year: int) -> list[SessionBox]:
+        """Every session of `year` staff can name, with what its two boxes hold."""
+        seasons = await self._read()
+        return session_boxes(seasons.of(year), seasons.holders(year))
 
     async def save(self, year: int, asked: Mapping[int, Names], editor: Editor) -> None:
         """All or nothing: one name that can't stand refuses the whole save (`SessionNamesError`)."""

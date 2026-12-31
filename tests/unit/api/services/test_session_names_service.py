@@ -89,6 +89,13 @@ async def test_a_save_goes_to_pocketbase_under_the_persons_name(pb: FakePB) -> N
     ]
 
 
+async def test_the_boxes_of_a_season_leave_its_holders_out(pb: FakePB) -> None:
+    boxes = await service(pb).boxes(2028)
+    assert [(b.session.cm_id, b.names) for b in boxes] == [(9100002, Names("", "")), (9100003, Names("", ""))]
+    assert [b.names for b in await service(pb).boxes(2027)] == [Names("Session Two", "Two")]
+    assert pb.updated == []
+
+
 async def test_a_refused_save_writes_nothing(pb: FakePB) -> None:
     editor = Editor(email="emma.johnson@example.com", ip="")
     for cm_id in (9100009, 1):  # a holder, and a session the season has not

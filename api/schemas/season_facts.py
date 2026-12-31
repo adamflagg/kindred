@@ -65,3 +65,20 @@ class SessionNamesIn(BaseModel):
 
 class SeasonSessionNamesIn(BaseModel):
     names: list[SessionNamesIn]
+
+
+class SessionNamesRow(BaseModel):
+    """One session staff can name: what CampMinder calls it, and what its two boxes hold ("" is blank)."""
+
+    cm_id: int
+    name: str
+    session_type: str
+    short_name: str
+    tiny_name: str
+    # What CampMinder called it when the names were given, where it has since renamed it; else "".
+    named_as: str
+
+
+class SeasonSessionNamesOut(BaseModel):
+    year: int
+    names: list[SessionNamesRow]

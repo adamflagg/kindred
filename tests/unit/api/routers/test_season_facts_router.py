@@ -13,7 +13,7 @@ from api.schemas.season_facts import SeasonFactsOut
 from api.services.season_facts_repository import Editor
 from api.services.season_facts_service import PriceValidationError, SeasonLockedError
 from bunking.rbac.permissions import Permission
-from bunking.session_names import Names, SessionNamesError
+from bunking.session_names import NamedSession, Names, SessionBox, SessionNamesError
 from tests.unit.rbac.permission_personas import (
     PERSONA_DEVELOPMENT,
     PERSONA_FINANCE,
@@ -275,12 +275,37 @@ NAMES_BODY = {"names": [{"cm_id": 9100002, "short_name": "Session Two", "tiny_na
 def names_service() -> Any:
     with patch("api.routers.season_facts._names_service") as factory:
         factory.return_value.save = AsyncMock(return_value=None)
+        factory.return_value.boxes = AsyncMock(return_value=[])
         yield factory.return_value
 
 
 def test_session_names_matrix(names_service: Any) -> None:
     allowed = {p for p, perms in PERSONAS.items() if Permission.REGISTRATION_MANAGE in perms}
     assert_persona_access(_router(), "PUT", NAMES_URL, allowed=allowed, json=NAMES_BODY)
+
+
+def test_reading_session_names_matrix(names_service: Any) -> None:
+    allowed = {p for p, perms in PERSONAS.items() if Permission.REGISTRATION_MANAGE in perms}
+    assert_persona_access(_router(), "GET", NAMES_URL, allowed=allowed)
+
+
+def test_the_session_names_of_a_season(names_service: Any) -> None:
+    renamed = NamedSession(year=2028, cm_id=9100002, name="Session 2", session_type="main")
+    names_service.boxes.return_value = [SessionBox(renamed, Names("Session Two", "S2"), "Session Two (2 weeks)")]
+    response = persona_client(_router(), PERSONA_REGISTRAR).get(NAMES_URL)
+    assert response.json() == {
+        "year": 2028,
+        "names": [
+            {
+                "cm_id": 9100002,
+                "name": "Session 2",
+                "session_type": "main",
+                "short_name": "Session Two",
+                "tiny_name": "S2",
+                "named_as": "Session Two (2 weeks)",
+            }
+        ],
+    }
 
 
 def test_session_names_are_saved_as_the_person(names_service: Any) -> None:
