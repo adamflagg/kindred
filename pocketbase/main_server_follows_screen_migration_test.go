@@ -7,6 +7,7 @@ package main
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -237,4 +238,74 @@ func TestAPersonIsSentWithoutTheParentsEmailsAndNames(t *testing.T) {
 			}
 		}
 	}
+}
+
+// The way back opens what the way up closed and touches nothing else: neither a write rule nor another table.
+func TestServerFollowsScreenWayBackOpensOnlyWhatItClosed(t *testing.T) {
+	app := newMigratedTestApp(t)
+	migration := migrationNamed(t, app, "1500000301_server_follows_screen.js")
+	up := collectionRules(t, app)
+	if err := migration.Down(app); err != nil {
+		t.Fatal(err)
+	}
+	down := collectionRules(t, app)
+
+	changed := map[string]bool{}
+	for key, before := range down {
+		if before == up[key] {
+			continue
+		}
+		table, what, _ := strings.Cut(key, ".")
+		changed[table] = true
+		if what == "listRule" || what == "viewRule" {
+			want := `"@request.auth.id != """`
+			if table == "debug_pipeline_traces" {
+				want = `"@request.auth.is_admin = true || @request.auth.cached_permissions ~ "bunking.manage""`
+			}
+			if before != want {
+				t.Errorf("%s went back to %s, want %s", key, before, want)
+			}
+		} else if table != "persons" || what != "hidden" {
+			t.Errorf("%s changed from %s to %s", key, before, up[key])
+		}
+	}
+	want := map[string]bool{"persons": true}
+	for table := range screenReaders {
+		if !slices.Contains([]string{"debug_pipeline_runs", "debug_pipeline_summary", "lodging_session_status"}, table) {
+			want[table] = true
+		}
+	}
+	if !maps.Equal(changed, want) {
+		t.Errorf("tables changed = %v, want %v", changed, want)
+	}
+
+	if err := migration.Up(app); err != nil {
+		t.Fatal(err)
+	}
+	if again := collectionRules(t, app); !maps.Equal(again, up) {
+		t.Error("going up again does not give the same rules")
+	}
+}
+
+// collectionRules is every rule of every table, as "table.rule", and its hidden fields, as "table.hidden".
+func collectionRules(t *testing.T, app core.App) map[string]string {
+	t.Helper()
+	collections, err := app.FindAllCollections()
+	if err != nil {
+		t.Fatalf("list collections: %v", err)
+	}
+	rules := map[string]string{}
+	for _, c := range collections {
+		for _, a := range []probeAction{probeList, probeView, probeCreate, probeUpdate, probeDelete} {
+			rules[c.Name+"."+a.name+"Rule"] = ruleString(a.rule(c))
+		}
+		var hidden []string
+		for _, f := range c.Fields {
+			if f.GetHidden() {
+				hidden = append(hidden, f.GetName())
+			}
+		}
+		rules[c.Name+".hidden"] = strings.Join(hidden, ",")
+	}
+	return rules
 }
