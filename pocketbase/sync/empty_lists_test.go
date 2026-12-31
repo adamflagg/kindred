@@ -3,6 +3,7 @@ package sync
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -165,6 +166,95 @@ func TestARefusedListLeavesTheJobsOtherListsStored(t *testing.T) {
 			}
 			if n := countRows(t, app, list.collection, "id != ''"); n != 2 {
 				t.Errorf("the run after it left %d rows, want 2", n)
+			}
+		})
+	}
+}
+
+// Kindred keeps the definition of a question it no longer collects, whatever CampMinder sends, so
+// those definitions say nothing about the rest of the list.
+//
+// Not parallel: t.Setenv for the client, and serveCampMinder swaps a global.
+func TestUncollectedQuestionsDoNotVouchForTheRestOfTheList(t *testing.T) {
+	uncollected := slices.Sorted(maps.Keys(uncollectedFieldCMIDs))
+	const collected = 40
+	answer := func(n int) fakeCampMinder {
+		var rows []map[string]any
+		for i := 1; i <= n; i++ {
+			rows = append(rows, map[string]any{"id": i, "name": fmt.Sprint("Name ", i)})
+		}
+		for _, id := range uncollected {
+			rows = append(rows, map[string]any{"id": id, "name": fmt.Sprint("Old question ", id)})
+		}
+		return fakeCampMinder{"persons/custom-fields": rows}
+	}
+	for _, tc := range []struct {
+		name          string
+		first, second int
+		refused       bool
+	}{
+		{"none of forty others", collected, 0, true},
+		{"one of forty others", collected, 1, true},
+		{"none of three others", 3, 0, true},
+		{"two of forty others gone", collected, collected - 2, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			app := newQuietLookupsApp(t)
+			service := NewCustomFieldDefinitionsSync(app, newTestCampMinderClient(t, quietTestYear))
+			serveCampMinder(t, answer(tc.first))
+			if status := quietVerdict(service); status.Status != statusSuccess {
+				t.Fatalf("the first run: status = %q, error = %q", status.Status, status.Error)
+			}
+
+			serveCampMinder(t, answer(tc.second))
+			status := quietVerdict(service)
+
+			wantStatus, wantRows := statusSuccess, tc.second+len(uncollected)
+			if tc.refused {
+				wantStatus, wantRows = statusFailed, tc.first+len(uncollected)
+			}
+			if status.Status != wantStatus {
+				t.Errorf("status = %q, error = %q; want %q", status.Status, status.Error, wantStatus)
+			}
+			if n := countRows(t, app, "custom_field_defs", "id != ''"); n != wantRows {
+				t.Errorf("%d rows left, want %d", n, wantRows)
+			}
+		})
+	}
+}
+
+// Rows the job turned down in one list don't explain why a later list came back empty.
+//
+// Not parallel: t.Setenv for the client, and serveCampMinder swaps a global.
+func TestRejectedRowsOfOneListDoNotExcuseAnotherEmptyOne(t *testing.T) {
+	for _, list := range smallLists() {
+		// The last list of each job that fills several.
+		if list.collection != "staff_positions" && list.collection != "payment_methods" {
+			continue
+		}
+		t.Run(list.collection, func(t *testing.T) {
+			app := newQuietLookupsApp(t)
+			service := list.service(app, t)
+			serveCampMinder(t, list.answer(3))
+			if status := quietVerdict(service); status.Status != statusSuccess {
+				t.Fatalf("the first run: status = %q, error = %q", status.Status, status.Error)
+			}
+
+			replies := list.answer(0)
+			noID := []map[string]any{{list.name: "One"}, {list.name: "Two"}, {list.name: "Three"}}
+			replies[list.others[0]] = append(slices.Clone(replies[list.others[0]]), noID...)
+			serveCampMinder(t, replies)
+			status := quietVerdict(service)
+
+			if rejected := service.GetStats().Rejected; rejected != len(noID) {
+				t.Fatalf("%d rows rejected, want %d", rejected, len(noID))
+			}
+			if status.Status != statusFailed || !strings.Contains(status.Error, list.collection) {
+				t.Errorf("status = %q, error = %q; want %q, naming %s",
+					status.Status, status.Error, statusFailed, list.collection)
+			}
+			if n := countRows(t, app, list.collection, "id != ''"); n != 3 {
+				t.Errorf("%d rows left, want 3", n)
 			}
 		})
 	}

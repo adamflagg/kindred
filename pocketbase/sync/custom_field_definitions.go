@@ -98,8 +98,11 @@ func (s *CustomFieldDefinitionsSync) Sync(ctx context.Context) error {
 				continue
 			}
 
-			// Track as processed (no year - definitions are global)
-			s.TrackProcessedKey(cmID, 0)
+			// Track as processed (no year - definitions are global). The sweep never looks at an uncollected
+			// question, so counting one here would let a list without the others pass its guard.
+			if !uncollectedFieldCMIDs[cmID] {
+				s.TrackProcessedKey(cmID, 0)
+			}
 
 			// Process the record using cm_id as key
 			compareFields := []string{"cm_id", "name", "data_type", "partition", "is_seasonal", "is_array", "is_active"}

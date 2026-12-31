@@ -117,6 +117,10 @@ type BaseSyncService struct {
 	// custom-values services set it so that a cabin value and the record of its being cleared go
 	// together (cabinClears.deleteRow).
 	deleteOrphanRow func(record *core.Record) error
+	// earlierRejected is how many records the run had rejected before the list it is on, set by the
+	// jobs that fill several tables from one Stats (staff_lookups, financial_lookups). A guard must
+	// not take another list's rejections for the reason this one is short.
+	earlierRejected int
 }
 
 // NewBaseSyncService creates a new base sync service
@@ -523,7 +527,7 @@ func (b *BaseSyncService) deleteOrphans(
 		// rejection turn an unrelated collapse into a warning; failing on Check
 		// first would turn warn-only rejections into a red run. The accounting is
 		// what separates the two, with no threshold guessed (kindred#2299).
-		guard.Rejected = b.Stats.Rejected
+		guard.Rejected = b.Stats.Rejected - b.earlierRejected
 		if guardErr := guard.Check(inspected); guardErr != nil &&
 			!guard.RejectionsExplainShortfall(inspected) {
 			return guardErr

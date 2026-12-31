@@ -47,6 +47,7 @@ func (s *FinancialLookupsSync) Sync(ctx context.Context) error {
 		{"financial_categories", s.syncFinancialCategories},
 		{"payment_methods", s.syncPaymentMethods},
 	} {
+		s.earlierRejected = s.Stats.Rejected
 		err := list.sync(ctx)
 		if isSweepRefusal(err) {
 			refused = errors.Join(refused, err)

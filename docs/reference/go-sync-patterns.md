@@ -238,9 +238,10 @@ After processing all CampMinder records, delete PocketBase records that no longe
 
 ### Simple key orphan deletion (re-queries PocketBase):
 
-`sweepList` refuses an empty answer, and one that covers less than half of 20 or more stored rows. It
-returns the refusal: return it at the end of `Sync`, so that the run fails. Its last argument is the season,
-0 for a table without seasons. `DeleteOrphans` has no guard and no job uses it. A key made of several
+`sweepList` refuses an empty answer, and one with fewer than half as many entries as the 20 or more rows
+stored. It returns the refusal: return it at the end of `Sync`, so that the run fails. Its last argument is
+the season, 0 for a table without seasons. Track only keys that `getIDFunc` can return: a tracked key whose
+row the sweep leaves out makes a short answer look longer. `DeleteOrphans` has no guard and no job uses it. A key made of several
 parts goes through `DeleteOrphansGuarded`.
 
 ```go

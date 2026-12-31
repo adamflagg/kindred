@@ -49,6 +49,7 @@ func (s *StaffLookupsSync) Sync(ctx context.Context) error {
 		{"staff_org_categories", s.syncOrgCategories},
 		{"staff_positions", s.syncPositions},
 	} {
+		s.earlierRejected = s.Stats.Rejected
 		err := list.sync(ctx)
 		if isSweepRefusal(err) {
 			refused = errors.Join(refused, err)

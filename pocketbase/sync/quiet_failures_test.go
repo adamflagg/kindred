@@ -270,11 +270,11 @@ func newQuietFinancialLookups(app core.App, t *testing.T) quietSync {
 // newQuietLookupsApp is every small table a CampMinder list fills, with the columns the jobs key on.
 func newQuietLookupsApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
-	t.Cleanup(app.Cleanup)
+	return testapp.FromTemplate(t, "newQuietLookupsApp", buildQuietLookupsSchema)
+}
+
+func buildQuietLookupsSchema(t *testing.T, app core.App) {
+	t.Helper()
 	for _, name := range []string{
 		"bunks", "divisions", "session_groups", "camp_sessions", "person_tag_defs", "custom_field_defs",
 		"staff_program_areas", "staff_org_categories", "staff_positions", "financial_categories", "payment_methods",
@@ -293,7 +293,6 @@ func newQuietLookupsApp(t *testing.T) core.App {
 			t.Fatalf("create %s: %v", name, err)
 		}
 	}
-	return app
 }
 
 // A division's link to its parent is written after the division itself. A refused save, or a

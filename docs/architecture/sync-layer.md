@@ -671,9 +671,11 @@ sweep, so its next success replaces a failure of `attendees` on the page; `sync_
 program areas, organizational categories, positions, financial categories, payment methods, divisions,
 session groups and bunks. None of them is ever empty once it has rows, so an empty answer with rows stored
 deletes nothing and fails the run. An empty answer into an empty table succeeds. With 20 rows or more
-stored, an answer that covers fewer than half of them is refused too. Below 20 only an empty one is: a
-table of four can really lose three. The two jobs that fill several lists (`staff_lookups`,
-`financial_lookups`) store and sweep the other lists before they end as failed.
+stored, an answer with fewer than half as many entries is refused too. Below 20 only an empty one is: a
+table of four can really lose three. The guard compares the two counts, not which rows they are. Questions
+Kindred no longer collects are in neither count (`uncollectedFieldCMIDs`): their definitions always stay.
+The two jobs that fill several lists (`staff_lookups`, `financial_lookups`) store and sweep the other lists
+before they end as failed.
 
 If the camp really does remove more than half of a long list at once, the job stays failed and the old
 rows stay, until enough new rows bring the list back above half.

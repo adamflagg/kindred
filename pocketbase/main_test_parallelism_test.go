@@ -187,6 +187,8 @@ var serialGroups = []struct {
 			"TestAnUnreadableSweepFailsTheRun",
 			"TestAnEmptyListNeverClearsItsTable",
 			"TestARefusedListLeavesTheJobsOtherListsStored",
+			"TestUncollectedQuestionsDoNotVouchForTheRestOfTheList",
+			"TestRejectedRowsOfOneListDoNotExcuseAnotherEmptyOne",
 			"TestARefusedDivisionParentWriteFailsTheRun",
 			"TestASessionThatLosesItsParentLosesItInKindredToo",
 			"TestAnUnreadableSessionLookupFailsTheAttendeesSweep",
