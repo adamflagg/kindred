@@ -322,9 +322,10 @@ export function useVerticalColumnTooltip<T>() {
       const chartRect = chart.getBoundingClientRect()
       const [width, height] = atFullSize(tt, (el) => [el.offsetWidth, el.offsetHeight] as const)
 
-      // X: anchor to right of column, flip left if it overflows
+      // X: anchor to right of column, flip left if it overflows the chart or the page
       let x = hoveredColRect.right + 8
-      if (x + width > chartRect.right + 40) x = Math.max(8, hoveredColRect.left - width - 8)
+      if (x + width > Math.min(chartRect.right + 40, pageWidth() - 8))
+        x = Math.max(8, hoveredColRect.left - width - 8)
 
       // Y: follow cursor, clamped to chart area
       const minY = chartRect.top + 8

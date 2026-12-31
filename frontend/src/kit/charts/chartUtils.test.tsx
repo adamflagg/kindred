@@ -410,6 +410,11 @@ describe('useVerticalColumnTooltip on the very first move', () => {
     expect(firstBox(1, { left: 500 })).toEqual(['392px', '155px'])
   })
 
+  it('turns left when the page ends before the chart and its 40 px do', () => {
+    // 768 + 230 = 998 is within the chart's end + 40 (1000), but not on the page of 990: 560 - 230 - 8
+    expect(firstBox(0, { left: 560, width: 230 })).toEqual(['322px', '155px'])
+  })
+
   it('stays above the bottom of the chart by its real height', () => {
     // 300 - 90 - 8
     expect(firstBox(0, { width: 200, clientY: 290 })[1]).toBe('202px')

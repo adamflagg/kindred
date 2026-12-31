@@ -110,14 +110,15 @@ function CamperCard({
   const lockGroup = isInLockedGroup ? getCamperLockGroup(camper.person_cm_id) : null
   const groupSize = lockGroup ? getGroupMembers(lockGroup.id).length : 0
 
-  // Moved up by its own height low in the window, before it is painted: how many items it has depends on the camper.
+  // Moved up by its own height low in the window, before it is painted. After every render, not only when it opens: how
+  // many items it has depends on the camper, and on groups that may still be loading.
   const menuRef = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const menu = menuRef.current
     if (!showContextMenu || !menu) return
     const lowest = Math.max(8, window.innerHeight - menu.offsetHeight - 8)
     menu.style.top = `${Math.min(contextMenuPosition.y, lowest)}px`
-  }, [showContextMenu, contextMenuPosition])
+  })
 
   // Listen for global close event from other context menus
   useEffect(() => {
@@ -209,6 +210,8 @@ function CamperCard({
     window.dispatchEvent(new CustomEvent('closeAllContextMenus'))
     requestAnimationFrame(() => {
       setContextMenuPosition({ x: e.clientX, y: e.clientY })
+      // Still true when the last menu closed with the pointer on its row (Escape, or a group picked).
+      setShowGroupSubmenu(false)
       setShowContextMenu(true)
     })
   }

@@ -171,7 +171,11 @@ describe('CamperCard: the right-click menu stays on the page', () => {
     vi.stubGlobal('innerHeight', 500)
     const size = (side: 'width' | 'height') =>
       function (this: HTMLElement) {
-        return isMenu(this) ? MENU[side] : isList(this) ? list[side] : 0
+        if (isList(this)) return list[side]
+        if (!isMenu(this)) return 0
+        return side === 'height' && !this.querySelector('div.relative')
+          ? MENU.height - ROW.height
+          : MENU[side]
       }
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(size('width'))
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(size('height'))
@@ -225,6 +229,24 @@ describe('CamperCard: the right-click menu stays on the page', () => {
     expect((await menuAt(300, 460)).style.top).toBe('282px')
   })
 
+  it('moves up again when the groups arrive while it is open and add their row', async () => {
+    const groups = lockGroups.list
+    lockGroups.list = []
+    const card = () => <CamperCard camper={mockCamper({ person_cm_id: 9004 })} isDraftMode />
+    const { rerender } = render(card())
+    fireEvent.contextMenu(document.querySelector('[data-camper-card]') as HTMLElement, {
+      clientX: 300,
+      clientY: 460,
+    })
+    const item = await screen.findByText('View Details')
+    const menu = item.closest('[data-context-menu]') as HTMLElement
+    expect(menu.style.top).toBe('318px')
+    lockGroups.list = groups
+    rerender(card())
+    expect(screen.getByText('Add to Group')).toBeInTheDocument()
+    expect(menu.style.top).toBe('282px')
+  })
+
   it('in a window lower than the menu its first items show', async () => {
     vi.stubGlobal('innerHeight', 150)
     expect((await menuAt(300, 100)).style.top).toBe('8px')
@@ -258,6 +280,20 @@ describe('CamperCard: the right-click menu stays on the page', () => {
       expect(gap).toHaveClass('absolute', 'w-1', edge)
     }
   )
+
+  it('opens again without the list that stood open when Escape closed it', async () => {
+    await listAt(300, 100)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => {
+      expect(screen.queryByText('View Details')).toBeNull()
+    })
+    fireEvent.contextMenu(document.querySelector('[data-camper-card]') as HTMLElement, {
+      clientX: 300,
+      clientY: 50,
+    })
+    await screen.findByText('View Details')
+    expect(screen.queryByText('Emma and Liam')).toBeNull()
+  })
 
   it('low in the window the groups end where the row ends', async () => {
     // The row ends at 282 + 169 + 36.
