@@ -181,13 +181,11 @@ class _StubConfig:
 
     def __init__(self, overrides: dict[str, Any] | None = None):
         self._values: dict[str, Any] = {
-            "objective.enable_first_boost": 1,
             "objective.mutual_request_boost": 2.0,
             "objective.source_multipliers.share_bunk_with": 1.0,
             "objective.source_multipliers.do_not_share_with": 1.0,
             "objective.source_multipliers.bunking_notes": 1.0,
             "objective.source_multipliers.internal_notes": 1.0,
-            "objective.source_multipliers.socialize_preference": 1.0,
         }
         if overrides:
             self._values.update(overrides)
@@ -323,7 +321,7 @@ def test_objective_evaluator_unsatisfied_first_pick_does_not_promote_second(eval
 
 def test_evaluator_mutual_boost_applies_to_every_slot(evaluator):
     """A has two requests: A→B (mutual with B→A) and A→C (one-way).
-    Both satisfied. With enable_first_boost=true and is_first_requested=true
+    Both satisfied. With is_first_requested=true
     on A→B, A→B lands in slot 0 (FIRST=10) and A→C in slot 1 (SECOND=5).
 
     A→B: BASE × source × mutual(2.0) × FIRST(10) = mutual-boosted slot 0.

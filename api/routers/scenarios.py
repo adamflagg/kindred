@@ -23,6 +23,7 @@ from api.services.subject_note_service import SubjectNoteService
 from api.services.summer_assignment_service import SummerAssignmentService
 from api.services.summer_scenario_write_service import SummerScenarioWriteService
 from bunking.auth_middleware import AuthUser
+from bunking.config import ConfigLoader
 from bunking.logging_config import get_logger
 from bunking.models import (
     ClearScenarioRequest,
@@ -354,7 +355,9 @@ async def evaluate_score(
     - Penalties (under-occupancy, grade ratio, age range of the edge cabins, step down from last year)
     """
     try:
-        breakdown = evaluate_solver_input(await snapshot_session_input(pb, session_id, year, scenario_id))
+        solver_input = await snapshot_session_input(pb, session_id, year, scenario_id)
+        ConfigLoader.forget_kept_values()
+        breakdown = evaluate_solver_input(solver_input)
 
         return {
             "scenario_id": scenario_id,

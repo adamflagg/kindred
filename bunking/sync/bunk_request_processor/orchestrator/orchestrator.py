@@ -749,13 +749,9 @@ class RequestOrchestrator:
     def _init_social_graph(self) -> None:
         """Initialize social graph service.
 
-        The old `smart_local_resolution.enabled` toggle lived in the
-        `smart_local_resolution` PB category — but `get_ai_config()` only ever
-        loaded `category='ai'`, so the toggle was unreachable and always
-        defaulted to True. Removed in the AI Config Phase 2 cleanup; the
-        social graph is now always constructed. (The full
-        `smart_local_resolution` PB category is queued for its own cleanup —
-        runtime values are already hardcoded in `phase2_resolution_service.py`.)
+        Always constructed. The values it is used with are constants in
+        `phase2_resolution_service.py`; the `smart_local_resolution` settings,
+        which nothing read, left with migration 1500000305.
         """
         # SocialGraph expects PocketBase - use the underlying client
         self.social_graph = SocialGraph(pb=self.pb, year=self.year, session_cm_ids=self.session_cm_ids)  # type: ignore[arg-type]
@@ -1197,9 +1193,7 @@ class RequestOrchestrator:
         logger.info(f"Cache ready: {cache_stats['persons_loaded']} persons, {cache_stats['unique_names']} name keys")
 
         # Initialize social graph between Phase 1 and Phase 2 — needed for
-        # confidence scoring and resolution. Always-on since the AI Config
-        # Phase 2 cleanup removed the unreachable smart_local_resolution
-        # toggle.
+        # confidence scoring and resolution.
         if self.social_graph:
             logger.info("=== Initializing Social Graph ===")
             await self.social_graph.initialize()

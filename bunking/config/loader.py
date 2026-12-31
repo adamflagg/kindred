@@ -54,8 +54,8 @@ class ConfigLoader:
         loader = ConfigLoader.get_instance()
 
         # Typed accessors
-        enabled = loader.get_int("smart_local_resolution.enabled")
-        weight = loader.get_float("smart_local_resolution.connection_score_weight")
+        enabled = loader.get_int("constraint.age_spread.preferred_bonus")
+        weight = loader.get_float("objective.mutual_request_boost")
 
         # Test substitution
         with ConfigLoader.use(mock_loader):
@@ -199,6 +199,16 @@ class ConfigLoader:
         return cls._instance
 
     @classmethod
+    def forget_kept_values(cls) -> None:
+        """Make the next read of every setting go to the database.
+
+        Summer > Setup saves straight to PocketBase, which tells the API nothing: a value kept from before a
+        save would otherwise be used for up to ``cache_ttl_seconds``. Call it before a run or a score.
+        """
+        if cls._instance is not None:
+            cls._instance.clear_cache()
+
+    @classmethod
     def reset(cls) -> None:
         """Reset singleton state. For testing only."""
         cls._instance = None
@@ -278,7 +288,7 @@ class ConfigLoader:
 
     def _get_env_key(self, key: str) -> str:
         """Convert dot notation to environment variable name."""
-        # smart_local_resolution.enabled -> CONFIG_SMART_LOCAL_RESOLUTION_ENABLED
+        # objective.mutual_request_boost -> CONFIG_OBJECTIVE_MUTUAL_REQUEST_BOOST
         return "CONFIG_" + key.upper().replace(".", "_")
 
     def get(self, key: str) -> Any:
@@ -286,7 +296,7 @@ class ConfigLoader:
         Get a configuration value.
 
         Args:
-            key: Configuration key (e.g., "smart_local_resolution.enabled")
+            key: Configuration key (e.g., "objective.mutual_request_boost")
 
         Returns:
             The typed configuration value
@@ -415,7 +425,7 @@ class ConfigLoader:
         # Every prior mapping has been collapsed to a constant (or deleted as an
         # orphan) across Phases 1-2. The mechanism is retained: any name falls
         # through to ``constraint.<name>.weight`` and fails loudly if absent.
-        #   level_progression  - uses no_regression_penalty via constraint module
+        #   level_progression  - LEVEL_REGRESSION_PENALTY constant
         #   must_satisfy_one   - Stage 4 (#1379) hard MP constraint
         #   grade_spread       - hard MAX_UNIQUE_GRADES_PER_BUNK constant
         #   age_spread         - hard MAX_AGE_SPREAD_MONTHS constant
@@ -545,7 +555,7 @@ class ConfigLoader:
         Update a configuration value in the database.
 
         Args:
-            key: Dot-notation key (e.g., "smart_local_resolution.enabled").
+            key: Dot-notation key (e.g., "objective.mutual_request_boost").
             value: New value to set.
 
         Raises:

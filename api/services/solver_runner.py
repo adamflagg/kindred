@@ -216,6 +216,7 @@ async def run_solver_task_v2(
 
         # Initialize ConfigLoader for solver
         logger.info("Initializing ConfigLoader for solver")
+        ConfigLoader.forget_kept_values()
         config_service = ConfigLoader.get_instance()
 
         # Run solver (main + AG sessions are automatically fetched together).

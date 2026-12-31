@@ -14,8 +14,8 @@ Usage:
     config = ConfigLoader.get_instance()
 
     # Typed accessors
-    enabled = config.get_int("smart_local_resolution.enabled")
-    weight = config.get_float("smart_local_resolution.connection_score_weight")
+    enabled = config.get_int("constraint.age_spread.preferred_bonus")
+    weight = config.get_float("objective.mutual_request_boost")
 """
 
 from .errors import (

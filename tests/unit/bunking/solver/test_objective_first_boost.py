@@ -1,8 +1,7 @@
-"""Tests for objective.enable_first_boost toggle behavior in direct_solver.
+"""Tests for the first-pick boost in direct_solver.
 
-When enable_first_boost is true, the request flagged is_first_requested=true
-lands in slot 0 of the diminishing-returns stack (10x multiplier). When false,
-slot 0 falls to natural iteration order from PB.
+The request flagged is_first_requested=true lands in slot 0 of the
+diminishing-returns stack (10x multiplier).
 """
 
 from unittest.mock import MagicMock
@@ -28,8 +27,8 @@ def test_constants_match_seeded_values():
     assert THIRD_PLUS_REQUEST_MULTIPLIER == 1
 
 
-def test_objective_sort_with_first_boost_enabled():
-    """When enable_first_boost=true, is_first_requested=True lands in slot 0
+def test_objective_sort_puts_the_first_pick_first():
+    """is_first_requested=True lands in slot 0
     via stable sort (reverse=True puts 1 before 0; insertion order is the
     tiebreaker among equals)."""
     r_subsequent = MagicMock(is_first_requested=False)
@@ -47,24 +46,6 @@ def test_objective_sort_with_first_boost_enabled():
     # Original insertion order preserved among False's (stable sort)
     assert pairs[1][0] is r_subsequent
     assert pairs[2][0] is r_other_subsequent
-
-
-def test_objective_sort_with_first_boost_disabled():
-    """When enable_first_boost=false, no sort runs — natural iteration order
-    determines slot 0. Document the contract explicitly so a future regression
-    can't reintroduce a sort by accident."""
-    r1 = MagicMock(is_first_requested=False)
-    r2 = MagicMock(is_first_requested=True)  # would land in slot 0 if sorted
-    r3 = MagicMock(is_first_requested=False)
-
-    requests = [r1, r2, r3]
-    sat_vars = [MagicMock() for _ in requests]
-    pairs = list(zip(requests, sat_vars, strict=False))
-
-    # No sort applied — order is whatever the caller passed in
-    assert pairs[0][0] is r1
-    assert pairs[1][0] is r2
-    assert pairs[2][0] is r3
 
 
 def test_dead_negative_requests_threshold_branch_removed():

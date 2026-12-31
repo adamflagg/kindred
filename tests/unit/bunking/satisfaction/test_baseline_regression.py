@@ -58,7 +58,6 @@ class _MinimalConfig:
         "objective.source_multipliers.do_not_share_with": 1.5,
         "objective.source_multipliers.bunking_notes": 1.2,
         "objective.source_multipliers.internal_notes": 1.0,
-        "objective.source_multipliers.socialize_preference": 0.8,
         # Read via the centralized accessor in ``bunking.solver.penalties``.
         "constraint.cabin_minimum_occupancy.penalty": 50,
     }

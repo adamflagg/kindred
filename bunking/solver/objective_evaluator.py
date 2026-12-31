@@ -27,6 +27,7 @@ from bunking.solver.constants import (
     DEFAULT_BUNK_CAPACITY,
     EDGE_AGE_OVERFLOW_PENALTY,
     GRADE_RATIO_PENALTY,
+    LEVEL_REGRESSION_PENALTY,
     MAX_AGE_SPREAD_MONTHS,
     MAX_SINGLE_GRADE_PERCENTAGE,
     PREFERRED_AGE_SPREAD_MONTHS,
@@ -169,7 +170,6 @@ class ObjectiveEvaluator:
         combos log a warning and fall back to multiplier 1.0.
         """
         # Config values (same as solver)
-        enable_first_boost = bool(self.config.get_int("objective.enable_first_boost", default=1))
         mutual_request_boost = self.config.get_float("objective.mutual_request_boost", default=2.0)
 
         # Mirror solver's mutual-pair detection on the dict-shaped requests
@@ -244,9 +244,8 @@ class ObjectiveEvaluator:
         total_score = 0
 
         for person_requests in requests_by_person.values():
-            if enable_first_boost:
-                # Sort by is_first_requested DESC (same as solver)
-                person_requests.sort(key=lambda x: x[0].get("is_first_requested", False), reverse=True)
+            # Sort by is_first_requested DESC (same as solver)
+            person_requests.sort(key=lambda x: x[0].get("is_first_requested", False), reverse=True)
 
             # #1524: use the outer enumerate's `i` so the slot index reflects
             # full-list position (matching the solver's `weight * satisfied_var`
@@ -543,20 +542,18 @@ def _soft_rules(
                 age_bonus += preferred_age_bonus
 
     # constraints/level_progression.py
-    if config.get_constraint("level_progression", "no_regression", default=True):
-        regression_penalty = config.get_constraint("level_progression", "no_regression_penalty", default=800)
-        levels = get_level_order()
-        last_bunk = {record.person_cm_id: record.bunk_name for record in solver_input.historical_bunking}
-        # By session too: an all-gender cabin planned under two sessions is in ``bunks`` once for each.
-        bunk_by_plan = {(b.campminder_id, b.session_cm_id): b for b in solver_input.bunks}
-        for person in solver_input.persons:
-            bunk_now = bunk_by_plan.get((assignments.get(person.campminder_person_id, 0), person.session_cm_id))
-            if bunk_now is None or not is_eligible_for_bunk(person, bunk_now):
-                continue
-            before = levels.get(extract_bunk_level(last_bunk.get(person.campminder_person_id, "")) or "")
-            now = levels.get(extract_bunk_level(bunk_now.name) or "")
-            if before is not None and now is not None and now < before:
-                charges["level_regression"] += regression_penalty
+    levels = get_level_order()
+    last_bunk = {record.person_cm_id: record.bunk_name for record in solver_input.historical_bunking}
+    # By session too: an all-gender cabin planned under two sessions is in ``bunks`` once for each.
+    bunk_by_plan = {(b.campminder_id, b.session_cm_id): b for b in solver_input.bunks}
+    for person in solver_input.persons:
+        bunk_now = bunk_by_plan.get((assignments.get(person.campminder_person_id, 0), person.session_cm_id))
+        if bunk_now is None or not is_eligible_for_bunk(person, bunk_now):
+            continue
+        before = levels.get(extract_bunk_level(last_bunk.get(person.campminder_person_id, "")) or "")
+        now = levels.get(extract_bunk_level(bunk_now.name) or "")
+        if before is not None and now is not None and now < before:
+            charges["level_regression"] += LEVEL_REGRESSION_PENALTY
 
     return {rule: charge for rule, charge in charges.items() if charge}, age_bonus
 
