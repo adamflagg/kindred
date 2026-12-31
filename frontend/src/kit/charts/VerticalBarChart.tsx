@@ -53,6 +53,7 @@ const SUB_FIGURE = 'block text-[10.5px] leading-3 @max-[42px]:text-[9.5px] @max-
 interface CssVerticalBarChartProps {
   data: VerticalBarItem[]
   title?: string
+  /** Chart height (px). With `rotateLabels` the room for the figures over the bars (28px more) comes on top of it. */
   height?: number
   yAxisWidth?: YAxisWidth
   yAxisFormat?: ((tick: number) => string) | undefined

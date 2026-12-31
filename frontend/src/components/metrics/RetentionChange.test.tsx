@@ -97,6 +97,9 @@ describe('RetentionChange', () => {
     expect(screen.getByText('+6.3 · 16').className).not.toMatch(/word-spacing/)
     rerender(<RetentionChange rate={0.64} priorRate={0.618} baseCount={500} />)
     expect(screen.getByText('▲ +2.2 pts').className).not.toMatch(/word-spacing/)
+    // Nor in a group big enough for an arrow, should a chart show its count
+    rerender(<RetentionChange rate={0.8} priorRate={0.5} baseCount={40} compact showCount />)
+    expect(screen.getByText('▲ +30.0 · 40').className).not.toMatch(/word-spacing/)
   })
 
   it('reads a dash for a row last year did not have', () => {
