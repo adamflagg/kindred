@@ -3,8 +3,9 @@
  * there, in the words Retention's own page uses (owner, 2026-12-28).
  */
 import { render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { setSessionNames } from '../../../utils/sessionNameBook'
 import SessionFlowPage from './SessionFlowPage'
 
 const read = vi.hoisted((): { added: object[]; flow: object[] } => ({ added: [], flow: [] }))
@@ -25,7 +26,10 @@ vi.mock('../../../hooks/useMetricsSession', () => ({
   useMetricsSession: () => ({
     selectedSessionCmId: picked.id,
     sessions: [
-      { cm_id: 9100012, name: 'Session 2', start_date: '2026-06-21', session_type: 'main' },
+      {
+        ...{ cm_id: 9100012, name: 'Session 2', year: 2026 },
+        ...{ start_date: '2026-06-21', session_type: 'main' },
+      },
     ],
     filterOptions: {},
     includeTeenPipeline: false,
@@ -34,7 +38,12 @@ vi.mock('../../../hooks/useMetricsSession', () => ({
 vi.mock('../../../hooks/usePickedParts', () => ({ usePickedParts: () => null }))
 vi.mock('../../../hooks/useCurrentYear', () => ({ useCurrentYear: () => ({ currentYear: 2026 }) }))
 vi.mock('../../../components/metrics/SessionFlowSankey', () => ({
-  SessionFlowSankey: ({ title }: { title: string }) => <h3>{title}</h3>,
+  SessionFlowSankey: (p: { title: string; data: { nodes: Array<{ name: string }> } }) => (
+    <>
+      <h3>{p.title}</h3>
+      <p data-testid="flow">{p.data.nodes.map((node) => node.name).join(', ')}</p>
+    </>
+  ),
 }))
 
 beforeEach(() => {
@@ -65,5 +74,35 @@ describe('SessionFlowPage', () => {
     set()
     render(<SessionFlowPage />)
     expect(screen.queryByText(/^To compare fairly,/)).not.toBeInTheDocument()
+  })
+
+  describe('sessions staff gave a short name', () => {
+    const given = (year: number, name: string, session_type: string, short_name: string) => ({
+      ...{ year, cm_id: 1, name, session_type, parent_id: 0, short_name, tiny_name: '' },
+    })
+    afterEach(() => setSessionNames([]))
+
+    it('go by it in the line and in the boxes, each side by its own season', () => {
+      setSessionNames([
+        given(2026, 'Session 2', 'main', 'Second Session'),
+        given(2025, 'Session 2a', 'embedded', 'Mini Two'),
+      ])
+      render(<SessionFlowPage />)
+      expect(screen.getByText(/^To compare fairly,/)).toHaveTextContent(
+        '2025’s Second Session also counts Mini Two (14)'
+      )
+      expect(screen.getByTestId('flow')).toHaveTextContent(
+        /^Session 2 \(from\), Mini Two \(from\), Second Session \(to\)$/
+      )
+    })
+
+    it('an added quest too', () => {
+      read.added = [{ name: 'Quest H20', prior: 6, folded: true }]
+      read.flow = [{ source: 'Quest H20', target: 'Session 2', value: 6 }]
+      setSessionNames([given(2025, 'Quest H20', 'quest', 'River Quest')])
+      render(<SessionFlowPage />)
+      expect(screen.getByText(/^To compare fairly,/)).toHaveTextContent('River Quest (6)')
+      expect(screen.getByTestId('flow')).toHaveTextContent(/^River Quest \(from\)/)
+    })
   })
 })

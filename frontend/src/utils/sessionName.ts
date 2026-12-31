@@ -72,8 +72,9 @@ export function detailSessionName(name: string, year: number): string {
 
 /**
  * What Analytics calls the session its picker holds, a camp session or a quest: in the picker, the line under each page
- * title, the print header, and every sentence that repeats the pick. It is the short name staff typed for the session's
- * own season, else CampMinder's. A stored name the old rule makes too was put there by the one-time fill, not typed.
+ * title, the print header, every sentence that repeats the pick, and Session Flow's boxes. It is the short name staff
+ * typed for the session's own season, else CampMinder's. A stored name the old rule makes too was put there by the
+ * one-time fill, not typed.
  */
 export function pickedSessionName({
   name,

@@ -1,4 +1,4 @@
-import { detailSessionName } from '../../utils/sessionName'
+import { pickedSessionName } from '../../utils/sessionName'
 import { formatCount } from '../../utils/numberFormat'
 import { foldName } from './foldedLine'
 
@@ -11,6 +11,6 @@ export interface NamedCount {
 export const namedCount = (session: NamedCount) =>
   `${foldName(session.name)} (${formatCount(session.prior)})`
 
-/** The added sessions by the names staff gave them in `year`, their own season. */
+/** The added sessions as the picked one beside them is named, each by `year`, their own season. */
 export const namedAdded = (added: readonly NamedCount[], year: number): NamedCount[] =>
-  added.map((s) => ({ ...s, name: detailSessionName(s.name, year) }))
+  added.map((s) => ({ ...s, name: pickedSessionName({ name: s.name, year }) }))
