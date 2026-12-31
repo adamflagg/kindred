@@ -98,6 +98,14 @@ describe('Tiers & Round 1 (§S5 F1)', () => {
     expect(screen.queryByText('was $100')).toBeNull()
   })
 
+  it('names the good tier boxes that are not saved while another one is bad', () => {
+    const { binding } = setup({ edits: { 'tiers.count': '', 'tiers.width': '35000' } })
+    render(<SandboxTierCard binding={binding} fitButton={null} fitAnswer={null} />)
+    expect(
+      screen.getByText('Fix first: Tiers (needs a figure). Not saved until then: Band width')
+    ).toBeInTheDocument()
+  })
+
   it('shows a fractional "was" in whole dollars (coordinator ruling 2026-10-07)', () => {
     const { type, release } = setup()
     const binding = bindingOf({

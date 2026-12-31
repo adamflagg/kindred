@@ -423,15 +423,24 @@ class _Demand:
     seen: bool = False
 
 
-def committed_money(request: PricedRequest, view: RoundView) -> Decimal:
-    """What one round adds to its pool's committed money (`RoundCell.committed`), read from `_tally_round` itself so it
-    can't drift from the budget: a match recorded after Round 1 posted and a converted Round 1's match lock included,
-    money below the line left out. 0 for a round that adds nothing."""
+def _round_adds(request: PricedRequest, view: RoundView, *measures: str) -> Decimal:
+    """What one round adds to its pool under `measures`, read from `_tally_round` itself so it can't drift from the
+    budget. Money below the line is left out; 0 for a round that adds nothing."""
     tallies: _Tallies = defaultdict(_Tally)
     _tally_round(tallies, NO_POOL, request, view)
-    measures = ("posted", "needs_offer", "pending_approval")
     amounts = [_tally_of(tallies, NO_POOL, view.round, measure).amount for measure in measures]
     return sum(amounts, ZERO)  # pragma: no mutate  # an int 0 start sums to the same Decimal
+
+
+def committed_money(request: PricedRequest, view: RoundView) -> Decimal:
+    """What one round adds to its pool's committed money (`RoundCell.committed`): a match recorded after Round 1
+    posted and a converted Round 1's match lock included."""
+    return _round_adds(request, view, "posted", "needs_offer", "pending_approval")
+
+
+def posted_money(request: PricedRequest, view: RoundView) -> Decimal:
+    """What one round adds to its pool's Posted: its lock, or the match lock of a converted Round 1 not offered yet."""
+    return _round_adds(request, view, "posted")
 
 
 def appeal_ask_at_cost(request: PricedRequest, cost: Decimal | None) -> Decimal | None:

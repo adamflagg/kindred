@@ -16,7 +16,8 @@
   Not in tiers               Round 1 and Round 2 money the rows don't hold (a withdrawn request's posted round, a
                              request with no tier): rows plus it are the column's Round 1 and Round 2.
   Share of the budget        Round 1 ÷ the document's total budget (RPT-17's headline; RPT-18's "Y%").
-  Last season, posted        the prior season's posted money at each lock, by the tier and program recorded at the
+  Last season, posted        the prior season's posted money at each lock (a match CampMinder posted before Round 1
+                             was offered included, as in the pools beside it), by the tier and program recorded at the
                              lock (RPT-17's last-season column, RPT-32's last-season Round 2), under the option
                              columns' rule: rows hold live requests; a withdrawn request's posted money is
                              `not_in_tiers`. Only posted money counts: a season with no posted Round 1 is not loaded,
@@ -42,7 +43,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Final, Protocol
 
 from bunking.financial_aid.decisions import PricedRequest, RoundState, RoundView, session_cost
-from bunking.financial_aid.decisions.budget import appeal_ask_at_cost
+from bunking.financial_aid.decisions.budget import appeal_ask_at_cost, posted_money
 from bunking.financial_aid.money import HUNDRED, ZERO
 from bunking.financial_aid.rules import AidRules, SectionName
 from bunking.financial_aid.rules.lookup import resolved_table
@@ -284,6 +285,20 @@ def _posted(view: RoundView | None) -> Decimal | None:
     return counted(view)
 
 
+def _posted_round1(p: PricedRequest, cost: Decimal | None) -> tuple[Decimal, Decimal | None] | None:
+    """A request's posted Round 1 money and the ask beside it. N10: CampMinder may post the camp's match before Round 1
+    is offered. It is Posted money, with no ask: the family's ask is still unanswered (a match-only request counts the
+    same way). While Round 1 is held it is money with no request beside it (`posted_season`)."""
+    view = p.view(1)
+    if view is None:
+        return None
+    if view.status == "posted":
+        amount = counted(view)
+        return None if amount is None else (amount, round1_ask(view, cost))
+    match = posted_money(p, view)
+    return (match, None) if match > 0 else None
+
+
 def _at_lock(state: RoundState | None, key: str) -> Any:
     """A value the lock recorded (its snapshot): the receipt as it was when posted (D43)."""
     snapshot = state.snapshot if state is not None and state.snapshot is not None else {}
@@ -309,7 +324,9 @@ def posted_season(
     priced: Iterable[PricedRequest], rounds: Mapping[str, Mapping[int, RoundState]], document: AidRules | None
 ) -> PostedSeason:
     """Posted money by tier. A round's tier and program are those its lock recorded, else the request's own now;
-    its table is that program's under `document` (the rules that priced the season). Appeals are live requests
+    its table is that program's under `document` (the rules that priced the season). A match CampMinder posted before
+    Round 1 was offered is Round 1 money too, as in the budget's Posted; a held request's has no request beside it,
+    as in the option columns (`TierTally.add_match`). Appeals are live requests
     with a Round 2 ask not clawed back (the budget's rule); only a posted Round 2 is money here. Asks count at most
     the session's cost, as the option columns' do (owner 2026-12-27)."""
     tiers: dict[int, TierTally] = defaultdict(TierTally)
@@ -321,8 +338,9 @@ def posted_season(
         states = rounds.get(p.request_id, {})
         cost = session_cost(p, document)
         view1 = p.view(1)
-        amount = _posted(view1)
-        if view1 is not None and amount is not None:
+        first = _posted_round1(p, cost)
+        if view1 is not None and first is not None:
+            amount, ask = first
             round1 += amount
             if (locked_at := states[1].locked_at if 1 in states else None) is not None:
                 locks.append(locked_at)
@@ -331,9 +349,12 @@ def posted_season(
                 not_in_tiers += amount
             else:
                 program = _at_lock(states.get(1), "program_key") or p.program_key
-                tiers[tier].add(p, amount, round1_ask(view1, cost))
                 table = round1_table(document, program) if document is not None else ""
-                tables[(table, tier)].add(p, amount, round1_ask(view1, cost))
+                for tally in (tiers[tier], tables[(table, tier)]):
+                    if counted(view1) is not None:
+                        tally.add(p, amount, ask)
+                    else:
+                        tally.add_match(amount)
         view2 = p.view(2)
         money2 = _posted(view2)
         if money2 is not None:

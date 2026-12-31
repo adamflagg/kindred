@@ -10,6 +10,7 @@ from decimal import Decimal
 from typing import Any
 
 from bunking.financial_aid.decisions import PricedRequest, RequestToPrice, RoundState, price_request
+from bunking.financial_aid.decisions.budget import season_budget
 from bunking.financial_aid.scenarios import (
     CRITERIA_BUT,
     CRITERIA_SECTIONS,
@@ -26,6 +27,7 @@ from bunking.financial_aid.scenarios import (
     last_seasons_criteria,
     posted_season,
     round2_compare,
+    scenario_results,
     tier_compare,
     uses_budget_placeholder,
 )
@@ -472,3 +474,97 @@ def test_last_seasons_posted_money_stays_at_its_lock_when_a_match_came_later() -
     late = replace(late, rounds=(replace(late.rounds[0], late_match_due=Decimal(500)), *late.rounds[1:]))
     posted = posted_season([late], rounds, RULES)
     assert (posted.round1, posted.by_tier[0].round1) == (Decimal(2000), Decimal(2000))
+
+
+# CampMinder posted the camp's match, then the family's own form took the request over: Round 1 was never offered.
+MATCH_LOCK = RoundState(round=1, match=Decimal(400), match_fund="riverbend_match", match_in_lock=Decimal(400))
+
+
+def test_last_season_counts_a_posted_match_whose_round_1_was_never_offered() -> None:
+    """CampMinder-posted aid always counts, whatever its round waits on. The request counts, with no ask beside the
+    match, as it did while the match was all it held: nobody answered that ask, so it stays out of % of ask."""
+    rounds = {"req-a": {1: _lock(1, "3000", tier=2)}, "req-m": {1: MATCH_LOCK}}
+    a = _priced("req-a", 1000001, 60000, rounds=rounds["req-a"])
+    m = _priced("req-m", 1000002, 60000, rounds=rounds["req-m"])
+    assert [view.status for view in m.rounds if view.round == 1] == ["needs_offer"]
+    posted = posted_season([a, m], rounds, RULES)
+    assert (posted.round1, posted.not_in_tiers) == (Decimal(3400), Decimal(0))
+    row = {
+        "tier": 2,
+        "requests": 2,
+        "families": 2,
+        "round1": Decimal(3400),
+        "asked": Decimal(4000),
+        "no_ask": 1,
+        "no_ask_round1": Decimal(400),
+    }
+    assert posted.by_tier == (TierRow(**row),)
+    assert posted.by_table == (TableTierRow(table="camp", **row),)
+    every = committee_view(posted, RULES).round1_by_tier[-1]
+    assert (every.pct_of_ask, every.average_round1) == (Decimal("75.0"), Decimal("1700.00"))
+
+
+def test_last_seasons_posted_match_counts_on_a_held_request_and_leaves_the_tiers_when_it_is_withdrawn() -> None:
+    held = _priced("req-h", 1000001, 60000, rounds={1: MATCH_LOCK})
+    held = replace(held, rounds=(replace(held.rounds[0], status="held", decided=None, match=Decimal(0)),))
+    withdrawn = _priced("req-w", 1000002, 60000, live=False, rounds={1: MATCH_LOCK})
+    posted = posted_season([held, withdrawn], {"req-h": {1: MATCH_LOCK}, "req-w": {1: MATCH_LOCK}}, RULES)
+    assert (posted.round1, posted.not_in_tiers) == (Decimal(800), Decimal(400))
+    # The option columns' rule: a held request is not priced, so its match is Round 1 money with no request beside it.
+    for rows in (posted.by_tier, posted.by_table):
+        assert [(r.tier, r.requests, r.no_ask, r.round1, r.no_ask_round1, r.uncounted_match) for r in rows] == [
+            (2, 0, 0, Decimal(400), Decimal(400), Decimal(400))
+        ]
+
+
+def test_last_seasons_round_1_stays_in_the_table_of_the_program_its_lock_recorded() -> None:
+    """As its tier (D43): a request moved to another program since keeps its posted Round 1 where it was posted."""
+    rounds = {"req-a": {1: _lock(1, "3000", tier=2, program_key="teen")}, "req-b": {1: _lock(1, "2000", tier=2)}}
+    a = _priced("req-a", 1000001, 60000, rounds=rounds["req-a"])
+    b = _priced("req-b", 1000002, 60000, rounds=rounds["req-b"])
+    posted = posted_season([a, b], rounds, RULES)
+    assert (a.program_key, b.program_key) == ("summer", "summer")
+    assert {row.table: row.round1 for row in posted.by_table} == {"camp": Decimal(2000), "teen": Decimal(3000)}
+
+
+def test_last_season_counts_a_held_requests_match_as_the_option_columns_beside_it_do() -> None:
+    rounds = {"req-a": {1: _lock(1, "3000", tier=2)}, "req-h": {1: MATCH_LOCK}}
+    a = _priced("req-a", 1000001, 60000, rounds=rounds["req-a"])
+    held = _priced("req-h", 1000002, 60000, rounds=rounds["req-h"])
+    held = replace(held, rounds=(replace(held.rounds[0], status="held", decided=None, match=Decimal(0)),))
+    posted = posted_season([a, held], rounds, RULES)
+    option = scenario_results([a, held], season_budget([a, held], RULES, outside_grants={}), document=RULES)
+    last, beside = (
+        [(r.requests, r.round1, r.average_round1, r.pct_of_ask) for r in tier_compare(f.by_tier, f.by_table, RULES)]
+        for f in (posted, option)
+    )
+    assert last == beside
+    assert last[-1] == (1, Decimal(3400), Decimal("3000.00"), Decimal("75.0"))
+
+
+def test_last_seasons_posted_match_is_gone_once_campminder_reversed_it_or_when_it_is_outside_the_budget() -> None:
+    converted = _priced("req-m", 1000001, 60000, rounds={1: MATCH_LOCK})
+    view = converted.rounds[0]
+    reversed_ = replace(converted, rounds=(replace(view, clawed_back=True),))
+    outside = replace(converted, rounds=(replace(view, counts_toward_budget=False),))
+    posted = posted_season([reversed_, outside], {"req-m": {1: MATCH_LOCK}}, RULES)
+    assert (posted.round1, posted.by_tier, posted.loaded) == (Decimal(0), (), False)
+
+
+def test_last_seasons_round_1_is_the_budgets_posted_round_1_whatever_each_round_waits_on() -> None:
+    """Compare shows the pools' Posted and Remaining from the budget beside these rows, so the two must agree."""
+    clean = {"req-a": {1: _lock(1, "3000", tier=2)}, "req-m": {1: MATCH_LOCK}, "req-n": {}}
+    priced = [_priced(rid, 1000001 + n, 60000, rounds=states) for n, (rid, states) in enumerate(clean.items())]
+    fund = _priced("req-f", 1000009, 60000, rounds={1: _lock(1, "3600", counts_toward_budget=False)})
+    priced.append(replace(fund, rounds=(replace(fund.rounds[0], extra=Decimal(1600), extra_outside=True),)))
+    budget = season_budget(priced, RULES, outside_grants={})
+    assert posted_season(priced, clean, RULES).round1 == budget.total.rounds[1].posted == Decimal(5400)
+
+
+def test_last_seasons_posted_match_counts_to_the_cent_beside_a_request_with_no_round_1() -> None:
+    small = replace(MATCH_LOCK, match=Decimal("0.50"), match_in_lock=Decimal("0.50"))
+    rounds = {"req-m": {1: small}}
+    m = _priced("req-m", 1000001, 60000, rounds=rounds["req-m"])
+    cancelled = _priced("req-c", 1000002, 60000, live=False)
+    assert cancelled.view(1) is None
+    assert posted_season([m, cancelled], rounds, RULES).round1 == Decimal("0.50")

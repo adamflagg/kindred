@@ -243,3 +243,11 @@ def test_year_over_year_wording_leaves_statistics_alone() -> None:
 def test_percent_of_ask_says_round_1_includes_the_match_so_a_request_can_pass_100() -> None:
     """N4: the camp's match is part of Round 1, so % of ask can read above 100."""
     assert "Round 1 includes the camp's match, so a request can pass 100%" in BY_KEY["pct_of_ask"].text
+
+
+def test_the_prices_tables_aid_note_names_the_winter_retreat_as_the_line_under_the_table_does() -> None:
+    """The aid column is Development's summer group, which holds the retreat; the columns beside it leave it out."""
+    assert BY_KEY["prices_aid"].text == (
+        "Aid: the camp's own awards and every outside grant, on campers enrolled in summer programs or the winter "
+        "retreat, as on Development. Family Camp, B*Mitzvah and weekends are left out."
+    )

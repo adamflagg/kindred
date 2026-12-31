@@ -101,7 +101,7 @@ export function SandboxTierCard({
   const classes = gridClasses(doc.programs as Programs, awardTables, documentGroups(doc))
   const r1 = gridColumns(awardTables, classes, (key) => poolHeadLabel(key, doc))
   const caps = gridColumns(capTables, classes, (key) => poolHeadLabel(key, doc))
-  const fixFirst = fixFirstWords(cardProblems(binding.problems, 'tiers'), doc)
+  const fixFirst = fixFirstWords(cardProblems(binding.problems, 'tiers'), doc, binding.waiting)
   return (
     <Card as="section" surface="sandbox" data={{ 'data-card': 'sandbox-tiers' }}>
       <div className="flex flex-wrap items-center gap-2">

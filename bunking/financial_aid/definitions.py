@@ -478,8 +478,8 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         key="prices_aid",
         term="Aid",
         text=(
-            "Aid: the camp's own awards and every outside grant, on campers enrolled in summer programs, as on "
-            "Development. Family Camp, B*Mitzvah and weekends are left out."
+            "Aid: the camp's own awards and every outside grant, on campers enrolled in summer programs or the winter "
+            "retreat, as on Development. Family Camp, B*Mitzvah and weekends are left out."
         ),
         spec="§9.7",
         rulings=("kindred#3668",),
