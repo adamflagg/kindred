@@ -56,7 +56,7 @@ export default function BunkRetentionPage() {
 
       <QueryGuard
         onRetry={() => void refetch()}
-        isPlaceholderData={isPlaceholderData || last.isPlaceholderData}
+        isPlaceholderData={isPlaceholderData || last.busy}
         loadingLabel={String(currentYear)}
         isLoading={isLoading || last.isLoading}
         error={error}

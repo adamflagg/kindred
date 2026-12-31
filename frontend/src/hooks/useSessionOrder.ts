@@ -4,18 +4,22 @@ import { useMetricsSessions } from './useMetricsSessions'
 
 /**
  * A season's own session list, for a page that lists that season's sessions in the order it ran them. Another season's
- * dates put a session it did not run out of place, so a page waits for `isLoading` and `isPlaceholderData`, and with
- * `failed` (no list at all: the sessions stand by name) it draws `SessionDatesFailed`.
+ * dates put a session it did not run out of place, so a page waits for `isLoading`, dims while `busy`, and with `failed`
+ * (no list at all: the sessions stand by name) it draws `SessionDatesFailed`. A list asked again after it failed is
+ * `busy`, not `isLoading`, so Try again leaves the page up (as `failedReads` does for a compare year).
  */
 export function useSessionOrder(year: number) {
-  const { data, isLoading, isPlaceholderData, isError, refetch } = useMetricsSessions(year)
+  const { data, isLoading, isFetched, isPlaceholderData, isError, refetch } =
+    useMetricsSessions(year)
   const dateLookup = useMemo(() => buildSessionDateLookup(data ?? []), [data])
+  const askingAgain = isLoading && isFetched
   return {
     sessions: data,
     dateLookup,
-    isLoading,
-    isPlaceholderData,
-    failed: isError && !data,
+    isLoading: isLoading && !askingAgain,
+    /** Another season's list stands in for this one, or a failed list is asked again. */
+    busy: isPlaceholderData || askingAgain,
+    failed: (isError && !data) || askingAgain,
     refetch,
   }
 }

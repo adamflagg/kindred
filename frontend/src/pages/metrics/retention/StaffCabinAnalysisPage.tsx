@@ -192,7 +192,9 @@ export default function StaffCabinAnalysisPage() {
       </div>
 
       <QueryGuard
-        isLoading={isLoading || last.isLoading || last.isPlaceholderData}
+        isPlaceholderData={last.busy}
+        loadingLabel={String(currentYear)}
+        isLoading={isLoading || last.isLoading}
         error={error}
         data={guardData}
         label="staff retention"

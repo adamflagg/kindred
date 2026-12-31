@@ -9,9 +9,10 @@ const FLOW = [
   { source: 'Starter Camp', target: 'Closing Camp', value: 5 },
   { source: 'Session 2', target: 'Did Not Return', value: 3 },
 ]
+let flow: object[] = FLOW
 vi.mock('../../../hooks/useMetrics', () => ({
   useRetentionMetrics: () => ({
-    data: { session_flow: FLOW, added_in: [] },
+    data: { session_flow: flow, added_in: [] },
     isLoading: false,
     error: null,
     refetch: vi.fn(),
@@ -61,6 +62,7 @@ const failed = { data: undefined, isError: true }
 
 beforeEach(() => {
   state = {}
+  flow = FLOW
   refetch[2025].mockClear()
   refetch[2026].mockClear()
 })
@@ -118,5 +120,22 @@ describe("the sessions' order on Session Flow", () => {
     render(<SessionFlowPage />)
     expect(drawn()).toMatch(/^Session 2 \(from\), Starter Camp \(from\)/)
     expect(screen.queryByText(/session dates could not be loaded/)).toBeNull()
+  })
+
+  it.each([2025, 2026] as const)(
+    'keeps the chart and the line, dimmed, while Try again asks for the dates of %i',
+    (year) => {
+      state = { [year]: { data: undefined, isLoading: true, isFetched: true } }
+      render(<SessionFlowPage />)
+      expect(screen.getByText('Loading 2026…')).toBeInTheDocument()
+      expect(screen.getByTestId('flow').closest('[inert]')).not.toBeNull()
+      expect(screen.getByText(/session dates could not be loaded/)).toBeInTheDocument()
+    }
+  )
+
+  it('says so when there is no flow to draw', () => {
+    flow = []
+    render(<SessionFlowPage />)
+    expect(screen.getByText('No session flow data available')).toBeInTheDocument()
   })
 })

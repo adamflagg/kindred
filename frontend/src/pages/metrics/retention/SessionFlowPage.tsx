@@ -16,6 +16,7 @@ import { AddedInLine } from '../../../components/metrics/AddedInLine'
 import { SessionDatesFailed } from '../../../components/metrics/SessionDatesFailed'
 import { SessionFlowSankey } from '../../../components/metrics/SessionFlowSankey'
 import { QueryGuard } from '../../../kit/QueryGuard'
+import { EmptyPanel } from '../../../kit/States'
 import {
   buildSessionDateLookup,
   buildSessionTypeLookup,
@@ -57,7 +58,7 @@ export default function SessionFlowPage() {
     <div className="space-y-4">
       <QueryGuard
         onRetry={() => void refetch()}
-        isPlaceholderData={isPlaceholderData || last.isPlaceholderData || now.isPlaceholderData}
+        isPlaceholderData={isPlaceholderData || last.busy || now.busy}
         loadingLabel={String(currentYear)}
         isLoading={isLoading || last.isLoading || now.isLoading}
         error={error}
@@ -79,7 +80,9 @@ export default function SessionFlowPage() {
                 />
               </div>
             </div>
-          ) : null
+          ) : (
+            <EmptyPanel title="No session flow data available" />
+          )
         }}
       </QueryGuard>
     </div>
