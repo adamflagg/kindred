@@ -588,6 +588,22 @@ func (c *Client) newAPIRequest(
 // count rather than capping the result set (see #2437).
 const sessionsPageSize = 100
 
+// emptyTooSoon is the error for a page that came back without rows before the end of its list, and nil
+// for any other page. Taken for the end, such a page would make the rows on it look gone, and the sync
+// deletes or retires what is gone. count is the list's length as CampMinder gives it on every page, one
+// past the end included.
+//
+// The link to a next page can't tell: CampMinder also sends one with a full page that is the last. Nor
+// can the count of GetBunks, which is not the number of bunks.
+func emptyTooSoon(page, pageSize, rows, count int) error {
+	before := (page - 1) * pageSize // the most rows the earlier pages held
+	noCount := page > 1 && count == 0
+	if rows > 0 || (count <= before && !noCount) {
+		return nil
+	}
+	return fmt.Errorf("page %d came back empty before the end of the list (CampMinder's count: %d)", page, count)
+}
+
 // GetSessions retrieves all sessions for the configured season, paginating
 // as needed so that a TotalCount beyond one page is never silently dropped
 // (#2437).
@@ -616,6 +632,9 @@ func (c *Client) GetSessions() ([]map[string]any, error) {
 
 		if err := json.Unmarshal(body, &response); err != nil {
 			return nil, fmt.Errorf("decode sessions response: %w", err)
+		}
+		if err := emptyTooSoon(page, sessionsPageSize, len(response.Results), response.TotalCount); err != nil {
+			return nil, fmt.Errorf("sessions: %w", err)
 		}
 
 		all = append(all, response.Results...)
@@ -650,6 +669,9 @@ func (c *Client) GetAttendeesPage(page, pageSize int) (results []map[string]any,
 
 	if err := json.Unmarshal(body, &response); err != nil {
 		return nil, false, fmt.Errorf("decode attendees response: %w", err)
+	}
+	if err := emptyTooSoon(page, pageSize, len(response.Results), response.TotalCount); err != nil {
+		return nil, false, err
 	}
 
 	hasMore = response.Next != nil && *response.Next != ""
@@ -790,13 +812,16 @@ func (c *Client) GetBunkPlansPage(page, pageSize int) (results []map[string]any,
 	}
 
 	var response struct {
-		Results []map[string]any `json:"Results"`
-		Count   int              `json:"count"`
-		Next    *string          `json:"next"`
+		TotalCount int              `json:"TotalCount"`
+		Results    []map[string]any `json:"Results"`
+		Next       *string          `json:"next"`
 	}
 
 	if err := json.Unmarshal(body, &response); err != nil {
 		return nil, false, fmt.Errorf("decode bunk plans response: %w", err)
+	}
+	if err := emptyTooSoon(page, pageSize, len(response.Results), response.TotalCount); err != nil {
+		return nil, false, err
 	}
 
 	hasMore = response.Next != nil && *response.Next != ""
@@ -805,7 +830,8 @@ func (c *Client) GetBunkPlansPage(page, pageSize int) (results []map[string]any,
 
 // GetBunkAssignments retrieves every bunk assignment of the given bunk plans in the given bunks: all
 // pages, of several requests when the two lists are too long for one (long_lists.go). An error means no
-// assignments at all: a part or page that failed is never left out of the answer.
+// assignments at all: a part or page that failed, or came back empty too soon, is never left out of the
+// answer.
 func (c *Client) GetBunkAssignments(
 	ctx context.Context, bunkPlanIDs, bunkIDs []int, pageSize int,
 ) ([]map[string]any, error) {
@@ -821,6 +847,7 @@ func (c *Client) GetBunkAssignments(
 	requests := c.listRequests(path, params, newIDList("bunkplanids", bunkPlanIDs), newIDList("bunkids", bunkIDs))
 	for i, request := range requests {
 		earlier := len(groups)
+		count := 0
 		for page := 1; ; page++ {
 			body, err := c.getListPage(ctx, path, request, page, pageSize)
 			if err != nil {
@@ -828,10 +855,19 @@ func (c *Client) GetBunkAssignments(
 			}
 
 			var response struct {
-				Results []map[string]any `json:"Results"`
+				TotalCount int              `json:"TotalCount"`
+				Results    []map[string]any `json:"Results"`
 			}
 			if err := json.Unmarshal(body, &response); err != nil {
 				return nil, fmt.Errorf("decode assignments response: %w", err)
+			}
+			// Every request ends with an empty page. One that gives no count is judged by the count of
+			// the page before it.
+			if response.TotalCount > 0 {
+				count = response.TotalCount
+			}
+			if err := emptyTooSoon(page, pageSize, len(response.Results), count); err != nil {
+				return nil, fmt.Errorf("bunk assignments request %d of %d: %w", i+1, len(requests), err)
 			}
 			if len(response.Results) == 0 {
 				break
@@ -1004,6 +1040,9 @@ func (c *Client) GetSessionGroups() ([]map[string]any, error) {
 		if err := json.Unmarshal(body, &response); err != nil {
 			return nil, fmt.Errorf("decode session groups response: %w", err)
 		}
+		if err := emptyTooSoon(page, sessionsPageSize, len(response.Results), response.TotalCount); err != nil {
+			return nil, fmt.Errorf("session groups: %w", err)
+		}
 
 		all = append(all, response.Results...)
 
@@ -1065,6 +1104,9 @@ func (c *Client) GetCustomFieldDefinitionsPage(
 
 	if err := json.Unmarshal(body, &response); err != nil {
 		return nil, false, fmt.Errorf("decode custom field definitions response: %w", err)
+	}
+	if err := emptyTooSoon(page, pageSize, len(response.Result), response.TotalCount); err != nil {
+		return nil, false, err
 	}
 
 	hasMore = response.Next != nil && *response.Next != ""
@@ -1288,6 +1330,9 @@ func (c *Client) GetStaffPage(status, page, pageSize int) (results []map[string]
 
 	if err := json.Unmarshal(body, &response); err != nil {
 		return nil, false, fmt.Errorf("decode staff response: %w", err)
+	}
+	if err := emptyTooSoon(page, pageSize, len(response.Results), response.TotalCount); err != nil {
+		return nil, false, err
 	}
 
 	hasMore = response.Next != nil && *response.Next != ""
