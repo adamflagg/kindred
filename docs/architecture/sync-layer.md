@@ -685,6 +685,14 @@ before they end as failed.
 If the camp really does remove more than half of a long list at once, the job stays failed and the old
 rows stay, until enough new rows bring the list back above half.
 
+**What goes with one removed entry.** The guard lets an ordinary removal through, so the schema decides what
+goes with it. Only a bunk takes rows along: its season's `bunk_assignments` and `bunk_plans`. Everywhere else
+the link is emptied and the row stays: a removed tag comes off its people in every season (`persons.tags`, whose
+cascade 1500000302 turned off), a removed division leaves people, staff and transactions without one.
+An answer to a removed custom field stays without its field; where one person or household answered two
+removed fields in a season, the second removal is refused (the answers' unique index).
+`TestBootedSweepDeletesDoNotCollideOnABlankedUniqueRelation` fails on a new cascade from one of these lists.
+
 Two sweeps have no such guard. `sessions` doesn't sweep on an empty list, but takes a short one as it is
 (it retires a session something still references and deletes the rest). The households one is in the next
 section.

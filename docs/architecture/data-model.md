@@ -155,7 +155,7 @@ Key Fields:
 
 Key Fields:
 - `person_tag_defs`: Global tag definitions
-- `persons.tags`: The tags a person carries, per year
+- `persons.tags`: The tags a person carries, per year. A tag removed in CampMinder comes off its people in every year; it never deletes a person
 - Examples: specialty programs, dietary needs
 
 ### Historical Attendance

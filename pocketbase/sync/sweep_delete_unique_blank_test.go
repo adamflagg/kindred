@@ -321,6 +321,68 @@ func TestBootedSweepDeletesDoNotCollideOnABlankedUniqueRelation(t *testing.T) {
 	t.Run("no other optional relation blanks into a unique index", func(t *testing.T) {
 		assertNoUnreviewedBlankingUniqueRelations(t, app)
 	})
+
+	// The opposite class: a relation that DOES cascade from a list one CampMinder removal shrinks.
+	t.Run("nothing unreviewed is deleted with a removed CampMinder list entry", func(t *testing.T) {
+		assertNoUnreviewedListCascades(t, app)
+	})
+}
+
+// campMinderLists are the tables whose rows a job deletes when CampMinder drops the entry: the
+// sweepList callers, and camp_sessions.
+var campMinderLists = []string{
+	"bunks", "camp_sessions", "custom_field_defs", "divisions", "financial_categories", "payment_methods",
+	"person_tag_defs", "session_groups", "staff_org_categories", "staff_positions", "staff_program_areas",
+}
+
+// listCascadesReviewed lists every relation that cascades from one of campMinderLists, and says why
+// its rows may go with the entry. Such a relation takes every row that points at the entry, in every
+// season the entry serves, so one that holds people or staff's own work must not cascade.
+var listCascadesReviewed = map[string]string{
+	"bunk_assignments.bunk":    "a CampMinder placement in a cabin of one season; without the cabin it says nothing",
+	"bunk_plans.bunk":          "a CampMinder link between a cabin and a session; without the cabin it says nothing",
+	"bunk_assignments.session": "the sessions sweep retires a session that has one, so it never fires there",
+	"bunk_plans.session":       "as for bunk_assignments.session",
+	"normalized_mappings.session": "as for bunk_assignments.session; the rows are also rebuilt by " +
+		"normalize_geographic",
+}
+
+func assertNoUnreviewedListCascades(t *testing.T, app core.App) {
+	t.Helper()
+	cols, err := app.FindAllCollections()
+	if err != nil {
+		t.Fatalf("list collections: %v", err)
+	}
+	lists := map[string]string{}
+	for _, name := range campMinderLists {
+		c, err := app.FindCollectionByNameOrId(name)
+		if err != nil {
+			t.Fatalf("find %s: %v", name, err)
+		}
+		lists[c.Id] = name
+	}
+
+	seen := map[string]bool{}
+	for _, c := range cols {
+		for _, f := range c.Fields {
+			rel, ok := f.(*core.RelationField)
+			if !ok || !rel.CascadeDelete || lists[rel.CollectionId] == "" {
+				continue
+			}
+			key := c.Name + "." + rel.Name
+			seen[key] = true
+			if _, ok := listCascadesReviewed[key]; !ok {
+				t.Errorf("%s cascades from %s: one entry CampMinder drops deletes every %s row that has only "+
+					"that entry. Turn the cascade off, or add it to listCascadesReviewed with the reason",
+					key, lists[rel.CollectionId], c.Name)
+			}
+		}
+	}
+	for key := range listCascadesReviewed {
+		if !seen[key] {
+			t.Errorf("%s: listed in listCascadesReviewed but it no longer cascades; remove the entry", key)
+		}
+	}
 }
 
 // blankingUniqueRelationsReviewed lists every relation that is optional, does not cascade, and
