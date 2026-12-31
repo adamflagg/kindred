@@ -5,7 +5,7 @@
  * picked is a plain filter, as on Today (owner, 2026-12-23): both tables stay, cut to its rows, and no row's figure moves.
  */
 import { ShortNamesLine } from '../../../components/ShortNamesLine'
-import { PROGRAM_NAMED, SUMMER_NAMED } from '../../../components/shortNamesTypes'
+import { PROGRAM_NAMED, summerNamed } from '../../../components/shortNamesTypes'
 import { Fragment, useMemo } from 'react'
 import { formatCount, formatPercent } from '../../../utils/numberFormat'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
@@ -322,7 +322,10 @@ export default function ForecastPage() {
                 {i === 0 && (
                   <ShortNamesLine
                     year={currentYear}
-                    types={withPrograms ? [...SUMMER_NAMED, ...PROGRAM_NAMED] : SUMMER_NAMED}
+                    types={[
+                      ...summerNamed(sessionTypesParam.split(',')),
+                      ...(withPrograms ? PROGRAM_NAMED : []),
+                    ]}
                     className="mb-2"
                   />
                 )}

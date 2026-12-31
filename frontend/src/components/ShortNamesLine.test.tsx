@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createTestQueryClient } from '../test/test-helpers'
 import { ShortNamesLine } from './ShortNamesLine'
-import { SUMMER_NAMED, WEEKEND_NAMED } from './shortNamesTypes'
+import { summerNamed, WEEKEND_NAMED } from './shortNamesTypes'
 
 const access = vi.hoisted(() => ({ permissions: ['registration.manage'], configured: 2028 }))
 const { fetchWithAuth } = vi.hoisted(() => ({ fetchWithAuth: vi.fn() }))
@@ -66,7 +66,7 @@ describe('ShortNamesLine', () => {
   })
 
   it('says it for several', async () => {
-    open(2028, SUMMER_NAMED)
+    open(2028, summerNamed(['main', 'embedded', 'ag']))
     expect(
       await screen.findByText("2 sessions have no short name yet, so CampMinder's names show.")
     ).toBeInTheDocument()

@@ -1,5 +1,5 @@
 import { ShortNamesLine } from '../../../components/ShortNamesLine'
-import { SUMMER_NAMED } from '../../../components/shortNamesTypes'
+import { summerNamed } from '../../../components/shortNamesTypes'
 import { useState, useCallback, useMemo } from 'react'
 import { formatCount } from '../../../utils/numberFormat'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
@@ -680,6 +680,12 @@ export default function SessionAvailability() {
 
         const { ag_sessions } = guardedData
         const teenSessions = guardedData.teen_sessions
+        // The file keeps CampMinder's names, as its all-gender rows do.
+        const inTable = (list: readonly SessionAvailabilityData[]) =>
+          list.map((s) => ({
+            ...s,
+            session_name: sessionName(s.session_name, s.session_type, 'short', currentYear),
+          }))
         const shownCamp = sortSessions(campSessions)
         const shownQuest = sortSessions(questSessions)
 
@@ -705,13 +711,17 @@ export default function SessionAvailability() {
               />
             </div>
 
-            <ShortNamesLine year={currentYear} types={SUMMER_NAMED} />
+            <ShortNamesLine year={currentYear} types={summerNamed(activeSessionTypes)} />
 
             <Card pad="4" tour="reg-availability-heatmap">
               <div className="space-y-6">
                 {/* Camp sessions matrix (main + embedded) */}
                 {campSessions.length > 0 && (
-                  <SessionsTable sessions={shownCamp} handlers={waitlistHandlers} sort={sort} />
+                  <SessionsTable
+                    sessions={inTable(shownCamp)}
+                    handlers={waitlistHandlers}
+                    sort={sort}
+                  />
                 )}
 
                 {/* AG Sessions + Teen Programs share one row: AG is the wide
@@ -801,7 +811,11 @@ export default function SessionAvailability() {
                 {questSessions.length > 0 && (
                   <div>
                     <h4 className="text-muted-foreground mb-3 text-sm font-semibold">Quests</h4>
-                    <SessionsTable sessions={shownQuest} handlers={waitlistHandlers} sort={sort} />
+                    <SessionsTable
+                      sessions={inTable(shownQuest)}
+                      handlers={waitlistHandlers}
+                      sort={sort}
+                    />
                   </div>
                 )}
               </div>

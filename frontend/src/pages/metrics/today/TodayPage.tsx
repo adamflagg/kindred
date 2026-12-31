@@ -17,7 +17,7 @@
  * with one sync a day it would always read 0, so it is not drawn yet.
  */
 import { ShortNamesLine } from '../../../components/ShortNamesLine'
-import { SUMMER_NAMED } from '../../../components/shortNamesTypes'
+import { summerNamed } from '../../../components/shortNamesTypes'
 import { useCallback } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import { HeroBar, HeroCard, type HeroSegment } from '../../../kit/HeroBar'
@@ -536,7 +536,7 @@ export default function TodayPage() {
                     onBasis={setFill}
                     notes={n}
                   />
-                  <ShortNamesLine year={year} types={SUMMER_NAMED} className="px-1" />
+                  <ShortNamesLine year={year} types={summerNamed(scopeTypes)} className="px-1" />
                   <SessionFillTable
                     data={data}
                     oneSession={oneSession}

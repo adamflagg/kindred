@@ -17,6 +17,7 @@ import {
   scopeRows,
   todayNotes,
 } from './todayModel'
+import { setSessionNames } from '../../../utils/sessionNameBook'
 import { foldName, foldedLine } from '../../../components/metrics/foldedLine'
 
 function row(over: Partial<ApiTodaySessionRow>): ApiTodaySessionRow {
@@ -145,6 +146,25 @@ describe('scopeRows', () => {
       'Starter Camp',
       'Session 2',
     ])
+  })
+
+  it('lists a camp session by the name staff gave it', () => {
+    setSessionNames([
+      {
+        year: 2028,
+        cm_id: S2.session_cm_id,
+        name: 'Session 2',
+        session_type: 'main',
+        parent_id: 0,
+        short_name: 'Second Session',
+        tiny_name: '',
+      },
+    ])
+    expect(scopeRows([TOC, S2], false, NO_TYPES, 2028).map((r) => r.name)).toEqual([
+      'Starter Camp',
+      'Second Session',
+    ])
+    setSessionNames([])
   })
 
   it('one session splits into its cabin groups, whose goal and Max are set per session', () => {

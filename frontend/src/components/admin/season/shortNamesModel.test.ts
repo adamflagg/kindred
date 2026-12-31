@@ -186,9 +186,11 @@ describe('withTypedNames', () => {
     ])
   })
 
-  it("leaves a camp session's row alone: it prints CampMinder's name", () => {
-    const two = session(2, 'Session 2')
-    const rows = [row(2, 'Session 2', 'Session 2', 'summer')]
-    expect(withTypedNames(rows, namesShown([two], typed({ '2.short_name': 'Two' })))).toEqual(rows)
+  it("leaves a Hebrew class's row alone: it prints CampMinder's name", () => {
+    const class1 = session(2, 'Hebrew 1', { session_type: 'hebrew', section: 'downTheMountain' })
+    const rows = [row(2, 'Hebrew 1', 'Hebrew 1', 'summer')]
+    expect(withTypedNames(rows, namesShown([class1], typed({ '2.short_name': 'Two' })))).toEqual(
+      rows
+    )
   })
 })

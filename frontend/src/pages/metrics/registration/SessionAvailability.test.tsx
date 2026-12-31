@@ -4,6 +4,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
+import { setSessionNames } from '../../../utils/sessionNameBook'
+
 // Mock fetch for API call
 const mockFetch = vi.fn()
 globalThis.fetch = mockFetch
@@ -135,6 +137,25 @@ describe('SessionAvailability', () => {
     mockFetch.mockReturnValue(new Promise(() => {}))
     renderWithProviders(<SessionAvailability />)
     expect(screen.getByText(/loading/i)).toBeInTheDocument()
+  })
+
+  it('lists a camp session by the name staff gave it', async () => {
+    mockFetch.mockResolvedValueOnce({ ok: true, json: async () => mockAvailabilityResponse })
+    setSessionNames([
+      {
+        year: 2026,
+        cm_id: 1001,
+        name: 'Starter Camp',
+        session_type: 'main',
+        parent_id: 0,
+        short_name: 'First Week',
+        tiny_name: '',
+      },
+    ])
+    renderWithProviders(<SessionAvailability />)
+    expect(await screen.findByText('First Week')).toBeInTheDocument()
+    expect(screen.queryByText('Starter Camp')).toBeNull()
+    setSessionNames([])
   })
 
   it('renders session names from API data', async () => {

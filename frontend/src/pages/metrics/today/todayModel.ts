@@ -166,7 +166,7 @@ export function scopeRows(
   }
   return rows.map((r) => ({
     key: `${String(r.session_cm_id)}-${r.session_name}`,
-    name: r.session_name,
+    name: sessionName(r.session_name, r.session_type, 'short', year),
     sessionCmId: r.session_cm_id,
     sessionType: r.session_type,
     enrolled: r.enrolled,

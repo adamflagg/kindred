@@ -153,7 +153,15 @@ export const exampleFor = <T extends NamedSession>(s: T, all: readonly T[]): T |
     .toSorted((a, b) => a.tiny_name.length - b.tiny_name.length)[0]
 
 /** The types whose rows below go by their short name (`setupNames`). */
-const ROW_TYPES: ReadonlySet<string> = new Set(['ag', 'quest', 'bmitzvah', 'family', 'adult'])
+const ROW_TYPES: ReadonlySet<string> = new Set([
+  'main',
+  'embedded',
+  'ag',
+  'quest',
+  'bmitzvah',
+  'family',
+  'adult',
+])
 
 /** The card's rows with a name as it is being typed. */
 export function withTypedNames<

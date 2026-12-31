@@ -9,7 +9,7 @@
  */
 
 import { ShortNamesLine } from '../../../components/ShortNamesLine'
-import { SUMMER_NAMED } from '../../../components/shortNamesTypes'
+import { summerNamed } from '../../../components/shortNamesTypes'
 import { formatCount, formatSignedCount } from '../../../utils/numberFormat'
 import { useMemo } from 'react'
 import { AlertTriangle, CheckCircle, XCircle, Users, Clock } from 'lucide-react'
@@ -331,7 +331,7 @@ export default function WaitlistAnalysis() {
               <AddedInLine rows={addedIn} year={currentYear} priorYear={compareYear} className="" />
             )}
 
-            <ShortNamesLine year={currentYear} types={SUMMER_NAMED} />
+            <ShortNamesLine year={currentYear} types={summerNamed(activeSessionTypes)} />
 
             {/* Summary Cards */}
             <div
