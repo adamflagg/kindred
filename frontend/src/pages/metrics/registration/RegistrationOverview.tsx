@@ -15,6 +15,8 @@
  * data using ComparisonSummaryTable for delta details.
  */
 
+import { ShortNamesLine } from '../../../components/ShortNamesLine'
+import { SUMMER_NAMED } from '../../../components/shortNamesTypes'
 import { CompareBasisLine } from './CompareBasisLine'
 import { WaitingScope } from '../../../kit/WaitingLine'
 import { useWaitingForApproval } from '../../../hooks/useWaitingForApproval'
@@ -494,6 +496,7 @@ export default function RegistrationOverview() {
           year={currentYear}
           compareYear={compareYear}
         />
+        <ShortNamesLine year={currentYear} types={SUMMER_NAMED} />
 
         {/* Summary Cards */}
         <div

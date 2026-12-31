@@ -10,6 +10,8 @@
  * 6. Re-enrolled - cancelled then later re-enrolled (recovery)
  */
 
+import { ShortNamesLine } from '../../../components/ShortNamesLine'
+import { SUMMER_NAMED } from '../../../components/shortNamesTypes'
 import { StatTile } from '../../../kit/Tiles'
 import { ChartFrame } from '../../../kit/ChartFrame'
 import { CompareBasisLine } from './CompareBasisLine'
@@ -332,6 +334,7 @@ export default function CancellationAnalysis() {
               year={currentYear}
               compareYear={compareYear}
             />
+            <ShortNamesLine year={currentYear} types={SUMMER_NAMED} />
 
             {/* Summary Cards */}
             <div

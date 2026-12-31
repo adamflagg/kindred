@@ -1,3 +1,5 @@
+import { ShortNamesLine } from '../../../components/ShortNamesLine'
+import { SUMMER_NAMED } from '../../../components/shortNamesTypes'
 import { useState, useCallback, useMemo } from 'react'
 import { formatCount } from '../../../utils/numberFormat'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
@@ -702,6 +704,8 @@ export default function SessionAvailability() {
                 )}
               />
             </div>
+
+            <ShortNamesLine year={currentYear} types={SUMMER_NAMED} />
 
             <Card pad="4" tour="reg-availability-heatmap">
               <div className="space-y-6">
