@@ -237,6 +237,15 @@ describe('computeRetentionOutliers', () => {
       // 28 campers, 10.6 points: 2.97, too few. From 76 - 65 = 11 it was 3.08
       expect(names([makeItem('Oak Valley', 0.756, 28)], 0.65)).toEqual([])
     })
+
+    it.each([
+      [10, 14, 1 / 2],
+      [4, 14, 1 / 2],
+      [10, 21, 1 / 3],
+      [11, 21, 2 / 3],
+    ])('lists a place exactly 3 campers from expected (%d of %d)', (returned, base, overall) => {
+      expect(names([makeItem('Riverside', returned / base, base)], overall)).toEqual(['Riverside'])
+    })
   })
 })
 

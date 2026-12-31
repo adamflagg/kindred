@@ -209,7 +209,7 @@ export interface RetentionOutlier {
   baseCount: number
   returnedCount: number
   deviation: number // whole percentage points above/below overall rate, to show
-  impact: number // exact distance in points * baseCount / 100
+  impact: number // campers away from the overall rate: exact distance * baseCount
   expectedCount: number // Math.round(overallRate * baseCount)
 }
 
@@ -321,6 +321,9 @@ export function sessionFlowToSankeyData(
   return { nodes, links }
 }
 
+/** Six decimals, so 75% against 65% is 10 points and not 9.999999999999998, and stays in at a limit of 10. */
+const dropFloatError = (n: number) => Number(n.toFixed(6))
+
 export function computeRetentionOutliers(
   data: RetentionRateBarItem[],
   overallRate: number,
@@ -334,9 +337,8 @@ export function computeRetentionOutliers(
     .filter((d) => d.baseCount >= minBaseCount && d.name !== OTHER_ANSWERS)
     .map((d) => {
       // Between the exact rates, rounded only to be shown: from two whole percents it is off by up to a point.
-      // Six decimals, so 75% against 65% is 10 and not 9.999999999999998.
-      const points = Number(((d.retentionRate - overallRate) * 100).toFixed(6))
-      const distance = Math.abs(points)
+      const gap = d.retentionRate - overallRate
+      const distance = dropFloatError(Math.abs(gap) * 100)
       return {
         distance,
         outlier: {
@@ -344,8 +346,8 @@ export function computeRetentionOutliers(
           retentionRate: d.retentionRate,
           baseCount: d.baseCount,
           returnedCount: d.returnedCount,
-          deviation: Math.sign(points) * Math.round(distance),
-          impact: (distance * d.baseCount) / 100,
+          deviation: Math.sign(gap) * Math.round(distance),
+          impact: dropFloatError(Math.abs(gap) * d.baseCount),
           expectedCount: Math.round(overallRate * d.baseCount),
         },
       }
