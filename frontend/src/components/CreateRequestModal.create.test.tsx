@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import CreateRequestModal from './CreateRequestModal'
+import { chooseAid } from '../test/aidPicker'
 
 const db = vi.hoisted(() => ({
   attendees: [] as unknown[],
@@ -120,6 +121,15 @@ describe('what is saved', () => {
       })
     )
     expect(db.asked.mock.calls[0]?.[0]).toContain('session_id = 1000003')
+  })
+})
+
+describe('the request type', () => {
+  it('keeps the picked camper when staff pick the type it already has', async () => {
+    await pick('requester', 'Theodore Winterbourne', 'Theodore')
+    await pick('target', 'Vikram Igwe')
+    await chooseAid('Request Type', 'Bunk With')
+    expect(screen.getByText('Selected: Vikram Igwe')).toBeInTheDocument()
   })
 })
 

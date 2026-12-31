@@ -334,7 +334,10 @@ function MergeRequestsForm({
             fill
             value={finalType}
             options={REQUEST_TYPE_OPTIONS}
-            onChange={setPickedType}
+            // The type it already has is no pick: it goes on following the kept request
+            onChange={(type) => {
+              if (type !== finalType) setPickedType(type)
+            }}
           />
         </div>
 

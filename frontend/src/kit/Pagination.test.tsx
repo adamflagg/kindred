@@ -56,6 +56,12 @@ describe('Pagination', () => {
     expect(screen.getByRole('button', { name: '3' }).className).not.toContain('bg-primary')
   })
 
+  it('says nothing when staff pick the size it already has', async () => {
+    const { onPerPageChange } = renderPager(3, 42)
+    await chooseAid('Rows per page', '10')
+    expect(onPerPageChange).not.toHaveBeenCalled()
+  })
+
   it('reports a rows-per-page change', async () => {
     const { onPerPageChange } = renderPager(1, 42)
     await chooseAid('Rows per page', '25')

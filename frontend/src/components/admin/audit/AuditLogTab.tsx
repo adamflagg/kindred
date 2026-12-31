@@ -340,7 +340,10 @@ export function AuditLogTab() {
               label: firstText(a.name, a.email),
             })),
           ]}
-          onChange={(actor) => apply({ actor })}
+          // The person it already shows is no change: the page stays
+          onChange={(actor) => {
+            if (actor !== query.actor) apply({ actor })
+          }}
         />
         {/* One choice, on or off: picked is on. */}
         <Segmented

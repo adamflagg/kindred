@@ -105,6 +105,19 @@ describe('ConfigInputs', () => {
       await chooseAid('Mode', 'Soft Constraint')
       expect(onChange).toHaveBeenCalledWith('soft')
     })
+
+    it('is no change when staff pick what it already has', async () => {
+      const onChange = vi.fn()
+      render(
+        <SelectInput
+          value="soft"
+          onChange={onChange}
+          config={{ label: 'Mode', options: [{ value: 'soft', label: 'Soft Constraint' }] }}
+        />
+      )
+      await chooseAid('Mode', /Soft Constraint/)
+      expect(onChange).not.toHaveBeenCalled()
+    })
   })
 
   describe('COMPONENT_MAP', () => {

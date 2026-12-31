@@ -47,7 +47,10 @@ export function Pagination({
           label="Rows per page"
           value={perPage}
           options={perPageOptions.map((n) => ({ value: n, label: String(n) }))}
-          onChange={onPerPageChange}
+          // The list answers a pick of the size it already has, too, and a change goes back to page 1
+          onChange={(n) => {
+            if (n !== perPage) onPerPageChange(n)
+          }}
         />
       </span>
       <span className="flex flex-wrap items-center gap-1.5">

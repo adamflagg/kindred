@@ -1696,6 +1696,8 @@ describe('AssignFamilyModal — the People field, kindred#2503', () => {
     // which field the row draws first. Matched by the CONTROL each caption owns.
     expect(labels[0]).toContainElement(aidPicker('People'))
     expect(labels[1]).toContainElement(screen.getByLabelText('Note'))
+    // The caption's weight stops at the picker: in its list only the picked row is semibold.
+    expect(aidPicker('People').parentElement).toHaveClass('font-normal')
   })
 
   it('offers a blank and the integers 1 to 20, and nothing else', async () => {

@@ -115,6 +115,20 @@ describe('BunkingBoardByArea click-outside predicate', () => {
     portal.remove()
   })
 
+  // A picker's rows are not buttons, and its list is still there while it fades out.
+  it("keeps panels open on a pick from a picker's list", () => {
+    const list = document.createElement('div')
+    list.setAttribute('role', 'listbox')
+    const option = document.createElement('div')
+    option.setAttribute('role', 'option')
+    list.appendChild(option)
+    document.body.appendChild(list)
+    for (const target of [option, list]) {
+      expect(shouldKeepPanelsOpen({ ctrlKey: false, metaKey: false, target })).toBe(true)
+    }
+    list.remove()
+  })
+
   it('closes panels on plain click on empty board area', () => {
     const empty = document.createElement('div')
     document.body.appendChild(empty)

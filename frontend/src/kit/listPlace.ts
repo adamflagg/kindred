@@ -16,7 +16,7 @@ interface Room {
 
 /**
  * Where a picker's list goes, as the browser's own dropdown would put it: under the button, unless it would run past
- * the bottom and there is more room above. On a side too low for all of it, it scrolls inside. It runs from the
+ * the bottom and there is more room above, enough for four rows. On a side too low for all of it, it scrolls inside. It runs from the
  * button's left edge (`fromRight`: its right one), unless it would lose its end there and not at the other.
  */
 export function listPlace(
@@ -27,7 +27,7 @@ export function listPlace(
 ): { above: boolean; fromRight: boolean; maxHeight: number | null } {
   const under = room.bottom - button.bottom - GAP - EDGE
   const over = button.top - room.top - GAP - EDGE
-  const above = list.height > under && over > under
+  const above = list.height > under && over > under && over >= LEAST
   const height = above ? over : under
   const fitsFromLeft = button.left + list.width <= room.right - EDGE
   const fitsFromRight = button.right - list.width >= room.left + EDGE

@@ -671,6 +671,11 @@ describe('LodgingBoard — linked write-ins', () => {
     ])
     await chooseAid('Jotform filing', 'Pat Doe (nametag “Patty”)', dialog)
     expect(within(dialog).getByRole('searchbox')).toHaveValue('Pat Doe')
+    // A name staff corrected stays theirs when they pick the same form again.
+    await user.type(within(dialog).getByRole('searchbox'), 's')
+    await chooseAid('Jotform filing', /Pat Doe/, dialog)
+    expect(within(dialog).getByRole('searchbox')).toHaveValue('Pat Does')
+    await user.type(within(dialog).getByRole('searchbox'), '{Backspace}')
     await user.click(within(dialog).getByRole('button', { name: 'Write in' }))
 
     expect(setUnitAvailability).toHaveBeenCalledTimes(1)

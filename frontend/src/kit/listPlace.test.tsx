@@ -45,6 +45,16 @@ describe('listPlace', () => {
     expect(place).toMatchObject({ above: false, maxHeight: 104 })
   })
 
+  // What runs past the top of a box that scrolls can't be scrolled to; what runs past its foot can.
+  it('stays under the button when over it four rows would not fit either', () => {
+    const place = listPlace(
+      button({ top: 160, bottom: 190 }),
+      { width: 200, height: 260 },
+      { ...WINDOW, top: 100, bottom: 200 }
+    )
+    expect(place).toMatchObject({ above: false, maxHeight: 104 })
+  })
+
   it('runs from the right edge of the button when it would lose its end at the right', () => {
     const near = button({ left: 900, right: 1000 })
     expect(listPlace(near, { width: 300, height: 100 }, WINDOW).fromRight).toBe(true)

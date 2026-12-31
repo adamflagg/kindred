@@ -6,11 +6,12 @@ const registrationIntroLayer: LayerDefinition = {
   steps: [
     {
       element: '[data-tour="metrics-compare-year"]',
-      disableActiveInteraction: false,
+      // The picker's list would open under this step's own box
+      disableActiveInteraction: true,
       popover: {
         title: 'Year-over-Year Comparison',
         description:
-          "Toggle to overlay a prior year's data side by side. Available on most Registration tabs. Try clicking it.",
+          'Pick a prior year to see its data side by side. Available on most Registration tabs.',
         side: 'bottom',
         align: 'end',
       },

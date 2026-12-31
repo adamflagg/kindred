@@ -149,6 +149,12 @@ describe('AuditLogTab', () => {
     expect(url()).toBe('?actor=alex.rivera%40example.com')
   })
 
+  it('stays on its page when staff pick the person it already shows', async () => {
+    renderTab('?page=3')
+    await chooseAid('Person', 'Anyone')
+    expect(url()).toBe('?page=3')
+  })
+
   it('shows three changed fields inline, then "show all N"', () => {
     const fields = ['beds', 'code', 'name', 'notes']
     page = {

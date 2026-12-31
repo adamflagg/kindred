@@ -118,7 +118,10 @@ export function SelectInput({ value, onChange, config = {} }: SelectInputProps) 
       size="field"
       value={value}
       options={placeholder ? [{ value: '', label: placeholder }, ...options] : options}
-      onChange={onChange}
+      // The value it already has is no change to save
+      onChange={(next) => {
+        if (next !== value) onChange(next)
+      }}
     />
   )
 }

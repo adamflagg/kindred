@@ -332,6 +332,13 @@ describe('MergeRequestsModal', () => {
         expect(aidPicked('Final request type')).toBe('Not Bunk With')
       })
 
+      it('still follows it after staff picked the type it already had', async () => {
+        open()
+        await chooseAid('Final request type', 'Bunk With')
+        fireEvent.click(screen.getByDisplayValue('req_2'))
+        expect(aidPicked('Final request type')).toBe('Not Bunk With')
+      })
+
       it('stays on the type staff picked themselves', async () => {
         open()
         await chooseAid('Final request type', 'Age Preference')

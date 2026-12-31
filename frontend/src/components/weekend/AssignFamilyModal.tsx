@@ -1017,6 +1017,7 @@ export function AssignFamilyModal({
               label="Jotform filing"
               size="field"
               fill
+              className="font-normal"
               value={chosenFiling}
               disabled={isSaving}
               options={[
@@ -1027,6 +1028,8 @@ export function AssignFamilyModal({
                 })),
               ]}
               onChange={(id) => {
+                // The same form again changes nothing: a name staff corrected stays
+                if (id === chosenFiling) return
                 setFiling(id)
                 setPickedFiling(true)
                 const chosen = filings.find((f) => f.submissionId === id)
@@ -1133,6 +1136,7 @@ export function AssignFamilyModal({
                     label="People"
                     size="field"
                     fill
+                    className="font-normal"
                     value={people}
                     disabled={isSaving}
                     options={PEOPLE_CHOICES}

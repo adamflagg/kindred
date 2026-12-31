@@ -40,7 +40,7 @@ export function shouldKeepPanelsOpen(e: {
   )
   const isOnFloatingBadge = target.closest('[data-floating-badge]')
   const isInteractive = target.closest(
-    'button, a, input, select, textarea, [role="button"], [role="menu"], [role="menuitem"]'
+    'button, a, input, select, textarea, [role="button"], [role="menu"], [role="menuitem"], [role="listbox"]'
   )
   const isContextMenu = target.closest('[data-context-menu]')
   const isModal = target.closest('[role="dialog"]')

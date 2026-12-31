@@ -302,6 +302,8 @@ export default function CreateRequestModal({
                 value={requestType}
                 options={REQUEST_TYPE_OPTIONS}
                 onChange={(type) => {
+                  // The type it already has is no change: the picked camper stays
+                  if (type === requestType) return
                   setRequestType(type)
                   setSelectedTarget(null)
                 }}
