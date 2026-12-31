@@ -11,6 +11,7 @@ import { ApiError } from '../services/apiError'
 import { queryKeys, syncDataOptions } from '../utils/queryKeys'
 import { useApiWithAuth } from './useApiWithAuth'
 import { useMetricsSession } from './useMetricsSession'
+import { sendPick, type OneOrMore, type PickedSessions } from '../utils/analyticsPick'
 
 /** A list of one season read as another's comparison, so it holds the campers behind that comparison's number. */
 export interface OtherSeason {
@@ -23,10 +24,10 @@ export interface OtherSeason {
 interface UseDrilldownAttendeesOptions {
   year: number
   filter: DrilldownFilter | null
-  sessionCmId?: number | undefined
+  sessionCmId?: PickedSessions | undefined
   sessionTypes?: string[] | undefined
   statusFilter?: string[] | undefined
-  duration?: string | undefined
+  duration?: OneOrMore<string> | undefined
   /** Today: a picked session that runs in parts lists every part, as its card counts them */
   allParts?: boolean | undefined
   /** Geographic's compare year: city, school and synagogue lists only */
@@ -82,9 +83,7 @@ export function useDrilldownAttendees({
         breakdown_value: filter.value,
       })
 
-      if (sessionCmId) {
-        params.set('session_cm_id', String(sessionCmId))
-      }
+      sendPick(params, { sessionCmId })
       if (allParts) {
         params.set('all_parts', 'true')
       }
@@ -106,9 +105,7 @@ export function useDrilldownAttendees({
       if (pickedIn) {
         params.set('picked_in', String(pickedIn))
       }
-      if (duration) {
-        params.set('duration', duration)
-      }
+      sendPick(params, { duration })
 
       if (includeTeenPipeline) {
         params.set('include_teen_pipeline', 'true')

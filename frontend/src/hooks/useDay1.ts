@@ -4,11 +4,13 @@ import { useApiWithAuth } from './useApiWithAuth'
 import { ApiError } from '../services/apiError'
 import { queryKeys, syncDataOptions } from '../utils/queryKeys'
 import type { Day1Response } from '../types/day1'
+import { sendPick, type OneOrMore, type PickedSessions } from '../utils/analyticsPick'
+import { metricsFilter } from './useMetrics'
 
-/** The picker's single-session / duration scope (mutually exclusive, like every metrics page). */
+/** The picker's sessions or lengths (mutually exclusive, like every metrics page). */
 export interface Day1Scope {
-  sessionCmId?: number | undefined
-  duration?: string | undefined
+  sessionCmId?: PickedSessions | undefined
+  duration?: OneOrMore<string> | undefined
 }
 
 export function useDay1(year: number, sessionTypes?: string, scope?: Day1Scope) {
@@ -20,8 +22,7 @@ export function useDay1(year: number, sessionTypes?: string, scope?: Day1Scope) 
     queryFn: async () => {
       const params = new URLSearchParams({ year: String(year) })
       if (sessionTypes) params.set('session_types', sessionTypes)
-      if (scope?.sessionCmId != null) params.set('session_cm_id', String(scope.sessionCmId))
-      else if (scope?.duration) params.set('duration', scope.duration)
+      sendPick(params, metricsFilter(scope ?? {}))
       const response = await fetchWithAuth(`/api/metrics/registration/day1?${params}`)
       if (!response.ok) {
         const error = await response.json().catch(() => ({}))

@@ -7,6 +7,7 @@
  * 3. Proper cache sharing between related queries
  */
 import type { AuditQuery } from '../types/auditLog'
+import type { OneOrMore, PickedSessions } from './analyticsPick'
 
 export interface SolverRunsFilters {
   sessionId?: number
@@ -276,8 +277,8 @@ export const queryKeys = {
     baseYear: number,
     compareYear: number,
     sessionTypes?: string,
-    sessionCmId?: number,
-    duration?: string,
+    sessionCmId?: PickedSessions,
+    duration?: OneOrMore<string>,
     includeTeenPipeline?: boolean,
     samePointOf?: number,
     pickedIn?: number
@@ -306,8 +307,8 @@ export const queryKeys = {
     year: number,
     sessionTypes?: string,
     statuses?: string,
-    sessionCmId?: number,
-    duration?: string,
+    sessionCmId?: PickedSessions,
+    duration?: OneOrMore<string>,
     samePointOf?: number,
     samePointAllYear?: boolean,
     allParts?: boolean,
@@ -326,14 +327,18 @@ export const queryKeys = {
       allParts,
       pickedIn,
     ] as const,
-  historical: (years?: string, sessionTypes?: string, sessionCmId?: number, duration?: string) =>
-    ['metrics', 'historical', years, sessionTypes, sessionCmId, duration] as const,
+  historical: (
+    years?: string,
+    sessionTypes?: string,
+    sessionCmId?: PickedSessions,
+    duration?: OneOrMore<string>
+  ) => ['metrics', 'historical', years, sessionTypes, sessionCmId, duration] as const,
   retentionTrends: (
     currentYear: number,
     numYears?: number,
     sessionTypes?: string,
-    sessionCmId?: number,
-    duration?: string,
+    sessionCmId?: PickedSessions,
+    duration?: OneOrMore<string>,
     includeTeenPipeline?: boolean
   ) =>
     [
@@ -349,8 +354,8 @@ export const queryKeys = {
   waitlist: (
     year: number,
     sessionTypes?: string,
-    sessionCmId?: number,
-    duration?: string,
+    sessionCmId?: PickedSessions,
+    duration?: OneOrMore<string>,
     samePointOf?: number,
     pickedIn?: number
   ) =>
@@ -367,8 +372,8 @@ export const queryKeys = {
   cancellations: (
     year: number,
     sessionTypes?: string,
-    sessionCmId?: number,
-    duration?: string,
+    sessionCmId?: PickedSessions,
+    duration?: OneOrMore<string>,
     samePointOf?: number,
     pickedIn?: number
   ) =>
@@ -386,11 +391,11 @@ export const queryKeys = {
     year: number,
     breakdownType?: string,
     breakdownValue?: string,
-    sessionCmId?: number,
+    sessionCmId?: PickedSessions,
     sessionTypes?: string,
     statusFilter?: string,
     compareYear?: number,
-    duration?: string,
+    duration?: OneOrMore<string>,
     includeTeenPipeline?: boolean,
     allParts?: boolean,
     returnedOnly?: boolean,
@@ -430,8 +435,8 @@ export const queryKeys = {
   sessionAvailability: (
     year: number,
     sessionTypes?: string,
-    sessionCmId?: number,
-    duration?: string
+    sessionCmId?: PickedSessions,
+    duration?: OneOrMore<string>
   ) => ['metrics', 'session-availability', year, sessionTypes, sessionCmId, duration] as const,
   /** Root prefix for invalidating every session-availability query at once. Under 'metrics', so a sync reaches it. */
   sessionAvailabilityRoot: () => ['metrics', 'session-availability'] as const,
@@ -446,10 +451,10 @@ export const queryKeys = {
   forecast: (
     year: number,
     sessionTypes?: string,
-    sessionCmId?: number,
+    sessionCmId?: PickedSessions,
     /** A registration day, or the opening whose Day 1 is read. */
     point?: number | string,
-    duration?: string
+    duration?: OneOrMore<string>
   ) => ['metrics', 'forecast', year, sessionTypes, sessionCmId, point, duration] as const,
   /** Its Weekend and Bay Area sections, read at the same `point`. */
   forecastPrograms: (year: number, point?: number | string) =>
@@ -460,10 +465,18 @@ export const queryKeys = {
 
   // Analytics › Today (Tier 1 - sync data; #3207 PR 8). Session fill reads the budget goals and
   // Maxes the admin config edits, so its writers invalidate todayRoot() too.
-  todaySessions: (year: number, sessionTypes?: string, sessionCmId?: number, duration?: string) =>
-    ['metrics', 'today', 'sessions', year, sessionTypes, sessionCmId, duration] as const,
-  todayRecent: (year: number, sessionTypes?: string, sessionCmId?: number, duration?: string) =>
-    ['metrics', 'today', 'recent', year, sessionTypes, sessionCmId, duration] as const,
+  todaySessions: (
+    year: number,
+    sessionTypes?: string,
+    sessionCmId?: PickedSessions,
+    duration?: OneOrMore<string>
+  ) => ['metrics', 'today', 'sessions', year, sessionTypes, sessionCmId, duration] as const,
+  todayRecent: (
+    year: number,
+    sessionTypes?: string,
+    sessionCmId?: PickedSessions,
+    duration?: OneOrMore<string>
+  ) => ['metrics', 'today', 'recent', year, sessionTypes, sessionCmId, duration] as const,
   // Registration › Overview's Session Details with no session picked (sync data): the sessions a split or a merge links
   overviewPairs: (year: number, compareYear: number) =>
     ['metrics', 'overview-pairs', year, compareYear] as const,
@@ -554,18 +567,22 @@ export const queryKeys = {
   geoOverrideCoords: (year: number) => ['geo', 'override-coords', year] as const,
 
   // Day 1 Registration (Tier 1 - sync data, historical analysis)
-  day1: (year: number, sessionTypes?: string, sessionCmId?: number, duration?: string) =>
-    ['metrics', 'day1', year, sessionTypes, sessionCmId, duration] as const,
+  day1: (
+    year: number,
+    sessionTypes?: string,
+    sessionCmId?: PickedSessions,
+    duration?: OneOrMore<string>
+  ) => ['metrics', 'day1', year, sessionTypes, sessionCmId, duration] as const,
 
   // Velocity (Tier 1 - sync data, historical analysis)
   velocity: (
     year: number,
-    sessionCmId?: number,
+    sessionCmId?: PickedSessions,
     compareYears?: string,
     sessionTypes?: string,
     splitByGender?: boolean,
     metric?: string,
-    duration?: string,
+    duration?: OneOrMore<string>,
     genderBasis?: string
   ) =>
     [

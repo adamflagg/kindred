@@ -24,18 +24,19 @@ import { useState, useCallback } from 'react'
 import { DrillDownModal } from '../components/metrics/DrillDownModal'
 import type { DrilldownFilter } from '../types/metrics'
 import type { OtherSeason } from './useDrilldownAttendees'
+import type { OneOrMore, PickedSessions } from '../utils/analyticsPick'
 
 interface UseDrilldownOptions {
   /** The year for drilldown data */
   year: number
   /** Optional session filter (CampMinder session ID) */
-  sessionCmId?: number | undefined
+  sessionCmId?: PickedSessions | undefined
   /** Session types to include (e.g., ['main', 'embedded', 'ag']) */
   sessionTypes: string[]
   /** Status filter (e.g., ['enrolled']) */
   statusFilter: string[]
   /** Filter by session duration category */
-  duration?: string | undefined
+  duration?: OneOrMore<string> | undefined
   /** A picked session that runs in parts lists every part, as its card counts them */
   allParts?: boolean | undefined
   /** Those parts' names, said under the list's title; absent for any other scope */

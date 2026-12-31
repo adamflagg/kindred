@@ -2,6 +2,7 @@ import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import { useApiWithAuth } from './useApiWithAuth'
 import { ApiError } from '../services/apiError'
 import { queryKeys, syncDataOptions } from '../utils/queryKeys'
+import { sendPick, type OneOrMore, type PickedSessions } from '../utils/analyticsPick'
 
 export interface WaitlistedPerson {
   person_id: number
@@ -63,8 +64,8 @@ export interface SessionAvailabilityResponse {
 export function useSessionAvailability(
   year: number,
   sessionTypes?: string,
-  sessionCmId?: number,
-  duration?: string
+  sessionCmId?: PickedSessions,
+  duration?: OneOrMore<string>
 ) {
   const { fetchWithAuth, isAuthLoading } = useApiWithAuth()
 
@@ -73,8 +74,7 @@ export function useSessionAvailability(
     queryFn: async (): Promise<SessionAvailabilityResponse> => {
       const params = new URLSearchParams({ year: String(year) })
       if (sessionTypes) params.set('session_types', sessionTypes)
-      if (sessionCmId != null) params.set('session_cm_id', String(sessionCmId))
-      if (duration) params.set('duration', duration)
+      sendPick(params, { sessionCmId, duration })
 
       const response = await fetchWithAuth(`/api/metrics/session-availability?${params}`)
       if (!response.ok) {

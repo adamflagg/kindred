@@ -50,6 +50,7 @@ import { FailedLine } from '../../kit/QueryGuard'
 import { EmptyPanel, ErrorPanel, LoadingBlock } from '../../kit/States'
 import { DialogFrame } from '../../kit/DialogFrame'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import type { OneOrMore, PickedSessions } from '../../utils/analyticsPick'
 
 const LOOK = TABLE_LOOK.drillDown
 const NOBODY: DrilldownAttendee[] = []
@@ -184,10 +185,10 @@ type CsvColumn = readonly [header: string, cell: (a: DrilldownAttendee) => strin
 interface DrillDownModalProps {
   year: number
   filter: DrilldownFilter | null
-  sessionCmId?: number | undefined
+  sessionCmId?: PickedSessions | undefined
   sessionTypes?: string[] | undefined
   statusFilter?: string[] | undefined
-  duration?: string | undefined
+  duration?: OneOrMore<string> | undefined
   allParts?: boolean | undefined
   countedTogether?: string | undefined
   otherSeason?: OtherSeason | undefined

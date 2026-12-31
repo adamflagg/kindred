@@ -4,6 +4,7 @@ import { ApiError } from '../services/apiError'
 import { queryKeys, syncDataOptions } from '../utils/queryKeys'
 import type { ApiForecastPrograms } from '../types/api-types'
 import type { ForecastPoint, ForecastResponse } from '../types/forecast'
+import { sendPick, type OneOrMore, type PickedSessions } from '../utils/analyticsPick'
 
 /** A picked point as both reads ask for it: a registration day, Day 1 of an opening, or neither for now, as Final is. */
 const asked = (point: ForecastPoint | undefined) =>
@@ -18,10 +19,10 @@ function askAt(searchParams: URLSearchParams, point: ForecastPoint | undefined) 
 export function useForecast(
   year: number,
   params: {
-    sessionCmId?: number | null
+    sessionCmId?: PickedSessions | null
     sessionTypes?: string
     point?: ForecastPoint
-    duration?: string | null | undefined
+    duration?: OneOrMore<string> | null | undefined
     /**
      * Hold the read: the picked opening or Final is not known to be one of this season's yet, or the week an older
      * season opens on is not known.
@@ -32,10 +33,10 @@ export function useForecast(
   const { fetchWithAuth, isAuthLoading } = useApiWithAuth()
 
   const searchParams = new URLSearchParams({ year: String(year) })
-  if (params.sessionCmId) searchParams.set('session_cm_id', String(params.sessionCmId))
+  sendPick(searchParams, { sessionCmId: params.sessionCmId })
   if (params.sessionTypes) searchParams.set('session_types', params.sessionTypes)
   askAt(searchParams, params.point)
-  if (params.duration) searchParams.set('duration', params.duration)
+  sendPick(searchParams, { duration: params.duration })
 
   return useQuery({
     queryKey: queryKeys.forecast(

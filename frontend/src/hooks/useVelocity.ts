@@ -7,31 +7,32 @@ import { useApiWithAuth } from './useApiWithAuth'
 import { ApiError } from '../services/apiError'
 import { queryKeys, syncDataOptions } from '../utils/queryKeys'
 import type { GenderBasis, VelocityResponse } from '../types/velocity'
+import { sendPick, type OneOrMore, type PickedSessions } from '../utils/analyticsPick'
 
 export function useVelocity(
   year: number,
   params: {
-    sessionCmId?: number | null
+    sessionCmId?: PickedSessions | null
     compareYears?: number[]
     sessionTypes?: string
     splitByGender?: boolean
     /** #2898 answer #78: what the split reads; only sent while the split is on. */
     genderBasis?: GenderBasis
     metric?: 'enrollment' | 'cancellation'
-    duration?: string | null | undefined
+    duration?: OneOrMore<string> | null | undefined
   } = {}
 ) {
   const { fetchWithAuth, isAuthLoading } = useApiWithAuth()
 
   const searchParams = new URLSearchParams({ year: String(year) })
-  if (params.sessionCmId) searchParams.set('session_cm_id', String(params.sessionCmId))
+  sendPick(searchParams, { sessionCmId: params.sessionCmId })
   if (params.compareYears?.length) searchParams.set('compare_years', params.compareYears.join(','))
   if (params.sessionTypes) searchParams.set('session_types', params.sessionTypes)
   if (params.splitByGender) searchParams.set('split_by_gender', 'true')
   const genderBasis = params.splitByGender ? (params.genderBasis ?? 'field') : undefined
   if (genderBasis === 'identity') searchParams.set('gender_basis', genderBasis)
   if (params.metric && params.metric !== 'enrollment') searchParams.set('metric', params.metric)
-  if (params.duration) searchParams.set('duration', params.duration)
+  sendPick(searchParams, { duration: params.duration })
 
   return useQuery({
     queryKey: queryKeys.velocity(

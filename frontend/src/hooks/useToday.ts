@@ -8,12 +8,12 @@ import { ApiError } from '../services/apiError'
 import { queryKeys, syncDataOptions } from '../utils/queryKeys'
 import type { MetricsFilterOptions } from './useMetrics'
 import type { ApiRecentSignups, ApiTodaySessions } from '../types/api-types'
+import { sendPick } from '../utils/analyticsPick'
 
 function scopeParams(year: number, filter: MetricsFilterOptions): URLSearchParams {
   const params = new URLSearchParams({ year: String(year) })
   if (filter.sessionTypes) params.set('session_types', filter.sessionTypes)
-  if (filter.sessionCmId != null) params.set('session_cm_id', String(filter.sessionCmId))
-  if (filter.duration) params.set('duration', filter.duration)
+  sendPick(params, filter)
   return params
 }
 

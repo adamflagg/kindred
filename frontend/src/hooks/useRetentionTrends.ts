@@ -10,6 +10,7 @@ import { ApiError } from '../services/apiError'
 import { queryKeys, syncDataOptions } from '../utils/queryKeys'
 import type { RetentionTrendsResponse } from '../types/metrics'
 import type { MetricsFilterOptions } from './useMetrics'
+import { sendPick } from '../utils/analyticsPick'
 
 /** Extends MetricsFilterOptions with retention-specific numYears field (#674). */
 export type UseRetentionTrendsOptions = MetricsFilterOptions & {
@@ -55,13 +56,7 @@ export function useRetentionTrends(currentYear: number, options: UseRetentionTre
         params.set('session_types', sessionTypes)
       }
 
-      if (sessionCmId !== undefined) {
-        params.set('session_cm_id', sessionCmId.toString())
-      }
-
-      if (duration) {
-        params.set('duration', duration)
-      }
+      sendPick(params, { sessionCmId, duration })
 
       if (includeTeenPipeline) {
         params.set('include_teen_pipeline', 'true')
