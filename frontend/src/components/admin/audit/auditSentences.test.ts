@@ -742,6 +742,30 @@ describe('fieldChanges', () => {
     ])
   })
 
+  it('shows the names given to a session, and the CampMinder name they were kept for', () => {
+    const save = (before: Side, after: Side) =>
+      entry({
+        action: 'session_names',
+        collection: 'camp_sessions',
+        target_label: 'Session 2',
+        fields: Object.keys(after),
+        before,
+        after,
+        detail: { year: 2028 },
+      })
+    expect(
+      fieldChanges(
+        save({ tiny_name: null, short_name: 'Two' }, { tiny_name: 'S2', short_name: 'Second' })
+      )
+    ).toEqual([
+      { field: 'short name', before: 'Two', after: 'Second' },
+      { field: 'tiny name', before: null, after: 'S2' },
+    ])
+    expect(
+      fieldChanges(save({ names_given_for: 'Session 2a' }, { names_given_for: 'Session 2' }))
+    ).toEqual([{ field: 'CampMinder’s name', before: 'Session 2a', after: 'Session 2' }])
+  })
+
   it('shows the aid deadline as a date', () => {
     expect(fieldChanges(deadlineSave('2027-03-01', null))).toEqual([
       { field: 'aid deadline', before: 'Mar 1, 2027', after: null },

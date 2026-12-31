@@ -73,7 +73,7 @@ COLUMNS = ",".join(
         *(
             f"{side}.{field}"
             for side in ("before", "after")
-            for field in ("price", "family_rate_standard", "family_rate_infant", "value")
+            for field in ("price", "family_rate_standard", "family_rate_infant", "short_name", "tiny_name", "value")
         ),
     )
 )
