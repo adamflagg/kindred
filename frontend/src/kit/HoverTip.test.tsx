@@ -1,5 +1,5 @@
-import { fireEvent, render } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { act, fireEvent, render } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { DarkTipCard, HelpMarkTip, HoverTip, TipCard } from './HoverTip'
 import { entries } from './registry/overlays'
@@ -12,11 +12,55 @@ function bubbleOf(): HTMLElement {
   return document.body.lastElementChild as HTMLElement
 }
 
-describe('HoverTip', () => {
-  beforeEach(() => {
-    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 800 })
-  })
+// jsdom measures every box as 0: hand the card a real size and the window a real one.
+let cardSize = { width: 320, height: 230 }
+const sizeKeys = ['offsetWidth', 'offsetHeight'] as const
+const realSizes = sizeKeys.map((key) =>
+  Object.getOwnPropertyDescriptor(HTMLElement.prototype, key)
+) as PropertyDescriptor[]
 
+function setWindow(width: number, height: number): void {
+  vi.stubGlobal('innerWidth', width)
+  vi.stubGlobal('innerHeight', height)
+}
+
+/** A 20px mark at this place, hovered. */
+function hoverMarkAt(trigger: HTMLElement, left: number, top: number): void {
+  placeMark(trigger, left, top)
+  fireEvent.mouseEnter(trigger)
+}
+
+function placeMark(trigger: HTMLElement, left: number, top: number): void {
+  trigger.getBoundingClientRect = () => new DOMRect(left, top, 20, 20)
+}
+
+function placed(): { left: string; top: string } {
+  const { left, top } = bubbleOf().style
+  return { left, top }
+}
+
+beforeEach(() => {
+  cardSize = { width: 320, height: 230 }
+  setWindow(800, 800)
+  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+    configurable: true,
+    get: () => cardSize.width,
+  })
+  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+    configurable: true,
+    get: () => cardSize.height,
+  })
+})
+
+afterEach(() => {
+  sizeKeys.forEach((key, i) => {
+    Object.defineProperty(HTMLElement.prototype, key, realSizes[i] as PropertyDescriptor)
+  })
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('HoverTip', () => {
   it("portals a bubble with today's classes, default w-64", () => {
     const { container } = render(
       <HoverTip content="Emma Johnson">
@@ -43,18 +87,28 @@ describe('HoverTip', () => {
     expect(bubbleOf().style.opacity).toBe('0')
   })
 
-  it('w-72 widens the clamp estimate to 288', () => {
-    const rect = { top: 300, bottom: 320, left: 400, right: 420, width: 20, height: 20 }
+  it('stands under its mark, centred on the width it really has', () => {
+    cardSize = { width: 288, height: 46 }
     const { getByText } = render(
       <HoverTip content="x" className="w-72">
         <span>trigger</span>
       </HoverTip>
     )
-    const trigger = getByText('trigger').parentElement as HTMLElement
-    trigger.getBoundingClientRect = () => rect as DOMRect
-    fireEvent.mouseEnter(trigger)
-    // centred on 410 with a 288px estimate: 410 - 144
-    expect(bubbleOf().style.left).toBe('266px')
+    hoverMarkAt(getByText('trigger').parentElement as HTMLElement, 400, 300)
+    // centred on 410: 410 - 144; 8px under 320
+    expect(placed()).toEqual({ left: '266px', top: '328px' })
+  })
+
+  it('a short card near the bottom sits right above its mark', () => {
+    cardSize = { width: 256, height: 46 }
+    const { getByText } = render(
+      <HoverTip content="x">
+        <span>trigger</span>
+      </HoverTip>
+    )
+    hoverMarkAt(getByText('trigger').parentElement as HTMLElement, 400, 760)
+    // 760 - 46 - 8
+    expect(placed().top).toBe('706px')
   })
 })
 
@@ -80,16 +134,75 @@ describe('HelpMarkTip', () => {
     expect(bubbleOf().style.opacity).toBe('1')
   })
 
-  it('re-positions when deps change while open', () => {
-    const { container, rerender } = render(<HelpMarkTip content="x" deps={['a']} />)
-    const trigger = container.firstElementChild?.firstElementChild as HTMLElement
-    const rect = { top: 300, bottom: 320, left: 400, right: 420, width: 20, height: 20 }
-    trigger.getBoundingClientRect = () => rect as DOMRect
-    fireEvent.mouseEnter(trigger)
-    expect(bubbleOf().style.top).toBe('172px')
-    trigger.getBoundingClientRect = () => ({ ...rect, top: 500 }) as DOMRect
-    rerender(<HelpMarkTip content="x" deps={['b']} />)
-    expect(bubbleOf().style.top).toBe('372px')
+  function mark(): HTMLElement {
+    const { container } = render(<HelpMarkTip content="x" />)
+    return container.firstElementChild?.firstElementChild as HTMLElement
+  }
+
+  it('a tall card stands under its mark', () => {
+    hoverMarkAt(mark(), 400, 300)
+    expect(placed()).toEqual({ left: '250px', top: '328px' })
+  })
+
+  it('a tall card with no room under its mark stands above it, clear of it', () => {
+    hoverMarkAt(mark(), 400, 700)
+    // 700 - 230 - 8
+    expect(placed().top).toBe('462px')
+  })
+
+  it('stays 8px inside the right and left of the window', () => {
+    const trigger = mark()
+    hoverMarkAt(trigger, 770, 300)
+    expect(placed().left).toBe('472px')
+    placeMark(trigger, 4, 300)
+    fireEvent.scroll(window)
+    expect(placed().left).toBe('8px')
+  })
+
+  it('stays clear of the strip the page keeps for its scrollbar', () => {
+    vi.spyOn(document.documentElement, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 785, 3000)
+    )
+    hoverMarkAt(mark(), 750, 300)
+    // 785 - 320 - 8
+    expect(placed().left).toBe('457px')
+  })
+
+  it('stands beside its mark in a window too low for under or above', () => {
+    setWindow(800, 400)
+    hoverMarkAt(mark(), 400, 190)
+    // right of 420, and up so its bottom is 8px inside the window
+    expect(placed()).toEqual({ left: '428px', top: '162px' })
+  })
+
+  it('follows its mark when a list scrolls under it', () => {
+    const trigger = mark()
+    hoverMarkAt(trigger, 400, 300)
+    placeMark(trigger, 400, 250)
+    fireEvent.scroll(trigger)
+    expect(placed().top).toBe('278px')
+  })
+
+  it('moves when its own words change its height while open', () => {
+    let resized = (): void => undefined
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resized = callback
+        }
+        observe(): void {}
+        unobserve(): void {}
+        disconnect(): void {}
+      }
+    )
+    hoverMarkAt(mark(), 400, 700)
+    expect(placed().top).toBe('462px')
+    cardSize = { width: 320, height: 250 }
+    act(() => {
+      resized()
+    })
+    expect(placed().top).toBe('442px')
   })
 })
 

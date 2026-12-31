@@ -1,96 +1,43 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactElement,
-  type ReactNode,
-} from 'react'
+import { useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
-// Mouse-only hover tips drawn above (or below) their trigger. They are always mounted and fade by
-// opacity/visibility, so a tip never moves focus or touches the overlay stack.
+import { useAnchoredOverlay } from './useAnchoredOverlay'
 
-interface TipPlacement {
-  triggerRef: React.RefObject<HTMLDivElement | null>
-  isVisible: boolean
-  setIsVisible: (visible: boolean) => void
-  position: { top: number; left: number }
-}
+// Mouse-only hover tips drawn under their trigger, else above or beside it, so they stay clear of it (`below-clear`).
+// They are always mounted and fade by opacity/visibility, so a tip never moves focus or touches the overlay stack,
+// and its real size is known before it shows.
 
-/** The shared clamp: centred over the trigger, flipped below when it would clip the top, kept 8px inside the window. */
-function useTipPlacement(
-  tooltipWidth: number,
-  tooltipHeight: number,
-  deps: readonly unknown[]
-): TipPlacement {
+function useTipPlacement() {
   const triggerRef = useRef<HTMLDivElement>(null)
   const [isVisible, setIsVisible] = useState(false)
-  const [position, setPosition] = useState({ top: 0, left: 0 })
-
-  const updatePosition = useCallback(() => {
-    if (triggerRef.current) {
-      const rect = triggerRef.current.getBoundingClientRect()
-      const padding = 8
-
-      let top = rect.top - tooltipHeight - padding
-      let left = rect.left + rect.width / 2 - tooltipWidth / 2
-
-      if (top < padding) {
-        top = rect.bottom + padding
-      }
-
-      if (left < padding) left = padding
-      if (left + tooltipWidth > window.innerWidth - padding) {
-        left = window.innerWidth - tooltipWidth - padding
-      }
-
-      setPosition({ top, left })
-    }
-  }, [tooltipWidth, tooltipHeight])
-
-  // useLayoutEffect for synchronous DOM measurements before paint
-  useLayoutEffect(() => {
-    if (isVisible) {
-      updatePosition()
-    }
-    // `deps` lets a caller re-position an open bubble when its own content changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isVisible, updatePosition, ...deps])
-
-  // Regular useEffect for event listeners
-  useEffect(() => {
-    if (isVisible) {
-      window.addEventListener('scroll', updatePosition, true)
-      window.addEventListener('resize', updatePosition)
-      return () => {
-        window.removeEventListener('scroll', updatePosition, true)
-        window.removeEventListener('resize', updatePosition)
-      }
-    }
-  }, [isVisible, updatePosition])
-
-  return { triggerRef, isVisible, setIsVisible, position }
+  const { ref: bubbleRef, position } = useAnchoredOverlay<HTMLDivElement>({
+    open: isVisible,
+    getAnchorRect: () => triggerRef.current?.getBoundingClientRect() ?? null,
+    placement: 'below-clear',
+  })
+  return {
+    triggerRef,
+    bubbleRef,
+    isVisible,
+    setIsVisible,
+    position: position ?? { top: 0, left: 0 },
+  }
 }
 
 export interface HoverTipProps {
   /** The trigger. */
   children: ReactNode
   content: ReactNode
-  /** Bubble width class, default 'w-64'; 'w-72' also sets the 288px estimate, as PortalTooltip did. */
+  /** Bubble width class, default 'w-64'. */
   className?: string
 }
 
 export function HoverTip({ children, content, className = 'w-64' }: HoverTipProps): ReactElement {
-  const { triggerRef, isVisible, setIsVisible, position } = useTipPlacement(
-    className.includes('w-72') ? 288 : 256,
-    100,
-    []
-  )
+  const { triggerRef, bubbleRef, isVisible, setIsVisible, position } = useTipPlacement()
 
   const tooltipContent = (
     <div
+      ref={bubbleRef}
       className={`fixed z-[9999] ${className} pointer-events-none transition-opacity duration-150`}
       style={{
         top: position.top,
@@ -119,16 +66,15 @@ export function HoverTip({ children, content, className = 'w-64' }: HoverTipProp
 
 export interface HelpMarkTipProps {
   content: ReactNode
-  /** Values the content is built from: a change while the bubble is open re-positions it. */
-  deps?: readonly unknown[]
 }
 
 /** The stone "?" circle with a w-80 bubble. */
-export function HelpMarkTip({ content, deps = [] }: HelpMarkTipProps): ReactElement {
-  const { triggerRef, isVisible, setIsVisible, position } = useTipPlacement(288, 120, deps)
+export function HelpMarkTip({ content }: HelpMarkTipProps): ReactElement {
+  const { triggerRef, bubbleRef, isVisible, setIsVisible, position } = useTipPlacement()
 
   const tooltipContent = (
     <div
+      ref={bubbleRef}
       className="pointer-events-none fixed z-[9999] w-80 transition-opacity duration-150"
       style={{
         top: position.top,
