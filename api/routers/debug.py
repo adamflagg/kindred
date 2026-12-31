@@ -977,13 +977,17 @@ async def update_prompt(
 
 
 def _parse_pb_datetime(value: Any) -> datetime | None:
-    """Parse a PocketBase datetime string to a datetime object."""
+    """A PocketBase time as an aware datetime; None when blank or unreadable.
+
+    The PocketBase client hands `created` back in UTC with no zone, and a browser reads a time with no zone as its own.
+    """
     if not value:
         return None
     try:
-        return datetime.fromisoformat(str(value))
+        moment = datetime.fromisoformat(str(value))
     except ValueError, TypeError:
         return None
+    return moment if moment.tzinfo is not None else moment.replace(tzinfo=UTC)
 
 
 def _pb_record_to_run_item(record: Any) -> PipelineRunItem:
