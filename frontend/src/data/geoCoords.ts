@@ -38,11 +38,14 @@ export function getLocationCoords(category: string, name: string): LatLng | unde
  * Checks the override map first (keyed by DB category), then falls
  * back to static coordinate lookup. Maps frontend "synagogue" to
  * DB "congregation" for the override key.
+ *
+ * A town `abroad` has no static spot: one found by its name would be a US town's.
  */
 export function getLocationCoordsWithOverrides(
   category: string,
   name: string,
-  overrideCoords?: Map<string, LatLng>
+  overrideCoords?: Map<string, LatLng>,
+  abroad = false
 ): LatLng | undefined {
   if (overrideCoords) {
     const dbCategory = category === 'synagogue' ? 'congregation' : category
@@ -50,5 +53,5 @@ export function getLocationCoordsWithOverrides(
     const override = overrideCoords.get(key)
     if (override) return override
   }
-  return getLocationCoords(category, name)
+  return abroad ? undefined : getLocationCoords(category, name)
 }

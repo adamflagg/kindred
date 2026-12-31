@@ -21,13 +21,17 @@ from api.constants.collections import (
     CUSTOM_FIELD_DEFS,
     FAMILY_CAMP_ADULTS,
     FINANCIAL_TRANSACTIONS,
+    GEO_OVERRIDES,
     HOUSEHOLDS,
+    NORMALIZED_MAPPINGS,
     PERSON_CUSTOM_VALUES,
     PERSONS,
     SESSION_LINEAGES,
 )
 from api.constants.filters import ACTIVE_ENROLLED_FILTER
 from api.services.camp_calendar import REGISTRATION_PHASE_KEYS
+from api.services.geo_saved_names import saves_for
+from api.services.home_towns import HouseholdAddress, NamedTown, has_no_name_yet, name_towns, set_countries
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER, live_filter
 from api.utils.session_metrics import parse_teen_config_key
@@ -92,7 +96,9 @@ METRICS_READ_TABLES: frozenset[str] = frozenset(
         CUSTOM_FIELD_DEFS,
         FAMILY_CAMP_ADULTS,
         FINANCIAL_TRANSACTIONS,
+        GEO_OVERRIDES,
         HOUSEHOLDS,
+        NORMALIZED_MAPPINGS,
         PERSON_CUSTOM_VALUES,
         PERSONS,
         SESSION_LINEAGES,
@@ -105,6 +111,7 @@ METRICS_READ_TABLES: frozenset[str] = frozenset(
 # drill-down Age, Zip and Caregivers and #3251's age chart read fields only this repository
 # returned, and shipped blank or failing. Add a field here, never in one repository alone.
 PERSON_FIELDS: tuple[str, ...] = (
+    "id",
     "cm_id",
     "first_name",
     "last_name",
@@ -124,6 +131,7 @@ PERSON_FIELDS: tuple[str, ...] = (
     "household_id",
     "birthdate",
     "primary_childhood_household",
+    "household",
     "parent_names",
     # OD-08 = (a): a drill-down marks a person CampMinder stopped returning (DrilldownAttendee.retired_at). A mark only.
     "retired_at",
@@ -132,6 +140,15 @@ PERSON_FIELDS: tuple[str, ...] = (
 
 # The camp_sessions fields the session lineage resolver reads (bunking/session_lineage.py), on both repositories.
 LINEAGE_SESSION_FIELDS = "year,cm_id,name,session_type,start_date,end_date,retired_at"
+
+
+# The columns behind a HouseholdAddress and a NamedTown (home_towns.py), in the order of their fields.
+_HOUSEHOLD_ADDRESS = ("billing_city", "billing_country")
+_NAMED_TOWN = ("original_value", "address_state", "address_country", "normalized_value", "person")
+
+
+def _texts(record: Any, fields: tuple[str, ...]) -> tuple[str, ...]:
+    return tuple(getattr(record, field, None) or "" for field in fields)
 
 
 class DrilldownHousehold(NamedTuple):
@@ -223,7 +240,8 @@ class MetricsRepository:
         """Fetch all persons for a given year and return as dict by cm_id.
 
         Returns a dict keyed by cm_id (CampMinder ID) with int keys for consistent
-        lookup against attendees.person_id values.
+        lookup against attendees.person_id values. Each also has `address_country`, and a
+        town for a camper the nightly hasn't named yet (home_towns.py).
 
         Args:
             year: The year to fetch persons for.
@@ -231,10 +249,32 @@ class MetricsRepository:
         Returns:
             Dictionary mapping cm_id (int) to person record.
         """
-        persons = await asyncio.to_thread(
-            self.pb.collection(PERSONS).get_full_list,
-            query_params={"filter": f"year = {year}", "fields": ",".join(PERSON_FIELDS)},
+        persons, households = await asyncio.gather(
+            asyncio.to_thread(
+                self.pb.collection(PERSONS).get_full_list,
+                query_params={"filter": f"year = {year}", "fields": ",".join(PERSON_FIELDS)},
+            ),
+            asyncio.to_thread(
+                self.pb.collection(HOUSEHOLDS).get_full_list,
+                query_params={"filter": f"year = {year}", "fields": ",".join(("id", *_HOUSEHOLD_ADDRESS))},
+            ),
         )
+        set_countries(persons, {h.id: HouseholdAddress(*_texts(h, _HOUSEHOLD_ADDRESS)) for h in households})
+        if any(has_no_name_yet(p) for p in persons):
+            towns, saves = await asyncio.gather(
+                asyncio.to_thread(
+                    self.pb.collection(NORMALIZED_MAPPINGS).get_full_list,
+                    query_params={
+                        "filter": f'year = {year} && category = "city"',
+                        "fields": ",".join(_NAMED_TOWN),
+                    },
+                ),
+                asyncio.to_thread(
+                    self.pb.collection(GEO_OVERRIDES).get_full_list,
+                    query_params={"filter": f'category = "city" && year <= {year + 1}', "sort": "updated"},
+                ),
+            )
+            name_towns(persons, [NamedTown(*_texts(t, _NAMED_TOWN)) for t in towns], saves_for(year, saves))
         # Ensure int keys for consistent lookup (PocketBase may return float)
         return {int(getattr(p, "cm_id", 0)): p for p in persons}
 

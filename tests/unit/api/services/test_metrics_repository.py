@@ -172,10 +172,10 @@ class TestMetricsRepositoryFetchPersons:
         repo = MetricsRepository(mock_pb)
         await repo.fetch_persons(2025)
 
-        mock_pb.collection.assert_called_with("persons")
-        call_args = mock_collection.get_full_list.call_args
-        filter_str = call_args.kwargs["query_params"]["filter"]
-        assert "year = 2025" in filter_str
+        # The campers, and the households that say which country they live in
+        assert {call.args for call in mock_pb.collection.call_args_list} == {("persons",), ("households",)}
+        for call in mock_collection.get_full_list.call_args_list:
+            assert "year = 2025" in call.kwargs["query_params"]["filter"]
 
 
 class TestMetricsRepositoryFetchSessions:

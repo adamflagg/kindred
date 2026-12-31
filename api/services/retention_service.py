@@ -43,6 +43,7 @@ from bunking.logging_config import get_logger
 from .breakdown_calculator import compute_breakdown, safe_rate
 from .day_enrolled import enrolled_on, fetch_by_day_enrolled
 from .extractors import (
+    abroad_towns,
     count_binary_fallbacks,
     exclude_aged_out_persons,
     extract_city,
@@ -311,6 +312,9 @@ class RetentionService:
             sort_key=lambda x: -x.base_count,
             filter_empty=True,
         )
+        abroad = abroad_towns(person_ids_base, persons_base)
+        for town in by_city:
+            town.abroad = town.city in abroad
 
         by_synagogue = self._build_retention_breakdown(
             person_ids_base,

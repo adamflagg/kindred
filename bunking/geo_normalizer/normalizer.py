@@ -10,6 +10,7 @@ import json
 import re
 from collections import Counter
 from collections.abc import Callable, Collection, Sequence
+from functools import lru_cache
 from importlib.resources import files
 from itertools import chain
 from typing import Literal, NamedTuple, TypedDict
@@ -328,7 +329,7 @@ _STATE_CODES = {
 }
 
 
-def _clean_state(state: str) -> str:
+def clean_state(state: str) -> str:
     """The state an address names: a two-letter code in capitals, or as typed when it is no US state ("England").
 
     Blank when the box names no place ("Please select", ".").
@@ -340,6 +341,7 @@ def _clean_state(state: str) -> str:
     return _STATE_CODES.get(bare) or (bare.upper() if len(bare) == 2 else state)
 
 
+@lru_cache(maxsize=4096)  # a town the list lacks is compared with every name on it
 def normalize_city_value(city: str, state: str = "") -> tuple[str, float]:
     """Normalize a city value within the state the family typed.
 
@@ -369,7 +371,7 @@ def normalize_city_value(city: str, state: str = "") -> tuple[str, float]:
     if not city:
         return "", 0.0
 
-    effective_state = _clean_state(state) or extracted_state
+    effective_state = clean_state(state) or extracted_state
 
     multi_lookup = _load_city_lookup_multi()
     # Where a town may be found: the typed state only, or everywhere without one
@@ -710,6 +712,12 @@ def cluster_same_names(
         members.setdefault(match[0], []).append(value)
         result[value] = NormalizedResult(canonical=match[0], confidence=match[1] / 100.0)
     return result
+
+
+def split_state(town: str) -> tuple[str, str]:
+    """ "Denver, CO" as its town and its US state, which is blank for any other name ("Dublin", "Toronto, ON")."""
+    name, _, state = town.strip().rpartition(", ")
+    return (name, state) if state.upper() in _STATE_CODES.values() else (town.strip(), "")
 
 
 def _state_of(town: str) -> str:

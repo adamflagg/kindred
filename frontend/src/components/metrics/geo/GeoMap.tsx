@@ -27,6 +27,8 @@ export interface GeoDataItem {
   name: string
   count: number
   percentage: number
+  /** A town outside the US, whose name a US town may have too */
+  abroad?: boolean
 }
 
 export interface GeoMapLayer {
@@ -129,7 +131,12 @@ export function GeoMap({
       const mappable: Array<GeoDataItem & { coords: LatLng }> = []
       const unmappable: GeoDataItem[] = []
       for (const item of layer.data) {
-        const coords = getLocationCoordsWithOverrides(layer.category, item.name, overrideCoords)
+        const coords = getLocationCoordsWithOverrides(
+          layer.category,
+          item.name,
+          overrideCoords,
+          item.abroad
+        )
         if (coords) mappable.push({ ...item, coords })
         else unmappable.push(item)
       }

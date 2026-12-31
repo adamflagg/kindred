@@ -34,6 +34,7 @@ def _create_schema(conn: sqlite3.Connection) -> None:
             age REAL,
             birthdate TEXT DEFAULT '',
             primary_childhood_household TEXT DEFAULT '',
+            household TEXT DEFAULT '',
             parent_names TEXT DEFAULT '',
             gender_identity_name TEXT DEFAULT '',
             gender_identity_write_in TEXT DEFAULT ''
@@ -154,7 +155,34 @@ def _create_schema(conn: sqlite3.Connection) -> None:
             id TEXT PRIMARY KEY,
             cm_id INTEGER NOT NULL,
             year INTEGER NOT NULL DEFAULT 2025,
-            billing_postal_code TEXT DEFAULT ''
+            billing_postal_code TEXT DEFAULT '',
+            billing_city TEXT DEFAULT '',
+            billing_country TEXT DEFAULT ''
+        );
+
+        CREATE TABLE normalized_mappings (
+            id TEXT PRIMARY KEY,
+            year INTEGER NOT NULL,
+            category TEXT,
+            original_value TEXT,
+            normalized_value TEXT,
+            address_state TEXT DEFAULT '',
+            address_country TEXT DEFAULT '',
+            person TEXT DEFAULT ''
+        );
+
+        CREATE TABLE geo_overrides (
+            id TEXT PRIMARY KEY,
+            year INTEGER NOT NULL,
+            category TEXT,
+            override_type TEXT,
+            raw_value TEXT DEFAULT '',
+            canonical_name TEXT DEFAULT '',
+            merged_into TEXT DEFAULT '',
+            lat REAL DEFAULT 0,
+            lng REAL DEFAULT 0,
+            nominatim_status TEXT DEFAULT '',
+            updated TEXT DEFAULT ''
         );
     """)
 

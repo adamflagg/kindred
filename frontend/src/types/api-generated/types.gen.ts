@@ -3218,6 +3218,12 @@ export type CityBreakdown = {
    * Percentage of total
    */
   percentage: number
+  /**
+   * Abroad
+   *
+   * Every camper of this town lives outside the US
+   */
+  abroad?: boolean
 }
 
 /**
@@ -3238,6 +3244,12 @@ export type CityEnrollment = {
    * Number of campers
    */
   count: number
+  /**
+   * Abroad
+   *
+   * Every camper of this town lives outside the US
+   */
+  abroad?: boolean
 }
 
 /**
@@ -17828,6 +17840,12 @@ export type RetentionByCity = {
    * Retention rate (0-1)
    */
   retention_rate: number
+  /**
+   * Abroad
+   *
+   * Every camper of this town lives outside the US
+   */
+  abroad?: boolean
 }
 
 /**

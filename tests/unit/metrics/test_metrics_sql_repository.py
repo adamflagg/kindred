@@ -1135,7 +1135,8 @@ class TestFetchPersonsContract:
 
         repo = _make_repo(sql_db)
         for person in (await repo.fetch_persons(2025)).values():
-            assert set(vars(person)) == set(PERSON_FIELDS)
+            # address_country is no persons column: both repositories read it off the household
+            assert set(vars(person)) == {*PERSON_FIELDS, "address_country"}
 
     @pytest.mark.asyncio
     async def test_pocketbase_repository_asks_for_exactly_the_shared_fields(self) -> None:
@@ -1147,8 +1148,11 @@ class TestFetchPersonsContract:
         pb.collection.return_value.get_full_list.return_value = []
         await MetricsRepository(pb).fetch_persons(2025)
 
-        params = pb.collection.return_value.get_full_list.call_args.kwargs["query_params"]
-        assert params["fields"].split(",") == list(PERSON_FIELDS)
+        asked = [
+            call.kwargs["query_params"]["fields"].split(",")
+            for call in pb.collection.return_value.get_full_list.call_args_list
+        ]
+        assert list(PERSON_FIELDS) in asked
 
     def test_the_fields_the_drilldown_and_age_chart_read_are_shared(self) -> None:
         from api.services.metrics_repository import PERSON_FIELDS

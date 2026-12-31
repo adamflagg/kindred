@@ -865,9 +865,9 @@ export const BAY_AREA_REGION_POLYGONS: Record<keyof typeof BAY_AREA_REGIONS, Reg
  * Checks Bay Area coords first (fast path), then comprehensive US city coords,
  * with case-insensitive fallback. No spot is better than a wrong one: a name that ends
  * in a state never gets the spot of a same-named town in another state, and one that ends
- * in none is taken for a town abroad ("London"), drawn only where staff saved its spot. A new
- * camper's US town has no state either until the nightly Normalize Geo adds it. The names of
- * the short California list are the exception: it holds them without a state.
+ * in none is taken for a town abroad ("London"), drawn only where staff saved its spot. The names
+ * of the short California list are the exception: it holds them without a state, so a town the
+ * server says is abroad never gets here (getLocationCoordsWithOverrides).
  *
  * @param cityName - City name to look up
  * @returns Coordinates [lat, lng] or undefined if not found

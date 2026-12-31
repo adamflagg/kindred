@@ -216,6 +216,16 @@ describe('GeoMap multi-layer', () => {
     expect(screen.getByTestId('region-overlays')).toBeInTheDocument()
   })
 
+  it('draws a town abroad only at a spot staff saved, never on the California town of its name', () => {
+    const dublin = { name: 'Dublin', count: 2, percentage: 50, abroad: true }
+    const layers = [{ category: 'city' as GeoCategory, data: [dublin] }]
+    const { rerender } = render(<GeoMap layers={layers} />)
+    expect(screen.queryByTestId('circle-marker')).not.toBeInTheDocument()
+
+    rerender(<GeoMap layers={layers} overrideCoords={new Map([['city:Dublin', [53.35, -6.26]]])} />)
+    expect(screen.getByTestId('circle-marker')).toBeInTheDocument()
+  })
+
   it('renders with empty layers array', () => {
     render(<GeoMap layers={[]} height={400} />)
 
