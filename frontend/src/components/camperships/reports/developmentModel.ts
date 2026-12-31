@@ -65,9 +65,14 @@ export interface ColumnHead {
 /**
  * A column's head: the year alone, a sub-line for a dashboard column ("closed", "live · Jun 3"), and the
  * long words in the title. Where a past column's figures come from rides in its title too; note 6 says
- * the rest. Built from the seasons the server sends; no year is written here.
+ * the rest. Built from the seasons the server sends; no year is written here. `closed`: the report year's own
+ * season is closed (`useAidSeasonClosed`), so its column says so and never "live" (CSD-2).
  */
-export function columnHead(column: ApiAidDevelopmentColumn, dev: ApiAidDevelopment): ColumnHead {
+export function columnHead(
+  column: ApiAidDevelopmentColumn,
+  dev: ApiAidDevelopment,
+  closed = false
+): ColumnHead {
   const season = String(column.season)
   if (column.rebuilt) {
     return {
@@ -86,7 +91,7 @@ export function columnHead(column: ApiAidDevelopmentColumn, dev: ApiAidDevelopme
       title: `${column.label}: recomputed from dated records, never saved. A line the dashboard can't rebuild for that day reads "—", never an estimate.`,
     }
   }
-  if (column.season === dev.year) {
+  if (column.season === dev.year && !closed) {
     return {
       header: season,
       sub: `live · ${short}`,
@@ -133,19 +138,24 @@ function columnGroup(column: ApiAidDevelopmentColumn): string {
 export function developmentColumns(
   dev: ApiAidDevelopment,
   shown?: AsOfPick | null,
-  options: { readonly pastNote?: number | null | undefined } = {}
+  options: {
+    readonly pastNote?: number | null | undefined
+    /** The report year's season is closed (see `columnHead`). */
+    readonly closed?: boolean
+  } = {}
 ): ReportColumn[] {
+  const closed = options.closed ?? false
   const dated = dev.columns.some((c) => c.basis === 'P' && c.as_of !== dev.figures_on)
   const base = dated ? 98 : 104
   const begun = new Set<string>()
   return [
     { key: 'line', header: 'Metric' },
     ...dev.columns.map((c, index): ReportColumn => {
-      const head = columnHead(c, dev)
+      const head = columnHead(c, dev, closed)
       const reported = c.basis === 'r'
       const group = columnGroup(c)
       const temporary = shown?.season === c.season && c.as_of === shown.day
-      const live = !reported && c.as_of === dev.figures_on && c.season === dev.year
+      const live = !closed && !reported && c.as_of === dev.figures_on && c.season === dev.year
       const column: ReportColumn = {
         key: `column-${String(index)}`,
         header: head.header,

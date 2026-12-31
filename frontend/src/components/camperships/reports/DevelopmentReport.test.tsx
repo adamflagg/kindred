@@ -36,9 +36,10 @@ vi.mock('../../../hooks/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: (p: string) => mockPerms.includes(p) }),
 }))
 let season = 2027
+let configured = 2027
 vi.mock('../../../hooks/useCurrentYear', () => ({
   useYear: () => season,
-  useConfiguredYear: () => 2027,
+  useConfiguredYear: () => configured,
 }))
 
 const SIX = [
@@ -62,6 +63,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2027-06-03T18:00:00Z'))
   mockPerms = ['financial_aid.summary']
   season = 2027
+  configured = 2027
   downloadCsv.mockClear()
   columnAnswer = () => json(DEVELOPMENT)
   liveAnswer = () => json(DEVELOPMENT_LIVE)
@@ -581,5 +583,33 @@ describe('Copy and Download CSV of a closed season (CSD-2)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }))
     expect(writeText.mock.calls[0]?.[0].split('\n')[1]).toBe(words)
     expect(downloadCsv.mock.calls[0]?.[0].split('\n')[1]).toBe(`"${words}"`)
+  })
+
+  it.each([
+    [2027, 'live · Jun 3'],
+    [2028, 'closed'],
+  ])("head 2026's own column while %i is the season: “%s”", async (year, sub) => {
+    const writeText = vi.fn<(text: string) => Promise<void>>(() => Promise.resolve())
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    season = 2026
+    configured = year
+    const own = { ...DEVELOPMENT_LIVE.columns[2]!, season: 2026, label: '2026' }
+    liveAnswer = () =>
+      json({
+        ...DEVELOPMENT_LIVE,
+        year: 2026,
+        columns: [DEVELOPMENT_LIVE.columns[0], DEVELOPMENT_LIVE.columns[1], own],
+      })
+    renderReport()
+    const table = await screen.findByRole('table', { name: 'Development report' })
+    expect(within(table).getByText(sub)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Copy' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }))
+    const headers = (text: string | undefined) =>
+      text?.split('\n').find((line) => line.includes('Metric'))
+    expect(headers(writeText.mock.calls[0]?.[0])?.split('\t').at(-1)).toBe(
+      `The dashboard · 2026 ${sub}`
+    )
+    expect(headers(downloadCsv.mock.calls[0]?.[0])).toMatch(new RegExp(`2026 ${sub}"?$`))
   })
 })

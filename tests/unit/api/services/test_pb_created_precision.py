@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
+import httpx
 from pocketbase.models.record import Record
 
 from api.services.financial_aid_cancellations import fold_cancellations
@@ -15,7 +16,7 @@ from api.services.financial_aid_change_log_reads import fetch_entity_log, log_ro
 from api.services.financial_aid_corrections import REVERT, FieldKind, effective_values
 from api.services.financial_aid_decisions_repository import cancel_event, decision_event, hold_event
 from api.services.financial_aid_grant_placements import newest, placement_record
-from api.services.financial_aid_intake_repository import _correction
+from api.services.financial_aid_intake_repository import FinancialAidIntakeRepository, _correction
 from api.services.financial_aid_intake_types import CorrectionRecord
 from api.services.financial_aid_reconciliation import undone_rounds
 from api.services.pb_precise_datetime import PreciseRecordService
@@ -80,6 +81,27 @@ def test_a_correction_reverted_10ms_after_it_was_made_reads_reverted() -> None:
         )
 
     corrections = [make(EARLY_ID, FIRST, "500.00"), make(LATE_ID, SECOND, REVERT)]
+    value = effective_values({"ask": "100"}, {"ask": FieldKind.MONEY}, corrections)["ask"]
+    assert value.corrected is False
+
+
+def test_two_corrections_10ms_apart_read_through_the_repository_keep_their_order() -> None:
+    """`fetch_corrections` over a real client, so the read itself must be the one that keeps the milliseconds: the plain
+    client gives both rows the same second, and the revert then replays first by its id."""
+
+    def row(id_: str, at: str, value: str) -> dict[str, Any]:
+        fields = {"year": 2027, "application": "a1", "request": "", "field": "ask", "reason": "why", "actor": "x"}
+        return {"collectionName": "aid_application_corrections", "id": id_, "created": at, "new_value": value} | fields
+
+    items = [row(EARLY_ID, FIRST, "500.00"), row(LATE_ID, SECOND, REVERT)]
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/api/collections/aid_application_corrections/records"
+        return httpx.Response(200, json={"page": 1, "perPage": 500, "totalItems": 2, "totalPages": 1, "items": items})
+
+    client = PocketBase("http://pb.test", transport=httpx.MockTransport(answer))
+    corrections = asyncio.run(FinancialAidIntakeRepository(client).fetch_corrections(2027, None))
+    assert [c.created for c in corrections] == [FIRST, SECOND]
     value = effective_values({"ask": "100"}, {"ask": FieldKind.MONEY}, corrections)["ask"]
     assert value.corrected is False
 
