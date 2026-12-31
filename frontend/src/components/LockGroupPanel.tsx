@@ -35,6 +35,7 @@ import { normalizeGender } from '../utils/genderUtils'
 import { isAgSession } from '../utils/sessionTypePredicates'
 import { calledFullName, matchesPersonName } from '../utils/nickname'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { LIST_START, useListPlace } from '../kit/useListPlace'
 import { KIT_GLYPH_BTN, KIT_QUIET_LINK_CELL } from '../kit/tokens'
 import { askConfirm } from '../kit/confirm'
 import { KIT_FIELD, KIT_FIELD_LABEL } from '../kit/tokens'
@@ -129,7 +130,6 @@ function AddMemberPicker({
   const [filter, setFilter] = useState('')
   const triggerRef = useRef<HTMLButtonElement>(null)
   const dropdownRef = useRef<HTMLDivElement>(null)
-  const [dropdownPos, setDropdownPos] = useState<{ top: number; left: number } | null>(null)
 
   const candidates = useMemo(
     () =>
@@ -145,23 +145,7 @@ function AddMemberPicker({
     return candidates.filter((c) => groupProblems([...mates, camperAsMate(c)]).length === 0)
   }, [candidates, members, isFull])
 
-  // Position recompute — runs on open, on window scroll (capture phase to
-  // catch the inner panel scroller), and on resize so the dropdown stays
-  // anchored to the trigger.
-  useEffect(() => {
-    if (!open) return
-    const recompute = () => {
-      const rect = triggerRef.current?.getBoundingClientRect()
-      if (rect) setDropdownPos({ top: rect.bottom + 4, left: rect.left })
-    }
-    recompute()
-    window.addEventListener('scroll', recompute, true)
-    window.addEventListener('resize', recompute)
-    return () => {
-      window.removeEventListener('scroll', recompute, true)
-      window.removeEventListener('resize', recompute)
-    }
-  }, [open])
+  useListPlace(open, triggerRef, dropdownRef)
 
   // Outside-click dismissal
   useEffect(() => {
@@ -222,13 +206,8 @@ function AddMemberPicker({
       </button>
 
       {open &&
-        dropdownPos !== null &&
         createPortal(
-          <SearchPanel
-            ref={dropdownRef}
-            data-panel="lock-group-picker"
-            style={{ top: dropdownPos.top, left: dropdownPos.left }}
-          >
+          <SearchPanel ref={dropdownRef} data-panel="lock-group-picker" style={LIST_START}>
             <SearchPanelInput
               autoFocus
               type="text"

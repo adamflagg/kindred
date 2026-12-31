@@ -24,9 +24,10 @@ const CARD: Readonly<Record<Exclude<PopoverCardVariant, 'optimize-menu'>, string
   'context-menu': 'card-lodge shadow-lodge-lg animate-scale-in fixed z-[9999] p-1',
 }
 
-const OPTIMIZE_OUTER = 'animate-in fade-in slide-in-from-top-2 fixed z-[9999] duration-200'
+const OPTIMIZE_OUTER =
+  'animate-in fade-in slide-in-from-top-2 fixed z-[9999] flex flex-col duration-200'
 const OPTIMIZE_CARD =
-  'bg-card border-border overflow-hidden rounded-xl border-2 shadow-lg shadow-black/10 dark:shadow-black/30'
+  'bg-card border-border overflow-x-hidden overflow-y-auto rounded-xl border-2 shadow-lg shadow-black/10 dark:shadow-black/30'
 
 export interface PopoverCardProps {
   variant: PopoverCardVariant

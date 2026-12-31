@@ -24,7 +24,7 @@ describe('SearchPanel', () => {
   it('draws the drop panel, and lift adds -translate-y-full', () => {
     const { rerender } = render(<SearchPanel data-testid="p">x</SearchPanel>)
     expect(sorted(screen.getByTestId('p').getAttribute('class'))).toEqual(
-      toks('bg-background fixed z-50 w-[260px] rounded-lg border shadow-lg')
+      toks('bg-background fixed z-50 flex w-[260px] flex-col rounded-lg border shadow-lg')
     )
     rerender(
       <SearchPanel data-testid="p" look="lift">

@@ -94,3 +94,16 @@ describe('OptimizeBunksButton — partial re-solve controls (Stream C)', () => {
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
   })
 })
+
+describe('OptimizeBunksButton in a low window', () => {
+  it('keeps its levels in the window, scrolling inside', () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(700)
+    const { container } = render(<OptimizeBunksButton {...makeProps()} />)
+    for (const button of container.querySelectorAll('button'))
+      button.getBoundingClientRect = () => new DOMRect(400, 160, 100, 30)
+    fireEvent.click(screen.getByLabelText('Select optimization level'))
+    // 768 - 190 - 4 - 8
+    expect(screen.getByLabelText('Optimization levels').style.maxHeight).toBe('566px')
+    height.mockRestore()
+  })
+})

@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from 'react'
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import { ChevronDown, ChevronUp, Search, User, ExternalLink, Quote } from 'lucide-react'
 import type { PersonsResponse } from '../types/pocketbase-types'
 import { ageText } from '../utils/displayAge'
@@ -8,7 +8,7 @@ import clsx from 'clsx'
 import { useClickOutside } from '../hooks/useClickOutside'
 import { useSessionCamperPersons } from '../hooks/useSessionCamperPersons'
 import { matchesPersonName, nameWithNickname } from '../utils/nickname'
-import { pageWidth } from '../kit/pageWidth'
+import { LIST_START, useListPlace } from '../kit/useListPlace'
 import { KIT_BTN, KIT_FIELD_GLYPH, KIT_FIELD_SEARCH, KIT_GLYPH_BTN } from '../kit/tokens'
 import { StateLine } from '../kit/States'
 import { inAllGenderCabin, requestTargetText } from './requestEditableHelpers'
@@ -66,59 +66,13 @@ export default function EditableRequestTarget({
 }: EditableRequestTargetProps) {
   const [isOpen, setIsOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
-  const [dropdownPosition, setDropdownPosition] = useState<{
-    top?: number
-    bottom?: number
-    left: number
-    direction: 'down' | 'up'
-  }>({ left: 0, direction: 'down' })
   const dropdownRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
 
-  // Calculate dropdown position on open - use fixed positioning to escape overflow containers
-  // Calculate dropdown position relative to trigger — shared by initial open and scroll/resize
-  const calculatePosition = useCallback(() => {
-    if (!triggerRef.current) return
-    const triggerRect = triggerRef.current.getBoundingClientRect()
-    const viewportHeight = window.innerHeight
-    const dropdownHeight = 400 // Approximate max height of dropdown
-
-    const spaceBelow = viewportHeight - triggerRect.bottom
-    const spaceAbove = triggerRect.top
-
-    if (spaceBelow < dropdownHeight && spaceAbove > spaceBelow) {
-      setDropdownPosition({
-        bottom: viewportHeight - triggerRect.top + 4,
-        left: triggerRect.left,
-        direction: 'up',
-      })
-    } else {
-      setDropdownPosition({
-        top: triggerRect.bottom + 4,
-        left: triggerRect.left,
-        direction: 'down',
-      })
-    }
-  }, [])
-
-  // Position on open
-  useLayoutEffect(() => {
-    if (isOpen) calculatePosition()
-  }, [isOpen, calculatePosition])
-
-  // Recalculate position on scroll (parent container may scroll) and resize
-  useEffect(() => {
-    if (!isOpen) return
-
-    window.addEventListener('scroll', calculatePosition, true)
-    window.addEventListener('resize', calculatePosition)
-
-    return () => {
-      window.removeEventListener('scroll', calculatePosition, true)
-      window.removeEventListener('resize', calculatePosition)
-    }
-  }, [isOpen, calculatePosition])
+  // `fixed`, so the table it stands in can't cut it. 332: its own 320, and 20 clear of the window's edge.
+  const above = useListPlace(isOpen, triggerRef, listRef, 332)
 
   // Fetch session campers for person selection
   const {
@@ -266,7 +220,7 @@ export default function EditableRequestTarget({
         )}
         disabled={disabled}
       >
-        {dropdownPosition.direction === 'up' && isOpen ? (
+        {isOpen && above ? (
           <ChevronUp className="h-3 w-3 flex-shrink-0" />
         ) : (
           <ChevronDown className="h-3 w-3 flex-shrink-0" />
@@ -300,13 +254,9 @@ export default function EditableRequestTarget({
 
       {isOpen && (
         <div
-          className="bg-popover text-popover-foreground border-border fixed z-[9999] w-80 rounded-md border shadow-lg"
-          style={{
-            top: dropdownPosition.top ?? undefined,
-            bottom: dropdownPosition.bottom ?? undefined,
-            left: Math.min(dropdownPosition.left, pageWidth() - 340), // Keep on screen
-            maxWidth: 'calc(100vw - 2rem)',
-          }}
+          ref={listRef}
+          className="bg-popover text-popover-foreground border-border fixed z-[9999] flex w-80 flex-col rounded-md border shadow-lg"
+          style={{ ...LIST_START, maxWidth: 'calc(100vw - 2rem)' }}
         >
           {/* Reference banner - shows the name we're looking for */}
           {requestedPersonName?.trim() && (

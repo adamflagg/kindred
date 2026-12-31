@@ -67,7 +67,7 @@ describe('PopoverCard', () => {
     const outer = container.firstElementChild as HTMLElement
     expect(ref.current).toBe(outer)
     expect(outer.className).toBe(
-      'animate-in fade-in slide-in-from-top-2 fixed z-[9999] duration-200'
+      'animate-in fade-in slide-in-from-top-2 fixed z-[9999] flex flex-col duration-200'
     )
     expect(outer.getAttribute('role')).toBe('listbox')
     expect(outer.getAttribute('aria-label')).toBe('Optimization levels')
@@ -75,7 +75,7 @@ describe('PopoverCard', () => {
     expect(outer.style.left).toBe('8px')
     const inner = outer.firstElementChild as HTMLElement
     expect(inner.className).toBe(
-      'bg-card border-border overflow-hidden rounded-xl border-2 shadow-lg shadow-black/10 dark:shadow-black/30'
+      'bg-card border-border overflow-x-hidden overflow-y-auto rounded-xl border-2 shadow-lg shadow-black/10 dark:shadow-black/30'
     )
     expect(inner.textContent).toBe('Body')
     expect(inner.hasAttribute('role')).toBe(false)

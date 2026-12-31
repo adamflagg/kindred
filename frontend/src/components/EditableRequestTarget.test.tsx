@@ -76,6 +76,31 @@ describe('EditableRequestTarget', () => {
     page.mockRestore()
   })
 
+  it('opens its list over the name where the window ends under it, not cut off', () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(411)
+    render(<EditableRequestTarget {...defaultProps} />)
+    const button = screen.getByRole('button')
+    // 768 - 390 = 378 under it: too low for the list, and no more than that over it.
+    button.getBoundingClientRect = () => new DOMRect(100, 350, 80, 40)
+    fireEvent.click(button)
+    const list = screen.getByText('Looking for:').closest<HTMLElement>('.fixed')
+    expect(list?.style.top).toBe('394px')
+    expect(list?.style.maxHeight).toBe('366px')
+    height.mockRestore()
+  })
+
+  it('points its arrow up while its list stands over it', () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(411)
+    render(<EditableRequestTarget {...defaultProps} />)
+    const button = screen.getByRole('button')
+    button.getBoundingClientRect = () => new DOMRect(100, 600, 80, 40)
+    fireEvent.click(button)
+    expect(button.querySelector('.lucide-chevron-up')).not.toBeNull()
+    fireEvent.click(button)
+    expect(button.querySelector('.lucide-chevron-up')).toBeNull()
+    height.mockRestore()
+  })
+
   describe('camper list not here', () => {
     const openWith = (read: object) => {
       camperPersons.read = { data: undefined, ...read }
