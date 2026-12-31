@@ -271,8 +271,9 @@ func (s *StaffSync) transformStaffToPB(
 	// Bunk assignments (multi-relation)
 	s.setBunkAssignments(pbData, data, bunkMap)
 
-	// Boolean. CampMinder says false for somebody who is not bunk staff, so a null is not taken for
-	// "no": the flag also keeps the cabins of bunk staff who left (shouldPreserveBunkData).
+	// Boolean. A null changes nothing: the active staff of 2026 all came with true or false, and
+	// for bunk staff who left, the stored flag is what keeps their cabin rows
+	// (protectNonActiveStaffAssignments).
 	if bunkStaff, ok := data["BunkStaff"].(bool); ok {
 		pbData["bunk_staff"] = bunkStaff
 	}

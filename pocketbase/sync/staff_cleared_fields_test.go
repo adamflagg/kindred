@@ -241,6 +241,14 @@ func TestSomeoneWhoLeftKeepsTheirLastCabinAndDivision(t *testing.T) {
 		})
 	}
 
+	// Without a cabin list on the staff row, only the flag protects their cabin rows
+	// (protectNonActiveStaffAssignments).
+	t.Run("a null for bunk staff leaves the flag on", func(t *testing.T) {
+		f := newClearedStaffFixture(t, 2, true, false)
+		f.run(t, 2, map[string]any{"BunkStaff": nil})
+		f.check(t, map[string]string{"bunk_staff": "true"})
+	})
+
 	t.Run("a division CampMinder does name is taken", func(t *testing.T) {
 		f := newClearedStaffFixture(t, 2, true, true)
 		f.run(t, 2, map[string]any{"DivisionID": clearedStaffOtherCMID})
