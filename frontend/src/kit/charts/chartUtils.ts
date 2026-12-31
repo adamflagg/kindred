@@ -7,6 +7,7 @@
  */
 
 import { formatCount } from '../../utils/numberFormat'
+import { pageWidth } from '../pageWidth'
 import {
   type CSSProperties,
   type MouseEvent,
@@ -157,7 +158,7 @@ export function useChartTooltip<T>() {
     const tt = tooltipRef.current
     if (tt) {
       const { width, height } = tt.getBoundingClientRect()
-      if (x + width > window.innerWidth - 8) x = e.clientX - width - 12
+      if (x + width > pageWidth() - 8) x = e.clientX - width - 12
       if (y - height / 2 < 8) y = height / 2 + 8
       if (y + height / 2 > window.innerHeight - 8) y = window.innerHeight - height / 2 - 8
     }

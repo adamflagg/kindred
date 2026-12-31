@@ -78,6 +78,7 @@ import {
 import { createPortal } from 'react-dom'
 
 import { acquireOverlayToken, isTopOverlay, releaseOverlayToken } from './modalStack'
+import { pageWidth } from './pageWidth'
 
 export interface TooltipProps {
   /**
@@ -237,7 +238,7 @@ export function Tooltip({
       const above = rect.top - height
       const top = above < EDGE ? rect.bottom : above
       const centred = rect.left + rect.width / 2 - width / 2
-      const left = Math.max(EDGE, Math.min(centred, window.innerWidth - width - EDGE))
+      const left = Math.max(EDGE, Math.min(centred, pageWidth() - width - EDGE))
       setCoords({ top, left })
     }
     place()
