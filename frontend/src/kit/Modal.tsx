@@ -234,6 +234,9 @@ export function ModalBody({
   )
 }
 
+/** The second half of the double click that opened the dialog is no wish to close it. */
+const isSecondClick = (e: MouseEvent) => e.detail > 1
+
 /**
  * Shared modal component for consistent modal styling across the app.
  *
@@ -380,12 +383,15 @@ export function Modal({
   // confirm/edit/create Modal sat on top of it — the same asymmetry Escape
   // fixed under kindred#2205, just never carried over to the pointer path.
   const handleBackdropClick = (e: MouseEvent) => {
-    // The second half of the double click that opened this.
-    if (e.detail > 1) return
+    if (isSecondClick(e)) return
     const token = overlayTokenRef.current
     if (token !== null && !isTopOverlay(token)) return
     if (closeDisabled) return
     onClose()
+  }
+
+  const handleCloseClick = (e: MouseEvent) => {
+    if (!isSecondClick(e)) onClose()
   }
 
   // Initial focus, once the panel node actually exists. `beforeEnter` fires
@@ -533,7 +539,7 @@ export function Modal({
               {header}
               {!hideCloseButton && (
                 <button
-                  onClick={onClose}
+                  onClick={handleCloseClick}
                   disabled={closeDisabled}
                   className={`absolute ${
                     closeAlign === 'center' ? 'top-1/2 -translate-y-1/2' : 'top-4'
@@ -565,7 +571,7 @@ export function Modal({
                 </div>
               )}
               <button
-                onClick={onClose}
+                onClick={handleCloseClick}
                 disabled={closeDisabled}
                 className={
                   closeDisabled
@@ -584,7 +590,7 @@ export function Modal({
           {!hasCustomHeader && !hasSimpleTitle && (
             <div className="absolute top-4 right-4">
               <button
-                onClick={onClose}
+                onClick={handleCloseClick}
                 disabled={closeDisabled}
                 className={
                   closeDisabled

@@ -40,6 +40,11 @@ export function askConfirm(question: ConfirmQuestion): Promise<boolean> {
   })
 }
 
+/** No to every question, the waiting ones too. */
+export function cancelQuestions(): void {
+  for (const question of asked) question.answer(false)
+}
+
 export const currentQuestion = (): AskedQuestion | undefined => asked[0]
 
 export function onQuestionChange(listener: () => void): () => void {

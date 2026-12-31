@@ -661,6 +661,14 @@ describe('LockGroupPanel — a camper who is not enrolled', () => {
     expect(screen.getByText('1 group • 2 campers locked')).toBeVisible()
   })
 
+  it('does not call a group empty that keeps the row of a camper who cancelled', () => {
+    show([saved(1, 'Nakagawa', 'F', CANCELLED)])
+    render(<AskedWindow />)
+    fireEvent.click(screen.getByRole('button', { name: 'Delete group' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('No enrolled camper is in it.')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  })
+
   it.each([
     ['Pip Birdsong', 'Pip Birdsong'],
     ['pilar', 'Pilar Birdsong'],
@@ -993,7 +1001,7 @@ describe('LockGroupPanel — deleting the selected group clears selectedGroupId'
   })
 
   it.each([
-    [0, 'No camper is in it.'],
+    [0, 'No enrolled camper is in it.'],
     [1, 'This will remove its 1 camper from the group.'],
     [2, 'This will remove all 2 campers from the group.'],
   ])('says what goes with a group of %i, and Cancel deletes nothing', (count, words) => {

@@ -100,6 +100,8 @@ describe('askConfirm', () => {
     const { onAnswer } = open()
     fireEvent.click(button('Delete Group'), { detail: 2 })
     fireEvent.click(screen.getByTestId('modal-backdrop'), { detail: 2 })
+    fireEvent.click(button('Cancel'), { detail: 2 })
+    fireEvent.click(button('Close modal'), { detail: 2 })
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(onAnswer).not.toHaveBeenCalled()
     fireEvent.click(button('Cancel'), { detail: 1 })
@@ -133,6 +135,16 @@ describe('askConfirm', () => {
     fireEvent.click(button('Leave'))
     gone()
     await waitFor(() => expect(onAnswer).toHaveBeenCalledExactlyOnceWith(false))
+  })
+
+  it('is no for a question still waiting behind it, too, when the page is left', async () => {
+    const { onAnswer } = open()
+    const second = vi.fn()
+    act(() => void askConfirm(SWITCH).then(second))
+    fireEvent.click(button('Leave'))
+    gone()
+    await waitFor(() => expect(onAnswer).toHaveBeenCalledExactlyOnceWith(false))
+    await waitFor(() => expect(second).toHaveBeenCalledExactlyOnceWith(false))
   })
 
   it('stands over the solver window (z-9999), which is open while it asks', () => {

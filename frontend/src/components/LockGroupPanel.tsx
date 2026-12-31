@@ -435,12 +435,13 @@ function LockGroupPanel({
     },
   })
 
+  // `count` is who is enrolled. One who cancelled keeps a row in the group, so 0 is not an empty group.
   const askToDelete = async (group: { id: string; name?: string }, count: number) => {
     const yes = await askConfirm({
       title: group.name ? `Delete "${group.name}"?` : 'Delete this group?',
       message:
         count === 0
-          ? 'No camper is in it.'
+          ? 'No enrolled camper is in it.'
           : count === 1
             ? 'This will remove its 1 camper from the group.'
             : `This will remove all ${String(count)} campers from the group.`,
