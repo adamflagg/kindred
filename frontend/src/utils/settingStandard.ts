@@ -51,10 +51,14 @@ export const SETTING_MEANINGS: Partial<Record<string, SettingMeaning>> = {
   'objective.source_multipliers.share_bunk_with': weightOf("a parent's bunk-with request"),
   'objective.source_multipliers.do_not_share_with': weightOf(
     "a parent's keep-apart request",
-    ' Keep-aparts that staff enter are kept whatever the weight.'
+    ' Staff keep-aparts do not go by this weight.'
   ),
-  'objective.source_multipliers.bunking_notes': weightOf('a request from the bunking notes'),
-  'objective.source_multipliers.internal_notes': weightOf('a request from the internal notes'),
+  'objective.source_multipliers.bunking_notes': weightOf(
+    'a bunk-with or keep-apart request from the bunking notes'
+  ),
+  'objective.source_multipliers.internal_notes': weightOf(
+    'a bunk-with or keep-apart request from the internal notes'
+  ),
   'objective.mutual_request_boost': {
     unit: 'x',
     explain: (v) =>

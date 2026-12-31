@@ -20,8 +20,8 @@ describe('SETTING_MEANINGS', () => {
   it.each([
     ['share_bunk_with', "a parent's bunk-with request"],
     ['do_not_share_with', "a parent's keep-apart request"],
-    ['bunking_notes', 'a request from the bunking notes'],
-    ['internal_notes', 'a request from the internal notes'],
+    ['bunking_notes', 'a bunk-with or keep-apart request from the bunking notes'],
+    ['internal_notes', 'a bunk-with or keep-apart request from the internal notes'],
   ])('%s multiplies the points of its requests', (key, what) => {
     const full = `objective.source_multipliers.${key}`
     expect(says(full, 1.1)).toContain(
@@ -32,9 +32,10 @@ describe('SETTING_MEANINGS', () => {
     )
   })
 
-  it('says that a keep-apart staff enter does not depend on the weight', () => {
+  // They are a rule, which gives way in two cases: bunking/solver/constraints/staff_separation.py.
+  it('says that staff keep-aparts do not go by the weight, without promising they are always kept', () => {
     expect(says('objective.source_multipliers.do_not_share_with', 1.5)).toContain(
-      'Keep-aparts that staff enter are kept whatever the weight.'
+      'Staff keep-aparts do not go by this weight.'
     )
   })
 
