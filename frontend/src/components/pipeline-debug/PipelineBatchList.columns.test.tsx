@@ -1,7 +1,9 @@
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { PipelineBatchList } from './PipelineBatchList'
+import type { PipelineSummaryItem } from './types'
 
 /**
  * The width a cell needs for the longest method the pipeline writes, `ai_candidate_disambiguated`, at the kit's 14px
@@ -9,77 +11,163 @@ import { PipelineBatchList } from './PipelineBatchList'
  */
 const LONGEST_METHOD = 204
 
-/** The list's own width in a 1280px window: 1204px, less the 10px scrollbar it gets past about 22 rows. */
-const LIST_AT_1280 = 1194
+/** A long answer of the model: the field holds 1000 letters at most. */
+const LONG_REASONING =
+  'The first name fits three campers in this session. Quentin Wickersham goes to the same school and is in the same grade, so he is the likely one.'
+
+/** What a row measures in these tests, by its Reasoning: jsdom has no layout. */
+const TALL = 91
+const SHORT = 31
+
+function item(id: string, over: Partial<PipelineSummaryItem>): PipelineSummaryItem {
+  return {
+    id,
+    run_id: 'run-1',
+    trace_id: `trace-${id}`,
+    original_request_id: `orig-${id}`,
+    bunk_request_id: null,
+    requester_cm_id: 12345,
+    requester_name: 'Tamsin Kobayashi',
+    target_name: 'Quentin Wickersham',
+    source_field: 'bunk_request_form',
+    session_cm_id: 1000001,
+    request_type: 'bunk_with',
+    final_status: 'RESOLVED',
+    final_confidence: 0.95,
+    resolution_method: 'ai_candidate_disambiguated',
+    phase3_triggered: false,
+    ai_reasoning_summary: '',
+    pre_p1_action: 'parsed',
+    year: 2026,
+    disposition_reason: '',
+    is_reciprocal: false,
+    ...over,
+  }
+}
+
+function show(items: PipelineSummaryItem[]) {
+  render(
+    <PipelineBatchList
+      items={items}
+      filters={{}}
+      onFiltersChange={vi.fn()}
+      onRowClick={vi.fn()}
+      isLoading={false}
+    />
+  )
+}
 
 interface Track {
   least: number
   most: number
 }
 
-/** The column template of one breakpoint: the least and the most of each column. A share of the rest has no most. */
-function tracks(className: string, prefix: string): Track[] {
-  const template = className
-    .split(' ')
-    .find((c) => c.startsWith(`${prefix}grid-cols-[`))!
-    .slice(`${prefix}grid-cols-[`.length, -1)
-  return template.split('_').map((t) => {
-    const px = [...t.matchAll(/(\d+)px/g)].map((m) => Number(m[1]))
-    return { least: px[0]!, most: t.includes('fr') ? Infinity : px.at(-1)! }
-  })
+/** The column template: the least and the most of each column. A share of the rest has no most. */
+function tracks(className: string): Track[] {
+  const templates = className.split(' ').filter((c) => c.includes('grid-cols-['))
+  // One template at every window width: a narrow window scrolls, it does not drop or cut a column.
+  expect(templates).toHaveLength(1)
+  return templates[0]!
+    .slice('grid-cols-['.length, -1)
+    .split('_')
+    .map((t) => {
+      const px = [...t.matchAll(/(\d+)px/g)].map((m) => Number(m[1]))
+      return { least: px[0]!, most: t.includes('fr') ? Infinity : px.at(-1)! }
+    })
 }
 
-const least = (columns: Track[]) => columns.reduce((sum, c) => sum + c.least, 0)
+const column = (name: string) =>
+  screen.getAllByRole('columnheader').findIndex((h) => h.textContent === name)
+const cellOf = (row: HTMLElement, name: string) => row.children[column(name)] as HTMLElement
+const bodyRows = () => within(screen.getByRole('rowgroup')).getAllByRole('row')
+const rowOf = (name: string) => bodyRows().find((r) => r.textContent.includes(name))!
+
+const stubbed = ['clientHeight', 'clientWidth', 'offsetHeight', 'offsetWidth'] as const
+const own = stubbed.map((k) => Object.getOwnPropertyDescriptor(HTMLElement.prototype, k))
+
+beforeEach(() => {
+  for (const k of stubbed) {
+    Object.defineProperty(HTMLElement.prototype, k, {
+      configurable: true,
+      get(this: HTMLElement) {
+        if (k !== 'offsetHeight' || !this.hasAttribute('data-index')) return 600
+        return this.textContent.includes(LONG_REASONING) ? TALL : SHORT
+      },
+    })
+  }
+})
+afterEach(() => {
+  stubbed.forEach((k, i) => {
+    const before = own[i]
+    if (before) Object.defineProperty(HTMLElement.prototype, k, before)
+    else Reflect.deleteProperty(HTMLElement.prototype, k)
+  })
+})
 
 describe('PipelineBatchList columns', () => {
-  it('has room for every method in full, and still for the names', () => {
-    render(
-      <PipelineBatchList
-        items={[
-          {
-            id: 'sum1',
-            run_id: 'run-1',
-            trace_id: 'trace-1',
-            original_request_id: 'orig-1',
-            bunk_request_id: null,
-            requester_cm_id: 12345,
-            requester_name: 'Tamsin Kobayashi',
-            target_name: 'Quentin Wickersham',
-            source_field: 'bunk_request_form',
-            session_cm_id: 1000001,
-            request_type: 'bunk_with',
-            final_status: 'RESOLVED',
-            final_confidence: 0.95,
-            resolution_method: 'ai_candidate_disambiguated',
-            phase3_triggered: false,
-            ai_reasoning_summary: '',
-            pre_p1_action: 'parsed',
-            year: 2026,
-            disposition_reason: '',
-            is_reciprocal: false,
-          },
-        ]}
-        filters={{}}
-        onFiltersChange={vi.fn()}
-        onRowClick={vi.fn()}
-        isLoading={false}
-      />
-    )
+  it('shows Method and Reasoning whole: they wrap, at every window width, with no hover repeating them', () => {
+    show([item('a', { ai_reasoning_summary: LONG_REASONING })])
+    const row = bodyRows()[0]!
+    for (const [name, text] of [
+      ['Method', 'ai_candidate_disambiguated'],
+      ['Reasoning', LONG_REASONING],
+    ] as const) {
+      const cell = cellOf(row, name)
+      expect(cell).toHaveTextContent(text)
+      expect(cell).toHaveClass('!whitespace-normal', '[overflow-wrap:anywhere]')
+      expect(cell).not.toHaveClass('hidden')
+      expect(cell).not.toHaveAttribute('title')
+    }
+    expect(screen.getAllByRole('columnheader')[column('Reasoning')]).not.toHaveClass('hidden')
+  })
+
+  it('is never narrower than its columns: the list scrolls sideways in its own box, head and rows together', () => {
+    show([item('a', {})])
     const head = screen.getAllByRole('row')[0]!
-    const names = screen.getAllByRole('columnheader').map((h) => h.textContent)
-    const method = names.indexOf('Method')
-    expect(method).toBeGreaterThan(0)
-    const small = tracks(head.className, '')
-    const wide = tracks(head.className, 'lg:')
-    expect(small[method]!.most).toBeGreaterThanOrEqual(LONGEST_METHOD)
-    expect(wide[method]!.most).toBeGreaterThanOrEqual(LONGEST_METHOD)
-    // In a 1280px window Method takes all of that, a long run's scrollbar included, and Camper and Target still have
-    // the room of a full name.
-    const others = least(wide.slice(2)) - wide[method]!.least + wide[method]!.most
-    expect((LIST_AT_1280 - others) / 2).toBeGreaterThanOrEqual(148)
-    // In a narrower window Method gives way, so the list starts to scroll sideways no sooner than it did before Method
-    // was widened.
-    expect(least(wide)).toBeLessThanOrEqual(1062)
-    expect(least(small)).toBeLessThanOrEqual(922)
+    const columns = tracks(head.className)
+    expect(tracks(bodyRows()[0]!.className)).toEqual(columns)
+
+    expect(columns[column('Method')]!.least).toBeGreaterThanOrEqual(LONGEST_METHOD)
+    // Camper and Target keep the room of a full name.
+    expect(columns[column('Camper')]!.least).toBeGreaterThanOrEqual(159)
+    expect(columns[column('Target')]!.least).toBeGreaterThanOrEqual(159)
+    // 40 to 60 letters a line, measured in Chrome.
+    expect(columns[column('Reasoning')]!.least).toBeGreaterThanOrEqual(340)
+    expect(columns[column('Reasoning')]!.most).toBeLessThanOrEqual(420)
+
+    const sheet = head.parentElement!
+    expect(sheet).toContainElement(screen.getByRole('rowgroup'))
+    expect(sheet).toHaveStyle({ minWidth: `${columns.reduce((sum, c) => sum + c.least, 0)}px` })
+    expect(sheet.parentElement).toHaveClass('overflow-auto')
+    expect(head).toHaveClass('sticky', 'top-0')
+  })
+
+  it('keeps Reason on the first line of a tall row, beside the other columns', () => {
+    show([item('a', { ai_reasoning_summary: LONG_REASONING, disposition_reason: 'self_ref' })])
+    const cell = cellOf(bodyRows()[0]!, 'Reason')
+    // The cell is as tall as its row, so only the line inside it may be centred.
+    expect(cell).not.toHaveClass('items-center')
+    expect(cell.children).toHaveLength(1)
+    expect(cell.firstElementChild).toHaveClass('flex', 'h-5', 'items-center')
+  })
+
+  it('makes a row as tall as its Reasoning, and keeps that height with the row when the list is sorted', async () => {
+    show([
+      item('a', { requester_name: 'Tamsin Kobayashi', ai_reasoning_summary: LONG_REASONING }),
+      item('b', { requester_name: 'Alistair Bhatt' }),
+      item('c', { requester_name: 'Marlowe Vukovic' }),
+    ])
+    const at = (name: string) => rowOf(name).style.transform
+    expect(rowOf('Tamsin').style.height).toBe('')
+    expect(at('Tamsin')).toBe('translateY(0px)')
+    expect(at('Alistair')).toBe(`translateY(${TALL}px)`)
+    expect(at('Marlowe')).toBe(`translateY(${TALL + SHORT}px)`)
+    expect(screen.getByRole('rowgroup')).toHaveStyle({ height: `${TALL + 2 * SHORT}px` })
+
+    await userEvent.click(screen.getByRole('button', { name: /Camper/ }))
+    expect(at('Alistair')).toBe('translateY(0px)')
+    expect(at('Marlowe')).toBe(`translateY(${SHORT}px)`)
+    expect(at('Tamsin')).toBe(`translateY(${2 * SHORT}px)`)
+    expect(screen.getByRole('rowgroup')).toHaveStyle({ height: `${TALL + 2 * SHORT}px` })
   })
 })
