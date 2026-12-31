@@ -200,6 +200,7 @@ var serialGroups = []struct {
 			"TestABunkPlanSentTwiceIsNotTakenForAnotherPlan",
 			"TestBunkAssignmentsSync_SendsEachPlanNumberOnce",
 			"TestBunkAssignmentsSync_StoresTheSameHoweverManyPlansTheSeasonHas",
+			"TestBunkAssignmentsSync_AnEmptyPageBeforeTheEndStoresAndSweepsNothing",
 			"TestBunkAssignmentsSync_ARefusedRequestStoresAndSweepsNothing",
 			"TestPersonsSync_ARefusedRequestStoresAndSweepsNobody",
 			"TestPersonsSync_ARunStoppedWhileWritingStillLinksEveryone",

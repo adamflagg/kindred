@@ -25,6 +25,7 @@ type longListCampMinder struct {
 	refuse    func(url.Values) bool
 	nobody    func(url.Values) bool // the requests answered without an error and without a row
 	gone      func(id int) bool     // the people left out of an answer
+	count     int                   // the count in every answer, when it is not the rows in that answer
 	answered  int                   // people and groups sent so far
 	refused   int
 }
@@ -63,7 +64,11 @@ func (f *longListCampMinder) RoundTrip(req *http.Request) (*http.Response, error
 		if q.Get("pagenumber") != "1" || (f.nobody != nil && f.nobody(q)) {
 			rows = rows[:0]
 		}
-		body = map[string]any{"TotalCount": len(rows), "Results": rows}
+		count := len(rows)
+		if f.count > 0 {
+			count = f.count
+		}
+		body = map[string]any{"TotalCount": count, "Results": rows}
 		if len(req.URL.String()) > 6500 || (f.refuse != nil && f.refuse(q)) {
 			status, body = http.StatusInternalServerError, map[string]any{"code": 500}
 			f.refused++
@@ -175,6 +180,25 @@ func TestBunkAssignmentsSync_ARefusedRequestStoresAndSweepsNothing(t *testing.T)
 				t.Errorf("stored placements %v, want only the one stored before the run", got)
 			}
 		})
+	}
+}
+
+// A second page that comes back empty while CampMinder counts more placements than the first page can
+// hold is not the end of the list: nothing new is stored, and nothing stored is swept.
+//
+// Not parallel: t.Setenv for the client, and serve swaps a global.
+func TestBunkAssignmentsSync_AnEmptyPageBeforeTheEndStoresAndSweepsNothing(t *testing.T) {
+	app, campMinder := newPlansFixture(t, 3)
+	campMinder.count = LargePageSize + 1
+	campMinder.serve(t)
+
+	status := quietVerdict(NewBunkAssignmentsSync(app, newTestCampMinderClient(t, quietTestYear)))
+
+	if status.Status != statusFailed || !strings.Contains(status.Error, "page 2 came back empty") {
+		t.Errorf("status = %q, error = %q; want %q, naming the empty page", status.Status, status.Error, statusFailed)
+	}
+	if got := assignmentCMIDsForYear(t, app, quietTestYear); len(got) != 1 || !got[8209] {
+		t.Errorf("stored placements %v, want only the one stored before the run", got)
 	}
 }
 

@@ -204,6 +204,10 @@ for {
 }
 ```
 
+A page function checks each page with `emptyTooSoon` (`campminder/client.go`): an empty page that comes before
+the list's own count is reached is an error, never the end of the list. First check that the list's
+`TotalCount` really is its number of rows (it isn't for `GET /bunks`).
+
 **Page size constants:**
 
 - `SmallPageSize = 10` -- For endpoints with known limitations
@@ -222,7 +226,7 @@ call that sends a list:
 - with two lists, each pair of ids is in exactly one request;
 - one failed request is an error for the whole call, never a shorter answer. In `GetPersons` a request
   that names ten people or more and brings nobody has failed (`FewestPeopleNeverAllGone`). An empty answer
-  is ordinary for `GetBunkAssignments`.
+  is ordinary for `GetBunkAssignments` when CampMinder counts no rows either.
 
 A job fetches everything before it writes (`bunk_assignments`, `persons`), so a refused request stores
 nothing and sweeps nothing. The persons job's aid step asks after those writes: a refusal there is counted

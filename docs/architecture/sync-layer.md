@@ -686,10 +686,24 @@ leaves so few alone at the end of a long list, so an answer with nobody is only 
 list is that small. For a season's people the run then sweeps nothing; for the aid step's relatives it
 clears the stored adults. A part that brings some of its people is taken as it is.
 
-`bunk_assignments` has no such rule. A bunk plan nobody is placed in yet brings nothing, so an empty part
-of that list is an ordinary answer, and an empty page is how each part ends. A wrongly empty one only
-matters for a season whose plans and bunks take more than one request or page, and there the 50% guard is
-what holds; the next run stores again what CampMinder still has.
+`bunk_assignments` has no such rule for a part. A bunk plan nobody is placed in yet brings nothing, so a
+part that is empty from its first page, with a count of zero, is an ordinary answer. A wrongly empty one
+only matters for a season whose plans and bunks take more than one request, and there the 50% guard is what
+holds; the next run stores again what CampMinder still has.
+
+### An empty page before the end of a list is a refused request
+
+CampMinder gives a list's length (`TotalCount`) on every page, one past the end included. A page that comes
+back with no rows is the end only when the pages before it had room for that many. Otherwise the call fails
+(`emptyTooSoon`, `campminder/client.go`) and nothing is swept, so what was on that page is not taken for
+gone. A page after the first that is empty and gives no count fails too; for `bunk_assignments` the count of
+the page before it decides, because every one of its requests ends with an empty page.
+
+This holds for the lists read page by page: enrollments, bunk plans, bunk assignments, staff, sessions,
+session groups and custom field definitions. The link to a next page can't take the count's place:
+CampMinder also sends one with a full page that is the last. It doesn't hold for one person's or one
+household's custom answers, whose count has not been checked, or for `GetBunks`: its count is not the number
+of bunks, and it reads one page.
 
 ### A read that fails before the writes stops the run
 
