@@ -158,6 +158,16 @@ describe('HelpMarkTip', () => {
     expect(placed().left).toBe('8px')
   })
 
+  it('stays clear of the strip the page keeps for its scrollbar', () => {
+    const room = vi
+      .spyOn(document.documentElement, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(0, 0, 785, 3000))
+    hoverMarkAt(mark(), 750, 300)
+    // 785 - 320 - 8
+    expect(placed().left).toBe('457px')
+    room.mockRestore()
+  })
+
   it('stands beside its mark in a window too low for under or above', () => {
     setWindow(800, 400)
     hoverMarkAt(mark(), 400, 190)
