@@ -95,6 +95,7 @@ from api.constants.collections import (
     SYNC_RUNS,
 )
 from api.constants.filters import ACTIVE_ENROLLED_FILTER
+from api.constants.paging import PB_PAGE_SIZE
 from api.dependencies import lodging_cache
 from api.services.adult_need_answers import ADULT_NEED_FIELD_CM_IDS, ADULT_NEED_NARRATIVE_FIELD_CM_IDS
 from api.services.jotform_bunking import NAME_ROLES, ROSTER_ROLES, JotformBunkingRows, write_ins_share_filings
@@ -104,6 +105,7 @@ from api.services.lodging_rules import (
     FAMILY_CAMP_REQUEST_TEXT_CM_IDS,
 )
 from api.services.metrics_repository import LINEAGE_SESSION_FIELDS
+from api.services.pb_read import pb_read
 from api.services.person_housing_rules import ADULT_WEEKEND_CABIN_FIELD_CM_IDS, LIVE_HOUSING_FROM_YEAR
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
@@ -161,31 +163,6 @@ AMBIGUOUS_SESSION_KIND = "ambiguous_session"
 # meaningful display order pin the record id, which is stable and indexed.
 # Same defect, same fix as the Go attribution reader in #1877.
 STABLE_SORT = "id"
-
-# Rows per HTTP request for every paged read below.
-#
-# The SDK's `get_full_list(batch: int = 100, ...)` defaults to 100 and recurses
-# once per page, so a read is round-trip-bound rather than row-bound.
-# `_first_family_year_by_household` (behind `fetch_prior_household_cm_ids`)
-# pages every ENROLLED weekend attendee from every year (kindred#2475 moved
-# the prior-household read off `households`, which had no enrollment
-# predicate at all) -- at the default batch of 100 that is still a
-# round-trip-bound read over thousands of rows to produce one boolean per
-# party. At 1000 it was ~1.0s against the smaller `households`
-# read this replaced (#1966); the `attendees` read is pricier per row (each
-# expands `person`), but the same round-trip-bound argument for PAGE_SIZE
-# applies to it unchanged.
-#
-# Applied in ONE place, `_page`, rather than at each call site: `batch` is a
-# parameter of `get_full_list` itself and NOT a member of `query_params`, so
-# putting it in the dict is accepted silently and leaves the default in place.
-# A read that never passes the parameter cannot pass it wrongly.
-#
-# 1000 is the CEILING, not a guess: PocketBase declares `MaxPerPage int = 1000`
-# and `tools/search/provider.go:289` CLAMPS a larger request rather than
-# rejecting it. So a bigger number here would page identically while reading as
-# though it did something.
-PAGE_SIZE = 1000
 
 # Person ids per `fetch_household_family_attendees` attendee read. Each OR term
 # is `person = "<15-char id>" || `, 31 characters, so 100 of them plus the
@@ -357,23 +334,15 @@ def _role_questions(forms: Sequence[Any], roles: Collection[str]) -> str:
 class LodgingRepository:
     """PocketBase access layer for the weekend lodging surface."""
 
-    def __init__(self, pb: PocketBase, *, read_gate: asyncio.Semaphore | None = None) -> None:
+    def __init__(self, pb: PocketBase) -> None:
         self.pb = pb
-        # Caps this instance's concurrent paged reads (kindred#3197 fix 5).
-        # Only the cache warm passes one: a board request builds its own
-        # repository with none, so its own reads never wait on the warm's
-        # gate. A request that misses on a read the warm is running right now
-        # still coalesces onto that fetch (single-flight per key,
-        # `read_through`), so it waits for that one read; the warm takes a
-        # read's key lock only once that read has a slot (`warm_lodging_year`).
-        self._read_gate = read_gate
 
     async def _page(self, collection: str, query_params: dict[str, Any]) -> list[Any]:
-        """Read a whole collection, paging at PAGE_SIZE.
+        """Read a whole collection, paging at PB_PAGE_SIZE, through the shared limit (`pb_read`).
 
         THE ONLY PLACE `get_full_list` IS NAMED. Every paged read goes through
         here so that a read added later cannot forget `batch` -- it never
-        passes one. The earlier shape spelled `batch=PAGE_SIZE` at each of the
+        passes one. The earlier shape spelled `batch=` at each of the
         seventeen call sites and relied on a test to catch the eighteenth,
         which is a weaker guarantee than not having the parameter to forget.
 
@@ -385,18 +354,11 @@ class LodgingRepository:
         all-seasons pass retires a closed season's enrollment CampMinder stopped returning instead of deleting it,
         and a retired row must read as the deleted row it used to be -- no badge, journey year or roster moves.
         """
-        if self._read_gate is None:
-            return await asyncio.to_thread(
-                self.pb.collection(collection).get_full_list,
-                batch=PAGE_SIZE,
-                query_params=query_params,
-            )
-        async with self._read_gate:
-            return await asyncio.to_thread(
-                self.pb.collection(collection).get_full_list,
-                batch=PAGE_SIZE,
-                query_params=query_params,
-            )
+        return await pb_read(
+            self.pb.collection(collection).get_full_list,
+            batch=PB_PAGE_SIZE,
+            query_params=query_params,
+        )
 
     async def fetch_weekend_sessions(self, year: int) -> list[Any]:
         """All family + adult sessions for a year, in display order, retired ones included.
@@ -1218,7 +1180,7 @@ class LodgingRepository:
         caching this leaves nothing for a sync to make stale.
         """
         candidates = f'year = {year} && cabin_assignment != "" && household.year = year && household.cm_id > 0'
-        result = await asyncio.to_thread(
+        result = await pb_read(
             self.pb.collection(FAMILY_CAMP_REGISTRATIONS).get_list,
             1,
             1,
@@ -1337,7 +1299,7 @@ class LodgingRepository:
         `attendees` is the pricier table to page here (each row expands
         `person`), but this is still the once-per-year cross-season read
         #1966/#1976 already bought the round-trip cost down for
-        (batch=PAGE_SIZE); caching is what is left, and it is safe here for
+        (batch=PB_PAGE_SIZE); caching is what is left, and it is safe here for
         the same reason as fetch_households: year-scoped, sync-written only.
         See api/services/lodging_cache.py.
 
@@ -1750,7 +1712,7 @@ class LodgingRepository:
         the registrations read above. The family-camp lane is one page; the
         bunking-CSV lane is two, because it is not narrowed to family-camp
         people at all -- the whole year's rows come back, more than one
-        PAGE_SIZE of 1,000, and most of them belong to households
+        PB_PAGE_SIZE of 1,000, and most of them belong to households
         with no weekend party to hang them on. Narrowing it would need a
         person-id OR clause of the same shape kindred#1966 measured returning
         HTTP 400, so the cache is the lever, exactly as it is there.
@@ -2038,7 +2000,7 @@ class LodgingRepository:
         One page of one row carries the same `total_items` as the full list,
         so a count never needs get_full_list.
         """
-        result = await asyncio.to_thread(
+        result = await pb_read(
             self.pb.collection(collection).get_list,
             1,
             1,
@@ -2139,7 +2101,7 @@ class LodgingRepository:
         that as "unknown", which is a warning; any invented timestamp would
         read as a guarantee.
         """
-        result = await asyncio.to_thread(
+        result = await pb_read(
             self.pb.collection(SYNC_RUNS).get_list,
             1,
             1,
@@ -2492,7 +2454,7 @@ class LodgingRepository:
 
     async def find_push_event(self, record_id: str) -> Any | None:
         try:
-            return await asyncio.to_thread(self.pb.collection(LODGING_WRITE_IN_PUSHES).get_one, record_id)
+            return await pb_read(self.pb.collection(LODGING_WRITE_IN_PUSHES).get_one, record_id)
         except ClientResponseError as exc:
             if exc.status == 404:
                 return None

@@ -9,7 +9,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from api.services.jotform_repository import PAGE_SIZE, JotformRepository
+from api.constants.paging import PB_PAGE_SIZE
+from api.services.jotform_repository import JotformRepository
 
 
 def _pb(rows: list[Any] | None = None) -> MagicMock:
@@ -37,7 +38,7 @@ async def test_every_paged_read_pins_the_batch_and_a_unique_sort_tiebreak(
     pb = _pb()
     await read(JotformRepository(pb))
     kwargs = pb.collection.return_value.get_full_list.call_args.kwargs
-    assert kwargs["batch"] == PAGE_SIZE
+    assert kwargs["batch"] == PB_PAGE_SIZE
     assert kwargs["query_params"]["sort"].split(",")[-1] == "id"
 
 
@@ -143,7 +144,7 @@ async def test_a_weekends_scenarios_are_scoped_to_its_year_and_session() -> None
     kwargs = pb.collection.return_value.get_full_list.call_args.kwargs
     assert kwargs["query_params"]["filter"] == "year = 2026 && session.cm_id = 1000002"
     assert kwargs["query_params"]["sort"].split(",")[-1] == "id"
-    assert kwargs["batch"] == PAGE_SIZE
+    assert kwargs["batch"] == PB_PAGE_SIZE
 
 
 # kindred#2839 follow-up: the Requests tab and every staff action are one

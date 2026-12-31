@@ -11,9 +11,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from api.constants.paging import PB_PAGE_SIZE
 from api.dependencies import lodging_cache
 from api.services.lodging_repository import (
-    PAGE_SIZE,
     WEEKEND_SESSION_TYPES,
     LodgingRepository,
 )
@@ -2320,14 +2320,14 @@ class TestPageSize:
 
     @pytest.mark.asyncio
     async def test_prior_households_page_at_exactly_page_size(self, repo: LodgingRepository, pb: MagicMock) -> None:
-        """The batch must reach the SDK, and must be PAGE_SIZE.
+        """The batch must reach the SDK, and must be PB_PAGE_SIZE.
 
         `batch` is a positional-or-keyword parameter on `get_full_list`, NOT a
         member of `query_params` -- putting it in the dict is silently ignored
         and leaves the default in place.
 
         Asserted as EQUAL to the constant rather than as a lower bound. A
-        `>= 500` assertion passes while somebody "tunes" PAGE_SIZE to 500 and
+        `>= 500` assertion passes while somebody "tunes" PB_PAGE_SIZE to 500 and
         doubles the round trips -- the exact regression this pins. 1000 is also
         PocketBase's `MaxPerPage`, above which it clamps, so there is one
         correct value here and the test should say which.
@@ -2336,7 +2336,7 @@ class TestPageSize:
 
         call = pb.collection.return_value.get_full_list.call_args
         batch = call[1].get("batch", call[0][0] if call[0] else None)
-        assert batch == PAGE_SIZE, f"paged at {batch}, not PAGE_SIZE ({PAGE_SIZE})"
+        assert batch == PB_PAGE_SIZE, f"paged at {batch}, not PB_PAGE_SIZE ({PB_PAGE_SIZE})"
 
     def test_no_read_calls_get_full_list_directly(self) -> None:
         """`_page` is the ONLY place `get_full_list` may be named.

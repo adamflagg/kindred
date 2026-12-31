@@ -67,7 +67,6 @@ from api.schemas.lodging import (
 )
 from api.services.lodging_repository import ADULT_SESSION_TYPE, LodgingRepository
 from api.services.lodging_roster_service import (
-    SUMMARY_ENTRY_CONCURRENCY,
     LodgingRosterService,
     _BathroomIndex,
     _capacity_by_code,
@@ -229,12 +228,11 @@ class LodgingAttributionService:
         roster groups a weekend's active-enrolled attendees by the person's household the same way
         (`_build_household_parties`), so a queue row and that weekend's card read the same children -- and the adults
         are its paired Adult Reg attendees, which the roster folds onto the card. An adult weekend enrols adults
-        directly. One read per weekend, not per row, under its own semaphore of the same width.
+        directly. One read per weekend, not per row.
         """
         pb_id_by_cm_id = {_i(s, "cm_id"): _s(s, "id") for s in sessions}
         type_by_cm_id = {_i(s, "cm_id"): _s(s, "session_type") for s in sessions}
         household_cm_id_by_pb_id = {_s(h, "id"): _i(h, "cm_id") for h in households.values()}
-        gate = asyncio.Semaphore(SUMMARY_ENTRY_CONCURRENCY)
 
         def _by_household(attendees: list[Any]) -> dict[int, list[Any]]:
             by_household: dict[int, list[Any]] = {}
@@ -248,14 +246,13 @@ class LodgingAttributionService:
             return by_household
 
         async def _one(session_cm_id: int) -> tuple[int, _Enrolled]:
-            async with gate:
-                attendees = _by_household(
-                    await self.repository.fetch_attendees_for_session(year, pb_id_by_cm_id[session_cm_id])
-                )
-                if type_by_cm_id[session_cm_id] == ADULT_SESSION_TYPE:
-                    return session_cm_id, _Enrolled(children={}, adults=attendees)
-                adult_reg = _by_household(await self.repository.fetch_adult_reg_attendees(year, session_cm_id))
-                return session_cm_id, _Enrolled(children=attendees, adults=adult_reg)
+            attendees = _by_household(
+                await self.repository.fetch_attendees_for_session(year, pb_id_by_cm_id[session_cm_id])
+            )
+            if type_by_cm_id[session_cm_id] == ADULT_SESSION_TYPE:
+                return session_cm_id, _Enrolled(children={}, adults=attendees)
+            adult_reg = _by_household(await self.repository.fetch_adult_reg_attendees(year, session_cm_id))
+            return session_cm_id, _Enrolled(children=attendees, adults=adult_reg)
 
         async with asyncio.TaskGroup() as tg:
             tasks = [tg.create_task(_one(cm_id)) for cm_id in session_cm_ids if cm_id in pb_id_by_cm_id]
@@ -307,10 +304,9 @@ class LodgingAttributionService:
         units: list[Any],
         label_by_household_cm_id: dict[int, str],
     ) -> dict[int, _WeekendBoard]:
-        gate = asyncio.Semaphore(SUMMARY_ENTRY_CONCURRENCY)
 
         async def _one(session_cm_id: int) -> tuple[int, _WeekendBoard]:
-            async with gate, asyncio.TaskGroup() as inner:
+            async with asyncio.TaskGroup() as inner:
                 availability_task = inner.create_task(self.repository.fetch_availability(year, session_cm_id))
                 write_ins_task = inner.create_task(self.repository.fetch_write_ins(year, session_cm_id))
                 placements_task = inner.create_task(self.repository.fetch_assignments(year, session_cm_id))

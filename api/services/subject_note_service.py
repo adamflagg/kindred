@@ -31,6 +31,8 @@ from api.utils.session_metrics import get_session_from_expand
 from pocketbase import PocketBase
 
 from ..constants.collections import SAVED_SCENARIOS, SUBJECT_NOTES
+from ..constants.paging import PB_PAGE_SIZE
+from .pb_read import pb_read
 from .session_context import build_session_context
 
 # get_full_list pages with LIMIT/OFFSET; without a stable ORDER BY a row can be
@@ -104,7 +106,8 @@ def to_out(record: Any) -> SubjectNoteOut:
 
 
 class SubjectNoteStore:
-    """subject_notes I/O. Every call goes through `asyncio.to_thread`: the SDK is sync."""
+    """subject_notes I/O. The SDK is sync: a read goes through the shared limit (`pb_read`), a save straight to a
+    thread, so it never waits behind reads."""
 
     def __init__(self, pb: PocketBase) -> None:
         self._pb = pb
@@ -113,8 +116,9 @@ class SubjectNoteStore:
         return self._pb.collection(SUBJECT_NOTES)
 
     async def _list(self, filter_str: str) -> list[Any]:
-        rows = await asyncio.to_thread(
+        rows = await pb_read(
             self._collection().get_full_list,
+            batch=PB_PAGE_SIZE,
             query_params={"filter": filter_str, "sort": STABLE_SORT},
         )
         return list(rows)
@@ -196,9 +200,7 @@ class SubjectNoteService:
 
     async def _scenario_session(self, scenario: str, year: int) -> int:
         try:
-            record = await asyncio.to_thread(
-                self._pb.collection(SAVED_SCENARIOS).get_one, scenario, {"expand": "session"}
-            )
+            record = await pb_read(self._pb.collection(SAVED_SCENARIOS).get_one, scenario, {"expand": "session"})
         except ClientResponseError as exc:
             if exc.status == 404:
                 raise ScenarioNotFoundError(f"Scenario {scenario} was not found") from exc

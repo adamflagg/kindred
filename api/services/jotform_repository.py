@@ -32,11 +32,11 @@ from api.constants.collections import (
     SAVED_SCENARIOS,
 )
 from api.constants.filters import ACTIVE_ENROLLED_FILTER
+from api.constants.paging import PB_PAGE_SIZE
 from api.services.lodging_repository import ADULT_SESSION_TYPE, STABLE_SORT
+from api.services.pb_read import pb_read
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
-
-PAGE_SIZE = 1000
 
 # The sessions that take Jotform intake: the adult weekends, and from 2027 the
 # "Adult Reg" sessions (`family_adult`, kindred#3213 re-ruling 2026-10-14) where
@@ -77,8 +77,8 @@ class JotformRepository:
         self.pb = pb
 
     async def _page(self, collection: str, query_params: dict[str, Any]) -> list[Any]:
-        rows: list[Any] = await asyncio.to_thread(
-            self.pb.collection(collection).get_full_list, batch=PAGE_SIZE, query_params=query_params
+        rows: list[Any] = await pb_read(
+            self.pb.collection(collection).get_full_list, batch=PB_PAGE_SIZE, query_params=query_params
         )
         return rows
 

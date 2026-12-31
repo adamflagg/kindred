@@ -35,6 +35,7 @@ from typing import TYPE_CHECKING, Any, TypeGuard
 from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
 from api.constants.collections import LODGING_FRIEND_GROUP_MEMBERS, LODGING_FRIEND_GROUPS
+from api.constants.paging import PB_PAGE_SIZE
 from api.schemas.lodging_friend_groups import (
     FriendGroup,
     FriendGroupCreateRequest,
@@ -44,6 +45,7 @@ from api.schemas.lodging_friend_groups import (
     FriendGroupUpdateRequest,
 )
 from api.services.lodging_roster_service import SessionNotFoundError
+from api.services.pb_read import pb_read
 from api.utils.pb_error import batch_error_to_http, pb_error_to_http
 from api.utils.pb_filters import pb_escape
 from bunking.financial_aid.change_log import new_record_id
@@ -55,12 +57,6 @@ if TYPE_CHECKING:
     from pocketbase import PocketBase
 
 logger = get_logger(__name__)
-
-# Same ceiling and same reason as LodgingRepository.PAGE_SIZE: `batch` is a
-# parameter of `get_full_list` itself and NOT a member of `query_params`, so a
-# batch size put in the dict is accepted silently and leaves the SDK default of
-# 100 in place. 1000 is PocketBase's declared MaxPerPage, not a guess.
-PAGE_SIZE = 1000
 
 # Reads with no meaningful display order pin the record id, which is stable and
 # indexed. `get_full_list` walks LIMIT/OFFSET without an ORDER BY unless given
@@ -98,9 +94,9 @@ class LodgingFriendGroupRepository:
         self.pb = pb
 
     async def _page(self, collection: str, query_params: dict[str, Any]) -> list[Any]:
-        return await asyncio.to_thread(
+        return await pb_read(
             self.pb.collection(collection).get_full_list,
-            batch=PAGE_SIZE,
+            batch=PB_PAGE_SIZE,
             query_params=query_params,
         )
 
@@ -127,7 +123,7 @@ class LodgingFriendGroupRepository:
 
     async def find_group(self, group_id: str) -> Any | None:
         try:
-            return await asyncio.to_thread(self.pb.collection(LODGING_FRIEND_GROUPS).get_one, group_id)
+            return await pb_read(self.pb.collection(LODGING_FRIEND_GROUPS).get_one, group_id)
         except ClientResponseError as exc:
             if exc.status == 404:
                 return None

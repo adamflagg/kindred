@@ -39,7 +39,6 @@ from api.constants.sync_job_writes import SYNC_JOB_WRITES, sync_writes_any
 from api.dependencies import LODGING_CACHE_BACKSTOP_SECONDS, lodging_cache
 from api.services.lodging_cache import CACHED_TABLES_ATTR, LodgingYearCache, cached_by_year
 from api.services.lodging_cache_warm import (
-    WARM_CONCURRENCY,
     cached_read_tables,
     current_season_year,
     reads_depending_on,
@@ -50,6 +49,7 @@ from api.services.lodging_cache_warm import (
 )
 from api.services.lodging_repository import LodgingRepository
 from api.services.lodging_roster_service import LodgingRosterService
+from api.services.pb_read import PB_BACKGROUND_READS
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 ORCHESTRATOR_GO = REPO_ROOT / "pocketbase" / "sync" / "orchestrator.go"
@@ -268,15 +268,10 @@ async def _misses_during(action: Any) -> int:
 
 class TestTheWarmCapsItsPocketBaseConcurrency:
     """kindred#3197 fix 5: the warm used to `gather` every year read at once,
-    which the 12-08 bench measured at 6-9 concurrent PocketBase requests
-    against a target of 5 -- both production cores pinned, and a staff click
-    landing mid-warm queued behind the whole batch. The warm now runs at most
-    WARM_CONCURRENCY reads at a time. Staff-click reads are not gated here;
-    routing them through the shared `pb_read` gate is kindred#3175's call.
+    so a staff click landing mid-warm queued behind the whole batch. Since
+    kindred#3175 it has no limit of its own: it reads in the background lane of
+    the limit every PocketBase read shares.
     """
-
-    def test_the_cap_is_three(self) -> None:
-        assert WARM_CONCURRENCY == 3
 
     @staticmethod
     def _counting_pb(fail_first: bool = False) -> tuple[MagicMock, dict[str, int]]:
@@ -313,8 +308,8 @@ class TestTheWarmCapsItsPocketBaseConcurrency:
         await warm_lodging_year(2027, pb=pb)
 
         # Sanity: without a cap, this many reads would overlap far past it.
-        assert stats["calls"] > WARM_CONCURRENCY
-        assert stats["peak"] <= WARM_CONCURRENCY
+        assert stats["calls"] > PB_BACKGROUND_READS
+        assert stats["peak"] == PB_BACKGROUND_READS
 
     @pytest.mark.asyncio
     async def test_a_failed_read_does_not_stop_the_others(self) -> None:
@@ -324,15 +319,7 @@ class TestTheWarmCapsItsPocketBaseConcurrency:
 
         await warm_lodging_year(2027, pb=pb)
 
-        assert stats["calls"] > WARM_CONCURRENCY
-
-    @pytest.mark.asyncio
-    async def test_a_staff_read_is_not_gated(self) -> None:
-        """Only the warm's own repository is capped. A board request builds a
-        fresh LodgingRepository whose own reads never wait on the warm's gate
-        (one that coalesces onto a read the warm has in flight waits for that
-        read, as it always did -- single-flight per key)."""
-        assert LodgingRepository(MagicMock())._read_gate is None
+        assert stats["calls"] > PB_BACKGROUND_READS
 
     @pytest.mark.asyncio
     async def test_a_staff_read_the_warm_has_not_started_does_not_wait_for_it(self) -> None:
