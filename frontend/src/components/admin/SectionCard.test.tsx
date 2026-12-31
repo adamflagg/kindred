@@ -2,7 +2,7 @@
  * Tests for SectionCard render-bug guard.
  * Verifies that object-typed config values are NOT rendered as [object Object].
  */
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { SectionCard } from './SectionCard'
 import type { ConfigSection, ConfigWithMetadata } from '../../hooks/useSolverConfig'
@@ -166,5 +166,63 @@ describe('SectionCard object-value guard', () => {
 
     // The literal text "null" must not appear in any input
     expect(screen.queryByDisplayValue('null')).toBeNull()
+  })
+})
+
+describe('SectionCard chip and "?" tip', () => {
+  const weight = (value: number): ConfigWithMetadata =>
+    makeItem({
+      category: 'objective',
+      subcategory: 'source_multipliers',
+      config_key: 'internal_notes',
+      value,
+      metadata: {
+        friendly_name: 'Internal Notes Importance',
+        component_type: 'slider',
+        min_value: 0.5,
+        max_value: 3,
+      },
+    })
+
+  const renderRow = (item: ConfigWithMetadata, editedValues: Record<string, string> = {}) =>
+    render(
+      <SectionCard
+        section={makeSection([item])}
+        editedValues={editedValues}
+        onValueChange={() => {}}
+      />
+    )
+
+  it.each([
+    [0.6, 'Reduced', 'This source carries 60% of normal weight-less influential.'],
+    [1, 'Normal', 'This source carries normal weight in decisions.'],
+    [1.1, 'Elevated', 'This source is 1.1x more important than baseline.'],
+    [1.75, 'Elevated', 'This source is 1.75x more important than baseline.'],
+    [3, 'High', 'This source is heavily weighted at 3x normal importance.'],
+  ])('a source weight of %s reads as a multiplier: %s', (value, chip, tip) => {
+    renderRow(weight(value))
+    expect(screen.getByText(chip)).toBeInTheDocument()
+    fireEvent.mouseEnter(screen.getByText('?'))
+    expect(screen.getByText('Multiplier Scale')).toBeInTheDocument()
+    expect(screen.getByText(tip)).toBeInTheDocument()
+  })
+
+  it('a weight moved from 1.5 to 1 stays a multiplier before it is saved', () => {
+    renderRow(weight(1.5), { 'objective.source_multipliers.internal_notes': '1' })
+    expect(screen.getByText('Normal')).toBeInTheDocument()
+    expect(screen.queryByText('Lenient')).toBeNull()
+  })
+
+  it.each([1, 3, 60, 120])('a time limit of %s seconds has no scale to explain', (value) => {
+    renderRow(
+      makeItem({
+        category: 'solver',
+        subcategory: 'time_limit',
+        config_key: 'seconds',
+        value,
+        metadata: { component_type: 'slider', min_value: 1, max_value: 600 },
+      })
+    )
+    expect(screen.queryByText('?')).toBeNull()
   })
 })

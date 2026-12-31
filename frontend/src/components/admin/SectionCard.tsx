@@ -57,9 +57,7 @@ export function SectionCard({
     // Determine scale type for numeric values (not toggles)
     const isNumeric =
       componentType !== 'toggle' && componentType !== 'select' && !isNaN(numericValue)
-    const scaleType = isNumeric
-      ? inferScaleType(item.config_key, numericValue, item.metadata)
-      : 'unknown'
+    const scaleType = isNumeric ? inferScaleType(item.config_key, item.metadata) : 'unknown'
     const showScaleContext = isNumeric && scaleType !== 'unknown'
 
     return (

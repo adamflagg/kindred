@@ -191,19 +191,21 @@ export const SCALE_DEFINITIONS: Record<ScaleType, ScaleDefinition> = {
     min: 0.5,
     max: 3,
     unit: 'x',
+    // On the 0.5-3 scale 1x sits at 0.2 and 2x at 0.6: below 1x is Reduced, 1x alone is Normal,
+    // and High starts at 2x. The same cuts as impactExplainer below.
     levels: [
       {
-        threshold: 0.33,
+        threshold: 0.1999,
         label: 'Reduced',
         tone: 'stone',
       },
       {
-        threshold: 0.5,
+        threshold: 0.2001,
         label: 'Normal',
         tone: 'sky',
       },
       {
-        threshold: 0.75,
+        threshold: 0.5999,
         label: 'Elevated',
         tone: 'amber',
       },
@@ -216,11 +218,11 @@ export const SCALE_DEFINITIONS: Record<ScaleType, ScaleDefinition> = {
     description:
       'Importance multipliers (0.5-3x) scale how much weight a source or factor carries. 1x = baseline importance.',
     impactExplainer: (v) => {
-      if (v < 0.8)
+      if (v < 1)
         return `This source carries ${Math.round(v * 100)}% of normal weight-less influential.`
-      if (v < 1.2) return `This source carries normal weight in decisions.`
-      if (v < 2) return `This source is ${v.toFixed(1)}x more important than baseline.`
-      return `This source is heavily weighted at ${v.toFixed(1)}x normal importance.`
+      if (v === 1) return `This source carries normal weight in decisions.`
+      if (v < 2) return `This source is ${v}x more important than baseline.`
+      return `This source is heavily weighted at ${v}x normal importance.`
     },
   },
   count: {
@@ -310,11 +312,11 @@ export const SCALE_DEFINITIONS: Record<ScaleType, ScaleDefinition> = {
 }
 
 /**
- * Infer scale type from config key and value
+ * Infer scale type from the config key and the setting's range. Never from the value it holds: a
+ * source weight (0.5-3) read as a confidence threshold while it stood at 1 or less.
  */
 export function inferScaleType(
   configKey: string,
-  value: number,
   metadata?: Record<string, unknown> | null
 ): ScaleType {
   const key = configKey.toLowerCase()
@@ -324,19 +326,29 @@ export function inferScaleType(
     return metadata['scale_type'] as ScaleType
   }
 
-  // Use metadata max_value for range checks
   const rawMaxVal = metadata?.['max_value']
-  const maxVal = typeof rawMaxVal === 'number' ? rawMaxVal : value
+  const maxVal = typeof rawMaxVal === 'number' ? rawMaxVal : null
+  // A key with no range is taken at its word.
+  const within = (limit: number) => maxVal === null || maxVal <= limit
+  const countsWholeThings =
+    maxVal !== null &&
+    maxVal > 1 &&
+    maxVal <= 50 &&
+    Number.isInteger(maxVal) &&
+    Number.isInteger(metadata?.['min_value'])
 
   // Infer from key name patterns (order matters - more specific checks first)
   if (key.includes('penalty') || key.includes('violation')) return 'penalty'
-  if (key.includes('threshold') || (key.includes('confidence') && maxVal <= 1)) return 'threshold'
+  // Season setup's "Limited at": how full a session is, in percent. Its row carries no metadata.
+  if (key === 'limited_threshold') return 'percentage'
+  if (key.includes('threshold')) return countsWholeThings ? 'count' : 'threshold'
+  if (key.includes('confidence') && within(1)) return 'threshold'
   if (key.includes('boost') || key.includes('bonus')) return 'boost'
   if (key.includes('days') || key.includes('retention')) return 'days'
   if (
     key.includes('percentage') ||
     key.includes('percent') ||
-    (key.includes('ratio') && maxVal <= 100)
+    (key.includes('ratio') && within(100))
   )
     return 'percentage'
   if (
@@ -345,23 +357,21 @@ export function inferScaleType(
     key.includes('connections') ||
     key.includes('limit') ||
     key.includes('size') ||
-    ((key.includes('max') || key.includes('min')) && maxVal <= 50 && Number.isInteger(value))
+    ((key.includes('max') || key.includes('min')) && countsWholeThings)
   )
     return 'count'
-  if (key.includes('weight') && maxVal <= 2) return 'weight'
+  if (key.includes('weight') && within(2)) return 'weight'
   if (
     key.includes('multiplier') ||
     key.includes('importance') ||
-    (key.includes('weight') && maxVal <= 3)
+    (key.includes('weight') && within(3))
   )
     return 'multiplier'
 
-  // Infer from value ranges (fallback when no metadata)
-  if (value >= 100 && value <= 10000) return 'penalty'
-  if (value > 0 && value <= 1) return 'threshold'
-  if (value > 1 && value <= 3) return 'multiplier'
-  if (value > 0 && value <= 100 && key.includes('score')) return 'boost'
-  if (Number.isInteger(value) && value >= 1 && value <= 20) return 'count'
+  // The key says nothing: a small enough range does. A wider one (seconds, 1-600) has no scale.
+  if (maxVal === null || maxVal <= 0) return 'unknown'
+  if (maxVal <= 1) return 'threshold'
+  if (maxVal <= 3) return 'multiplier'
 
   return 'unknown'
 }
@@ -377,9 +387,11 @@ export function getImpactLevel(
   const scale = SCALE_DEFINITIONS[scaleType]
   if (scale.levels.length === 0) return null
 
-  const rawMinValue = metadata?.['min_value']
+  // 1x is normal in every setting, so a multiplier is read on its own scale, not the setting's range.
+  const range = scaleType === 'multiplier' ? null : metadata
+  const rawMinValue = range?.['min_value']
   const minValue = typeof rawMinValue === 'number' ? rawMinValue : scale.min
-  const rawMaxValue = metadata?.['max_value']
+  const rawMaxValue = range?.['max_value']
   const maxValue = typeof rawMaxValue === 'number' ? rawMaxValue : scale.max
 
   const normalizedValue = (value - minValue) / (maxValue - minValue)

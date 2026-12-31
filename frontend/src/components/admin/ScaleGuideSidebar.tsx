@@ -79,13 +79,14 @@ export function ScaleGuideSidebar({ activeCategory }: ScaleGuideSidebarProps) {
     },
     {
       title: 'Multipliers',
-      range: '1-10x',
+      range: '0.5-3x',
       color: 'bg-sky-500',
       barColors: ['bg-slate-300', 'bg-sky-400', 'bg-forest-400'],
       items: [
-        { label: '1-3x', desc: 'Standard' },
-        { label: '5x', desc: 'Prioritized' },
-        { label: '10x', desc: 'Top priority' },
+        { label: '< 1x', desc: 'Reduced' },
+        { label: '1x', desc: 'Normal' },
+        { label: '1-2x', desc: 'Elevated' },
+        { label: '2x and up', desc: 'High' },
       ],
     },
     {
