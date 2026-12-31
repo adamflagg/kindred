@@ -181,6 +181,16 @@ describe('scaleContext', () => {
       }
     )
 
+    it.each([
+      ['penalty', 2000, 'Moderately enforced: violations only when clearly beneficial.'],
+      ['penalty', 4000, 'Strictly enforced: optimizer avoids unless absolutely necessary.'],
+      ['penalty', 8000, 'Critical rule: optimizer will sacrifice many requests to avoid this.'],
+      ['threshold', 0.95, 'Very strict: most cases need manual review.'],
+      ['multiplier', 0.6, 'of normal weight: less influential.'],
+    ] as const)('should not run two words together in the %s tip at %s', (type, value, ending) => {
+      expect(SCALE_DEFINITIONS[type].impactExplainer(value)).toContain(ending)
+    })
+
     it('should return null for unknown scale type', () => {
       const result = getImpactLevel('unknown', 50)
       expect(result).toBeNull()

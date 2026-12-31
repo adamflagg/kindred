@@ -67,10 +67,10 @@ export const SCALE_DEFINITIONS: Record<ScaleType, ScaleDefinition> = {
       if (v < 1000)
         return `Worth ~${requestsEquiv} request${requestsEquiv !== 1 ? 's' : ''}. Optimizer may allow this violation to satisfy more requests.`
       if (v < 3000)
-        return `Worth ~${requestsEquiv} requests. Moderately enforced-violations only when clearly beneficial.`
+        return `Worth ~${requestsEquiv} requests. Moderately enforced: violations only when clearly beneficial.`
       if (v < 6000)
-        return `Worth ~${requestsEquiv} requests. Strictly enforced-optimizer avoids unless absolutely necessary.`
-      return `Worth ~${requestsEquiv}+ requests. Critical rule-optimizer will sacrifice many requests to avoid this.`
+        return `Worth ~${requestsEquiv} requests. Strictly enforced: optimizer avoids unless absolutely necessary.`
+      return `Worth ~${requestsEquiv}+ requests. Critical rule: optimizer will sacrifice many requests to avoid this.`
     },
   },
   weight: {
@@ -183,7 +183,7 @@ export const SCALE_DEFINITIONS: Record<ScaleType, ScaleDefinition> = {
         return `System requires ${pct}%+ confidence. Most clear cases pass, ambiguous ones need review.`
       if (normalized < 0.9)
         return `System requires ${pct}%+ confidence. Only high-quality matches pass automatically.`
-      return `System requires ${pct}%+ confidence. Very strict-most cases need manual review.`
+      return `System requires ${pct}%+ confidence. Very strict: most cases need manual review.`
     },
   },
   multiplier: {
@@ -219,7 +219,7 @@ export const SCALE_DEFINITIONS: Record<ScaleType, ScaleDefinition> = {
       'Importance multipliers (0.5-3x) scale how much weight a source or factor carries. 1x = baseline importance.',
     impactExplainer: (v) => {
       if (v < 1)
-        return `This source carries ${Math.round(v * 100)}% of normal weight-less influential.`
+        return `This source carries ${Math.round(v * 100)}% of normal weight: less influential.`
       if (v === 1) return `This source carries normal weight in decisions.`
       if (v < 2) return `This source is ${v}x more important than baseline.`
       return `This source is heavily weighted at ${v}x normal importance.`

@@ -194,7 +194,7 @@ describe('SectionCard chip and "?" tip', () => {
     )
 
   it.each([
-    [0.6, 'Reduced', 'This source carries 60% of normal weight-less influential.'],
+    [0.6, 'Reduced', 'This source carries 60% of normal weight: less influential.'],
     [1, 'Normal', 'This source carries normal weight in decisions.'],
     [1.1, 'Elevated', 'This source is 1.1x more important than baseline.'],
     [1.75, 'Elevated', 'This source is 1.75x more important than baseline.'],
