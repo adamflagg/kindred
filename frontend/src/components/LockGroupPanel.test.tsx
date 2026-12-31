@@ -229,6 +229,38 @@ describe('LockGroupPanel — ＋ Add member picker', () => {
     expect(screen.getByRole('option', { name: /liam garcia/i })).toBeInTheDocument()
   })
 
+  it.each(['teddy winterbourne', 'Theodore "Teddy" Winterbourne', 'dore Winter', 'winterbourne'])(
+    'finds a camper by nickname and last name, and by all it found before: %s',
+    (typed) => {
+      mockQueryData = [testGroup]
+      mockContext.getCamperLockGroup = () => null
+      const theodore = {
+        id: 'pb-1',
+        person_cm_id: 1000001,
+        name: 'Theodore Winterbourne',
+        first_name: 'Theodore',
+        last_name: 'Winterbourne',
+        preferred_name: 'Teddy',
+      }
+      render(
+        <LockGroupPanel
+          isOpen={true}
+          onClose={() => {}}
+          sessionPbId="sess-1"
+          scenarioId="scn-1"
+          selectedGroupId="group-abc"
+          sessionCampers={[
+            theodore as never,
+            { id: 'pb-2', person_cm_id: 1000002, name: 'Liam Garcia' } as never,
+          ]}
+        />
+      )
+      fireEvent.click(screen.getByRole('button', { name: /add member/i }))
+      fireEvent.change(screen.getByPlaceholderText(/filter campers/i), { target: { value: typed } })
+      expect(screen.getByRole('option')).toHaveTextContent('Theodore Winterbourne')
+    }
+  )
+
   it('invokes addCamperToGroup with the selected camper + group id', async () => {
     const addCamperToGroup = vi.fn().mockResolvedValue(undefined)
     mockQueryData = [testGroup]
@@ -571,7 +603,13 @@ describe('LockGroupPanel — who can be in a group', () => {
 describe('LockGroupPanel — a camper who is not enrolled', () => {
   const testGroup = { id: 'group-abc', name: 'Pond pals', color: '#ec4899' }
   const SESSION = { id: 's2', cm_id: 1002, name: 'Session 2', session_type: 'main' }
-  const saved = (cmId: number, last: string, gender: string, enrolment: object = {}) => ({
+  const saved = (
+    cmId: number,
+    last: string,
+    gender: string,
+    enrolment: object = {},
+    preferred_name = ''
+  ) => ({
     id: `mem-${cmId}`,
     group: 'group-abc',
     attendee: `att-${cmId}`,
@@ -582,7 +620,14 @@ describe('LockGroupPanel — a camper who is not enrolled', () => {
         retired_at: '',
         ...enrolment,
         expand: {
-          person: { id: `p${cmId}`, cm_id: cmId, first_name: 'Pilar', last_name: last, gender },
+          person: {
+            id: `p${cmId}`,
+            cm_id: cmId,
+            first_name: 'Pilar',
+            last_name: last,
+            preferred_name,
+            gender,
+          },
           session: SESSION,
         },
       },
@@ -613,6 +658,15 @@ describe('LockGroupPanel — a camper who is not enrolled', () => {
     expect(screen.queryByText('Pilar Nakagawa')).not.toBeInTheDocument()
     expect(screen.getByText('• 2 campers')).toBeVisible()
     expect(screen.getByText('1 group • 2 campers locked')).toBeVisible()
+  })
+
+  it.each([
+    ['Pip Birdsong', 'Pip Birdsong'],
+    ['pilar', 'Pilar Birdsong'],
+    ['Birdsong', 'Birdsong Birdsong'],
+  ])('names a member whose nickname is "%s" %s', (preferred, shown) => {
+    show([saved(1, 'Birdsong', 'F', {}, preferred)])
+    expect(screen.getByText(shown)).toBeVisible()
   })
 
   it('does not set off a warning, nor narrow who can be added', () => {

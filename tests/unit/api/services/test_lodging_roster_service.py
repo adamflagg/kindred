@@ -1493,6 +1493,26 @@ class TestAdultRegOnFamilyBoard:
         assert party.party_size == 3
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("stored", "typed"),
+        [("AnnaLise", "AnnaLise Rook"), ("AnnaLise Rook", "AnnaLise Rook"), ('"Annie"', '"Annie" Rook')],
+    )
+    async def test_adult_reg_adult_typed_as_the_nickname_is_stored_counts_once(self, stored: str, typed: str) -> None:
+        # The card prints neither spelling, but the family's form may hold it.
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_households={"hh_1": _household()},
+            fetch_attendees_for_session=[_child()],
+            fetch_family_camp_adults={"hh_1": [_adult(1, "Olivia Johnson"), _adult(2, typed)]},
+            fetch_adult_reg_attendees=[_adult_reg(1000050, "Anna Lise", "Rook", "hh_1", 2000001, preferred=stored)],
+        )
+
+        party = (await LodgingRosterService(repo).build_roster(2026, 1000001)).parties[0]
+
+        assert [a.adult_reg for a in party.adults] == [False, True]
+        assert party.party_size == 3
+
+    @pytest.mark.asyncio
     async def test_slot_typed_by_nickname_counts_the_adult_once(self) -> None:
         # The form says "Sam", CampMinder says "Samuel": one adult, one bed.
         repo = _repo(
@@ -11828,7 +11848,10 @@ class TestANicknameThatHoldsTheLastName:
     @pytest.mark.parametrize(
         ("first", "last", "preferred", "shown"),
         [
-            ("Marcus", "Adeyemi", "Adeyemi", "Marcus Adeyemi"),  # the nickname IS the last name
+            # The nickname IS the last name: shown, or staff would not know to say it (owner, 2026-12-28).
+            ("Marcus", "Adeyemi", "Adeyemi", "Adeyemi Adeyemi"),
+            ("Marcus", "Adeyemi", "marcus", "Marcus Adeyemi"),  # only the first name again
+            ("Theodore", "Winterbourne", '"Teddy"', "Teddy Winterbourne"),  # without its quotes
             ("Fiona", "Lindqvist", "Fiona Lindqvist", "Fiona Lindqvist"),  # the whole name again
             (
                 "Theodore",
@@ -11848,7 +11871,8 @@ class TestANicknameThatHoldsTheLastName:
     @pytest.mark.parametrize(
         ("first", "last", "preferred", "nickname"),
         [
-            ("Marcus", "Adeyemi", "Adeyemi", ""),  # nothing left to put between the names
+            ("Marcus", "Adeyemi", "Adeyemi", "Adeyemi"),
+            ("Marcus", "Adeyemi", "marcus", ""),  # nothing new to put between the names
             ("Theodore", "Winterbourne", "Teddy winterbourne ", "Teddy"),
             ("Pieter", "Van Der Zwaan", "Piet van der Zwaan", "Piet"),
             ("Theodore", "Winterbourne", "Teddy", "Teddy"),
@@ -11878,3 +11902,26 @@ class TestANicknameThatHoldsTheLastName:
         )
         roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
         assert roster.parties[0].display_name == "Imogen · Yusuf Chakraborty"
+
+    @pytest.mark.asyncio
+    async def test_the_name_a_nickname_stands_in_for_is_sent_too_so_a_search_still_finds_it(self) -> None:
+        child = _child(1000060, "Marcus", "Adeyemi")
+        child.expand["person"].preferred_name = "Adeyemi"
+        family = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_attendees_for_session=[child, _child(1000061, "Yusuf", "Adeyemi")],
+            fetch_households={"hh_1": _household()},
+            fetch_adult_reg_attendees=[_adult_reg(1000050, "Imogen", "Adeyemi", "hh_1", 2000001, preferred="Immy")],
+        )
+        party = (await LodgingRosterService(family).build_roster(2026, 1000001)).parties[0]
+        assert {c.display_name: c.legal_name for c in party.children} == {
+            "Adeyemi Adeyemi": "Marcus Adeyemi",
+            "Yusuf Adeyemi": "",
+        }
+        assert [(a.display_name, a.legal_name) for a in party.adults] == [("Immy Adeyemi", "Imogen Adeyemi")]
+
+        guest = _guest(first="Bruno", last="Rook")
+        guest.expand["person"].preferred_name = "Rook"
+        adults = _repo(fetch_session=ADULT_SESSION, fetch_attendees_for_session=[guest])
+        party = (await LodgingRosterService(adults).build_roster(2026, 1000002)).parties[0]
+        assert [(a.display_name, a.legal_name) for a in party.adults] == [("Rook Rook", "Bruno Rook")]

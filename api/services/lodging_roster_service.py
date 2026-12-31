@@ -105,11 +105,11 @@ from api.services.session_lineage_loader import load_session_lineages
 from api.utils.location_label import person_location
 from bunking.camp_time import pacific_today
 from bunking.households.family_name import (
+    distinct_nickname,
     family_label,
     family_surnames,
     family_surnames_across_years,
     household_display_name,
-    nickname_without_last_name,
 )
 from bunking.logging_config import get_logger
 from bunking.session_lineage import SessionLineages
@@ -644,15 +644,17 @@ def _person_display_name(person: Any) -> str:
 
 
 def _person_first_name(person: Any) -> str:
-    """The name in front of the last name: the nickname when there is one, else the first name.
-
-    A nickname that was only the last name again gives way to the first name (`nickname_without_last_name`).
-    """
+    """The name in front of the last name: the nickname when it says something new, else the first name."""
     return _nickname(person) or _s(person, "first_name")
 
 
 def _nickname(person: Any) -> str:
-    return nickname_without_last_name(_s(person, "preferred_name"), _s(person, "last_name"))
+    return distinct_nickname(_s(person, "first_name"), _s(person, "preferred_name"), _s(person, "last_name"))
+
+
+def _person_legal_name(person: Any) -> str:
+    """`PartyAdult.legal_name`: "" unless `_person_display_name` leads with a nickname."""
+    return f"{_s(person, 'first_name')} {_s(person, 'last_name')}".strip() if _nickname(person) else ""
 
 
 def _guest_identity(person: Any) -> GuestIdentity:
@@ -664,7 +666,7 @@ def _guest_identity(person: Any) -> GuestIdentity:
     return GuestIdentity(
         first_name=_s(person, "first_name").strip(),
         last_name=_s(person, "last_name").strip(),
-        preferred_name=_nickname(person).strip(),
+        preferred_name=_nickname(person),
         gender=_s(person, "gender").strip(),
         pronouns=answer("gender_pronoun"),
         gender_identity=answer("gender_identity"),
@@ -676,6 +678,14 @@ def _guest_identity(person: Any) -> GuestIdentity:
 def _name_key(name: str) -> str:
     """Casefolded, whitespace-collapsed -- how a typed slot name matches a person."""
     return " ".join(name.split()).casefold()
+
+
+def _stored_nickname_key(person: Any) -> str:
+    """The nickname as CampMinder stores it, with the last name: a form may hold the spelling the card does not print
+    ("AnnaLise" of Anna Lise, or one in quotes). The first name stands in when there is none."""
+    nickname = _name_key(_s(person, "preferred_name") or _s(person, "first_name"))
+    last = _name_key(_s(person, "last_name"))
+    return nickname if nickname.endswith(f" {last}") else _name_key(f"{nickname} {last}")
 
 
 def _slot_is_nickname_of(slot: PartyAdult, person: Any) -> bool:
@@ -706,7 +716,7 @@ def _match_adult_reg_slots(slots: list[PartyAdult], people: list[tuple[Any, int]
 
     A matched adult is ONE bed, flagged; an unmatched one is added. Two passes:
 
-    1. Exact name, preferred or legal. A slot is claimed once, so two adults
+    1. Exact name, preferred (as printed or as stored) or legal. A slot is claimed once, so two adults
        of one name (Sr/Jr) never share it -- the second is added.
     2. Nickname (`_slot_is_nickname_of`), ONLY when it is unambiguous both
        ways: the adult fits exactly one open slot, and no other joining adult
@@ -720,6 +730,7 @@ def _match_adult_reg_slots(slots: list[PartyAdult], people: list[tuple[Any, int]
         keys = {
             _name_key(_person_display_name(person)),
             _name_key(f"{_s(person, 'first_name')} {_s(person, 'last_name')}"),
+            _stored_nickname_key(person),
         }
         slot = next((s for s in open_slots if _name_key(s.display_name) in keys), None)
         if slot is not None:
@@ -957,6 +968,7 @@ def _party_child(
     return PartyChild(
         person_cm_id=_i(child, "cm_id"),
         display_name=_person_display_name(child),
+        legal_name=_person_legal_name(child),
         # The same column `_person_display_name` appends, sent separately so
         # the client never has to split it back off (kindred#2180) -- some of
         # 2026's rostered children have a SPACE inside their own last_name,
@@ -4041,6 +4053,7 @@ class LodgingRosterService:
                         PartyAdult(
                             adult_number=1,
                             display_name=_person_display_name(person),
+                            legal_name=_person_legal_name(person),
                             age=_shown_age(person, ages_as_of),
                         )
                     ],
@@ -4289,6 +4302,7 @@ class LodgingRosterService:
                         PartyAdult(
                             adult_number=max((a.adult_number for a in family_party.adults), default=0) + 1,
                             display_name=name,
+                            legal_name=_person_legal_name(person),
                             last_name=_s(person, "last_name").strip(),
                             age=_shown_age(person, ages_as_of),
                             adult_reg=True,
@@ -4329,6 +4343,7 @@ class LodgingRosterService:
                         PartyAdult(
                             adult_number=index,
                             display_name=_person_display_name(person),
+                            legal_name=_person_legal_name(person),
                             last_name=_s(person, "last_name").strip(),
                             age=_shown_age(person, ages_as_of),
                             adult_reg=True,
@@ -4382,6 +4397,7 @@ class LodgingRosterService:
                         PartyAdult(
                             adult_number=1,
                             display_name=_person_display_name(person),
+                            legal_name=_person_legal_name(person),
                             age=_shown_age(person, ages_as_of),
                             adult_reg=True,
                             person_cm_id=person_cm_id,

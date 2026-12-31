@@ -49,7 +49,8 @@ export interface FloatingQueueBadgeProps<T> {
    * text puts 10 before 9 (kindred#2859).
    */
   sortKey: (item: T) => Array<string | number>
-  getSearchText: (item: T) => string
+  /** Is this what was typed? Asked only with something typed. */
+  matches: (item: T, typed: string) => boolean
   /** Given the sorted-and-filtered items, render the list body. */
   renderList: (visible: T[]) => ReactNode
   /** "Unassigned" | "Unplaced" — the header word and half the button title. */
@@ -101,7 +102,7 @@ export interface FloatingQueueBadgeProps<T> {
 export function FloatingQueueBadge<T>({
   items,
   sortKey,
-  getSearchText,
+  matches,
   renderList,
   label,
   noun,
@@ -174,9 +175,8 @@ export function FloatingQueueBadge<T>({
     const grouped = itemFilter ? sorted.filter((item) => itemFilter(item)) : sorted
 
     if (!trimmedSearchTerm) return grouped
-    const term = trimmedSearchTerm.toLowerCase()
-    return grouped.filter((item) => getSearchText(item).toLowerCase().includes(term))
-  }, [items, trimmedSearchTerm, sortKey, getSearchText, itemFilter])
+    return grouped.filter((item) => matches(item, trimmedSearchTerm))
+  }, [items, trimmedSearchTerm, sortKey, matches, itemFilter])
 
   // Record the unfiltered height so the next render CAN pin it. `useLayoutEffect`
   // because a `useEffect` would measure a frame late and let the jump paint once.

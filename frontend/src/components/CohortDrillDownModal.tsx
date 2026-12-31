@@ -15,6 +15,7 @@ import { Link, useLocation } from 'react-router'
 import { keepSeason } from '../utils/programUrls'
 import { Modal } from '../kit/Modal'
 import { formatGradeOrdinal, GRADUATED_GRADE, GRADUATED_LONG } from '../utils/gradeUtils'
+import { calledFullName } from '../utils/nickname'
 import type { CohortMatchedAttendee } from '../hooks/useCamperCohorts'
 import type { CohortRelationsMap } from '../hooks/useCohortRequestRelations'
 import { Chip } from '../kit/Chip'
@@ -63,8 +64,11 @@ const KIND_TITLE: Record<CohortKind, string> = {
 }
 
 function displayName(a: CohortMatchedAttendee): string {
-  const first = a.preferredName?.trim() || a.firstName
-  return `${first} ${a.lastName}`.trim()
+  return calledFullName({
+    first_name: a.firstName,
+    preferred_name: a.preferredName,
+    last_name: a.lastName,
+  })
 }
 
 function getRelationBadge(

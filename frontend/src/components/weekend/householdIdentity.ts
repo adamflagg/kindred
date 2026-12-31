@@ -17,6 +17,7 @@
  * on the card.
  */
 import type { PartyAdultRow, PartyChildRow, RosterPartyRow } from '../../types/lodging'
+import { sameNameKey } from '../../utils/nickname'
 
 /**
  * Tokens a registrant types into an unused `family_camp_adults` slot instead
@@ -108,9 +109,24 @@ export function partyIdentityLabel(party: RosterPartyRow): string {
 export function partySearchText(party: RosterPartyRow): string {
   return [
     partyIdentityLabel(party),
-    ...(party.adults ?? []).map((adult) => adult.display_name ?? ''),
-    ...(party.children ?? []).map((child) => child.display_name ?? ''),
+    ...[...(party.adults ?? []), ...(party.children ?? [])].flatMap((person) => [
+      person.display_name ?? '',
+      // Empty unless `display_name` leads with a nickname: Rook Rook is found as Bruno Rook too.
+      person.legal_name ?? '',
+    ]),
   ].join(' ')
+}
+
+/**
+ * Is this party what was typed? The one search of the queue and the placement picker. Each name is searched without its
+ * spaces too: a nickname "AnnaLise" of Anna Lise is not printed, but staff may type it.
+ */
+export function partyMatches(party: RosterPartyRow, typed: string): boolean {
+  if (partySearchText(party).toLowerCase().includes(typed.toLowerCase())) return true
+  const key = sameNameKey(typed)
+  return [...(party.adults ?? []), ...(party.children ?? [])].some((person) =>
+    sameNameKey(person.display_name ?? '').includes(key)
+  )
 }
 
 /**

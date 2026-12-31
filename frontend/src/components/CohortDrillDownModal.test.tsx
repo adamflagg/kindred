@@ -64,6 +64,24 @@ describe('CohortDrillDownModal', () => {
     expect(screen.getByText(/Sam Johnson/)).toBeInTheDocument()
   })
 
+  it.each([
+    ['Lee Garcia', 'Lee Garcia'],
+    ['liam', 'Liam Garcia'],
+    ['Garcia', 'Garcia Garcia'],
+  ])('names a camper whose nickname is "%s" %s', (preferredName, shown) => {
+    render(
+      <CohortDrillDownModal
+        selfDisplayName="Emma"
+        open
+        kind="school"
+        label="Riverside Elementary"
+        attendees={[makeMatch({ preferredName })]}
+        onClose={() => {}}
+      />
+    )
+    expect(screen.getByRole('link', { name: shown })).toBeInTheDocument()
+  })
+
   it('renders camper names as links to /camper/{personCmId} that open in a new tab', () => {
     render(
       <CohortDrillDownModal

@@ -162,7 +162,13 @@ func TestRosterCamperName(t *testing.T) {
 		{"falls back when preferred is whitespace", " ", "Oliver", "Chen", "Oliver Chen"},
 		{"no surname", "", "Oliver", "", "Oliver"},
 		// The last name typed into the nickname too: written once, as the weekend cards do.
-		{"nickname is the last name", "Adeyemi", "Marcus", "Adeyemi", "Marcus Adeyemi"},
+		// Shown though it is the last name: staff would not know to say it (owner, 2026-12-28).
+		{"nickname is the last name", "Adeyemi", "Marcus", "Adeyemi", "Adeyemi Adeyemi"},
+		{"nickname is the first name in small letters", "marcus", "Marcus", "Adeyemi", "Marcus Adeyemi"},
+		{"nickname is the whole name without its space", "marcusadeyemi", "Marcus", "Adeyemi", "Marcus Adeyemi"},
+		{"nickname in quotes", "\"Teddy\"", "Theodore", "Winterbourne", "Teddy Winterbourne"},
+		{"nickname in curly quotes, last name after it", "“Teddy” Winterbourne", "Theodore", "Winterbourne",
+			"Teddy Winterbourne"},
 		{"nickname is the whole name", "Fiona Lindqvist", "Fiona", "Lindqvist", "Fiona Lindqvist"},
 		{"nickname with the last name after it", "Teddy winterbourne", "Theodore", "Winterbourne", "Teddy Winterbourne"},
 		{"last name of several words", "Piet van der Zwaan", "Pieter", "Van Der Zwaan", "Piet Van Der Zwaan"},

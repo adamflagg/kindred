@@ -85,7 +85,7 @@ describe('TabRowTodo', () => {
         <FloatingQueueBadge
           items={['Birdsong']}
           sortKey={(x) => [x]}
-          getSearchText={(x) => x}
+          matches={(x, typed) => x.includes(typed)}
           renderList={(rows) => rows.join()}
           label="Unplaced"
           noun="families"

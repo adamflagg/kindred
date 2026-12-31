@@ -153,15 +153,27 @@ def family_label(surnames: Iterable[str], *, wrapper: bool) -> str:
     return f"The {joined} Family" if wrapper else joined
 
 
-def nickname_without_last_name(nickname: str, last_name: str) -> str:
-    """A nickname, less the last name some families type into it too ("Teddy Winterbourne" is "Teddy").
+_OUTER_QUOTES = " \t\n\"“”'"
 
-    Every caller writes the last name itself, so left in it would be printed twice. "" when the nickname was nothing
-    else. Only whole words count: "Brook" stays "Brook" for a Rook."""
-    words, last = nickname.split(), last_name.casefold().split()
-    if last and [word.casefold() for word in words[-len(last) :]] == last:
-        return " ".join(words[: -len(last)])
-    return nickname
+
+def _same_name_key(name: str) -> str:
+    """ "Anna Lise", "anna lise" and "AnnaLise" are one name."""
+    return "".join(name.split()).casefold()
+
+
+def distinct_nickname(first_name: str, nickname: str, last_name: str) -> str:
+    """The nickname to print, without quotes round it, or "" when it is only the first name or the whole name again.
+
+    The twin of the frontend's `distinctNickname` (`utils/nickname.ts`) and of Go's `rosterCamperName`. Every caller
+    writes the last name itself, so one typed after the nickname too is taken off ("Teddy Winterbourne" is "Teddy").
+    Only whole words count: "Brook" stays "Brook" for a Rook. A nickname that is the last name and nothing else is
+    kept: staff would not know to call him Rook if the card just said Bruno Rook (owner, 2026-12-28)."""
+    words, last = nickname.strip(_OUTER_QUOTES).split(), last_name.casefold().split()
+    if len(words) > len(last) > 0 and [word.casefold() for word in words[-len(last) :]] == last:
+        words = words[: -len(last)]
+    shown = " ".join(words).strip(_OUTER_QUOTES)
+    repeats = {_same_name_key(first_name), _same_name_key(first_name + last_name)}
+    return "" if _same_name_key(shown) in repeats else shown
 
 
 def household_display_name(household: Any | None, cm_id: int) -> str:

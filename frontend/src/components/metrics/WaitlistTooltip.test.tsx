@@ -107,4 +107,30 @@ describe('WaitlistTooltip', () => {
     expect(screen.getByText('1,350 girls waitlisted')).toBeInTheDocument()
     expect(screen.getByText('+ 1,347 more')).toBeInTheDocument()
   })
+
+  it.each([
+    ['', 'Theodore W.'],
+    ['theodore', 'Theodore W.'],
+    ['Teddy Winterbourne', 'Teddy W.'],
+    ['Winterbourne', 'Winterbourne W.'],
+  ])('names somebody whose nickname is "%s" %s', (preferred_name, shown) => {
+    const theodore = {
+      person_id: 1,
+      first_name: 'Theodore',
+      last_name: 'Winterbourne',
+      preferred_name,
+      position: 1,
+      grade: 3,
+    }
+    render(
+      <WaitlistTooltip
+        isVisible
+        position={{ x: 100, y: 100 }}
+        totalCount={1}
+        genderLabel="boys"
+        persons={[theodore]}
+      />
+    )
+    expect(screen.getByText(/ W\.$/)).toHaveTextContent(new RegExp(`^#1 ${shown}$`))
+  })
 })

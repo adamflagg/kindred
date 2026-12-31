@@ -11,6 +11,7 @@ import { formatAge } from '../../utils/age'
 import { sessionName } from '../../utils/sessionName'
 import { ageText } from '../../utils/displayAge'
 import { formatGradeName } from '../../utils/gradeUtils'
+import { calledFullName } from '../../utils/nickname'
 import { StatusBadge } from '../StatusBadge'
 import { useYear } from '../../hooks/useCurrentYear'
 import type { SiblingWithEnrollment } from '../../hooks/camper/types'
@@ -68,7 +69,7 @@ export function SiblingsPanel({
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
                     <span className="text-foreground group-hover:text-forest-700 dark:group-hover:text-forest-300 truncate text-sm font-medium transition-colors">
-                      {sibling.preferred_name || sibling.first_name} {sibling.last_name}
+                      {calledFullName(sibling)}
                     </span>
                     <StatusBadge status={sibling.attendeeStatus} />
                   </div>

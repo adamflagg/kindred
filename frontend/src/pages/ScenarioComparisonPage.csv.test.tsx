@@ -179,3 +179,16 @@ it('keeps the file, and staff out of it, when a later refresh fails: what was re
     expect(lines().slice(1)).toEqual(['1001,Pilar,Birdsong,G-2,G-1,Session 2,11,8,5,Moved'])
   }
 })
+
+it.each([
+  ['Pip Birdsong', 'Pip'],
+  ['pilar', 'Pilar'],
+  ['Birdsong', 'Birdsong'],
+])('names a camper whose nickname is "%s" %s, on screen and in the file', async (nick, first) => {
+  data['bunk_assignments'] = [assignment('b1', 'G-1', undefined, { preferred_name: nick })]
+  data['bunk_assignments_draft'] = [assignment('b2', 'G-2', undefined, { preferred_name: nick })]
+  await compare()
+  fireEvent.click(await screen.findByRole('button', { name: 'Export All' }))
+  expect(lines()[1]).toMatch(new RegExp(`^1001,${first},Birdsong,`))
+  expect(screen.getAllByText(`${first} Birdsong`)[0]).toBeInTheDocument()
+})

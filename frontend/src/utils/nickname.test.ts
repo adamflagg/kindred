@@ -1,7 +1,13 @@
 /** How a person's name and nickname are printed and searched. Fictional names only. */
 import { describe, expect, it } from 'vitest'
 
-import { distinctNickname, matchesPersonName, nameWithNickname } from './nickname'
+import {
+  calledFullName,
+  calledName,
+  distinctNickname,
+  matchesPersonName,
+  nameWithNickname,
+} from './nickname'
 
 const FELIX = { first_name: 'Felix', last_name: 'McGyamfi', preferred_name: '"Lix"' }
 
@@ -40,6 +46,24 @@ describe('distinctNickname', () => {
     expect(distinctNickname('Bruno', 'Bru', 'Rook')).toBe('Bru')
     expect(distinctNickname('Bruno', 'Rookie', 'Rook')).toBe('Rookie')
     expect(distinctNickname('Bruno', 'Brook', 'Rook')).toBe('Brook')
+  })
+})
+
+describe('calledName, for a line with room for one name', () => {
+  it.each([
+    ['Lix', 'Lix McGyamfi'],
+    ['Lix McGyamfi', 'Lix McGyamfi'],
+    ['McGyamfi', 'McGyamfi McGyamfi'],
+    ['felix', 'Felix McGyamfi'],
+    ['', 'Felix McGyamfi'],
+    [null, 'Felix McGyamfi'],
+  ])('reads %s as %s', (preferred_name, shown) => {
+    expect(calledFullName({ ...FELIX, preferred_name })).toBe(shown)
+  })
+
+  it('leaves no gap for a missing name', () => {
+    expect(calledName({})).toBe('')
+    expect(calledFullName({ first_name: 'Felix', last_name: '' })).toBe('Felix')
   })
 })
 

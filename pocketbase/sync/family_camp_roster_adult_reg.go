@@ -19,8 +19,12 @@ import (
 type rosterAdultReg struct {
 	Name      string // as a camper's: preferred name first
 	LegalName string
-	Last      string
-	Email     string
+	// StoredName is the nickname as CampMinder stores it, with the last name: a
+	// form may hold the spelling the sheet does not print ("AnnaLise" of Anna
+	// Lise, or one in quotes). The first name stands in when there is none.
+	StoredName string
+	Last       string
+	Email      string
 }
 
 // addRosterAdultReg adds the weekend's Adult Reg adults to households, creating
@@ -54,11 +58,19 @@ func addRosterAdultReg(app core.App, year, weekendCMID int, households map[strin
 
 	for _, person := range persons {
 		first, last := person.GetString("first_name"), strings.TrimSpace(person.GetString("last_name"))
+		stored := strings.TrimSpace(person.GetString("preferred_name"))
+		if stored == "" {
+			stored = first
+		}
+		if !strings.HasSuffix(rosterNameKey(stored), " "+rosterNameKey(last)) {
+			stored += " " + last
+		}
 		adult := rosterAdultReg{
-			Name:      rosterCamperName(person.GetString("preferred_name"), first, last),
-			LegalName: rosterCamperName("", first, last),
-			Last:      last,
-			Email:     strings.TrimSpace(person.GetString("primary_email")),
+			Name:       rosterCamperName(person.GetString("preferred_name"), first, last),
+			LegalName:  rosterCamperName("", first, last),
+			StoredName: stored,
+			Last:       last,
+			Email:      strings.TrimSpace(person.GetString("primary_email")),
 		}
 		if adult.Name == "" {
 			continue
@@ -98,8 +110,8 @@ func sortRosterAdultReg(adults []rosterAdultReg) {
 // listed.
 //
 // Exact names only: the preferred one for everybody first, then the legal one
-// against the rows still free, so nobody takes a row that is somebody else's
-// preferred name. The board also matches nicknames; a miss here lists someone
+// and the nickname as stored against the rows still free, so nobody takes a row
+// that is somebody else's preferred name. The board also matches nicknames; a miss here lists someone
 // twice, which staff can see, where a wrong match hides them.
 func joinRosterAdultReg(typed []rosterAdult, adultReg []rosterAdultReg) []rosterAdult {
 	joined := slices.Clone(typed)
@@ -108,6 +120,7 @@ func joinRosterAdultReg(typed []rosterAdult, adultReg []rosterAdultReg) []roster
 	for _, nameOf := range []func(*rosterAdultReg) string{
 		func(a *rosterAdultReg) string { return a.Name },
 		func(a *rosterAdultReg) string { return a.LegalName },
+		func(a *rosterAdultReg) string { return a.StoredName },
 	} {
 		for i := range adultReg {
 			if matched[i] {

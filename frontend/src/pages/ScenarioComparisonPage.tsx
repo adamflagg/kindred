@@ -74,6 +74,7 @@ import {
   type ChangeEntry,
 } from '../utils/csvExportHelpers'
 import { shownAge } from '../utils/displayAge'
+import { calledName } from '../utils/nickname'
 import { EmptyPanel, LoadingBlock, StateLine } from '../kit/States'
 import { TABLE_LOOK } from '../kit/tableLooks'
 import { Chip } from '../kit/Chip'
@@ -581,7 +582,7 @@ export default function ScenarioComparisonPage() {
             // This should never happen due to the filter above, but TypeScript needs the guard
             throw new Error('Missing expand data')
           }
-          const firstName = person.preferred_name || person.first_name
+          const firstName = calledName(person)
           return {
             personId: person.id,
             personCmId: person.cm_id,
