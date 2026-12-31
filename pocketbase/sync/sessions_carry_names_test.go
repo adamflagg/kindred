@@ -27,7 +27,8 @@ func TestCarrySessionNamesPostsTheSeason(t *testing.T) {
 		t.Errorf("called %q, want %q", got, want)
 	}
 	status = http.StatusInternalServerError
-	if err := postCarrySessionNames(context.Background(), srv.URL, 2028); err == nil || !strings.Contains(err.Error(), "500") {
+	err := postCarrySessionNames(context.Background(), srv.URL, 2028)
+	if err == nil || !strings.Contains(err.Error(), "500") {
 		t.Errorf("err = %v, want a 500", err)
 	}
 }

@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from typing import Literal
 
 import pytest
 
@@ -13,6 +14,6 @@ CASES = json.loads(FIXTURE.read_text())["cases"]
 
 @pytest.mark.parametrize("case", CASES, ids=lambda c: f"{c['name']} ({c['session_type']})")
 @pytest.mark.parametrize("form", ["short", "tiny"])
-def test_the_name_is_the_one_the_pages_show(case: dict[str, str], form: str) -> None:
+def test_the_name_is_the_one_the_pages_show(case: dict[str, str], form: Literal["short", "tiny"]) -> None:
     """`utils/sessionNameRule.ts` runs these too, so the one-time fill stores what pages print."""
     assert rule_name(case["name"], case["session_type"], form) == case[form]

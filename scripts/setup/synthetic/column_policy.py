@@ -220,6 +220,10 @@ TABLE_POLICY: dict[str, dict[str, str]] = {
         "price": BLANK,
         "family_rate_standard": BLANK,
         "family_rate_infant": BLANK,
+        # Typed by staff; the fixture carries none, so its sessions read by the rule in code.
+        "short_name": BLANK,
+        "tiny_name": BLANK,
+        "names_given_for": BLANK,
     },
     "bunk_plans": {
         **_RECORD,
