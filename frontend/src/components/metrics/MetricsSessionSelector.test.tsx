@@ -106,7 +106,9 @@ const row = (name: string) => {
 /** "only" on a row: what a click on the name picked before several could be. */
 const only = (name: string) => within(row(name)).getByRole('button', { name: 'only' })
 const ticked = () =>
-  screen.getAllByRole('option').flatMap((o) => (/^✓/.test(o.textContent ?? '') ? wordsOf(o) : []))
+  screen
+    .getAllByRole('option')
+    .flatMap((o) => ((o.textContent ?? '').startsWith('✓') ? wordsOf(o) : []))
 const picks = (some: Partial<AnalyticsPick>) => ({ groups: [], sessions: [], lengths: [], ...some })
 
 const whoButton = () => screen.getByRole('button', { name: /^Sessions/ })

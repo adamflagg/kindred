@@ -11,7 +11,7 @@ import { LengthNotRunLine, NotRunLine } from './NotRunLine'
 const context = vi.hoisted(() => ({
   search: '',
   notRun: [] as number[],
-  compareYear: 2025 as number | null,
+  compareYear: 2025,
 }))
 vi.mock('../../hooks/useCurrentYear', () => ({ useCurrentYear: () => ({ currentYear: 2026 }) }))
 vi.mock('../../hooks/useMetricsSession', () => ({

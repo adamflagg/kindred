@@ -1,4 +1,5 @@
 /** Every Analytics read asks for all that is picked (#3513), and for one pick exactly as before. */
+/* eslint-disable react-hooks/rules-of-hooks -- each read is called inside renderHook */
 import { renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
