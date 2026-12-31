@@ -477,6 +477,68 @@ describe('buildFamilyRows — #1717 pre-check impossibility fold-in', () => {
     expect(row.subRows[0]!.reasonCodes).toEqual(['target_not_in_solver'])
   })
 
+  describe('a wish called impossible that the plan met', () => {
+    const wish = (request_id: string, cm_id: number, name: string, source_field: string) => ({
+      request_id,
+      reason_code: 'age_pref_no_eligible_grade',
+      reason_message: '',
+      request_type: 'age_preference',
+      source_field,
+      requester: { cm_id, name, grade: 4, gender: 'F' },
+      requestee: null,
+      detail: {},
+      bucket: 'material_parent' as const,
+    })
+
+    it('does not come back from the Pre-Check list once the camper has left the cohort', () => {
+      const stats = _statistics({
+        mp_campers_entirely_impossible: [
+          {
+            cm_id: 1,
+            name: 'Pilar Birdsong',
+            grade: 4,
+            gender: 'F',
+            session_cm_id: 10,
+            reason_codes: ['age_pref_no_eligible_grade'],
+            honored_in_plan: true,
+            fully_honored: true,
+          },
+        ],
+        impossible_requests_met: ['r1'],
+      })
+      const report = _report({ flat: [wish('r1', 1, 'Pilar Birdsong', 'bunk_request_form')] })
+      expect(buildFamilyRows(stats, report)).toEqual([])
+    })
+
+    it('leaves the list for a camper who has other, possible wishes too', () => {
+      const stats = _statistics({
+        mp_campers_entirely_impossible: [],
+        impossible_requests_met: ['r1'],
+      })
+      const report = _report({ flat: [wish('r1', 2, 'Quiana Voss', 'bunk_request_form')] })
+      expect(buildFamilyRows(stats, report)).toEqual([])
+    })
+
+    it('keeps the camper for another impossible wish that was not met', () => {
+      const stats = _statistics({
+        mp_campers_entirely_impossible: [],
+        impossible_requests_met: ['r1'],
+      })
+      const report = _report({
+        flat: [
+          wish('r1', 2, 'Quiana Voss', 'bunk_request_form'),
+          {
+            ...wish('r2', 2, 'Quiana Voss', 'bunk_request_form'),
+            reason_code: 'target_not_in_solver',
+          },
+        ],
+      })
+      const rows = buildFamilyRows(stats, report)
+      expect(rows).toHaveLength(1)
+      expect(rows[0]!.subRows.map((s) => s.reasonCodes)).toEqual([['target_not_in_solver']])
+    })
+  })
+
   it('does NOT duplicate a camper already shown via a cohort', () => {
     const stats = _statistics({
       mp_campers_entirely_impossible: [

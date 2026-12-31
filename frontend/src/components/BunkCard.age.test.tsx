@@ -111,6 +111,17 @@ describe('BunkCard ages on a past-year board', () => {
     expect(range.textContent).toBe('Ages: 11.04 - 13.05 ⚠️')
   })
 
+  // Owner, 2026-12-27: Check Bunking and the optimizer leave these cabins out, because they mix ages on purpose.
+  it.each([
+    { name: 'AG-8', gender: 'Mixed' },
+    { name: 'AG-8', gender: 'F' },
+  ])('shows the range without a warning in an all-gender cabin ($name, $gender)', (cabin) => {
+    const { container } = render(<BunkCard bunk={{ ...bunk, ...cabin }} defaultCapacity={12} />)
+    expect(screen.getByText(/^Ages:/).textContent).toBe('Ages: 11.04 - 13.05')
+    expect(container.textContent).not.toMatch(/⚠️|Age Spread/)
+    expect(container.querySelector('[data-bunk-card]')).not.toHaveClass('border-destructive/50')
+  })
+
   // Owner, 2026-12-23: no birthdate is a data problem, not an age of 0 beside twelve-year-olds.
   it('leaves a camper with no birthdate out of the range and the warning', () => {
     const campers = [

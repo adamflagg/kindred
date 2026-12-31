@@ -3325,13 +3325,15 @@ def test_priority_unsuccessful_has_session_cm_id_and_requester_grade():
     assert row["requester_grade"] == 7  # Olivia's grade
 
 
-def _age_pref_request(requester: str, target: str, id: str) -> MockBunkRequest:
-    """A MATERIAL-parent age_preference request (source_field=bunk_request_form)."""
+def _age_pref_request(
+    requester: str, target: str, id: str, source_field: str = SourceField.BUNK_REQUEST_FORM
+) -> MockBunkRequest:
+    """An age_preference request, MATERIAL-parent unless another source_field is given."""
     return MockBunkRequest(
         requester_person_cm_id=requester,
         requested_person_cm_id=None,
         request_type="age_preference",
-        source_field=SourceField.BUNK_REQUEST_FORM,
+        source_field=source_field,
         source="family",
         age_preference_target=target,
         id=id,
@@ -3486,6 +3488,7 @@ def test_fully_honored_when_sole_material_age_pref_satisfied():
     assert out[0]["cm_id"] == 1000001
     assert out[0]["honored_in_plan"] is True
     assert out[0]["fully_honored"] is True
+    assert result.statistics.impossible_requests_met == ["ap_emma"]
 
 
 def test_partially_honored_when_one_of_two_material_requests_unmet():
@@ -3687,3 +3690,36 @@ def test_validated_at_carries_its_utc_offset() -> None:
     stamp = _validate_cabins({}).model_dump()["validated_at"]
 
     assert stamp.utcoffset() == timedelta(0)
+
+
+@pytest.mark.parametrize("source_field", ["bunk_request_form", "bunking_notes"])
+def test_only_the_impossible_requests_the_plan_met_are_listed(source_field: str) -> None:
+    """Pilar's 'older' was called impossible and her cabin meets it; Tariq's was too, and his cabin of younger campers
+    does not. A met request nobody called impossible is not listed."""
+    persons = [
+        MockPerson(campminder_id="1000001", name="Pilar Birdsong", grade=10, gender="F"),
+        MockPerson(campminder_id="1000002", name="Quiana Voss", grade=10, gender="F"),
+        MockPerson(campminder_id="1000003", name="Tariq Castellanos", grade=10, gender="M"),
+        MockPerson(campminder_id="1000004", name="Jasper Delacroix", grade=8, gender="M"),
+    ]
+    assignments = [
+        _mock_assignment("1000001", "2000001"),
+        _mock_assignment("1000002", "2000001"),
+        _mock_assignment("1000003", "2000002"),
+        _mock_assignment("1000004", "2000002"),
+    ]
+    requests = [
+        _age_pref_request("1000001", "older", id="met", source_field=source_field),
+        _age_pref_request("1000002", "older", id="met_and_possible", source_field=source_field),
+        _age_pref_request("1000003", "older", id="unmet", source_field=source_field),
+    ]
+
+    result = BunkingValidator().validate_bunking(
+        session=cast(Any, _mock_session(cm_id="10000010", name="Session 2")),
+        bunks=cast(list[Bunk], [_mock_bunk("2000001"), _mock_bunk("2000002")]),
+        assignments=cast(list[BunkAssignment], assignments),
+        persons=cast(list[Person], persons),
+        requests=cast(list[BunkRequest], requests),
+        impossible_request_ids={"met", "unmet"},
+    )
+    assert result.statistics.impossible_requests_met == ["met"]

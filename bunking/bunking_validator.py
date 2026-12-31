@@ -259,6 +259,9 @@ class ValidationStatistics(BaseModel):
     # post-check renders the full MP camper count as mp_campers_total + len(this list).
     mp_campers_entirely_impossible: list[dict[str, Any]] = Field(default_factory=list)
 
+    # Requests Pre-Check calls impossible (impossible_request_ids) that this plan met anyway: no family to contact.
+    impossible_requests_met: list[str] = Field(default_factory=list)
+
     # How many enrolled campers have a cabin, for the post-check modal and PDF. Never measured against beds: a
     # cabin plan is not a limit on a session (#2942).
     placed_by_area: dict[str, dict[str, int]] = Field(
@@ -794,6 +797,8 @@ class BunkingValidator:
                 # Check if this valid request is satisfied (#1170 — canonical predicate via _is_satisfied adapter).
                 if _is_satisfied(request):
                     satisfied_requests_by_person[requester_id].append(request)
+                    if request.id and request.id in (impossible_request_ids or ()):
+                        stats.impossible_requests_met.append(request.id)
                     if is_material:
                         satisfied_material_parent_by_person[requester_id].append(request)
                         satisfied_alerting_by_person[requester_id].append(request)

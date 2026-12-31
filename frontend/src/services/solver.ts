@@ -264,6 +264,8 @@ export interface ValidationStatistics {
     /** Cabin that met the preference when honored_in_plan; null/absent otherwise. */
     bunk_name?: string | null
   }>
+  /** Ids of the requests Pre-Check calls impossible that this plan met anyway. */
+  impossible_requests_met?: string[]
   /** TG-polish: one entry per unsatisfied MP request, with names + bunk placement. */
   unsatisfied_material_parent_detail?: Array<{
     requester_cm_id: string

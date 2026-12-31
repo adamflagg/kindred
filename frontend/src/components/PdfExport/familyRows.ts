@@ -150,9 +150,11 @@ export function buildFamilyRows(
   // age_pref_no_eligible_grade reason (Group 65 #1537); every other reason shows
   // all items. The modal never filters by bucket directly — source_field is the
   // actual predicate, and only for that one reason. Items already surfaced via a
-  // cohort row are skipped to avoid duplication.
+  // cohort row are skipped to avoid duplication, and so is a wish the plan met.
   const seenCmIds = new Set(raw.map((r) => r.cm_id))
+  const metRequests = new Set(statistics.impossible_requests_met)
   for (const item of impossibilityReport.flat ?? []) {
+    if (metRequests.has(item.request_id)) continue
     // Parity with pre-check: only socialize_with rows under age_pref are hidden;
     // a socialize_with friend who isn't enrolled (target_not_in_solver) is still
     // shown by the pre-check, so it must survive the fold-in too.
