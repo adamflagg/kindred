@@ -167,6 +167,14 @@ describe('BunkingLegend', () => {
       expect(screen.getByText(/bunk warnings/i)).toBeInTheDocument()
     })
 
+    it('says an all-gender cabin warns only about its capacity', async () => {
+      await openLegend()
+      // BunkCard leaves the age and grade warnings off a cabin that mixes them on purpose
+      expect(
+        within(row('Bunk Warnings')).getByText('All-gender cabins only warn when over capacity.')
+      ).toBeInTheDocument()
+    })
+
     it('documents the invalid drop target grey-out', async () => {
       await openLegend()
       // BunkCard applies opacity-40 when dropDisabled && activeDragCamper

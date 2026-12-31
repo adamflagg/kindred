@@ -8,7 +8,7 @@
  * flag drives `open`.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, fireEvent } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { createWrapper } from '../../test/testUtils'
 import { CurrentYearContext, type CurrentYearContextType } from '../../hooks/useCurrentYear'
@@ -190,6 +190,51 @@ describe('IdentityPanel grade name', () => {
   it('shows no grade line when there is no grade name', () => {
     renderWith({ grade: 0, grade_name: '' })
     expect(screen.queryByText(/Grade|0th/)).toBeNull()
+  })
+})
+
+// PocketBase sends an empty text, never null, for a text field nobody filled in.
+describe('IdentityPanel with nothing on file', () => {
+  beforeEach(() => {
+    mockUseCamperCohorts.mockReturnValue({ cohorts: null, isLoading: false })
+  })
+
+  function renderWith(extra: Partial<Camper>, congregation: string | null = 'Temple Example') {
+    render(
+      <IdentityPanel
+        camper={{ ...camper, ...extra }}
+        location="Rivertown, CA"
+        congregation={congregation}
+        pronouns="she/her"
+        defaultExpanded
+      />,
+      { wrapper }
+    )
+  }
+  const genderBox = () => screen.getByText('Sex / Gender Identity').parentElement
+  const field = (label: string) => screen.getByText(label).parentElement
+
+  it.each(['', '   '])('says Not specified when the gender identity is %j', (blank) => {
+    renderWith({ gender_identity_name: blank, gender_identity_write_in: blank })
+    expect(genderBox()).toHaveTextContent('Female • Not specified')
+  })
+
+  it('shows the picked gender identity, and a written-in one before it', () => {
+    renderWith({ gender_identity_name: 'Girl/woman', gender_identity_write_in: '  ' })
+    expect(genderBox()).toHaveTextContent('Female • Girl/woman')
+    cleanup()
+    renderWith({ gender_identity_name: 'Girl/woman', gender_identity_write_in: 'Demigirl' })
+    expect(genderBox()).toHaveTextContent('Female • Demigirl')
+  })
+
+  it.each(['', '   '])('says Not provided when the school is %j', (blank) => {
+    renderWith({ school: blank })
+    expect(field('School')).toHaveTextContent('Not provided')
+  })
+
+  it.each(['', '   '])('says Not provided when the congregation is %j', (blank) => {
+    renderWith({}, blank)
+    expect(field('Congregation')).toHaveTextContent('Not provided')
   })
 })
 

@@ -10,6 +10,7 @@ import { useMemo, useState } from 'react'
 import { User, Cake, School, MapPin, Building2, Users } from 'lucide-react'
 import { formatLongDate } from '../../kit/dates'
 import { formatAge, NO_BIRTHDATE } from '../../utils/age'
+import { firstFilled } from '../../utils/firstFilled'
 import { formatGenderFull } from '../../utils/genderUtils'
 import { formatGradeName } from '../../utils/gradeUtils'
 import { ageText } from '../../utils/displayAge'
@@ -130,9 +131,8 @@ export function IdentityPanel({
                 <span className="font-medium">{formatGenderFull(camper.gender)}</span>
                 {' • '}
                 <span className="text-muted-foreground">
-                  {camper.gender_identity_write_in && camper.gender_identity_write_in.trim() !== ''
-                    ? camper.gender_identity_write_in
-                    : (camper.gender_identity_name ?? 'Not specified')}
+                  {firstFilled(camper.gender_identity_write_in, camper.gender_identity_name) ??
+                    'Not specified'}
                 </span>
               </div>
             </div>
@@ -156,7 +156,7 @@ export function IdentityPanel({
               <CohortField
                 icon={School}
                 label="School"
-                value={camper.school ?? 'Not provided'}
+                value={firstFilled(camper.school) ?? 'Not provided'}
                 subValue={formatGradeName(camper.grade_name, 'long')}
                 cohortKind="school"
                 cohortCount={cohortContext ? (cohorts?.school?.count ?? 0) : 0}
@@ -174,7 +174,7 @@ export function IdentityPanel({
             <CohortField
               icon={Building2}
               label="Congregation"
-              value={congregation ?? 'Not provided'}
+              value={firstFilled(congregation) ?? 'Not provided'}
               cohortKind="congregation"
               cohortCount={cohortContext ? (cohorts?.congregation?.count ?? 0) : 0}
               onOpenCohort={() => drill.open('congregation')}

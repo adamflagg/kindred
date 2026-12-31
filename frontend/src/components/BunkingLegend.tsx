@@ -232,6 +232,9 @@ const CAMPER_SECTIONS: LegendGuideSection[] = [
               More than 2 different grades in bunk
             </li>
           </ul>
+          <p className="text-muted-foreground mt-2 text-sm">
+            All-gender cabins only warn when over capacity.
+          </p>
         </LegendGuideEntry>
 
         <LegendGuideEntry
