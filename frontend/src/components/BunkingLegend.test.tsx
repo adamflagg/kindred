@@ -167,6 +167,16 @@ describe('BunkingLegend', () => {
       expect(screen.getByText(/bunk warnings/i)).toBeInTheDocument()
     })
 
+    it('says a cabin all in one grade gets no warning for it', async () => {
+      await openLegend()
+      // BunkCard checks the share of each grade only in a cabin with two grades or more
+      expect(
+        within(row('Bunk Warnings')).getByText(
+          'More than 67% from one grade, when the cabin has more than one'
+        )
+      ).toBeInTheDocument()
+    })
+
     it('says an all-gender cabin warns only about its capacity', async () => {
       await openLegend()
       // BunkCard leaves the age and grade warnings off a cabin that mixes them on purpose

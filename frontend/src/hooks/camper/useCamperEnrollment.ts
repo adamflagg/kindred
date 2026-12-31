@@ -12,6 +12,7 @@ import {
 } from '../../utils/sessionTypePredicates'
 import { queryKeys } from '../../utils/queryKeys'
 import { normalizeGender } from '../../utils/genderUtils'
+import { schoolOf } from '../../utils/typedSchool'
 
 import { sortEnrolledFirst } from '../../utils/enrollmentSort'
 import { filterEnrollmentsByStatus } from '../../utils/enrollmentFilter'
@@ -163,7 +164,7 @@ export function useCamperEnrollment(
           created: attendee.created || new Date().toISOString(),
           updated: attendee.updated || new Date().toISOString(),
           years_at_camp: expandedPerson.years_at_camp || 0,
-          school: expandedPerson.normalized_school || expandedPerson.school,
+          school: schoolOf(expandedPerson),
           pronouns: expandedPerson.gender_pronoun_name || '',
           email: '',
           tags: [],

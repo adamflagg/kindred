@@ -237,6 +237,12 @@ describe('toAppCamper', () => {
       expect(camper.school).toBe('Hillcrest High')
     })
 
+    it('should omit a school typed as "n/a"', () => {
+      const person = createMockPerson({ school: 'n/a', normalized_school: '' })
+      const camper = toAppCamper(person, createMockAttendee())
+      expect(camper.school).toBeUndefined()
+    })
+
     it('should omit school when neither normalized nor raw exists', () => {
       const person = createMockPerson({ school: '', normalized_school: '' })
       const camper = toAppCamper(person, createMockAttendee())

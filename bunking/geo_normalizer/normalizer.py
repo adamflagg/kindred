@@ -229,6 +229,7 @@ STATE_SUFFIX_PATTERN = re.compile(r",\s*[A-Z]{2}(\s+\d{5}(-\d{4})?)?$", re.IGNOR
 
 
 # What a family writes when it has nothing to name, without its marks: "N/A", "None.", "T.B.A."
+# Mirrored in frontend/src/utils/typedSchool.ts; tests/fixtures/no_answer_cases.json holds the two together.
 _NO_ANSWERS = frozenset(
     {
         "",
