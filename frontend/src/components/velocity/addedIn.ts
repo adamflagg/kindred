@@ -5,8 +5,10 @@
  */
 import type { ApiTodayPriorPart } from '../../types/api-types'
 import type { PriorYearSessionSummary, VelocityCurve } from '../../types/velocity'
+import { detailSessionName } from '../../utils/sessionName'
 import { priorSessionCount, sessionPriorOf } from './velocityCompare'
 import type { VelocityCount } from './velocityCompare'
+import { velocitySessionName } from './velocitySessionName'
 import type { AddedInRow } from '../metrics/AddedInLine'
 import type { NamedCount } from '../metrics/namedCount'
 
@@ -18,9 +20,10 @@ export function breakdownOf(
   count: VelocityCount,
   at: PriorAt
 ): ApiTodayPriorPart[] | null {
-  const parts = (summary?.parts ?? [])
+  if (!summary) return null
+  const parts = (summary.parts ?? [])
     .map((part) => ({
-      name: part.name,
+      name: detailSessionName(part.name, summary.year),
       prior: priorSessionCount(part, count, at) ?? 0,
       folded: part.folded,
     }))
@@ -31,19 +34,23 @@ export function breakdownOf(
 
 /** The sessions with others added in, in the table's order. */
 export function addedInRows(
-  sessions: ReadonlyArray<Pick<VelocityCurve, 'session_cm_id' | 'session_name'>>,
+  sessions: ReadonlyArray<Pick<VelocityCurve, 'session_cm_id' | 'session_name' | 'year'>>,
   priorSessionMap: ReadonlyMap<number, PriorYearSessionSummary>,
   count: VelocityCount,
   at: PriorAt
 ): AddedInRow[] {
   return sessions.flatMap((session) => {
-    const added = (sessionPriorOf(session, priorSessionMap)?.parts ?? []).filter((p) => p.folded)
-    if (added.length === 0 || session.session_cm_id == null) return []
+    const summary = sessionPriorOf(session, priorSessionMap)
+    const added = (summary?.parts ?? []).filter((p) => p.folded)
+    if (!summary || added.length === 0 || session.session_cm_id == null) return []
     return [
       {
         cmId: session.session_cm_id,
-        name: session.session_name ?? `Session ${String(session.session_cm_id)}`,
-        added: added.map((p) => ({ name: p.name, prior: priorSessionCount(p, count, at) ?? 0 })),
+        name: velocitySessionName(session),
+        added: added.map((p) => ({
+          name: detailSessionName(p.name, summary.year),
+          prior: priorSessionCount(p, count, at) ?? 0,
+        })),
       },
     ]
   })
@@ -59,7 +66,7 @@ export function sessionsOfLength(
 ): NamedCount[] {
   return summaries
     .map((s) => ({
-      name: s.session_name ?? `Session ${String(s.session_cm_id)}`,
+      name: velocitySessionName(s),
       prior: priorSessionCount(s, count, at) ?? 0,
     }))
     .sort((a, b) => byName.compare(a.name, b.name))

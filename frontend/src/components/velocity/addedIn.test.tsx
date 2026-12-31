@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import type { PriorYearSessionSummary, VelocityCurve } from '../../types/velocity'
 import { addedInRows, breakdownOf, sessionsOfLength } from './addedIn'
 import { AddedInLine } from '../metrics/AddedInLine'
 import { LengthLine } from './ComparedWithLine'
+import { setSessionNames } from '../../utils/sessionNameBook'
 
 const part = (name: string, applied: number, enrolled: number, folded = true) => ({
   name,
@@ -36,7 +37,13 @@ const withParts = summary({
   ],
 })
 const session = (id: number, name: string) =>
-  ({ session_cm_id: id, session_name: name, weekly: [], daily: [] }) as unknown as VelocityCurve
+  ({
+    year: 2026,
+    session_cm_id: id,
+    session_name: name,
+    weekly: [],
+    daily: [],
+  }) as unknown as VelocityCurve
 
 describe('breakdownOf', () => {
   it('splits each figure the way the shared dotted figure reads it', () => {
@@ -136,5 +143,48 @@ describe('LengthLine', () => {
       />
     )
     expect(screen.getByText('No 2.5-week program in 2025.')).toBeInTheDocument()
+  })
+})
+
+describe('a name staff gave a camp session', () => {
+  afterEach(() => setSessionNames([]))
+
+  it('is what each season calls its own sessions', () => {
+    setSessionNames([
+      {
+        year: 2026,
+        cm_id: 2,
+        name: 'Session 2',
+        session_type: 'main',
+        parent_id: 0,
+        short_name: 'Second Session',
+        tiny_name: '',
+      },
+      {
+        year: 2025,
+        cm_id: 3,
+        name: 'Session 2a',
+        session_type: 'embedded',
+        parent_id: 0,
+        short_name: 'Mini Two',
+        tiny_name: '',
+      },
+    ])
+    expect(breakdownOf(withParts, 'applications', 'same_point')?.map((p) => p.name)).toEqual([
+      'Session 2',
+      'Mini Two',
+      'Starter Camp 2',
+    ])
+    const rows = addedInRows(
+      [session(2, 'Session 2')],
+      new Map([[2, withParts]]),
+      'applications',
+      'same_point'
+    )
+    expect(rows[0]?.name).toBe('Second Session')
+    expect(rows[0]?.added.map((a) => a.name)).toEqual(['Mini Two', 'Starter Camp 2'])
+    expect(
+      sessionsOfLength([summary({ session_name: 'Session 2a' })], 'applications', 'same_point')
+    ).toEqual([{ name: 'Mini Two', prior: 44 }])
   })
 })

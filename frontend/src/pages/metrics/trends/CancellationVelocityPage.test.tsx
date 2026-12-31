@@ -155,6 +155,7 @@ vi.mock('../../../kit/charts/SeasonCharts', () => import('../../../test/seasonCh
 
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import CancellationVelocityPage from './CancellationVelocityPage'
+import { setSessionNames } from '../../../utils/sessionNameBook'
 
 const part = (tour: string) =>
   document.querySelector<HTMLElement>(`[data-tour="cancel-velocity-${tour}"]`)!
@@ -326,6 +327,43 @@ describe('CancellationVelocityPage compares with one year at the same point (#32
     serveComparison()
     render(<CancellationVelocityPage />)
     expect(screen.queryByRole('columnheader', { name: 'Source' })).toBeNull()
+  })
+
+  it('By Session calls a camp session by the name staff gave it', () => {
+    serveComparison()
+    setSessionNames([
+      {
+        year: 2026,
+        cm_id: 1,
+        name: 'Session 1',
+        session_type: 'main',
+        parent_id: 0,
+        short_name: 'First Session',
+        tiny_name: '',
+      },
+    ])
+    mockChart.sortedBySession = [
+      {
+        year: 2026,
+        session_cm_id: 1,
+        session_name: 'Session 1',
+        gender: null,
+        daily: [],
+        weekly: [wk({ enrolled: 9 })],
+      },
+      {
+        year: 2026,
+        session_cm_id: 2,
+        session_name: 'Session 2',
+        gender: null,
+        daily: [],
+        weekly: [wk({ enrolled: 9 })],
+      },
+    ]
+    render(<CancellationVelocityPage />)
+    setSessionNames([])
+    expect(screen.getAllByText('First Session').some((el) => el.closest('tr'))).toBe(true)
+    expect(screen.queryByText('Session 1')).not.toBeInTheDocument()
   })
 
   it('By Session names the year and compares with the prior same point', () => {
