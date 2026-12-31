@@ -687,16 +687,6 @@
     @apply disabled:cursor-not-allowed disabled:opacity-50;
   }
 
-  .listbox-button-compact {
-    @apply flex items-center gap-2;
-    @apply bg-background text-foreground;
-    @apply border-border rounded-xl border;
-    @apply px-3 py-2 text-sm font-medium;
-    @apply cursor-pointer shadow-sm transition-colors;
-    @apply hover:border-primary/50;
-    @apply focus:border-primary/50 focus:ring-primary/10 focus:ring-2 focus:outline-none;
-  }
-
   .listbox-options {
     @apply absolute z-50 mt-1;
     @apply max-h-60 overflow-auto;
@@ -708,7 +698,7 @@
        RESTING state declares no transform, which is what keeps the text
        sharp. 200ms ease-out in, 150ms ease-in out (D11). Headless UI stamps
        the data attributes only when the call site passes the `transition`
-       prop on <ListboxOptions> — all 14 do; a new Listbox must too, or its
+       prop on <ListboxOptions>; a new Listbox must too, or its
        menu snaps while every other menu glides. */
     @apply origin-top transition duration-200 ease-out;
     @apply data-closed:-translate-y-1 data-closed:opacity-0;
