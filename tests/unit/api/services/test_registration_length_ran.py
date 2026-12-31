@@ -89,7 +89,7 @@ AT_CAMP = ["main", "embedded", "ag"]
 
 async def _ask(sessions: list[_Session], campers: dict[int, int], duration: SessionLength | None) -> Any:
     return await RegistrationService(_repo(sessions, campers)).calculate_registration(
-        YEAR, session_types=AT_CAMP, picked=Picked(duration=duration)
+        YEAR, session_types=AT_CAMP, picked=Picked(lengths=duration)
     )
 
 

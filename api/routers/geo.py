@@ -19,7 +19,7 @@ from starlette.responses import Response
 
 from api.constants.geo import GeoCategory
 from api.utils.pb_error import PocketBaseRoute, pb_error_to_http
-from api.utils.session_metrics import DURATION_DESCRIPTION, SessionLength
+from api.utils.session_metrics import DURATION_DESCRIPTION, WHOLE_TYPES_DESCRIPTION, SessionLength
 from api.utils.validators import parse_summer_session_types, read_picked
 from bunking.auth_middleware import AuthUser, get_current_user
 from bunking.pb_ids import PBRecordId
@@ -100,12 +100,13 @@ async def get_gaps(
     year: int = Query(..., description="Year scope (e.g. 2025)", ge=2000, le=2100),
     active_only: bool = Query(False, description="Filter to active enrolled attendees only"),
     session_types: str | None = Query(None, description="Comma-separated session types (e.g. main,embedded,ag)"),
-    session_cm_id: int | None = Query(None, description="Specific session CampMinder ID"),
-    duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
+    session_cm_id: list[int] | None = Query(None, description="Specific session CampMinder ID; repeat it for several"),
+    duration: list[SessionLength] | None = Query(None, description=DURATION_DESCRIPTION),
+    whole_types: str | None = Query(None, description=WHOLE_TYPES_DESCRIPTION),
     user: AuthUser = Depends(require_permission(Permission.METRICS_GEO)),
 ) -> GapsResponse:
     """Get three-tier gap classification for normalized values missing coordinates."""
-    picked = read_picked(session_cm_id, duration)
+    picked = read_picked(session_cm_id, duration, whole_types)
 
     service = _get_service()
     types_list = parse_summer_session_types(session_types)
@@ -125,12 +126,13 @@ async def search_canonicals(
     in_use: bool = Query(False, description="If true, only return names on a sign-up this year, whatever its status"),
     active_only: bool = Query(False, description="Filter to active enrolled attendees only"),
     session_types: str | None = Query(None, description="Comma-separated session types (e.g. main,embedded,ag)"),
-    session_cm_id: int | None = Query(None, description="Specific session CampMinder ID"),
-    duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
+    session_cm_id: list[int] | None = Query(None, description="Specific session CampMinder ID; repeat it for several"),
+    duration: list[SessionLength] | None = Query(None, description=DURATION_DESCRIPTION),
+    whole_types: str | None = Query(None, description=WHOLE_TYPES_DESCRIPTION),
     user: AuthUser = Depends(require_permission(Permission.METRICS_GEO)),
 ) -> CanonicalSearchResponse:
     """Search canonical entries by name, city, or state."""
-    picked = read_picked(session_cm_id, duration)
+    picked = read_picked(session_cm_id, duration, whole_types)
 
     service = _get_service()
     types_list = parse_summer_session_types(session_types)
@@ -157,12 +159,13 @@ async def get_sources(
     year: int = Query(..., description="Year scope (e.g. 2025)", ge=2000, le=2100),
     active_only: bool = Query(False, description="Filter to active enrolled attendees only"),
     session_types: str | None = Query(None, description="Comma-separated session types (e.g. main,embedded,ag)"),
-    session_cm_id: int | None = Query(None, description="Specific session CampMinder ID"),
-    duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
+    session_cm_id: list[int] | None = Query(None, description="Specific session CampMinder ID; repeat it for several"),
+    duration: list[SessionLength] | None = Query(None, description=DURATION_DESCRIPTION),
+    whole_types: str | None = Query(None, description=WHOLE_TYPES_DESCRIPTION),
     user: AuthUser = Depends(require_permission(Permission.METRICS_GEO)),
 ) -> SourcesResponse:
     """Get raw value variants that map to a canonical name."""
-    picked = read_picked(session_cm_id, duration)
+    picked = read_picked(session_cm_id, duration, whole_types)
 
     service = _get_service()
     types_list = parse_summer_session_types(session_types)

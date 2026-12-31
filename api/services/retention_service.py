@@ -35,7 +35,7 @@ from api.utils.session_metrics import (
     get_person_from_expand,
     get_session_from_expand,
     resolve_cohort_session_ids,
-    resolve_duration_sessions,
+    resolve_scope_ids,
 )
 from bunking.gender_identity import NOT_GIVEN, identity_sort_key
 from bunking.logging_config import get_logger
@@ -56,7 +56,7 @@ from .extractors import (
     summers_at_camp_by_person,
 )
 from .same_point import read_live_same_point, registration_anchor
-from .season_pairing import pick_in_season
+from .season_pairing import scope_across_seasons
 from .session_lineage_loader import load_lineages_if_picked
 
 if TYPE_CHECKING:
@@ -68,7 +68,7 @@ logger = get_logger(__name__)
 def _compare_types(session_types: list[str] | None, picked: Picked) -> list[str] | None:
     """The types of this year's sessions "Retention by <this year> Session" lists. With a length picked its group is
     camp only, but the teen programs it can go on to are listed as they were before a length stopped counting teens."""
-    if session_types is None or not picked.duration or picked.session_cm_id is not None:
+    if session_types is None or not picked.lengths:
         return session_types
     return [*session_types, *(t for t in SUMMER_TEEN_TYPES if t not in session_types)]
 
@@ -180,7 +180,6 @@ class RetentionService:
         # Window-gated cohort cm_ids. resolve_cohort_session_ids applies type
         # membership + the summer-window gate, so only summer teens enter the pools.
         # session_types=None resolves to "all summer cohorts" (DISPLAY non-teen + gated teens).
-        cohort_ids_base = resolve_cohort_session_ids(sessions_base_all, session_types)
         # Unfiltered ("returned to camp at all?") pools always span the full summer cohort.
         display_cohort_base = resolve_cohort_session_ids(sessions_base_all, None)
         display_cohort_compare = resolve_cohort_session_ids(sessions_compare_all, None)
@@ -188,25 +187,20 @@ class RetentionService:
         # The view, the session length and a picked session choose LAST year's group only. A camper of that
         # group has RETURNED when they are in any summer program this year (camp, quest or teen, with the
         # summer-window gate), whatever is picked (owner, 2026-12-22).
-        duration_session_ids_base = (
-            resolve_duration_sessions(sessions_base_all, picked.duration) if picked.duration else None
-        )
-        filtered_ids_base = (
-            cohort_ids_base if duration_session_ids_base is None else cohort_ids_base & duration_session_ids_base
-        )
+        filtered_ids_base = resolve_scope_ids(sessions_base_all, session_types, lengths=picked.lengths)
 
         # A picked session is the group Overview counts for it in the base season, by the one rule every page reads
         # (season_pairing.py): the session its lineage names, every part and all-gender cabin, plus the embedded
         # sessions that ran inside it and that nothing in the pick's own season continues.
-        pick = picked.made_in(compare_year).session(await load_lineages_if_picked(self.repo, picked))
-        compared = None
-        if pick is not None:
-            picked_season = (
-                sessions_compare_all if pick.year == compare_year else await self.repo.fetch_sessions(pick.year, None)
-            )
-            compared = pick_in_season(pick, picked_season, sessions_base_all, base_year)
-        base_session_ids = None if compared is None else compared.ids
-        picked_ids_base = filtered_ids_base if base_session_ids is None else filtered_ids_base & base_session_ids
+        # Several picked together, or a whole kind beside them, are one group.
+        picked = picked.made_in(compare_year)
+        seasons = {compare_year: sessions_compare_all, base_year: sessions_base_all}
+        if picked.picked_in is not None and picked.picked_in not in seasons:
+            seasons[picked.picked_in] = await self.repo.fetch_sessions(picked.picked_in, None)
+        picked_ids_base, compared = scope_across_seasons(
+            seasons, base_year, session_types, picked, await load_lineages_if_picked(self.repo, picked)
+        )
+        base_session_ids = picked_ids_base if picked.sessions else None
 
         # Get unique person IDs for base year, filtered by cohort (+ specific session)
         person_ids_base, _ = self._filter_base_attendees(attendees_base, None, None, picked_ids_base)

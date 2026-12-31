@@ -93,8 +93,8 @@ class SessionAvailabilityService:
             }
 
         # Filter sessions by duration category
-        if picked.duration:
-            duration_session_ids = resolve_duration_sessions(sessions, picked.duration)
+        if picked.lengths:
+            duration_session_ids = resolve_duration_sessions(sessions, picked.lengths)
             sessions = {sid: s for sid, s in sessions.items() if sid in duration_session_ids}
 
         configs = session_configs(config_records)
@@ -186,17 +186,17 @@ class SessionAvailabilityService:
                 )
             )
 
-        # Build aggregated teen rows (window-gated sessions already filtered above).
-        # Suppressed on single-session drill-down: teens have no single-session
-        # drill target (mirrors forecast_service's session_cm_id guard).
+        # Build aggregated teen rows (window-gated sessions already filtered above). With sessions picked, only a teen
+        # program picked beside them: a session picked is never a teen program's (as on Forecast).
         picked_ids = picked_in_its_season(sessions, year, session_types, picked)
-        teen_sessions = (
-            self._build_teen_availability_rows(sessions, configs, enrollment, waitlist_data, threshold)
-            if picked_ids is None
-            else []
-        )
+        teens = {
+            sid: s
+            for sid, s in sessions.items()
+            if picked_ids is None or getattr(s, "session_type", "") in picked.kinds
+        }
+        teen_sessions = self._build_teen_availability_rows(teens, configs, enrollment, waitlist_data, threshold)
 
-        # The picked session alone, with its all-gender cabins
+        # The picked sessions alone, with their all-gender cabins
         if picked_ids is not None:
             result_sessions = [s for s in result_sessions if s.session_cm_id in picked_ids]
             result_ag = [a for a in result_ag if a.session_cm_id in picked_ids]

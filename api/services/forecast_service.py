@@ -36,7 +36,7 @@ from api.services.forecast_comparison import (
     PriorSeason,
     compared_with_partners,
     length_table,
-    of_length,
+    of_lengths,
     outside_rows,
     session_rows,
     total_priors,
@@ -375,7 +375,6 @@ class ForecastService:
         """
         if session_types is None:
             session_types = ["main", "embedded", "ag", "quest"]
-        duration = picked.duration
 
         # The whole season, so a session paired by another out of view is still paired; the scope narrows it
         season = await self.repository.fetch_sessions(year, list(DISPLAY_SESSION_TYPES))
@@ -513,7 +512,8 @@ class ForecastService:
 
         # The two earlier seasons, read on the same day and paired with these rows as Today pairs last year
         camp_types = [t for t in session_types if t in LENGTH_SESSION_TYPES]
-        by_length = picked_ids is None and bool(camp_types)
+        # Sessions picked have no table of lengths, which reads every session of one: At Camp picked whole does
+        by_length = bool(camp_types) and (picked_ids is None or set(camp_types) <= set(picked.kinds))
         pair = None if lineages is None else (season, set(own_rows), lineages)
         prior, two_year = await asyncio.gather(
             *(
@@ -541,10 +541,10 @@ class ForecastService:
 
         rows = session_rows(own_rows, sessions, prior, two_year, split_enrolled, cmp_to_key(by_page_order))
 
-        # Aggregated teen rows (SCIT = CIT+SIT summed; TLI), in live and week mode, but
-        # not for single-session drill-downs (teens have no AG children / drill target).
+        # Aggregated teen rows (SCIT = CIT+SIT summed; TLI), in live and week mode. With sessions picked, only a teen
+        # program picked beside them (a session picked is never a teen program's).
         teen_rows: list[SessionForecast] = []
-        if picked_ids is None:
+        if picked_ids is None or picked.kinds:
             teen_rows = self._build_teen_forecast_rows(
                 sessions,
                 enrolled_attendees,
@@ -560,11 +560,13 @@ class ForecastService:
 
         # A length picked cuts the page to its rows (owner, 2026-12-23); every figure in them stays as it is without one
         rows, counted_rows = every_row, every_counted
-        if duration is not None:
-            rows, counted_rows = (of_length(found, season, duration) for found in (every_row, every_counted))
+        if picked.lengths:
+            rows, counted_rows = (of_lengths(found, season, picked.lengths) for found in (every_row, every_counted))
+        # What the totals count whole: everything in view, or the kinds picked beside the sessions
+        whole = None if picked_ids is None else picked.kinds
 
         prior_sections, two_year_sections = (
-            total_priors(every_row, season, earlier, picked=picked_ids is not None, length=duration)
+            total_priors(every_row, season, earlier, whole=whole, lengths=picked.lengths)
             for earlier in (prior, two_year)
         )
         sections = list(dict.fromkeys(SECTION_BY_TYPE[t] for t in session_types if t in SECTION_BY_TYPE))
@@ -592,9 +594,9 @@ class ForecastService:
 
         lengths: ForecastLengthTable | None = None
         if by_length:
-            lengths = length_table(every_row, sessions, prior, two_year, section_totals["camp"], duration)
+            lengths = length_table(every_row, sessions, prior, two_year, section_totals["camp"], picked.lengths)
 
-        if duration is not None:
+        if picked.lengths:
             compared = compared_with_partners(rows, prior)
             section_totals = {
                 k: _comparing(total, compared) if k == "camp" else total for k, total in section_totals.items()
@@ -623,12 +625,12 @@ class ForecastService:
                 two_year,
                 section_priors,
                 teen_display_name,
-                picked=picked_ids is not None,
-                length=duration,
+                whole=whole,
+                lengths=picked.lengths,
             ),
             lengths=lengths,
-            duration=duration,
-            length_teens_only=not rows and season_ran_teens_of_length(season, duration),
+            durations=list(picked.lengths),
+            length_teens_only=not rows and season_ran_teens_of_length(season, picked.lengths),
         )
 
     async def _read_prior_season(

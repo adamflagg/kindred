@@ -599,7 +599,7 @@ class GeoService:
         """Who a Geo Data count is about. None is everyone with a sign-up this year, whatever its status."""
         if active_only:
             return await self._fetch_active_person_pb_ids(year, session_types, picked)
-        if picked.duration:
+        if picked.lengths:
             return await self._fetch_duration_person_pb_ids(year, picked, session_types=session_types)
         return None
 

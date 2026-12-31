@@ -35,6 +35,7 @@ async def _call(calls: list[dict[str, Any]], today: date, **params: Any) -> None
                 "statuses": "enrolled",
                 "session_cm_id": None,
                 "duration": None,
+                "whole_types": None,
                 "same_point_of": None,
                 "same_point_all_year": False,
                 "user": _user(),

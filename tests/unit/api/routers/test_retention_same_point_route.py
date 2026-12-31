@@ -34,6 +34,7 @@ async def _retention(calls: list[dict[str, Any]], today: date, **params: Any) ->
                 "session_types": None,
                 "session_cm_id": None,
                 "duration": None,
+                "whole_types": None,
                 "include_teen_pipeline": False,
                 "same_point_of": None,
                 "user": _user(),
@@ -61,6 +62,7 @@ async def _trends(calls: list[dict[str, Any]], today: date) -> None:
             session_types=None,
             session_cm_id=None,
             duration=None,
+            whole_types=None,
             include_teen_pipeline=False,
             user=_user(),
         )

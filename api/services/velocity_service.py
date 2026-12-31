@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import defaultdict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from functools import partial
@@ -673,7 +673,7 @@ class VelocityService:
         lines = await self._season_lines(
             ctx, sessions, ag_parent_map, metric=metric, split=split_by_gender, identity=identity
         )
-        length_not_run, length_teens_only = await self._length_ran(year, picked.duration, all_sessions, sessions)
+        length_not_run, length_teens_only = await self._length_ran(year, picked.lengths, all_sessions, sessions)
         combined = lines.result.combined
         cancelled_to_date = lines.result.cancelled_to_date
         prior_year_gender_fallback_counts: dict[int, int] = {}
@@ -721,7 +721,7 @@ class VelocityService:
                     {year: all_sessions, prior_year: prior_all}, prior_year, session_types, picked, lineages
                 )
                 prior_sessions = {sid: s for sid, s in prior_all.items() if sid in prior_scope}
-                if picked.session_cm_id is not None and not prior_sessions:
+                if picked.sessions and not prior_sessions:
                     # "No match means no line": a picked session the prior year does not have (by its
                     # lineage) is absent from the response, never padded with the whole year.
                     continue
@@ -737,7 +737,7 @@ class VelocityService:
                     prior_ctx, prior_sessions, prior_ag_map, metric=metric, split=split_by_gender, identity=identity
                 )
                 prior_not_run, prior_teens_only = await self._length_ran(
-                    prior_year, picked.duration, prior_all, prior_sessions
+                    prior_year, picked.lengths, prior_all, prior_sessions
                 )
                 if prior_not_run:
                     # Nothing to compare with, never a gain from zero
@@ -772,7 +772,7 @@ class VelocityService:
                 current_by_prior_row: dict[int, set[int]] = {}
                 added_to: dict[int, int] = {}
                 by_row, counted_once = prior.result, None
-                if picked.duration is None:
+                if not picked.lengths:
                     for prior_sid, current_sids in self._current_session_by_prior_sid(
                         sessions, prior_all, lineages, year, prior_year
                     ).items():
@@ -836,7 +836,7 @@ class VelocityService:
             all_attendees = await self.repo.fetch_attendees_with_dates(year)
             # A swap crosses sessions, so the other half is looked up in the whole type/duration scope, not just
             # the picked session.
-            duration_scoped_sids = resolve_scope_ids(all_sessions, session_types, None, picked.duration)
+            duration_scoped_sids = resolve_scope_ids(all_sessions, session_types, lengths=picked.lengths)
             enrolled_atts = [
                 a
                 for a in all_attendees
@@ -889,16 +889,16 @@ class VelocityService:
         )
 
     async def _length_ran(
-        self, year: int, duration: str | None, season: dict[int, Any], of_length: dict[int, Any]
+        self, year: int, lengths: Collection[str], season: dict[int, Any], of_length: dict[int, Any]
     ) -> tuple[bool, bool]:
-        """(the season ran no camp session of the picked length, only a teen program ran it), by the rule Today and
+        """(the season ran no camp session of the picked lengths, only a teen program ran it), by the rule Today and
         Registration read (``season_ran_length``): one CampMinder no longer returns ran only if someone is enrolled."""
-        if not duration or any(not is_retired(s) for s in of_length.values()):
+        if not lengths or any(not is_retired(s) for s in of_length.values()):
             return False, False
         enrolled = await self.repo.fetch_attendees_with_persons(year, status_filter="enrolled") if of_length else []
         if season_ran_length(season, set(of_length), enrolled):
             return False, False
-        return True, season_ran_teens_of_length(season, duration)
+        return True, season_ran_teens_of_length(season, lengths)
 
     async def _season_lines(
         self,

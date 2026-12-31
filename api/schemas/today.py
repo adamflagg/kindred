@@ -50,13 +50,15 @@ class TodayTotal(BaseModel):
 
 
 class TodayLengthComparison(BaseModel):
-    """What the headline and Pace compare when a session length is picked: every session that long in each season."""
+    """What the headline and Pace compare with session lengths picked: every session that long in each season."""
 
-    duration: str = Field(description="The length this compares, as the ``duration`` filter names it")
+    durations: list[SessionLength] = Field(
+        description="The lengths this compares, as the ``duration`` filter names them"
+    )
     prior: int | None = Field(
         description=(
             "Last year's enrolled camper-sessions, at the same registration day, in every session of the picked "
-            "length, all-gender cabins included. None when a season ran none (`missing_year`)"
+            "lengths, all-gender cabins included. None when a season ran none (`missing_year`)"
         )
     )
     counted: list[TodayPriorPart] = Field(
@@ -64,6 +66,10 @@ class TodayLengthComparison(BaseModel):
     )
     missing_year: int | None = Field(
         description="The season that ran no session of the picked length, so there is no gain or loss to show"
+    )
+    not_run: list[SessionLength] = Field(
+        default_factory=list,
+        description="The picked lengths last year ran no session of, while it ran another of them. Empty with one picked",
     )
     teens_only: bool = Field(
         default=False,
@@ -234,14 +240,14 @@ class TodaySessionsResponse(BaseModel):
     lengths: TodayLengths | None = Field(
         None,
         description=(
-            "The camp sessions by program length; with a length picked, its row alone. None with a session picked, and "
-            "where the scope has no camp session (Quests and teen programs have no length)"
+            "The camp sessions by program length; with lengths picked, their rows alone. None with a session picked (At Camp "
+            "picked whole beside it keeps them), and where the scope has no camp session (Quests and teen programs have no length)"
         ),
     )
-    duration: SessionLength | None = Field(
-        None,
+    durations: list[SessionLength] = Field(
+        default_factory=list,
         description=(
-            "The length picked: `rows` and `lengths` are the ones of that length, with the figures they have with none "
+            "The lengths picked: `rows` and `lengths` are the ones of those lengths, with the figures they have with none "
             "picked"
         ),
     )

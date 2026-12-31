@@ -761,10 +761,10 @@ class TestOneListOfLengths:
         for router in (geo.router, metrics.router, session_availability.router):
             for route in router.routes:
                 for param in route.dependant.query_params:  # type: ignore[attr-defined]
-                    if param.name == "duration" and param.field_info.annotation != str | None:
+                    if param.name == "duration":
                         found += 1
-                        assert param.field_info.annotation == SessionLength | None, route.path  # type: ignore[attr-defined]
-        assert found >= 15
+                        assert param.field_info.annotation == list[SessionLength] | None, route.path  # type: ignore[attr-defined]
+        assert found >= 16
 
 
 # ============================================================================
@@ -790,7 +790,7 @@ class TestResolveDurationSessions:
             101: _make_session(101, "2026-06-01", "2026-06-07"),  # 7 days = 1-week
             201: _make_session(201, "2026-06-15", "2026-06-28"),  # 14 days = 2-week
         }
-        result = resolve_duration_sessions(sessions, "1-week")
+        result = resolve_duration_sessions(sessions, ["1-week"])
         assert result == {101}
 
     def test_resolves_2_week_sessions(self) -> None:
@@ -801,7 +801,7 @@ class TestResolveDurationSessions:
             201: _make_session(201, "2026-06-15", "2026-06-28"),
             202: _make_session(202, "2026-07-01", "2026-07-14"),
         }
-        result = resolve_duration_sessions(sessions, "2-week")
+        result = resolve_duration_sessions(sessions, ["2-week"])
         assert result == {201, 202}
 
     def test_returns_empty_set_for_no_matches(self) -> None:
@@ -810,20 +810,20 @@ class TestResolveDurationSessions:
         sessions = {
             101: _make_session(101, "2026-06-01", "2026-06-07"),
         }
-        result = resolve_duration_sessions(sessions, "3-week")
+        result = resolve_duration_sessions(sessions, ["3-week"])
         assert result == set()
 
     def test_returns_empty_set_for_empty_sessions(self) -> None:
         from api.utils.session_metrics import resolve_duration_sessions
 
-        result = resolve_duration_sessions({}, "1-week")
+        result = resolve_duration_sessions({}, ["1-week"])
         assert result == set()
 
     def test_returns_empty_set_for_none_duration(self) -> None:
         from api.utils.session_metrics import resolve_duration_sessions
 
         sessions = {101: _make_session(101, "2026-06-01", "2026-06-07")}
-        result = resolve_duration_sessions(sessions, None)
+        result = resolve_duration_sessions(sessions, ())
         assert result == set()
 
     def test_handles_sessions_with_missing_dates(self) -> None:
@@ -833,7 +833,7 @@ class TestResolveDurationSessions:
             101: _make_session(101, "2026-06-01", "2026-06-07"),
             102: _make_session(102, None, None),
         }
-        result = resolve_duration_sessions(sessions, "1-week")
+        result = resolve_duration_sessions(sessions, ["1-week"])
         assert result == {101}
 
 

@@ -31,7 +31,7 @@ async def test_today_sessions_forwards_the_scope() -> None:
         svc.session_fill = AsyncMock(return_value=MagicMock())
         svc_cls.return_value = svc
         await metrics.get_today_sessions(
-            year=2027, session_types="main,ag", session_cm_id=1000200, duration=None, user=_user()
+            year=2027, session_types="main,ag", session_cm_id=[1000200], duration=None, whole_types=None, user=_user()
         )
 
     svc.session_fill.assert_awaited_once_with(2027, ["main", "ag"], picked=Picked(1000200), today=date(2027, 2, 9))
@@ -51,13 +51,13 @@ async def test_today_recent_forwards_the_scope() -> None:
         svc.recent_signups = AsyncMock(return_value=MagicMock())
         svc_cls.return_value = svc
         await metrics.get_today_recent(
-            year=2027, session_types=None, session_cm_id=None, duration="2-week", user=_user()
+            year=2027, session_types=None, session_cm_id=None, duration=["2-week"], whole_types=None, user=_user()
         )
 
     svc.recent_signups.assert_awaited_once()
     args, kwargs = svc.recent_signups.await_args
     assert args[0] == 2027
-    assert kwargs == {"picked": Picked(duration="2-week"), "today": date(2027, 2, 9)}
+    assert kwargs == {"picked": Picked(lengths="2-week"), "today": date(2027, 2, 9)}
 
 
 @pytest.mark.asyncio
@@ -79,10 +79,16 @@ async def test_today_reads_are_cached_per_camp_day() -> None:
     ):
         svc_cls.return_value.session_fill = fake_session_fill
         today.return_value = date(2027, 2, 9)
-        await metrics.get_today_sessions(year=2027, session_types=None, session_cm_id=None, duration=None, user=_user())
-        await metrics.get_today_sessions(year=2027, session_types=None, session_cm_id=None, duration=None, user=_user())
+        await metrics.get_today_sessions(
+            year=2027, session_types=None, session_cm_id=None, duration=None, whole_types=None, user=_user()
+        )
+        await metrics.get_today_sessions(
+            year=2027, session_types=None, session_cm_id=None, duration=None, whole_types=None, user=_user()
+        )
         today.return_value = date(2027, 2, 10)
-        await metrics.get_today_sessions(year=2027, session_types=None, session_cm_id=None, duration=None, user=_user())
+        await metrics.get_today_sessions(
+            year=2027, session_types=None, session_cm_id=None, duration=None, whole_types=None, user=_user()
+        )
 
     assert calls == [date(2027, 2, 9), date(2027, 2, 10)]
 
@@ -138,7 +144,7 @@ async def test_newly_enrolled_calls_the_calendar_day_today_at_any_hour(clock: st
         patch("bunking.camp_time._utcnow", return_value=now),
     ):
         card = await metrics.get_today_recent(
-            year=2027, session_types="main,ag", session_cm_id=None, duration=None, user=_user()
+            year=2027, session_types="main,ag", session_cm_id=None, duration=None, whole_types=None, user=_user()
         )
     metrics_cache.invalidate_all()
 

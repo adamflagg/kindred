@@ -41,6 +41,7 @@ async def _call(route: str, calls: list[dict[str, Any]], today: date, **params: 
                 "session_types": "main,embedded,ag,quest",
                 "session_cm_id": None,
                 "duration": None,
+                "whole_types": None,
                 "same_point_of": None,
                 "user": _user(),
                 **params,

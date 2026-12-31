@@ -869,7 +869,7 @@ class TestRegistrationTeenCohortGating:
 
         service = RegistrationService(mock_repo)
         result = await service.calculate_registration(
-            2026, session_types=["scit"], status_filter=["enrolled"], picked=Picked(duration="1-week")
+            2026, session_types=["scit"], status_filter=["enrolled"], picked=Picked(lengths="1-week")
         )
 
         assert result.total_enrolled == 0, (

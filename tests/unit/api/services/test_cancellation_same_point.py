@@ -443,7 +443,7 @@ class TestCancellationsLengthNotRun:
     @pytest.mark.asyncio
     async def test_a_length_the_season_did_not_run_says_so(self) -> None:
         result = await CancellationService(_repo()).calculate_cancellations(
-            PRIOR, session_types=TYPES, picked=Picked(duration="1-week"), same_point_of=CURRENT, today=date(2026, 3, 2)
+            PRIOR, session_types=TYPES, picked=Picked(lengths="1-week"), same_point_of=CURRENT, today=date(2026, 3, 2)
         )
 
         assert result.length_not_run is True
@@ -456,7 +456,7 @@ class TestCancellationsLengthNotRun:
             result = await CancellationService(_repo()).calculate_cancellations(
                 PRIOR,
                 session_types=TYPES,
-                picked=Picked(duration=length),
+                picked=Picked(lengths=length),
                 same_point_of=CURRENT,
                 today=date(2026, 3, 2),
             )
@@ -481,10 +481,10 @@ class TestCancellationsLengthNotRun:
 
         repo.fetch_sessions.side_effect = with_teen
         result = await CancellationService(repo).calculate_cancellations(
-            PRIOR, session_types=TYPES, picked=Picked(duration="1-week"), same_point_of=CURRENT, today=date(2026, 3, 2)
+            PRIOR, session_types=TYPES, picked=Picked(lengths="1-week"), same_point_of=CURRENT, today=date(2026, 3, 2)
         )
         assert (result.length_not_run, result.length_teens_only) == (True, True)
         nobody = await CancellationService(_repo()).calculate_cancellations(
-            PRIOR, session_types=TYPES, picked=Picked(duration="1-week"), same_point_of=CURRENT, today=date(2026, 3, 2)
+            PRIOR, session_types=TYPES, picked=Picked(lengths="1-week"), same_point_of=CURRENT, today=date(2026, 3, 2)
         )
         assert (nobody.length_not_run, nobody.length_teens_only) == (True, False)

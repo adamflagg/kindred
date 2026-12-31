@@ -83,7 +83,7 @@ def _repo(
 class TestRetentionCard:
     @pytest.mark.asyncio
     async def test_one_week_base_returns_to_any_length(self) -> None:
-        result = await RetentionService(_repo()).calculate_retention(2025, 2026, picked=Picked(duration="1-week"))
+        result = await RetentionService(_repo()).calculate_retention(2025, 2026, picked=Picked(lengths="1-week"))
 
         assert result.base_year_total == 4  # 1, 2, 3, 4: last year's 1-week campers
         assert result.returned_count == 3  # 1 (1 week), 2 and 4 (2 weeks); 3 did not come back
@@ -97,13 +97,13 @@ class TestRetentionCard:
 
     @pytest.mark.asyncio
     async def test_breakdowns_follow_the_same_returners(self) -> None:
-        result = await RetentionService(_repo()).calculate_retention(2025, 2026, picked=Picked(duration="1-week"))
+        result = await RetentionService(_repo()).calculate_retention(2025, 2026, picked=Picked(lengths="1-week"))
 
         assert [(g.grade, g.base_count, g.returned_count) for g in result.by_grade] == [(5, 4, 3)]
 
     @pytest.mark.asyncio
     async def test_by_session_chart_counts_this_years_sessions_from_any_base_length(self) -> None:
-        result = await RetentionService(_repo()).calculate_retention(2025, 2026, picked=Picked(duration="1-week"))
+        result = await RetentionService(_repo()).calculate_retention(2025, 2026, picked=Picked(lengths="1-week"))
 
         rows = {r.session_cm_id: (r.base_count, r.returned_count) for r in result.by_session}
         # 2026 sessions, all of them; camper 5 (a 2-week camper last year) is returning to the 1-week one
@@ -111,7 +111,7 @@ class TestRetentionCard:
 
     @pytest.mark.asyncio
     async def test_prior_session_table_is_the_base_sessions_only(self) -> None:
-        result = await RetentionService(_repo()).calculate_retention(2025, 2026, picked=Picked(duration="1-week"))
+        result = await RetentionService(_repo()).calculate_retention(2025, 2026, picked=Picked(lengths="1-week"))
 
         rows = {r.session_cm_id: (r.base_count, r.returned_count) for r in result.by_prior_session}
         assert rows == {1001: (4, 3)}
@@ -121,7 +121,7 @@ class TestRetentionTrends:
     @pytest.mark.asyncio
     async def test_transition_returns_to_any_length_but_enrollment_stays_narrowed(self) -> None:
         result = await RetentionTrendsService(_repo()).calculate_retention_trends(
-            current_year=2026, num_years=1, picked=Picked(duration="1-week")
+            current_year=2026, num_years=1, picked=Picked(lengths="1-week")
         )
 
         transition = result.years[0]
@@ -149,7 +149,7 @@ class TestDrilldownMatchesTheCard:
             breakdown_value="all",
             compare_year=2026,
             session_types=["main"],
-            picked=Picked(duration="1-week"),
+            picked=Picked(lengths="1-week"),
         )
 
         assert {r.person_id for r in result} == expected
@@ -162,7 +162,7 @@ class TestDrilldownMatchesTheCard:
             breakdown_value="2002",
             compare_year=2026,
             session_types=["main"],
-            picked=Picked(duration="1-week"),
+            picked=Picked(lengths="1-week"),
         )
 
         assert {r.person_id for r in result} == {2, 4}
@@ -211,7 +211,7 @@ class TestThisYearsSessionBarList:
     async def test_a_length_picks_no_part_of_the_list(self) -> None:
         # Last year's campers of the bar were in a 1-week session: the 2-week pick lists them all the same
         assert set(
-            await self._list(_repo(), session_types=["main", "embedded", "ag"], picked=Picked(duration="2-week"))
+            await self._list(_repo(), session_types=["main", "embedded", "ag"], picked=Picked(lengths="2-week"))
         ) == {2, 4}
 
 

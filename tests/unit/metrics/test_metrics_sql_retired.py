@@ -93,5 +93,5 @@ async def test_velocity_says_a_length_did_not_run_when_its_one_session_is_gone(
 ) -> None:
     _add_empty_session(sql_db, 1000014, "Session 3", "main", retired_at)
     service = VelocityService(MetricsSQLRepository(conn=sql_db))  # type: ignore[arg-type]
-    result = await service.get_velocity(2025, session_types=CAMP, picked=Picked(duration="1-week"), today=DAY)
+    result = await service.get_velocity(2025, session_types=CAMP, picked=Picked(lengths="1-week"), today=DAY)
     assert result.length_not_run is (retired_at != "")

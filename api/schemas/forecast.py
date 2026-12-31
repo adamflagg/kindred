@@ -251,14 +251,14 @@ class ForecastResponse(BaseModel):
     lengths: ForecastLengthTable | None = Field(
         None,
         description=(
-            "At Camp by program length; with a length picked, its row alone. None with a session picked, and in a scope "
-            "with no camp sessions"
+            "At Camp by program length; with lengths picked, their rows alone. None with a session picked (At Camp "
+            "picked whole beside it keeps it), and in a scope with no camp sessions"
         ),
     )
-    duration: SessionLength | None = Field(
-        None,
+    durations: list[SessionLength] = Field(
+        default_factory=list,
         description=(
-            "The length picked: `sessions` and `lengths` are the ones of that length, with the figures they have with "
+            "The lengths picked: `sessions` and `lengths` are the ones of those lengths, with the figures they have with "
             "none picked"
         ),
     )

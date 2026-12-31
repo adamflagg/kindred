@@ -67,7 +67,7 @@ async def _geo_duration(pb: Any) -> Any:
         return {SESSION_CM_ID}
 
     setattr(service, "_resolve_scope_cm_ids", scope)  # noqa: B010 -- a stub, not the method's signature
-    return await service._fetch_duration_person_pb_ids(YEAR, Picked(duration="2-week"))
+    return await service._fetch_duration_person_pb_ids(YEAR, Picked(lengths="2-week"))
 
 
 async def _id_cache(pb: Any) -> Any:

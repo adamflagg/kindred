@@ -396,7 +396,7 @@ class DrilldownService:
         # off-season teen session (a February trip, a fall CIT) never reaches a list either.
         # With no types asked for it keeps every attendee, as RegistrationService does.
         cohort_session_ids = None if session_types is None else resolve_cohort_session_ids(season, session_types)
-        duration_ids = resolve_duration_sessions(sessions, picked.duration) if picked.duration else None
+        duration_ids = resolve_duration_sessions(sessions, picked.lengths) if picked.lengths else None
         if cohort_session_ids is None:
             scope_session_ids = duration_ids
         elif duration_ids is None:

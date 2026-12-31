@@ -8,7 +8,7 @@ retention rates, and historical trends.
 import os
 from collections.abc import Coroutine
 from datetime import date
-from typing import Any, cast
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
@@ -48,7 +48,13 @@ from api.services.velocity_service import VelocityService
 from api.services.waitlist_service import WaitlistService
 from api.services.warm_settle import SYNC_WARM_SETTLE_SECONDS
 from api.utils.pb_error import PocketBaseRoute
-from api.utils.session_metrics import DISPLAY_SESSION_TYPES, DURATION_DESCRIPTION, Picked, SessionLength
+from api.utils.session_metrics import (
+    DISPLAY_SESSION_TYPES,
+    DURATION_DESCRIPTION,
+    WHOLE_TYPES_DESCRIPTION,
+    Picked,
+    SessionLength,
+)
 from api.utils.validators import parse_summer_session_types, read_picked
 from bunking.auth_middleware import AuthUser, get_current_user
 from bunking.camp_time import pacific_today
@@ -121,8 +127,11 @@ async def get_retention_metrics(
     session_types: str | None = Query(
         None, description="Comma-separated session types to filter (e.g., 'main,embedded')"
     ),
-    session_cm_id: int | None = Query(None, description="Filter to specific session by CampMinder ID"),
-    duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
+    session_cm_id: list[int] | None = Query(
+        None, description="Filter to specific sessions (repeat it for several) by CampMinder ID"
+    ),
+    duration: list[SessionLength] | None = Query(None, description=DURATION_DESCRIPTION),
+    whole_types: str | None = Query(None, description=WHOLE_TYPES_DESCRIPTION),
     include_teen_pipeline: bool = Query(
         False,
         description="Credit grade-10 campers who continue into a summer teen program (main->teen bridge)",
@@ -154,7 +163,7 @@ async def get_retention_metrics(
     Calculates what percentage of campers from base_year returned in compare_year,
     broken down by gender, grade, session, and years at camp.
     """
-    picked = read_picked(session_cm_id, duration, picked_in=picked_in)
+    picked = read_picked(session_cm_id, duration, whole_types, picked_in=picked_in)
     # A same-point read moves every camp day, and a season's own read says whether it is still registering
     camp_today = get_camp_today()
 
@@ -219,11 +228,12 @@ async def get_registration_metrics(
         "enrolled",
         description="Comma-separated statuses to include (default: enrolled). Options: enrolled, applied, waitlisted, left_early, cancelled, dismissed, inquiry, withdrawn, incomplete, unknown",
     ),
-    session_cm_id: int | None = Query(
+    session_cm_id: list[int] | None = Query(
         None,
-        description="Filter to specific session by CampMinder ID. AG sessions with matching parent_id are included.",
+        description="Filter to specific sessions (repeat it for several) by CampMinder ID. AG sessions with matching parent_id are included.",
     ),
-    duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
+    duration: list[SessionLength] | None = Query(None, description=DURATION_DESCRIPTION),
+    whole_types: str | None = Query(None, description=WHOLE_TYPES_DESCRIPTION),
     same_point_of: int | None = Query(
         None,
         ge=2000,
@@ -270,7 +280,7 @@ async def get_registration_metrics(
     in the enrollment counts and breakdowns. Multiple statuses can be combined
     for flexible dashboard views.
     """
-    picked = read_picked(session_cm_id, duration, picked_in=picked_in, all_parts=all_parts)
+    picked = read_picked(session_cm_id, duration, whole_types, picked_in=picked_in, all_parts=all_parts)
 
     status_filter = [s.strip() for s in (statuses or "enrolled").split(",")]
     if same_point_of is not None and status_filter != ["enrolled"]:
@@ -321,12 +331,13 @@ async def get_registration_metrics(
 async def get_historical_trends(
     years: str | None = Query(None, description="Comma-separated years (default: last 5 years from current year)"),
     session_types: str | None = Query("main,ag,embedded,quest", description="Comma-separated session types to filter"),
-    session_cm_id: int | None = Query(
+    session_cm_id: list[int] | None = Query(
         None,
-        description="Filter to specific session by CampMinder ID, picked from the newest year's list. Matched in "
+        description="Filter to specific sessions (repeat it for several) by CampMinder ID, picked from the newest year's list. Matched in "
         "each other year by its session lineage, plus the embedded sessions added to it (added_in names them).",
     ),
-    duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
+    duration: list[SessionLength] | None = Query(None, description=DURATION_DESCRIPTION),
+    whole_types: str | None = Query(None, description=WHOLE_TYPES_DESCRIPTION),
     user: AuthUser = Depends(get_current_user),
 ) -> HistoricalTrendsResponse:
     """Get historical trends across multiple years.
@@ -340,7 +351,7 @@ async def get_historical_trends(
     renamed session lines up through its lineage row. AG cabins are folded in through their parent. Every other year
     also counts the embedded sessions that ran inside the match and nothing continues, as Overview's compare year does.
     """
-    picked = read_picked(session_cm_id, duration)
+    picked = read_picked(session_cm_id, duration, whole_types)
 
     cache_params = {
         "years": years,
@@ -380,12 +391,13 @@ async def get_retention_trends(
         "main,embedded,ag,quest",
         description="Comma-separated session types to filter (default: summer camp sessions)",
     ),
-    session_cm_id: int | None = Query(
+    session_cm_id: list[int] | None = Query(
         None,
-        description="Filter to specific session by CampMinder ID, picked from the newest year's list. Each season "
+        description="Filter to specific sessions (repeat it for several) by CampMinder ID, picked from the newest year's list. Each season "
         "counts its match by session lineage, plus the embedded sessions added to it (/historical names them in added_in).",
     ),
-    duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
+    duration: list[SessionLength] | None = Query(None, description=DURATION_DESCRIPTION),
+    whole_types: str | None = Query(None, description=WHOLE_TYPES_DESCRIPTION),
     include_teen_pipeline: bool = Query(
         False,
         description="Credit grade-10 campers who continue into a summer teen program (SCIT/TLI) as retained.",
@@ -404,7 +416,7 @@ async def get_retention_trends(
     for breakdown categories. While the newest season is live, each transition also
     carries its retention at the same registration day of its own season (decision 7).
     """
-    picked = read_picked(session_cm_id, duration)
+    picked = read_picked(session_cm_id, duration, whole_types)
     # The same-point series moves every camp day, so the day is part of the cache key
     camp_today = get_camp_today()
 
@@ -451,11 +463,12 @@ async def get_waitlist_metrics(
         "main,embedded,ag,quest",
         description="Comma-separated session types to filter (default: summer camp sessions)",
     ),
-    session_cm_id: int | None = Query(
+    session_cm_id: list[int] | None = Query(
         None,
-        description="Filter to specific session by CampMinder ID",
+        description="Filter to specific sessions (repeat it for several) by CampMinder ID",
     ),
-    duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
+    duration: list[SessionLength] | None = Query(None, description=DURATION_DESCRIPTION),
+    whole_types: str | None = Query(None, description=WHOLE_TYPES_DESCRIPTION),
     same_point_of: int | None = Query(
         None,
         ge=2000,
@@ -482,7 +495,7 @@ async def get_waitlist_metrics(
     - Previously waitlisted, now accepted (enrolled)
     - Previously waitlisted, declined (cancelled/withdrawn/dismissed)
     """
-    picked = read_picked(session_cm_id, duration, picked_in=picked_in)
+    picked = read_picked(session_cm_id, duration, whole_types, picked_in=picked_in)
 
     # A same-point read moves every camp day, so the day is part of its cache key
     camp_today = get_camp_today() if same_point_of is not None else None
@@ -526,11 +539,12 @@ async def get_cancellation_metrics(
         "main,embedded,ag,quest",
         description="Comma-separated session types to filter (default: summer camp sessions)",
     ),
-    session_cm_id: int | None = Query(
+    session_cm_id: list[int] | None = Query(
         None,
-        description="Filter to specific session by CampMinder ID",
+        description="Filter to specific sessions (repeat it for several) by CampMinder ID",
     ),
-    duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
+    duration: list[SessionLength] | None = Query(None, description=DURATION_DESCRIPTION),
+    whole_types: str | None = Query(None, description=WHOLE_TYPES_DESCRIPTION),
     same_point_of: int | None = Query(
         None,
         ge=2000,
@@ -556,7 +570,7 @@ async def get_cancellation_metrics(
     - Has other sessions vs no other sessions remaining
     - Re-enrolled (cancelled then returned)
     """
-    picked = read_picked(session_cm_id, duration, picked_in=picked_in)
+    picked = read_picked(session_cm_id, duration, whole_types, picked_in=picked_in)
 
     # A same-point read moves every camp day, so the day is part of its cache key
     camp_today = get_camp_today() if same_point_of is not None else None
@@ -607,7 +621,7 @@ async def get_drilldown_attendees(
         description="The value to filter by (e.g., 'Non-binary' or 'not given' for gender, the gender identity label; "
         "'5' for grade, '1000' for session cm_id)",
     ),
-    session_cm_id: int | None = Query(
+    session_cm_id: list[int] | None = Query(
         None,
         description="Optional: Filter to specific session by CampMinder ID",
     ),
@@ -626,7 +640,8 @@ async def get_drilldown_attendees(
         ge=2000,
         le=2100,
     ),
-    duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
+    duration: list[SessionLength] | None = Query(None, description=DURATION_DESCRIPTION),
+    whole_types: str | None = Query(None, description=WHOLE_TYPES_DESCRIPTION),
     include_teen_pipeline: bool = Query(
         False,
         description="Credit grade-10 campers who continue into a summer teen program (main->teen bridge). "
@@ -663,7 +678,7 @@ async def get_drilldown_attendees(
     Click a chart segment (e.g., "Grade 5" bar) to see all matching campers.
     Returns individual attendee records with person details for modal display.
     """
-    picked = read_picked(session_cm_id, duration, picked_in=picked_in, all_parts=all_parts)
+    picked = read_picked(session_cm_id, duration, whole_types, picked_in=picked_in, all_parts=all_parts)
 
     session_types_list = parse_summer_session_types(session_types)
     status_list = status_filter.split(",") if status_filter else None
@@ -705,7 +720,7 @@ async def get_drilldown_attendees(
 async def get_velocity(
     year: int = Query(..., description="Year to analyze", ge=2000, le=2100),
     compare_years: str | None = Query(None, description="Comma-separated prior years to overlay"),
-    session_cm_id: int | None = Query(None, description="Filter to specific session"),
+    session_cm_id: list[int] | None = Query(None, description="Filter to specific sessions (repeat it for several)"),
     session_types: str | None = Query("main,embedded,ag", description="Session types"),
     split_by_gender: bool = Query(False, description="Split the curves by gender (gender_basis says which)"),
     gender_basis: GenderBasis = Query(
@@ -716,11 +731,12 @@ async def get_velocity(
         ),
     ),
     metric: str = Query("enrollment", description="'enrollment' or 'cancellation'"),
-    duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
+    duration: list[SessionLength] | None = Query(None, description=DURATION_DESCRIPTION),
+    whole_types: str | None = Query(None, description=WHOLE_TYPES_DESCRIPTION),
     user: AuthUser = Depends(get_current_user),
 ) -> VelocityResponse:
     """Get registration velocity curves with week-over-week data."""
-    picked = read_picked(session_cm_id, duration)
+    picked = read_picked(session_cm_id, duration, whole_types)
 
     # The camp day is in the key: the current week's partial-week flag moves with it, and since the sync notify is
     # scoped (METRICS_READ_TABLES) no unrelated sync clears this at the day's boundary.
@@ -780,18 +796,19 @@ async def get_forecast_week_options(
 async def get_forecast(
     year: int = Query(..., description="Year to forecast", ge=2000, le=2100),
     session_types: str | None = Query("main,embedded,ag,quest", description="Session types"),
-    session_cm_id: int | None = Query(None, description="Filter to specific session"),
+    session_cm_id: list[int] | None = Query(None, description="Filter to specific sessions (repeat it for several)"),
     day_offset: int | None = Query(
         None, ge=-1, description="Days since registration anchor (week-relative mode); -1 for Week 0"
     ),
     opening: Opening | None = Query(
         None, description="Day 1 of an opening, instead of day_offset: each season at the end of the day after its own"
     ),
-    duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
+    duration: list[SessionLength] | None = Query(None, description=DURATION_DESCRIPTION),
+    whole_types: str | None = Query(None, description=WHOLE_TYPES_DESCRIPTION),
     user: AuthUser = Depends(get_current_user),
 ) -> ForecastResponse:
     """Get registration forecast with budget goals and revenue projections."""
-    picked = read_picked(session_cm_id, duration)
+    picked = read_picked(session_cm_id, duration, whole_types)
     _check_one_day(day_offset, opening)
     return await _forecast(year, get_camp_today(), session_types, picked, day_offset=day_offset, opening=opening)
 
@@ -880,13 +897,16 @@ _SCOPE_TYPES_DESCRIPTION = "Comma-separated session types (default: summer camp 
 async def get_today_sessions(
     year: int = Query(..., description="Season", ge=2000, le=2100),
     session_types: str | None = Query("main,embedded,ag,quest", description=_SCOPE_TYPES_DESCRIPTION),
-    session_cm_id: int | None = Query(None, description="One session (its AG cabins included)"),
-    duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
+    session_cm_id: list[int] | None = Query(
+        None, description="The sessions (AG cabins included); repeat it for several"
+    ),
+    duration: list[SessionLength] | None = Query(None, description=DURATION_DESCRIPTION),
+    whole_types: str | None = Query(None, description=WHOLE_TYPES_DESCRIPTION),
     user: AuthUser = Depends(get_current_user),
 ) -> TodaySessionsResponse:
     """Today's Session fill: this year's sessions in session order, each with beds, goal, waitlist and its own
     match last year read at the same registration day (rulings #14, #15; decision 7)."""
-    picked = read_picked(session_cm_id, duration)
+    picked = read_picked(session_cm_id, duration, whole_types)
     camp_today = get_camp_today()
     cache_params = {
         "year": year,
@@ -935,13 +955,16 @@ async def get_session_pairs(
 async def get_today_recent(
     year: int = Query(..., description="Season", ge=2000, le=2100),
     session_types: str | None = Query("main,embedded,ag,quest", description=_SCOPE_TYPES_DESCRIPTION),
-    session_cm_id: int | None = Query(None, description="One session (its AG cabins included)"),
-    duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
+    session_cm_id: list[int] | None = Query(
+        None, description="The sessions (AG cabins included); repeat it for several"
+    ),
+    duration: list[SessionLength] | None = Query(None, description=DURATION_DESCRIPTION),
+    whole_types: str | None = Query(None, description=WHOLE_TYPES_DESCRIPTION),
     user: AuthUser = Depends(get_current_user),
 ) -> RecentSignupsResponse:
     """Today's Recent sign-ups: the last 7 days by Enrolled on, one line per camper per day, newest first, at
     most 6 lines, the window's enrollment count (decisions 37, 40) and the campers who joined a waitlist in it (OQ-122)."""
-    picked = read_picked(session_cm_id, duration)
+    picked = read_picked(session_cm_id, duration, whole_types)
     # A line's day is the calendar day, so the window ends on the calendar day too, not on the 9am camp day
     today = pacific_today()
     cache_params = {
@@ -977,12 +1000,15 @@ async def get_today_recent(
 async def get_day1(
     year: int = Query(description="Camp year", ge=2000, le=2100),
     session_types: str | None = Query(None, description="Comma-separated session types to filter (e.g., 'main,quest')"),
-    session_cm_id: int | None = Query(None, description="Filter to specific session by CampMinder ID"),
-    duration: str | None = Query(None, description="Filter by duration category (e.g., '1-week')"),
+    session_cm_id: list[int] | None = Query(
+        None, description="Filter to specific sessions (repeat it for several) by CampMinder ID"
+    ),
+    duration: list[SessionLength] | None = Query(None, description=DURATION_DESCRIPTION),
+    whole_types: str | None = Query(None, description=WHOLE_TYPES_DESCRIPTION),
     user: AuthUser = Depends(get_current_user),
 ) -> Day1Response:
     """Get Day 1 (first 24 hours) registration counts by tier."""
-    picked = read_picked(session_cm_id, cast("SessionLength | None", duration))
+    picked = read_picked(session_cm_id, duration, whole_types)
     cache_params = {
         "year": year,
         "session_types": session_types,

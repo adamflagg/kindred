@@ -473,7 +473,7 @@ async def test_duration_pick_scopes_day1():
     }
     atts = _atts(2, 1001) + _atts(5, 1002)
     repo = _repo_by_year({2026: sessions}, {2026: atts})
-    result = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, picked=Picked(duration="1-week"))
+    result = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, picked=Picked(lengths="1-week"))
 
     assert _total(result) == 2
 
@@ -487,7 +487,7 @@ async def test_a_length_counts_no_teens_even_with_no_types_asked_for():
     }
     atts = _atts(2, 1001) + _atts(3, 1301, "scit")
     repo = _repo_by_year({2026: sessions}, {2026: atts})
-    result = await Day1Service(repo).get_day1(2026, picked=Picked(duration="1-week"))
+    result = await Day1Service(repo).get_day1(2026, picked=Picked(lengths="1-week"))
 
     assert _categories(result) == {"at_camp": 2}
     assert _total(result) == 2
@@ -587,8 +587,8 @@ async def test_a_duration_lists_at_camp_alone():
     repo = _repo_by_year({2026: sessions}, {2026: [_att(1001), _att(1002, "quest")]})
     types = [*_SUMMER_TYPES, "scit", "tli"]
 
-    one_week = await Day1Service(repo).get_day1(2026, session_types=types, picked=Picked(duration="1-week"))
-    three_week = await Day1Service(repo).get_day1(2026, session_types=types, picked=Picked(duration="3-week"))
+    one_week = await Day1Service(repo).get_day1(2026, session_types=types, picked=Picked(lengths="1-week"))
+    three_week = await Day1Service(repo).get_day1(2026, session_types=types, picked=Picked(lengths="3-week"))
 
     assert _categories(one_week) == {"at_camp": 1}
     assert _categories(three_week) == {}
@@ -600,7 +600,7 @@ async def test_a_program_only_a_prior_year_ran_at_that_length_is_listed_in_every
     this_year = {1001: _make_session(1001, "main", start_date="2026-06-21", end_date="2026-07-11")}
     last_year = {1001: _make_session(1001, "main", start_date="2025-06-22", end_date="2025-06-28")}
     repo = _repo_by_year({2026: this_year, 2025: last_year}, {2026: [_att(1001)], 2025: _atts(3, 1001)})
-    result = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, picked=Picked(duration="1-week"))
+    result = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, picked=Picked(lengths="1-week"))
 
     assert _categories(result) == {"at_camp": 0}
     assert _categories(result, "prior1") == {"at_camp": 3}
