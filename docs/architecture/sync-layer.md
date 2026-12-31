@@ -660,8 +660,8 @@ nightly sync stops deleting what CampMinder stops returning.
 When a season's list comes back empty or far shorter than what is stored, the sweep deletes nothing
 (`OrphanSweepGuard`) and the job ends as failed: Manage › Sync shows "orphan sweep refused" with the
 counts. The rows the run did receive are written. Two jobs still end as successful on a wholly empty
-list, with nothing swept: `bunk_plans` and `bunk_assignments`. `persons` does only for a season of fewer
-than ten people (next section). A sweep, or a pass that links rows after
+list that CampMinder also counts as empty, with nothing swept: `bunk_plans` and `bunk_assignments`.
+`persons` does only for a season of fewer than ten people (next section). A sweep, or a pass that links rows after
 they are written, whose own database read or write fails also fails the run: a guarded sweep under the
 same "orphan sweep refused" heading, the rest as a failed database operation. Refresh Bunking and
 Refresh Housing stop at the first failed job, so a refused clean-up stops them. The hourly run doesn't
@@ -698,6 +698,9 @@ back with no rows is the end only when the pages before it had room for that man
 (`emptyTooSoon`, `campminder/client.go`) and nothing is swept, so what was on that page is not taken for
 gone. A page after the first that is empty and gives no count fails too; for `bunk_assignments` the count of
 the page before it decides, because every one of its requests ends with an empty page.
+
+The job that asked ends as failed. The exception is `persons`, which reads the staff list too: as after any
+failed staff read, it goes on with the enrolled campers, and sweeps no people or households.
 
 This holds for the lists read page by page: enrollments, bunk plans, bunk assignments, staff, sessions,
 session groups and custom field definitions. The link to a next page can't take the count's place:
