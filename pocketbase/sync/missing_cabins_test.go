@@ -150,6 +150,7 @@ func campTime(day string, hour, minute int) time.Time {
 var longAfter = campTime("2027-01-10", 12, 0)
 
 func TestMissingCabinsSeasonWithNone(t *testing.T) {
+	t.Parallel()
 	b := newSummerBook(t)
 	b.campers(b.session("main", "2022-06-12"), 2022, 100, 12, 0)
 	b.campers(b.session("embedded", "2022-06-26"), 2022, 200, 5, 0)
@@ -159,6 +160,7 @@ func TestMissingCabinsSeasonWithNone(t *testing.T) {
 
 // Every season with something to say, newest first, and only the sessions that are short.
 func TestMissingCabinsNamesHowManyHaveNone(t *testing.T) {
+	t.Parallel()
 	b := newSummerBook(t)
 	b.campers(b.session("main", "2019-06-16"), 2019, 100, 10, 0)
 	b.campers(b.session("main", "2023-06-11"), 2023, 100, 10, 4)
@@ -169,6 +171,7 @@ func TestMissingCabinsNamesHowManyHaveNone(t *testing.T) {
 }
 
 func TestMissingCabinsNineInTenIsEnough(t *testing.T) {
+	t.Parallel()
 	b := newSummerBook(t)
 	b.campers(b.session("main", "2023-06-11"), 2023, 100, 20, 18)
 	b.want(longAfter)
@@ -178,6 +181,7 @@ func TestMissingCabinsNineInTenIsEnough(t *testing.T) {
 
 // A camper in two of the sessions is one camper.
 func TestMissingCabinsCountsACamperOnce(t *testing.T) {
+	t.Parallel()
 	b := newSummerBook(t)
 	b.campers(b.session("main", "2022-06-12"), 2022, 100, 4, 0)
 	b.campers(b.session("main", "2022-07-03"), 2022, 102, 4, 0)
@@ -186,6 +190,7 @@ func TestMissingCabinsCountsACamperOnce(t *testing.T) {
 
 // Quest, SCIT, TLI, B*Mitzvah and the weekends often have no cabins in CampMinder at all.
 func TestMissingCabinsOnlySummerSessions(t *testing.T) {
+	t.Parallel()
 	b := newSummerBook(t)
 	for i, typ := range []string{"quest", "scit", "tli", "teen", "bmitzvah", "family", "family_adult", "adult", "other"} {
 		b.campers(b.session(typ, "2023-06-11"), 2023, 100*(i+1), 5, 0)
@@ -194,6 +199,7 @@ func TestMissingCabinsOnlySummerSessions(t *testing.T) {
 }
 
 func TestMissingCabinsLeavesOutWhatIsNotRunning(t *testing.T) {
+	t.Parallel()
 	b := newSummerBook(t)
 	retired := map[string]any{retiredAtField: "2023-01-05 08:00:00.000Z"}
 	b.campers(b.session("main", "2023-06-11", retired), 2023, 100, 5, 0)
@@ -208,6 +214,7 @@ func TestMissingCabinsLeavesOutWhatIsNotRunning(t *testing.T) {
 
 // A staff member's cabin has no sign-up behind it, so it never stands in for a camper's.
 func TestMissingCabinsStaffAreNotCampers(t *testing.T) {
+	t.Parallel()
 	b := newSummerBook(t)
 	session := b.session("main", "2023-06-11")
 	b.campers(session, 2023, 100, 5, 0)
@@ -219,6 +226,7 @@ func TestMissingCabinsStaffAreNotCampers(t *testing.T) {
 
 // The same session id and the same people a year later: last year's cabins are not this year's.
 func TestMissingCabinsKeepsTheYearsApart(t *testing.T) {
+	t.Parallel()
 	b := newSummerBook(t)
 	b.campers(b.session("main", "2021-06-13"), 2021, 100, 5, 5)
 	b.campers(b.session("main", "2022-06-12"), 2022, 100, 5, 0)
@@ -227,6 +235,7 @@ func TestMissingCabinsKeepsTheYearsApart(t *testing.T) {
 
 // A cabin in another session of the summer is not one in this session.
 func TestMissingCabinsGoesBySession(t *testing.T) {
+	t.Parallel()
 	b := newSummerBook(t)
 	b.campers(b.session("main", "2022-06-12"), 2022, 100, 5, 5)
 	b.campers(b.session("main", "2022-07-03"), 2022, 100, 5, 0)
@@ -236,6 +245,7 @@ func TestMissingCabinsGoesBySession(t *testing.T) {
 // A session of this summer is quiet until the first nightly after its first day is over (04:30 the
 // next morning, camp time): on the first morning staff may still be placing campers in CampMinder.
 func TestMissingCabinsWaitsForTheFirstNightlyAfterTheStart(t *testing.T) {
+	t.Parallel()
 	b := newSummerBook(t)
 	b.campers(b.session("main", "2026-06-14"), 2026, 100, 5, 0)
 	b.want(campTime("2026-06-13", 23, 0))
@@ -247,6 +257,7 @@ func TestMissingCabinsWaitsForTheFirstNightlyAfterTheStart(t *testing.T) {
 }
 
 func TestMissingCabinsEndpoint(t *testing.T) {
+	t.Parallel()
 	b := newSummerBook(t)
 	call := func() (int, string) {
 		rec := httptest.NewRecorder()
