@@ -197,3 +197,58 @@ describe('BunkCard warns past 24 months, counted in whole months as the solver d
     expect(screen.getByText(/^Ages:/).textContent).toBe(range)
   })
 })
+
+// Owner, 2026-12-31: an all-gender cabin mixes grades on purpose, as it mixes ages.
+describe('BunkCard grade warnings', () => {
+  // All one age, so only the grades can warn. Three of four in 7th grade is 75%.
+  const graded = (...grades: number[]) =>
+    grades.map((grade, i) => ({
+      ...camper(`Camper ${'x'.repeat(i + 1)}`, 12, '2013-05-10'),
+      grade,
+    }))
+  const TWO_GRADES = graded(7, 7, 7, 8)
+  const FOUR_GRADES = graded(7, 7, 7, 7, 7, 7, 7, 8, 9, 10)
+  const redCounts = (root: HTMLElement) =>
+    [...root.querySelectorAll('span.text-red-600')].map((el) => el.textContent)
+  const card = (cabin: object, campers: Camper[], capacity = 12) => {
+    const { container } = render(
+      <BunkCard bunk={{ ...bunk, ...cabin, campers }} defaultCapacity={capacity} />
+    )
+    return { container, frame: container.querySelector('[data-bunk-card]') }
+  }
+
+  it.each([
+    { name: 'AG-8', gender: 'Mixed' },
+    { name: 'AG-8', gender: 'F' },
+    { name: 'Cedar', gender: 'Mixed' },
+  ])('an all-gender cabin shows its grade counts and no warning ($name, $gender)', (cabin) => {
+    for (const [campers, counts] of [
+      [TWO_GRADES, '7th: 3 | 8th: 1'],
+      [FOUR_GRADES, '7th: 7|8th: 1|9th: 1|10th: 1'],
+    ] as const) {
+      const { container, frame } = card(cabin, campers)
+      expect(frame).toHaveTextContent(counts)
+      expect(container.textContent).not.toMatch(/⚠️|Grade Ratio|Too Many Grades/)
+      expect(redCounts(container)).toEqual([])
+      expect(frame).not.toHaveClass('border-destructive/50')
+    }
+  })
+
+  it('still warns when an all-gender cabin is over capacity', () => {
+    const { container, frame } = card(
+      { name: 'AG-8', gender: 'Mixed', occupancy: 4 },
+      TWO_GRADES,
+      3
+    )
+    expect(container.textContent).toMatch(/Over Capacity/)
+    expect(container.textContent).not.toMatch(/Grade Ratio/)
+    expect(frame).toHaveClass('border-destructive/50')
+  })
+
+  it("still warns about both in a girls' cabin", () => {
+    const { container, frame } = card({}, FOUR_GRADES)
+    expect(container.textContent).toMatch(/Grade Ratio Warning.*Too Many Grades/)
+    expect(redCounts(container)).toEqual(['⚠️', '7th: 7'])
+    expect(frame).toHaveClass('border-destructive/50')
+  })
+})
