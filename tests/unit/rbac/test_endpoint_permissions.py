@@ -44,7 +44,7 @@ class TestSocialGraphPermissions:
 
 
 class TestSolverPermissions:
-    """solver.py endpoints require bunking.manage."""
+    """solver.py endpoints require bunking.manage, and its logs an admin."""
 
     def test_run_solver_requires_bunking_manage(self) -> None:
         from api.routers.solver import run_solver
@@ -66,15 +66,15 @@ class TestSolverPermissions:
 
         _assert_endpoint_has_permission_dep(apply_solver_results, Permission.BUNKING_MANAGE)
 
-    def test_get_solver_logs_requires_bunking_manage(self) -> None:
+    def test_get_solver_logs_requires_admin(self) -> None:
         from api.routers.solver import get_solver_logs
 
-        _assert_endpoint_has_permission_dep(get_solver_logs, Permission.BUNKING_MANAGE)
+        _assert_endpoint_has_admin_dep(get_solver_logs)
 
-    def test_list_solver_logs_requires_bunking_manage(self) -> None:
+    def test_list_solver_logs_requires_admin(self) -> None:
         from api.routers.solver import list_solver_logs
 
-        _assert_endpoint_has_permission_dep(list_solver_logs, Permission.BUNKING_MANAGE)
+        _assert_endpoint_has_admin_dep(list_solver_logs)
 
 
 class TestScenariosPermissions:

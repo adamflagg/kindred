@@ -19962,6 +19962,16 @@ export type SeasonFactsOut = {
 }
 
 /**
+ * SeasonSessionNamesIn
+ */
+export type SeasonSessionNamesIn = {
+  /**
+   * Names
+   */
+  names: Array<SessionNamesIn>
+}
+
+/**
  * SectionSaveIn
  *
  * One section editor's save: the section's whole JSON, and the rules draft version the editor opened.
@@ -20777,6 +20787,26 @@ export type SessionMismatch = {
    * Other Seasons
    */
   other_seasons: Array<number>
+}
+
+/**
+ * SessionNamesIn
+ *
+ * One session's names as staff typed them; "" is blank. The service checks them.
+ */
+export type SessionNamesIn = {
+  /**
+   * Cm Id
+   */
+  cm_id: number
+  /**
+   * Short Name
+   */
+  short_name: string
+  /**
+   * Tiny Name
+   */
+  tiny_name: string
 }
 
 /**
@@ -34091,6 +34121,38 @@ export type SetSessionPricesApiSeasonFactsYearSessionPricesPutResponses = {
 export type SetSessionPricesApiSeasonFactsYearSessionPricesPutResponse =
   SetSessionPricesApiSeasonFactsYearSessionPricesPutResponses[keyof SetSessionPricesApiSeasonFactsYearSessionPricesPutResponses]
 
+export type SetSessionNamesApiSeasonFactsYearSessionNamesPutData = {
+  body: SeasonSessionNamesIn
+  path: {
+    /**
+     * Year
+     */
+    year: number
+  }
+  query?: never
+  url: '/api/season-facts/{year}/session-names'
+}
+
+export type SetSessionNamesApiSeasonFactsYearSessionNamesPutErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type SetSessionNamesApiSeasonFactsYearSessionNamesPutError =
+  SetSessionNamesApiSeasonFactsYearSessionNamesPutErrors[keyof SetSessionNamesApiSeasonFactsYearSessionNamesPutErrors]
+
+export type SetSessionNamesApiSeasonFactsYearSessionNamesPutResponses = {
+  /**
+   * Successful Response
+   */
+  204: void
+}
+
+export type SetSessionNamesApiSeasonFactsYearSessionNamesPutResponse =
+  SetSessionNamesApiSeasonFactsYearSessionNamesPutResponses[keyof SetSessionNamesApiSeasonFactsYearSessionNamesPutResponses]
+
 export type GetSessionLineageExplorerApiSessionLineagesExplorerGetData = {
   body?: never
   path?: never
@@ -34964,6 +35026,42 @@ export type RecordGrantPlacementsApiInternalFinancialAidGrantPlacementsPostRespo
 
 export type RecordGrantPlacementsApiInternalFinancialAidGrantPlacementsPostResponse =
   RecordGrantPlacementsApiInternalFinancialAidGrantPlacementsPostResponses[keyof RecordGrantPlacementsApiInternalFinancialAidGrantPlacementsPostResponses]
+
+export type CarrySessionNamesApiInternalSessionNamesCarryPostData = {
+  body?: never
+  path?: never
+  query: {
+    /**
+     * Year
+     */
+    year: number
+  }
+  url: '/api/internal/session-names/carry'
+}
+
+export type CarrySessionNamesApiInternalSessionNamesCarryPostErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type CarrySessionNamesApiInternalSessionNamesCarryPostError =
+  CarrySessionNamesApiInternalSessionNamesCarryPostErrors[keyof CarrySessionNamesApiInternalSessionNamesCarryPostErrors]
+
+export type CarrySessionNamesApiInternalSessionNamesCarryPostResponses = {
+  /**
+   * Response Carry Session Names Api Internal Session Names Carry Post
+   *
+   * Successful Response
+   */
+  200: {
+    [key: string]: number
+  }
+}
+
+export type CarrySessionNamesApiInternalSessionNamesCarryPostResponse =
+  CarrySessionNamesApiInternalSessionNamesCarryPostResponses[keyof CarrySessionNamesApiInternalSessionNamesCarryPostResponses]
 
 export type ListAuditLogApiAdminAuditLogGetData = {
   body?: never

@@ -12,10 +12,10 @@ import (
 // AuditPath is the read endpoint behind Admin > Sync's session matching line.
 const AuditPath = "/api/custom/lineage/audit"
 
-// RegisterRoutes mounts the audit read endpoint. It only reads, so it takes bunking.manage
-// (sync.RequirePermission); the routes that start or stop a sync are an administrator's.
+// RegisterRoutes mounts the audit read endpoint. Its one reader, Admin > Sync, is an administrator's
+// page, so the route is too.
 func RegisterRoutes(e *core.ServeEvent) {
-	e.Router.GET(AuditPath, pbsync.RequirePermission("bunking.manage", handleAudit))
+	e.Router.GET(AuditPath, pbsync.RequireAdmin("Only an administrator can read the session audit.", handleAudit))
 }
 
 type auditSessionJSON struct {

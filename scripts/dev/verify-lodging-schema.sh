@@ -532,27 +532,32 @@ for c in lodging_assignments lodging_assignment_history lodging_field_mappings; 
   done
 done
 
-# Reads stay open on the placement and registry collections, drafts included. A
-# staff member without bunking.manage must still SEE a scenario board
-# (read-only), the same way summer renders production mode for everyone; gating
-# the drafts' reads would blank the board rather than freeze it.
-for c in lodging_assignments_draft lodging_assignments \
-         lodging_areas lodging_units lodging_unit_aliases \
-         lodging_ingest_issues lodging_assignment_history lodging_session_status; do
-  for r in listRule viewRule; do
-    got=$(rule_of "$c" "$r" || true)
-    [[ "$got" == "$AUTHED_READ_RULE" ]] || note "$c.$r is '$got', want $AUTHED_READ_RULE"
-  done
+# Who reads over PocketBase's own API (1500000301). The board gets its names and
+# cabins from the API server, never from these, so closing one blanks no board.
+# The cancelled flag is the exception: Camperships reads it for everyone.
+for r in listRule viewRule; do
+  got=$(rule_of lodging_session_status "$r" || true)
+  [[ "$got" == "$AUTHED_READ_RULE" ]] || note "lodging_session_status.$r is '$got', want $AUTHED_READ_RULE"
 done
 
-# The three tables staff type notes into need bunking.manage to read, as
-# summer's private camper notes do (1500000290). The board gets its names and
-# cabins from the API, never from these.
-for c in lodging_availability lodging_write_ins lodging_write_ins_draft; do
+# A plan that is not final, as summer's bunk_assignments_draft; what Weekend
+# Setup shows; and the tables staff type notes into (1500000290).
+for c in lodging_assignments_draft \
+         lodging_areas lodging_units lodging_unit_aliases lodging_ingest_issues \
+         lodging_availability lodging_write_ins lodging_write_ins_draft; do
   for r in listRule viewRule; do
     got=$(rule_of "$c" "$r" || true)
     [[ "$got" == "$BUNKING_MANAGE_RULE" ]] \
       || note "$c.$r is '$got', want the canonical bunking.manage rule"
+  done
+done
+
+# No page reads these.
+for c in lodging_assignments lodging_assignment_history lodging_field_mappings \
+         lodging_friend_groups lodging_friend_group_members lodging_slot_merges; do
+  for r in listRule viewRule; do
+    got=$(rule_of "$c" "$r" || true)
+    [[ "$got" == "$ADMIN_ONLY_RULE" ]] || note "$c.$r is '$got', want admin-only"
   done
 done
 

@@ -9,7 +9,7 @@ The Solver Service is the `kindred-api` FastAPI application. It provides constra
 
 ## Authentication
 
-Endpoints verify a PocketBase JWT (`bunking/auth_middleware.py`); the frontend sends it through `fetchWithAuth`. Solver, scenario, validation and request-merge endpoints require the `bunking.manage` permission (`Permission.BUNKING_MANAGE`, `require_permission(...)` in each router) and answer 401/403 otherwise. The social-graph and satisfaction reads only need a signed-in user, except that passing a scenario (`scenario_id`, or `scenario` on satisfaction) also requires `bunking.manage`. `/health` is open.
+Endpoints verify a PocketBase JWT (`bunking/auth_middleware.py`); the frontend sends it through `fetchWithAuth`. Solver, scenario, validation and request-merge endpoints require the `bunking.manage` permission (`Permission.BUNKING_MANAGE`, `require_permission(...)` in each router) and answer 401/403 otherwise. The social-graph and satisfaction reads only need a signed-in user, except that passing a scenario (`scenario_id`, or `scenario` on satisfaction and on the weekend roster and summary) also requires `bunking.manage`. `/health` is open.
 
 ## Core Concepts
 
@@ -198,7 +198,7 @@ Cancel an in-flight sweep (204; an unknown id is a no-op).
 ---
 
 #### GET /api/solver/logs and GET /api/solver/logs/{session_id}
-List the persisted solver run logs under `logs/solver/`, or fetch the logs of one session (optional `run_id` query parameter). Logs older than 30 days are pruned as new ones are written.
+List the persisted solver run logs under `logs/solver/`, or fetch the logs of one session (optional `run_id` query parameter). Administrators only. Logs older than 30 days are pruned as new ones are written.
 
 ---
 

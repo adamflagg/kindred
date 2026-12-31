@@ -5,10 +5,8 @@
  * slot (Q1, decided 2026-08-31 — inline in the stats bar, not the trailing
  * slot the push/compare buttons use).
  *
- * Hidden for a user without `bunking.manage`. The confirm write is gated
- * server-side by the collection's existing rule regardless (kindred#2648's
- * backend contract adds no new permission), but the affordance follows the
- * same RBAC placement every other board write control does (CLAUDE.md §4).
+ * Hidden for a user without `bunking.manage`, who may neither read the queue
+ * nor confirm a row: the collection's own rules refuse both.
  */
 import { useState } from 'react'
 
@@ -32,30 +30,25 @@ export interface CabinWeekendEntryProps {
   onOpenFamily?: ((party: RosterPartyRow) => void) | undefined
 }
 
-export function CabinWeekendEntry({
+export function CabinWeekendEntry({ canManage, ...entry }: CabinWeekendEntryProps) {
+  // Before any hook: the queue is a list of cabin names families typed, which the server refuses
+  // without `bunking.manage` (owner ruling 307, 2026-12-28), so nobody else may ask for it.
+  if (!canManage || entry.sessionCmId <= 0) return null
+  return <ShownEntry {...entry} />
+}
+
+function ShownEntry({
   sessionCmId,
   weekendLabel,
-  canManage,
   parties = [],
   onOpenFamily,
-}: CabinWeekendEntryProps) {
+}: Omit<CabinWeekendEntryProps, 'canManage'>) {
   const [open, setOpen] = useState(false)
-  // Hooks run unconditionally; the render guard below is what stops a hidden
-  // entry from showing anything — the queue query itself stays cheap (a single
-  // React Query cache slot the modal, if opened elsewhere, would share).
-  //
-  // ⚠️ `evidence: false` IS LOAD-BEARING, and it is why the sentence above is
-  // still true. The §12.8 occupancy evidence is deliberately uncached and
-  // refetches on window focus; this entry is mounted on the board for the
-  // whole session and draws a COUNT, not a verdict. Left on, it would re-read
-  // every candidate weekend's board on each alt-tab back for a value nothing
-  // here renders — and, since the endpoint is `bunking.manage`-gated and this
-  // hook runs before the `visible` guard, a viewer who cannot see the chip at
-  // all would spend a guaranteed 403 on every one.
+  // ⚠️ `evidence: false` IS LOAD-BEARING. The §12.8 occupancy evidence is deliberately uncached and
+  // refetches on window focus; this entry is mounted on the board for the whole session and draws a
+  // COUNT, not a verdict. Left on, it would re-read every candidate weekend's board on each alt-tab
+  // back for a value nothing here renders.
   const { data } = useSessionAttributionQueue({ evidence: false })
-
-  const visible = canManage && sessionCmId > 0
-  if (!visible) return null
 
   const count = (data ?? []).filter(
     (i) => !i.isStale && i.candidates.some((c) => c.sessionCmId === sessionCmId)

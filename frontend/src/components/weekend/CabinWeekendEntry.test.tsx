@@ -78,6 +78,12 @@ describe('CabinWeekendEntry', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
+  it('asks for nothing for a user without bunking.manage: the server refuses them the names (ruling 307)', () => {
+    useSessionAttributionQueue.mockClear()
+    renderEntry({ canManage: false })
+    expect(useSessionAttributionQueue).not.toHaveBeenCalled()
+  })
+
   it('counts only rows relevant to the selected weekend', () => {
     useSessionAttributionQueue.mockReturnValue({
       isLoading: false,
@@ -169,9 +175,7 @@ describe('CabinWeekendEntry', () => {
    * occupancy evidence. That query is deliberately uncached and refetches on
    * every window focus, and this entry is mounted on the board for the whole
    * session — leaving it on would re-read every candidate weekend's board on
-   * each alt-tab back for a value nothing here renders. The hook runs before
-   * the `canManage` guard too, so a viewer without `bunking.manage` would be
-   * spending a guaranteed 403 against a chip they cannot see.
+   * each alt-tab back for a value nothing here renders.
    */
   it('asks for no occupancy evidence — the chip renders a count, not a verdict', () => {
     useSessionAttributionQueue.mockReturnValue({
@@ -193,20 +197,5 @@ describe('CabinWeekendEntry', () => {
     useSessionAttributionQueue.mockClear()
     renderEntry()
     expect(useSessionAttributionQueue.mock.calls[0]).toEqual([{ evidence: false }])
-  })
-
-  it('asks for none even when the user cannot manage lodging and nothing renders', () => {
-    useSessionAttributionQueue.mockReturnValue({
-      isLoading: false,
-      error: null,
-      data: [],
-      items: [],
-      confirm: vi.fn(),
-      isConfirming: false,
-    })
-    // Nothing renders at all here, so no child call can mask the entry's own.
-    useSessionAttributionQueue.mockClear()
-    renderEntry({ canManage: false })
-    expect(useSessionAttributionQueue.mock.calls).toEqual([[{ evidence: false }]])
   })
 })

@@ -193,9 +193,14 @@ func requirePermission(permission string, handler func(*core.RequestEvent) error
 // file and fails for one that lets anybody else in. During a view-as preview e.Auth is the
 // stand-in, so an administrator previewing a role is refused what that role is.
 func requireAdmin(handler func(*core.RequestEvent) error) func(*core.RequestEvent) error {
+	return RequireAdmin("Only an administrator can start or stop this sync.", handler)
+}
+
+// RequireAdmin lets administrators in and refuses everybody else with the given sentence.
+func RequireAdmin(refusal string, handler func(*core.RequestEvent) error) func(*core.RequestEvent) error {
 	return requireAuth(func(e *core.RequestEvent) error {
 		if !e.Auth.GetBool("is_admin") {
-			return apis.NewForbiddenError("Only an administrator can start or stop this sync.", nil)
+			return apis.NewForbiddenError(refusal, nil)
 		}
 		return handler(e)
 	})
