@@ -9,6 +9,7 @@ import {
   useSetAidDeadline,
   useSetSessionPrices,
 } from '../../../hooks/useSeasonFacts'
+import { useSessionNames, useSetSessionNames } from '../../../hooks/useSessionNames'
 import { pb } from '../../../lib/pocketbase'
 import type { ConfigRecord } from '../../../types/pocketbase-types'
 import { invalidateServerCaches } from '../../../utils/queryClient'
@@ -27,6 +28,7 @@ import {
   type SetupSession,
   type StoredSeason,
 } from './seasonSetupModel'
+import { nameKeys, nameWrites, namesShown, type NamedSession } from './shortNamesModel'
 
 /** One read of the year's `config` rows. The three keys are shared with every writer's refresh. */
 function useConfigRows(queryKey: readonly unknown[], filter: string) {
@@ -71,7 +73,8 @@ export async function refreshConfigReads(
 }
 
 /** The parts of a save in the order they run, in the words a failed one is reported with. */
-type Part = 'fees' | 'aid deadline' | 'registration dates' | 'grades' | 'limited at' | 'goals'
+type Part =
+  'fees' | 'aid deadline' | 'short names' | 'registration dates' | 'grades' | 'limited at' | 'goals'
 
 export interface SaveOutcome {
   /** The cells that were written: the card forgets their edits. */
@@ -107,28 +110,45 @@ export function useSeasonSetup(year: number) {
     queryKeys.sessionBudgetConfig(year),
     `category = "budget" && subcategory = "${String(year)}"`
   )
+  const namesRead = useSessionNames(year)
   const setPrices = useSetSessionPrices(year)
   const setDeadline = useSetAidDeadline(year)
+  const setNames = useSetSessionNames(year)
 
   const sessions = sessionsRead.data
   const dates = datesRead.data
   const grades = gradesRead.data
   const threshold = thresholdRead.data
   const goals = goalsRead.data
+  const givenNames = namesRead.data?.names
   // Nothing is listed before every read is in: the facts say which sessions to hide, so listing first would show
   // sessions that then disappear.
   const loaded = useMemo(() => {
-    if (!sessions || !facts || !dates || !grades || !threshold || !goals) return null
+    if (!sessions || !facts || !dates || !grades || !threshold || !goals || !givenNames) return null
     const rows: SetupRow[] = buildRows(sessions.map(toSetupSession), grades, goals, facts, year)
     const stored: StoredSeason = {
       records: [...dates, ...threshold],
       deadline: facts.application_deadline,
       locked: facts.locked,
     }
-    return { rows, stored, locked: facts.locked, grades, threshold, goals }
-  }, [sessions, facts, dates, grades, threshold, goals, year])
+    const sections = new Map(sessions.map((s) => [s.cm_id, s.section]))
+    const names: NamedSession[] = givenNames.map((n) => ({
+      ...n,
+      section: sections.get(n.cm_id) ?? 'downTheMountain',
+    }))
+    return { rows, names, stored, locked: facts.locked, grades, threshold, goals }
+    // The rows' own names come from every page's store of them, which a save fills again before `givenNames` changes.
+  }, [sessions, facts, dates, grades, threshold, goals, givenNames, year])
 
-  const reads = [factsRead, sessionsRead, datesRead, gradesRead, thresholdRead, goalsRead]
+  const reads = [
+    factsRead,
+    sessionsRead,
+    datesRead,
+    gradesRead,
+    thresholdRead,
+    goalsRead,
+    namesRead,
+  ]
 
   /**
    * Save what the edits change, and stop at the first part refused: a refused fee (the season locked since the page
@@ -146,6 +166,7 @@ export function useSeasonSetup(year: number) {
       budgetRecords: loaded.goals,
       thresholdId: loaded.threshold[0]?.id,
     })
+    const names = nameWrites(namesShown(loaded.names, edits))
     const config = { written: false }
     const writeRows = (rows: ConfigWrite[]) => async () => {
       for (const { id, payload, cells } of rows) {
@@ -171,6 +192,14 @@ export function useSeasonSetup(year: number) {
         async () => {
           await setDeadline.mutateAsync(writes.deadline)
           outcome.cells.push('aid_deadline')
+        },
+      ],
+      [
+        'short names',
+        names.length > 0,
+        async () => {
+          await setNames.mutateAsync(names)
+          outcome.cells.push(...names.flatMap((n) => nameKeys(n.cm_id)))
         },
       ],
       ['registration dates', writes.dates.length > 0, writeRows(writes.dates)],

@@ -132,6 +132,7 @@ describe('tokens.ts carries the final design language (design-language.md)', () 
     'KIT_DATE',
     'KIT_NUM',
     'KIT_NUM_FILLED',
+    'KIT_TEXT',
     'KIT_SEG_WELL',
   ])('§2: %s is one 26px control', (name) => {
     expect(classes((cs as unknown as Record<string, string>)[name] ?? '')).toContain('h-[26px]')

@@ -416,6 +416,8 @@ export const queryKeys = {
   seasonFacts: (year: number) => ['season-facts', year] as const,
   /** Every season's: Copy from last year reads two, so a write refreshes them all. */
   seasonFactsPrefix: () => ['season-facts'] as const,
+  /** The boxes for a season's short and tiny session names, and which sessions have none. */
+  sessionNames: (year: number) => ['session-names', year] as const,
   gradeEligibilityConfig: (year: number) => ['grade-eligibility-config', year] as const,
   gradeEligibilityThreshold: (year: number) => ['grade-eligibility-threshold', year] as const,
   sessionAvailability: (

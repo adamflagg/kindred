@@ -237,6 +237,8 @@ export const KIT_DATE = `${KIT_CTL_H} ${CTL_FACE} ${CTL_FOCUS} pr-1.5 pl-2 tabul
 export const KIT_NUM = `${KIT_CTL_H} ${CTL_FACE} ${CTL_FOCUS} px-2 text-right tabular-nums disabled:cursor-not-allowed disabled:opacity-45`
 /** The same box holding a value the page filled in from another box, not one staff typed: forest ink, 600. */
 export const KIT_NUM_FILLED = `${KIT_NUM.replace('text-foreground', 'text-primary')} font-semibold`
+/** A short text in a dense row (the session names on Manage › Registration): the same box, left-aligned. */
+export const KIT_TEXT = `${KIT_CTL_H} ${CTL_FACE} ${CTL_FOCUS} px-2 font-normal placeholder:text-muted-foreground/75 disabled:cursor-not-allowed disabled:opacity-45`
 export const KIT_DATE_FIELD = `${FIELD_FACE} ${CTL_FOCUS} pr-1.5 pl-2 tabular-nums [color-scheme:light] dark:[color-scheme:dark] disabled:cursor-not-allowed disabled:opacity-45`
 /** Typed text keeps its own weight inside a bold label, and a field that can't be typed in dims like a picker does. */
 const FIELD_TYPED = 'font-normal disabled:cursor-not-allowed disabled:opacity-45'
