@@ -513,13 +513,13 @@ async def test_an_additions_times_read_as_utc_stamps_whatever_shape_the_sdk_hand
 @pytest.mark.parametrize(
     ("created", "sent"),
     [
-        (datetime(2026, 1, 15, 22, 44, 2, 377000), "2026-01-15 22:44:02.377Z"),
+        (datetime(2026, 1, 15, 22, 44, 2), "2026-01-15 22:44:02.000Z"),
         (datetime(2026, 7, 15, 21, 44), "2026-07-15 21:44:00.000Z"),
     ],
     ids=["winter", "summer"],
 )
 async def test_a_corrections_time_names_its_zone(created: datetime, sent: str) -> None:
-    """As an addition's does: a correction just saved carries PocketBase's own stamp, and one read back must match."""
+    """As an addition's does. The client drops the milliseconds and the zone; a time read back must still say UTC."""
     stored = SimpleNamespace(
         id="cor000000000001",
         year=2027,

@@ -92,11 +92,11 @@ def ask() -> Callable[[str, str], Any]:
     )
     original = MagicMock(
         preferred_name="",
-        first_name="Emma",
-        last_name="Johnson",
+        first_name="Pilar",
+        last_name="Birdsong",
         requester_cm_id=12345,
         field="bunk_with",
-        content="With Mia",
+        content="With Quiana",
     )
 
     def _ask(answer: str, created: str) -> Any:
