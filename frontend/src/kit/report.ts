@@ -8,6 +8,7 @@ import type { ReactNode } from 'react'
 
 import { formatLongDate } from './dates'
 import { formatMoney, moneyCsv } from './money'
+import { CLOSED_SEASON_WORDS } from '../utils/closedSeason'
 import { formatCount as formatAppCount, formatPercent } from '../utils/numberFormat'
 import type { CellValue } from './table'
 
@@ -204,6 +205,8 @@ export interface ReportHeading {
   /** The day the figures are as of (the server's `figures_on`). */
   readonly figuresOn: string
   readonly live: boolean
+  /** The season is closed: the heading says so, as the page's band does, and never "(live)" (CSD-2). */
+  readonly closed?: boolean | undefined
   /** Basis words ("P (awarded = Posted)"), or null where each row carries its own. */
   readonly basis: string | null
   /** "requests received through Feb 1, 2027" (D138), when a reporting control is on. */
@@ -214,7 +217,10 @@ export interface ReportHeading {
 
 /** The lines above a copied or downloaded table (RPT-33): its name, season, as-of and basis. */
 export function headingLines(heading: ReportHeading): string[] {
-  const asOf = `As of ${formatLongDate(heading.figuresOn)}${heading.live ? ' (live)' : ''}`
+  const day = `As of ${formatLongDate(heading.figuresOn)}`
+  const asOf = heading.closed
+    ? `${CLOSED_SEASON_WORDS} · ${day}`
+    : `${day}${heading.live ? ' (live)' : ''}`
   return [
     heading.title,
     `Season ${String(heading.season)} · ${asOf}`,

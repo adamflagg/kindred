@@ -1,5 +1,6 @@
 import { useAidDefinitions } from '../../../hooks/camperships/useAidDefinitions'
 import { useAidPricesReport } from '../../../hooks/camperships/useAidPricesReport'
+import { useAidSeasonClosed } from '../../../hooks/camperships/useAidSeasonClosed'
 import { DisclosureSection } from '../../../kit/Disclosure'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { ReportTable } from '../../../kit/ReportTable'
@@ -33,6 +34,7 @@ export function PricesBesideAid({
   notesBefore: number
 }) {
   const prices = useAidPricesReport()
+  const closed = useAidSeasonClosed()
   const { numberOf } = useAidDefinitions(SURFACE)
   const noteOf = (key: string) => {
     const n = numberOf(key)
@@ -50,7 +52,7 @@ export function PricesBesideAid({
         const unpriced = unpricedWords(report)
         return (
           <ReportTable
-            heading={pricesHeading(report)}
+            heading={{ ...pricesHeading(report), closed }}
             description={PRICES_DESCRIPTION}
             columns={pricesColumns(noteOf)}
             rows={pricesRows(report)}

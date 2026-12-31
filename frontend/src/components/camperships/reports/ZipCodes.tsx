@@ -1,6 +1,7 @@
 import { useSearchParams } from 'react-router'
 
 import { useAidDefinitions } from '../../../hooks/camperships/useAidDefinitions'
+import { useAidSeasonClosed } from '../../../hooks/camperships/useAidSeasonClosed'
 import { useAidZip } from '../../../hooks/camperships/useAidZip'
 import { hasStatus } from '../../../services/camperships/aidApi'
 import { QueryGuard } from '../../../kit/QueryGuard'
@@ -38,6 +39,7 @@ export function ZipCodes({ view }: { view: AidView }) {
   const [params] = useSearchParams()
   const asked = params.get('group')
   const zip = useAidZip(asked === '' ? null : asked)
+  const closed = useAidSeasonClosed()
   const { numberOf } = useAidDefinitions('reports-development-zip')
   const setParam = useReportParam()
   const refusal = zip.error !== null && hasStatus(zip.error, 422) ? zip.error.message : null
@@ -92,7 +94,7 @@ export function ZipCodes({ view }: { view: AidView }) {
                 {/* minmax(0, 1fr): a track may shrink below its table's width, so a heading row never spills past its card. */}
                 <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                   <ReportTable
-                    heading={zipHeading(data, 'Every camper')}
+                    heading={{ ...zipHeading(data, 'Every camper'), closed }}
                     hint={zipScopeWords(data)}
                     columns={zipColumns(false, numberOf)}
                     rows={zipRows(data.every_camper, false)}
@@ -109,7 +111,7 @@ export function ZipCodes({ view }: { view: AidView }) {
                     defaultSort={{ key: 'campers', dir: 'desc' }}
                   />
                   <ReportTable
-                    heading={zipHeading(data, 'Campers who got aid')}
+                    heading={{ ...zipHeading(data, 'Campers who got aid'), closed }}
                     hint={ZIP_AID_WORDS}
                     columns={zipColumns(true, numberOf)}
                     rows={data.with_aid === null ? [] : zipRows(data.with_aid, true)}

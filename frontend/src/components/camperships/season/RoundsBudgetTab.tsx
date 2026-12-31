@@ -6,6 +6,7 @@ import { useAidAsOf } from '../../../hooks/camperships/useAidAsOf'
 import { useAidBudget } from '../../../hooks/camperships/useAidBudget'
 import { useAidDefinitions } from '../../../hooks/camperships/useAidDefinitions'
 import { useAidRulesDraft } from '../../../hooks/camperships/useAidRules'
+import { useAidSeasonClosed } from '../../../hooks/camperships/useAidSeasonClosed'
 import { useYear } from '../../../hooks/useCurrentYear'
 import { usePermissions } from '../../../hooks/usePermissions'
 import type { ApiAidBudget, ApiAidRulesDraft } from '../../../types/api-types'
@@ -63,6 +64,7 @@ export function RoundsBudgetCsv() {
   const asOf = useAidAsOf()
   const [params] = useSearchParams()
   const pool = params.get('pool')
+  const closed = useAidSeasonClosed()
   const budget = useAidBudget().data
   if (budget === undefined) return null
   const scope = pool === null ? null : (budget.pools.find((p) => p.pool === pool)?.label ?? null)
@@ -74,6 +76,7 @@ export function RoundsBudgetCsv() {
       season: year,
       figuresOn: budget.as_of ?? (asOf.kind === 'past' ? asOf.date : campToday()),
       live: asOf.kind !== 'past',
+      closed,
       basis: null,
       notes: [
         ...(unrecorded === null ? [] : [unrecorded]),

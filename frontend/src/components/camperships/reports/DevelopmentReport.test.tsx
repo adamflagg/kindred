@@ -21,6 +21,11 @@ import {
 import { dayBefore } from './developmentModel'
 import { DevelopmentReport } from './DevelopmentReport'
 
+const downloadCsv = vi.fn<(content: string, name: string) => void>()
+vi.mock('../../../utils/csvExport', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../utils/csvExport')>()),
+  downloadCsv: (content: string, name: string) => downloadCsv(content, name),
+}))
 vi.mock('../../../lib/pocketbase', () => ({
   pb: { authStore: { token: 'test-jwt', clear: vi.fn() } },
 }))
@@ -30,7 +35,11 @@ vi.mock('../../../contexts/AuthContext', () => ({
 vi.mock('../../../hooks/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: (p: string) => mockPerms.includes(p) }),
 }))
-vi.mock('../../../hooks/useCurrentYear', () => ({ useYear: () => 2027 }))
+let season = 2027
+vi.mock('../../../hooks/useCurrentYear', () => ({
+  useYear: () => season,
+  useConfiguredYear: () => 2027,
+}))
 
 const SIX = [
   { n: 1, key: 'dev_budget', text: 'Budget: the first board-passed.' },
@@ -52,6 +61,8 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2027-06-03T18:00:00Z'))
   mockPerms = ['financial_aid.summary']
+  season = 2027
+  downloadCsv.mockClear()
   columnAnswer = () => json(DEVELOPMENT)
   liveAnswer = () => json(DEVELOPMENT_LIVE)
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
@@ -551,5 +562,24 @@ describe('Show As Of a Date…: one on-demand column, not saved (D1), inline in 
     fireEvent.change(screen.getByLabelText('As of'), { target: { value: MARCH } })
     expect(within(bar()).queryByText(/Can't show/)).not.toBeInTheDocument()
     expect(screen.getByLabelText('As of')).toHaveValue(MARCH)
+  })
+})
+
+describe('Copy and Download CSV of a closed season (CSD-2)', () => {
+  it.each([
+    [2025, 'Season 2025 · closed, shown as history · As of Jun 3, 2027'],
+    [2026, 'Season 2026 · As of Jun 3, 2027 (live)'],
+    [2027, 'Season 2027 · As of Jun 3, 2027 (live)'],
+  ])('head %i with "%s"', async (year, words) => {
+    const writeText = vi.fn<(text: string) => Promise<void>>(() => Promise.resolve())
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    season = year
+    liveAnswer = () => json({ ...DEVELOPMENT_LIVE, year })
+    renderReport()
+    await screen.findByRole('table', { name: 'Development report' })
+    await userEvent.click(screen.getByRole('button', { name: 'Copy' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }))
+    expect(writeText.mock.calls[0]?.[0].split('\n')[1]).toBe(words)
+    expect(downloadCsv.mock.calls[0]?.[0].split('\n')[1]).toBe(`"${words}"`)
   })
 })

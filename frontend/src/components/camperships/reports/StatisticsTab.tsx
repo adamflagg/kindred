@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router'
 
 import { useAidDefinitions } from '../../../hooks/camperships/useAidDefinitions'
 import { useAidPrograms } from '../../../hooks/camperships/useAidPrograms'
+import { useAidSeasonClosed } from '../../../hooks/camperships/useAidSeasonClosed'
 import { useAidStatistics } from '../../../hooks/camperships/useAidStatistics'
 import { hasStatus, type AidRequestSet } from '../../../services/camperships/aidApi'
 import { QueryGuard } from '../../../kit/QueryGuard'
@@ -83,6 +84,7 @@ export function StatisticsTab({ view }: { view: AidView }) {
   const choice = useMemo(() => readStatisticsChoice(params), [params])
   const bySession = choice.rows === 'session'
   const stats = useAidStatistics(choice)
+  const closed = useAidSeasonClosed()
   const programs = useAidPrograms(choice.requestSet, bySession)
   const { numberOf, entries, notes } = useAidDefinitions('reports-statistics')
   const setParam = useReportParam()
@@ -115,7 +117,7 @@ export function StatisticsTab({ view }: { view: AidView }) {
       if (!programs.data) return null
       return {
         title: 'By session',
-        heading: programsHeading(programs.data),
+        heading: { ...programsHeading(programs.data), closed },
         columns: programColumns(numberOf),
         rows: programRows(programs.data, choice.requestSet, linkOf, sessionTable),
         csvFilename: programsCsvName(view, choice.requestSet, choice.table),
@@ -125,7 +127,10 @@ export function StatisticsTab({ view }: { view: AidView }) {
     if (!data) return null
     return {
       title: 'By tier',
-      heading: statisticsHeading(data, 'By tier', true, tierNotes(data.total, choice.round)),
+      heading: {
+        ...statisticsHeading(data, 'By tier', true, tierNotes(data.total, choice.round)),
+        closed,
+      },
       columns: tierColumns(data, numberOf),
       rows: tierRows(data, choice, linkOf),
       csvFilename: statisticsCsvName(view, choice, 'by-tier'),
@@ -335,7 +340,10 @@ export function StatisticsTab({ view }: { view: AidView }) {
             <ReportTable
               waiting={stats.isPlaceholderData}
               fixed
-              heading={statisticsHeading(stat, 'Aid recipients who cancelled', false)}
+              heading={{
+                ...statisticsHeading(stat, 'Aid recipients who cancelled', false),
+                closed,
+              }}
               description="A request posted in two rounds is in two rows, so rows never add up to the cancelled applicants. Amounts are the lock's."
               columns={cancelledColumns(numberOf)}
               rows={cancelledRows(stat, choice, linkOf)}
@@ -352,7 +360,7 @@ export function StatisticsTab({ view }: { view: AidView }) {
             <ReportTable
               waiting={stats.isPlaceholderData}
               fixed
-              heading={statisticsHeading(stat, 'Round 1 and appeals by tier', false)}
+              heading={{ ...statisticsHeading(stat, 'Round 1 and appeals by tier', false), closed }}
               description="Each tier's appeals are counted at their Round 2 tier, and its apps at Round 1's."
               columns={tierAppealsColumns(numberOf)}
               rows={tierAppealsRows(stat, choice, linkOf)}
@@ -364,7 +372,7 @@ export function StatisticsTab({ view }: { view: AidView }) {
             <ReportTable
               waiting={stats.isPlaceholderData}
               fixed
-              heading={statisticsHeading(stat, 'March committee outcomes', false)}
+              heading={{ ...statisticsHeading(stat, 'March committee outcomes', false), closed }}
               description="The offers the March committee made, and what families did with them."
               columns={OUTCOME_COLUMNS}
               rows={outcomeRows(stat, choice, linkOf)}

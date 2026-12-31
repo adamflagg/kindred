@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 
 import { KIT_CARD_HEADING } from '../../../kit/tokens'
 import { pickDay, typeDay } from '../../../test/dayBox'
+import { reportHeadings } from '../../../test/reportHeadings'
 import { COMMITTEE } from './committeeFixtures'
 import { PRICES } from './pricesFixtures'
 import { YearOverYear } from './YearOverYear'
@@ -25,7 +26,11 @@ vi.mock('../../../contexts/AuthContext', () => ({
 vi.mock('../../../hooks/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: (p: string) => p === 'financial_aid.view' }),
 }))
-vi.mock('../../../hooks/useCurrentYear', () => ({ useYear: () => 2027 }))
+let season = 2027
+vi.mock('../../../hooks/useCurrentYear', () => ({
+  useYear: () => season,
+  useConfiguredYear: () => 2027,
+}))
 
 const VIEW = { year: 2027, asOf: { kind: 'live' } as const }
 let fetchSpy: MockInstance<typeof fetch>
@@ -39,6 +44,7 @@ const committeeCalls = () =>
 
 beforeEach(() => {
   downloadCsv.mockClear()
+  season = 2027
   committee = COMMITTEE
   committeeFor = null
   pricesFor = () => json(PRICES)
@@ -623,5 +629,40 @@ describe('YearOverYear: prices beside aid (kindred#3668; approved mock 2026-12-2
         "The seasons show what moved together. They can't show that a price changed who came."
       )
     ).toBeInTheDocument()
+  })
+})
+
+describe('Copy and Download CSV of a closed season (CSD-2)', () => {
+  let writeText: ReturnType<typeof vi.fn<(text: string) => Promise<void>>>
+  beforeEach(() => {
+    writeText = vi.fn<(text: string) => Promise<void>>(() => Promise.resolve())
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+  })
+
+  it('say closed, not live, over all five tables', async () => {
+    season = 2025
+    committee = { ...COMMITTEE, year: 2025 }
+    pricesFor = () => json({ ...PRICES, year: 2025 })
+    renderView()
+    await screen.findByRole('table', { name: PHASES })
+    await screen.findByRole('table', { name: PRICES_TABLE })
+    const heads = await reportHeadings(writeText, downloadCsv)
+    const names = [PHASES, CUTOFF, BUDGET, APPEALS, PRICES_TABLE]
+    expect(heads.map((head) => head[0])).toEqual([...names, ...names])
+    for (const head of heads) {
+      expect(head[1]).toMatch(/^Season 2025 · closed, shown as history · As of [A-Z][^()]+$/)
+    }
+  })
+
+  it.each([2026, 2027])('keep %i, still open, live', async (year) => {
+    season = year
+    committee = { ...COMMITTEE, year }
+    pricesFor = () => json({ ...PRICES, year })
+    renderView()
+    await screen.findByRole('table', { name: PHASES })
+    await screen.findByRole('table', { name: PRICES_TABLE })
+    for (const head of await reportHeadings(writeText, downloadCsv)) {
+      expect(head[1]).toMatch(new RegExp(`^Season ${String(year)} · As of .+ \\(live\\)$`))
+    }
   })
 })

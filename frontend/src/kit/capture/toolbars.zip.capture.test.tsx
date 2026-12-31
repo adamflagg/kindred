@@ -20,7 +20,10 @@ vi.mock('../../contexts/AuthContext', () => ({
 vi.mock('../../hooks/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: (p: string) => p === 'financial_aid.summary' }),
 }))
-vi.mock('../../hooks/useCurrentYear', () => ({ useYear: () => 2027 }))
+vi.mock('../../hooks/useCurrentYear', () => ({
+  useYear: () => 2027,
+  useConfiguredYear: () => 2027,
+}))
 
 const VIEW = { year: 2027, asOf: { kind: 'live' } as const }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })

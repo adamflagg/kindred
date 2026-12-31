@@ -47,7 +47,10 @@ vi.mock('../../../hooks/camperships/useAidDefinitions', () => ({
   }),
 }))
 let year = 2027
-vi.mock('../../../hooks/useCurrentYear', () => ({ useYear: () => year }))
+vi.mock('../../../hooks/useCurrentYear', () => ({
+  useYear: () => year,
+  useConfiguredYear: () => 2027,
+}))
 let granted: string[] = []
 vi.mock('../../../hooks/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: (p: string) => granted.includes(p) }),
@@ -667,6 +670,22 @@ describe('Rounds & budget (spec §5)', () => {
     )
     // and an absolute Link line, like every other CSV
     expect(lines.at(-1)).toMatch(/^Link,http/)
+  })
+
+  it.each([
+    [2025, '', /^"Season 2025 · closed, shown as history · As of [A-Z][^()]+"$/],
+    [2025, '?as_of=2025-05-01', /^"Season 2025 · closed, shown as history · As of May 1, 2025"$/],
+    [2026, '', /^"Season 2026 · As of .+ \(live\)"$/],
+  ])('heads the CSV of %i%s as the band does (CSD-2)', async (season, query, words) => {
+    vi.useRealTimers()
+    year = season
+    render(
+      <MemoryRouter initialEntries={[`/aid/season/rounds-budget${query}`]}>
+        <RoundsBudgetCsv />
+      </MemoryRouter>
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }))
+    expect(download.mock.calls[0]?.[0].split('\n')[1]).toMatch(words)
   })
 
   it("loading reads QueryGuard's words; a failed refetch keeps the figures", () => {

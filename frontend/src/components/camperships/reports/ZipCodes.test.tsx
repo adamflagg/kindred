@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 
+import { reportHeadings } from '../../../test/reportHeadings'
 import type { ApiAidZip } from '../../../types/api-types'
 import { ZIP, ZIP_NO_AID } from './zipFixtures'
 import { ZipCodes } from './ZipCodes'
@@ -21,7 +22,11 @@ vi.mock('../../../contexts/AuthContext', () => ({
 vi.mock('../../../hooks/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: (p: string) => p === 'financial_aid.summary' }),
 }))
-vi.mock('../../../hooks/useCurrentYear', () => ({ useYear: () => 2027 }))
+let season = 2027
+vi.mock('../../../hooks/useCurrentYear', () => ({
+  useYear: () => season,
+  useConfiguredYear: () => 2027,
+}))
 const downloadCsv = vi.fn<(content: string, name: string) => void>()
 vi.mock('../../../utils/csvExport', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../utils/csvExport')>()),
@@ -51,6 +56,7 @@ const zipCalls = () =>
 
 beforeEach(() => {
   answer = () => ZIP
+  season = 2027
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
     const text = String(url)
     if (text.includes('/definitions')) return Promise.resolve(json(ZIP_NOTES))
@@ -283,5 +289,34 @@ describe('a season with no approved rules (owner ruling 2026-12-23)', () => {
     renderZip()
     await screen.findByRole('table', { name: 'Every camper · Pool A' })
     expect(document.body.textContent).not.toContain('Groups follow')
+  })
+})
+
+describe('Copy and Download CSV of a closed season (CSD-2)', () => {
+  let writeText: ReturnType<typeof vi.fn<(text: string) => Promise<void>>>
+  beforeEach(() => {
+    writeText = vi.fn<(text: string) => Promise<void>>(() => Promise.resolve())
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+  })
+
+  it('say closed, not live, over both tables', async () => {
+    season = 2025
+    answer = () => ({ ...ZIP, year: 2025 })
+    renderZip()
+    await screen.findByRole('table', { name: 'Every camper · Pool A' })
+    const heads = await reportHeadings(writeText, downloadCsv)
+    const names = ['Every camper · Pool A', 'Campers who got aid · Pool A']
+    expect(heads.map((head) => head[0])).toEqual([...names, ...names])
+    for (const head of heads) {
+      expect(head[1]).toMatch(/^Season 2025 · closed, shown as history · As of [A-Z][^()]+$/)
+    }
+  })
+
+  it('keep an open season live', async () => {
+    renderZip()
+    await screen.findByRole('table', { name: 'Every camper · Pool A' })
+    for (const head of await reportHeadings(writeText, downloadCsv)) {
+      expect(head[1]).toMatch(/^Season 2027 · As of .+ \(live\)$/)
+    }
   })
 })

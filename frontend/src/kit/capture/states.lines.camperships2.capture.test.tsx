@@ -26,7 +26,10 @@ vi.mock('../../hooks/usePermissions', () => ({
     hasPermission: () => true,
   }),
 }))
-vi.mock('../../hooks/useCurrentYear', () => ({ useYear: () => 2027 }))
+vi.mock('../../hooks/useCurrentYear', () => ({
+  useYear: () => 2027,
+  useConfiguredYear: () => 2027,
+}))
 
 import { DevelopmentReport } from '../../components/camperships/reports/DevelopmentReport'
 import { ToPlaceTab } from '../../components/camperships/money/ToPlaceTab'

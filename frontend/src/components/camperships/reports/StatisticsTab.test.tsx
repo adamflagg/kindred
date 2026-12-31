@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { KIT_RULE_GROUP } from '../../../kit/kitStyles'
 import { retryRead } from '../../../utils/queryRetry'
 import { typeDay } from '../../../test/dayBox'
+import { reportHeadings } from '../../../test/reportHeadings'
 import { PROGRAMS_TWO_POOLS } from './programsFixtures'
 import {
   STATISTICS,
@@ -40,7 +41,11 @@ let writeText: ReturnType<typeof vi.fn<(text: string) => Promise<void>>>
 vi.mock('../../../hooks/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: (p: string) => granted.includes(p) }),
 }))
-vi.mock('../../../hooks/useCurrentYear', () => ({ useYear: () => 2027 }))
+let season = 2027
+vi.mock('../../../hooks/useCurrentYear', () => ({
+  useYear: () => season,
+  useConfiguredYear: () => 2027,
+}))
 
 const VIEW = { year: 2027, asOf: { kind: 'live' } as const }
 const NOTES = {
@@ -67,6 +72,7 @@ beforeEach(() => {
   writeText = vi.fn<(text: string) => Promise<void>>(() => Promise.resolve())
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
   downloadCsv.mockClear()
+  season = 2027
   granted = ['financial_aid.view']
   statistics = () => json(STATISTICS)
   programs = PROGRAMS_TWO_POOLS
@@ -927,5 +933,40 @@ describe('a season whose awards were never recorded by request (owner 232)', () 
     renderTab()
     await screen.findByRole('table', { name: 'By tier' })
     expect(screen.queryByTestId('awards-not-recorded')).toBeNull()
+  })
+})
+
+describe('Copy and Download CSV of a closed season (CSD-2)', () => {
+  const AS_OF = 'As of Apr 10, 2027'
+  const OTHERS = [
+    'Aid recipients who cancelled',
+    'Round 1 and appeals by tier',
+    'March committee outcomes',
+  ]
+
+  it.each([
+    ['By tier', ''],
+    ['By session', '?rows=session'],
+  ])('say closed, not live, over every table (%s first)', async (first, query) => {
+    season = 2025
+    statistics = () => json({ ...STATISTICS, year: 2025 })
+    programs = { ...(PROGRAMS_TWO_POOLS as object), year: 2025 }
+    renderTab(`/aid/reports/statistics${query}`)
+    await screen.findByRole('table', { name: first })
+    const each = [first, ...OTHERS].map((title) => [
+      title,
+      `Season 2025 · closed, shown as history · ${AS_OF}`,
+    ])
+    expect(await reportHeadings(writeText, downloadCsv)).toEqual([...each, ...each])
+  })
+
+  it.each([2026, 2027])('keep %i, still open, live', async (year) => {
+    season = year
+    statistics = () => json({ ...STATISTICS, year })
+    renderTab()
+    await screen.findByRole('table', { name: 'By tier' })
+    for (const head of await reportHeadings(writeText, downloadCsv)) {
+      expect(head[1]).toBe(`Season ${String(year)} · ${AS_OF} (live)`)
+    }
   })
 })
