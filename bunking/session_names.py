@@ -117,23 +117,24 @@ class SessionBox:
 
 
 def session_boxes(season: Sequence[NamedSession], holders: Collection[int]) -> list[SessionBox]:
-    """A season's boxes, in date order. Up to `LAST_RULE_SEASON` one nobody filled holds the names the one-time fill would
-    store, which are those its pages show, so it is not listed as missing before the fill has run."""
-    boxes = [
-        # Names staff cleared up to that season are the old rule's again.
-        replace(s, names_given_for="") if _stored(s) == NO_NAMES else s
-        for s in season
-        if _has_box(s, holders)
-    ]
+    """A season's boxes, in date order. Up to `LAST_RULE_SEASON` one with no short name holds what the one-time fill would
+    store, which is what its pages show, so it is not listed as missing before the fill has run or once it is cleared."""
+    boxes = sorted((s for s in season if _has_box(s, holders)), key=lambda s: (s.start_date, s.cm_id))
     ruled: dict[int, Names] = {}
     if boxes and boxes[0].year <= LAST_RULE_SEASON:
+        cleared = [s if s.short_name else replace(s, tiny_name="", names_given_for="") for s in boxes]
         # Without who signed up, which only tells one season's unused copies apart.
-        filled = filled_names(boxes, {s.cm_id for s in boxes}, holders)
+        filled = filled_names(cleared, {s.cm_id for s in boxes}, holders)
         ruled = {f.session.cm_id: f.names for f in filled}
-    return [
-        SessionBox(s, ruled.get(s.cm_id, _stored(s)), s.names_given_for if s.names_given_for != s.name else "")
-        for s in sorted(boxes, key=lambda s: (s.start_date, s.cm_id))
-    ]
+
+    def box(s: NamedSession) -> SessionBox:
+        rule = ruled.get(s.cm_id, NO_NAMES)
+        renamed = _stored(s) != NO_NAMES and s.names_given_for != s.name
+        return SessionBox(
+            s, Names(s.short_name or rule.short, s.tiny_name or rule.tiny), s.names_given_for if renamed else ""
+        )
+
+    return [box(s) for s in boxes]
 
 
 # -- a save --------------------------------------------------------------------------------------------------------------

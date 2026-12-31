@@ -71,6 +71,25 @@ function tinyProblem(s: Typed, others: readonly Typed[]): string | null {
     : null
 }
 
+/** The edits with more boxes typed. Back to what is stored is no edit: left in, it would undo a name stored later. */
+export function editNames(
+  sessions: readonly NamedSession[],
+  edits: SeasonEdits,
+  cells: SeasonEdits
+): SeasonEdits {
+  const stored = new Map(
+    sessions.flatMap((s) => [
+      [nameKey(s.cm_id, 'short_name'), s.short_name],
+      [nameKey(s.cm_id, 'tiny_name'), s.tiny_name],
+    ])
+  )
+  return Object.fromEntries(
+    Object.entries({ ...edits, ...cells }).filter(
+      ([key, cell]) => !(key in cells) || cell.value !== stored.get(key)
+    )
+  )
+}
+
 /** The sessions with the edits laid over them. Only one that changed is checked: it is the one staff can put right. */
 export function namesShown(sessions: readonly NamedSession[], edits: SeasonEdits): ShownNames[] {
   const typed = sessions.map((s) => {

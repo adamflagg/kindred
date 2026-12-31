@@ -71,6 +71,8 @@ describe('invalidateSyncData', () => {
       'lineage',
       // The season-facts read lists every session with its fee, and whose fee an AG session or an Adult Reg pays.
       'season-facts',
+      // The boxes for the sessions' short names: a sync adds sessions, and gives a new season last season's names.
+      'session-names',
     ]
 
     for (const prefix of requiredPrefixes) {

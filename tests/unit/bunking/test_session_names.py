@@ -318,6 +318,13 @@ def test_up_to_2027_a_box_nobody_filled_holds_the_name_pages_show() -> None:
     }
 
 
+def test_up_to_2027_a_short_name_cleared_beside_a_tiny_one_is_the_old_rules_again() -> None:
+    weekend = "Family Camp 5: Grandparents Weekend"
+    cleared = session(1, weekend, "family", 2027, tiny_name="Five", names_given_for=weekend)
+    assert boxes_of(cleared) == {1: (Names("Family Camp 5", "Five"), "")}
+    assert boxes_of(replace(cleared, year=2028)) == {1: (Names("", "Five"), "")}
+
+
 def test_two_sessions_that_print_one_short_name_up_to_2027_are_both_blank() -> None:
     assert boxes_of(
         session(1, "Family Camp 2: Grandparents Weekend", "family", 2021),

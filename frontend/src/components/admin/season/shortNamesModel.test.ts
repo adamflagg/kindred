@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { SeasonEdits } from './seasonSetupModel'
 import {
+  editNames,
   exampleFor,
   fitting,
   groupOf,
@@ -39,6 +40,24 @@ const FC4 = weekend(4, 'Family Camp 4: Memorial Day Weekend', {
   tiny_name: 'FC4',
 })
 const FC5 = weekend(5, 'Family Camp 5: Grandparents Weekend')
+
+describe('editNames', () => {
+  const held = typed({ '4.short_name': 'Four', '5.tiny_name': 'F' })
+
+  it('forgets a box typed back to what is stored, which would undo a name stored later', () => {
+    expect(editNames([FC4, FC5], held, typed({ '4.short_name': 'Family Camp 4' }))).toEqual(
+      typed({ '5.tiny_name': 'F' })
+    )
+    expect(editNames([FC4, FC5], held, typed({ '5.tiny_name': '' }))).toEqual(
+      typed({ '4.short_name': 'Four' })
+    )
+  })
+
+  it('keeps every other cell, a space still being typed after a stored name included', () => {
+    const cells = typed({ '4.short_name': 'Family Camp 4 ', '5.kept': 1 })
+    expect(editNames([FC4, FC5], held, cells)).toEqual({ ...held, ...cells })
+  })
+})
 
 describe('namesShown', () => {
   it('lays what staff typed over what is stored', () => {

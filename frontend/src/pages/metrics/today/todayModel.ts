@@ -180,7 +180,7 @@ export function scopeRows(
     priorParts: r.prior_parts ?? null,
     parts: r.parts,
     compared: r.compared_enrolled ?? r.enrolled,
-    splitWith: r.split_with ?? null,
+    splitWith: r.split_with?.map((name) => listedSessionName(name, types, year)) ?? null,
     splitLength: r.split_length ?? null,
   }))
 }

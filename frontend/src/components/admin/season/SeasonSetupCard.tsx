@@ -38,7 +38,7 @@ import {
   type SeasonField,
 } from './seasonSetupModel'
 import { ShortNames } from './ShortNames'
-import { nameChanges, namesShown, withTypedNames } from './shortNamesModel'
+import { editNames, nameChanges, namesShown, withTypedNames } from './shortNamesModel'
 import { useCopyFromLastYear, type CopyGroup } from './useCopyFromLastYear'
 import { useSeasonSetup, type SaveOutcome } from './useSeasonSetup'
 
@@ -203,7 +203,7 @@ export function SeasonSetupCard() {
           sessions={names}
           adultReg={rows.some((r) => r.hasAdultReg)}
           onEdit={(cells) => {
-            setEdits((held) => ({ ...held, ...cells }))
+            setEdits((held) => editNames(names, held, cells))
           }}
         />
 

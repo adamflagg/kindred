@@ -286,7 +286,8 @@ export default function WaitlistAnalysis() {
     [seasons, primarySession, compSession, sessionsRun]
   )
   // Session Details lists the sessions of the comparison table above it
-  const detailRows = sessionSummary?.rows ?? uncomparedRows(primarySession?.sorted ?? [])
+  const detailRows =
+    sessionSummary?.rows ?? uncomparedRows(primarySession?.sorted ?? [], currentYear)
 
   const primaryGrade = useMemo(
     () => (data ? transformWaitlistGradeData(data.by_grade) : []),

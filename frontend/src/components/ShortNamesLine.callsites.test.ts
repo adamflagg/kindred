@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, it } from 'vitest'
 
-import { summerNamed } from './shortNamesTypes'
+import { PROGRAM_NAMED, summerNamed } from './shortNamesTypes'
 
 const page = (path: string) => readFileSync(resolve(__dirname, '../pages', path), 'utf-8')
 
@@ -24,4 +24,9 @@ it('counts only what the page is set to show, and never a teen program', () => {
   expect(summerNamed(['main', 'embedded', 'ag'])).toEqual(['main', 'embedded', 'ag'])
   expect(summerNamed(['main', 'embedded', 'ag', 'quest', 'scit', 'tli'])).toContain('quest')
   expect(summerNamed(['scit'])).toEqual([])
+})
+
+it('leaves Hebrew classes out on Forecast, which has one row for all of them', () => {
+  expect(PROGRAM_NAMED).not.toContain('hebrew')
+  expect(PROGRAM_NAMED).toContain('school')
 })

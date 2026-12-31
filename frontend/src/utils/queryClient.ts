@@ -208,6 +208,8 @@ const SYNC_DEPENDENT_PREFIXES = [
   'lineage',
   // The season's sessions with their fees, and whose fee an AG session or an Adult Reg pays (Manage › Registration).
   'season-facts',
+  // The boxes for those sessions' short names, and the amber line on the pages that list one with none.
+  'session-names',
 ] as const
 
 /**

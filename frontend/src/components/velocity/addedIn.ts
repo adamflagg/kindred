@@ -14,16 +14,15 @@ import type { NamedCount } from '../metrics/namedCount'
 
 export type PriorAt = 'same_point' | 'final'
 
-/** A figure's breakdown for `FoldedFigure`; null when the match alone makes it, so it reads as plain text. */
+/** A figure's breakdown for `FoldedFigure`, which names its parts; null when the match alone makes it, so it reads as plain text. */
 export function breakdownOf(
   summary: PriorYearSessionSummary | undefined,
   count: VelocityCount,
   at: PriorAt
 ): ApiTodayPriorPart[] | null {
-  if (!summary) return null
-  const parts = (summary.parts ?? [])
+  const parts = (summary?.parts ?? [])
     .map((part) => ({
-      name: detailSessionName(part.name, summary.year),
+      name: part.name,
       prior: priorSessionCount(part, count, at) ?? 0,
       folded: part.folded,
     }))

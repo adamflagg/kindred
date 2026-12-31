@@ -2,6 +2,7 @@ import { render } from '@testing-library/react'
 import { afterEach, expect, it } from 'vitest'
 
 import { setSessionNames } from '../../utils/sessionNameBook'
+import { uncomparedRows } from '../../utils/sessionPairing'
 import { PairedSessionName } from './PairedSessionName'
 
 afterEach(() => setSessionNames([]))
@@ -18,13 +19,10 @@ it('calls a camp session by the name staff gave it, as the chart above the table
       tiny_name: '',
     },
   ])
-  const row = {
-    key: '1',
-    session_name: 'Session 2',
-    offered: true,
-    current: undefined,
-    prior: undefined,
-  }
-  const { container } = render(<PairedSessionName row={row} year={2028} />)
+  const [row] = uncomparedRows(
+    [{ session_cm_id: 1, session_name: 'Session 2', session_type: 'main' }],
+    2028
+  )
+  const { container } = render(<PairedSessionName row={row!} year={2028} />)
   expect(container.textContent).toBe('Session Two')
 })

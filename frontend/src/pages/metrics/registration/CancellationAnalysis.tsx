@@ -292,7 +292,8 @@ export default function CancellationAnalysis() {
     [seasons, primarySession, compSessionData, sessionsRun]
   )
   // Session Details lists the sessions of the comparison table above it
-  const detailRows = sessionSummary?.rows ?? uncomparedRows(primarySession?.sorted ?? [])
+  const detailRows =
+    sessionSummary?.rows ?? uncomparedRows(primarySession?.sorted ?? [], currentYear)
 
   const primaryGrade = useMemo(() => (data ? transformCancelGradeData(data.by_grade) : []), [data])
   const compGrade = useMemo(

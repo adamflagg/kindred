@@ -76,10 +76,11 @@ type AvailField = 'name' | 'girls' | 'girlsWl' | 'boys' | 'boysWl'
 const available = ({ max, enrolled }: Judged): number | null =>
   max === null ? null : max - enrolled
 
-function availSortValue(session: SessionAvailabilityData, field: AvailField): SortValue {
+function availSortValue(
+  session: SessionAvailabilityData,
+  field: Exclude<AvailField, 'name'>
+): SortValue {
   switch (field) {
-    case 'name':
-      return session.session_name
     // One Max a session, so either half's heading sorts by it
     case 'girls':
     case 'boys':
@@ -555,8 +556,12 @@ export default function SessionAvailability() {
   )
 
   const sort = useTableSort<AvailField>('name')
+  const shownName = (s: SessionAvailabilityData) =>
+    sessionName(s.session_name, s.session_type, 'short', currentYear)
   const sortSessions = (list: SessionAvailabilityData[]) =>
-    sort.apply(list, (session, field) => availSortValue(session, field))
+    sort.apply(list, (session, field) =>
+      field === 'name' ? shownName(session) : availSortValue(session, field)
+    )
 
   // Tooltip state
   const [tooltipData, setTooltipData] = useState<{
@@ -682,10 +687,7 @@ export default function SessionAvailability() {
         const teenSessions = guardedData.teen_sessions
         // The file keeps CampMinder's names, as its all-gender rows do.
         const inTable = (list: readonly SessionAvailabilityData[]) =>
-          list.map((s) => ({
-            ...s,
-            session_name: sessionName(s.session_name, s.session_type, 'short', currentYear),
-          }))
+          list.map((s) => ({ ...s, session_name: shownName(s) }))
         const shownCamp = sortSessions(campSessions)
         const shownQuest = sortSessions(questSessions)
 

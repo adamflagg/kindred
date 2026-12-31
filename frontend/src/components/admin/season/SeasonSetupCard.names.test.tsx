@@ -234,6 +234,17 @@ describe('SeasonSetupCard: short names', () => {
     expect(box(`${FC5} Short name`)).toHaveValue('Family Camp 5')
   })
 
+  it('holds no edit for a box typed back to what is stored', async () => {
+    season([5, FC5, 'family'])
+    const { client } = renderSeasonSetup(YEAR)
+    await userEvent.type(await findBox(`${FC5} Short name`), 'x{Backspace}')
+    // Somebody else names it meanwhile
+    backend.names[YEAR] = (backend.names[YEAR] ?? []).map((n) => ({ ...n, short_name: 'Five' }))
+    await client.invalidateQueries({ queryKey: queryKeys.sessionNames(YEAR) })
+    await userEvent.click(await screen.findByRole('button', { name: /Change one/ }))
+    expect(box(`${FC5} Short name`)).toHaveValue('Five')
+  })
+
   it('forgets what was typed on Cancel', async () => {
     season([5, FC5, 'family'])
     renderSeasonSetup(YEAR)

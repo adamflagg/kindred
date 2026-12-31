@@ -1,5 +1,6 @@
 import type { SessionBreakdown } from '../types/metrics'
 import { sameSessionIn, type SessionLineageMap } from './sessionLineage'
+import { detailSessionName } from './sessionName'
 import { TEEN_PROGRAM_TYPES } from './sessionTypePredicates'
 
 /**
@@ -266,13 +267,14 @@ export interface PairedSessionRow<T> {
   prior: PriorFigure | undefined
 }
 
-/** The rows of a breakdown with nothing to compare. */
+/** The rows of `year`'s breakdown with nothing to compare. */
 export function uncomparedRows<T extends PairableSession & { session_name: string }>(
-  current: readonly T[]
+  current: readonly T[],
+  year: number
 ): Array<PairedSessionRow<T>> {
   return current.map((row) => ({
     key: String(row.session_cm_id),
-    session_name: row.session_name,
+    session_name: detailSessionName(row.session_name, year),
     offered: true,
     current: row,
     prior: undefined,
@@ -285,7 +287,8 @@ export function uncomparedRows<T extends PairableSession & { session_name: strin
  * share a pairKey; values are never added together. A session both seasons `run` with a row in only
  * one of them is paired at 0 (`sessionsWithNobody`, last in its season); a row nothing paired keeps a
  * key of its own and shows as NEW or GONE, or as `otherLengthWords` has it. Each side keeps its own order.
- * `rows` is the same sessions in the table's order, for the page's Session Details.
+ * `rows` is the same sessions in the table's order, for the page's Session Details. A session goes by what its own season
+ * calls it (`detailSessionName`).
  */
 export function pairedSummaryItems<T extends PairableSession & { session_name: string }>(
   current: readonly T[],
@@ -299,27 +302,34 @@ export function pairedSummaryItems<T extends PairableSession & { session_name: s
   rows: Array<PairedSessionRow<T>>
 } {
   type Figure = PairableSession & PriorFigure
-  const figure = (row: T): Figure => ({
-    session_cm_id: row.session_cm_id,
-    session_type: row.session_type ?? null,
-    session_name: row.session_name,
-    value: value(row),
-  })
-  const own = { current: current.map(figure), prior: prior.map(figure) }
+  const figure =
+    (year: number) =>
+    (row: T): Figure => ({
+      session_cm_id: row.session_cm_id,
+      session_type: row.session_type ?? null,
+      session_name: detailSessionName(row.session_name, year),
+      value: value(row),
+    })
+  const own = {
+    current: current.map(figure(seasons.year)),
+    prior: prior.map(figure(seasons.priorYear)),
+  }
   const first = pairSessionsOneToOne(own.current, own.prior, seasons)
   const unpaired = {
     current: own.current.filter((_, i) => !first.matches[i]),
     prior: first.retired,
   }
   const added = run && sessionsWithNobody(own, unpaired, seasons, run)
-  const atZero = (s: RunSession): Figure => ({
-    session_cm_id: s.cm_id,
-    session_type: s.session_type,
-    session_name: s.name,
-    value: 0,
-  })
-  const currentRows = [...own.current, ...(added?.current ?? []).map(atZero)]
-  const priorRows = [...own.prior, ...(added?.prior ?? []).map(atZero)]
+  const atZero =
+    (year: number) =>
+    (s: RunSession): Figure => ({
+      session_cm_id: s.cm_id,
+      session_type: s.session_type,
+      session_name: detailSessionName(s.name, year),
+      value: 0,
+    })
+  const currentRows = [...own.current, ...(added?.current ?? []).map(atZero(seasons.year))]
+  const priorRows = [...own.prior, ...(added?.prior ?? []).map(atZero(seasons.priorYear))]
 
   const { matches } = pairSessionsOneToOne(currentRows, priorRows, seasons)
   const pairOfPrior = new Map<Figure, number>()

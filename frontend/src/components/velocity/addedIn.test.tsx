@@ -170,11 +170,6 @@ describe('a name staff gave a camp session', () => {
         tiny_name: '',
       },
     ])
-    expect(breakdownOf(withParts, 'applications', 'same_point')?.map((p) => p.name)).toEqual([
-      'Session 2',
-      'Mini Two',
-      'Starter Camp 2',
-    ])
     const rows = addedInRows(
       [session(2, 'Session 2')],
       new Map([[2, withParts]]),

@@ -1,6 +1,7 @@
 import type { ApiOverviewPair, ApiTodayPriorPart } from '../../types/api-types'
 import type { SessionBreakdown } from '../../types/metrics'
 import { formatCount } from '../../utils/numberFormat'
+import { detailSessionName } from '../../utils/sessionName'
 import { notSet, maxWaits } from '../../utils/sessionMax'
 import { sameSessionIn } from '../../utils/sessionLineage'
 import {
@@ -111,8 +112,10 @@ function pairSplit(
 function applyServerPairs(
   rows: SessionDetailRow[],
   ids: readonly number[],
-  pairs: readonly ApiOverviewPair[]
+  pairs: readonly ApiOverviewPair[],
+  year: number
 ): Set<number> {
+  const named = (names: readonly string[]) => names.map((name) => detailSessionName(name, year))
   const rowOf = new Map(ids.map((id, i) => [id, rows[i]]))
   const added = new Set<number>()
   for (const pair of pairs) {
@@ -137,14 +140,14 @@ function applyServerPairs(
     row.priorParts = pair.prior_parts ?? null
     for (const id of pair.folded_session_cm_ids ?? []) added.add(id)
     row.compared = together
-    row.together = `${formatCount(together)} together with ${pair.split_with.join(' and ')}`
+    row.together = `${formatCount(together)} together with ${named(pair.split_with).join(' and ')}`
     for (const other of others) {
       const part = rowOf.get(other.session_cm_id)
       if (!part) continue
       part.priorEnrolled = null
       part.delta = null
       part.priorName = null
-      part.together = `counted with ${(other.split_with ?? []).join(', ')}`
+      part.together = `counted with ${named(other.split_with ?? []).join(', ')}`
       part.partOfLead = true
     }
   }
@@ -198,6 +201,8 @@ export function buildSessionDetailRows(
     const matches = matchedPrior[i] ?? []
     const priorEnrolled = matches.length ? matches.reduce((sum, p) => sum + p.count, 0) : null
     const only = matches.length === 1 ? matches[0] : undefined
+    const was =
+      only && seasons ? detailSessionName(only.session_name, seasons.priorYear) : undefined
     return {
       key: `current-${session.session_cm_id}-${session.session_name}`,
       cmId: session.session_cm_id,
@@ -206,7 +211,8 @@ export function buildSessionDetailRows(
       capacity: session.capacity,
       utilization: session.utilization,
       ...maxWords(session, year),
-      priorName: only && only.session_name !== session.session_name ? only.session_name : null,
+      priorName:
+        was !== undefined && was !== detailSessionName(session.session_name, year) ? was : null,
       priorEnrolled,
       delta: priorEnrolled != null ? session.count - priorEnrolled : null,
       retired: false,
@@ -225,7 +231,8 @@ export function buildSessionDetailRows(
       ? applyServerPairs(
           rows,
           current.map((c) => c.session_cm_id),
-          serverPairs
+          serverPairs,
+          year
         )
       : new Set<number>()
   // One row alone compares together too when it is a merge, or TLI's routes rolled into one line
@@ -237,7 +244,7 @@ export function buildSessionDetailRows(
     lead.delta = picked.enrolled - picked.prior
     if (others.length > 0) {
       lead.compared = picked.enrolled
-      lead.together = `${formatCount(picked.enrolled)} together with ${others.map((r) => r.sessionName).join(' and ')}`
+      lead.together = `${formatCount(picked.enrolled)} together with ${others.map((r) => detailSessionName(r.sessionName, year)).join(' and ')}`
     } else if (picked.enrolled !== lead.enrolled) {
       // TLI's routes, rolled into one line above: a camper on two of them compares once
       lead.compared = picked.enrolled
@@ -246,7 +253,7 @@ export function buildSessionDetailRows(
     for (const r of others) {
       r.priorEnrolled = null
       r.delta = null
-      r.together = `counted with ${lead.sessionName}`
+      r.together = `counted with ${detailSessionName(lead.sessionName, year)}`
       r.partOfLead = true
     }
     return rows

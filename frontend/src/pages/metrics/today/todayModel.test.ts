@@ -646,6 +646,27 @@ const SOUTH = row({
 })
 
 describe('a split', () => {
+  it('points at the other part by the name its row has', () => {
+    setSessionNames(
+      [NORTH, SOUTH].map((r) => ({
+        year: 2027,
+        cm_id: r.session_cm_id,
+        name: r.session_name,
+        session_type: 'main',
+        parent_id: 0,
+        short_name: r === NORTH ? 'Three N' : 'Three S',
+        tiny_name: '',
+      }))
+    )
+    const types = { 'Session 3 North': 'main', 'Session 3 South': 'main' }
+    const rows = scopeRows([NORTH, SOUTH], false, types, 2027)
+    setSessionNames([])
+    expect(rows.map((r) => [r.name, r.splitWith])).toEqual([
+      ['Three N', ['Three S']],
+      ['Three S', ['Three N']],
+    ])
+  })
+
   it('compares its parts together, on the row that carries last year', () => {
     const [north, south] = scopeRows([NORTH, SOUTH], false, NO_TYPES, 2027)
     expect([north?.compared, north?.prior, north?.splitWith]).toEqual([

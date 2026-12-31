@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor, fireEvent } from '@testing-library/re
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest'
 
 import { setSessionNames } from '../../../utils/sessionNameBook'
 
@@ -122,6 +122,8 @@ const mockAvailabilityResponse = {
 const { default: SessionAvailability } = await import('./SessionAvailability')
 
 describe('SessionAvailability', () => {
+  afterEach(() => setSessionNames([]))
+
   beforeEach(() => {
     vi.clearAllMocks()
     // Default mock: all sessions view
@@ -155,7 +157,27 @@ describe('SessionAvailability', () => {
     renderWithProviders(<SessionAvailability />)
     expect(await screen.findByText('First Week')).toBeInTheDocument()
     expect(screen.queryByText('Starter Camp')).toBeNull()
-    setSessionNames([])
+  })
+
+  it('sorts by the name it shows, and the file keeps that order', async () => {
+    mockFetch.mockResolvedValueOnce({ ok: true, json: async () => mockAvailabilityResponse })
+    const named = (cm_id: number, name: string, short_name: string) => ({
+      year: 2026,
+      cm_id,
+      name,
+      session_type: 'main',
+      parent_id: 0,
+      short_name,
+      tiny_name: '',
+    })
+    setSessionNames([named(1001, 'Starter Camp', 'First Week'), named(1002, 'Session 2', 'Second')])
+    renderWithProviders(<SessionAvailability />)
+    await screen.findByText('First Week')
+    fireEvent.click(screen.getByRole('button', { name: /^Session/ }))
+    const shown = [
+      ...document.querySelectorAll('[data-tour="reg-availability-heatmap"] tbody tr'),
+    ].map((tr) => tr.querySelector('td')?.textContent)
+    expect(shown.indexOf('First Week')).toBeLessThan(shown.indexOf('Second'))
   })
 
   it('renders session names from API data', async () => {

@@ -1,5 +1,4 @@
 import { Chip } from '../../kit/Chip'
-import { detailSessionName } from '../../utils/sessionName'
 import { unmatchedLabel, type PairedSessionRow } from '../../utils/sessionPairing'
 
 /**
@@ -10,7 +9,7 @@ import { unmatchedLabel, type PairedSessionRow } from '../../utils/sessionPairin
 export function PairedSessionName({ row, year }: { row: PairedSessionRow<unknown>; year: number }) {
   return (
     <>
-      {detailSessionName(row.session_name, year)}
+      {row.session_name}
       {row.offered && row.prior && row.prior.session_name !== row.session_name && (
         <span className="text-muted-foreground ml-1 text-xs">(was: {row.prior.session_name})</span>
       )}
