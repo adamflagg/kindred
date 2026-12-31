@@ -15,9 +15,6 @@ import (
 // field is hidden, the audit log drops it, and the anonymizer fakes it.
 const aidAdultsField = "aid_adults"
 
-// aidAdultsBatchSize is how many relatives one GetPersons call asks for, as in processPersonBatches.
-const aidAdultsBatchSize = 500
-
 // CampMinder FamilyPersons roles that make a person a household's adult.
 const (
 	roleFirstPrincipal  = 1
@@ -162,7 +159,7 @@ func (s *PersonsSync) syncAidAdults(
 
 	placed := map[int][]aidAdult{}
 	seen := map[int]bool{}
-	for batch := range slices.Chunk(relativeIDs, aidAdultsBatchSize) {
+	for _, batch := range personBatches(relativeIDs) {
 		people, fetchErr := fetch(batch)
 		if fetchErr != nil {
 			return aidAdultsStats{}, fmt.Errorf("aid adults: fetching relatives: %w", fetchErr)

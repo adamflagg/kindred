@@ -28,6 +28,10 @@ type listServer struct {
 	longest int
 	// refuse makes the fake answer HTTP 500 to the requests it picks.
 	refuse func(url.Values) bool
+	// nobody makes the fake answer the requests it picks without an error and without a row.
+	nobody func(url.Values) bool
+	// gone picks the people the fake leaves out, as CampMinder does with one it no longer has.
+	gone func(id int) bool
 	// ignoreBunks makes the fake return a plan's groups in every bunk, not only the ones asked for.
 	ignoreBunks bool
 	groups      []map[string]any
@@ -50,7 +54,9 @@ func newListServer(t *testing.T) *listServer {
 		case "/persons":
 			for _, id := range q["id"] {
 				n, _ := strconv.Atoi(id)
-				rows = append(rows, map[string]any{"ID": n})
+				if s.gone == nil || !s.gone(n) {
+					rows = append(rows, map[string]any{"ID": n})
+				}
 			}
 		case "/bunks/assignments":
 			for _, g := range s.groups {
@@ -62,6 +68,9 @@ func newListServer(t *testing.T) *listServer {
 		default:
 			http.NotFound(w, r)
 			return
+		}
+		if s.nobody != nil && s.nobody(q) {
+			rows = nil
 		}
 		page, _ := strconv.Atoi(q.Get("pagenumber"))
 		size, _ := strconv.Atoi(q.Get("pagesize"))
@@ -260,6 +269,60 @@ func TestALongListWithOneRefusedRequestReturnsNothing(t *testing.T) {
 			}
 			if len(srv.asked) < 2 {
 				t.Errorf("%d requests sent, want the refused one to follow an answered one", len(srv.asked))
+			}
+		})
+	}
+}
+
+// An answer with nobody in it, to a request that names many people, is a request that failed: no
+// people come back, so none can be taken for gone. The length counts per request, not per call.
+func TestGetPersons_AnAnswerWithNobodyIsAFailure(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		people int
+		nobody string // the id whose request brings nobody
+	}{
+		"the first request of several": {1200, "10000001"},
+		"the last request of several":  {1200, "10001200"},
+		"the only request":             {FewestPeopleNeverAllGone, "10000001"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			srv := newListServer(t)
+			srv.nobody = func(q url.Values) bool { return slices.Contains(q["id"], tc.nobody) }
+
+			people, err := newTestAPIClient(srv.Server).
+				GetPersons(context.Background(), span(10_000_001, tc.people))
+
+			if err == nil || !strings.Contains(err.Error(), "answered with nobody") {
+				t.Errorf("error = %v, want one that says CampMinder answered with nobody", err)
+			}
+			if len(people) != 0 {
+				t.Errorf("%d people returned with the error, want none", len(people))
+			}
+		})
+	}
+}
+
+// CampMinder leaves out a person it no longer has. A few people who are all gone, and a long list of
+// which one person is left, are answers.
+func TestGetPersons_PeopleCampMinderLeavesOutAreNotAFailure(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct{ asked, left int }{
+		"two people, both gone":            {2, 0},
+		"one short of a failure, all gone": {FewestPeopleNeverAllGone - 1, 0},
+		"many people, one left":            {300, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			srv := newListServer(t)
+			srv.gone = func(id int) bool { return id > 10_000_000+tc.left }
+
+			people, err := newTestAPIClient(srv.Server).
+				GetPersons(context.Background(), span(10_000_001, tc.asked))
+
+			if err != nil || len(people) != tc.left {
+				t.Errorf("%d people, error %v; want %d and none", len(people), err, tc.left)
 			}
 		})
 	}

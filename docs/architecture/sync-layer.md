@@ -675,6 +675,19 @@ answer as the error. The exception is `persons`' last step, the aid adults (`aid
 the relatives after the people and households are written and swept, so a refusal there fails the run but
 leaves those in place.
 
+**A part of the people that comes back with nobody is a refused request too.** CampMinder leaves out a
+person it no longer has, so one missing person means "gone" and the row is retired. When a request names
+ten people or more (`FewestPeopleNeverAllGone`, `campminder/client.go`) and the answer has no error and
+nobody in it, `GetPersons` fails, and the run with it. The sweep's 50% guard doesn't catch that when most
+of the season did come, and the household sweep has no such guard. Fewer than ten people can really all
+be gone: ten is above one family whose records were merged or deleted together. `personBatches` never
+leaves so few alone at the end of a long list, so an answer with nobody is only believed for a season that
+small, and then the run sweeps nothing. A part that brings some of its people is taken as it is.
+
+`bunk_assignments` has no such rule. A bunk plan nobody is placed in yet brings nothing, so an empty part
+of that list is an ordinary answer. It only matters for a season whose plans and bunks don't fit in one
+request, and there the 50% guard is what holds; the next run stores again what CampMinder still has.
+
 ### A read that fails before the writes stops the run
 
 A job reads what it needs from Kindred's own tables before it writes: the rows it already holds, and

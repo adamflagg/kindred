@@ -656,9 +656,15 @@ func (c *Client) GetAttendeesPage(page, pageSize int) (results []map[string]any,
 	return response.Results, hasMore, nil
 }
 
+// FewestPeopleNeverAllGone is the shortest list of people for which an answer with nobody in it is a
+// failed request. CampMinder leaves out a person it no longer has, so a few people can really all be
+// gone, at most a family whose records were merged or deleted together. Ten is above a family, and
+// far under the parts a long list is cut into (long_lists.go).
+const FewestPeopleNeverAllGone = 10
+
 // GetPersons retrieves person records by IDs, in several requests when the list is too long for one
 // (long_lists.go). An error means no records at all: a part that failed is never left out of the
-// answer.
+// answer. A part that names FewestPeopleNeverAllGone people or more and brings nobody has failed too.
 func (c *Client) GetPersons(ctx context.Context, personIDs []int) ([]map[string]any, error) {
 	params := url.Values{}
 	params.Set(paramClientID, c.clientID)
@@ -686,6 +692,10 @@ func (c *Client) GetPersons(ctx context.Context, personIDs []int) ([]map[string]
 		}
 		if err := json.Unmarshal(body, &response); err != nil {
 			return nil, fmt.Errorf("decode persons response: %w", err)
+		}
+		if asked := len(request[idParam]); len(response.Results) == 0 && asked >= FewestPeopleNeverAllGone {
+			return nil, fmt.Errorf("persons request %d of %d: CampMinder was asked for %d people and answered with nobody",
+				i+1, len(requests), asked)
 		}
 		people = append(people, response.Results...)
 	}
