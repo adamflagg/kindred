@@ -21,7 +21,7 @@ describe('retentionOverviewTour', () => {
   })
 
   it('sends nobody to click the rate card, which opens no list', () => {
-    expect(retentionOverviewTour.steps[0]?.popover.description).toBe(
+    expect(retentionOverviewTour.steps[0]?.popover?.description).toBe(
       'These show the big picture. Click a count of campers to see who is behind it.'
     )
   })

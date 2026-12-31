@@ -13,7 +13,6 @@ import {
   layoutWithFigures,
   barRowClass,
   figureColumn,
-  ColumnFigure,
   calculateColumnSizing,
   useVerticalColumnTooltip,
   getNiceTicks,
@@ -200,7 +199,7 @@ export function VerticalStackedBarChart({
               const {
                 className: columnClass,
                 style: columnStyle,
-                padding,
+                figureBox,
               } = figureColumn(columnSizing, {
                 clickable: isClickable,
                 hovered: hoveredIndex === index,
@@ -209,11 +208,11 @@ export function VerticalStackedBarChart({
                 <>
                   {/* Label above bar */}
                   {shouldShowLabel && (
-                    <ColumnFigure padding={padding}>
+                    <div {...figureBox}>
                       <span className={`text-muted-foreground tabular-nums ${FIGURE}`}>
                         {label}
                       </span>
-                    </ColumnFigure>
+                    </div>
                   )}
 
                   {/* Stacked bar */}

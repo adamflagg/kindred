@@ -10,7 +10,6 @@ import {
   layoutWithFigures,
   barRowClass,
   figureColumn,
-  ColumnFigure,
   calculateColumnSizing,
   useVerticalColumnTooltip,
   getNiceTicks,
@@ -179,14 +178,14 @@ export function VerticalBarChart({
               const {
                 className: columnClass,
                 style: columnStyle,
-                padding,
+                figureBox,
               } = figureColumn(columnSizing, {
                 clickable: isClickable,
                 hovered: hoveredIndex === index,
               })
               const columnContent = (
                 <>
-                  <ColumnFigure padding={padding}>
+                  <div {...figureBox}>
                     <span className={`text-muted-foreground text-center ${FIGURES}`}>
                       {label.endsWith('%') ? (
                         <>
@@ -198,7 +197,7 @@ export function VerticalBarChart({
                       )}
                       {renderSubLabel && <span className={SUB_FIGURE}>{renderSubLabel(item)}</span>}
                     </span>
-                  </ColumnFigure>
+                  </div>
 
                   {/* Bar */}
                   <div

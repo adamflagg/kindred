@@ -233,12 +233,17 @@ export function barRowClass(sizing: ColumnSizing): string {
 
 /**
  * One column with a figure over its bar. min-w-0, here and on the row: a wide figure must not widen its column, or the
- * bars leave the names' equal columns. The bar itself is `shrink-0`, or a full column presses it flat.
+ * bars leave the names' equal columns. The bar itself is `shrink-0`, or a full column presses it flat. `figureBox` is
+ * the box around the figure.
  */
 export function figureColumn(
   sizing: ColumnSizing,
   { clickable, hovered }: { clickable: boolean; hovered: boolean }
-): { className: string; style: CSSProperties; padding: number } {
+): {
+  className: string
+  style: CSSProperties
+  figureBox: { className: string; style: CSSProperties }
+} {
   const padding = sizing.columnPadding + sizing.gap / 2
   return {
     className: [
@@ -255,23 +260,12 @@ export function figureColumn(
       paddingLeft: `${padding}px`,
       paddingRight: `${padding}px`,
     },
-    padding,
-  }
-}
-
-/**
- * The box of the figure over a bar, as wide as the column: it takes the column's `padding` back. `@container`, so the
- * figure can read its size off the column's width.
- */
-export function ColumnFigure({ padding, children }: { padding: number; children: ReactNode }) {
-  return createElement(
-    'div',
-    {
+    // As wide as the column: it takes the column's padding back. A figure reads its size off this width.
+    figureBox: {
       className: '@container relative z-[1] mb-1 flex shrink-0 justify-center self-stretch',
       style: { marginLeft: `${-padding}px`, marginRight: `${-padding}px` },
     },
-    children
-  )
+  }
 }
 
 /**
