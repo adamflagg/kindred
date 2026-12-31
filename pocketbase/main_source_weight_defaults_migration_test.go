@@ -220,41 +220,68 @@ func TestResetToDefaultsGivesTheShippedWeights(t *testing.T) {
 	}
 }
 
+var (
+	touchesConfig   = regexp.MustCompile(`["'\x60]config["'\x60]|(?i:\bupdate\s+config\b)`)
+	setsConfigValue = regexp.MustCompile(`\.set\(\s*["']value["']|(?is:\bset\s+(?:[^;\x60]*,\s*)?value\s*=)`)
+	// A comment that says the default stays as it is does not set it.
+	jsComment = regexp.MustCompile(`(?s:/\*.*?\*/)|(?m:(?:^|\s)//.*$)`)
+)
+
+// setsValueWithoutDefault says whether a migration's source sets a setting's value and never names
+// its default.
+func setsValueWithoutDefault(source string) bool {
+	source = jsComment.ReplaceAllString(source, "")
+	return touchesConfig.MatchString(source) && setsConfigValue.MatchString(source) &&
+		!strings.Contains(source, "default_value")
+}
+
+func TestSetsValueWithoutDefaultReadsAMigration(t *testing.T) {
+	const find = `const row = app.findFirstRecordByFilter("config", "x"); `
+	for _, tc := range []struct {
+		name, source string
+		want         bool
+	}{
+		{"a record's value", find + `row.set("value", 2)`, true},
+		{"SQL", "`UPDATE config\n SET value = {:new} WHERE config_key = {:key}`", true},
+		{"SQL that sets another column first", "`UPDATE config SET updated = {:now}, value = {:new}`", true},
+		{"only a block comment names the default",
+			"/**\n * metadata.default_value stays.\n */\n" + find + `row.set("value", 2)`, true},
+		{"only a line comment names the default", find + "row.set('value', 2) // default_value stays\n", true},
+		{"both are set", find + `metadata.default_value = 2; row.set("metadata", metadata); row.set("value", 2)`, false},
+		{"only the default is set", find + `metadata.default_value = 2; row.set("metadata", metadata)`, false},
+		{"SQL that only looks for a value", "`UPDATE config SET updated = {:now} WHERE value = {:old}`", false},
+		{"another table", `app.findFirstRecordByFilter("persons", "x").set("value", 2)`, false},
+	} {
+		if got := setsValueWithoutDefault(tc.source); got != tc.want {
+			t.Errorf("%s: %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
 // A migration that gives a setting a new value must give it the new default too, or Reset to Defaults
 // undoes it on every database that already had the row. A new install cannot show this: there the seed
 // has the new value and the migration finds nothing to change.
 func TestAMigrationThatSetsASettingsValueSetsItsDefault(t *testing.T) {
-	withoutDefault := map[string]string{
+	allowed := map[string]string{
 		"1500000104_update_request_multipliers.js":      "the one that did not; *_source_weight_defaults.js mends it",
 		"1500000094_drop_cabin_min_occupancy_config.js": "its way back makes rows with no default, and the reset skips those",
 	}
-	touchesConfig := regexp.MustCompile(`["'\x60]config["'\x60]|(?i:\bupdate\s+config\b)`)
-	setsValue := regexp.MustCompile(`\.set\(\s*["']value["']|(?i:\bset\s+value\s*=)`)
-
 	files, err := filepath.Glob(filepath.Join("pb_migrations", "*.js"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	found := map[string]bool{}
+	if len(files) == 0 {
+		t.Fatal("no migrations found")
+	}
 	for _, file := range files {
-		content, err := os.ReadFile(file) //nolint:gosec // G304: a checked-in migration
+		source, err := os.ReadFile(file) //nolint:gosec // G304: a checked-in migration
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !touchesConfig.Match(content) || !setsValue.Match(content) {
-			continue
-		}
 		name := filepath.Base(file)
-		found[name] = true
-		if _, known := withoutDefault[name]; !known && !strings.Contains(string(content), "default_value") {
+		if _, ok := allowed[name]; !ok && setsValueWithoutDefault(string(source)) {
 			t.Errorf("%s sets a setting's value and not its metadata.default_value, "+
 				"so Reset to Defaults puts the old value back", name)
-		}
-	}
-	// Proof that the patterns above see both ways of writing a value.
-	for name := range withoutDefault {
-		if !found[name] {
-			t.Errorf("%s sets settings' values and was not seen: this test looks for the wrong thing", name)
 		}
 	}
 }
