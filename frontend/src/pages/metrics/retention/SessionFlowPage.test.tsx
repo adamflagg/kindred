@@ -35,6 +35,9 @@ vi.mock('../../../hooks/useMetricsSession', () => ({
     includeTeenPipeline: false,
   }),
 }))
+vi.mock('../../../hooks/useSessionLineages', () => ({
+  useSessionLineages: () => ({ data: undefined }),
+}))
 vi.mock('../../../hooks/usePickedParts', () => ({ usePickedParts: () => null }))
 vi.mock('../../../hooks/useCurrentYear', () => ({ useCurrentYear: () => ({ currentYear: 2026 }) }))
 vi.mock('../../../components/metrics/SessionFlowSankey', () => ({

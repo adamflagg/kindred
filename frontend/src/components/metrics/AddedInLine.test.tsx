@@ -90,6 +90,48 @@ describe('AddedInSeasonsLine', () => {
     expect(noted(inside(2026))).toBe('')
   })
 
+  describe('with several sessions picked (#3513)', () => {
+    const joined = (year: number, ...added: Array<[string, number, number]>) => ({
+      year,
+      added: added.map(([name, prior, added_to]) => ({ name, prior, added_to })),
+    })
+    const several = (...read: Array<ReturnType<typeof joined>>) =>
+      render(
+        <AddedInSeasonsLine
+          name={(cmId) => `Session ${String(cmId - 1000)}`}
+          year={2027}
+          seasons={read}
+        />
+      ).container.textContent
+
+    it('says which picked session each one was added to', () => {
+      expect(
+        several(
+          joined(2025, ['Session 2a', 24, 1002]),
+          joined(2026, ['Session 2a', 14, 1002], ['Session 3a', 9, 1003])
+        )
+      ).toBe(
+        'To compare fairly, earlier seasons also count sessions that ran during the same dates and aren’t offered in 2027: Session 2a (14) with Session 2 and Session 3a (9) with Session 3 in 2026, and Session 2a (24) with Session 2 in 2025.'
+      )
+    })
+
+    it('reads as the one-season line does when one season added any', () => {
+      expect(
+        several(joined(2025), joined(2026, ['Session 2a', 14, 1002], ['Session 3a', 9, 1003]))
+      ).toBe(
+        'To compare fairly, 2026’s Session 2 also counts Session 2a (14), and Session 3 also counts Session 3a (9). They ran during the same dates and aren’t offered in 2027.'
+      )
+    })
+
+    it('reads as one session does when only one of them had any', () => {
+      expect(
+        several(joined(2025, ['Session 2a', 24, 1002]), joined(2026, ['Session 2a', 14, 1002]))
+      ).toBe(
+        'To compare fairly, earlier seasons of Session 2 also count sessions that ran during the same dates and aren’t offered in 2027: Session 2a (14) in 2026, and Session 2a (24) in 2025.'
+      )
+    })
+  })
+
   it('is not there when no season added one', () => {
     expect(seasons(inside(2025), inside(2026))).toBe('')
   })
