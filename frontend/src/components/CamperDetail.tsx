@@ -14,6 +14,7 @@ import { useYear } from '../hooks/useCurrentYear'
 import { usePermissions } from '../hooks/usePermissions'
 import { Permission } from '../constants/permissions'
 import { personLocation } from '../utils/addressUtils'
+import { firstFilled } from '../utils/firstFilled'
 import { getSessionShortName } from '../utils/sessionDisplay'
 import { earliestSessionStart } from '../utils/displayAge'
 import { isSummerCampSession, isAdultOnlySessionType } from '../utils/sessionTypePredicates'
@@ -66,13 +67,8 @@ function formatPronouns(camper: {
   gender_pronoun_write_in?: string
   gender_pronoun_name?: string
 }): string {
-  // First check write-in field if it's not blank
-  if (camper.gender_pronoun_write_in && camper.gender_pronoun_write_in.trim() !== '')
-    return camper.gender_pronoun_write_in
-  // Then check name field
-  if (camper.gender_pronoun_name) return camper.gender_pronoun_name
-  // Return "No Preference" instead of falling back to assumed pronouns
-  return 'No Preference'
+  // Written-in first, then picked; "No Preference" instead of falling back to assumed pronouns
+  return firstFilled(camper.gender_pronoun_write_in, camper.gender_pronoun_name) ?? 'No Preference'
 }
 
 interface CamperDetailBodyProps {

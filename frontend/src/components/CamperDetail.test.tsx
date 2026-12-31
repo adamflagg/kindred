@@ -11,6 +11,7 @@ let mockAttendeeYear = 2026
 let mockSessionType = 'main'
 let mockAttendeeStatus = 'enrolled'
 let mockScenario: { id: string } | null = null
+let mockPronouns: { gender_pronoun_name?: string; gender_pronoun_write_in?: string } = {}
 // kindred#2329: which year `CamperDetail` actually asked the enrollment
 // hook for. A journey-year link (`?year=2019`) must win over the app's
 // global year (mocked at 2026 below) — this is how the tests below tell
@@ -41,6 +42,7 @@ vi.mock('../hooks/camper', () => ({
           year: mockAttendeeYear,
           first_name: 'Emma',
           last_name: 'Johnson',
+          ...mockPronouns,
           expand: {
             session: {
               cm_id: 2,
@@ -214,6 +216,7 @@ beforeEach(() => {
   mockSessionType = 'main'
   mockAttendeeStatus = 'enrolled'
   mockScenario = null
+  mockPronouns = {}
   lastEnrollmentYearArg = null
   mockJourneyError = null
   mockRequestsError = null
@@ -253,6 +256,21 @@ describe('CamperDetail permission gates', () => {
     }
     renderDetail()
     expect(await screen.findByText(/Raw Bunking Data/i)).toBeTruthy()
+  })
+})
+
+describe('CamperDetail pronouns', () => {
+  it.each([
+    ['picked', { gender_pronoun_name: 'She/Her' }, 'She/Her'],
+    ['picked, with spaces around', { gender_pronoun_name: ' She/Her ' }, 'She/Her'],
+    ['written in', { gender_pronoun_name: 'She/Her', gender_pronoun_write_in: 'xe/xir' }, 'xe/xir'],
+    ['empty', { gender_pronoun_name: '', gender_pronoun_write_in: '' }, 'No Preference'],
+    ['only spaces', { gender_pronoun_name: '  ' }, 'No Preference'],
+  ])('shows %s pronouns', async (_name, pronouns, want) => {
+    mockPronouns = pronouns
+    renderDetail()
+    const label = await screen.findByText('Pronouns')
+    expect(label.nextElementSibling?.textContent).toBe(want)
   })
 })
 
