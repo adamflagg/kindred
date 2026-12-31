@@ -59,7 +59,7 @@ import { EMPTY_JOURNEY_COUNTS, journeyCountLabel } from '../utils/journeyCountLa
 import { collapseAgEnrollments, buildAgParentPairs } from '../hooks/camper/agCollapse'
 import type { SiblingWithEnrollment } from '../hooks/camper/types'
 import { InitialTile } from '../kit/Avatar'
-import { PanelFact, PanelFactStrip, PanelHeadFrame } from '../kit/PanelHead'
+import { PanelFact, PanelFacts, PanelFactStrip, PanelHeadFrame } from '../kit/PanelHead'
 import { SlideOverFrame } from '../kit/SlideOverFrame'
 import { DisclosureButton } from '../kit/Disclosure'
 import { DISCLOSURE_TONE } from '../kit/kitStyles'
@@ -1389,11 +1389,13 @@ export default function CamperDetailsPanel({
                 </button>
               </div>
               <div className="text-forest-100 mt-1 flex items-center gap-2 text-xs">
-                <span>{formatGenderShort(camper.gender)}</span>
-                <span>•</span>
-                <span>{camper.pronouns ?? 'No Preference'}</span>
-                <span>•</span>
-                <span>{ageText(camper, currentYear, ageSessionStart, formatAge)}</span>
+                <PanelFacts
+                  facts={[
+                    formatGenderShort(camper.gender),
+                    camper.pronouns ?? '',
+                    ageText(camper, currentYear, ageSessionStart, formatAge),
+                  ]}
+                />
                 <Chip
                   shape="pill"
                   tone={
@@ -1440,7 +1442,7 @@ export default function CamperDetailsPanel({
           badge={<StatusBadge status={camper.attendee_status} />}
           facts={[
             camper.gender === 'M' ? 'Male' : camper.gender === 'F' ? 'Female' : 'Non-Binary',
-            camper.pronouns ?? 'No Preference',
+            camper.pronouns ?? '',
             ageText(camper, currentYear, ageSessionStart, formatAge),
           ]}
           genderIdentity={getGenderIdentityDisplay(camper)}

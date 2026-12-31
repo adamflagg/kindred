@@ -9,6 +9,7 @@ import {
   PanelFactStrip,
   PanelFoot,
   PanelHeadFrame,
+  PanelFacts,
   PanelHeadSubject,
   UnitHead,
 } from './PanelHead'
@@ -94,6 +95,17 @@ describe('PanelHead (page-head capture of the forest drawer and modal heads)', (
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
+  it.each([
+    [['', '2 adults', '1 child'], '2 adults•1 child'],
+    [['2 adults', '', '1 child'], '2 adults•1 child'],
+    [['2 adults', ' ', '1 child', ''], '2 adults•1 child'],
+    [['2 adults', '', ''], '2 adults'],
+    [['', ''], ''],
+  ])('PanelFacts: a blank fact brings no dot (%o)', (facts, want) => {
+    const { container } = render(<PanelFacts facts={facts} />)
+    expect(container.textContent).toBe(want)
+  })
+
   it('PanelHeadSubject: takes its own tile colour, a badge and lines under the facts', () => {
     render(
       <PanelHeadSubject
@@ -157,6 +169,7 @@ describe('PanelHead (page-head capture of the forest drawer and modal heads)', (
     for (const e of [
       'PanelHeadFrame',
       'PanelHeadSubject',
+      'PanelFacts',
       'PanelFactStrip',
       'PanelFact',
       'PanelFoot',

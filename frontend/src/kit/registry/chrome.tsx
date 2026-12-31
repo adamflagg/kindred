@@ -40,6 +40,7 @@ import {
   PanelFactStrip,
   PanelFoot,
   PanelHeadFrame,
+  PanelFacts,
   PanelHeadSubject,
   UnitHead,
 } from '../PanelHead'
@@ -433,6 +434,16 @@ export const entries: KitEntry[] = [
         onClose={() => {}}
       />
     ),
+  },
+  {
+    id: 'page-head.panel-facts',
+    family: 'page-head',
+    export: 'PanelFacts',
+    status: 'final',
+    origin: ['frontend/src/components/CamperDetailsPanel.tsx'],
+    nearest: ['page-head.panel-head-subject'],
+    note: 'the facts under a panel head name, a dot between each two; a blank one brings no dot',
+    specimen: () => <PanelFacts facts={['2 adults', '1 child']} />,
   },
   {
     id: 'page-head.panel-fact-strip',
