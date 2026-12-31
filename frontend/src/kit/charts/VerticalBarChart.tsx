@@ -21,6 +21,7 @@ import {
   VerticalTooltipShell,
 } from './chartUtils'
 import type { YAxisWidth } from './chartUtils'
+import { NOT_IN_SHORT_FIGURES } from './chartLook'
 import { formatCount } from '../../utils/numberFormat'
 import { ChartFrame, ChartEmpty } from '../ChartFrame'
 
@@ -41,14 +42,20 @@ const FIGURES_ROOM = 44
 /**
  * The figures over a bar fit its column, read off the column's own width (`@container` on the box around them).
  * In a half row 14 columns are about 34px each: there the figures are a little smaller. Under 33px "100.0%" no longer
- * fits across, so they are turned, read down to the bar; this writing mode keeps an arrow pointing up or down.
+ * fits across, so the % sign and the arrow go (`NOT_IN_SHORT_FIGURES`) and the rest stays upright: a full season's 15 to
+ * 17 sessions are 28 to 32px each. Under 27px that does not fit either, so the whole figures are turned, read down to
+ * the bar; this writing mode keeps an arrow pointing up or down.
  */
 const FIGURES = [
   'px-[3px] text-xs tabular-nums',
   '@max-[42px]:text-[10.5px] @max-[42px]:leading-3.5 @max-[42px]:tracking-tight',
-  '@max-[33px]:text-end @max-[33px]:leading-2.5 @max-[33px]:[writing-mode:vertical-lr]',
+  '@min-[27px]:@max-[33px]:px-px @min-[27px]:@max-[33px]:text-[11px]',
+  '@max-[27px]:text-end @max-[27px]:leading-2.5 @max-[27px]:[writing-mode:vertical-lr]',
 ].join(' ')
-const SUB_FIGURE = 'block text-[10.5px] leading-3 @max-[42px]:text-[9.5px] @max-[33px]:leading-2.5'
+const SUB_FIGURE = [
+  'block text-[10.5px] leading-3 @max-[42px]:text-[9.5px]',
+  '@min-[27px]:@max-[33px]:text-[10px] @max-[27px]:leading-2.5',
+].join(' ')
 
 interface CssVerticalBarChartProps {
   data: VerticalBarItem[]
@@ -199,7 +206,14 @@ export function VerticalBarChart({
                     style={{ marginLeft: `${-padding}px`, marginRight: `${-padding}px` }}
                   >
                     <span className={`text-muted-foreground text-center ${FIGURES}`}>
-                      {label}
+                      {label.endsWith('%') ? (
+                        <>
+                          {label.slice(0, -1)}
+                          <span className={NOT_IN_SHORT_FIGURES}>%</span>
+                        </>
+                      ) : (
+                        label
+                      )}
                       {renderSubLabel && <span className={SUB_FIGURE}>{renderSubLabel(item)}</span>}
                     </span>
                   </div>

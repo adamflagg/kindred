@@ -6,6 +6,7 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { RetentionChange, RetentionCompareHeader } from './RetentionChange'
+import { NOT_IN_SHORT_FIGURES } from '../../kit/charts/chartLook'
 import { describeRowChange, retentionCompareView } from '../../utils/retentionCompare'
 import type { RetentionBasis } from '../../utils/retentionCompare'
 
@@ -70,10 +71,10 @@ describe('RetentionChange', () => {
   })
 
   it('drops the unit on a narrow chart face', () => {
-    const { rerender } = render(
+    const { container, rerender } = render(
       <RetentionChange rate={0.64} priorRate={0.618} baseCount={500} compact />
     )
-    expect(screen.getByText('▲ +2.2')).toBeInTheDocument()
+    expect(container).toHaveTextContent(/^▲ \+2\.2$/)
     rerender(<RetentionChange rate={0.563} priorRate={0.5} baseCount={16} compact showCount />)
     expect(screen.getByText('+6.3 · 16')).toBeInTheDocument()
   })
@@ -89,17 +90,48 @@ describe('RetentionChange', () => {
 
   // "+30.0 · 12" without its spaces reads as one number
   it('closes up the arrow on a very narrow chart face, never a change and its count', () => {
-    const { rerender } = render(
+    const { container, rerender } = render(
       <RetentionChange rate={0.64} priorRate={0.618} baseCount={500} compact />
     )
-    expect(screen.getByText('▲ +2.2').className).toMatch(/word-spacing/)
+    expect(container.firstElementChild?.className).toMatch(/word-spacing/)
     rerender(<RetentionChange rate={0.563} priorRate={0.5} baseCount={16} compact showCount />)
     expect(screen.getByText('+6.3 · 16').className).not.toMatch(/word-spacing/)
     rerender(<RetentionChange rate={0.64} priorRate={0.618} baseCount={500} />)
     expect(screen.getByText('▲ +2.2 pts').className).not.toMatch(/word-spacing/)
     // Nor in a group big enough for an arrow, should a chart show its count
     rerender(<RetentionChange rate={0.8} priorRate={0.5} baseCount={40} compact showCount />)
-    expect(screen.getByText('▲ +30.0 · 40').className).not.toMatch(/word-spacing/)
+    expect(container).toHaveTextContent('▲ +30.0 · 40')
+    expect(container.firstElementChild?.className).not.toMatch(/word-spacing/)
+  })
+
+  // Owner, 2026-12-31 (question 334, A): between two widths the figure stands without its arrow; sign and ink stay
+  it('hides only the arrow on a chart face too narrow for it', () => {
+    const { container, rerender } = render(
+      <RetentionChange rate={0.5} priorRate={0.618} baseCount={500} compact />
+    )
+    const hidden = () =>
+      [...container.querySelectorAll(`[class="${NOT_IN_SHORT_FIGURES}"]`)].map((e) => e.textContent)
+    expect(hidden()).toEqual(['▼\u00a0'])
+    expect(container.firstElementChild?.className).toMatch(/text-red-700/)
+    rerender(<RetentionChange rate={0.5} priorRate={0.618} baseCount={16} compact showCount />)
+    expect(hidden()).toEqual([])
+    rerender(<RetentionChange rate={0.5} priorRate={0.618} baseCount={500} />)
+    expect(hidden()).toEqual([])
+  })
+
+  // Two "+100.0" side by side over 17 columns touched
+  it('closes up a change of 100 points there, and no shorter one', () => {
+    const { container, rerender } = render(
+      <RetentionChange rate={1} priorRate={0} baseCount={500} compact />
+    )
+    const tight = () => container.firstElementChild?.className.includes('tracking-tighter')
+    expect(tight()).toBe(true)
+    rerender(<RetentionChange rate={0} priorRate={1} baseCount={12} compact showCount />)
+    expect(tight()).toBe(true)
+    rerender(<RetentionChange rate={0.9} priorRate={0} baseCount={500} compact />)
+    expect(tight()).toBe(false)
+    rerender(<RetentionChange rate={1} priorRate={0} baseCount={500} />)
+    expect(tight()).toBe(false)
   })
 
   it('reads a dash for a row last year did not have', () => {

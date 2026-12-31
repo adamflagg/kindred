@@ -132,7 +132,7 @@ describe('CssVerticalRetentionBarChart compare (#3207 PR 11)', () => {
       />
     )
     expect(container).toHaveTextContent('Change vs same point last year1')
-    expect(screen.getByText('▲ +2.2')).toBeInTheDocument()
+    expect(container).toHaveTextContent('▲ +2.2')
     // the small row keeps its change, muted, with its count (the chart face shows no base)
     expect(screen.getByText('+6.3 · 16')).toBeInTheDocument()
     expect(container.querySelectorAll('[data-prior-tick]')).toHaveLength(0)

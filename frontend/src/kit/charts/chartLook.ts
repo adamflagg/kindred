@@ -14,6 +14,12 @@ export const CHART_MUTED = 'hsl(var(--muted))'
 export const CHART_GREY = 'hsl(0, 0%, 50%)'
 export const CHART_INK_FAINT = 'hsl(var(--muted-foreground) / 0.45)'
 
+/**
+ * On the % sign and the arrow of a figure over a column: between these two widths of its column the figure stands
+ * without them (`VerticalBarChart`'s FIGURES, which turns the whole figure below the smaller one).
+ */
+export const NOT_IN_SHORT_FIGURES = '@min-[27px]:@max-[33px]:hidden'
+
 /** Every series hue in use today. plum is NOT purple (55% vs 50% lightness): keep both. */
 export const CHART_HUE = {
   green: 'hsl(160, 100%, 35%)',

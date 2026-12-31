@@ -9,6 +9,7 @@ import { render, screen, fireEvent } from '@testing-library/react'
 
 import type { VerticalBarItem } from './VerticalBarChart'
 import { VerticalBarChart } from './VerticalBarChart'
+import { NOT_IN_SHORT_FIGURES } from './chartLook'
 import { CssVerticalRetentionBarChart } from '../../components/metrics/CssVerticalRetentionBarChart'
 
 // ---------------------------------------------------------------------------
@@ -76,14 +77,35 @@ describe('VerticalBarChart figures over the bars', () => {
     expect(box?.innerHTML).not.toContain('whitespace-nowrap')
   })
 
-  it('get smaller in a narrow column and stand upright in a very narrow one', () => {
+  it('get smaller in a narrow column and are turned only where the short ones no longer fit', () => {
     show()
     expect(figures('Bar 1')).toHaveClass(
       '@max-[42px]:text-[10.5px]',
-      '@max-[33px]:[writing-mode:vertical-lr]'
+      '@min-[27px]:@max-[33px]:text-[11px]',
+      '@max-[27px]:[writing-mode:vertical-lr]'
     )
+    expect(figures('Bar 1').className).not.toContain('@max-[33px]:[writing-mode')
     // Turned half round, an arrow up would point down
     expect(figures('Bar 1').outerHTML).not.toContain('rotate')
+  })
+
+  // Owner, 2026-12-31 (question 334, A): upright and shorter; the axis keeps its % signs
+  it('lose their % sign between the two widths, and nothing else', () => {
+    const { container } = show({
+      labelFormat: (d: VerticalBarItem) => `${d.value.toFixed(1)}%`,
+      yAxisTicks: [0, 50, 100],
+      yAxisFormat: (t: number) => `${t}%`,
+    })
+    const first = screen.getByText('change of Bar 1').closest('.text-center')
+    expect(first).toHaveTextContent('100.0%change of Bar 1')
+    const hidden = [...container.querySelectorAll(`[class="${NOT_IN_SHORT_FIGURES}"]`)]
+    expect(hidden.map((el) => el.textContent)).toEqual(many.map(() => '%'))
+    expect(screen.getByText('50%')).toBeInTheDocument()
+  })
+
+  it('keep a % sign that has more words after it', () => {
+    show({ labelFormat: (d: VerticalBarItem) => `50.0% (${d.value}/200)` })
+    expect(screen.getByText('50.0% (100/200)')).toBeInTheDocument()
   })
 
   it('never press a bar flat: a bar keeps the height of its value', () => {
@@ -244,8 +266,10 @@ describe('VerticalBarChart label format', () => {
   })
 
   it('should use custom labelFormat when provided', () => {
-    render(<VerticalBarChart data={singleItem} labelFormat={(item) => `${item.value}%`} />)
-    expect(screen.getByText('50%')).toBeInTheDocument()
+    const { container } = render(
+      <VerticalBarChart data={singleItem} labelFormat={(item) => `${item.value}%`} />
+    )
+    expect(container).toHaveTextContent('50%')
   })
 })
 
@@ -433,8 +457,8 @@ describe('CssVerticalRetentionBarChart wrapper', () => {
   it('should show rate label without counts by default', () => {
     // Use a rate that doesn't collide with Y-axis ticks (0/25/50/75/100)
     const data = [{ name: 'Test', retentionRate: 0.83, baseCount: 100, returnedCount: 83 }]
-    render(<CssVerticalRetentionBarChart data={data} title="Labels" />)
-    expect(screen.getByText('83.0%')).toBeInTheDocument()
+    const { container } = render(<CssVerticalRetentionBarChart data={data} title="Labels" />)
+    expect(container).toHaveTextContent('83.0%')
   })
 
   it('should show rate label with counts when showCounts is true', () => {
