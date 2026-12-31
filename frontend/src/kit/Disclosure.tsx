@@ -149,8 +149,8 @@ export function DisclosureDetails({
 }) {
   if (variant === 'plain') {
     return (
-      <details open={open} className="rounded-lg bg-gray-50">
-        <summary className="cursor-pointer px-4 py-3 text-xs font-medium tracking-wide text-gray-500 uppercase">
+      <details open={open} className="bg-muted rounded-lg">
+        <summary className="text-muted-foreground cursor-pointer px-4 py-3 text-xs font-medium tracking-wide uppercase">
           {summary}
         </summary>
         {children}

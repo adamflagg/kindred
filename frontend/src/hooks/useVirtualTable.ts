@@ -10,6 +10,11 @@ export interface UseVirtualTableOptions<T> {
   enableDynamicHeights?: boolean
   expandedRows?: Set<string>
   rowHeightPreset?: 'compact' | 'normal' | 'comfortable' | 'dynamic'
+  /**
+   * The rows carry `ref={rowVirtualizer.measureElement}` and are as tall as their words. A measured height is then kept
+   * by the row's id, so it goes with the row when the list is sorted or filtered.
+   */
+  measuresRows?: boolean
 }
 
 export interface UseVirtualTableReturn {
@@ -34,6 +39,7 @@ export function useVirtualTable<T extends { id: string }>({
   enableDynamicHeights = false,
   expandedRows = new Set<string>(),
   rowHeightPreset = 'normal',
+  measuresRows = false,
 }: UseVirtualTableOptions<T>): UseVirtualTableReturn {
   const parentRef = useRef<HTMLDivElement | null>(null)
   const isPageScrolling = useRef(false)
@@ -61,12 +67,15 @@ export function useVirtualTable<T extends { id: string }>({
     [data, enableDynamicHeights, estimateRowSize, rowHeightPreset]
   )
 
+  const rowKey = useCallback((index: number) => data[index]?.id ?? index, [data])
+
   // Virtual scrolling setup
   const rowVirtualizer = useVirtualizer({
     count: data.length,
     getScrollElement: () => parentRef.current,
     estimateSize: defaultEstimateSize,
     overscan,
+    ...(measuresRows && { getItemKey: rowKey }),
     ...(enableDynamicHeights && {
       measureElement: (element) => element.getBoundingClientRect().height,
     }),

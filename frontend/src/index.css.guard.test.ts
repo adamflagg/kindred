@@ -115,6 +115,12 @@ describe('index.css — plain page background (owner, 2026-12-23, #3123)', () =>
   })
 })
 
+describe('index.css — scrollbars', () => {
+  it('leaves no white square where two scrollbars meet, which shows in dark mode', () => {
+    expect(css).toMatch(/::-webkit-scrollbar-corner\s*{\s*background: transparent;\s*}/)
+  })
+})
+
 describe('index.css — Camperships berry tokens (ui-uplift "Landing page")', () => {
   it.each(['300', '600'])(
     'defines --color-berry-%s inside @theme so its utilities generate',

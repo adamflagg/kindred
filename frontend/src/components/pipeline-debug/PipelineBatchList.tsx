@@ -27,8 +27,14 @@ import { Toolbar, ToolbarLabel } from '../../kit/Toolbar'
 import { ToolbarSearch } from '../../kit/ToolbarSearch'
 import { KIT_FLABEL, KIT_NUM } from '../../kit/tokens'
 
-/** The kit's grid row: 5px, one 20px line, 5px and the rule. */
-const ROW_HEIGHT = 31
+/** The kit's grid row: 5px, its 20px lines, 5px and the rule. */
+const LINE_HEIGHT = 20
+const ROW_REST = 11
+
+/** About how many letters of Reasoning go on one line: a guess at a row's height until the row is drawn and measured. */
+const LETTERS_A_LINE = 52
+const guessRowHeight = (_index: number, item: PipelineSummaryItem) =>
+  Math.max(1, Math.ceil(item.ai_reasoning_summary.length / LETTERS_A_LINE)) * LINE_HEIGHT + ROW_REST
 
 /** The virtualized viewport's height at most: a short run's box ends at its last row. */
 const VIRTUAL_VIEWPORT_HEIGHT = 696
@@ -37,7 +43,6 @@ const VIRTUAL_VIEWPORT_HEIGHT = 696
 const SORTABLE_COLUMNS: Array<{
   label: string
   field: keyof PipelineSummaryItem
-  hiddenClass?: string
 }> = [
   { label: 'Camper', field: 'requester_name' },
   { label: 'Target', field: 'target_name' },
@@ -47,17 +52,32 @@ const SORTABLE_COLUMNS: Array<{
   { label: 'Confidence', field: 'final_confidence' },
   { label: 'Method', field: 'resolution_method' },
   { label: 'P3', field: 'phase3_triggered' },
-  { label: 'Reasoning', field: 'ai_reasoning_summary', hiddenClass: 'hidden lg:block' },
+  { label: 'Reasoning', field: 'ai_reasoning_summary' },
 ]
 
 const LOOK = TABLE_LOOK.grid
 
 /** Shared CSS grid template for header + rows so columns stay aligned.
- *  Small screens: 8 columns (Reasoning cell uses `hidden`, removed from flow).
- *  lg+: 9 columns including Reasoning. */
+ *  Method is as wide as the longest method the pipeline writes (`ai_candidate_disambiguated`), and Reasoning as wide as
+ *  40 to 60 letters. Both show all their words, on as many lines as it takes. What is left over goes to the names. */
 const PIPELINE_GRID_COLS =
-  'grid-cols-[minmax(120px,1.5fr)_minmax(120px,1.5fr)_150px_98px_188px_80px_minmax(110px,1fr)_56px] ' +
-  'lg:grid-cols-[minmax(120px,1.5fr)_minmax(120px,1.5fr)_150px_98px_188px_80px_minmax(110px,1fr)_56px_minmax(140px,2fr)]'
+  'grid-cols-[minmax(160px,1fr)_minmax(160px,1fr)_150px_98px_188px_100px_204px_56px_360px]'
+
+/** The least of every column together. In a narrower window the list scrolls sideways in its own box. */
+const PIPELINE_MIN_WIDTH = 1476
+
+/** Camper's width while the list scrolls sideways: it stays in place, over the columns that pass under it. */
+const CAMPER_WIDTH = 160
+
+/** The box keeps Camper's room free when it brings a head into view, and Camper's own head stands in that room: a click on
+ *  it would throw the list to the left. So the browser is told to look for it one Camper further right. */
+const CAMPER_IN_VIEW = '-scroll-ml-[160px] scroll-mr-[160px]'
+
+/** Shift+Tab brings a row that is wholly under the head, which is 26px, out below it. */
+const CLEAR_OF_HEAD = 'scroll-mt-[26px]'
+
+/** A cell that is never cut: it takes another line instead. */
+const WHOLE = `${LOOK.tdMuted} !whitespace-normal [overflow-wrap:anywhere]`
 
 /** Local sort state: field + direction. */
 type SortState = { field: keyof PipelineSummaryItem; desc: boolean } | null
@@ -159,7 +179,8 @@ export function PipelineBatchList({
     data: visibleItems,
     height: VIRTUAL_VIEWPORT_HEIGHT,
     rowHeightPreset: 'dynamic',
-    estimateRowSize: () => ROW_HEIGHT,
+    estimateRowSize: guessRowHeight,
+    measuresRows: true,
     overscan: 15,
   })
 
@@ -309,143 +330,154 @@ export function PipelineBatchList({
         <div className={`${LOOK.frame} !overflow-hidden`}>
           <div
             ref={parentRef}
-            className="overflow-auto text-sm"
-            style={{ maxHeight: `${VIRTUAL_VIEWPORT_HEIGHT}px` }}
+            className="group/scroll overflow-auto text-sm"
+            // On the box itself, not in state: a search with no match takes the box away, and the next one starts at its left.
+            onScroll={(e) => {
+              e.currentTarget.dataset['scrolled'] = String(e.currentTarget.scrollLeft > 0)
+            }}
+            // Tab brings a head that is wholly under Camper out beside it.
+            style={{
+              maxHeight: `${VIRTUAL_VIEWPORT_HEIGHT}px`,
+              scrollPaddingLeft: `${CAMPER_WIDTH}px`,
+            }}
           >
-            {/* Sticky header row */}
-            <div role="row" className={`sticky top-0 z-10 grid ${PIPELINE_GRID_COLS}`}>
-              {SORTABLE_COLUMNS.map((col) => {
-                const isActive = sort?.field === col.field
-                const isDesc = isActive && sort.desc
-                return (
-                  <SortableColumnHeader
-                    as="div"
-                    key={col.field}
-                    label={col.label}
-                    direction={isActive ? (isDesc ? 'descending' : 'ascending') : null}
-                    onSort={() => {
-                      toggleSort(col.field)
-                    }}
-                    indicator={
-                      isActive ? (
-                        isDesc ? (
-                          <ArrowDown className="h-3 w-3" />
+            {/* The whole table, never narrower than its columns: the head and the rows scroll sideways as one. */}
+            <div style={{ minWidth: `${PIPELINE_MIN_WIDTH}px` }}>
+              {/* Sticky header row */}
+              <div role="row" className={`sticky top-0 z-10 grid ${PIPELINE_GRID_COLS}`}>
+                {SORTABLE_COLUMNS.map((col) => {
+                  const isActive = sort?.field === col.field
+                  const isDesc = isActive && sort.desc
+                  return (
+                    <SortableColumnHeader
+                      as="div"
+                      key={col.field}
+                      label={col.label}
+                      direction={isActive ? (isDesc ? 'descending' : 'ascending') : null}
+                      onSort={() => {
+                        toggleSort(col.field)
+                      }}
+                      indicator={
+                        isActive ? (
+                          isDesc ? (
+                            <ArrowDown className="h-3 w-3" />
+                          ) : (
+                            <ArrowUp className="h-3 w-3" />
+                          )
                         ) : (
-                          <ArrowUp className="h-3 w-3" />
+                          <ArrowUpDown className="h-3 w-3 opacity-0 group-hover:opacity-100" />
                         )
-                      ) : (
-                        <ArrowUpDown className="h-3 w-3 opacity-0 group-hover:opacity-100" />
-                      )
-                    }
-                    className={`${LOOK.th} group ${col.hiddenClass ?? ''}`}
-                    buttonClassName="hover:text-foreground text-left select-none"
-                  />
-                )
-              })}
-            </div>
+                      }
+                      className={`${LOOK.th} group ${col.field === 'requester_name' ? LOOK.pin : ''}`}
+                      buttonClassName={`hover:text-foreground text-left select-none ${col.field === 'requester_name' ? CAMPER_IN_VIEW : ''}`}
+                    />
+                  )
+                })}
+              </div>
 
-            {/* Virtualized body — a relatively-positioned spacer whose height
+              {/* Virtualized body — a relatively-positioned spacer whose height
                 represents all rows; each row is absolutely positioned. */}
-            <div
-              role="rowgroup"
-              className="relative"
-              style={{ height: `${rowVirtualizer.getTotalSize()}px` }}
-            >
-              {rowVirtualizer.getVirtualItems().map((virtualRow) => {
-                const item = visibleItems[virtualRow.index]
-                if (!item) return null
-                return (
-                  <div
-                    key={item.id}
-                    role="row"
-                    tabIndex={0}
-                    data-index={virtualRow.index}
-                    onClick={() => onRowClick(item.trace_id)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault()
-                        onRowClick(item.trace_id)
-                      }
-                    }}
-                    style={{
-                      position: 'absolute',
-                      top: 0,
-                      left: 0,
-                      width: '100%',
-                      height: `${virtualRow.size}px`,
-                      transform: `translateY(${virtualRow.start}px)`,
-                    }}
-                    className={`${LOOK.rowOpens} focus-visible:ring-forest-500 grid focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset ${PIPELINE_GRID_COLS}`}
-                  >
-                    <div className={`${LOOK.td} font-medium`} title={item.requester_name}>
-                      {item.requester_name}
-                    </div>
-                    <div className={LOOK.td} title={item.target_name}>
-                      {item.target_name}
-                    </div>
-                    <div className={LOOK.td}>
-                      <Chip
-                        shape="mark"
-                        tone={sourceFieldTone(item.source_field)}
-                        title={formatSourceField(item.source_field)}
-                      >
-                        {formatSourceField(item.source_field)}
-                      </Chip>
-                    </div>
-                    <div className={LOOK.td}>
-                      <Chip shape="pill" tone={statusTone(item.final_status)}>
-                        {item.final_status}
-                      </Chip>
-                    </div>
+              <div
+                role="rowgroup"
+                className="relative"
+                style={{ height: `${rowVirtualizer.getTotalSize()}px` }}
+              >
+                {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+                  const item = visibleItems[virtualRow.index]
+                  if (!item) return null
+                  return (
                     <div
-                      className={`${LOOK.td} flex items-center gap-1`}
-                      title={
-                        item.is_reciprocal
-                          ? [item.disposition_reason, 'reciprocal'].filter(Boolean).join(', ')
-                          : undefined
-                      }
+                      key={item.id}
+                      role="row"
+                      tabIndex={0}
+                      ref={rowVirtualizer.measureElement}
+                      data-index={virtualRow.index}
+                      onClick={() => onRowClick(item.trace_id)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          onRowClick(item.trace_id)
+                        }
+                      }}
+                      style={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        width: '100%',
+                        transform: `translateY(${virtualRow.start}px)`,
+                      }}
+                      className={`${LOOK.rowOpens} ${CLEAR_OF_HEAD} focus-visible:ring-forest-500 grid focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset ${PIPELINE_GRID_COLS}`}
                     >
-                      {item.disposition_reason ? (
+                      <div
+                        className={`${LOOK.td} ${LOOK.pin} font-medium`}
+                        title={item.requester_name}
+                      >
+                        {item.requester_name}
+                      </div>
+                      <div className={LOOK.td} title={item.target_name}>
+                        {item.target_name}
+                      </div>
+                      <div className={LOOK.td}>
                         <Chip
                           shape="mark"
-                          tone={dispositionTone(item.disposition_reason)}
-                          title={item.disposition_reason}
+                          tone={sourceFieldTone(item.source_field)}
+                          title={formatSourceField(item.source_field)}
                         >
-                          {item.disposition_reason}
+                          {formatSourceField(item.source_field)}
                         </Chip>
-                      ) : (
-                        <span className="text-muted-foreground">{'\u2014'}</span>
-                      )}
-                      {item.is_reciprocal && (
-                        <Chip shape="mark" tone="sky">
-                          Recip
+                      </div>
+                      <div className={LOOK.td}>
+                        <Chip shape="pill" tone={statusTone(item.final_status)}>
+                          {item.final_status}
                         </Chip>
-                      )}
+                      </div>
+                      <div
+                        className={LOOK.td}
+                        title={
+                          item.is_reciprocal
+                            ? [item.disposition_reason, 'reciprocal'].filter(Boolean).join(', ')
+                            : undefined
+                        }
+                      >
+                        <div className="flex h-5 items-center gap-1">
+                          {item.disposition_reason ? (
+                            <Chip
+                              shape="mark"
+                              tone={dispositionTone(item.disposition_reason)}
+                              title={item.disposition_reason}
+                            >
+                              {item.disposition_reason}
+                            </Chip>
+                          ) : (
+                            <span className="text-muted-foreground">{'\u2014'}</span>
+                          )}
+                          {item.is_reciprocal && (
+                            <Chip shape="mark" tone="sky">
+                              Recip
+                            </Chip>
+                          )}
+                        </div>
+                      </div>
+                      <div className={LOOK.td}>
+                        <Chip shape="pill" tone={confidenceTone(item.final_confidence)}>
+                          {item.final_confidence.toFixed(2)}
+                        </Chip>
+                      </div>
+                      <div className={WHOLE}>{item.resolution_method || '\u2014'}</div>
+                      <div className={LOOK.td}>
+                        {item.phase3_triggered ? (
+                          <span className="font-medium text-amber-600 dark:text-amber-400">
+                            Yes
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">No</span>
+                        )}
+                      </div>
+                      <div className={WHOLE}>{item.ai_reasoning_summary || '\u2014'}</div>
                     </div>
-                    <div className={LOOK.td}>
-                      <Chip shape="pill" tone={confidenceTone(item.final_confidence)}>
-                        {item.final_confidence.toFixed(2)}
-                      </Chip>
-                    </div>
-                    <div className={LOOK.tdMuted} title={item.resolution_method || undefined}>
-                      {item.resolution_method || '\u2014'}
-                    </div>
-                    <div className={LOOK.td}>
-                      {item.phase3_triggered ? (
-                        <span className="font-medium text-amber-600 dark:text-amber-400">Yes</span>
-                      ) : (
-                        <span className="text-muted-foreground">No</span>
-                      )}
-                    </div>
-                    <div
-                      className={`${LOOK.tdMuted} hidden lg:block`}
-                      title={item.ai_reasoning_summary || undefined}
-                    >
-                      {item.ai_reasoning_summary || '\u2014'}
-                    </div>
-                  </div>
-                )
-              })}
+                  )
+                })}
+              </div>
             </div>
           </div>
         </div>

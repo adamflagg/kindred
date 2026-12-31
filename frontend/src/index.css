@@ -388,6 +388,11 @@
     background-clip: content-box;
   }
 
+  /* Where a table scrolls both ways, the browser fills the square between the two bars with white, in dark mode too. */
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
   /* iOS Safe Area Support */
   .safe-area-top {
     padding-top: env(safe-area-inset-top);

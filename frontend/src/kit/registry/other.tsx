@@ -684,7 +684,7 @@ export const entries: KitEntry[] = [
     status: 'provisional',
     origin: ['frontend/src/pages/summer/SolverDebugPage/DrillDownDrawer.tsx'],
     nearest: ['disclosure.section'],
-    note: 'gray box, uppercase summary',
+    note: 'muted box, uppercase summary',
     specimen: () => (
       <DisclosureDetails variant="plain" summary="Config snapshot">
         <span>Detail</span>

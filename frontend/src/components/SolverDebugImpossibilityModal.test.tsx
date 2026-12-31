@@ -410,6 +410,38 @@ describe('SolverDebugImpossibilityModal — multi-reason rows', () => {
   })
 })
 
+describe('SolverDebugImpossibilityModal — Detail', () => {
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', makeRealLocalStorage())
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('wraps a long Detail, so the end of it is never off to the right', () => {
+    const report = makeReport()
+    report.flat[0]!.detail = {
+      direction: 'older',
+      requester_grade: 10,
+      pool_min_grade: 6,
+      pool_max_grade: 10,
+    }
+    render(
+      <SolverDebugImpossibilityModal
+        isOpen
+        onClose={() => {}}
+        report={report}
+        sessionCmId={12}
+        year={2026}
+      />
+    )
+    const cell = screen.getByText(
+      'direction=older, requester_grade=10, pool_min_grade=6, pool_max_grade=10'
+    )
+    expect(cell).toHaveClass('!whitespace-normal')
+  })
+})
+
 describe('SolverDebugImpossibilityModal — sortable headers preserved from main', () => {
   beforeEach(() => {
     vi.stubGlobal('localStorage', makeRealLocalStorage())

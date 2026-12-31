@@ -24,7 +24,11 @@ beforeAll(() => {
   })
   Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
     configurable: true,
-    value: 600,
+    // Each row is measured as it is drawn: one line is 31px, two are 51.
+    get(this: HTMLElement) {
+      if (!this.hasAttribute('data-index')) return 600
+      return this.lastElementChild!.textContent.length > 52 ? 51 : 31
+    },
   })
   Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
     configurable: true,

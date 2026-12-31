@@ -311,7 +311,7 @@ export default function SolverDebugImpossibilityModal({
               />
             </div>
             <div className={LOOK.frame}>
-              {/* 12px, and the two camper columns wrap: Detail's "k=v, k=v" stays on one line and in view. */}
+              {/* 12px, and the two camper columns and Detail wrap: nothing runs off to the right. */}
               <table className={`${LOOK.table} !text-xs`}>
                 <thead>
                   <tr>
@@ -413,7 +413,9 @@ export default function SolverDebugImpossibilityModal({
                           )}
                         </td>
                         <td className={LOOK.tdMuted}>{item.request_type}</td>
-                        <td className={LOOK.tdMuted}>{compactDetail(item.detail)}</td>
+                        <td className={`${LOOK.tdMuted} !whitespace-normal`}>
+                          {compactDetail(item.detail)}
+                        </td>
                       </tr>
                     )
                   })}
