@@ -660,7 +660,8 @@ nightly sync stops deleting what CampMinder stops returning.
 When a season's list comes back empty or far shorter than what is stored, the sweep deletes nothing
 (`OrphanSweepGuard`) and the job ends as failed: Manage › Sync shows "orphan sweep refused" with the
 counts. The rows the run did receive are written. Two jobs still end as successful on a wholly empty
-list, with nothing swept: `bunk_plans` and `bunk_assignments`. A sweep, or a pass that links rows after
+list, with nothing swept: `bunk_plans` and `bunk_assignments`. `persons` does only for a season of fewer
+than ten people (next section). A sweep, or a pass that links rows after
 they are written, whose own database read or write fails also fails the run: a guarded sweep under the
 same "orphan sweep refused" heading, the rest as a failed database operation. Refresh Bunking and
 Refresh Housing stop at the first failed job, so a refused clean-up stops them. The hourly run doesn't
@@ -681,12 +682,14 @@ ten people or more (`FewestPeopleNeverAllGone`, `campminder/client.go`) and the 
 nobody in it, `GetPersons` fails, and the run with it. The sweep's 50% guard doesn't catch that when most
 of the season did come, and the household sweep has no such guard. Fewer than ten people can really all
 be gone: ten is above one family whose records were merged or deleted together. `personBatches` never
-leaves so few alone at the end of a long list, so an answer with nobody is only believed for a season that
-small, and then the run sweeps nothing. A part that brings some of its people is taken as it is.
+leaves so few alone at the end of a long list, so an answer with nobody is only believed when the whole
+list is that small. For a season's people the run then sweeps nothing; for the aid step's relatives it
+clears the stored adults. A part that brings some of its people is taken as it is.
 
 `bunk_assignments` has no such rule. A bunk plan nobody is placed in yet brings nothing, so an empty part
-of that list is an ordinary answer. It only matters for a season whose plans and bunks don't fit in one
-request, and there the 50% guard is what holds; the next run stores again what CampMinder still has.
+of that list is an ordinary answer, and an empty page is how each part ends. A wrongly empty one only
+matters for a season whose plans and bunks take more than one request or page, and there the 50% guard is
+what holds; the next run stores again what CampMinder still has.
 
 ### A read that fails before the writes stops the run
 

@@ -263,8 +263,8 @@ func TestPersonsSync_AnAnswerWithNobodyRetiresNoHousehold(t *testing.T) {
 	}
 }
 
-// newStoredSeason is a season whose people are all stored, each in a household of their own, and
-// a fake CampMinder that has them all in household 7.
+// newStoredSeason is a season whose people are all stored, one stored household, 8, that nobody is
+// linked to, and a fake CampMinder that has everyone in household 7.
 func newStoredSeason(t *testing.T, people int) (core.App, *longListCampMinder) {
 	t.Helper()
 	t.Setenv("CAMPMINDER_SEASON_ID", fmt.Sprint(quietTestYear-1)) // the aid step is not run
