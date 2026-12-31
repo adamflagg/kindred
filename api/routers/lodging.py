@@ -3,7 +3,8 @@
 Thin by design: parse input, call the service, return the model. Business
 logic lives in api/services/lodging_*.py (see api/CLAUDE.md).
 
-Reads are open to any authenticated user; the four writes at the bottom gate
+Reads are open to any authenticated user, except a scenario's (they need
+`bunking.manage`); the four writes at the bottom gate
 on `bunking.manage` and reach only the DRAFT grain. `lodging_assignments` and
 its history stay admin-only in PocketBase and no endpoint here writes them --
 the copy endpoint reads the mirror to seed a scenario, which is the one
@@ -62,7 +63,7 @@ from api.services.lodging_write_service import (
 from api.services.person_housing_service import PersonHousingService
 from bunking.auth_middleware import AuthUser, get_current_user
 from bunking.pb_ids import PBRecordId
-from bunking.rbac.dependencies import require_permission
+from bunking.rbac.dependencies import require_manage_for_scenario, require_permission
 from bunking.rbac.permissions import Permission
 
 from ..dependencies import pb
@@ -148,7 +149,11 @@ async def get_weekend_summary(
     would report a family placed while the page it links to shows them
     unplaced -- the two disagreeing by resolving the scenario differently
     rather than by drifting apart in code.
+
+    OPEN to any authenticated user without a scenario; a plan needs
+    `bunking.manage`, as on `/roster`.
     """
+    require_manage_for_scenario(user, scenario)
     return await _service().build_summary(year, scenario)
 
 
@@ -177,12 +182,16 @@ async def get_weekend_roster(
     `lodging_availability` rows resolve for every plan. See `set_availability`
     below, which steers exactly the half that varies.
 
-    OPEN to any authenticated user, WITHOUT THE NOTES: what a family wrote on
+    A SCENARIO NEEDS `bunking.manage`, as summer's do (owner ruling,
+    2026-12-28): a plan that is not final can be read as the real one.
+
+    The mirror is OPEN to any authenticated user, WITHOUT THE NOTES: what a family wrote on
     its forms, the arrival time it typed, what staff wrote about it, a
     write-in's note and a guest's Jotform request (kindred#2759) all need
     `bunking.manage`. See `_may_read_private_notes`. The answers picked from a
     list (the share question, the need flags) stay, as names and cabins do.
     """
+    require_manage_for_scenario(user, scenario)
     try:
         return await _service().build_roster(
             year,

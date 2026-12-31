@@ -207,6 +207,8 @@ describe('reading the app', () => {
     expect(who('/aid/today')).toEqual(['financial_aid.view', 'financial_aid.summary'])
     expect(who('/aid/requests')).toEqual(['financial_aid.view'])
     expect(who('/session/:sessionId/post-check')).toEqual(['bunking.manage'])
+    // The link to it shows with this permission only (owner ruling 308).
+    expect(who('/summer/session/:sessionId/compare')).toEqual(['bunking.manage'])
     expect(who('/aid/money/funders')).toEqual(['financial_aid.view', 'financial_aid.grantors'])
     expect(pageAt('/aid/season/scenarios')).toEqual({
       path: '/aid/season/scenarios',

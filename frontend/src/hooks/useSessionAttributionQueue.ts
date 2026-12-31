@@ -238,9 +238,9 @@ export interface UseSessionAttributionQueueOptions {
    * draws a verdict on every candidate card, and that is this hook's primary
    * home. Pass `false` from a caller that renders no verdict: the query is
    * uncached and refetches on window focus, so an always-mounted caller that
-   * ignores the answer re-pays `build_conflicts` on every alt-tab back (and,
-   * without `bunking.manage`, a guaranteed 403). `CabinWeekendEntry`'s chip
-   * and a closed `CabinWeekendModal` are both that caller.
+   * ignores the answer re-pays `build_conflicts` on every alt-tab back.
+   * `CabinWeekendEntry`'s chip and a closed `CabinWeekendModal` are both that
+   * caller.
    *
    * Opting out removes the verdicts, the occupants and both banners, and skips
    * the cabin list: a caller that draws no row needs no cabin's name, so

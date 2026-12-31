@@ -31,11 +31,7 @@ export const EVERYBODY_ROWS: readonly AccessRow[] = [
     note: LOOK_ONLY,
     does: 'See every session: the board, its campers and the friend graph, and who asked for whom. Without the notes families and staff wrote.',
     screens: [{ name: 'Sessions', path: '/summer/sessions' }],
-    pages: [
-      '/summer/sessions',
-      '/summer/session/:sessionId/*',
-      '/summer/session/:sessionId/compare',
-    ],
+    pages: ['/summer/sessions', '/summer/session/:sessionId/*'],
   },
   {
     key: 'weekend',
@@ -99,7 +95,11 @@ export const PERMISSION_PAGES: Record<
 > = {
   [Permission.BUNKING_MANAGE]: {
     needs: [],
-    pages: [`${WEEKEND_SETUP_PATH}/:section`, '/session/:sessionId/post-check'],
+    pages: [
+      `${WEEKEND_SETUP_PATH}/:section`,
+      '/session/:sessionId/post-check',
+      '/summer/session/:sessionId/compare',
+    ],
   },
   [Permission.FINANCIAL_AID_VIEW]: {
     needs: [],

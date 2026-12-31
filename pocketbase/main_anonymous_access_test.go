@@ -54,22 +54,11 @@ var anyAuthReadGaps = []string{
 	// Campers and their enrolment.
 	"persons",
 	"attendees",
-	"attendee_status_history",
 
 	// Summer bunking: who asked to bunk with whom, and where each camper sleeps. The words
 	// behind a request are hidden (main_bunk_request_words_migrations_test.go).
 	"bunk_requests",
 	"bunk_assignments",
-
-	// Family-camp lodging: which household sleeps where, and the free text
-	// staff type about families (raw cabin strings).
-	"lodging_assignments",
-	"lodging_assignments_draft",
-	"lodging_assignment_history",
-	"lodging_friend_groups",
-	"lodging_friend_group_members",
-	"lodging_ingest_issues",
-	"lodging_unit_aliases",
 
 	// No person columns, but `value` is free-form JSON the app writes settings
 	// into, and nothing constrains what lands there. Not classified

@@ -84,17 +84,45 @@ func manager(t testing.TB, app core.App, h map[string]string) {
 	signInWith(t, app, h, false, "bunking.manage")
 }
 
+func administrator(t testing.TB, app core.App, h map[string]string) {
+	signInWith(t, app, h, true)
+}
+
 func TestAuditRouteRefusesAnonymous(t *testing.T) {
 	runAudit(t, "anonymous", auditScenario{status: http.StatusUnauthorized})
 }
 
-func TestAuditRouteRefusesWrongPermission(t *testing.T) {
-	runAudit(t, "wrong permission", auditScenario{
-		signIn: func(t testing.TB, app core.App, h map[string]string) {
-			signInWith(t, app, h, false, "bunking.view")
-		},
-		status: http.StatusForbidden,
-	})
+// Its one reader is Admin > Sync, which is for administrators (owner ruling 309).
+func TestAuditRouteRefusesEverybodyButAdministrators(t *testing.T) {
+	for name, perms := range map[string][]string{
+		"no role":                     nil,
+		"only bunking.manage":         {"bunking.manage"},
+		"only registration.manage":    {"registration.manage"},
+		"only metrics.geo":            {"metrics.geo"},
+		"only sheets.export":          {"sheets.export"},
+		"only users.manage":           {"users.manage"},
+		"only staff.hiring":           {"staff.hiring"},
+		"only financial_aid.view":     {"financial_aid.view"},
+		"only financial_aid.summary":  {"financial_aid.summary"},
+		"only financial_aid.rules":    {"financial_aid.rules"},
+		"only financial_aid.grantors": {"financial_aid.grantors"},
+	} {
+		runAudit(t, name, auditScenario{
+			signIn: func(t testing.TB, app core.App, h map[string]string) {
+				signInWith(t, app, h, false, perms...)
+			},
+			status: http.StatusForbidden,
+			after: func(t testing.TB, res *http.Response) {
+				data, err := io.ReadAll(res.Body)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !strings.Contains(string(data), "administrator") {
+					t.Errorf("%s: the refusal doesn't say who may: %s", name, data)
+				}
+			},
+		})
+	}
 }
 
 type auditBody struct {
@@ -118,7 +146,7 @@ func readAudit(t testing.TB, res *http.Response) (body auditBody, raw string) {
 
 func TestAuditRouteNotLoaded(t *testing.T) {
 	runAudit(t, "not loaded", auditScenario{
-		signIn: manager, status: http.StatusOK,
+		signIn: administrator, status: http.StatusOK,
 		after: func(t testing.TB, res *http.Response) {
 			b, raw := readAudit(t, res)
 			if b.Loaded || len(b.Unreviewed) != 0 || len(b.LengthChanged) != 0 {
@@ -133,7 +161,7 @@ func TestAuditRouteNotLoaded(t *testing.T) {
 
 func TestAuditRouteReportsFindings(t *testing.T) {
 	runAudit(t, "findings", auditScenario{
-		signIn: manager, status: http.StatusOK,
+		signIn: administrator, status: http.StatusOK,
 		setup: func(t testing.TB, app core.App, season int) {
 			anyRow(t, app)
 			seedRow(t, app, &Row{Year: season, SessionCMID: 9100050, LineageKey: "GONE:one", Role: RoleMember})
@@ -169,7 +197,7 @@ func TestAuditRouteReportsFindings(t *testing.T) {
 
 func TestAuditRouteErrorIsGeneric(t *testing.T) {
 	runAudit(t, "audit error", auditScenario{
-		signIn: manager, status: http.StatusInternalServerError,
+		signIn: administrator, status: http.StatusInternalServerError,
 		setup: func(t testing.TB, app core.App, _ int) {
 			anyRow(t, app)
 			// no camp_sessions collection: the audit fails

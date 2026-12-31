@@ -322,10 +322,10 @@ Person records with demographics, contacts, and relationships.
 | `division` | relation | Assigned division |
 | `tags` | relation | Multi-relation to person_tag_defs (a removed tag comes off; the person stays) |
 | `is_camper` | bool | Is a camper (vs parent/staff) |
-| `parent_names` | json | Parent names array |
+| `parent_names` | json, hidden | Parent names array. Hidden: only the server reads it (a superuser), as with the two emails below |
 | `email_addresses` | json | Email addresses array (legacy, for backward compat) |
-| `primary_email` | email | Primary email (IsLogin or first) |
-| `secondary_email` | email | Secondary email |
+| `primary_email` | email, hidden | Primary email (IsLogin or first) |
+| `secondary_email` | email, hidden | Secondary email |
 | `address` | json | Address object (legacy, for backward compat) |
 | `address_city` | text | City (from address) |
 | `address_state` | text | State (from address) |
@@ -744,7 +744,8 @@ three. The board shows the derived booleans on `family_camp_registrations`,
 never these. The API serves them from one endpoint gated on `bunking.manage`,
 the same permission every other gated endpoint on that router uses — the
 router's remaining reads (`/sessions`, `/summary`, `/roster`, the household
-journey) are open to any authenticated user.
+journey) are open to any authenticated user, except that a `scenario` on `/summary`
+or `/roster` needs `bunking.manage`.
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -968,6 +969,12 @@ fields and rules.
 | History and normalization | `attendee_status_history`, `enrollment_snapshots`, `normalized_mappings`, `geo_overrides` | `1500000048`-`1500000065` |
 | RBAC | `roles`, `user_roles`, `permission_descriptions` (an admin's own name and words for a permission: one row per codename, a blank field is no override, `base_*` is the default it replaced) | `1500000070`, `1500000071`, `1500000222`, `1500000294`, `1500000295` |
 | Other | `subject_notes` (board notes), `debug_pipeline_runs`, `debug_pipeline_summary`, `debug_pipeline_traces` | `1500000189`, `1500000086` |
+
+Who reads these over PocketBase's own API, since `1500000301` (Kindred's server reads as a superuser and serves the
+boards itself): `bunking.manage` for `lodging_units`, `lodging_areas`, `lodging_unit_aliases`, `lodging_ingest_issues`,
+`lodging_assignments_draft`, `debug_pipeline_runs` and `debug_pipeline_summary`; administrators for
+`debug_pipeline_traces`, `attendee_status_history`, `divisions` and the lodging tables no page asks for;
+everyone signed in for `lodging_session_status`, which Camperships reads.
 
 `camper_history` was created by `1500000033` and dropped by `1500000157_delete_camper_history.js`. `household_demographics` was created by `1500000041` and dropped by `1500000299_drop_household_demographics.js`: nothing read it, and it was a copy of answers in `person_custom_values` and `household_custom_values`. `lodging_merges` and `lodging_merges_draft` were dropped by `1500000134` (a placement now carries its member set as a multi-valued `units` relation).
 

@@ -31,7 +31,7 @@ from bunking.config import ConfigLoader
 from bunking.logging_config import get_logger
 from bunking.pb_ids import SolverRunKey
 from bunking.pocketbase_batch import BatchError, BatchTransportError
-from bunking.rbac.dependencies import require_permission
+from bunking.rbac.dependencies import require_admin, require_permission
 from bunking.rbac.permissions import Permission
 from bunking.satisfaction.bucket import is_counted_request
 from bunking.solver.impossibility import filter_immaterial_requests, validate_impossibility
@@ -791,13 +791,13 @@ async def _camper_names(person_cm_ids: Iterable[int], year: int) -> dict[int, st
 
 
 # ========================================
-# Solver Logs (no screen calls these; they are read by hand)
+# Solver Logs (no screen calls these; an admin reads them by hand)
 # ========================================
 
 
 @router.get("/solver/logs/{session_id}")
 async def get_solver_logs(
-    session_id: int, run_id: str | None = None, user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE))
+    session_id: int, run_id: str | None = None, user: AuthUser = Depends(require_admin)
 ) -> dict[str, Any]:
     """Get solver logs for a session."""
     try:
@@ -877,7 +877,7 @@ async def get_solver_logs(
 
 @router.get("/solver/logs")
 async def list_solver_logs(
-    user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE)),
+    user: AuthUser = Depends(require_admin),
 ) -> dict[str, list[dict[str, Any]]]:
     """List available solver log files."""
     try:

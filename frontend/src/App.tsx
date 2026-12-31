@@ -326,11 +326,13 @@ function App() {
                             <Route
                               path="session/:sessionId/compare"
                               element={
-                                <ErrorBoundary>
-                                  <Suspense fallback={<PageSkeleton />}>
-                                    <ScenarioComparisonPage />
-                                  </Suspense>
-                                </ErrorBoundary>
+                                <RequirePermission permission={Permission.BUNKING_MANAGE}>
+                                  <ErrorBoundary>
+                                    <Suspense fallback={<PageSkeleton />}>
+                                      <ScenarioComparisonPage />
+                                    </Suspense>
+                                  </ErrorBoundary>
+                                </RequirePermission>
                               }
                             />
                             <Route

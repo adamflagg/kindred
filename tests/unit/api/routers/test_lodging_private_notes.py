@@ -346,12 +346,10 @@ BOARDS = [pytest.param({}, id="live"), pytest.param({"scenario": "scn_1"}, id="s
 
 
 @pytest.mark.parametrize("weekend", WEEKENDS)
-@pytest.mark.parametrize("board", BOARDS)
 @pytest.mark.parametrize("user", WITHOUT)
-def test_the_roster_leaves_every_note_out_without_the_permission(
-    client_for: Any, user: AuthUser, board: dict[str, str], weekend: int
-) -> None:
-    assert _marked(_roster(client_for(user), session_cm_id=weekend, **board)) == set()
+def test_the_roster_leaves_every_note_out_without_the_permission(client_for: Any, user: AuthUser, weekend: int) -> None:
+    """The live board only: a scenario is refused whole (test_server_follows_screen.py)."""
+    assert _marked(_roster(client_for(user), session_cm_id=weekend)) == set()
 
 
 @pytest.mark.parametrize("board", BOARDS)
@@ -404,13 +402,10 @@ def test_each_persons_housing_answers_on_a_write_in_come_with_it(
     ]
 
 
-@pytest.mark.parametrize("board", BOARDS)
 @pytest.mark.parametrize("user", WITHOUT)
-def test_no_housing_answer_on_a_write_in_travels_without_it(
-    client_for_two_filers: Any, user: AuthUser, board: dict[str, str]
-) -> None:
+def test_no_housing_answer_on_a_write_in_travels_without_it(client_for_two_filers: Any, user: AuthUser) -> None:
     """The whole filing stays behind: a picked Yes to CPAP carries no mark to look for."""
-    body = _roster(client_for_two_filers(user), session_cm_id=ADULT_WEEKEND, **board)
+    body = _roster(client_for_two_filers(user), session_cm_id=ADULT_WEEKEND)
 
     assert [write_in["bunking_request"] for write_in in body["units"][0]["write_ins"]] == [None]
     assert _marked(body) == set()

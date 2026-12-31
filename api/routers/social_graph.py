@@ -20,7 +20,7 @@ from bunking.graph.optimized_graph_builder import OptimizedSocialGraphBuilder
 from bunking.graph.request_lines import request_lines
 from bunking.graph.scope_filter import apply_scope, parse_scope_query, resolve_scope_bunk_ids
 from bunking.logging_config import get_logger
-from bunking.rbac.permissions import Permission
+from bunking.rbac.dependencies import require_manage_for_scenario
 
 from ..constants.collections import BUNK_REQUESTS, BUNKS, PERSONS
 from ..constants.paging import PB_PAGE_SIZE
@@ -91,19 +91,6 @@ def _edge_lines(graph: nx.DiGraph, source: int, target: int, edge_type: str) -> 
     ]
 
 
-def _require_manage_for_scenario(user: AuthUser, scenario_id: str | None) -> None:
-    """Refuse a scenario read unless the caller holds bunking.manage.
-
-    A scenario_id sources the graph from bunk_assignments_draft, whose
-    PocketBase list rule requires bunking.manage. This router reads PocketBase
-    as the service account, so that rule never sees the caller: the check has
-    to be made here. The production graph (no scenario_id) stays open to any
-    signed-in user. Admins pass, as with require_permission.
-    """
-    if scenario_id and not user.is_admin and Permission.BUNKING_MANAGE not in user.permissions:
-        raise HTTPException(status_code=403, detail=f"Permission required: {Permission.BUNKING_MANAGE}")
-
-
 # ========================================
 # Session Social Graph Endpoint
 # ========================================
@@ -145,7 +132,7 @@ async def get_session_social_graph(
     Returns:
         Complete social graph with nodes, edges, metrics, and communities
     """
-    _require_manage_for_scenario(user, scenario_id)
+    require_manage_for_scenario(user, scenario_id)
     try:
         if year is None:
             year = default_season_year()
@@ -435,7 +422,7 @@ async def get_bunk_social_graph(
     Returns:
         Bunk subgraph with health metrics and improvement suggestions
     """
-    _require_manage_for_scenario(user, scenario_id)
+    require_manage_for_scenario(user, scenario_id)
     try:
         if year is None:
             year = default_season_year()
