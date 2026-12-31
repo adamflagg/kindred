@@ -118,10 +118,12 @@ def checked_names(
         raise SessionNamesError(f"Session {unknown[0]} takes no short name this season.")
     new = {cm_id: Names(_tidy(n.short), _tidy(n.tiny)) for cm_id, n in asked.items()}
     after = {cm_id: new.get(cm_id, _stored(s)) for cm_id, s in boxes.items()}
-    for cm_id, names in new.items():
-        problem = _problem(cm_id, names, boxes, after)
-        if problem is not None:
-            raise SessionNamesError(f"{boxes[cm_id].name}: {problem}")
+    # What somebody typed first: that is what they can put right
+    for check in (_problem, _blank_problem):
+        for cm_id, names in new.items():
+            problem = check(cm_id, names, boxes, after)
+            if problem is not None:
+                raise SessionNamesError(f"{boxes[cm_id].name}: {problem}")
     return new
 
 
@@ -135,6 +137,20 @@ def _problem(cm_id: int, names: Names, boxes: Mapping[int, NamedSession], after:
         return f'another session is already "{names.short}".'
     if names.tiny and _same(names.tiny) in {_same(_shown(s, n, "tiny")) for s, n in others}:
         return f'another session\'s tiny name is already "{names.tiny}".'
+    return None
+
+
+def _blank_problem(
+    cm_id: int, names: Names, boxes: Mapping[int, NamedSession], after: Mapping[int, Names]
+) -> str | None:
+    """A box left blank shows the next longer name. A page can't tell that from a name staff gave another session, as
+    neither has a longer one to move to."""
+    instead = names.short or boxes[cm_id].name
+    others = [n for other, n in after.items() if other != cm_id]
+    if not names.short and _same(instead) in {_same(n.short) for n in others}:
+        return f'with no short name it shows "{instead}", and that is another session\'s.'
+    if not names.tiny and _same(instead) in {_same(n.tiny) for n in others}:
+        return f'with no tiny name it shows "{instead}", and that is another session\'s tiny name.'
     return None
 
 
@@ -159,14 +175,14 @@ def carried_names(
     session of the season shows is not taken either.
     """
     season = [s for s in sessions if s.year == year and _has_box(s, holders)]
-    unnamed = [s for s in season if not s.names_given_for and _stored(s) == NO_NAMES]
-    source = {s.cm_id: before for s in unnamed if (before := _forerunner(s, sessions, lineages)) is not None}
+    source = {s.cm_id: before for s in season if (before := _forerunner(s, sessions, lineages)) is not None}
+    # Counted over the whole season: a half of a split that staff named or cleared is still a half.
     continued = Counter((before.year, before.cm_id) for before in source.values())
     after = {s.cm_id: _stored(s) for s in season}
     boxes = {s.cm_id: s for s in season}
     carried: dict[int, CarriedNames] = {}
     for cm_id, before in source.items():
-        if continued[(before.year, before.cm_id)] > 1:
+        if boxes[cm_id].names_given_for or after[cm_id] != NO_NAMES or continued[(before.year, before.cm_id)] > 1:
             continue
         names = _free(cm_id, _stored(before), boxes, after)
         if names != NO_NAMES:

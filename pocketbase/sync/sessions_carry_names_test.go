@@ -33,6 +33,23 @@ func TestCarrySessionNamesPostsTheSeason(t *testing.T) {
 	}
 }
 
+// Up to 2027 the old rule names a session, so nothing is carried and FastAPI being down must not fail the sync.
+func TestASeasonTheRuleNamesAsksFastAPINothing(t *testing.T) {
+	t.Parallel()
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls++
+		w.WriteHeader(http.StatusBadGateway)
+	}))
+	t.Cleanup(srv.Close)
+	if err := postCarrySessionNames(context.Background(), srv.URL, 2027); err != nil || calls != 0 {
+		t.Errorf("%d calls and err %v for 2027, want none", calls, err)
+	}
+	if err := postCarrySessionNames(context.Background(), srv.URL, 2028); err == nil || calls != 1 {
+		t.Errorf("%d calls and err %v for 2028, want one that fails", calls, err)
+	}
+}
+
 // A new session takes last season's names once it is stored, so the call comes after the write, and a dry run makes
 // none. A failed call leaves the sessions as synced and shows on the run.
 //

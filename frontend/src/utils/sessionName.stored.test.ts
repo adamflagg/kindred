@@ -77,6 +77,31 @@ describe('a name staff gave', () => {
   })
 })
 
+// Adult Reg sessions have no names of their own, so two of one weekend take the same ones from it.
+it.each([2027, 2028])('two Adult Reg sessions of one named weekend read apart, %i', (year) => {
+  const pair = ['Labor Day Weekend', 'Labor Day Weekend, late sign-up'].map((words) => ({
+    name: `Adult Reg: Family Camp 4 (${words})`,
+    session_type: 'family_adult',
+  }))
+  setSessionNames([
+    row({
+      year,
+      cm_id: 1,
+      session_type: 'family',
+      name: 'Family Camp 4: Labor Day Weekend',
+      short_name: 'Family Camp 4',
+      tiny_name: 'FC4',
+    }),
+    ...pair.map((s, i) => row({ year, cm_id: i + 2, parent_id: 1, ...s })),
+  ])
+  for (const form of ['short', 'tiny'] as const) {
+    expect(seasonSessionNames(pair, form, year)).toEqual(pair.map((s) => s.name))
+    expect(seasonSessionNames(pair.slice(0, 1), form, year)).toEqual([
+      form === 'short' ? 'Family Camp 4 Adults' : 'FC4 Adults',
+    ])
+  }
+})
+
 interface FillRow {
   readonly cm_id: number
   readonly name: string

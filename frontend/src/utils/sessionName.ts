@@ -75,8 +75,9 @@ export const namedRow = (row: {
 
 /**
  * A session's names from `form` up, shortest first: what `namesApart` climbs. It ends at one staff gave, which no other
- * session has. A step shorter than the first is no longer name and is left out: the all-gender cabin of Taste of Camp
- * is "Taste", but only "AG" in the short form.
+ * session has. An Adult Reg session's goes on: it is its weekend's, and a second one of that weekend has it too. A step
+ * shorter than the first is no longer name and is left out: the all-gender cabin of Taste of Camp is "Taste", but only
+ * "AG" in the short form.
  */
 export function sessionNameLadder(
   { name, session_type }: TypedSessionName,
@@ -88,7 +89,8 @@ export function sessionNameLadder(
     const next = sessionName(name, session_type, f, year)
     if (f !== 'full' && next.length < (names[0]?.length ?? 0)) continue
     names.push(next)
-    if (f !== 'full' && ownName(name, session_type, f, year)) break
+    if (f !== 'full' && session_type !== 'family_adult' && ownName(name, session_type, f, year))
+      break
   }
   return names
 }

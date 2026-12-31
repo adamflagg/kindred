@@ -77,6 +77,31 @@ def test_a_name_another_session_has_is_refused() -> None:
     )
 
 
+def test_a_box_left_blank_is_refused_when_what_shows_instead_is_taken() -> None:
+    """A name staff gave never moves to a longer one, so two alike would stay alike on every page."""
+    named = [
+        session(1, "Session 2", short_name="Second", tiny_name="S2"),
+        session(2, "Session 3", short_name="Session 2", tiny_name="Taste"),
+        session(3, "Session 4"),
+    ]
+    with pytest.raises(SessionNamesError) as refused:
+        checked_names(named, {3: Names("Taste", "")}, set())
+    assert str(refused.value) == (
+        'Session 4: with no tiny name it shows "Taste", and that is another session\'s tiny name.'
+    )
+    with pytest.raises(SessionNamesError) as refused:
+        checked_names(named, {1: Names("", "")}, set())
+    assert str(refused.value) == 'Session 2: with no short name it shows "Session 2", and that is another session\'s.'
+    # The other session can be renamed in the same save
+    assert checked_names(named, {1: Names("", ""), 2: Names("Third", "S3")}, set())
+    # Up to 2027 two sessions may share the rule's tiny name: neither is stored, so a page that lists both tells them apart
+    cabins = [
+        session(4, "All-Gender Cabin-Session 2 (7th & 8th grades)", "ag", 2027, short_name="AG 2 (7-8)"),
+        session(5, "All-Gender Cabin-Session 2 (5th & 6th grades)", "ag", 2027),
+    ]
+    assert checked_names(cabins, {5: Names("AG 2 (5-6)", "")}, set())
+
+
 def test_a_name_only_a_hidden_session_has_is_free() -> None:
     """A holder and a session CampMinder no longer returns are on no list staff could change it in."""
     assert saved(s2=("Session 9", ""))
@@ -153,6 +178,14 @@ def test_a_name_that_would_stand_twice_is_left_to_staff() -> None:
     # Only the tiny one is taken: the short one still comes over
     tiny_taken = session(13, "Other", short_name="Other", tiny_name="Two", names_given_for="Other")
     assert carried([last, session(10, "Session 2"), tiny_taken]) == {10: ("Session Two", "", "Session 2")}
+
+
+@pytest.mark.parametrize("first_half", [Names("North", "N"), Names("", "")])
+def test_a_split_stays_with_staff_once_they_named_or_cleared_one_half(first_half: Names) -> None:
+    last = named(10, "Session 2", "Session Two", "Two")
+    rows = [LineageRow(2027, 10, "MAIN:two"), *(LineageRow(2028, c, "MAIN:two", "part") for c in (11, 12))]
+    north = named(11, "Session 2 A", first_half.short, first_half.tiny, year=2028)
+    assert carried([last, north, session(12, "Session 2 B")], rows) == {}
 
 
 def test_two_sessions_joined_into_one_are_left_to_staff() -> None:

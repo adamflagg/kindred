@@ -359,7 +359,7 @@ the logs.
 
 **`sessions`** ends by asking FastAPI (`POST /api/internal/session-names/carry`) to give each session of the season that
 nobody has named the short and tiny names of the session it continues, by Session Lineage, or by the same CampMinder
-number where a type has no lineage (`bunking/session_names.py`). Only seasons after 2027, and never over a name. When it
+number where a type has no lineage (`bunking/session_names.py`). Only seasons after 2027 (for an earlier one FastAPI is not asked), and never over a name. When it
 fails the run counts one error and keeps the sessions; the next run tries again.
 
 **`aid_postings`** (campership ledger) reads `financial_transactions`, `camp_sessions`, `attendees`,
