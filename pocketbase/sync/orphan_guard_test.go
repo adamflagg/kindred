@@ -378,8 +378,8 @@ func TestOrphanSweepGuardSkipsWhenRecordsWereRejected(t *testing.T) {
 
 // TestOrphanSweepGuardSkipReasonOmitsAnUnknownYear pins kindred#2299 row 1. The
 // unguarded entry points -- DeleteOrphans and DeleteOrphansFromPreloaded -- have
-// no year to pass, so Year is zero for the five per-year services that sweep
-// through them (bunks, sessions, session_groups, staff, financial_transactions).
+// no year to pass, so Year is zero for the per-year services that sweep
+// through them (sessions, financial_transactions).
 // Printing "for year 0" names a season that does not exist, which is worse than
 // naming none: Year's own doc says it is there so an operator knows which sweep
 // stopped, and a wrong one sends them looking at the wrong data.

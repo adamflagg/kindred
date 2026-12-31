@@ -63,11 +63,6 @@ func (s *SessionGroupsSync) Sync(ctx context.Context) error {
 		return fmt.Errorf("fetching session groups: %w", err)
 	}
 
-	if len(groups) == 0 {
-		slog.Info("No session groups to sync")
-		return nil
-	}
-
 	slog.Info("Fetched session groups from CampMinder", "count", len(groups))
 	s.SyncSuccessful = true
 
@@ -113,7 +108,7 @@ func (s *SessionGroupsSync) Sync(ctx context.Context) error {
 	}
 
 	// Delete orphans
-	if err := s.DeleteOrphans(
+	sweepErr := s.sweepList(
 		"session_groups",
 		func(record *core.Record) (string, bool) {
 			cmIDValue := record.Get("cm_id")
@@ -129,10 +124,8 @@ func (s *SessionGroupsSync) Sync(ctx context.Context) error {
 		},
 		"session_group",
 		filter,
-	); err != nil {
-		slog.Error("Error deleting orphans", "error", err)
-		s.Stats.Errors++
-	}
+		year,
+	)
 
 	// Force WAL checkpoint
 	if err := s.ForceWALCheckpoint(); err != nil {
@@ -140,7 +133,7 @@ func (s *SessionGroupsSync) Sync(ctx context.Context) error {
 	}
 
 	s.LogSyncComplete("SessionGroups")
-	return nil
+	return sweepErr
 }
 
 // transformSessionGroupToPB transforms CampMinder session group data to PocketBase format

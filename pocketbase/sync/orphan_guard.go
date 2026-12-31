@@ -50,8 +50,9 @@ const (
 // copy each (kindred#2273, kindred#2279 Gap 2), and rather than write a
 // fifteenth, every guarded service now fills in this struct.
 //
-// The COLLAPSE arm reaches every sweep in the package. BaseSyncService fills this
-// struct in for the sweeps it owns, and seven services that do not embed it --
+// The COLLAPSE arm reaches every sweep of a job in the package but two: the sessions one (it never
+// runs on an empty list, and retires what is referenced) and the households one. BaseSyncService
+// fills this struct in for the sweeps it owns, and seven services that do not embed it --
 // aid_postings, camper_dietary, camper_transportation, family_camp_derived, financial_aid_applications,
 // normalize_geographic and quest_registrations -- each construct
 // one inside their own deleteOrphans (kindred#2280, kindred#2296). lodging_assignments does not
@@ -120,16 +121,36 @@ func (g OrphanSweepGuard) Check(existing int) error {
 	}
 
 	msg := fmt.Sprintf(
-		"refusing to sweep %d existing %s rows for year %d against a computed set of %d "+
+		"refusing to sweep %d existing %s rows%s against a computed set of %d "+
 			"(%.1f%% of what is on disk, floor %.0f%%)",
-		existing, g.Entity, g.Year, g.Computed,
+		existing, g.Entity, g.season(), g.Computed,
 		float64(g.Computed)*100/float64(existing), OrphanSweepRatioFloor*100)
 
 	if g.Hint != "" {
 		msg += ": " + g.Hint
 	}
 
-	return fmt.Errorf("%s", msg)
+	return &sweepRefusal{msg}
+}
+
+// sweepRefusal is Check's error: the sweep was refused, as opposed to a read of it that failed.
+type sweepRefusal struct{ msg string }
+
+func (e *sweepRefusal) Error() string { return e.msg }
+
+// isSweepRefusal reports whether err is, or wraps, a refused sweep.
+func isSweepRefusal(err error) bool {
+	_, ok := errors.AsType[*sweepRefusal](err)
+	return ok
+}
+
+// season is " for year N", or nothing when Year is unset: a table without seasons, or an entry point
+// that takes no year. Naming no season is honest; "for year 0" sends an operator to the wrong data.
+func (g OrphanSweepGuard) season() string {
+	if g.Year == 0 {
+		return ""
+	}
+	return fmt.Sprintf(" for year %d", g.Year)
 }
 
 // SkipReason returns a non-empty explanation when the sweep must be abandoned
@@ -145,8 +166,8 @@ func (g OrphanSweepGuard) Check(existing int) error {
 // That is the whole justification, and it is worth being precise about what it is
 // NOT. An earlier revision of this comment also claimed a returned error would
 // abort the rest of a multi-collection service. It would not: staff_lookups and
-// financial_lookups log and count a DeleteOrphans error and `return nil`, so the later
-// collections sync regardless (staff_lookups.go, syncProgramAreas). The warn-only
+// financial_lookups go on after a refused sweep, so the later collections sync
+// regardless, and return the refusal at the end. The warn-only
 // grounds stand on their own; that second argument was false.
 //
 // Why a rejection is a skip rather than a smaller sweep. A rejected record's key
@@ -167,19 +188,10 @@ func (g OrphanSweepGuard) SkipReason() string {
 		return ""
 	}
 
-	// Year is unset on the unguarded entry points -- DeleteOrphans and
-	// DeleteOrphansFromPreloaded take no year -- so five per-year services would
-	// otherwise be told their sweep stopped "for year 0". Naming no season is
-	// honest; naming a wrong one sends an operator to the wrong data.
-	season := ""
-	if g.Year != 0 {
-		season = fmt.Sprintf(" for year %d", g.Year)
-	}
-
 	return fmt.Sprintf(
 		"skipping the %s sweep%s: %d record(s) were rejected this run, so their keys "+
 			"are missing from the computed set and their stored rows would be read as orphans",
-		g.Entity, season, g.Rejected)
+		g.Entity, g.season(), g.Rejected)
 }
 
 // RejectionsExplainShortfall reports whether this run's rejections are enough to

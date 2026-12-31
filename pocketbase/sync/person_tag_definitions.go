@@ -55,13 +55,6 @@ func (s *PersonTagDefinitionsSync) Sync(ctx context.Context) error {
 		return fmt.Errorf("fetching person tag definitions: %w", err)
 	}
 
-	if len(tags) == 0 {
-		slog.Info("No person tag definitions to sync")
-		s.SyncSuccessful = true
-		s.LogSyncComplete("PersonTagDefinitions")
-		return nil
-	}
-
 	slog.Info("Fetched person tag definitions from CampMinder", "count", len(tags))
 	s.SyncSuccessful = true
 
@@ -101,7 +94,7 @@ func (s *PersonTagDefinitionsSync) Sync(ctx context.Context) error {
 	}
 
 	// Delete orphans (no year filter - definitions are global)
-	if err := s.DeleteOrphans(
+	sweepErr := s.sweepList(
 		"person_tag_defs",
 		func(record *core.Record) (string, bool) {
 			nameValue := record.Get("name")
@@ -114,10 +107,8 @@ func (s *PersonTagDefinitionsSync) Sync(ctx context.Context) error {
 		},
 		"person_tag_definition",
 		"", // No filter - all records
-	); err != nil {
-		slog.Error("Error deleting orphans", "error", err)
-		s.Stats.Errors++
-	}
+		0,
+	)
 
 	// Force WAL checkpoint
 	if err := s.ForceWALCheckpoint(); err != nil {
@@ -125,7 +116,7 @@ func (s *PersonTagDefinitionsSync) Sync(ctx context.Context) error {
 	}
 
 	s.LogSyncComplete("PersonTagDefinitions")
-	return nil
+	return sweepErr
 }
 
 // transformPersonTagDefinitionToPB transforms CampMinder tag definition data to PocketBase format

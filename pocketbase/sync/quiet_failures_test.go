@@ -198,8 +198,8 @@ func storedAnswers(t *testing.T, collection, column string, n int) core.App {
 	return f.app
 }
 
-// These sweeps have no guard, so nothing refuses them. What can go wrong is the read that looks
-// for the rows to delete, and that was logged and forgotten.
+// What else can go wrong with these sweeps is the read that looks for the rows to delete, and that
+// was logged and forgotten.
 //
 // Not parallel: t.Setenv for the client, and serveCampMinder swaps a global.
 func TestAnUnreadableSweepFailsTheRun(t *testing.T) {

@@ -2,6 +2,7 @@ package sync
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 
@@ -37,12 +38,23 @@ func (s *FinancialLookupsSync) Sync(ctx context.Context) error {
 	// 1. financial_categories (no dependencies)
 	// 2. payment_methods (no dependencies)
 
-	if err := s.syncFinancialCategories(ctx); err != nil {
-		return fmt.Errorf("syncing financial_categories: %w", err)
-	}
-
-	if err := s.syncPaymentMethods(ctx); err != nil {
-		return fmt.Errorf("syncing payment_methods: %w", err)
+	// A refused sweep fails the run at its end: the lists after it are still stored.
+	var refused error
+	for _, list := range []struct {
+		table string
+		sync  func(context.Context) error
+	}{
+		{"financial_categories", s.syncFinancialCategories},
+		{"payment_methods", s.syncPaymentMethods},
+	} {
+		err := list.sync(ctx)
+		if isSweepRefusal(err) {
+			refused = errors.Join(refused, err)
+			continue
+		}
+		if err != nil {
+			return errors.Join(refused, fmt.Errorf("syncing %s: %w", list.table, err))
+		}
 	}
 
 	// Force WAL checkpoint
@@ -51,7 +63,7 @@ func (s *FinancialLookupsSync) Sync(ctx context.Context) error {
 	}
 
 	s.LogSyncComplete("Financial Lookups")
-	return nil
+	return refused
 }
 
 // syncFinancialCategories syncs financial_categories from CampMinder
@@ -114,7 +126,7 @@ func (s *FinancialLookupsSync) syncFinancialCategories(ctx context.Context) erro
 	}
 
 	// Delete orphans (global table)
-	if err := s.DeleteOrphans(
+	return s.sweepList(
 		"financial_categories",
 		func(record *core.Record) (string, bool) {
 			cmIDValue := record.Get("cm_id")
@@ -126,12 +138,8 @@ func (s *FinancialLookupsSync) syncFinancialCategories(ctx context.Context) erro
 		},
 		"financial category",
 		"", // No filter - all records
-	); err != nil {
-		slog.Error("Error deleting orphan financial categories", "error", err)
-		s.Stats.Errors++
-	}
-
-	return nil
+		0,
+	)
 }
 
 // syncPaymentMethods syncs payment_methods from CampMinder
@@ -193,7 +201,7 @@ func (s *FinancialLookupsSync) syncPaymentMethods(ctx context.Context) error {
 	}
 
 	// Delete orphans (global table)
-	if err := s.DeleteOrphans(
+	return s.sweepList(
 		"payment_methods",
 		func(record *core.Record) (string, bool) {
 			cmIDValue := record.Get("cm_id")
@@ -205,12 +213,8 @@ func (s *FinancialLookupsSync) syncPaymentMethods(ctx context.Context) error {
 		},
 		"payment method",
 		"", // No filter - all records
-	); err != nil {
-		slog.Error("Error deleting orphan payment methods", "error", err)
-		s.Stats.Errors++
-	}
-
-	return nil
+		0,
+	)
 }
 
 // Transform functions

@@ -54,13 +54,6 @@ func (s *DivisionsSync) Sync(ctx context.Context) error {
 		return fmt.Errorf("fetching divisions: %w", err)
 	}
 
-	if len(divisions) == 0 {
-		slog.Info("No divisions to sync")
-		s.SyncSuccessful = true
-		s.LogSyncComplete("Divisions")
-		return nil
-	}
-
 	slog.Info("Fetched divisions from CampMinder", "count", len(divisions))
 	s.SyncSuccessful = true
 
@@ -129,7 +122,7 @@ func (s *DivisionsSync) Sync(ctx context.Context) error {
 	}
 
 	// Delete orphans (no year filter - divisions are global)
-	if err := s.DeleteOrphans(
+	sweepErr := s.sweepList(
 		"divisions",
 		func(record *core.Record) (string, bool) {
 			cmIDValue := record.Get("cm_id")
@@ -142,10 +135,8 @@ func (s *DivisionsSync) Sync(ctx context.Context) error {
 		},
 		"division",
 		"", // No filter - all records
-	); err != nil {
-		slog.Error("Error deleting orphans", "error", err)
-		s.Stats.Errors++
-	}
+		0,
+	)
 
 	// Force WAL checkpoint
 	if err := s.ForceWALCheckpoint(); err != nil {
@@ -153,7 +144,7 @@ func (s *DivisionsSync) Sync(ctx context.Context) error {
 	}
 
 	s.LogSyncComplete("Divisions")
-	return nil
+	return sweepErr
 }
 
 // resolveParentDivisionRelations updates division records with parent_division relations. skipped
