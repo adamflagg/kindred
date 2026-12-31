@@ -21,40 +21,24 @@ type pagedList struct {
 // pagedLists are the lists whose count CampMinder gives is the number of rows in them.
 func pagedLists() map[string]pagedList {
 	const size = 5
-	follow := func(get func(c *Client, page int) ([]map[string]any, bool, error)) func(*Client) ([]map[string]any, error) {
-		return func(c *Client) ([]map[string]any, error) {
-			var all []map[string]any
-			for page := 1; ; page++ {
-				rows, hasMore, err := get(c, page)
-				if err != nil {
-					return nil, err
-				}
-				all = append(all, rows...)
-				if !hasMore || len(rows) == 0 {
-					return all, nil
-				}
-			}
-		}
-	}
 	return map[string]pagedList{
 		"bunk assignments": {"/bunks/assignments", size, func(c *Client) ([]map[string]any, error) {
 			return c.GetBunkAssignments(context.Background(), []int{8401}, []int{6401}, size)
 		}},
 		"sessions":       {"/sessions", sessionsPageSize, (*Client).GetSessions},
 		"session groups": {"/sessions/groups", sessionsPageSize, (*Client).GetSessionGroups},
-		"attendees": {"/sessions/attendees", size, follow(func(c *Client, page int) ([]map[string]any, bool, error) {
-			return c.GetAttendeesPage(page, size)
-		})},
-		"bunk plans": {"/bunks/plans", size, follow(func(c *Client, page int) ([]map[string]any, bool, error) {
-			return c.GetBunkPlansPage(page, size)
-		})},
-		"custom field definitions": {"/persons/custom-fields", size,
-			follow(func(c *Client, page int) ([]map[string]any, bool, error) {
-				return c.GetCustomFieldDefinitionsPage(page, size)
-			})},
-		"staff": {"/staff", size, follow(func(c *Client, page int) ([]map[string]any, bool, error) {
-			return c.GetStaffPage(1, page, size)
-		})},
+		"attendees": {"/sessions/attendees", size, func(c *Client) ([]map[string]any, error) {
+			return c.GetAttendees(context.Background(), size)
+		}},
+		"bunk plans": {"/bunks/plans", size, func(c *Client) ([]map[string]any, error) {
+			return c.GetBunkPlans(context.Background(), size)
+		}},
+		"custom field definitions": {"/persons/custom-fields", size, func(c *Client) ([]map[string]any, error) {
+			return c.GetCustomFieldDefinitions(context.Background(), size)
+		}},
+		"staff": {"/staff", size, func(c *Client) ([]map[string]any, error) {
+			return c.GetStaff(context.Background(), 1, size)
+		}},
 	}
 }
 

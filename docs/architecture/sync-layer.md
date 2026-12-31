@@ -696,9 +696,9 @@ An answer to a removed custom field stays without its field; where one person or
 removed fields in a season, the second removal is refused (the answers' unique index).
 `TestBootedSweepDeletesDoNotCollideOnABlankedUniqueRelation` fails on a new cascade from one of these lists.
 
-Two sweeps have no such guard. `sessions` doesn't sweep on an empty list, but takes a short one as it is
-(it retires a session something still references and deletes the rest). The households one is in the next
-section.
+Two sweeps have no such guard. `sessions` doesn't sweep on an empty list, but takes a shorter one as it is
+when CampMinder's own count agrees (it retires a session something still references and deletes the rest).
+The households one is in the next section.
 
 ### A refused CampMinder request stops `persons` and `bunk_assignments` before they write
 
@@ -717,29 +717,40 @@ of the season did come, and the household sweep has no such guard. Fewer than te
 be gone: ten is above one family whose records were merged or deleted together. `personBatches` never
 leaves so few alone at the end of a long list, so an answer with nobody is only believed when the whole
 list is that small. For a season's people the run then sweeps nothing; for the aid step's relatives it
-clears the stored adults. A part that brings some of its people is taken as it is.
+clears the stored adults. A part that brings some of its people is taken as it is, unless CampMinder counts
+more than it brought.
 
 `bunk_assignments` has no such rule for a part. A bunk plan nobody is placed in yet brings nothing, so a
 part that is empty from its first page, with a count of zero, is an ordinary answer. A wrongly empty one
 only matters for a season whose plans and bunks take more than one request, and there the 50% guard is what
 holds; the next run stores again what CampMinder still has.
 
-### An empty page before the end of a list is a refused request
+### A list that ends before CampMinder's count is a refused request
 
-CampMinder gives a list's length (`TotalCount`) on every page, one past the end included. A page that comes
-back with no rows is the end only when the pages before it had room for that many. Otherwise the call fails
-(`emptyTooSoon`, `campminder/client.go`) and nothing is swept, so what was on that page is not taken for
-gone. A page after the first that is empty and gives no count fails too; for `bunk_assignments` the count of
-the page before it decides, because every one of its requests ends with an empty page.
+CampMinder gives a list's length (`TotalCount`) with every page. `readList` (`campminder/read_list.go`) reads
+a list to its end, and when fewer rows came than that count the call fails with the list's name, the rows read
+and the count. It makes no difference which page came short: an empty one, a middle one or the last. The job
+has written nothing by then and sweeps nothing, so the rows left out are not taken for gone, and it ends as
+failed. The exception is `persons`, which reads the staff list too: as after any failed staff read, it goes on
+with the enrolled campers, and sweeps no people or households. In the custom-answer jobs the list is one
+person's or household's: their stored answers stay as they were, the others are stored, and the run ends as
+failed.
 
-The job that asked ends as failed. The exception is `persons`, which reads the staff list too: as after any
-failed staff read, it goes on with the enrolled campers, and sweeps no people or households.
+More rows than the count are never an error. A row added while a list is read moves the others along, and one
+comes twice. The count of the latest page is the one that decides, because a list can change between two pages.
+Rows that Kindred itself skips are counted as read.
 
-This holds for the lists read page by page: enrollments, bunk plans, bunk assignments, staff, sessions,
-session groups and custom field definitions. The link to a next page can't take the count's place:
-CampMinder also sends one with a full page that is the last. It doesn't hold for one person's or one
-household's custom answers, whose count has not been checked, or for `GetBunks`: its count is not the number
-of bunks, and it reads one page.
+This holds for enrollments, bunk plans, bunk assignments, people asked for by id, staff, sessions, session
+groups, divisions, program areas, organizational categories, positions, financial categories, custom field
+definitions and custom answers. For each of them the count was compared with the rows, for a season of now and
+an old one where the list has seasons. Three lists have no such check:
+
+- **bunks**: CampMinder counts a bunk once for every plan it is in, so the count is not the number of bunks.
+  They are read until a page comes that is not full.
+- **payment methods and tags**: they come whole, as a bare list without a count or pages.
+
+The link to a next page can't take the count's place: CampMinder also sends one with a full page that is the
+last.
 
 ### A read that fails before the writes stops the run
 

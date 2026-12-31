@@ -416,41 +416,22 @@ func (s *PersonCustomFieldValuesSync) syncPersonCustomFieldValues(
 	fieldDefMapping map[int]string,
 	existingRecords map[string]*core.Record,
 ) error {
-	page := 1
-	pageSize := LargePageSize
+	// Fetch all of them with rate limiting and retry, before any is written
+	var values []map[string]any
+	err := s.rateLimiter.ExecuteWithRetry(ctx, func() error {
+		var fetchErr error
+		values, fetchErr = s.Client.GetPersonCustomFieldValues(ctx, personCMID, LargePageSize)
+		return fetchErr
+	})
+	if err != nil {
+		return fmt.Errorf("fetching custom field values after retries: %w", err)
+	}
 
-	for {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		default:
+	for _, valueData := range values {
+		if err := s.processPersonCustomFieldValue(
+			valueData, personCMID, personPBId, year, fieldDefMapping, existingRecords); err != nil {
+			return err
 		}
-
-		// Fetch page of custom field values with rate limiting and retry
-		var values []map[string]any
-		var hasMore bool
-
-		err := s.rateLimiter.ExecuteWithRetry(ctx, func() error {
-			var fetchErr error
-			values, hasMore, fetchErr = s.Client.GetPersonCustomFieldValuesPage(ctx, personCMID, page, pageSize)
-			return fetchErr
-		})
-		if err != nil {
-			return fmt.Errorf("fetching custom field values page %d after retries: %w", page, err)
-		}
-
-		// Process each value
-		for _, valueData := range values {
-			if err := s.processPersonCustomFieldValue(
-				valueData, personCMID, personPBId, year, fieldDefMapping, existingRecords); err != nil {
-				return err
-			}
-		}
-
-		if !hasMore || len(values) == 0 {
-			break
-		}
-		page++
 	}
 
 	return nil

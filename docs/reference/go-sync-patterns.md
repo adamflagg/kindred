@@ -171,42 +171,26 @@ The `skipFields` parameter (last arg) lists fields to exclude from change detect
 
 ## Paginated Fetching from CampMinder
 
-For large datasets, use pagination:
+A client method returns the whole list, never a page of it, and the job fetches it before it writes anything:
 
 ```go
-page := 1
-pageSize := LargePageSize  // 500
-
-for {
-    select {
-    case <-ctx.Done():
-        return fmt.Errorf("sync cancelled: %w", ctx.Err())
-    default:
-    }
-
-    items, hasMore, err := s.Client.GetItemsPage(page, pageSize)
-    if err != nil {
-        return fmt.Errorf("fetching page %d: %w", page, err)
-    }
-
-    if page == 1 && len(items) > 0 {
-        s.SyncSuccessful = true
-    }
-
-    for _, item := range items {
-        // process...
-    }
-
-    if !hasMore || len(items) == 0 {
-        break
-    }
-    page++
+items, err := s.Client.GetItems(ctx, LargePageSize)
+if err != nil {
+    return fmt.Errorf("fetching items: %w", err)
+}
+if len(items) > 0 {
+    s.SyncSuccessful = true
+}
+for _, item := range items {
+    // process...
 }
 ```
 
-A page function checks each page with `emptyTooSoon` (`campminder/client.go`): an empty page that comes before
-the list's own count is reached is an error, never the end of the list. First check that the list's
-`TotalCount` really is its number of rows (it isn't for `GET /bunks`).
+In the client, `getList` (`campminder/read_list.go`) does the paging. It fails when the list ends before as many
+rows came as CampMinder counts, so a list cut short never reaches the sweep. Before you use it for a new list,
+check that the list's `TotalCount` is its number of rows, over all pages, in a season of now and an old one. It
+isn't for `GET /bunks`: such a list calls `readList` with `counted` false, and is read until a page comes that is
+not full.
 
 **Page size constants:**
 
@@ -379,7 +363,7 @@ guard, because `processBatchPersons` tracks a household from the same `id > 0` g
 ```go
 // Wrap errors with context using fmt.Errorf and %w
 if err != nil {
-    return fmt.Errorf("fetching widgets page %d: %w", page, err)
+    return fmt.Errorf("fetching widgets: %w", err)
 }
 
 // INFRASTRUCTURE failure: a database operation did not complete. Fails the run.
@@ -450,10 +434,10 @@ every record it had not yet reached looks like an orphan — so deletion is gate
 `SyncSuccessful` flag, which is only set once real data has come back:
 
 ```go
-if page == 1 && len(results) > 0 {
+if len(results) > 0 { // the whole list, after its error was checked
     s.SyncSuccessful = true
 }
 ```
 
-Set it nowhere else. Setting it before the first successful page turns a transient API failure
+Set it nowhere else. Setting it before the list is read turns a transient API failure
 into mass deletion.

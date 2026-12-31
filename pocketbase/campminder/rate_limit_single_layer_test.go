@@ -12,11 +12,11 @@ import (
 	"github.com/camp/kindred/pocketbase/ratelimit"
 )
 
-// The two custom-field-values syncs wrap each page fetch in ratelimit.ExecuteWithRetry. These
+// The two custom-field-values syncs wrap each fetch in ratelimit.ExecuteWithRetry. These
 // tests pin that the fetch itself does NOT also retry a 429 internally, so the retry layers do
 // not nest (outer x inner requests, ~95-110 min under sustained 429s, not ctx-cancellable).
 
-// customValuesFetch is one of the two custom-values page fetches, as the syncs call it.
+// customValuesFetch is one of the two custom-values fetches, as the syncs call it.
 type customValuesFetch struct {
 	name  string
 	fetch func(ctx context.Context, c *Client) error
@@ -25,11 +25,11 @@ type customValuesFetch struct {
 func customValuesFetches() []customValuesFetch {
 	return []customValuesFetch{
 		{"person", func(ctx context.Context, c *Client) error {
-			_, _, err := c.GetPersonCustomFieldValuesPage(ctx, 101, 1, 500)
+			_, err := c.GetPersonCustomFieldValues(ctx, 101, 500)
 			return err
 		}},
 		{"household", func(ctx context.Context, c *Client) error {
-			_, _, err := c.GetHouseholdCustomFieldValuesPage(ctx, 202, 1, 500)
+			_, err := c.GetHouseholdCustomFieldValues(ctx, 202, 500)
 			return err
 		}},
 	}
