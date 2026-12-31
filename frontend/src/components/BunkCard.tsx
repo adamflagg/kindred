@@ -117,6 +117,10 @@ function BunkCard({
   const displayAgeOf = (c: Camper) =>
     getDisplayAgeForYear(c, viewingYear, c.expand?.session?.start_date)
 
+  // All-gender cabins mix ages and grades on purpose; Check Bunking and the optimizer leave them out too.
+  const mixesOnPurpose = bunk.gender === 'Mixed' || isAGBunkName(bunk.name)
+  const isTooMuchOfOneGrade = (percentage: number) => !mixesOnPurpose && percentage > 67
+
   // Calculate grade distribution, age range, and capacity warnings
   // React Compiler will automatically optimize these calculations
   const calculateBunkStats = () => {
@@ -154,7 +158,7 @@ function BunkCard({
 
     let gradeDistribution = null
     let gradeRatioWarning = false
-    const tooManyGradesWarning = sortedGrades.length > 2
+    const tooManyGradesWarning = !mixesOnPurpose && sortedGrades.length > 2
 
     if (sortedGrades.length === 1) {
       gradeDistribution = { single: sortedGrades[0] }
@@ -187,7 +191,7 @@ function BunkCard({
         }
 
         // Check if any grade exceeds 67% ratio
-        gradeRatioWarning = ratio1 > 67 || ratio2 > 67
+        gradeRatioWarning = isTooMuchOfOneGrade(ratio1) || isTooMuchOfOneGrade(ratio2)
       }
     } else if (sortedGrades.length >= 3) {
       // For 3+ grades, show all of them
@@ -202,7 +206,7 @@ function BunkCard({
       gradeDistribution = { type: 'multiple', grades: gradesWithPercentages }
 
       // Check if any grade exceeds 67% ratio
-      gradeRatioWarning = gradesWithPercentages.some((g) => g.percentage > 67)
+      gradeRatioWarning = gradesWithPercentages.some((g) => isTooMuchOfOneGrade(g.percentage))
     }
 
     // Calculate age range (24 months = 2 years). A camper with no birthdate has no age, so it leaves them out;
@@ -216,9 +220,7 @@ function BunkCard({
     const oldest = ages.at(-1)
     if (youngest !== undefined && oldest !== undefined) {
       ageRange = { youngest, oldest }
-      // All-gender cabins mix ages on purpose; Check Bunking and the optimizer leave them out too.
-      const mixesAges = bunk.gender === 'Mixed' || isAGBunkName(bunk.name)
-      ageGapWarning = !mixesAges && ageToMonths(oldest) - ageToMonths(youngest) > 24
+      ageGapWarning = !mixesOnPurpose && ageToMonths(oldest) - ageToMonths(youngest) > 24
     }
 
     return {
@@ -285,7 +287,9 @@ function BunkCard({
                     <>
                       <span
                         className={
-                          (gradeDistribution.ratio1 ?? 0) > 67 ? 'font-medium text-red-600' : ''
+                          isTooMuchOfOneGrade(gradeDistribution.ratio1 ?? 0)
+                            ? 'font-medium text-red-600'
+                            : ''
                         }
                       >
                         {formatGradeOrdinal(gradeDistribution.grade1)}: {gradeDistribution.count1}
@@ -293,7 +297,9 @@ function BunkCard({
                       {' | '}
                       <span
                         className={
-                          (gradeDistribution.ratio2 ?? 0) > 67 ? 'font-medium text-red-600' : ''
+                          isTooMuchOfOneGrade(gradeDistribution.ratio2 ?? 0)
+                            ? 'font-medium text-red-600'
+                            : ''
                         }
                       >
                         {formatGradeOrdinal(gradeDistribution.grade2)}: {gradeDistribution.count2}
@@ -307,7 +313,7 @@ function BunkCard({
                           <span
                             className={clsx(
                               'whitespace-nowrap',
-                              g.percentage > 67 && 'font-medium text-red-600'
+                              isTooMuchOfOneGrade(g.percentage) && 'font-medium text-red-600'
                             )}
                           >
                             {formatGradeOrdinal(g.grade)}: {g.count}
