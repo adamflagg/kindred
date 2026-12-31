@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { pb } from '../lib/pocketbase'
+import { queryKeys } from '../utils/queryKeys'
 import type { ConfigWithMetadata } from './useSolverConfig'
 
 interface UpdateSolverConfigParams {
@@ -55,7 +56,7 @@ export function useUpdateSolverConfig() {
     },
     onSuccess: () => {
       // Invalidate solver config query to refetch
-      void queryClient.invalidateQueries({ queryKey: ['solver-config'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.solverConfig() })
     },
   })
 }
@@ -86,7 +87,7 @@ export function useResetSolverConfig() {
     },
     // After a failure too: the settings written before it are reset.
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: ['solver-config'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.solverConfig() })
     },
   })
 }

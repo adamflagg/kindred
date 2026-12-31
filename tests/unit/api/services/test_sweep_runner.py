@@ -1,11 +1,18 @@
 """TDD tests for sweep orchestration."""
 
+from collections.abc import Iterator
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 from api.services.sweep_registry import SweepRegistry
 from api.services.sweep_runner import run_sweep
+
+
+@pytest.fixture(autouse=True)
+def _settings() -> Iterator[None]:
+    with patch("api.services.sweep_runner.current_settings"):
+        yield
 
 
 @pytest.mark.asyncio

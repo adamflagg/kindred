@@ -2,7 +2,8 @@
 
 Inputs are pre-frozen at sweep kickoff (via :mod:`sweep_input_snapshot`) and
 passed to each child as ``frozen_input`` so all children see identical inputs
-regardless of mid-sweep PB writes.
+regardless of mid-sweep PB writes. The settings are read once, before the first
+child, and passed the same way as ``frozen_config``.
 
 Sequential — not parallel — so 4 budgets × 8 worker threads don't compete
 for cores and contaminate walltime measurements.
@@ -12,6 +13,7 @@ import asyncio
 from typing import Any
 
 from api.utils.pb_filters import pb_escape
+from bunking.config import current_settings
 from bunking.logging_config import get_logger
 
 from ..constants.collections import SOLVER_RUNS
@@ -80,6 +82,12 @@ async def run_sweep(
         if len(run_ids) != len(time_budgets):
             raise ValueError("run_ids and time_budgets must be same length")
 
+        try:
+            frozen_config = await asyncio.to_thread(current_settings)
+        except Exception:
+            await _mark_remaining(run_ids, 0, "failed", pb=pb)
+            raise
+
         for idx, (run_id, budget) in enumerate(zip(run_ids, time_budgets, strict=True)):
             next_idx = idx + 1
             if registry.is_cancelled(sweep_id):
@@ -97,6 +105,7 @@ async def run_sweep(
                     sweep_id=sweep_id,
                     sweep_label=label,
                     frozen_input=frozen_input,
+                    frozen_config=frozen_config,
                 )
             except Exception:
                 # Child crashed — mark un-launched siblings as failed so they

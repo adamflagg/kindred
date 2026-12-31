@@ -412,6 +412,23 @@ async def test_a_setting_that_is_a_switch_says_so() -> None:
     }
 
 
+@pytest.mark.asyncio
+async def test_a_setting_that_left_summer_setup_keeps_its_name() -> None:
+    """Migration 1500000305 deleted the rows that held the names of seventeen settings."""
+    line = next(line for line in LINES if line["name"] == "setting changed")
+    codes = {
+        "solver.auto_apply_enabled": ("Auto-Apply Results", True),
+        "constraint.level_progression.no_regression_penalty": ("Regression Penalty", None),
+        "smart_local_resolution.enabled": ("Enable Smart Name Resolution", True),
+    }
+    pb = FakePB([_stored(line, code)[0] | {"target_label": code} for code in codes])
+    details = {item.id: item.detail or {} for item in (await _page(pb, None)).items}
+    assert {code: (held.get("called"), held.get("on_off")) for code, held in details.items()} == codes
+    assert [item.id for item in (await _page(pb, "regression penalty")).items] == [
+        "constraint.level_progression.no_regression_penalty"
+    ]
+
+
 def test_the_sync_names_are_the_cards_names() -> None:
     assert SHARED["sync_names"] == SYNC_NAME
     assert SHARED["sync_phases"] == SYNC_PHASE

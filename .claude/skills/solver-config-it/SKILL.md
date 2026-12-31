@@ -60,7 +60,7 @@ For the chosen domain, lay out:
 
 1. **CONFIG_SCHEMA** entries in `bunking/config/schema.py` — keys, types, ranges, required flags.
 2. **Seed migration** entries — every key seeded in `pocketbase/pb_migrations/1500000011_config.js` (the main migration) plus any later fixup migrations that touch this domain. Capture seeded values, FRIENDLY_NAMES, TOOLTIPS, SECTION_MAPPING bucket.
-3. **GUI** — section header in `1500000012_config_sections.js`, which `/admin/config/*` page renders it, any frontend live reads via `useSolverConfigValue` or direct `pb.collection('config')` reads.
+3. **GUI** — section header in `1500000012_config_sections.js`, which `/admin/config/*` page renders it, any direct frontend `pb.collection('config')` reads.
 4. **Code paths (Python)** — every `get_int`/`get_float`/`get_bool`/`get_str`/`get_constraint`/`get_soft_constraint_weight` consumer in `bunking/` and `api/`. Note `default=` kwarg drift, phantom keys not in schema, dead-row queries that look up nonexistent rows.
 
 Use the existing **Cabin Capacity** section in the decisions doc as the depth template — that's the canonical surface breakdown shape.

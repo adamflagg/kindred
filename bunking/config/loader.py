@@ -54,8 +54,8 @@ class ConfigLoader:
         loader = ConfigLoader.get_instance()
 
         # Typed accessors
-        enabled = loader.get_int("constraint.age_spread.preferred_bonus")
-        weight = loader.get_float("objective.mutual_request_boost")
+        bonus = loader.get_int("constraint.age_spread.preferred_bonus")
+        boost = loader.get_float("objective.mutual_request_boost")
 
         # Test substitution
         with ConfigLoader.use(mock_loader):
@@ -323,8 +323,9 @@ class ConfigLoader:
                 raise ValidationError(f"Environment variable {env_key} has invalid type: {e}") from e
 
         # Check cache
-        if key in self._cache:
-            value, timestamp = self._cache[key]
+        # One lookup, not two: another thread's run or score may empty the cache in between.
+        if (kept := self._cache.get(key)) is not None:
+            value, timestamp = kept
             if time.time() - timestamp < self._cache_ttl:
                 return value
 

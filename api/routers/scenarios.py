@@ -357,7 +357,7 @@ async def evaluate_score(
     try:
         solver_input = await snapshot_session_input(pb, session_id, year, scenario_id)
         ConfigLoader.forget_kept_values()
-        breakdown = evaluate_solver_input(solver_input)
+        breakdown = await asyncio.to_thread(evaluate_solver_input, solver_input)
 
         return {
             "scenario_id": scenario_id,

@@ -32,6 +32,15 @@ def snapshot_config(loader: ConfigLoader) -> dict[str, Any]:
     return values
 
 
+def current_settings() -> StaticConfigService:
+    """The settings as the database has them now, for runs that have to share them.
+
+    Waits for PocketBase, once a setting: call it off the event loop.
+    """
+    ConfigLoader.forget_kept_values()
+    return StaticConfigService(snapshot_config(ConfigLoader.get_instance()))
+
+
 class StaticConfigService(ConfigLoader):
     """ConfigLoader-compatible reads over a frozen snapshot dict."""
 

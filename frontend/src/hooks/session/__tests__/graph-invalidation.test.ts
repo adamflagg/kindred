@@ -10,7 +10,7 @@
  *   - invalidateRequestQueries (catches RequestReviewPanel + Merge/Split modal
  *     paths which already call that helper)
  *   - useCamperMovement onSuccess (drag-drop)
- *   - useSolverOperations auto-apply + legacy-confirm blocks
+ *   - useSolverOperations, when it saves a run
  *
  * This file is a sibling contract to alert-invalidation.test.ts — adding a
  * new social-graph consumer key requires updating both this file and the
@@ -229,7 +229,7 @@ describe('useCamperMovement — onSuccess must invalidate social-graph', () => {
 })
 
 // ---------------------------------------------------------------------------
-// Path 3: solver run completion (useSolverOperations auto-apply + confirm paths)
+// Path 3: solver run completion (useSolverOperations saves it)
 // ---------------------------------------------------------------------------
 describe('useSolverOperations — apply path must invalidate social-graph', () => {
   let qc: QueryClient
@@ -238,7 +238,7 @@ describe('useSolverOperations — apply path must invalidate social-graph', () =
     qc = buildQcWithGraphCache()
   })
 
-  it('marks social-graph stale after solver results are applied (auto-apply path)', async () => {
+  it('marks social-graph stale after solver results are applied', async () => {
     const applyResults = async (client: QueryClient, selectedSession: string) => {
       await Promise.all([
         client.invalidateQueries({ queryKey: ['campers', selectedSession] }),
@@ -251,25 +251,6 @@ describe('useSolverOperations — apply path must invalidate social-graph', () =
     }
 
     await applyResults(qc, String(SESSION_CM_ID))
-
-    expect(isSocialGraphStale(qc)).toBe(true)
-    expect(isBunkSocialGraphStale(qc)).toBe(true)
-    expect(isScopedSocialGraphStale(qc)).toBe(true)
-  })
-
-  it('marks social-graph stale after solver results are applied (legacy-confirm path)', async () => {
-    const applyLegacy = async (client: QueryClient, selectedSession: string) => {
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ['campers', selectedSession] }),
-        client.invalidateQueries({ queryKey: ['bunks', selectedSession] }),
-        client.invalidateQueries({ queryKey: queryKeys.bunkRequestStatus() }),
-        client.invalidateQueries({ queryKey: ['all-sessions'] }),
-        client.invalidateQueries({ queryKey: queryKeys.allBunkRequestsPrefix() }),
-      ])
-      invalidateAssignmentDerivedQueries(client)
-    }
-
-    await applyLegacy(qc, String(SESSION_CM_ID))
 
     expect(isSocialGraphStale(qc)).toBe(true)
     expect(isBunkSocialGraphStale(qc)).toBe(true)
