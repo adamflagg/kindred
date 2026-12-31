@@ -541,12 +541,12 @@ function SessionsTable({
 
 export default function SessionAvailability() {
   const { currentYear } = useCurrentYear()
-  const { selectedSessionCmId, sessionTypesParam, activeSessionTypes, durationParam } =
+  const { pickedSessions, sessionTypesParam, activeSessionTypes, durationParam } =
     useMetricsSession()
   const { data, isLoading, error, refetch, isPlaceholderData } = useSessionAvailability(
     currentYear,
     sessionTypesParam,
-    selectedSessionCmId ?? undefined,
+    pickedSessions ?? undefined,
     durationParam
   )
 
@@ -577,7 +577,7 @@ export default function SessionAvailability() {
     year: currentYear,
     sessionTypes: [...activeSessionTypes],
     statusFilter: ['waitlisted'],
-    sessionCmId: selectedSessionCmId ?? undefined,
+    sessionCmId: pickedSessions ?? undefined,
     duration: durationParam,
   })
 

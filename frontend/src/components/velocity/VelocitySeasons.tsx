@@ -4,6 +4,7 @@
  * in one. Pointing at the chart moves the table to that day; it rests on today, or on the season's last day. The view it
  * reads is `seasonView.ts`; what differs on Cancellations is in `PAGE`.
  */
+import type { OneOrMore } from '../../utils/analyticsPick'
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { ChartFrame } from '../../kit/ChartFrame'
 import { Checkbox } from '../../kit/Checkbox'
@@ -128,7 +129,7 @@ export function VelocitySeasons({
   /** Velocity's choice of what to count; a page with one count gives none. */
   onCount?: (count: VelocityCount) => void
   /** The session length the answer is for: a compared season that ran none of it has nothing to be ahead of. */
-  duration?: string | undefined
+  duration?: OneOrMore<string> | undefined
   /** Names what the chart draws: a zoom clears when it changes. */
   drawnKey: string
   notes: readonly DefinitionNote[]

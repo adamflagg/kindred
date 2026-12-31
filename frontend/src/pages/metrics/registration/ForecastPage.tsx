@@ -23,7 +23,7 @@ import {
 import { listedSessionName } from '../../../utils/sessionName'
 import { LENGTH_SESSION_TYPES } from '../../../utils/sessionTypePredicates'
 import { buildForecastSections } from '../../../utils/forecastUtils'
-import { noProgramIn } from '../../../utils/noProgramIn'
+import { lengthsInWords, noProgramIn } from '../../../utils/noProgramIn'
 import { formatLongDate } from '../../../kit/dates'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { useTableSort } from '../../../hooks/useTableSort'
@@ -55,7 +55,8 @@ export default function ForecastPage() {
   const {
     selectedSessionCmId,
     selectedTeenType,
-    selectedDuration,
+    durationParam,
+    pickedSessions,
     sessionTypesParam,
     viewMode,
     sessions: metricsSessions,
@@ -65,10 +66,10 @@ export default function ForecastPage() {
 
   // A length is camp sessions only, as on Today: a teen program's length changes apart from camp's. A link can name a
   // session or a teen program beside a length; the filter's label reads that one, so the page does too
-  const length = selectedSessionCmId !== null || selectedTeenType ? null : selectedDuration
+  const length = selectedSessionCmId !== null || selectedTeenType ? undefined : durationParam
   const byLength = Boolean(length)
   const { data, isLoading, error, refetch, isPlaceholderData } = useForecast(currentYear, {
-    sessionCmId: selectedSessionCmId,
+    sessionCmId: pickedSessions,
     sessionTypes: byLength ? LENGTH_SESSION_TYPES.join(',') : sessionTypesParam,
     point,
     duration: length,
@@ -77,7 +78,7 @@ export default function ForecastPage() {
 
   // The weekend and Bay Area programs stand below all of summer, so no narrower pick shows them
   const allSummer =
-    viewMode === 'all' && selectedSessionCmId === null && !selectedTeenType && !selectedDuration
+    viewMode === 'all' && selectedSessionCmId === null && !selectedTeenType && !durationParam
   const programs = useForecastPrograms(currentYear, point, allSummer && !pointUnknown)
 
   // Beside today's count only: a past week does not rise. A picked session lists every part, so all are counted
@@ -86,10 +87,10 @@ export default function ForecastPage() {
     {
       ...metricsFilter({
         sessionTypes: byLength ? LENGTH_SESSION_TYPES.join(',') : sessionTypesParam,
-        sessionCmId: selectedSessionCmId,
+        sessionCmId: pickedSessions,
         duration: length,
       }),
-      ...(selectedSessionCmId === null ? {} : { allParts: true }),
+      ...(pickedSessions === null ? {} : { allParts: true }),
     },
     data?.prior_basis === 'same_point' && data.day_offset === null
   )
@@ -117,10 +118,10 @@ export default function ForecastPage() {
   if (!data) return null
 
   const lengths = data.lengths ?? null
-  const { duration } = data
+  const durations = data.durations ?? []
+  const byLengths = durations.length > 0
   // A picked length this year does not run can still have last year's figure, in its row by length
-  const lengthAlone =
-    data.sessions.length === 0 && duration != null && (lengths?.rows.length ?? 0) > 0
+  const lengthAlone = data.sessions.length === 0 && byLengths && (lengths?.rows.length ?? 0) > 0
 
   const shown = allSummer ? (programs.data ?? null) : null
   const withPrograms = shown !== null && sectionsOf(shown).length > 0
@@ -141,7 +142,7 @@ export default function ForecastPage() {
     priorBasis: data.prior_basis,
     showPrior,
     hasPriorDay: !data.opening || data.prior_as_of_date != null,
-    picked: data.duration ?? null,
+    picked: durations,
     short: (year) => (name) => listedSessionName(name, data.session_types ?? {}, year),
   }
 
@@ -153,7 +154,7 @@ export default function ForecastPage() {
     return {
       ...section,
       // One length's sessions are only part of At Camp
-      label: duration ? 'Total' : section.label,
+      label: byLengths ? 'Total' : section.label,
       outside: withTotal ? outside : [],
       withTotal,
       // A cabin stays under its session. MG-8: a sort left on a prior column that is no longer shown leaves the rows in
@@ -170,10 +171,10 @@ export default function ForecastPage() {
   // The two tables compare the picked length two ways, so each heading says its own
   const earlier = `${String(currentYear - 1)} and ${String(currentYear - 2)}`
   const compares =
-    duration && showPrior
+    byLengths && showPrior
       ? {
           session: `each session beside its own match in ${earlier}`,
-          length: `every ${duration} session beside every one in ${earlier}`,
+          length: `every ${lengthsInWords(durations)} session beside every one in ${earlier}`,
         }
       : null
   const lengthTable = lengths && (
@@ -303,7 +304,7 @@ export default function ForecastPage() {
               <div>
                 <ForecastHeading>By session</ForecastHeading>
                 <StateLine as="div">
-                  {noProgramIn(duration, currentYear, data.length_teens_only)}
+                  {noProgramIn(durations, currentYear, data.length_teens_only)}
                 </StateLine>
               </div>
               {lengthTable}

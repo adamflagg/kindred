@@ -66,7 +66,7 @@ export function priorBasisOf(prior: { prior_basis?: string | null } | undefined)
  */
 export function noProgramWords(length: ApiTodayLengthComparison | null | undefined): string | null {
   return length?.missing_year
-    ? noProgramIn(length.duration, length.missing_year, length.teens_only === true)
+    ? noProgramIn(length.durations, length.missing_year, length.teens_only === true)
     : null
 }
 
@@ -317,8 +317,8 @@ export interface LengthFill {
   readonly note: string | null
   /** Session fill also lists a quest or a teen program, which no length counts. */
   readonly campOnly: boolean
-  /** The length picked: `rows` is its row alone, so the table has no total and nothing to add up. */
-  readonly picked: string | null
+  /** The lengths picked: `rows` are theirs alone. With one, the table has no total and nothing to add up. */
+  readonly picked: readonly string[]
 }
 
 /** The sum of a length's figures, or null while any session has none. */
@@ -335,7 +335,7 @@ export function lengthFill(data: {
   rows: readonly ApiTodaySessionRow[]
   lengths?: ApiTodayLengths | null | undefined
   session_types?: SessionTypes | undefined
-  duration?: string | null | undefined
+  durations?: readonly string[] | undefined
   year: number
 }): LengthFill | null {
   const lengths = data.lengths
@@ -378,11 +378,11 @@ export function lengthFill(data: {
   const ran = rows.flatMap((r) => (r.prior === null ? [] : [r.prior]))
   const fill = fillTotal(scopeRows(camp, false, types, year))
   const total = { ...fill, compared: fill.enrolled, prior: ran.length ? sum(ran) : null }
-  const picked = data.duration ?? null
+  const picked = data.durations ?? []
   return {
     rows,
     total,
-    note: picked ? null : lengthNote(rows, total, data.year),
+    note: picked.length === 1 ? null : lengthNote(rows, total, data.year),
     campOnly: camp.length < data.rows.length,
     picked,
   }

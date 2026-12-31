@@ -1,3 +1,4 @@
+import type { OneOrMore } from '../../utils/analyticsPick'
 import { useMemo } from 'react'
 import type { PriorYearSessionSummary, VelocityCurve, VelocityResponse } from '../../types/velocity'
 import { buildPaceModel } from './velocityPace'
@@ -14,7 +15,7 @@ export function useVelocityPace(
   sortedBySession: readonly VelocityCurve[],
   priorSessionMap: ReadonlyMap<number, PriorYearSessionSummary>,
   comparisonYear: number | null,
-  duration: string | undefined,
+  duration: OneOrMore<string> | undefined,
   count: SeasonCount
 ): PaceModel | null {
   return useMemo(() => {

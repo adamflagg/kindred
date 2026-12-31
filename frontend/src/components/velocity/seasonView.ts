@@ -3,6 +3,7 @@
  * pick A, 2026-12-26). Pure: every figure is one the server sent. At rest the table reads the answer's own same-day
  * figures, the ones the boxes showed; on any other day it reads that day of each season's line.
  */
+import type { OneOrMore } from '../../utils/analyticsPick'
 import type {
   DailyDataPoint,
   PhaseMarker,
@@ -125,7 +126,7 @@ export function canCompare({ data, count, comparisonYear }: SeasonView): boolean
  */
 export function nothingToCompare(
   { data, comparisonYear }: SeasonView,
-  duration: string | undefined
+  duration: OneOrMore<string> | undefined
 ): string | null {
   const then = data.prior_years.find((py) => py.year === comparisonYear)
   if (!then || then.weekly.length > 0) return null

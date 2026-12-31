@@ -84,7 +84,7 @@ describe('GeoAnalysis with a session picked', () => {
       compareYear: 2024,
       isComparing: true,
       durationParam: undefined,
-      filterOptions: {},
+      filterOptions: selectedSessionCmId === null ? {} : { sessionCmId: selectedSessionCmId },
     } as unknown as ReturnType<typeof useMetricsSession>)
 
   it('counts every part of a split, in the figures and the lists, as Overview does', () => {

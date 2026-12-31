@@ -140,24 +140,15 @@ function SeasonGatedOutlet() {
   const priorityDate = usePriorityRegDate(hasRows === false ? currentYear : 0)
   const viewSeason = useViewSeason()
   const { pathname } = useLocation()
-  const {
-    selectedDuration,
-    selectedSessionCmId,
-    selectedTeenType,
-    durationGroups,
-    isLoading,
-    sessions,
-  } = useMetricsSession()
-  const inLength = selectedDuration ? liveOnly(durationGroups.get(selectedDuration) ?? []) : []
+  const { pickedLengths, durationGroups, isLoading, sessions } = useMetricsSession()
+  const inLength = pickedLengths.flatMap((d) => liveOnly(durationGroups.get(d) ?? []))
   const noProgram =
-    selectedDuration !== null &&
-    selectedSessionCmId === null &&
-    selectedTeenType === null &&
+    pickedLengths.length > 0 &&
     !isLoading &&
     sessions.length > 0 && // a sessions list that failed to load is empty: never read that as no program
     NEEDS_THE_LENGTH_THIS_SEASON.has(pathname) &&
     !inLength.some((s) => hasLength(s.session_type))
-      ? selectedDuration
+      ? pickedLengths
       : null
   // A teen program of the length runs: it is not in a length, so the line points to Teens instead of "no program"
   const teensOnly = noProgram !== null && inLength.some(isTeenProgram)

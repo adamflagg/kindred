@@ -966,10 +966,10 @@ describe('Today › a length picked: a plain filter (owner, 2026-12-23)', () => 
   const LONG = SESSIONS.rows[1]!
   const byLength = (over: Partial<ApiTodaySessions>): ApiTodaySessions => ({
     ...SESSIONS,
-    duration: '2-week',
+    durations: ['2-week'],
     rows: [LONG],
     length: {
-      duration: '2-week',
+      durations: ['2-week'],
       prior: 302,
       counted: [
         { name: 'Session 4', prior: 201, folded: false },
@@ -1020,8 +1020,8 @@ describe('Today › a length picked: a plain filter (owner, 2026-12-23)', () => 
           .map((c) => c.textContent)
       )
   const NONE = byLength({
-    duration: '2.5-week',
-    length: { duration: '2.5-week', prior: null, counted: [], missing_year: 2026 },
+    durations: ['2.5-week'],
+    length: { durations: ['2.5-week'], prior: null, counted: [], missing_year: 2026 },
     lengths: {
       rows: [
         {
@@ -1128,9 +1128,9 @@ describe('Today › a length picked: a plain filter (owner, 2026-12-23)', () => 
     pick(
       '3-week',
       byLength({
-        duration: '3-week',
+        durations: ['3-week'],
         rows: [],
-        length: { duration: '3-week', prior: null, counted: [], missing_year: 2027 },
+        length: { durations: ['3-week'], prior: null, counted: [], missing_year: 2027 },
         lengths: {
           rows: [
             {
@@ -1184,7 +1184,7 @@ describe('Today › a length picked: a plain filter (owner, 2026-12-23)', () => 
   it('with no registration dates a length this year does not run still says so', () => {
     const none = {
       ...byLength({}),
-      duration: '3-week' as const,
+      durations: ['3-week' as const],
       prior_basis: null,
       prior_unavailable_reason: 'no_registration_anchor' as const,
       length: null,

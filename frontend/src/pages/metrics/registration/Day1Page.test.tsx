@@ -72,6 +72,7 @@ function setSession(
 ) {
   mockUseMetricsSession.mockReturnValue({
     selectedSessionCmId: pick.sessionCmId ?? null,
+    pickedSessions: pick.sessionCmId ?? null,
     durationParam: pick.duration,
     selectedSession: undefined,
     sessions: [],

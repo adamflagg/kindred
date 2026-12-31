@@ -158,7 +158,6 @@ function transformCancelGradeData(
 export default function CancellationAnalysis() {
   const { currentYear } = useCurrentYear()
   const {
-    selectedSessionCmId,
     sessions,
     activeSessionTypes,
     compareYear,
@@ -220,7 +219,7 @@ export default function CancellationAnalysis() {
 
   const { setFilter, drilldownModal } = useDrilldown({
     year: currentYear,
-    sessionCmId: selectedSessionCmId ?? undefined,
+    sessionCmId: filterOptions.sessionCmId,
     sessionTypes: [...activeSessionTypes],
     statusFilter: ['cancelled', 'withdrawn', 'dismissed'],
     duration: durationParam,

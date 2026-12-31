@@ -77,6 +77,7 @@ const mockSession = {
 vi.mock('../../../hooks/useMetricsSession', () => ({
   useMetricsSession: () => ({
     selectedSessionCmId: mockSession.selectedSessionCmId,
+    pickedSessions: mockSession.selectedSessionCmId,
     selectedSession: undefined,
     sessions: mockSession.sessions,
     isLoading: false,

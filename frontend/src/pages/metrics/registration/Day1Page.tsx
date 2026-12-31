@@ -305,12 +305,12 @@ function AddedInBySeason({ data }: { data: Day1Response }) {
 
 export default function Day1Page() {
   const { currentYear } = useCurrentYear()
-  const { sessionTypesParam, selectedSessionCmId, durationParam } = useMetricsSession()
+  const { sessionTypesParam, pickedSessions, durationParam } = useMetricsSession()
   const { data, isLoading, error, refetch, isPlaceholderData } = useDay1(
     currentYear,
     sessionTypesParam,
     {
-      sessionCmId: selectedSessionCmId ?? undefined,
+      sessionCmId: pickedSessions ?? undefined,
       duration: durationParam,
     }
   )

@@ -1,6 +1,8 @@
 /** The lines that name what a prior figure is made of, under By Session and the pace card: never on hover. */
+import type { OneOrMore } from '../../utils/analyticsPick'
 import { AddedInLine, type AddedInRow } from '../metrics/AddedInLine'
 import { namedCount, type NamedCount } from '../metrics/namedCount'
+import { lengthsInWords } from '../../utils/noProgramIn'
 import { lengthNotRunLine } from '../../utils/samePointUnavailable'
 import type { VelocityResponse } from '../../types/velocity'
 import { sessionsOfLength } from './addedIn'
@@ -17,7 +19,7 @@ export function LengthLine({
   notRun,
   othersNotRun = [],
 }: {
-  duration: string
+  duration: OneOrMore<string>
   priorYear: number
   sessions: readonly NamedCount[]
   notRun: string | null
@@ -29,7 +31,7 @@ export function LengthLine({
     <p className={`${LINE} mt-2`}>
       A session can change length from one year to the next, so only the total compares.
       {sessions.length > 0 &&
-        ` ${String(priorYear)}’s ${duration} sessions: ${sessions.map(namedCount).join(', ')}.`}
+        ` ${String(priorYear)}’s ${lengthsInWords(duration)} sessions: ${sessions.map(namedCount).join(', ')}.`}
       {othersNotRun.map((line) => ` ${line}.`)}
     </p>
   )
@@ -46,7 +48,7 @@ export function ComparedWithLine({
 }: {
   data: VelocityResponse
   comparisonYear: number | null
-  duration: string | undefined
+  duration: OneOrMore<string> | undefined
   addedIn: readonly AddedInRow[]
   count: VelocityCount
   at: PriorAt

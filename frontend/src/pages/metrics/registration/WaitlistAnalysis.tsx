@@ -159,7 +159,6 @@ function transformWaitlistGradeData(
 export default function WaitlistAnalysis() {
   const { currentYear } = useCurrentYear()
   const {
-    selectedSessionCmId,
     sessions,
     activeSessionTypes,
     compareYear: pickedCompareYear,
@@ -226,12 +225,12 @@ export default function WaitlistAnalysis() {
 
   const { setFilter, drilldownModal } = useDrilldown({
     year: currentYear,
-    sessionCmId: selectedSessionCmId ?? undefined,
+    sessionCmId: filterOptions.sessionCmId,
     sessionTypes: [...activeSessionTypes],
     statusFilter: ['waitlisted'],
     duration: durationParam,
     // The cards count every part of a picked program (as Today's do), so its lists open on every part too
-    ...(selectedSessionCmId === null ? {} : { allParts: true }),
+    ...(filterOptions.sessionCmId === undefined ? {} : { allParts: true }),
   })
 
   const primarySession = useMemo(

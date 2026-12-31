@@ -66,12 +66,12 @@ function invertedDeltaColorClass(value: number | null): string {
 }
 
 export default function CancellationVelocityPage() {
-  const { selectedSessionCmId, sessionTypesParam, sessions, durationParam } = useMetricsSession()
+  const { pickedSessions, sessionTypesParam, sessions, durationParam } = useMetricsSession()
   const { currentYear, availableYears } = useCurrentYear()
   const controls = useVelocityControls(availableYears, currentYear)
 
   const { data, isLoading, error, refetch, isPlaceholderData } = useVelocity(currentYear, {
-    sessionCmId: selectedSessionCmId,
+    sessionCmId: pickedSessions,
     compareYears: controls.selectedPriorYears,
     sessionTypes: sessionTypesParam,
     splitByGender: controls.splitByGender,

@@ -86,7 +86,7 @@ function deltaColorClass(value: number | null): string {
 }
 
 export default function VelocityPage() {
-  const { selectedSessionCmId, sessionTypesParam, sessions, durationParam } = useMetricsSession()
+  const { pickedSessions, sessionTypesParam, sessions, durationParam } = useMetricsSession()
   const { currentYear, availableYears } = useCurrentYear()
   const controls = useVelocityControls(availableYears, currentYear)
   const [count, setCount] = useState<VelocityCount>('applications')
@@ -94,7 +94,7 @@ export default function VelocityPage() {
   const { label: countLabel, note: countNote } = COUNTS[count]
 
   const { data, isLoading, error, refetch, isPlaceholderData } = useVelocity(currentYear, {
-    sessionCmId: selectedSessionCmId,
+    sessionCmId: pickedSessions,
     compareYears: controls.selectedPriorYears,
     sessionTypes: sessionTypesParam,
     splitByGender: controls.splitByGender,
@@ -282,7 +282,7 @@ export default function VelocityPage() {
   const addedIn =
     comparesSessions && comparisonYear != null
       ? addedInRows(
-          chartData.sortedBySession.length > 0 || selectedSessionCmId == null
+          chartData.sortedBySession.length > 0 || pickedSessions == null
             ? chartData.sortedBySession
             : // Picked, and nobody has applied to it yet: no row of its own, but last year's figures are on the cards
               sessions

@@ -280,6 +280,7 @@ function serve(programs: ApiForecastPrograms | 'fails' | 'never', summer = SUMME
 }
 const ALL_SUMMER = {
   selectedSessionCmId: null,
+  pickedSessions: null,
   selectedSession: undefined,
   selectedTeenType: null,
   selectedDuration: null,
@@ -605,9 +606,9 @@ describe('with no goals entered yet', () => {
 describe('when they show', () => {
   it.each([
     ['another view', { viewMode: 'sessions' }],
-    ['a session picked', { selectedSessionCmId: 1001 }],
+    ['a session picked', { selectedSessionCmId: 1001, pickedSessions: 1001 }],
     ['a teen program picked', { selectedTeenType: 'scit' }],
-    ['a length picked', { selectedDuration: '2-week' }],
+    ['a length picked', { selectedDuration: '2-week', durationParam: '2-week' }],
   ])('only with all of summer: not with %s', async (_words, picks) => {
     show(picks)
     await screen.findByText('Enrollment Forecast')

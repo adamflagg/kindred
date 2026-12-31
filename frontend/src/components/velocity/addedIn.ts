@@ -3,6 +3,8 @@
  * with its match plus the embedded sessions that ran inside it and that nothing this year continues, as Today counts
  * it; the server adds them up (`parts`). A session length compares as one total, whatever sessions it is made of.
  */
+import { lengthsInWords } from '../../utils/noProgramIn'
+import type { OneOrMore } from '../../utils/analyticsPick'
 import type { ApiTodayPriorPart } from '../../types/api-types'
 import type { PriorYearSessionSummary, VelocityCurve } from '../../types/velocity'
 import { detailSessionName } from '../../utils/sessionName'
@@ -72,6 +74,6 @@ export function sessionsOfLength(
 }
 
 /** The one row a length compares on: this year's total beside the prior year's, by the cards' own figures. */
-export function lengthRowName(duration: string): string {
-  return `All ${duration} sessions`
+export function lengthRowName(duration: OneOrMore<string>): string {
+  return `All ${lengthsInWords(duration)} sessions`
 }

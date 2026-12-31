@@ -1,3 +1,4 @@
+import type { OneOrMore } from '../../../utils/analyticsPick'
 import type { WaitlistMetrics } from '../../../types/metrics'
 import { lengthNotRunLine, samePointUnavailableLine } from '../../../utils/samePointUnavailable'
 
@@ -32,7 +33,7 @@ export function waitlistCompareView(
   season: number,
   /** With a length picked: a season that ran none of it has no comparison either (Today's words). */
   length?: {
-    duration: string | undefined
+    duration: OneOrMore<string> | undefined
     primary:
       { length_not_run?: boolean | undefined; length_teens_only?: boolean | undefined } | undefined
   }

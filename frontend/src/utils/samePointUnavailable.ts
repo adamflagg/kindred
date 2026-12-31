@@ -3,6 +3,7 @@
  * `prior_basis: 'unavailable'` and no page may compare with last year's final instead. This is the one
  * line every same-point page shows in place of the comparison (Retention's wording, PM-4 A).
  */
+import type { OneOrMore } from './analyticsPick'
 import { noProgramIn } from './noProgramIn'
 
 interface Basis {
@@ -44,7 +45,7 @@ interface LengthSeason {
  * is named first when neither ran it. Null with no length picked, or when both seasons ran it.
  */
 export function lengthNotRunLine(
-  duration: string | null | undefined,
+  duration: OneOrMore<string> | null | undefined,
   seasons: { primary: LengthSeason; compare?: LengthSeason | undefined }
 ): string | null {
   if (!duration) return null

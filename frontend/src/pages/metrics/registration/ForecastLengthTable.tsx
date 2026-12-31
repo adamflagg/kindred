@@ -221,7 +221,9 @@ function LengthRow({
 function totalNote(
   rows: readonly ForecastLengthRow[],
   total: ForecastLengthRow,
-  year: number
+  year: number,
+  /** Lengths are picked: the total is theirs, not At Camp's. */
+  picked: boolean
 ): ReactNode {
   if (total.participants_vs_prior_year == null) return null
   const gains = rows.filter((r) => !r.prior_sessions.length && r.enrolled > 0)
@@ -241,7 +243,8 @@ function totalNote(
   ].filter(Boolean)
   return (
     <>
-      <Term>At Camp</Term>: {parts.join(', ')}, make {fmtSigned(total.participants_vs_prior_year)}.
+      <Term>{picked ? 'Total' : 'At Camp'}</Term>: {parts.join(', ')}, make{' '}
+      {fmtSigned(total.participants_vs_prior_year)}.
     </>
   )
 }
@@ -279,7 +282,8 @@ export function ForecastLengthTable({
   )
 
   const lines = total ? [...rows, total] : rows
-  const made = showPrior && total ? totalNote(lengths.rows, total, year) : null
+  const made =
+    showPrior && total ? totalNote(lengths.rows, total, year, read.picked.length > 0) : null
   const maxShown = lines.some((r) => r.max != null)
   // Seasons from before staff typed a Max have none to show, so the column goes rather than say so on every line
   const showPriorMax = showPrior && lines.some((r) => r.prior_max != null)
