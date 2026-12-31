@@ -19,7 +19,9 @@ export type MenuPanelVariant =
   | 'solver-columns'
   | 'hub-tip'
 
-const PANEL: Readonly<Record<Exclude<MenuPanelVariant, 'scenario' | 'scenario-editor'>, string>> = {
+const PANEL: Readonly<
+  Record<Exclude<MenuPanelVariant, 'scenario' | 'scenario-editor' | 'context-submenu'>, string>
+> = {
   'nav-left':
     'card-lodge shadow-lodge-lg animate-scale-in absolute top-full left-0 z-50 mt-2 w-52 p-2',
   'nav-right':
@@ -36,8 +38,6 @@ const PANEL: Readonly<Record<Exclude<MenuPanelVariant, 'scenario' | 'scenario-ed
     'border-border bg-background absolute top-full right-0 z-30 mt-1 w-80 overflow-hidden rounded-lg border shadow-lg',
   'csv-pipeline':
     'absolute top-full right-0 z-50 mt-1 w-72 rounded-xl border border-border bg-card p-3 shadow-lodge',
-  'context-submenu':
-    'card-lodge shadow-lodge-lg animate-scale-in absolute left-full ml-1 min-w-[160px] p-1',
   'solver-columns':
     'absolute top-[calc(100%+6px)] right-0 z-20 w-[620px] rounded-xl border border-border bg-card text-foreground p-3 shadow-lodge-lg',
   'hub-tip':
@@ -48,6 +48,8 @@ const SCENARIO = 'absolute top-full z-30 mt-1 shadow-lg'
 const SCENARIO_CARD = 'bg-card border-border rounded-lg border p-2'
 const SCENARIO_EDITOR_CARD = 'rounded-[10px]'
 
+const SUBMENU_SIDE = { left: 'left-full ml-1', right: 'right-full mr-1' }
+
 export interface MenuPanelProps {
   variant: MenuPanelVariant
   children: ReactNode
@@ -56,7 +58,10 @@ export interface MenuPanelProps {
   'aria-label'?: string
   'data-testid'?: string
   style?: CSSProperties
-  /** `scenario` and `scenario-editor` only: which edge the panel hangs from. Default 'left'. */
+  /**
+   * `scenario` and `scenario-editor`: which edge the panel hangs from. `context-submenu`: 'right' flies out to the
+   * left of its row. Default 'left'.
+   */
   align?: 'left' | 'right'
 }
 
@@ -74,6 +79,8 @@ export function MenuPanel({
   if (variant === 'scenario' || variant === 'scenario-editor') {
     const look = variant === 'scenario-editor' ? SCENARIO_EDITOR_CARD : SCENARIO_CARD
     className = `${SCENARIO} ${look} ${align === 'right' ? 'right-0' : 'left-0'}`
+  } else if (variant === 'context-submenu') {
+    className = `card-lodge shadow-lodge-lg animate-scale-in absolute ${SUBMENU_SIDE[align]} min-w-[160px] p-1`
   } else {
     className = PANEL[variant]
   }

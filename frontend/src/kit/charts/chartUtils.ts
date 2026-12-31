@@ -166,7 +166,7 @@ export function useChartTooltip<T>() {
       const tt = tooltipRef.current
       if (tt) {
         const { width, height } = atFullSize(tt, (el) => el.getBoundingClientRect())
-        if (x + width > pageWidth() - 8) x = cursor.x - width - 12
+        if (x + width > pageWidth() - 8) x = Math.max(8, cursor.x - width - 12)
         if (y - height / 2 < 8) y = height / 2 + 8
         if (y + height / 2 > window.innerHeight - 8) y = window.innerHeight - height / 2 - 8
       }
@@ -298,15 +298,41 @@ export function figureColumn(
 export function useVerticalColumnTooltip<T>() {
   const chartRef = useRef<HTMLDivElement>(null)
   const tooltipRef = useRef<HTMLDivElement>(null)
-  const [tooltip, setTooltip] = useState<TooltipState<T>>({
+  const [cursor, setCursor] = useState<TooltipState<T>>({
     visible: false,
     x: 0,
     y: 0,
     item: null,
   })
+  const [at, setAt] = useState({ x: 0, y: 0 })
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
   const [hoveredColRect, setHoveredColRect] = useState<DOMRect | null>(null)
   const [lastIndex, setLastIndex] = useState(0)
+
+  // Placed after it renders and before it is painted, as in useChartTooltip.
+  useLayoutEffect(() => {
+    if (!cursor.visible) return
+    const place = () => {
+      const chart = chartRef.current
+      const tt = tooltipRef.current
+      if (!chart || !tt || !hoveredColRect) {
+        setAt({ x: cursor.x + 12, y: cursor.y - 12 })
+        return
+      }
+      const chartRect = chart.getBoundingClientRect()
+      const [width, height] = atFullSize(tt, (el) => [el.offsetWidth, el.offsetHeight] as const)
+
+      // X: anchor to right of column, flip left if it overflows
+      let x = hoveredColRect.right + 8
+      if (x + width > chartRect.right + 40) x = Math.max(8, hoveredColRect.left - width - 8)
+
+      // Y: follow cursor, clamped to chart area
+      const minY = chartRect.top + 8
+      const maxY = chartRect.bottom - height - 8
+      setAt({ x, y: Math.max(minY, Math.min(cursor.y - height / 2, maxY)) })
+    }
+    place()
+  }, [cursor, hoveredColRect])
 
   const handleColumnEnter = useCallback((index: number, rect: DOMRect) => {
     setHoveredIndex(index)
@@ -314,42 +340,17 @@ export function useVerticalColumnTooltip<T>() {
     setHoveredColRect(rect)
   }, [])
 
-  const handleColumnMove = useCallback(
-    (e: MouseEvent, item: T) => {
-      const chart = chartRef.current
-      const tt = tooltipRef.current
-      const colRect = hoveredColRect
-
-      if (chart && colRect) {
-        const chartRect = chart.getBoundingClientRect()
-        const ttWidth = tt?.offsetWidth ?? 160
-        const ttHeight = tt?.offsetHeight ?? 120
-
-        // X: anchor to right of column, flip left if it overflows
-        let x = colRect.right + 8
-        if (x + ttWidth > chartRect.right + 40) {
-          x = colRect.left - ttWidth - 8
-        }
-
-        // Y: follow cursor, clamped to chart area
-        const minY = chartRect.top + 8
-        const maxY = chartRect.bottom - ttHeight - 8
-        const y = Math.max(minY, Math.min(e.clientY - ttHeight / 2, maxY))
-
-        setTooltip({ visible: true, x, y, item })
-      } else {
-        setTooltip({ visible: true, x: e.clientX + 12, y: e.clientY - 12, item })
-      }
-    },
-    [hoveredColRect]
-  )
+  const handleColumnMove = useCallback((e: MouseEvent, item: T) => {
+    setCursor({ visible: true, x: e.clientX, y: e.clientY, item })
+  }, [])
 
   const handleColumnLeave = useCallback(() => {
     setHoveredIndex(null)
     setHoveredColRect(null)
-    setTooltip((prev) => ({ ...prev, visible: false }))
+    setCursor((prev) => ({ ...prev, visible: false }))
   }, [])
 
+  const tooltip: TooltipState<T> = { ...cursor, ...at }
   return {
     hoveredIndex,
     lastIndex,

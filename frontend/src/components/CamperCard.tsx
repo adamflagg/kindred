@@ -1,4 +1,11 @@
-import { type MouseEvent, type CSSProperties, useState, useEffect } from 'react'
+import {
+  type MouseEvent,
+  type CSSProperties,
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from 'react'
 import { createPortal } from 'react-dom'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -16,10 +23,10 @@ import { displayCampMinderAge } from '../utils/age'
 import { useYear } from '../hooks/useCurrentYear'
 import type { Camper } from '../types/app-types'
 import { useBunkRequestContext, useCamperHistoryContext } from '../hooks'
+import { CamperGroupSubmenu } from './CamperGroupSubmenu'
 import { StaffRequestMark, UnmetRequestsMark } from './camperMarks'
 import { useLockGroupContext } from '../contexts/LockGroupContext'
 import { useOverlayEscape } from '../hooks/useOverlayEscape'
-import { MenuPanel } from '../kit/MenuPanel'
 import { menuDividerClass, menuItemClass } from '../kit/menuStyles'
 import { pageWidth } from '../kit/pageWidth'
 import { PopoverCard } from '../kit/PopoverCard'
@@ -69,7 +76,6 @@ function CamperCard({
     y: 0,
   })
   const [showGroupSubmenu, setShowGroupSubmenu] = useState(false)
-  const [submenuPosition, setSubmenuPosition] = useState<'below' | 'above'>('below')
   const viewingYear = useYear()
 
   // Get lock group context for adding/removing pending campers and animation delay
@@ -103,6 +109,15 @@ function CamperCard({
   const isInLockedGroup = lockState === 'locked'
   const lockGroup = isInLockedGroup ? getCamperLockGroup(camper.person_cm_id) : null
   const groupSize = lockGroup ? getGroupMembers(lockGroup.id).length : 0
+
+  // Moved up by its own height low in the window, before it is painted: how many items it has depends on the camper.
+  const menuRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const menu = menuRef.current
+    if (!showContextMenu || !menu) return
+    const lowest = Math.max(8, window.innerHeight - menu.offsetHeight - 8)
+    menu.style.top = `${Math.min(contextMenuPosition.y, lowest)}px`
+  }, [showContextMenu, contextMenuPosition])
 
   // Listen for global close event from other context menus
   useEffect(() => {
@@ -404,10 +419,10 @@ function CamperCard({
               }}
             />
             <PopoverCard
+              ref={menuRef}
               variant="context-menu"
               style={{
                 left: `${Math.min(contextMenuPosition.x, pageWidth() - 200)}px`,
-                top: `${Math.min(contextMenuPosition.y, window.innerHeight - 120)}px`,
                 minWidth: '180px',
               }}
               // Portaled to `document.body`, outside `[data-camper-card]` --
@@ -463,21 +478,7 @@ function CamperCard({
                   {lockState === 'none' && groups.length > 0 && (
                     <div
                       className="relative"
-                      onMouseEnter={(e) => {
-                        // Calculate if submenu would overflow bottom of viewport
-                        const rect = e.currentTarget.getBoundingClientRect()
-                        const submenuHeight = groups.length * 40 + 16 // ~40px per item + padding
-                        const spaceBelow = window.innerHeight - rect.bottom
-                        const spaceAbove = rect.top
-
-                        // Position above if not enough space below and more space above
-                        if (spaceBelow < submenuHeight && spaceAbove > spaceBelow) {
-                          setSubmenuPosition('above')
-                        } else {
-                          setSubmenuPosition('below')
-                        }
-                        setShowGroupSubmenu(true)
-                      }}
+                      onMouseEnter={() => setShowGroupSubmenu(true)}
                       onMouseLeave={() => setShowGroupSubmenu(false)}
                     >
                       <button className={menuItemClass('context-split')}>
@@ -488,16 +489,8 @@ function CamperCard({
                         <ChevronRight className="h-3 w-3 opacity-60" />
                       </button>
 
-                      {/* Group Submenu - positions above or below based on viewport space */}
                       {showGroupSubmenu && (
-                        <MenuPanel
-                          variant="context-submenu"
-                          style={{
-                            transformOrigin:
-                              submenuPosition === 'above' ? 'left bottom' : 'left top',
-                            ...(submenuPosition === 'above' ? { bottom: 0 } : { top: 0 }),
-                          }}
-                        >
+                        <CamperGroupSubmenu>
                           {groups.map((group) => (
                             <button
                               key={group.id}
@@ -514,7 +507,7 @@ function CamperCard({
                               <span className="truncate">{group.name || 'Unnamed Group'}</span>
                             </button>
                           ))}
-                        </MenuPanel>
+                        </CamperGroupSubmenu>
                       )}
                     </div>
                   )}

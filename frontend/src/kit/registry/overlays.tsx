@@ -364,7 +364,7 @@ export const entries: KitEntry[] = [
     'context-submenu',
     [`${COMPONENTS}/CamperCard.tsx`],
     ['popover.card-context-menu'],
-    'flies out left-full'
+    'flies out beside its row; align right = to the left of it'
   ),
   menu(
     'solver-columns',
@@ -498,7 +498,7 @@ export const entries: KitEntry[] = [
     specimen: () => (
       <OpenOnClick
         render={() => (
-          <CursorCard isVisible position={{ x: 40, y: 40 }} width={240} cursorGap={10}>
+          <CursorCard isVisible position={{ x: 40, y: 40 }} cursorGap={10}>
             <p>Emma Johnson</p>
           </CursorCard>
         )}
