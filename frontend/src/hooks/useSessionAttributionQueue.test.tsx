@@ -522,9 +522,7 @@ describe('useSessionAttributionQueue', () => {
    * `staleTime: 0` / `refetchOnWindowFocus: true`, so leaving it on for those
    * two would re-pay `build_conflicts` — a read per candidate WEEKEND, on top
    * of the four year-scoped ones — on every board load and every alt-tab back,
-   * for a value nothing on the board reads. Worse for a viewer without
-   * `bunking.manage`: the endpoint is gated on that permission, so the chip
-   * they cannot even see would spend a guaranteed 403 on every focus.
+   * for a value nothing on the board reads.
    */
   describe('the occupancy evidence is opt-out', () => {
     it('never fetches the evidence for a caller that draws no verdict', async () => {

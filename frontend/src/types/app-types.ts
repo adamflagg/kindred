@@ -65,8 +65,6 @@ export interface Camper {
   readonly primary_household_id?: string
   readonly alternate_household_id?: string
   readonly external_id?: string
-  readonly primary_email?: string
-  readonly secondary_email?: string
   readonly bunking_requests?: ReadonlyArray<{
     readonly id?: string
     readonly type?: string

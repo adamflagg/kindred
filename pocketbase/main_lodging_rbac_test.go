@@ -127,17 +127,16 @@ func TestLodgingRBACMigrationLeavesTheRecordOfTruthAdminOnly(t *testing.T) {
 	}
 }
 
-// TestLodgingRBACMigrationKeepsReadsOpen verifies the weekend surfaces stay
-// readable by any authenticated user. Reads were never admin-gated; the point
-// of this assertion is that the migration does not accidentally tighten them
-// while loosening writes, which would blank the roster for everyone but
-// bunking staff.
+// TestLodgingRBACMigrationKeepsReadsOpen verifies that THIS migration, which
+// loosens writes, leaves the reads as it found them: open to any authenticated
+// user. 1500000301 closed most of them later, on purpose. The roster does not
+// need them open: FastAPI serves it.
 func TestLodgingRBACMigrationKeepsReadsOpen(t *testing.T) {
 	body := readLodgingRBACMigration(t)
 
 	const authed = `'@request.auth.id != ""'`
 	if !strings.Contains(body, authed) {
-		t.Errorf("migration %s must keep list/view at %s so the roster stays readable by any authenticated user",
+		t.Errorf("migration %s must leave list/view at %s, as it found them",
 			lodgingRBACMigration, authed)
 	}
 	for _, rule := range []string{"listRule", "viewRule"} {

@@ -24,8 +24,9 @@ const (
 	staffAuthedRead    = `@request.auth.id != ""`
 )
 
-// staffReadRule is the list/view rule each collection carries in production, which the migration must not touch.
-// Notes are read-gated to bunking.manage (1500000189); the lodging collections are readable by any signed-in user.
+// staffReadRule is the list/view rule each collection carried when this migration ran, which it must not touch.
+// Notes were read-gated to bunking.manage (1500000189); the lodging collections were readable by any signed-in user
+// until 1500000301 closed them.
 func staffReadRule(collection string) string {
 	if collection == "subject_notes" {
 		return staffBunkingManage

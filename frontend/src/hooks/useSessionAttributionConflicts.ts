@@ -41,12 +41,10 @@
  * unconditionally, toggling `isOpen`. Left on for those two, an uncached
  * refetch-on-focus query would re-pay `build_conflicts` (a read per candidate
  * WEEKEND on top of four year-scoped ones) on every board load and every
- * alt-tab back, for a value nothing on the board reads; and since the endpoint
- * is `bunking.manage`-gated, a viewer without that permission would spend a
- * guaranteed 403 on each one. Both call sites therefore pass `evidence: false`
- * until something is actually going to draw a verdict — which also makes the
- * `gcTime: 0` note above true as written, since the modal's query now really
- * does start clean on each open.
+ * alt-tab back, for a value nothing on the board reads. Both call sites
+ * therefore pass `evidence: false` until something is actually going to draw a
+ * verdict — which also makes the `gcTime: 0` note above true as written, since
+ * the modal's query now really does start clean on each open.
  *
  * DEGRADES, NEVER BLOCKS. A failure here is returned rather than thrown and no
  * caller gates `QueryGuard` on it: the queue tells staff which cabins are
