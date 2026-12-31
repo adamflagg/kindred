@@ -70,13 +70,14 @@ export function evidenceLines(need: ApiAidNeedsCamper): string[] {
  */
 export function suggestionShort(
   need: ApiAidNeedsCamper,
-  sessions: SessionRecords | undefined
+  sessions: SessionRecords | undefined,
+  year: number
 ): string {
   const s = need.suggestion
   if (s === null) return 'No suggestion: pick the camper'
   const session = s.session_cm_id > 0 ? sessions?.get(s.session_cm_id) : undefined
   const short =
-    session === undefined ? '' : aidSessionNamer([...(sessions?.values() ?? [])])(session)
+    session === undefined ? '' : aidSessionNamer([...(sessions?.values() ?? [])], year)(session)
   return short === '' ? s.camper_name : `${s.camper_name} · ${short}`
 }
 
@@ -87,7 +88,8 @@ export function suggestionShort(
  */
 export function grantEffects(
   need: ApiAidNeedsCamper,
-  sessions: SessionRecords | undefined
+  sessions: SessionRecords | undefined,
+  year: number
 ): EffectLine[] {
   if (need.suggestion === null) {
     const names = need.candidates.map((c) => c.name)
@@ -107,7 +109,7 @@ export function grantEffects(
   return [
     {
       sym: 'info',
-      text: `Lowers ${suggestionShort(need, sessions)}'s share by ${formatExactMoney(need.grant.amount)} in the round it counts in`,
+      text: `Lowers ${suggestionShort(need, sessions, year)}'s share by ${formatExactMoney(need.grant.amount)} in the round it counts in`,
     },
     { sym: 'hand', text: 'A Posted round stands' },
   ]
@@ -176,11 +178,12 @@ export function needsSessionPick(
  */
 export function sessionOptions(
   sessions: readonly ApiAidCandidateSession[],
-  nameOf: SessionNamer = aidSessionNamer([])
+  year: number,
+  nameOf: SessionNamer = aidSessionNamer([], year)
 ): Array<{ value: string; label: string; title: string }> {
   const labels = namesApart(
     sessions.map((s) => {
-      const names = aidSessionLadder(s)
+      const names = aidSessionLadder(s, year)
       return names.slice(Math.max(0, names.indexOf(nameOf(s))))
     })
   )

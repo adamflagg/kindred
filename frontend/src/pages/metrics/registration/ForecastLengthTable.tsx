@@ -99,7 +99,7 @@ function OwnComparison({
   read: ForecastRead
 }) {
   const waiting = useWaiting()
-  const { short } = read
+  const [short, priorShort] = [read.short(read.year), read.short(read.year - 1)]
   const name = short(own.session_name)
   const priorYear = String(read.year - 1)
   if (own.prior_year_count == null) {
@@ -121,7 +121,7 @@ function OwnComparison({
       {formatCount(own.enrolled)}
       {own.split_with && ` with ${own.split_with.map(short).join(' and ')}`} vs{' '}
       {formatCount(own.prior_year_count)} in {priorYear}&apos;s{' '}
-      {own.prior_sessions.map(short).join(' and ')},{' '}
+      {own.prior_sessions.map(priorShort).join(' and ')},{' '}
       <span className={`font-medium ${deltaColor(change, waiting)}`}>{fmtSigned(change)}</span>
       {full !== null && <span className={MUTED}> · it was {String(full)}% full</span>}
     </>
@@ -138,7 +138,7 @@ function Counted({ row, read }: { row: ForecastLengthRow; read: ForecastRead }) 
           <Joined
             items={sessions.map((s) => (
               <>
-                {read.short(s.name)} <Figure>{formatCount(s.count)}</Figure>
+                {read.short(read.year - back)(s.name)} <Figure>{formatCount(s.count)}</Figure>
               </>
             ))}
             mark=" ·"
@@ -252,8 +252,8 @@ function totalNote(
   )
 }
 
-const csvList = (sessions: readonly ForecastLengthSession[], read: ForecastRead) =>
-  sessions.map((s) => `${read.short(s.name)} ${String(s.count)}`).join('; ')
+const csvList = (sessions: readonly ForecastLengthSession[], read: ForecastRead, back: number) =>
+  sessions.map((s) => `${read.short(read.year - back)(s.name)} ${String(s.count)}`).join('; ')
 
 export function ForecastLengthTable({
   lengths,
@@ -355,8 +355,10 @@ export function ForecastLengthTable({
   ]
   const csvRows = lines.map((r) => [
     lengthWords(r.length),
-    csvList(r.sessions, read),
-    ...(showPrior ? [csvList(r.prior_sessions, read), csvList(r.two_year_sessions, read)] : []),
+    csvList(r.sessions, read, 0),
+    ...(showPrior
+      ? [csvList(r.prior_sessions, read, 1), csvList(r.two_year_sessions, read, 2)]
+      : []),
     r.length === null || r.sessions.length ? r.enrolled : null,
     ...(showPrior
       ? [r.prior_year_count, r.participants_vs_prior_year, r.two_year_prior_count]

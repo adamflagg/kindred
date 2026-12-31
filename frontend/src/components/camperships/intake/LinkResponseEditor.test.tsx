@@ -24,7 +24,7 @@ import {
 import { sessionIndex } from './intakeModel'
 import { LinkResponseEditor } from './LinkResponseEditor'
 
-const names = sessionIndex(ADULT_SESSIONS)
+const names = sessionIndex(ADULT_SESSIONS, 2027)
 const NOBODY: LinkCandidatesOut = {
   id: CASEY.id,
   response_id: CASEY.response_id,

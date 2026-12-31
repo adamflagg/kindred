@@ -33,6 +33,7 @@ from api.services.financial_aid_intake_service import INTAKE_CLOSED_SEASON, Fina
 from api.services.financial_aid_rules_service import AidRulesRepository, FinancialAidRulesService
 from api.services.season_facts_repository import SeasonFactsRepository
 from api.services.season_facts_rules import SeasonFactsRules
+from api.services.session_names_service import SessionNamesRepository, SessionNamesService
 from bunking.financial_aid.errors import FinancialAidError
 from bunking.geo_normalizer.normalizer import KnownName, KnownNameKind, normalize_values
 from bunking.geo_normalizer.school_levels import school_near
@@ -473,3 +474,15 @@ async def record_grant_placements(body: GrantPlacementsRun) -> dict[str, int]:
         GrantsService(GrantsRepository(pb)).register_rows,
     )
     return asdict(await service.record_placements(body.year))
+
+
+# --- Session names ---
+
+
+@router.post("/session-names/carry")
+async def carry_session_names(year: int = Query(ge=2017, le=2100)) -> dict[str, int]:
+    """Give each new session of the season the short and tiny names of the session it continues.
+
+    Called by the Go sessions sync after it stored the season, never in a dry run. Idempotent: a session that has names,
+    or whose names staff cleared, is left alone. A failure is a 500, which the sync counts as an error."""
+    return {"carried": await SessionNamesService(SessionNamesRepository(pb)).carry(year)}

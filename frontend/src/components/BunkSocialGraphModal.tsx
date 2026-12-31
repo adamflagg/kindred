@@ -352,7 +352,7 @@ export default function BunkSocialGraphModal({
     // appended by the helper when the toggle is on and the response carries
     // cross_scope_nodes/edges — extracting this out of the effect keeps the
     // shipped element-building logic covered by tests (Finding 5 follow-up).
-    const elements = buildBunkGraphElements(graphData, showCrossScopeEdges)
+    const elements = buildBunkGraphElements(graphData, showCrossScopeEdges, year)
 
     cy.add(elements)
 
@@ -396,7 +396,7 @@ export default function BunkSocialGraphModal({
       }
       cyRef.current = null
     }
-  }, [graphData, isOpen, showCrossScopeEdges])
+  }, [graphData, isOpen, showCrossScopeEdges, year])
 
   // Handle resize when details panel opens/closes
   useEffect(() => {

@@ -127,9 +127,10 @@ const PART_NAMES: Record<string, string> = { Girls: 'Girls', Boys: 'Boys', AG: '
 /** Why a session has no goal to show. */
 export function goalGap(
   row: Pick<ApiTodaySessionRow, 'goal_missing'>,
-  types: SessionTypes
+  types: SessionTypes,
+  year: number
 ): string {
-  const names = row.goal_missing?.map((name) => listedSessionName(name, types))
+  const names = row.goal_missing?.map((name) => listedSessionName(name, types, year))
   return `goal not set yet${names?.length ? ` for ${names.join(', ')}` : ''}`
 }
 
@@ -137,7 +138,8 @@ export function goalGap(
 export function scopeRows(
   rows: readonly ApiTodaySessionRow[],
   oneSession: boolean,
-  types: SessionTypes
+  types: SessionTypes,
+  year: number
 ): FillRow[] {
   const only = rows[0]
   // A split's parts compare together, so a part has no comparison by cabin group and stays one row
@@ -170,9 +172,9 @@ export function scopeRows(
     enrolled: r.enrolled,
     waitlisted: r.waitlisted,
     max: r.max,
-    maxGap: maxGap(maxWaits(r)),
+    maxGap: maxGap(maxWaits(r, year)),
     goal: r.goal,
-    goalGap: goalGap(r, types),
+    goalGap: goalGap(r, types, year),
     perSession: false,
     prior: r.prior,
     priorParts: r.prior_parts ?? null,
@@ -338,19 +340,20 @@ export function lengthFill(data: {
 }): LengthFill | null {
   const lengths = data.lengths
   if (!lengths) return null
-  const types = data.session_types ?? {}
-  const short = (r: ApiTodaySessionRow) => sessionName(r.session_name, r.session_type, 'short')
+  const { session_types: types = {}, year } = data
+  const short = (r: ApiTodaySessionRow) =>
+    sessionName(r.session_name, r.session_type, 'short', year)
   const camp = data.rows.filter((r) => hasLength(r.session_type))
   const rows = lengths.rows.map((l): LengthFillRow => {
     const here = camp.filter((r) => l.session_cm_ids.includes(r.session_cm_id))
-    const names = seasonSessionNames(here.map(namedRow), 'short')
+    const names = seasonSessionNames(here.map(namedRow), 'short', year)
     const waiting = (has: (r: ApiTodaySessionRow) => boolean) => here.filter((r) => !has(r))
     const noMax = waiting((r) => r.max != null)
-    const waitsOnMax = noMax.flatMap((r) => (r.max_missing ? maxWaits(r) : [short(r)]))
+    const waitsOnMax = noMax.flatMap((r) => (r.max_missing ? maxWaits(r, year) : [short(r)]))
     const maxNamed = noMax.length < here.length || noMax.some((r) => r.max_missing?.length)
     const noGoal = waiting((r) => r.goal != null)
     const goalWaits = noGoal.flatMap(
-      (r) => r.goal_missing?.map((name) => listedSessionName(name, types)) ?? [short(r)]
+      (r) => r.goal_missing?.map((name) => listedSessionName(name, types, year)) ?? [short(r)]
     )
     const goalNamed =
       noGoal.length < here.length || noGoal.some((r) => (r.goal_missing?.length ?? 0) > 0)
@@ -368,12 +371,13 @@ export function lengthFill(data: {
       priorParts: l.prior_sessions.length > 1 ? l.prior_sessions : null,
       priorSessions: seasonSessionNames(
         l.prior_sessions.map((p) => ({ name: p.name, session_type: types[p.name] ?? '' })),
-        'short'
+        'short',
+        year - 1
       ).join(' · '),
     }
   })
   const ran = rows.flatMap((r) => (r.prior === null ? [] : [r.prior]))
-  const fill = fillTotal(scopeRows(camp, false, types))
+  const fill = fillTotal(scopeRows(camp, false, types, year))
   const total = { ...fill, compared: fill.enrolled, prior: ran.length ? sum(ran) : null }
   const picked = data.duration ?? null
   return {

@@ -55,6 +55,18 @@ async def test_lookup_session_short_name_goes_by_the_session_type() -> None:
 
 
 @pytest.mark.asyncio
+async def test_lookup_session_short_name_is_the_tiny_name_staff_typed() -> None:
+    from api.services.run_tagging import _lookup_session_short_name
+
+    pb = _mock_pb_returning("Session 2")
+    record = pb.collection.return_value.get_first_list_item.return_value
+    record.short_name, record.tiny_name = "Session Two", "Two"
+    assert await _lookup_session_short_name(pb, session_cm_id=940000004, year=2028) == "Two"
+    record.tiny_name = ""
+    assert await _lookup_session_short_name(pb, session_cm_id=940000004, year=2028) == "Session Two"
+
+
+@pytest.mark.asyncio
 async def test_lookup_session_short_name_fallback_on_lookup_failure() -> None:
     """When PB lookup raises, return the raw cm_id so the run still records."""
     from api.services.run_tagging import _lookup_session_short_name

@@ -26,12 +26,13 @@ export function getSessionShortName(
     | {
         session_type?: string
         name?: string
+        year: number
       }
     | undefined
 ): string | null {
   if (!session) return null
   const { name } = session
-  if (name) return sessionName(name, session.session_type ?? '', 'short')
+  if (name) return sessionName(name, session.session_type ?? '', 'short', session.year)
   // Missing-name fallbacks, per program, exactly as they have always read.
   if (isAgSession(session)) return 'AG'
   if (isQuestSession(session)) return name ?? 'Quest'
@@ -56,11 +57,11 @@ export function getFormattedSessionName(
   if (isAgSession(session) && session.parent_id && allSessions) {
     const parentSession = allSessions.find((s) => s.cm_id === session.parent_id)
     if (parentSession?.name) {
-      return sessionName(parentSession.name, parentSession.session_type, 'full')
+      return sessionName(parentSession.name, parentSession.session_type, 'full', parentSession.year)
     }
   }
 
-  return sessionName(session.name, session.session_type, 'full')
+  return sessionName(session.name, session.session_type, 'full', session.year)
 }
 
 /**
@@ -88,10 +89,14 @@ export function getSessionDisplayName(
 
   // For quest sessions, return the name as-is (they don't follow "Session N" pattern)
   if (isQuestSession(session)) {
-    return session.name ? sessionName(session.name, session.session_type, 'full') : 'Quest'
+    return session.name
+      ? sessionName(session.name, session.session_type, 'full', session.year)
+      : 'Quest'
   }
 
-  return session.name ? sessionName(session.name, session.session_type, 'full') : 'Unknown Session'
+  return session.name
+    ? sessionName(session.name, session.session_type, 'full', session.year)
+    : 'Unknown Session'
 }
 
 /**

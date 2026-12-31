@@ -1443,16 +1443,16 @@ describe("a row's change list (history-3, 4, 5, 9)", () => {
 
   it("names a row's session in its short form", () => {
     const r = row({ entity: 'aid_requests', entity_id: 'r', action: 'create', session_cm_id: 5 })
-    expect(rowSession(r, new Map([[5, { name: 'Session 2', session_type: 'main' }]]))).toBe(
+    expect(rowSession(r, 2027, new Map([[5, { name: 'Session 2', session_type: 'main' }]]))).toBe(
       'Session 2'
     )
     // The type decides, as in the rest of Camperships (#2790): a weekend is tiny, both in-training sessions are SCIT.
     const named = (name: string, session_type: string) =>
-      rowSession(r, new Map([[5, { name, session_type }]]))
+      rowSession(r, 2027, new Map([[5, { name, session_type }]]))
     expect(named('Ready, Set, Camp', 'family')).toBe('RSC')
     expect(named('Counselor In-Training', 'scit')).toBe('SCIT')
-    expect(rowSession(r, undefined)).toBe('Session 5')
-    expect(rowSession({ ...r, session_cm_id: null }, undefined)).toBeNull()
+    expect(rowSession(r, 2027, undefined)).toBe('Session 5')
+    expect(rowSession({ ...r, session_cm_id: null }, 2027, undefined)).toBeNull()
   })
 })
 

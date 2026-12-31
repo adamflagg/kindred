@@ -53,9 +53,9 @@ export function LinkResponsePanel({
     () =>
       new Map([
         ...names,
-        ...sessionIndex([...(readSessions ?? []), ...foundSessions], season?.values()),
+        ...sessionIndex([...(readSessions ?? []), ...foundSessions], year, season?.values()),
       ]),
-    [names, readSessions, foundSessions, season]
+    [names, readSessions, foundSessions, season, year]
   )
   const search = useCallback(
     async (q: string): Promise<readonly LinkCandidateOut[]> => {

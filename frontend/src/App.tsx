@@ -20,6 +20,7 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import { ViewAsPreviewNote } from './components/ViewAsPreviewNote'
 import { queryClient } from './utils/queryClient'
 import { ProtectedRoute } from './components/ProtectedRoute'
+import { SessionNamesGate } from './components/SessionNamesGate'
 import { AdminRoute } from './components/AdminRoute'
 import { RequirePermission } from './components/RequirePermission'
 import { Permission } from './constants/permissions'
@@ -153,7 +154,13 @@ function App() {
                         </Route>
 
                         {/* Protected routes */}
-                        <Route element={<ProtectedRoute />}>
+                        <Route
+                          element={
+                            <ProtectedRoute>
+                              <SessionNamesGate />
+                            </ProtectedRoute>
+                          }
+                        >
                           {/* Program selection - with automatic redirect if already selected */}
                           <Route path="/" element={<RootRedirect />} />
 

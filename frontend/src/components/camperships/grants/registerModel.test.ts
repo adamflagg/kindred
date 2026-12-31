@@ -98,9 +98,9 @@ describe('a Register row in words', () => {
 describe('the aid request it offsets (#2975: requests[].offsets/round/round_amount)', () => {
   it('names the round and its amount now, or why no round counts it', () => {
     // money-grants.html: the session leads (aidSessionName), then the round.
-    expect(offsetWords(EMMA_GRANT, NEEDS)).toBe('Session 2 · R1 $1,420')
-    expect(offsetWords(RILEY_COMMITMENT, NEEDS)).toBe('Session 3 · R1 $0')
-    expect(offsetWords(OLIVIA_AFTER_OFFER, NEEDS)).toBe('Quest · after the offer')
+    expect(offsetWords(EMMA_GRANT, 2027, NEEDS)).toBe('Session 2 · R1 $1,420')
+    expect(offsetWords(RILEY_COMMITMENT, 2027, NEEDS)).toBe('Session 3 · R1 $0')
+    expect(offsetWords(OLIVIA_AFTER_OFFER, 2027, NEEDS)).toBe('Quest · after the offer')
     expect(
       shareWords({ request_id: 'r', amount: 500, offsets: 'round', round: 2, round_amount: null })
     ).toBe('R2 · not decided yet')
@@ -112,25 +112,25 @@ describe('the aid request it offsets (#2975: requests[].offsets/round/round_amou
   })
 
   it('says "didn\'t apply" for a family with no request, and "applied · no camper yet" for a waiting line', () => {
-    expect(offsetWords(LIAM_SOLE_CAMPER, NEEDS)).toBe("didn't apply")
+    expect(offsetWords(LIAM_SOLE_CAMPER, 2027, NEEDS)).toBe("didn't apply")
     expect(didntApply(LIAM_SOLE_CAMPER, NEEDS)).toBe(true)
     // R5-2: a never-applied household's line that stays at household level is one too, though the
     // server doesn't count it; it is not in needs_camper (applied households only).
     expect(didntApply(NEVER_APPLIED_HOUSEHOLD, NEEDS)).toBe(true)
-    expect(offsetWords(NEVER_APPLIED_HOUSEHOLD, NEEDS)).toBe("didn't apply")
+    expect(offsetWords(NEVER_APPLIED_HOUSEHOLD, 2027, NEEDS)).toBe("didn't apply")
     expect(basisWords(NEVER_APPLIED_HOUSEHOLD, NEEDS)).toBe('stays at household level')
     // Ruled edit (owner, spec §8.2): a never-applied household's line now counts.
     expect(registerTotal([NEVER_APPLIED_HOUSEHOLD], NEEDS)).toBe(900)
     expect(
       [GARCIA_HOUSEHOLD, OLIVIA_REVERSED, SAMUEL_CANCELLED].some((row) => didntApply(row, NEEDS))
     ).toBe(false)
-    expect(offsetWords(GARCIA_HOUSEHOLD, NEEDS)).toBe('applied · no camper yet')
-    expect(offsetWords(OLIVIA_REVERSED, NEEDS)).toBe('—')
-    expect(offsetWords(SAMUEL_CANCELLED, NEEDS)).toBe('—')
+    expect(offsetWords(GARCIA_HOUSEHOLD, 2027, NEEDS)).toBe('applied · no camper yet')
+    expect(offsetWords(OLIVIA_REVERSED, 2027, NEEDS)).toBe('—')
+    expect(offsetWords(SAMUEL_CANCELLED, 2027, NEEDS)).toBe('—')
   })
 
   it('says a family applied when none of its requests fits the grant (bug 87)', () => {
-    expect(offsetWords(RILEY_APPLIED_ELSEWHERE, NEEDS)).toBe('applied · no request fits')
+    expect(offsetWords(RILEY_APPLIED_ELSEWHERE, 2027, NEEDS)).toBe('applied · no request fits')
     expect(offsetTitle(RILEY_APPLIED_ELSEWHERE, NEEDS)).toBe(
       'The family applied this season, but none of its aid requests fits this grant: it counts, and offsets nothing'
     )
@@ -148,7 +148,7 @@ describe('the aid request it offsets (#2975: requests[].offsets/round/round_amou
         { request_id: 'b', amount: 350, offsets: 'after_offer' },
       ],
     })
-    expect(offsetWords(split, NEEDS)).toBe('Session 2 · R1 $1,420 · after the offer')
+    expect(offsetWords(split, 2027, NEEDS)).toBe('Session 2 · R1 $1,420 · after the offer')
   })
 
   it('marks a grant known after the offer on any of its requests (ruling G)', () => {
@@ -319,7 +319,7 @@ describe('one-line cells (money-grants.html; ★16, ★18, ruling 15)', () => {
   })
 
   it('shows a session in its short form and keeps the full name for the title', () => {
-    expect(sessionWords(EMMA_GRANT)).toEqual({ short: 'Session 2', full: 'Session 2' })
+    expect(sessionWords(EMMA_GRANT, 2027)).toEqual({ short: 'Session 2', full: 'Session 2' })
     const fc = grantRow({
       transaction_cm_id: 1,
       person_cm_id: 0,
@@ -327,8 +327,8 @@ describe('one-line cells (money-grants.html; ★16, ★18, ruling 15)', () => {
       session_name: 'Family Camp 1: Fall Weekend',
       session_type: 'family',
     })
-    expect(sessionWords(fc)).toEqual({ short: 'FC1', full: 'Family Camp 1: Fall Weekend' })
-    expect(sessionWords(GARCIA_HOUSEHOLD)).toEqual({ short: '', full: '' })
+    expect(sessionWords(fc, 2027)).toEqual({ short: 'FC1', full: 'Family Camp 1: Fall Weekend' })
+    expect(sessionWords(GARCIA_HOUSEHOLD, 2027)).toEqual({ short: '', full: '' })
   })
 
   it("passes the row's session_type, so a name only the type can shorten is shortened", () => {
@@ -340,18 +340,18 @@ describe('one-line cells (money-grants.html; ★16, ★18, ruling 15)', () => {
       session_name: "Women's Weekend: Spring",
       session_type: 'adult',
     })
-    expect(sessionWords(adult)).toEqual({
+    expect(sessionWords(adult, 2027)).toEqual({
       short: "Women's Weekend",
       full: "Women's Weekend: Spring",
     })
-    expect(sessionWords({ ...adult, session_type: '' }).short).toBe("Women's Weekend: Spring")
+    expect(sessionWords({ ...adult, session_type: '' }, 2027).short).toBe("Women's Weekend: Spring")
     // Teen and Quest names are their own short form: the type is passed and they read whole.
     const teen = grantRow({
       transaction_cm_id: 3,
       session_name: 'Teen Leadership Institute (TLI) 1',
       session_type: 'tli',
     })
-    expect(sessionWords(teen).short).toBe('Teen Leadership Institute (TLI) 1')
+    expect(sessionWords(teen, 2027).short).toBe('Teen Leadership Institute (TLI) 1')
   })
 
   it("titles the offsets cell with the full session and each share's part of the grant", () => {

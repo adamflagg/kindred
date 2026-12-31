@@ -100,6 +100,7 @@ export function cancelSessionChartHeight(rows: number): number {
 // eslint-disable-next-line react-refresh/only-export-components
 export function transformCancelSessionData(
   bySession: CancellationSessionBreakdown[],
+  year: number,
   sessionDateLookup: Record<string, string>,
   sessionTypeLookup: Record<string, string>
 ): { data: StackedBarDataItem[]; sorted: CancellationSessionBreakdown[] } {
@@ -112,7 +113,7 @@ export function transformCancelSessionData(
       (item.other_prior_status ?? 0)
     return {
       // The shared short form (board 6), not CampMinder's raw name.
-      name: sessionName(item.session_name, item.session_type, 'short'),
+      name: sessionName(item.session_name, item.session_type, 'short', year),
       total: item.total_cancelled,
       was_enrolled: item.was_enrolled,
       was_waitlisted: item.was_waitlisted,
@@ -226,16 +227,26 @@ export default function CancellationAnalysis() {
   const primarySession = useMemo(
     () =>
       data
-        ? transformCancelSessionData(data.by_session, sessionDateLookup, sessionTypeLookup)
+        ? transformCancelSessionData(
+            data.by_session,
+            currentYear,
+            sessionDateLookup,
+            sessionTypeLookup
+          )
         : null,
-    [data, sessionDateLookup, sessionTypeLookup]
+    [data, currentYear, sessionDateLookup, sessionTypeLookup]
   )
   const compSessionData = useMemo(
     () =>
       compData
-        ? transformCancelSessionData(compData.by_session, sessionDateLookup, sessionTypeLookup)
+        ? transformCancelSessionData(
+            compData.by_session,
+            compareYear ?? currentYear - 1,
+            sessionDateLookup,
+            sessionTypeLookup
+          )
         : null,
-    [compData, sessionDateLookup, sessionTypeLookup]
+    [compData, compareYear, currentYear, sessionDateLookup, sessionTypeLookup]
   )
 
   // The session lineage map pairs this season's sessions with the compare year's, never by name;

@@ -24,7 +24,7 @@ vi.mock('../../../hooks/camperships/useAidProgramNames', () => ({
   useAidProgramPool: () => (program: string) => (program === 'summer' ? 'Camp & Quest' : null),
 }))
 
-const names = sessionIndex(SESSIONS)
+const names = sessionIndex(SESSIONS, 2027)
 /** The kit's Effects lines, one per effect. */
 const effectLines = () => [...document.querySelectorAll<HTMLElement>('[data-effect]')]
 let fetchSpy: MockInstance<typeof fetch>

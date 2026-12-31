@@ -98,6 +98,7 @@ describe('buildBunkGraphElements grade coloring', () => {
     const elements = buildBunkGraphElements(
       { nodes: [{ id: 101, name: 'Emma Johnson', grade: 0 }], edges: [] },
       false,
+      2027,
       () => 0.5
     )
     const node = elements.find((e) => e.data?.id === 'node-101')
@@ -139,6 +140,7 @@ describe('buildBunkGraphElements multi (mixed-type conflict pairs)', () => {
         ],
       },
       false,
+      2027,
       () => 0.5
     )
     const edges = elements.filter((e) => e.group === 'edges')
@@ -162,6 +164,7 @@ describe('buildBunkGraphElements multi (mixed-type conflict pairs)', () => {
         ],
       },
       false,
+      2027,
       () => 0.5
     )
     const edge = elements.find((e) => e.group === 'edges')
@@ -186,6 +189,7 @@ describe('buildBunkGraphElements multi (mixed-type conflict pairs)', () => {
         ],
       },
       false,
+      2027,
       () => 0.5
     )
     const edge = elements.find((e) => e.group === 'edges')
@@ -220,6 +224,7 @@ describe('buildBunkGraphElements multi (mixed-type conflict pairs)', () => {
         ],
       },
       false,
+      2027,
       () => 0.5
     )
     const edges = elements.filter((e) => e.group === 'edges')
@@ -256,6 +261,7 @@ describe('buildBunkGraphElements multi (mixed-type conflict pairs)', () => {
         ],
       },
       true,
+      2027,
       () => 0.5
     )
     const crossEdges = elements.filter(
@@ -294,6 +300,7 @@ describe('a camper with two requests about the same other camper', () => {
     const elements = buildBunkGraphElements(
       { nodes, edges: [line(1, 2, 'bunk_with', true), line(1, 2, 'not_bunk_with')] },
       false,
+      2027,
       () => 0.5
     )
     expect(bows(elements)).toEqual([
@@ -316,6 +323,7 @@ describe('a camper with two requests about the same other camper', () => {
         cross_scope_edges: cross,
       },
       true,
+      2027,
       () => 0.5
     )
     // The way back is measured from the other end, so bowing it left puts it on the same side.
@@ -463,7 +471,7 @@ describe('countWithoutConnections', () => {
       headless: true,
       styleEnabled: true,
       style: getBunkCytoscapeStyles(),
-      elements: buildBunkGraphElements(data, showOthers),
+      elements: buildBunkGraphElements(data, showOthers, 2027),
     })
       .nodes()
       .filter((n) => n.style('background-color') === 'rgb(239,68,68)').length

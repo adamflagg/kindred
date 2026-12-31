@@ -1026,7 +1026,9 @@ func (b *BaseSyncService) ProcessSimpleRecord(
 				return nil
 			}
 
-			if err := b.App.Save(existing); err != nil {
+			// Only the changed columns: a column staff own (a session's fee or short name) may have been saved since
+			// this record was read.
+			if err := b.App.Save(existing.IgnoreUnchangedFields(true)); err != nil {
 				return fmt.Errorf("updating record: %w", err)
 			}
 			b.Stats.Updated++

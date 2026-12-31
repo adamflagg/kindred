@@ -149,7 +149,7 @@ export function RowName({
             title={[row.session, ...row.also].map((s) => s.name).join(' + ')}
             className={struck}
           >
-            {aidSessionName(row.session.name, row.session.type)}
+            {aidSessionName(row.session.name, row.session.type, row.session.year)}
           </span>
           <span className={`${KIT_META} ml-1.5`}>
             {row.also.length === 1 ? 'both sessions' : `${String(row.also.length + 1)} sessions`}

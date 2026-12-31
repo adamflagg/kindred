@@ -17,9 +17,15 @@ var sessionPriceFields = []string{"price", "family_rate_standard", "family_rate_
 
 func loadCampSessionsPricesMigration(t *testing.T, app core.App) *core.Migration {
 	t.Helper()
-	matches, err := filepath.Glob("pb_migrations/*_camp_sessions_prices.js")
+	return loadCampSessionsMigration(t, app, "camp_sessions_prices")
+}
+
+// loadCampSessionsMigration registers the one migration file with this name and gives it back.
+func loadCampSessionsMigration(t *testing.T, app core.App, name string) *core.Migration {
+	t.Helper()
+	matches, err := filepath.Glob("pb_migrations/*_" + name + ".js")
 	if err != nil || len(matches) != 1 {
-		t.Fatalf("want exactly one pb_migrations/*_camp_sessions_prices.js, got %v (err %v)", matches, err)
+		t.Fatalf("want exactly one pb_migrations/*_%s.js, got %v (err %v)", name, matches, err)
 	}
 	content, err := os.ReadFile(matches[0])
 	if err != nil {

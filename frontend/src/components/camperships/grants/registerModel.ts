@@ -159,8 +159,11 @@ export function shareWords(share: ApiAidRequestShare): string {
  * A row's session, short for its one-line cell and full for the title (design-language §14; the shared
  * `aidSessionName`: FC1 for Family Camp, the short form for the rest). "" when the row has none.
  */
-export function sessionWords(row: ApiAidGrantRow): { short: string; full: string } {
-  return { short: aidSessionName(row.session_name, row.session_type ?? ''), full: row.session_name }
+export function sessionWords(row: ApiAidGrantRow, year: number): { short: string; full: string } {
+  return {
+    short: aidSessionName(row.session_name, row.session_type ?? '', year),
+    full: row.session_name,
+  }
 }
 
 /** "Session 2 · " in front of a share's words, or nothing when the row has no session. */
@@ -177,6 +180,7 @@ const withSession = (session: string, words: string) =>
  */
 export function offsetWords(
   row: ApiAidGrantRow,
+  year: number,
   needsCamper: ReadonlySet<number>,
   recorded = true
 ): string {
@@ -187,7 +191,7 @@ export function offsetWords(
       ? 'applied · no camper yet'
       : '—'
   }
-  return withSession(sessionWords(row).short, row.requests.map(shareWords).join(' · '))
+  return withSession(sessionWords(row, year).short, row.requests.map(shareWords).join(' · '))
 }
 
 /** Why a grant of a family that applied still offsets nothing (bug 87). */
@@ -219,7 +223,7 @@ export function offsetTitle(
       ? 'Applied · waiting for its camper'
       : 'It offsets nothing'
   }
-  const session = sessionWords(row).full
+  const session = row.session_name
   return row.requests
     .map(
       (share) =>

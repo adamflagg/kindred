@@ -121,7 +121,7 @@ const rates = (standard: number | null, infant: number | null) => ({
 /** The server names the weekend whose fee an Adult Reg pays; 4102 matches none. */
 const PAIRED = price(4101, { inherits_from: 4001 })
 const rowsOf = (prices: Price[] = [], locked = false, records: ConfigRow[] = []): SetupRow[] =>
-  buildRows(SESSIONS, records, records, facts([PAIRED, ...prices], locked))
+  buildRows(SESSIONS, records, records, facts([PAIRED, ...prices], locked), 2027)
 const row = <R extends SetupRow>(rows: readonly R[], key: string): R => {
   const found = rows.find((r) => r.key === key)
   if (found === undefined) throw new Error(`no row ${key}`)
@@ -162,7 +162,7 @@ describe('buildRows', () => {
   })
 
   it('goes by its own parent link while the fees read does not list it yet (a sync just added it)', () => {
-    const rows = buildRows(SESSIONS, [], [], facts())
+    const rows = buildRows(SESSIONS, [], [], facts(), 2027)
     expect(rows.some((r) => r.key === 'session_4101')).toBe(false)
     expect(row(rows, 'session_4001').hasAdultReg).toBe(true)
   })
@@ -330,7 +330,8 @@ describe('fees by length', () => {
       [...SESSIONS, session(1005, 'Session 2b', 'embedded', 'summer', '2027-06-16', '2027-06-26')],
       [],
       [],
-      facts()
+      facts(),
+      2027
     )
     const typeAll = (edits: SeasonEdits, ...typed: Array<[string, number | null]>) =>
       typed.reduce((held, [key, value]) => type(rows, held, key, 'price', value), edits)
@@ -493,7 +494,7 @@ describe('buildWrites', () => {
     const budgetRecords = [
       { id: 'g', config_key: 'session_1001', value: { participant_goal: 100 } },
     ]
-    const rows = buildRows(SESSIONS, gradeRecords, budgetRecords, facts())
+    const rows = buildRows(SESSIONS, gradeRecords, budgetRecords, facts(), 2027)
     const written = (goal: number | null, max: number) => {
       const edits = type(
         rows,
@@ -530,7 +531,7 @@ describe('buildWrites', () => {
       grade('1002', { min_grade: 4, max_grade: 9, capacity_override: null }, 'g2'),
     ]
     const budgetRecords = [grade('session_1001', { participant_goal: 60, session_fee: 9 }, 'b1')]
-    const rows = buildRows(SESSIONS, gradeRecords, budgetRecords, facts())
+    const rows = buildRows(SESSIONS, gradeRecords, budgetRecords, facts(), 2027)
     let edits = type(rows, {}, 'session_1001', 'max_grade', 5)
     edits = type(rows, edits, 'session_1001', 'participant_goal', 66)
     edits = type(rows, edits, 'type_scit', 'participant_goal', 30)

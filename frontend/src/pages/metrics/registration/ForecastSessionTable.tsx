@@ -297,14 +297,14 @@ export function ForecastSessionTable({
           <SessionRow
             key={`${session.session_type}-${String(session.session_cm_id)}`}
             row={session}
-            name={sessionName(session.session_name, session.session_type, 'short')}
+            name={sessionName(session.session_name, session.session_type, 'short', read.year)}
             read={read}
           />,
           ...cabins.map((cabin) => (
             <SessionRow
               key={`cabin-${String(cabin.session_cm_id)}`}
               row={cabin}
-              name={cabinLabel(cabin)}
+              name={cabinLabel(cabin, read.year)}
               kind="cabin"
               read={read}
             />

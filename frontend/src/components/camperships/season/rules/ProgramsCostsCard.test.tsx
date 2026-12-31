@@ -88,6 +88,7 @@ describe('ProgramsCostsCard', () => {
   // full CampMinder names on hover; side by side, by their full names, when their price differs.
   describe('SCIT', () => {
     const SPECIALIST = {
+      year: 2027,
       cmId: 1000108,
       name: 'Specialist In-Training',
       startDate: '2027-06-20',

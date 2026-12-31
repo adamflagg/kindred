@@ -76,8 +76,13 @@ export function SessionDetailsTable({
   run?: SessionsRun | undefined
 }) {
   // Each season names its own sessions: two that would print the same use the next longer name
-  const [ofNow, ofBefore] = [current, prior ?? []].map((season) => {
-    const names = seasonSessionNames(season.map(namedRow), 'short')
+  const [ofNow, ofBefore] = (
+    [
+      [current, currentYear],
+      [prior ?? [], compareYear ?? currentYear - 1],
+    ] as const
+  ).map(([season, year]) => {
+    const names = seasonSessionNames(season.map(namedRow), 'short', year)
     return new Map(season.map((s, i) => [s.session_name, names[i]]))
   })
   const rowName = (row: SessionDetailRow) =>
@@ -86,6 +91,7 @@ export function SessionDetailsTable({
     lineages && compareYear != null ? { lineages, year: currentYear, priorYear: compareYear } : null
   const comparing = isComparing && prior != null && seasons != null
   const naturalRows = buildSessionDetailRows(
+    currentYear,
     current,
     prior,
     isComparing,

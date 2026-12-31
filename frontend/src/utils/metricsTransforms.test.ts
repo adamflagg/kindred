@@ -116,7 +116,7 @@ describe('transformSessionData', () => {
       'Session 3': '2026-07-01',
     }
 
-    const result = transformSessionData(input, dateLookup)
+    const result = transformSessionData(input, 2027, dateLookup)
 
     expect(result).toHaveLength(2)
     expect(result[0]).toHaveProperty('name')
@@ -136,13 +136,13 @@ describe('transformSessionData', () => {
     ]
     const dateLookup = { 'Session 1': '2026-06-01' }
 
-    const result = transformSessionData(input, dateLookup)
+    const result = transformSessionData(input, 2027, dateLookup)
 
     expect(result[0]).not.toHaveProperty('percentage')
   })
 
   it('returns empty array for undefined input', () => {
-    expect(transformSessionData(undefined, {})).toEqual([])
+    expect(transformSessionData(undefined, 2027, {})).toEqual([])
   })
 
   it('sorts sessions by date and differentiates Starter Camp sessions', () => {
@@ -176,7 +176,7 @@ describe('transformSessionData', () => {
       'Session 2': '2026-06-15',
     }
 
-    const result = transformSessionData(input, dateLookup)
+    const result = transformSessionData(input, 2027, dateLookup)
 
     // Should be sorted by date, names preserved as-is
     expect(result[0]!.name).toBe('Starter Camp 1')
@@ -449,6 +449,7 @@ describe('transformSessionData names', () => {
   it('gives two sessions that shorten to one name their full names, and only those', () => {
     const names = transformSessionData(
       [row(1, 'Session 3 North'), row(2, 'Session 3 South'), row(3, 'Session 4')],
+      2027,
       {}
     ).map((p) => p.name)
     expect(names).toEqual(['Session 3 North', 'Session 3 South', 'Session 4'])

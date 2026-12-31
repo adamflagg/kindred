@@ -33,7 +33,7 @@ const SESSIONS: IntakeSessionOut[] = [
   { session_cm_id: FC3, name: 'Family Camp 3', session_type: 'family', program_key: 'family_camp' },
   { session_cm_id: FC6, name: 'Family Camp 6', session_type: 'family', program_key: 'family_camp' },
 ]
-const names = sessionIndex(SESSIONS)
+const names = sessionIndex(SESSIONS, 2027)
 
 const EMMA = intakeRow({
   key: '1:11',

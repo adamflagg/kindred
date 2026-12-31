@@ -173,7 +173,7 @@ export function BulkPlaceDialog({
               className="truncate"
               title={`${familyOf(line)}: ${lineWords(line)} → ${suggestionWords(line).replace(/^Place on /, '')}`}
             >
-              {`${familyOf(line)}: ${formatExactMoney(line.amount)} → ${suggestionShort(line).replace(/^Place on /, '')}`}
+              {`${familyOf(line)}: ${formatExactMoney(line.amount)} → ${suggestionShort(line, year).replace(/^Place on /, '')}`}
               {hidden ? ' (hidden by the search)' : ''}
             </li>
           ))}

@@ -57,7 +57,7 @@ export function buildSessionComparisonData(
   // A chart point carries only the id and chart name, so find its row by both, each row once:
   // rows that share an id (0 means "no id") must not all collapse onto the first one.
   const rowOfPoint =
-    (rows: readonly SessionBreakdown[], taken: Set<SessionBreakdown>) =>
+    (rows: readonly SessionBreakdown[], year: number, taken: Set<SessionBreakdown>) =>
     (point: ChartDataPoint) => {
       const row = rows.find(
         (r) =>
@@ -65,28 +65,37 @@ export function buildSessionComparisonData(
           String(r.session_cm_id) === point['id'] &&
           // the chart name is the short form, or the full name where two sessions share a short one
           (r.session_name === point.name ||
-            transformSessionData([r], sessionDateLookup, sessionTypeLookup)[0]?.name === point.name)
+            transformSessionData([r], year, sessionDateLookup, sessionTypeLookup)[0]?.name ===
+              point.name)
       )
       if (row) taken.add(row)
       return row
     }
 
-  const currentRowOf = rowOfPoint(current, new Set())
-  const primaryData = transformSessionData(current, sessionDateLookup, sessionTypeLookup).map(
-    (point) => {
-      const row = currentRowOf(point)
-      return {
-        ...point,
-        pairKey: (row && pairKeyOfCurrent.get(row)) ?? `current-${point['id']}`,
-        ...(row && otherLength.current(row)),
-      }
+  const currentRowOf = rowOfPoint(current, seasons.year, new Set())
+  const primaryData = transformSessionData(
+    current,
+    seasons.year,
+    sessionDateLookup,
+    sessionTypeLookup
+  ).map((point) => {
+    const row = currentRowOf(point)
+    return {
+      ...point,
+      pairKey: (row && pairKeyOfCurrent.get(row)) ?? `current-${point['id']}`,
+      ...(row && otherLength.current(row)),
     }
-  )
+  })
 
   // One compare item per pair, at the place of its first prior row in the prior year's order.
-  const priorPoints = transformSessionData(prior, sessionDateLookup, sessionTypeLookup)
+  const priorPoints = transformSessionData(
+    prior,
+    seasons.priorYear,
+    sessionDateLookup,
+    sessionTypeLookup
+  )
   const compareByKey = new Map<string, ComparePoint>()
-  const priorRowOf = rowOfPoint(prior, new Set())
+  const priorRowOf = rowOfPoint(prior, seasons.priorYear, new Set())
   for (const point of priorPoints) {
     const row = priorRowOf(point)
     const pair = row && pairOfPrior.get(row)
@@ -106,6 +115,7 @@ export function buildSessionComparisonData(
   // The sessions a split or a merge links read as Session Details reads them (one rule, `buildSessionDetailRows`)
   if (serverPairs?.length) {
     const detail = buildSessionDetailRows(
+      seasons.year,
       currentRows ?? [],
       priorRows,
       true,

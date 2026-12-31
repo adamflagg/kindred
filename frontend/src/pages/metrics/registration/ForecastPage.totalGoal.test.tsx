@@ -322,7 +322,7 @@ describe("ForecastPage: a session's Max beside its goal (#2942, owner 2026-12-23
   })
 
   it('sorts and exports it', async () => {
-    expect(forecastSortValue(WITH_MAX, 'max')).toBe(110)
+    expect(forecastSortValue(WITH_MAX, 'max', 2027)).toBe(110)
     expect(forecastCsvHeaders('unavailable', false).slice(0, 10)).toEqual([
       'Session',
       'Goal',

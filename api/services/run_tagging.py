@@ -14,7 +14,7 @@ import asyncio
 from typing import Any
 
 from bunking.logging_config import get_logger
-from bunking.session_name import tiny_session_name
+from bunking.session_name import shown_name
 
 from .config_snapshot import snapshot_solver_config
 from .git_sha import get_git_sha
@@ -43,7 +43,12 @@ async def _lookup_session_short_name(pb: Any, session_cm_id: int, year: int) -> 
             session_cm_id,
         )
         return f"{session_cm_id}"
-    return tiny_session_name(record.name, record.session_type)
+    short, tiny = (_text(getattr(record, field, "")) for field in ("short_name", "tiny_name"))
+    return shown_name(year, record.name, record.session_type, "tiny", short_name=short, tiny_name=tiny)
+
+
+def _text(value: Any) -> str:
+    return value if isinstance(value, str) else ""
 
 
 # Truncation budget for scenario display names in source_label. Keeps the

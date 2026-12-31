@@ -13,6 +13,7 @@ from api.schemas.season_facts import SeasonFactsOut
 from api.services.season_facts_repository import Editor
 from api.services.season_facts_service import PriceValidationError, SeasonLockedError
 from bunking.rbac.permissions import Permission
+from bunking.session_names import Names, SessionNamesError
 from tests.unit.rbac.permission_personas import (
     PERSONA_DEVELOPMENT,
     PERSONA_FINANCE,
@@ -262,3 +263,44 @@ async def test_the_production_service_saves_as_the_editor_it_was_given() -> None
         service = _production_service(Editor(email="emma.johnson@example.com", ip="203.0.113.7"))
         await service._repo.write_deadline(2027, date(2027, 3, 1))
     assert pb.send.call_args.args[1]["body"]["by"] == "emma.johnson@example.com"
+
+
+# -- session names -------------------------------------------------------------------------------------------------------
+
+NAMES_URL = "/api/season-facts/2028/session-names"
+NAMES_BODY = {"names": [{"cm_id": 9100002, "short_name": "Session Two", "tiny_name": "S2"}]}
+
+
+@pytest.fixture
+def names_service() -> Any:
+    with patch("api.routers.season_facts._names_service") as factory:
+        factory.return_value.save = AsyncMock(return_value=None)
+        yield factory.return_value
+
+
+def test_session_names_matrix(names_service: Any) -> None:
+    allowed = {p for p, perms in PERSONAS.items() if Permission.REGISTRATION_MANAGE in perms}
+    assert_persona_access(_router(), "PUT", NAMES_URL, allowed=allowed, json=NAMES_BODY)
+
+
+def test_session_names_are_saved_as_the_person(names_service: Any) -> None:
+    response = persona_client(_router(), PERSONA_REGISTRAR).put(NAMES_URL, json=NAMES_BODY)
+    assert response.status_code == 204
+    (year, names, editor), _ = names_service.save.await_args
+    assert (year, names) == (2028, {9100002: Names("Session Two", "S2")})
+    assert editor.email == persona_user(PERSONA_REGISTRAR).email
+
+
+def test_a_refused_session_name_is_a_422_with_its_words(names_service: Any) -> None:
+    names_service.save.side_effect = SessionNamesError('Session 3: another session is already "Session Two".')
+    response = persona_client(_router(), PERSONA_REGISTRAR).put(NAMES_URL, json=NAMES_BODY)
+    assert (response.status_code, response.json()["detail"]) == (
+        422,
+        'Session 3: another session is already "Session Two".',
+    )
+
+
+def test_one_session_named_twice_in_a_save_is_refused(names_service: Any) -> None:
+    response = persona_client(_router(), PERSONA_REGISTRAR).put(NAMES_URL, json={"names": NAMES_BODY["names"] * 2})
+    assert response.status_code == 422
+    names_service.save.assert_not_awaited()

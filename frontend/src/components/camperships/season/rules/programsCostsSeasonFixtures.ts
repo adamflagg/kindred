@@ -10,7 +10,7 @@ const s = (
   endDate: string,
   type: string,
   parentId = 0
-): CatalogSession => ({ cmId, name, startDate, endDate, sortOrder: 0, type, parentId })
+): CatalogSession => ({ year: 2027, cmId, name, startDate, endDate, sortOrder: 0, type, parentId })
 
 export const SEASON: readonly CatalogSession[] = [
   s(1002101, 'Session 2', '2027-06-20', '2027-07-04', 'main'),

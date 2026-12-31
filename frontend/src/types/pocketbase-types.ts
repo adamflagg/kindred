@@ -1311,14 +1311,17 @@ export type CampSessionsRecord = {
   is_for_children?: boolean
   is_residential?: boolean
   name: string
+  names_given_for?: string
   parent_id?: number
   price?: number
   retired_at?: IsoDateString
   session_group?: RecordIdString
   session_type: CampSessionsSessionTypeOptions
+  short_name?: string
   sort_order?: number
   start_date: IsoDateString
   start_grade_id?: number
+  tiny_name?: string
   updated: IsoAutoDateString
   year: number
 }

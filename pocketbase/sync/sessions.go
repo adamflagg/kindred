@@ -50,6 +50,8 @@ const serviceNameSessions = "sessions"
 type SessionsSync struct {
 	BaseSyncService
 	groupIDMap map[int]string // Maps CampMinder group ID to PocketBase record ID
+	// CarryNames asks FastAPI to name a season's new sessions (CarrySessionNames in production). Nil skips it.
+	CarryNames func(ctx context.Context, year int) error
 }
 
 // NewSessionsSync creates a new sessions sync service
@@ -289,6 +291,8 @@ func (s *SessionsSync) Sync(ctx context.Context) error {
 		slog.Error("Error sweeping orphaned sessions", "error", err)
 		s.Stats.Errors++
 	}
+
+	s.carryNames(ctx, year)
 
 	// Force WAL checkpoint
 	if err := s.ForceWALCheckpoint(); err != nil {

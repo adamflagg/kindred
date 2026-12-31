@@ -40,6 +40,8 @@ export const queryKeys = {
   campSessionCatalog: (year: number) => ['camp-sessions', 'catalog', year] as const,
   /** Every season's session names and parents (`useSeasonIndex`): `camp-sessions`, so a completed sync refreshes it. */
   campSessionsEverySeason: () => ['camp-sessions', 'every-season'] as const,
+  /** The names staff gave every season's sessions (`SessionNamesGate`): `camp-sessions`, so a completed sync refreshes it. */
+  campSessionGivenNames: () => ['camp-sessions', 'given-names'] as const,
   allSessionsList: (year: number) => ['sessions', 'list', year] as const,
   /** One season's record: CampMinder reuses a session id across years, so the id alone names several. */
   session: (year: number, cmId: number | undefined) => ['session', year, cmId] as const,

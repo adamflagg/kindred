@@ -16,8 +16,9 @@ import {
   type SectionInView,
 } from './forecastRows'
 
-type Short = ForecastRead['short']
-const rowName = (r: SessionForecast) => sessionName(r.session_name, r.session_type, 'short')
+type Short = ReturnType<ForecastRead['short']>
+const rowName = (r: SessionForecast, year: number) =>
+  sessionName(r.session_name, r.session_type, 'short', year)
 
 const counted = (parts: ReadonlyArray<Pick<ApiTodayPriorPart, 'name' | 'prior'>>, short: Short) => (
   <Joined
@@ -35,10 +36,11 @@ const sum = (
   row: SessionForecast,
   figure: number,
   parts: readonly ApiTodayPriorPart[],
+  year: number,
   short: Short
 ) => (
   <>
-    {rowName(row)} <Figure>{formatCount(figure)}</Figure> ={' '}
+    {rowName(row, year)} <Figure>{formatCount(figure)}</Figure> ={' '}
     {parts.map((p, i) => (
       <Fragment key={i}>
         {i > 0 && (p.prior < 0 ? ' − ' : ' + ')}
@@ -59,7 +61,7 @@ function dottedNotes(rows: readonly SessionForecast[], { year, short }: Forecast
   const lines = SEASONS.flatMap(([back, figure, parts]) => {
     const dotted = rows.flatMap((r) => {
       const [n, p] = [r[figure], r[parts]]
-      return n !== null && p ? [sum(r, n, p, short)] : []
+      return n !== null && p ? [sum(r, n, p, year, short(year - back))] : []
     })
     return dotted.length
       ? [
@@ -89,11 +91,11 @@ function dottedNotes(rows: readonly SessionForecast[], { year, short }: Forecast
   return [{ key: 'dotted', text }, ...lines]
 }
 
-function cabinNote(section: SectionInView, showPrior: boolean) {
+function cabinNote(section: SectionInView, showPrior: boolean, year: number) {
   const gone = showPrior
     ? section.groups.flatMap(({ session: s }) =>
         s.prior_cabins_not_offered && s.prior_year_count !== null
-          ? [{ name: rowName(s), of: s.prior_year_count, n: s.prior_cabins_not_offered }]
+          ? [{ name: rowName(s, year), of: s.prior_year_count, n: s.prior_cabins_not_offered }]
           : []
       )
     : []
@@ -108,9 +110,11 @@ function cabinNote(section: SectionInView, showPrior: boolean) {
 export function GoalCountNote({
   total,
   rows,
+  year,
 }: {
   total: SessionForecast
   rows: readonly SessionForecast[]
+  year: number
 }) {
   return (
     <CountNote
@@ -118,6 +122,7 @@ export function GoalCountNote({
       set="goal"
       counted={total.goal_enrolled}
       enrolled={total.enrolled}
+      year={year}
       left={rows.filter((r) => r.enrolled > 0 && !r.participant_goal)}
     />
   )
@@ -127,9 +132,11 @@ export function GoalCountNote({
 export function MaxCountNote({
   total,
   rows,
+  year,
 }: {
   total: SessionForecast
   rows: readonly SessionForecast[]
+  year: number
 }) {
   return (
     <CountNote
@@ -137,6 +144,7 @@ export function MaxCountNote({
       set="Max"
       counted={total.max_enrolled}
       enrolled={total.enrolled}
+      year={year}
       left={rows.filter((r) => r.enrolled > 0 && r.max == null)}
     />
   )
@@ -148,12 +156,14 @@ function CountNote({
   counted,
   enrolled,
   left,
+  year,
 }: {
   counts: string
   set: 'goal' | 'Max'
   counted: number | null | undefined
   enrolled: number
   left: readonly SessionForecast[]
+  year: number
 }) {
   if (counted == null) return null
   return (
@@ -163,17 +173,17 @@ function CountNote({
       {left.length > 0 && (
         <>
           {' '}
-          Left out: <Joined items={leftOut(left)} mark=";" />.
+          Left out: <Joined items={leftOut(left, year)} mark=";" />.
         </>
       )}
     </>
   )
 }
 
-const leftOut = (rows: readonly SessionForecast[]) =>
+const leftOut = (rows: readonly SessionForecast[], year: number) =>
   rows.map((r) => (
     <>
-      {rowName(r)} <Figure>{formatCount(r.enrolled)}</Figure>
+      {rowName(r, year)} <Figure>{formatCount(r.enrolled)}</Figure>
     </>
   ))
 
@@ -181,14 +191,15 @@ function gapNote(
   figure: 'goal is blank' | 'Max is not set',
   session: SessionForecast,
   missing: readonly string[],
-  short: Short
+  { year, short }: ForecastRead
 ): string {
-  const blank = `${rowName(session)}'s ${figure} until`
-  const cabins = missing.filter((name) => name !== session.session_name)
+  const named = missing.filter((name) => name !== session.session_name)
+  const cabins = named.map(short(year))
+  const blank = `${rowName(session, year)}'s ${figure} until`
   if (cabins.length === missing.length)
-    return `${blank} ${cabins.map((name) => short(name)).join(' and ')} ${cabins.length === 1 ? 'has' : 'have'} one too.`
+    return `${blank} ${cabins.join(' and ')} ${cabins.length === 1 ? 'has' : 'have'} one too.`
   return cabins.length
-    ? `${blank} it and ${cabins.map((name) => short(name)).join(' and ')} have one too.`
+    ? `${blank} it and ${cabins.join(' and ')} have one too.`
     : `${blank} it has one of its own, not only its all-gender cabins.`
 }
 
@@ -210,7 +221,7 @@ const outsideNote = (
     return named?.length
       ? [
           <>
-            {counted(named, short)} ({String(year - back)})
+            {counted(named, short(year - back))} ({String(year - back)})
           </>,
         ]
       : []
@@ -242,7 +253,7 @@ function unmatchedNote(section: SectionInView, read: ForecastRead) {
       {String(read.year - 1)}:{' '}
       {counted(
         alone.map((s) => ({ name: s.session_name, prior: s.enrolled })),
-        read.short
+        read.short(read.year)
       )}
       .
     </>
@@ -257,11 +268,11 @@ export function ForecastSessionNotes({
   section: SectionInView
   read: ForecastRead
 }) {
-  const { year, showPrior, short } = read
+  const { year, showPrior } = read
   const rows = section.groups.map((g) => g.session)
   const notes = [
     ...(showPrior ? dottedNotes(rows, read) : []),
-    ...cabinNote(section, showPrior).map(({ key, gone }) => ({
+    ...cabinNote(section, showPrior, year).map(({ key, gone }) => ({
       key,
       text: (
         <>
@@ -282,7 +293,7 @@ export function ForecastSessionNotes({
         ? [
             {
               key: `goal-${String(r.session_cm_id)}`,
-              text: gapNote('goal is blank', r, r.goal_missing, short),
+              text: gapNote('goal is blank', r, r.goal_missing, read),
             },
           ]
         : []
@@ -292,16 +303,21 @@ export function ForecastSessionNotes({
         ? [
             {
               key: `max-${String(r.session_cm_id)}`,
-              text: gapNote('Max is not set', r, r.max_missing, short),
+              text: gapNote('Max is not set', r, r.max_missing, read),
             },
           ]
         : []
     ),
     ...(section.withTotal && section.total && countsLessThanEnrolled(section.total)
-      ? [{ key: 'goal-total', text: <GoalCountNote total={section.total} rows={rows} /> }]
+      ? [
+          {
+            key: 'goal-total',
+            text: <GoalCountNote total={section.total} rows={rows} year={year} />,
+          },
+        ]
       : []),
     ...(section.withTotal && section.total && maxCountsLessThanEnrolled(section.total)
-      ? [{ key: 'max-total', text: <MaxCountNote total={section.total} rows={rows} /> }]
+      ? [{ key: 'max-total', text: <MaxCountNote total={section.total} rows={rows} year={year} /> }]
       : []),
     ...section.outside.map((row) => ({ key: row.kind, text: outsideNote(row, section, read) })),
     ...(showPrior ? unmatchedNote(section, read) : []),

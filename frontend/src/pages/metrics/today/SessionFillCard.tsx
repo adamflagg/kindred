@@ -63,7 +63,7 @@ interface Props {
 export function SessionFillHead({ data, oneSession: picked, basis, onBasis, notes }: Props) {
   const location = useLocation()
   const oneSession = cabinsOf(data, picked)
-  const rows = scopeRows(data.rows, oneSession !== null, data.session_types ?? {})
+  const rows = scopeRows(data.rows, oneSession !== null, data.session_types ?? {}, data.year)
   const byMax = basis === 'max'
   const maxKnown = data.rows.some((r) => r.max != null)
   const goalsKnown =
@@ -80,10 +80,10 @@ export function SessionFillHead({ data, oneSession: picked, basis, onBasis, note
         {notes.sessions !== undefined && <DefRef n={notes.sessions} />}
         {byMax &&
           !maxKnown &&
-          ` · ${maxGap(data.rows.length === 1 && data.rows[0] ? maxWaits(data.rows[0]) : [])}`}
+          ` · ${maxGap(data.rows.length === 1 && data.rows[0] ? maxWaits(data.rows[0], data.year) : [])}`}
         {!byMax &&
           !goalsKnown &&
-          ` · ${data.rows.length === 1 && data.rows[0] ? goalGap(data.rows[0], data.session_types ?? {}) : 'goal not set yet'}`}
+          ` · ${data.rows.length === 1 && data.rows[0] ? goalGap(data.rows[0], data.session_types ?? {}, data.year) : 'goal not set yet'}`}
         {data.duration &&
           data.rows.length > 0 &&
           priorBasisOf(data) === 'same_point' &&
@@ -131,7 +131,7 @@ export function SessionFillTable({
   notes,
 }: Omit<Props, 'onBasis'>) {
   const oneSession = cabinsOf(data, picked)
-  const rows = scopeRows(data.rows, oneSession !== null, data.session_types ?? {})
+  const rows = scopeRows(data.rows, oneSession !== null, data.session_types ?? {}, data.year)
   const total = fillTotal(rows, data.total)
   const groups = fillGroups(rows, data.total?.outside_rows)
   const withTotal = !data.duration || groups.some((g) => g.rows.length + g.outside.length > 1)
@@ -278,7 +278,7 @@ export function SessionFillTable({
                   {[
                     outsideLabel(r.kind, data.year),
                     ...(r.prior_parts ?? []).map((p) =>
-                      listedSessionName(p.name, data.session_types ?? {})
+                      listedSessionName(p.name, data.session_types ?? {}, data.prior_year)
                     ),
                   ].join(' · ')}
                 </td>

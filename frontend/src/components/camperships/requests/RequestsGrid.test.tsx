@@ -24,6 +24,7 @@ import {
 } from './gridFixtures'
 import { RequestsGrid } from './RequestsGrid'
 import { CM_PENDING_WORD, filterRows, GRID_COLUMNS, NO_FILTERS, requestView } from './views'
+import { aidTinyNamer } from '../sessions/sessionShort'
 
 let highlights: Array<string | null> = []
 const open = vi.fn()
@@ -65,6 +66,7 @@ function Grid({
   return (
     <MemoryRouter>
       <RequestsGrid
+        sessionOf={aidTinyNamer([], 2027)}
         rows={filterRows(rows, view.key, NO_FILTERS)}
         view={view}
         showIds={showIds}

@@ -48,11 +48,11 @@ export function captionOf(side: Side, right: number, newest: number): string {
 }
 
 /** "with AG 2 (7-8), adult registration": the sessions that ride with this one and have no history of their own. */
-export function riderWords(riders: readonly ExplorerRider[]): string {
+export function riderWords(riders: readonly ExplorerRider[], season: number): string {
   const names = riders.map((r) =>
     r.session_type === 'family_adult'
       ? 'adult registration'
-      : sessionName(r.name, r.session_type, 'short')
+      : sessionName(r.name, r.session_type, 'short', season)
   )
   return `with ${names.join(', ')}`
 }

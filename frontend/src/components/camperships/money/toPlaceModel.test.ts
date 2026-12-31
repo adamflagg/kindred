@@ -101,7 +101,7 @@ describe('the line and its cells (design-language §13, §14, §15)', () => {
 
   it('short-names a candidate by its session, and a household request with ⌂ and the household label', () => {
     const [emma] = JOHNSON_SPLIT.candidates
-    expect(emma && candidateShort(emma, JOHNSON_SPLIT)).toBe('Emma Johnson · Session 2')
+    expect(emma && candidateShort(emma, JOHNSON_SPLIT, 2027)).toBe('Emma Johnson · Session 2')
     const household = {
       ...(emma as NonNullable<typeof emma>),
       person_cm_id: 0,
@@ -110,18 +110,22 @@ describe('the line and its cells (design-language §13, §14, §15)', () => {
       session_type: 'family',
     }
     expect(
-      candidateShort(household, { ...JOHNSON_SPLIT, household_label: 'Mia & Noah Johnson' })
+      candidateShort(household, { ...JOHNSON_SPLIT, household_label: 'Mia & Noah Johnson' }, 2027)
     ).toBe('⌂ Mia & Noah Johnson · FC2')
     // A household that shares the line's requests is named by its family, as the long form does.
     expect(
-      candidateShort({ ...household, household_cm_id: 1000009, family: 'Johnson' }, JOHNSON_SPLIT)
+      candidateShort(
+        { ...household, household_cm_id: 1000009, family: 'Johnson' },
+        JOHNSON_SPLIT,
+        2027
+      )
     ).toBe('⌂ Johnson household · FC2')
   })
 })
 
 describe('what Confirm says for a line with no suggestion (mock `fx`)', () => {
   it('says a no-request line has nothing to mark Posted, and what to do instead', () => {
-    expect(noSuggestionEffects(SAM_NO_REQUEST)).toEqual([
+    expect(noSuggestionEffects(SAM_NO_REQUEST, 2027)).toEqual([
       {
         sym: 'hand',
         lead: 'Nothing to mark Posted',
@@ -143,7 +147,7 @@ describe('what Confirm says for a line with no suggestion (mock `fx`)', () => {
         { ...(samuel as NonNullable<typeof samuel>), not_yet_in_campminder: 900 },
       ],
     }
-    expect(noSuggestionEffects(tied)).toEqual([
+    expect(noSuggestionEffects(tied, 2027)).toEqual([
       {
         sym: 'hand',
         lead: "The dashboard doesn't choose",
@@ -154,7 +158,7 @@ describe('what Confirm says for a line with no suggestion (mock `fx`)', () => {
   })
 
   it('has nothing to add for a line that has a suggestion', () => {
-    expect(noSuggestionEffects(CHEN_EXACT)).toEqual([])
+    expect(noSuggestionEffects(CHEN_EXACT, 2027)).toEqual([])
   })
 
   it('draws the opened row’s line without its amount, which is drawn bold before it', () => {
@@ -174,10 +178,10 @@ describe('the suggestion and what Confirm does (§4.10; D146, D152)', () => {
   })
 
   it('has a short bold form for the cell: a place, a split by its amounts, or why there is none', () => {
-    expect(suggestionShort(CHEN_EXACT)).toBe('Place on Olivia Chen · Quest')
-    expect(suggestionShort(JOHNSON_SPLIT)).toBe('Split $2,200 / $1,420')
-    expect(suggestionShort(SAM_NO_REQUEST)).toBe('Nothing to suggest: no request')
-    expect(suggestionShort({ ...GARCIA_WITHHELD, suggestion: null })).toBe('No suggestion')
+    expect(suggestionShort(CHEN_EXACT, 2027)).toBe('Place on Olivia Chen · Quest')
+    expect(suggestionShort(JOHNSON_SPLIT, 2027)).toBe('Split $2,200 / $1,420')
+    expect(suggestionShort(SAM_NO_REQUEST, 2027)).toBe('Nothing to suggest: no request')
+    expect(suggestionShort({ ...GARCIA_WITHHELD, suggestion: null }, 2027)).toBe('No suggestion')
   })
 
   it('says two equal matches when the dashboard will not choose between them (D12)', () => {
@@ -192,35 +196,35 @@ describe('the suggestion and what Confirm does (§4.10; D146, D152)', () => {
         { ...(samuel as NonNullable<typeof samuel>), not_yet_in_campminder: 900 },
       ],
     }
-    expect(suggestionShort(tied)).toBe('No suggestion: two equal matches')
-    expect(evidenceLines(tied)).toEqual([
+    expect(suggestionShort(tied, 2027)).toBe('No suggestion: two equal matches')
+    expect(evidenceLines(tied, 2027)).toEqual([
       '○ Emma Johnson · Session 2 and Samuel Johnson · Session 2 each need exactly $900',
       '○ the dashboard never chooses between equal matches',
     ])
-    expect(confirmCell(tied)).toMatchObject({ sym: 'hand', words: 'Pick one of 2' })
+    expect(confirmCell(tied, 2027)).toMatchObject({ sym: 'hand', words: 'Pick one of 2' })
   })
 
   it('shows the evidence one fact per line, each with a check', () => {
-    expect(evidenceLines(CHEN_EXACT)).toEqual([
+    expect(evidenceLines(CHEN_EXACT, 2027)).toEqual([
       '✓ exact amount ($1,500)',
       "✓ the family's only request",
     ])
-    expect(evidenceLines(SAM_NO_REQUEST)).toEqual([])
+    expect(evidenceLines(SAM_NO_REQUEST, 2027)).toEqual([])
   })
 
   it('draws the rounds it marks Posted as ✓ lines, and a part nothing is marked on as a plain place', () => {
-    expect(confirmEffects(JOHNSON_SPLIT)).toEqual([
+    expect(confirmEffects(JOHNSON_SPLIT, 2027)).toEqual([
       { sym: 'ok', lead: 'Marks Posted', text: ' · Emma Johnson · Session 2 · R2 · $780' },
       { sym: 'info', text: 'Places $1,420 on Samuel Johnson · Session 2' },
     ])
-    expect(confirmEffects(CHEN_EXACT)).toEqual([
+    expect(confirmEffects(CHEN_EXACT, 2027)).toEqual([
       { sym: 'ok', lead: 'Marks Posted', text: ' · Olivia Chen · Quest · R2 · $1,500' },
     ])
-    expect(confirmEffects(SAM_NO_REQUEST)).toEqual([])
+    expect(confirmEffects(SAM_NO_REQUEST, 2027)).toEqual([])
   })
 
   it('lays the owner’s 10-03 “not marked Posted” sentence out in short lines from its parts (★6)', () => {
-    expect(confirmEffects(GARCIA_WITHHELD)).toEqual([
+    expect(confirmEffects(GARCIA_WITHHELD, 2027)).toEqual([
       { sym: 'info', text: 'Places $600 on Liam Garcia · Session 2' },
       {
         sym: 'warn',
@@ -247,13 +251,13 @@ describe('the suggestion and what Confirm does (§4.10; D146, D152)', () => {
         ],
       },
     }
-    const warn = confirmEffects(many).find((l) => l.sym === 'warn')
+    const warn = confirmEffects(many, 2027).find((l) => l.sym === 'warn')
     expect(warn?.text).toBe(': after the Apr 3 posting')
     expect(warn?.items).toEqual([
       'income corrected Apr 20',
       'a request in this family was changed (Oct 8)',
     ])
-    const one = confirmEffects(GARCIA_WITHHELD).find((l) => l.sym === 'warn')
+    const one = confirmEffects(GARCIA_WITHHELD, 2027).find((l) => l.sym === 'warn')
     expect(one?.items).toBeUndefined()
   })
 
@@ -273,7 +277,7 @@ describe('the suggestion and what Confirm does (§4.10; D146, D152)', () => {
         ],
       },
     }
-    const lines = confirmEffects(again)
+    const lines = confirmEffects(again, 2027)
     const withheld = lines.filter((l) => l.sym === 'warn')
     expect(withheld).toHaveLength(2)
     expect(withheld[0]?.text).toBe(': income corrected Apr 20, after the Apr 3 posting')
@@ -304,7 +308,7 @@ describe('the suggestion and what Confirm does (§4.10; D146, D152)', () => {
         ],
       },
     }
-    expect(confirmEffects(line)).toEqual([
+    expect(confirmEffects(line, 2027)).toEqual([
       { sym: 'info', text: 'Places $1,500 on Olivia Chen · Quest' },
       {
         sym: 'hand',
@@ -332,7 +336,7 @@ describe('the suggestion and what Confirm does (§4.10; D146, D152)', () => {
         ],
       },
     }
-    expect(confirmEffects(line).at(-1)).toEqual({
+    expect(confirmEffects(line, 2027).at(-1)).toEqual({
       sym: 'hand',
       lead: 'R1 stays unchecked',
       text: ': you unchecked Posted',
@@ -350,16 +354,22 @@ describe('the suggestion and what Confirm does (§4.10; D146, D152)', () => {
         would_leave: [{ request_id: 'reqolivia000003', round: 2, why: 'The server’s words' }],
       },
     }
-    expect(confirmEffects(line).at(-1)).toMatchObject({ sym: 'hand', text: ': The server’s words' })
+    expect(confirmEffects(line, 2027).at(-1)).toMatchObject({
+      sym: 'hand',
+      text: ': The server’s words',
+    })
   })
 
   it('has one short cell for the table, symbol first: ✓ posted, ○ by hand, ⚠ withheld', () => {
-    expect(confirmCell(JOHNSON_SPLIT)).toMatchObject({ sym: 'ok', words: 'R2 Posted · $780' })
-    expect(confirmCell(GARCIA_WITHHELD)).toMatchObject({ sym: 'warn', words: 'R2 by hand' })
-    expect(confirmCell(SAM_NO_REQUEST)).toMatchObject({ sym: null, words: 'Nothing to confirm' })
-    expect(confirmSummary(JOHNSON_SPLIT)).toBe('✓ R2 Posted · $780')
-    expect(confirmSummary(GARCIA_WITHHELD)).toBe('⚠ R2 by hand')
-    expect(confirmSummary(SAM_NO_REQUEST)).toBe('Nothing to confirm')
+    expect(confirmCell(JOHNSON_SPLIT, 2027)).toMatchObject({ sym: 'ok', words: 'R2 Posted · $780' })
+    expect(confirmCell(GARCIA_WITHHELD, 2027)).toMatchObject({ sym: 'warn', words: 'R2 by hand' })
+    expect(confirmCell(SAM_NO_REQUEST, 2027)).toMatchObject({
+      sym: null,
+      words: 'Nothing to confirm',
+    })
+    expect(confirmSummary(JOHNSON_SPLIT, 2027)).toBe('✓ R2 Posted · $780')
+    expect(confirmSummary(GARCIA_WITHHELD, 2027)).toBe('⚠ R2 by hand')
+    expect(confirmSummary(SAM_NO_REQUEST, 2027)).toBe('Nothing to confirm')
   })
 
   it('names a round once in the cell when a split leaves it on two requests (the title names both)', () => {
@@ -372,13 +382,15 @@ describe('the suggestion and what Confirm does (§4.10; D146, D152)', () => {
         would_not_tick: [withheld, { ...withheld, request_id: 'req-other' }],
       },
     }
-    expect(confirmCell(split)).toMatchObject({ sym: 'warn', words: 'R2 by hand' })
+    expect(confirmCell(split, 2027)).toMatchObject({ sym: 'warn', words: 'R2 by hand' })
   })
 
   it('carries the full words of the cell in its title', () => {
-    expect(confirmCell(GARCIA_WITHHELD).title).toContain('R2 not marked Posted')
-    expect(confirmCell(JOHNSON_SPLIT).title).toContain('Marks Posted')
-    expect(confirmCell(SAM_NO_REQUEST).title).toBe('Nothing to confirm: no request to mark Posted')
+    expect(confirmCell(GARCIA_WITHHELD, 2027).title).toContain('R2 not marked Posted')
+    expect(confirmCell(JOHNSON_SPLIT, 2027).title).toContain('Marks Posted')
+    expect(confirmCell(SAM_NO_REQUEST, 2027).title).toBe(
+      'Nothing to confirm: no request to mark Posted'
+    )
   })
 
   it('says it marks nothing Posted when no round is covered in full (D146)', () => {
@@ -390,9 +402,9 @@ describe('the suggestion and what Confirm does (§4.10; D146, D152)', () => {
         would_lock: 0,
       },
     }
-    expect(confirmEffects(none).at(-1)).toEqual({ sym: 'info', text: NOTHING_MARKED })
+    expect(confirmEffects(none, 2027).at(-1)).toEqual({ sym: 'info', text: NOTHING_MARKED })
     expect(NOTHING_MARKED).toBe('Marks nothing Posted.')
-    expect(confirmCell(none)).toMatchObject({ sym: null, words: 'Nothing marked' })
+    expect(confirmCell(none, 2027)).toMatchObject({ sym: null, words: 'Nothing marked' })
   })
 
   it('reads a fresh preview in place of the read’s when one is given (P-4)', () => {
@@ -402,12 +414,12 @@ describe('the suggestion and what Confirm does (§4.10; D146, D152)', () => {
       would_leave: [],
       would_not_tick: [],
     }
-    expect(confirmEffects(CHEN_EXACT, fresh)).toEqual([
+    expect(confirmEffects(CHEN_EXACT, 2027, fresh)).toEqual([
       { sym: 'ok', lead: 'Marks Posted', text: ' · Olivia Chen · Quest · R2 · $1,400' },
     ])
     expect(confirmBody(CHEN_EXACT, fresh)).toMatchObject({ expected_locked: '1400.00' })
     // No suggestion: nothing to confirm, whatever a preview says.
-    expect(confirmEffects(SAM_NO_REQUEST, fresh)).toEqual([])
+    expect(confirmEffects(SAM_NO_REQUEST, 2027, fresh)).toEqual([])
   })
 
   it("sends the suggestion's parts and what it showed it would lock, exact to the cent", () => {
@@ -589,11 +601,11 @@ describe('the other ways to place a line (§8.1; D12; part 1b)', () => {
       would_not_tick: [],
       parts: [{ request_id: 'reqliamquest005', amount: 600 }],
     }
-    expect(confirmEffects({ ...GARCIA_WITHHELD, suggestion: null }, would)).toEqual([
+    expect(confirmEffects({ ...GARCIA_WITHHELD, suggestion: null }, 2027, would)).toEqual([
       { sym: 'ok', lead: 'Marks Posted', text: ' · Liam Garcia · Quest · R1 · $600' },
     ])
     expect(
-      confirmEffects(JOHNSON_SPLIT, {
+      confirmEffects(JOHNSON_SPLIT, 2027, {
         would_tick: [],
         would_lock: 0,
         would_leave: [],

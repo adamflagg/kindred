@@ -6,6 +6,7 @@ import { queryKeys } from '../../utils/queryKeys'
 import { isRetired } from '../../utils/retired'
 
 export interface CatalogSession {
+  readonly year: number
   readonly cmId: number
   readonly name: string
   readonly startDate: string
@@ -43,6 +44,7 @@ function useCatalogQuery(year: number) {
         sort: 'start_date,sort_order,cm_id',
       })
       return rows.map((r): CatalogSession => ({
+        year,
         cmId: r.cm_id,
         name: r.name,
         startDate: r.start_date,

@@ -52,7 +52,7 @@ const SESSIONS: IntakeSessionOut[] = [
   { session_cm_id: FC3, name: 'Family Camp 3', session_type: 'family', program_key: 'family_camp' },
   { session_cm_id: FC6, name: 'Family Camp 6', session_type: 'family', program_key: 'family_camp' },
 ]
-const names = sessionIndex(SESSIONS)
+const names = sessionIndex(SESSIONS, 2027)
 const programs = { summer: 'At Camp', family_camp: 'Family Camp' }
 const PROGRAMS = { ...programs, bmitzvah: 'B*Mitzvah' }
 
@@ -375,15 +375,18 @@ describe('Sessions (B3)', () => {
 // before their registration was counted as the weekend's. The line itself stays on the weekend.
 describe('an adult registered through Adult Reg', () => {
   const FC6_ADULTS = 2000306
-  const withAdults = sessionIndex([
-    ...SESSIONS,
-    {
-      session_cm_id: FC6_ADULTS,
-      name: 'Adult Reg: Family Camp 6',
-      session_type: 'family_adult',
-      program_key: '',
-    },
-  ])
+  const withAdults = sessionIndex(
+    [
+      ...SESSIONS,
+      {
+        session_cm_id: FC6_ADULTS,
+        name: 'Adult Reg: Family Camp 6',
+        session_type: 'family_adult',
+        program_key: '',
+      },
+    ],
+    2027
+  )
   const grace = intakeRow({
     key: '9:91',
     camper_name: 'Grace Okafor',

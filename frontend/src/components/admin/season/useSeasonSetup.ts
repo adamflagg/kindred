@@ -119,14 +119,14 @@ export function useSeasonSetup(year: number) {
   // sessions that then disappear.
   const loaded = useMemo(() => {
     if (!sessions || !facts || !dates || !grades || !threshold || !goals) return null
-    const rows: SetupRow[] = buildRows(sessions.map(toSetupSession), grades, goals, facts)
+    const rows: SetupRow[] = buildRows(sessions.map(toSetupSession), grades, goals, facts, year)
     const stored: StoredSeason = {
       records: [...dates, ...threshold],
       deadline: facts.application_deadline,
       locked: facts.locked,
     }
     return { rows, stored, locked: facts.locked, grades, threshold, goals }
-  }, [sessions, facts, dates, grades, threshold, goals])
+  }, [sessions, facts, dates, grades, threshold, goals, year])
 
   const reads = [factsRead, sessionsRead, datesRead, gradesRead, thresholdRead, goalsRead]
 

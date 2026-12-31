@@ -128,7 +128,7 @@ describe('sessionName — one row per program per form', () => {
   for (const [program, sessionType, name, row] of TABLE) {
     describe(`${program}: ${name}`, () => {
       it.each(SESSION_NAME_FORMS)('%s', (form) => {
-        expect(sessionName(name, sessionType, form)).toBe(row[form])
+        expect(sessionName(name, sessionType, form, 2027)).toBe(row[form])
       })
     })
   }
@@ -141,15 +141,15 @@ describe('sessionName — an Adult Reg session reads as its weekend, plus "Adult
     ['adult reg:  Family Camp 2 (Pride Weekend)', 'Family Camp 2: Pride Weekend'],
   ])('%s', (adultReg, weekend) => {
     for (const form of ['short', 'tiny'] as const) {
-      expect(sessionName(adultReg, 'family_adult', form)).toBe(
-        `${sessionName(weekend, 'family', form)} Adults`
+      expect(sessionName(adultReg, 'family_adult', form, 2027)).toBe(
+        `${sessionName(weekend, 'family', form, 2027)} Adults`
       )
     }
   })
 
   it('never falls through to the summer rules', () => {
-    expect(sessionName('Adult Reg: Family Camp 6', 'family_adult', 'tiny')).not.toBe(
-      sessionName('Adult Reg: Family Camp 6', 'main', 'tiny')
+    expect(sessionName('Adult Reg: Family Camp 6', 'family_adult', 'tiny', 2027)).not.toBe(
+      sessionName('Adult Reg: Family Camp 6', 'main', 'tiny', 2027)
     )
   })
 })
@@ -162,19 +162,19 @@ describe('sessionName — the closed set of forms', () => {
 
 describe('sessionName — an empty name', () => {
   it.each(SESSION_NAME_FORMS)('%s is empty: the page says what a missing name reads as', (form) => {
-    expect(sessionName('', 'main', form)).toBe('')
-    expect(sessionName('', 'family', form)).toBe('')
+    expect(sessionName('', 'main', form, 2027)).toBe('')
+    expect(sessionName('', 'family', form, 2027)).toBe('')
   })
 })
 
 describe('sessionName — the type decides, never the name', () => {
   const ag = 'All-Gender Cabin-Session 2 (7th & 8th grades)'
   it.each(['', 'main'])('an AG name typed %j is taken at its word', (type) => {
-    expect(sessionName(ag, type, 'short')).toBe(ag)
+    expect(sessionName(ag, type, 'short', 2027)).toBe(ag)
   })
 
   it('an AG cabin named as its parent (the record decided) reads as that name', () => {
-    expect(sessionName('Session 2', 'ag', 'short')).toBe('Session 2')
+    expect(sessionName('Session 2', 'ag', 'short', 2027)).toBe('Session 2')
   })
 })
 
@@ -192,7 +192,7 @@ describe('sessionName — tiny never invents an abbreviation', () => {
     ['JFAM Spring Gathering: Sukkot', 'JFAM Spring Gathering'],
     ['Keshet Weekend', 'Keshet Weekend'],
   ])('an unmapped family weekend, %j, reads whole', (name, expected) => {
-    const tiny = sessionName(name, 'family', 'tiny')
+    const tiny = sessionName(name, 'family', 'tiny', 2027)
     expect(tiny).toBe(expected)
     expect(tiny).not.toMatch(INITIALS)
   })
@@ -208,16 +208,16 @@ describe('sessionName — tiny never invents an abbreviation', () => {
     ["Men's Retreat 2", "Men's Retreat 2"],
     ['Winter Service Weekend', 'Winter Service Weekend'],
   ])('an adult program, %j, is never abbreviated', (name, expected) => {
-    const tiny = sessionName(name, 'adult', 'tiny')
+    const tiny = sessionName(name, 'adult', 'tiny', 2027)
     expect(tiny).toBe(expected)
     expect(tiny).not.toMatch(INITIALS)
   })
 
   it('still abbreviates what CampMinder numbered or the owner mapped', () => {
-    expect(sessionName('Family Camp 1: Memorial Day Weekend', 'family', 'tiny')).toBe('FC1')
-    expect(sessionName('Spring Family Camp', 'family', 'tiny')).toBe('FC1')
-    expect(sessionName('JFAM Winter Family Camp', 'family', 'tiny')).toBe('WFC')
-    expect(sessionName('Ready, Set, Camp', 'family', 'tiny')).toBe('RSC')
+    expect(sessionName('Family Camp 1: Memorial Day Weekend', 'family', 'tiny', 2027)).toBe('FC1')
+    expect(sessionName('Spring Family Camp', 'family', 'tiny', 2027)).toBe('FC1')
+    expect(sessionName('JFAM Winter Family Camp', 'family', 'tiny', 2027)).toBe('WFC')
+    expect(sessionName('Ready, Set, Camp', 'family', 'tiny', 2027)).toBe('RSC')
   })
 })
 
@@ -230,7 +230,7 @@ describe('sessionName — short', () => {
     ['Spring Service Weekend ($118 fee)', 'adult', 'Spring Service Weekend'],
     ['Session 2 (Grades 4-6)', 'main', 'Session 2 (Grades 4-6)'],
   ])('%j (%s) → %s', (name, type, expected) => {
-    expect(sessionName(name, type, 'short')).toBe(expected)
+    expect(sessionName(name, type, 'short', 2027)).toBe(expected)
   })
 
   it.each([
@@ -239,12 +239,12 @@ describe('sessionName — short', () => {
     ['Session B (All-Gender Cabins)', 'AG B'],
     ['AG-Session 3 (4th - 6th grades)', 'AG 3 (4-6)'],
   ])('AG %j → %s', (name, expected) => {
-    expect(sessionName(name, 'ag', 'short')).toBe(expected)
+    expect(sessionName(name, 'ag', 'short', 2027)).toBe(expected)
   })
 
   it('never cuts a long name', () => {
     const long = 'Some Very Long Session Name That Goes On Forever'
-    expect(sessionName(long, 'main', 'short')).toBe(long)
+    expect(sessionName(long, 'main', 'short', 2027)).toBe(long)
   })
 })
 
@@ -254,7 +254,7 @@ describe('sessionName — tiny, for summer', () => {
     readFileSync(resolve(__dirname, '../../../tests/fixtures/session_name_cases.json'), 'utf-8')
   ) as { cases: Array<{ name: string; session_type: string; tiny: string }> }
   it.each(cases)('$name ($session_type) → $tiny, as the solver prints it', (c) => {
-    expect(sessionName(c.name, c.session_type, 'tiny')).toBe(c.tiny)
+    expect(sessionName(c.name, c.session_type, 'tiny', 2027)).toBe(c.tiny)
   })
 
   it.each([
@@ -268,7 +268,7 @@ describe('sessionName — tiny, for summer', () => {
     ['Week 2a Program', 'main', '2a'],
     ['Special Event', 'main', 'Special'],
   ])('%j (%s) → %s', (name, type, expected) => {
-    expect(sessionName(name, type, 'tiny')).toBe(expected)
+    expect(sessionName(name, type, 'tiny', 2027)).toBe(expected)
   })
 })
 
@@ -285,7 +285,7 @@ describe('seasonSessionNames', () => {
   const adult = (name: string) => ({ name, session_type: 'adult' })
 
   it('two that would print the same tiny name both print their short one', () => {
-    expect(seasonSessionNames([s2, ag('5th & 6th'), ag('7th & 8th')], 'tiny')).toEqual([
+    expect(seasonSessionNames([s2, ag('5th & 6th'), ag('7th & 8th')], 'tiny', 2027)).toEqual([
       'S2',
       'AG 2 (5-6)',
       'AG 2 (7-8)',
@@ -297,14 +297,14 @@ describe('seasonSessionNames', () => {
       name,
       session_type: 'family',
     })) as [TypedSessionName, TypedSessionName]
-    expect(seasonSessionNames([dated], 'tiny')).toEqual(['FC6'])
-    expect(seasonSessionNames([dated, plain], 'tiny')).toEqual([dated.name, plain.name])
+    expect(seasonSessionNames([dated], 'tiny', 2027)).toEqual(['FC6'])
+    expect(seasonSessionNames([dated, plain], 'tiny', 2027)).toEqual([dated.name, plain.name])
   })
 
   it('goes on to the full name when the short ones are the same too', () => {
     const [two, three] = [adult("Women's Weekend (2 nights)"), adult("Women's Weekend (3 nights)")]
-    expect(seasonSessionNames([two, three], 'tiny')).toEqual([two.name, three.name])
-    expect(seasonSessionNames([two, three], 'short')).toEqual([two.name, three.name])
+    expect(seasonSessionNames([two, three], 'tiny', 2027)).toEqual([two.name, three.name])
+    expect(seasonSessionNames([two, three], 'short', 2027)).toEqual([two.name, three.name])
   })
 
   it('skips a short name that says less than the tiny one', () => {
@@ -313,15 +313,15 @@ describe('seasonSessionNames', () => {
       { name: 'Taste of Camp', session_type: 'main' },
       { name: 'A Taste of Camp (All-Gender Cabin)', session_type: 'ag' },
     ]
-    expect(seasonSessionNames([taste, cabin], 'tiny')).toEqual([taste.name, cabin.name])
+    expect(seasonSessionNames([taste, cabin], 'tiny', 2027)).toEqual([taste.name, cabin.name])
   })
 
   it('a name nothing clashes with stays as it is', () => {
-    expect(seasonSessionNames([s2, ag('7th & 8th')], 'tiny')).toEqual(['S2', 'AG 2'])
+    expect(seasonSessionNames([s2, ag('7th & 8th')], 'tiny', 2027)).toEqual(['S2', 'AG 2'])
   })
 
   it('one session listed twice does not clash with itself', () => {
-    expect(seasonSessionNames([s2, s2], 'tiny')).toEqual(['S2', 'S2'])
+    expect(seasonSessionNames([s2, s2], 'tiny', 2027)).toEqual(['S2', 'S2'])
   })
 })
 
@@ -349,7 +349,7 @@ describe('sessionName — #2790 tiny vocabulary', () => {
     ["Women's Weekend (3 nights)", 'WW'],
     ["Men's Weekend", 'MW'],
   ])('adult %j → %s', (name, expected) => {
-    expect(sessionName(name, 'adult', 'tiny')).toBe(expected)
+    expect(sessionName(name, 'adult', 'tiny', 2027)).toBe(expected)
   })
 
   it.each([
@@ -357,7 +357,7 @@ describe('sessionName — #2790 tiny vocabulary', () => {
     ['Divorce & Discovery: A Jewish Healing Retreat', 'Divorce & Discovery'],
     ["Men's Retreat 2", "Men's Retreat 2"],
   ])('any other adult program, %j, keeps its identity whole', (name, expected) => {
-    expect(sessionName(name, 'adult', 'tiny')).toBe(expected)
+    expect(sessionName(name, 'adult', 'tiny', 2027)).toBe(expected)
   })
 
   it.each([
@@ -369,7 +369,7 @@ describe('sessionName — #2790 tiny vocabulary', () => {
     ['Taste of Quest', 'Taste Quest'],
     ['Women of the Wild Quest', 'WotW'],
   ])('quest %j → %s', (name, expected) => {
-    expect(sessionName(name, 'quest', 'tiny')).toBe(expected)
+    expect(sessionName(name, 'quest', 'tiny', 2027)).toBe(expected)
   })
 
   // The backticks go; the zero stays, as CampMinder has it (owner, 2026-12-23).
@@ -379,7 +379,7 @@ describe('sessionName — #2790 tiny vocabulary', () => {
     ['Rock and River Quest', 'Rock and River Quest'],
     ['Women of the Wild Quest', 'Women of the Wild Quest'],
   ])('quest %j reads %s in the short form', (name, expected) => {
-    expect(sessionName(name, 'quest', 'short')).toBe(expected)
+    expect(sessionName(name, 'quest', 'short', 2027)).toBe(expected)
   })
 
   it.each([
@@ -387,7 +387,7 @@ describe('sessionName — #2790 tiny vocabulary', () => {
     ['Sierra Slam Quest 2', 'Sierra Slam Quest 2'],
     ['Quest Session 2: Backpacking the High Sierra', 'Quest Session 2'],
   ])('an UNMAPPED quest, %j, reads as its name whole, never invented', (name, expected) => {
-    expect(sessionName(name, 'quest', 'tiny')).toBe(expected)
+    expect(sessionName(name, 'quest', 'tiny', 2027)).toBe(expected)
   })
 
   it.each([
@@ -404,7 +404,7 @@ describe('sessionName — #2790 tiny vocabulary', () => {
     ['Session B (All-Gender Cabins)', 'ag', 'AG B'],
     ['AG Session 4', 'ag', 'AG 4'],
   ])('summer %j (%s) → %s', (name, type, expected) => {
-    expect(sessionName(name, type, 'tiny')).toBe(expected)
+    expect(sessionName(name, type, 'tiny', 2027)).toBe(expected)
   })
 
   it.each([
@@ -419,7 +419,7 @@ describe('sessionName — #2790 tiny vocabulary', () => {
     ],
     ['{camp} B*Mitzvah Fall 2025 Shabbaton', '{camp} B*Mitzvah Fall 2025 Shabbaton'],
   ])('B*Mitzvah %j → %s', (name, expected) => {
-    expect(sessionName(name, 'bmitzvah', 'tiny')).toBe(expected)
+    expect(sessionName(name, 'bmitzvah', 'tiny', 2027)).toBe(expected)
   })
 
   it.each([
@@ -427,7 +427,7 @@ describe('sessionName — #2790 tiny vocabulary', () => {
     ['Hebrew 2 - Wednesdays at 5:15pm', 'Heb 2'],
     ['Hebrew 1', 'Heb 1'],
   ])('Hebrew %j → %s', (name, expected) => {
-    expect(sessionName(name, 'hebrew', 'tiny')).toBe(expected)
+    expect(sessionName(name, 'hebrew', 'tiny', 2027)).toBe(expected)
   })
 
   it.each([
@@ -437,7 +437,7 @@ describe('sessionName — #2790 tiny vocabulary', () => {
     ['Family School - San Francisco cohort (East Bay families welcome)', 'TFS SF'],
     ['{camp} Family School (Marin Cohort)', '{camp} Family School (Marin Cohort)'],
   ])('Family School %j → %s', (name, expected) => {
-    expect(sessionName(name, 'school', 'tiny')).toBe(expected)
+    expect(sessionName(name, 'school', 'tiny', 2027)).toBe(expected)
   })
 
   it.each([
@@ -451,27 +451,27 @@ describe('sessionName — #2790 tiny vocabulary', () => {
     ['Gold Rush', 'other', 'Gold Rush'],
     ['{camp} Israel Program: Leadership in Action', 'other', '{camp} Israel Program'],
   ])('%j (%s) → %s', (name, type, expected) => {
-    expect(sessionName(name, type, 'tiny')).toBe(expected)
+    expect(sessionName(name, type, 'tiny', 2027)).toBe(expected)
   })
 
   it('the "other" mappings are anchored, so a stray word does not collapse a name', () => {
-    expect(sessionName('Board Game Weekend', 'other', 'tiny')).toBe('Board Game Weekend')
-    expect(sessionName('Board Retreat 2027', 'other', 'tiny')).toBe('Board Retreat 2027')
-    expect(sessionName('Gold Rush Reunion', 'other', 'tiny')).toBe('Gold Rush Reunion')
-    expect(sessionName('{camp} Board', 'other', 'tiny')).toBe('Board')
+    expect(sessionName('Board Game Weekend', 'other', 'tiny', 2027)).toBe('Board Game Weekend')
+    expect(sessionName('Board Retreat 2027', 'other', 'tiny', 2027)).toBe('Board Retreat 2027')
+    expect(sessionName('Gold Rush Reunion', 'other', 'tiny', 2027)).toBe('Gold Rush Reunion')
+    expect(sessionName('{camp} Board', 'other', 'tiny', 2027)).toBe('Board')
   })
 
   it('an unmapped teen name reads whole, so two trips never collapse onto one label', () => {
-    expect(sessionName('TLI: Camp to Portland', 'tli', 'tiny')).toBe('TLI: Camp to Portland')
-    expect(sessionName('TLI: Portland to Camp', 'tli', 'tiny')).toBe('TLI: Portland to Camp')
-    expect(sessionName('SCIT: Rising 12th', 'scit', 'tiny')).toBe('SCIT: Rising 12th')
+    expect(sessionName('TLI: Camp to Portland', 'tli', 'tiny', 2027)).toBe('TLI: Camp to Portland')
+    expect(sessionName('TLI: Portland to Camp', 'tli', 'tiny', 2027)).toBe('TLI: Portland to Camp')
+    expect(sessionName('SCIT: Rising 12th', 'scit', 'tiny', 2027)).toBe('SCIT: Rising 12th')
   })
 
   it('leaves Family Camp FC1..FC8, WFC and RSC unchanged', () => {
-    expect(sessionName('Family Camp 8: JFAM Weekend', 'family', 'tiny')).toBe('FC8')
-    expect(sessionName('Winter Family Camp', 'family', 'tiny')).toBe('WFC')
-    expect(sessionName('Ready, Set, Camp', 'family', 'tiny')).toBe('RSC')
-    expect(sessionName('Spring Family Retreat', 'family', 'tiny')).toBe('Spring FR')
+    expect(sessionName('Family Camp 8: JFAM Weekend', 'family', 'tiny', 2027)).toBe('FC8')
+    expect(sessionName('Winter Family Camp', 'family', 'tiny', 2027)).toBe('WFC')
+    expect(sessionName('Ready, Set, Camp', 'family', 'tiny', 2027)).toBe('RSC')
+    expect(sessionName('Spring Family Retreat', 'family', 'tiny', 2027)).toBe('Spring FR')
   })
 })
 
@@ -487,7 +487,7 @@ describe('sessionName — #2790 short vocabulary', () => {
       "B'nai Mitzvah Program Year 1 - South Peninsula",
     ],
   ])('B*Mitzvah %j → %s', (name, expected) => {
-    expect(sessionName(name, 'bmitzvah', 'short')).toBe(expected)
+    expect(sessionName(name, 'bmitzvah', 'short', 2027)).toBe(expected)
   })
 
   it.each([
@@ -496,7 +496,7 @@ describe('sessionName — #2790 short vocabulary', () => {
     ['Hebrew 1 - Wednesdays at 5:00pm', 'Hebrew 1 · Wed 5:00pm'],
     ['Hebrew 1', 'Hebrew 1'],
   ])('Hebrew %j → %s', (name, expected) => {
-    expect(sessionName(name, 'hebrew', 'short')).toBe(expected)
+    expect(sessionName(name, 'hebrew', 'short', 2027)).toBe(expected)
   })
 
   it.each([
@@ -505,7 +505,7 @@ describe('sessionName — #2790 short vocabulary', () => {
     ['Family School - San Francisco cohort (East Bay families welcome)', 'Family School SF'],
     ['{camp} Family School (Marin Cohort)', '{camp} Family School (Marin Cohort)'],
   ])('Family School %j → %s', (name, expected) => {
-    expect(sessionName(name, 'school', 'short')).toBe(expected)
+    expect(sessionName(name, 'school', 'short', 2027)).toBe(expected)
   })
 
   it.each([
@@ -520,21 +520,25 @@ describe('sessionName — #2790 short vocabulary', () => {
     ['Spring Family Camp', 'Family Camp 1'],
     ['Prospective Families Weekend', 'Prospective Families Weekend'],
   ])('Family Camp short carries no subtitle: %j → %s', (name, expected) => {
-    expect(sessionName(name, 'family', 'short')).toBe(expected)
+    expect(sessionName(name, 'family', 'short', 2027)).toBe(expected)
   })
 
   it('leaves everything else whole', () => {
-    expect(sessionName('Session 2', 'main', 'short')).toBe('Session 2')
-    expect(sessionName('Rock and River Quest', 'quest', 'short')).toBe('Rock and River Quest')
-    expect(sessionName("Women's Weekend (3 nights)", 'adult', 'short')).toBe("Women's Weekend")
-    expect(sessionName('Gold Rush', 'other', 'short')).toBe('Gold Rush')
-    expect(sessionName('Counselor In-Training', 'scit', 'short')).toBe('Counselor In-Training')
+    expect(sessionName('Session 2', 'main', 'short', 2027)).toBe('Session 2')
+    expect(sessionName('Rock and River Quest', 'quest', 'short', 2027)).toBe('Rock and River Quest')
+    expect(sessionName("Women's Weekend (3 nights)", 'adult', 'short', 2027)).toBe(
+      "Women's Weekend"
+    )
+    expect(sessionName('Gold Rush', 'other', 'short', 2027)).toBe('Gold Rush')
+    expect(sessionName('Counselor In-Training', 'scit', 'short', 2027)).toBe(
+      'Counselor In-Training'
+    )
   })
 
   it('leaves full unchanged for every ruled program', () => {
     const n = "{camp}'s B*Mitzvah Program Year 1 - East Bay"
-    expect(sessionName(n, 'bmitzvah', 'full')).toBe(n)
-    expect(sessionName('Hebrew 1 - Wednesdays at 4pm', 'hebrew', 'full')).toBe(
+    expect(sessionName(n, 'bmitzvah', 'full', 2027)).toBe(n)
+    expect(sessionName('Hebrew 1 - Wednesdays at 4pm', 'hebrew', 'full', 2027)).toBe(
       'Hebrew 1 - Wednesdays at 4pm'
     )
   })

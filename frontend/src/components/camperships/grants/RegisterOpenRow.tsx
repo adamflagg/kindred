@@ -19,7 +19,6 @@ import {
   didntApply,
   didntApplyWhy,
   funderLink,
-  sessionWords,
   shareWords,
   openedStanding,
 } from './registerModel'
@@ -90,7 +89,7 @@ export function RegisterOpenRow({
 }) {
   const basis = basisWords(row, needsCamper)
   // The mock's opened row names the full session before the round (the cell has the short form).
-  const session = sessionWords(row).full
+  const session = row.session_name
   const funder = funderLink(row, unmapped)
   const funderTo =
     funder === null ? null : aidHref('/aid/money/funders', view, { [funder.param]: funder.value })

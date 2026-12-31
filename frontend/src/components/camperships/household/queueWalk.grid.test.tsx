@@ -9,6 +9,7 @@ import { RequestsGrid } from '../requests/RequestsGrid'
 import { lensRows, resolveStrip, shownView } from '../requests/strip'
 import { filterRows, NO_FILTERS } from '../requests/views'
 import { gridFiltersFrom, walkStops } from './queueWalk'
+import { aidTinyNamer } from '../sessions/sessionShort'
 
 const TODAY = '2027-04-01'
 
@@ -21,6 +22,7 @@ function orders(search: string, all: readonly ApiAidGridRow[]) {
   const { container } = render(
     <MemoryRouter initialEntries={[`/aid/requests?${search}`]}>
       <RequestsGrid
+        sessionOf={aidTinyNamer([], 2027)}
         rows={filterRows(rows, view.key, NO_FILTERS)}
         view={view}
         showIds={false}

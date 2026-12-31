@@ -13,17 +13,17 @@ import {
  * else (Session 2, AG 2 (7-8), a Quest whole). The full name always goes in the cell's title.
  * `sessionType` is the record's `camp_sessions.session_type`, never guessed from the name (#2790).
  */
-export function aidSessionName(name: string, sessionType: string): string {
+export function aidSessionName(name: string, sessionType: string, year: number): string {
   if (name === '') return ''
-  return sessionType === 'scit' ? SCIT : sessionName(name, sessionType, cellForm(sessionType))
+  return sessionType === 'scit' ? SCIT : sessionName(name, sessionType, cellForm(sessionType), year)
 }
 
 const cellForm = (sessionType: string): SessionNameForm =>
   sessionType === 'family' ? 'tiny' : 'short'
 
 /** `aidSessionName` and the longer names after it, for a list where two sessions must read apart (`namesApart`). */
-export function aidSessionLadder(session: TypedSessionName): string[] {
-  const names = sessionNameLadder(session, cellForm(session.session_type))
+export function aidSessionLadder(session: TypedSessionName, year: number): string[] {
+  const names = sessionNameLadder(session, cellForm(session.session_type), year)
   return session.session_type === 'scit' ? [SCIT, ...names] : names
 }
 
@@ -44,19 +44,23 @@ const NAMED_WEEKENDS = ['Winter Family Camp', 'Ready, Set, Camp'] as const
  * draws it, so it fits a one-line cell. Camperships only (coordinator 10-10): the app-wide `short`
  * drops the words in front of a weekend only for the names in `weekendNames.ts`.
  */
-export function aidCellShortName(name: string, sessionType: string): string {
+export function aidCellShortName(name: string, sessionType: string, year: number): string {
   if (sessionType === 'scit') return SCIT
+  const short = sessionName(name, sessionType, 'short', year)
+  // Both must end in it: a name staff gave that says something else stands.
   const named =
-    sessionType === 'family' ? NAMED_WEEKENDS.find((weekend) => name.endsWith(weekend)) : undefined
-  return named ?? sessionName(name, sessionType, 'short')
+    sessionType === 'family'
+      ? NAMED_WEEKENDS.find((weekend) => name.endsWith(weekend) && short.endsWith(weekend))
+      : undefined
+  return named ?? short
 }
 
 /**
  * A session's Camperships TINY form (Requests' Session cell, ruled 10-09): #2790's tiny, except that
  * SCIT is "SCIT".
  */
-export function aidTinyName(name: string, sessionType: string): string {
-  return sessionType === 'scit' ? SCIT : sessionName(name, sessionType, 'tiny')
+export function aidTinyName(name: string, sessionType: string, year: number): string {
+  return sessionType === 'scit' ? SCIT : sessionName(name, sessionType, 'tiny', year)
 }
 
 /**
@@ -65,16 +69,16 @@ export function aidTinyName(name: string, sessionType: string): string {
  * that list and longer on every other page. Both in-training sessions stay the one "SCIT".
  */
 const aidNamer =
-  (ladder: (session: TypedSessionName) => string[]) =>
-  (season: readonly TypedSessionName[]): SessionNamer =>
-    namerBy(season, (s) => (s.session_type === 'scit' ? [SCIT] : ladder(s)))
+  (ladder: (session: TypedSessionName, year: number) => string[]) =>
+  (season: readonly TypedSessionName[], year: number): SessionNamer =>
+    namerBy(season, (s) => (s.session_type === 'scit' ? [SCIT] : ladder(s, year)))
 
 /** `aidTinyName` by the season. */
-export const aidTinyNamer = aidNamer((s) => sessionNameLadder(s, 'tiny'))
+export const aidTinyNamer = aidNamer((s, year) => sessionNameLadder(s, 'tiny', year))
 /** `aidSessionName` by the season. */
 export const aidSessionNamer = aidNamer(aidSessionLadder)
 /** `aidCellShortName` by the season. */
-export const aidCellShortNamer = aidNamer((s) => [
-  aidCellShortName(s.name, s.session_type),
-  ...sessionNameLadder(s, 'short'),
+export const aidCellShortNamer = aidNamer((s, year) => [
+  aidCellShortName(s.name, s.session_type, year),
+  ...sessionNameLadder(s, 'short', year),
 ])

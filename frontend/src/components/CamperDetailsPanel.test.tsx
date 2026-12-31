@@ -1637,7 +1637,7 @@ describe('CamperDetailsPanel', () => {
       const row = nameEl.closest('a')
       if (!row) throw new Error('sibling row anchor not found')
 
-      const sessionLabel = sessionName('Session 4', 'main', 'short')
+      const sessionLabel = sessionName('Session 4', 'main', 'short', 2027)
       const sessionEl = within(row).getByText(sessionLabel)
       const cabinEl = within(row).getByText('Bunk 12')
       expect(sessionEl).toBeInTheDocument()
@@ -1673,8 +1673,8 @@ describe('CamperDetailsPanel', () => {
       const row = nameEl.closest('a')
       if (!row) throw new Error('sibling row anchor not found')
 
-      const sessionLabel = sessionName('Session 3a', 'main', 'short')
-      const familyLabel = sessionName('Family Camp 1', 'family', 'short')
+      const sessionLabel = sessionName('Session 3a', 'main', 'short', 2027)
+      const familyLabel = sessionName('Family Camp 1', 'family', 'short', 2027)
       const lines = row.querySelectorAll('[class*="mt-0.5"]')
       const line2Text = lines[lines.length - 1]?.textContent ?? ''
 
@@ -1702,8 +1702,8 @@ describe('CamperDetailsPanel', () => {
       const row = nameEl.closest('a')
       if (!row) throw new Error('sibling row anchor not found')
 
-      const sessionLabel = sessionName('Session 5', 'main', 'short')
-      const tliLabel = sessionName('TLI', 'tli', 'short')
+      const sessionLabel = sessionName('Session 5', 'main', 'short', 2027)
+      const tliLabel = sessionName('TLI', 'tli', 'short', 2027)
       const lines = row.querySelectorAll('[class*="mt-0.5"]')
       const line2Text = lines[lines.length - 1]?.textContent ?? ''
 
@@ -1742,7 +1742,7 @@ describe('CamperDetailsPanel', () => {
       const row = nameEl.closest('a')
       if (!row) throw new Error('sibling row anchor not found')
 
-      const familyLabel = sessionName('Family Camp 2', 'family', 'short')
+      const familyLabel = sessionName('Family Camp 2', 'family', 'short', 2027)
       expect(within(row).queryByText(familyLabel)).not.toBeInTheDocument()
       expect(row.querySelector('.lucide-calendar')).not.toBeInTheDocument()
       expect(row.querySelector('.lucide-home')).not.toBeInTheDocument()

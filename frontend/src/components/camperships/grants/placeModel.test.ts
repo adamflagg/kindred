@@ -118,15 +118,18 @@ describe('placeModel', () => {
   // read the same show their full CampMinder names instead.
   it('names the Session options short, but in full wherever two would read the same', () => {
     expect(
-      sessionOptions([
-        { session_cm_id: 1000107, name: 'Counselor In-Training', session_type: 'scit' },
-        { session_cm_id: 1000108, name: 'Specialist In-Training', session_type: 'scit' },
-        {
-          session_cm_id: 1000103,
-          name: 'All-Gender Cabin-Session 2 (7th & 8th grades)',
-          session_type: 'ag',
-        },
-      ])
+      sessionOptions(
+        [
+          { session_cm_id: 1000107, name: 'Counselor In-Training', session_type: 'scit' },
+          { session_cm_id: 1000108, name: 'Specialist In-Training', session_type: 'scit' },
+          {
+            session_cm_id: 1000103,
+            name: 'All-Gender Cabin-Session 2 (7th & 8th grades)',
+            session_type: 'ag',
+          },
+        ],
+        2027
+      )
     ).toEqual([
       { value: '1000107', label: 'Counselor In-Training', title: 'Counselor In-Training' },
       { value: '1000108', label: 'Specialist In-Training', title: 'Specialist In-Training' },
@@ -137,9 +140,10 @@ describe('placeModel', () => {
       },
     ])
     expect(
-      sessionOptions([
-        { session_cm_id: 1000107, name: 'Counselor In-Training', session_type: 'scit' },
-      ])[0]?.label
+      sessionOptions(
+        [{ session_cm_id: 1000107, name: 'Counselor In-Training', session_type: 'scit' }],
+        2027
+      )[0]?.label
     ).toBe('SCIT')
   })
 
@@ -151,14 +155,12 @@ describe('placeModel', () => {
     }
     const cit = { session_cm_id: 1000107, name: 'Counselor In-Training', session_type: 'scit' }
     const sit = { session_cm_id: 1000108, name: 'Specialist In-Training', session_type: 'scit' }
-    const nameOf = aidSessionNamer([
-      short,
-      { name: "Women's Weekend (3 nights)", session_type: 'adult' },
-      cit,
-      sit,
-    ])
+    const nameOf = aidSessionNamer(
+      [short, { name: "Women's Weekend (3 nights)", session_type: 'adult' }, cit, sit],
+      2027
+    )
     const labels = (own: Parameters<typeof sessionOptions>[0]) =>
-      sessionOptions(own, nameOf).map((o) => o.label)
+      sessionOptions(own, 2027, nameOf).map((o) => o.label)
     expect(labels([short, cit])).toEqual(["Women's Weekend (2 nights)", 'SCIT'])
     expect(labels([cit, sit])).toEqual(['Counselor In-Training', 'Specialist In-Training'])
   })
@@ -207,18 +209,19 @@ describe('placeModel', () => {
         { name: 'Family Camp 2: Fall Harvest Weekend', session_type: 'family' },
       ],
     ])
-    expect(suggestionShort(GARCIA, sessions)).toBe('Liam Garcia · FC2')
+    expect(suggestionShort(GARCIA, sessions, 2027)).toBe('Liam Garcia · FC2')
     expect(
       suggestionShort(
         GARCIA,
-        new Map([[GARCIA.suggestion.session_cm_id, { name: 'Session 2', session_type: 'main' }]])
+        new Map([[GARCIA.suggestion.session_cm_id, { name: 'Session 2', session_type: 'main' }]]),
+        2027
       )
     ).toBe('Liam Garcia · Session 2')
     const weekend = new Map([
       [GARCIA.suggestion.session_cm_id, { name: 'Ready, Set, Camp', session_type: 'family' }],
     ])
-    expect(suggestionShort(GARCIA, weekend)).toBe('Liam Garcia · RSC')
-    expect(suggestionShort({ ...GARCIA, suggestion: null }, sessions)).toBe(
+    expect(suggestionShort(GARCIA, weekend, 2027)).toBe('Liam Garcia · RSC')
+    expect(suggestionShort({ ...GARCIA, suggestion: null }, sessions, 2027)).toBe(
       'No suggestion: pick the camper'
     )
   })
@@ -232,7 +235,7 @@ describe('placeModel', () => {
       ],
       [1000110, { name: "Women's Weekend (3 nights)", session_type: 'adult' }],
     ])
-    expect(suggestionShort(GARCIA, sessions)).toBe("Liam Garcia · Women's Weekend (2 nights)")
+    expect(suggestionShort(GARCIA, sessions, 2027)).toBe("Liam Garcia · Women's Weekend (2 nights)")
   })
 
   it('says what Confirm does for a grant line, one effect per line', () => {
@@ -240,14 +243,14 @@ describe('placeModel', () => {
     const sessions = new Map([
       [GARCIA.suggestion.session_cm_id, { name: 'Session 2', session_type: 'main' }],
     ])
-    expect(grantEffects(GARCIA, sessions)).toEqual([
+    expect(grantEffects(GARCIA, sessions, 2027)).toEqual([
       {
         sym: 'info',
         text: "Lowers Liam Garcia · Session 2's share by $1,500 in the round it counts in",
       },
       { sym: 'hand', text: 'A Posted round stands' },
     ])
-    expect(grantEffects({ ...GARCIA, suggestion: null }, sessions)).toEqual([
+    expect(grantEffects({ ...GARCIA, suggestion: null }, sessions, 2027)).toEqual([
       {
         sym: 'hand',
         lead: 'Nothing to confirm yet',

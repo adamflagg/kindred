@@ -45,7 +45,7 @@ export function RecentSignupsCard({
   const hasLines = data.lines.length > 0
   // An all-gender cabin may have no number: a bare "AG" names no session, so its full name stays
   const short = (name: string) => {
-    const listed = listedSessionName(name, data.session_types ?? {})
+    const listed = listedSessionName(name, data.session_types ?? {}, data.year)
     return /^AG( \(|$)/.test(listed) ? name : listed
   }
 

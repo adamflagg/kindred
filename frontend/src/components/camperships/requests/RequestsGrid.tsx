@@ -23,7 +23,7 @@ import { IdChip, StatusPill } from '../../../kit/Pills'
 import { matchedId, type CellValue } from '../../../kit/table'
 import { attentionFor } from './attention'
 import { awardTypeChip } from './awardType'
-import { camperLabel, camperTitle, householdLabelOf, sessionCell } from './cells'
+import { camperLabel, camperTitle, householdLabelOf, sessionCell, sessionTitle } from './cells'
 import { HouseholdLink, type HouseholdLinks } from './HouseholdLink'
 import { matchPartGridWords } from './matchWords'
 import {
@@ -128,7 +128,7 @@ interface RequestsGridProps {
   /** The read, for a season whose requests were never recorded (question 286): the footer counts "—", the file says why. */
   readonly notRecorded?: Pick<ApiAidGrid, 'year' | 'requests_recorded'> | undefined
   /** Names the season's sessions (`aidTinyNamer`), so two that share a tiny name read apart. Stable (useMemo). */
-  readonly sessionOf?: SessionNamer | undefined
+  readonly sessionOf: SessionNamer
 }
 
 const requestKey = (row: ApiAidGridRow) => row.request_id
@@ -195,7 +195,7 @@ function renderFor(
   links: HouseholdLinks,
   onTick: ((row: ApiAidGridRow, action: TickAction) => void) | undefined,
   figure: SeasonFigure | null,
-  sessionOf: SessionNamer | undefined
+  sessionOf: SessionNamer
 ): DataColumn<ApiAidGridRow>['render'] {
   switch (key) {
     case 'requestedBy':
@@ -436,7 +436,7 @@ const outsideFooterTitle = (rows: readonly ApiAidGridRow[]) => {
 /** The cells that can be cut carry their full words as a native title (§13). */
 const CELL_TITLE: Partial<Record<GridColumnKey, (row: ApiAidGridRow) => string | undefined>> = {
   camper: camperTitle,
-  session: (row) => sessionCell(row).title,
+  session: sessionTitle,
   r3: (row) => {
     const r3 = roundOf(row, 3)
     return r3?.status === 'pending_approval'
@@ -460,7 +460,7 @@ function buildColumns(
   outsideMark: NoteMark | undefined,
   figure: SeasonFigure | null,
   round: RoundFilter | null,
-  sessionOf: SessionNamer | undefined
+  sessionOf: SessionNamer
 ): Array<DataColumn<ApiAidGridRow>> {
   const ctx: ColumnContext = columnContext(view, today, round)
   return viewColumns(view, showIds, tickedSeason, onTick !== undefined).map((key) => {

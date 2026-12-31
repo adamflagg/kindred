@@ -141,11 +141,13 @@ function weekendTileClass(isMuted: boolean, isAdult: boolean): string {
 }
 
 function WeekendRow({
+  year,
   session,
   siblings,
   status,
   stats,
 }: {
+  year: number
   session: WeekendSession
   /**
    * Every weekend in the year, not just this row's group — `weekendRef` can
@@ -169,7 +171,7 @@ function WeekendRow({
   const isMuted = isCompleted || isCancelled
   const isAdult = session.session_type === 'adult'
   const dates = formatDayRange(session.start_date, session.end_date)
-  const short = seasonNamer(siblings, 'short')(session)
+  const short = seasonNamer(siblings, 'short', year)(session)
   // The second line under the title — not a form of the name. Two weekends that
   // would read the same print in full, which holds this line already.
   const qualifier = short === session.name ? '' : splitWeekendName(session.name).qualifier
@@ -361,6 +363,7 @@ export default function WeekendSessionList() {
                     {group.map((session) => (
                       <LanderGroup key={session.session_cm_id}>
                         <WeekendRow
+                          year={currentYear}
                           session={session}
                           siblings={sessions}
                           status={status}

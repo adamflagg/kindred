@@ -135,7 +135,7 @@ export function ToPlaceOpenRow({
   const txn = line.transaction_cm_id
   const busy = inFlight.has(txn)
   const still = stillNotPlacedWords(line)
-  const evidence = evidenceLines(line)
+  const evidence = evidenceLines(line, year)
   const family = lineFamily(line).text
   const choices = placeChoices(line)
   // money-v2.html (review item 6): a split suggestion is confirmed as "Confirm Split" and edited
@@ -189,7 +189,7 @@ export function ToPlaceOpenRow({
   const [suggested] = line.suggestion?.parts ?? []
   const suggestedAt = (requestId: string) => {
     const c = line.candidates.find((x) => x.request_id === requestId)
-    return c === undefined ? 'another request' : candidateShort(c, line)
+    return c === undefined ? 'another request' : candidateShort(c, line, year)
   }
 
   // Split…, Place on Another Request…, Reclassify… and Leave open in the right panel, as the mock draws them
@@ -244,7 +244,7 @@ export function ToPlaceOpenRow({
             Suggestion
           </PanelHead>
           {line.suggestion === null ? (
-            <p className={KIT_POPEN_META}>{`${suggestionShort(line)}.`}</p>
+            <p className={KIT_POPEN_META}>{`${suggestionShort(line, year)}.`}</p>
           ) : line.suggestion.parts.length > 1 ? (
             <>
               <p>
@@ -281,7 +281,7 @@ export function ToPlaceOpenRow({
                 const status = candidateStatusWords(c)
                 return (
                   <li key={c.request_id}>
-                    <span title={c.session}>{candidateShort(c, line)}</span>{' '}
+                    <span title={c.session}>{candidateShort(c, line, year)}</span>{' '}
                     <span className={KIT_POPEN_META}>{`· ${candidateDetail(c)}`}</span>
                     {status !== '' && <div className={KIT_POPEN_META}>{status}</div>}
                   </li>
@@ -295,9 +295,9 @@ export function ToPlaceOpenRow({
             <>
               <PanelHead mark={marks.confirm}>What Confirm does</PanelHead>
               {line.suggestion === null ? (
-                <EffectList lines={noSuggestionEffects(line)} />
+                <EffectList lines={noSuggestionEffects(line, year)} />
               ) : previewRefused === null ? (
-                <EffectList lines={confirmLines(line, would)} />
+                <EffectList lines={confirmLines(line, year, would)} />
               ) : (
                 <>
                   <p className={KIT_AMBER_NOTE}>{previewRefused}</p>

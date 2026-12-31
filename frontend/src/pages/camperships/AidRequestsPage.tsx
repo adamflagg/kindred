@@ -115,8 +115,8 @@ export default function AidRequestsPage() {
   // Until the season's sessions are read, each row still prints its tiny name; only a shared one waits.
   const seasonSessions = useAidSessionRecords(year)
   const sessionOf = useMemo(
-    () => aidTinyNamer([...(seasonSessions?.values() ?? [])]),
-    [seasonSessions]
+    () => aidTinyNamer([...(seasonSessions?.values() ?? [])], year),
+    [seasonSessions, year]
   )
   const { opRead, opIds, reportRead, todayRead, todayListed, ids } = useIdFilters({
     op,

@@ -197,9 +197,9 @@ function NextUpCell({ line, view }: { line: ApiAidTodayLine; view: AidView }) {
 
 /** The drawer's session (audit X10): the short form, or the tiny one where the short form is still a long name
  *  (a TBM cohort), so the line stays one short phrase; the full name is the cell's title. */
-function drawerSession(name: string, type: string): string {
-  const short = aidSessionName(name, type)
-  return short.length > 20 ? aidTinyName(name, type) || short : short
+function drawerSession(name: string, type: string, year: number): string {
+  const short = aidSessionName(name, type, year)
+  return short.length > 20 ? aidTinyName(name, type, year) || short : short
 }
 
 /** A drawer or fold cell: the to-do grid's own white kit cell (ruling 19: the development grid's style). */
@@ -231,7 +231,7 @@ function Drawer({
       {entries.map((n) => {
         // The link already names the camper (ruling 18), so the what is the session and round.
         const what = [
-          drawerSession(n.session_name ?? '', n.session_type ?? ''),
+          drawerSession(n.session_name ?? '', n.session_type ?? '', view.year),
           n.round === null || n.round === undefined ? '' : `R${String(n.round)}`,
         ]
           .filter((part) => part !== '')

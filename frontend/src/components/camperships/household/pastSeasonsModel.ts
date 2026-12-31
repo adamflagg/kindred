@@ -70,29 +70,34 @@ const isMoney = (value: number | null | undefined): value is number =>
 
 // ── Who was there ────────────────────────────────────────────────────────────
 
-const shortName = (s: ApiAidPastSession) => aidCellShortName(s.name, s.session_type) || 'a session'
+const shortName = (s: ApiAidPastSession, year: number) =>
+  aidCellShortName(s.name, s.session_type, year) || 'a session'
 const nights = (n: number) => `${String(n)} ${n === 1 ? 'night' : 'nights'}`
 
-function whereWords(sessions: readonly ApiAidPastSession[]): string {
+function whereWords(sessions: readonly ApiAidPastSession[], year: number): string {
   const [first] = sessions
   if (first === undefined) return 'no session yet'
   if (sessions.length === 1)
-    return [shortName(first), first.nights === null ? '' : nights(first.nights)]
+    return [shortName(first, year), first.nights === null ? '' : nights(first.nights)]
       .filter(Boolean)
       .join(' · ')
   return sessions
-    .map((s) => (s.nights === null ? shortName(s) : `${shortName(s)} (${nights(s.nights)})`))
+    .map((s) =>
+      s.nights === null ? shortName(s, year) : `${shortName(s, year)} (${nights(s.nights)})`
+    )
     .join(', ')
 }
 
-function camperName(camper: ApiAidPastCamper): PastName {
+function camperName(camper: ApiAidPastCamper, year: number): PastName {
   const people = camper.sessions.find((s) => s.people)?.people
   const family = people ? `Family of ${String(people)}` : 'The family'
   const full = camper.sessions.map((s) => s.name)
   return {
     who: camper.person_cm_id === 0 ? family : camper.first_name || 'A camper',
-    where: whereWords(camper.sessions),
-    ...(camper.sessions.some((s) => shortName(s) !== s.name) ? { title: full.join(', ') } : {}),
+    where: whereWords(camper.sessions, year),
+    ...(camper.sessions.some((s) => shortName(s, year) !== s.name)
+      ? { title: full.join(', ') }
+      : {}),
   }
 }
 
@@ -119,7 +124,7 @@ function lengthNotes(season: ApiAidPastSeason): string[] {
       const now = season.so_far ? `is ${nights(s.nights)} this year` : `was ${nights(s.nights)}`
       const way = s.nights > s.nights_before ? 'up' : 'down'
       return [
-        `${shortName(s)} ${now}, ${way} from ${String(s.nights_before)} in ${String(s.nights_before_year)}.`,
+        `${shortName(s, season.year)} ${now}, ${way} from ${String(s.nights_before)} in ${String(s.nights_before_year)}.`,
       ]
     })
   )
@@ -289,7 +294,7 @@ function seasonEntry(program: ProgramKey, season: ApiAidPastSeason, names: Names
   }
   const lines = season.campers.map((c) => ({
     key: String(c.person_cm_id),
-    name: camperName(c),
+    name: camperName(c, season.year),
     figures: c,
     camper: c,
   }))

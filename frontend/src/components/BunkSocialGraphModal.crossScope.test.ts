@@ -89,7 +89,7 @@ const nodesOf = (els: ReturnType<typeof buildBunkGraphElements>) =>
 
 describe('buildBunkGraphElements — bunk graph cross-scope rendering (#1606, #1610)', () => {
   it('with cross-scope toggle OFF, only in-scope nodes/edges are emitted', () => {
-    const els = buildBunkGraphElements(makeInput(), false, FIXED_RNG)
+    const els = buildBunkGraphElements(makeInput(), false, 2027, FIXED_RNG)
     const edges = edgesOf(els)
     const nodes = nodesOf(els)
 
@@ -106,6 +106,7 @@ describe('buildBunkGraphElements — bunk graph cross-scope rendering (#1606, #1
     const els = buildBunkGraphElements(
       makeInput({ cross_scope_edges: [CROSS_EDGE], cross_scope_nodes: [GHOST_NODE] }),
       true,
+      2027,
       FIXED_RNG
     )
     const edges = edgesOf(els)
@@ -122,6 +123,7 @@ describe('buildBunkGraphElements — bunk graph cross-scope rendering (#1606, #1
     const els = buildBunkGraphElements(
       makeInput({ cross_scope_edges: [CROSS_EDGE], cross_scope_nodes: [GHOST_NODE] }),
       true,
+      2027,
       FIXED_RNG
     )
     const ghost = nodesOf(els).find((n) => n.data.id === 'node-99')
@@ -135,6 +137,7 @@ describe('buildBunkGraphElements — bunk graph cross-scope rendering (#1606, #1
     const els = buildBunkGraphElements(
       makeInput({ cross_scope_edges: [CROSS_EDGE], cross_scope_nodes: [ghostWithBunk] }),
       true,
+      2027,
       FIXED_RNG
     )
     const ghost = nodesOf(els).find((n) => n.data.id === 'node-99')
@@ -147,6 +150,7 @@ describe('buildBunkGraphElements — bunk graph cross-scope rendering (#1606, #1
     const els = buildBunkGraphElements(
       makeInput({ cross_scope_edges: [CROSS_EDGE], cross_scope_nodes: [GHOST_NODE] }),
       true,
+      2027,
       FIXED_RNG
     )
     const ghost = nodesOf(els).find((n) => n.data.id === 'node-99')
@@ -159,7 +163,7 @@ describe('buildBunkGraphElements — bunk graph cross-scope rendering (#1606, #1
   it('toggle ON but NO cross-scope data present → no ghost elements (matches modal guard)', () => {
     // The modal only appends ghost elements when both cross_scope_nodes AND
     // cross_scope_edges are present. With neither, the result is the in-scope-only graph.
-    const els = buildBunkGraphElements(makeInput(), true, FIXED_RNG)
+    const els = buildBunkGraphElements(makeInput(), true, 2027, FIXED_RNG)
     expect(edgesOf(els)).toHaveLength(1)
     expect(nodesOf(els).find((n) => n.data.id === 'node-99')).toBeUndefined()
   })
@@ -168,6 +172,7 @@ describe('buildBunkGraphElements — bunk graph cross-scope rendering (#1606, #1
     const els = buildBunkGraphElements(
       makeInput({ cross_scope_edges: [CROSS_EDGE], cross_scope_nodes: [GHOST_NODE] }),
       false,
+      2027,
       FIXED_RNG
     )
     expect(edgesOf(els)).toHaveLength(1)
@@ -182,6 +187,7 @@ describe('buildBunkGraphElements — bunk graph cross-scope rendering (#1606, #1
     const els = buildBunkGraphElements(
       makeInput({ cross_scope_edges: [dupEdge], cross_scope_nodes: [dupGhost] }),
       true,
+      2027,
       FIXED_RNG
     )
     const node10s = nodesOf(els).filter((n) => n.data.id === 'node-10')
@@ -196,6 +202,7 @@ describe('buildBunkGraphElements — bunk graph cross-scope rendering (#1606, #1
     const els = buildBunkGraphElements(
       { nodes: [firstYearNode, isolatedNode], edges: [] },
       false,
+      2027,
       FIXED_RNG
     )
     const fy = nodesOf(els).find((n) => n.data.id === 'node-20')

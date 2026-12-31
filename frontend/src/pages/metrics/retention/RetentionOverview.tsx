@@ -478,7 +478,7 @@ export default function RetentionOverview() {
               title={`Retention by ${currentYear} Session`}
               sortBy="none"
               barWidthPercent={88}
-              axisNames={sessionAxisNames}
+              axisNames={sessionAxisNames(currentYear)}
               compare={compare}
               onBarClick={(item) => setFilter(makeRetentionFilter('retention_session', item))}
             />
@@ -489,7 +489,7 @@ export default function RetentionOverview() {
               title={`Retention by ${priorYear} Session`}
               sortBy="none"
               barWidthPercent={88}
-              axisNames={sessionAxisNames}
+              axisNames={sessionAxisNames(priorYear)}
               compare={compare}
             />
           )}

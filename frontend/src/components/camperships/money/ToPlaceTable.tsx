@@ -119,10 +119,10 @@ function columnsFor(
                     title={`Household request: ${c.family || 'the'} household`}
                   >
                     <Home className="text-muted-foreground h-3 w-3 flex-none" />
-                    <span>{`${candidateSession(c)} · ${money}`}</span>
+                    <span>{`${candidateSession(c, view.year)} · ${money}`}</span>
                   </span>
                 ) : (
-                  <span>{`${c.camper} · ${candidateSession(c)} · ${money}`}</span>
+                  <span>{`${c.camper} · ${candidateSession(c, view.year)} · ${money}`}</span>
                 )}
               </Fragment>
             )
@@ -136,14 +136,14 @@ function columnsFor(
       mark: marks.suggestion ?? undefined,
       value: suggestionWords,
       title: (line) => {
-        const evidence = evidenceLines(line).join(' · ')
+        const evidence = evidenceLines(line, view.year).join(' · ')
         return `${suggestionWords(line)}${evidence === '' ? '' : ` · ${evidence}`}`
       },
       render: (line) =>
         line.suggestion === null ? (
-          <span className={KIT_SMALL}>{suggestionShort(line)}</span>
+          <span className={KIT_SMALL}>{suggestionShort(line, view.year)}</span>
         ) : (
-          <span className="font-bold">{suggestionShort(line)}</span>
+          <span className="font-bold">{suggestionShort(line, view.year)}</span>
         ),
     },
     {
@@ -151,10 +151,10 @@ function columnsFor(
       header: 'What Confirm does',
       width: WIDTH.confirm,
       mark: marks.confirm ?? undefined,
-      value: confirmSummary,
-      title: (line) => confirmCell(line).title,
+      value: (line) => confirmSummary(line, view.year),
+      title: (line) => confirmCell(line, view.year).title,
       render: (line) => {
-        const cell = confirmCell(line)
+        const cell = confirmCell(line, view.year)
         return cell.sym === null ? (
           <span className={KIT_SMALL}>{cell.words}</span>
         ) : (

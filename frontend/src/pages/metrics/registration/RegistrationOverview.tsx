@@ -323,6 +323,7 @@ export default function RegistrationOverview() {
   const gradeChartData = transformGradeData(data.by_grade)
   const sessionChartData = transformSessionData(
     data.by_session,
+    currentYear,
     sessionDateLookup,
     sessionTypeLookup
   )
@@ -368,7 +369,8 @@ export default function RegistrationOverview() {
       data.by_session_length_by_session,
       compData.by_session_length_by_session,
       sessionDateLookup,
-      sessionTypeLookup
+      sessionTypeLookup,
+      { year: currentYear, priorYear: compareYear }
     )
     const merged = mergeDataForComparison(rows.primaryData, rows.compareData)
     if (merged.length < 2) return null
@@ -847,6 +849,7 @@ export default function RegistrationOverview() {
                 title={`${compareYear} Session`}
                 data={transformSessionData(
                   compData.by_session,
+                  compareYear ?? currentYear - 1,
                   sessionDateLookup,
                   sessionTypeLookup
                 )}

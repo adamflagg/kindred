@@ -1,9 +1,9 @@
-// Package seasonfacts saves the two season facts FastAPI guards, the session fees and the aid application deadline,
-// together with the audit row that says who changed them.
+// Package seasonfacts saves the season facts FastAPI guards, the session fees, the aid application deadline and the
+// sessions' short names, together with the audit row that says who changed them.
 //
 // Only Kindred's service account may call these routes. FastAPI (api/routers/season_facts.py) checks the person's
-// registration.manage, the Round 1 lock and the fee rules, then names the person here. A person calling a route
-// directly is refused, so none of those checks needs a second copy in Go.
+// registration.manage, the Round 1 lock and the rules for fees and names, then names the person here. A person calling
+// a route directly is refused, so none of those checks needs a second copy in Go.
 package seasonfacts
 
 import (
@@ -22,10 +22,11 @@ import (
 	"github.com/camp/kindred/pocketbase/audit"
 )
 
-// The two routes, both POST. api/services/season_facts_repository.py calls them.
+// The routes, all POST. api/services/season_facts_repository.py calls them.
 const (
 	DeadlinePath = "/api/custom/season-facts/aid-deadline"
 	PricesPath   = "/api/custom/season-facts/session-prices"
+	NamesPath    = "/api/custom/season-facts/session-names"
 )
 
 const (
@@ -41,10 +42,11 @@ const (
 // errBadSave is a save that can't be made as asked; the caller is answered 400.
 var errBadSave = errors.New("bad season facts save")
 
-// RegisterRoutes mounts both routes.
+// RegisterRoutes mounts the routes.
 func RegisterRoutes(e *core.ServeEvent) {
 	e.Router.POST(DeadlinePath, audit.RequireService(handleDeadline))
 	e.Router.POST(PricesPath, audit.RequireService(handlePrices))
+	e.Router.POST(NamesPath, audit.RequireService(handleNames))
 }
 
 // editor is the season being edited and who is editing it.

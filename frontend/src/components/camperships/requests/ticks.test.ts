@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { gridRow, roundOut, ROW_LIAM, ROW_OLIVIA, ROW_RILEY, ROW_SAMUEL } from './gridFixtures'
 import * as ticks from './ticks'
 import { acceptedTarget, doneWords, hiddenTicks, tickPlan, tickWords } from './ticks'
+import { aidTinyNamer } from '../sessions/sessionShort'
 
 /** Riley, not cancelled: a second checkable family (its fixture's CampMinder cancellation refuses a check since #3023). */
 const RILEY = { ...ROW_RILEY, cancellation: null }
@@ -61,7 +62,12 @@ describe('which round a tick sets (§13; Decision 15)', () => {
 
 describe('tickPlan (§4.10; Decision 17)', () => {
   it('counts requests and families, and names what it leaves out', () => {
-    const plan = tickPlan([ROW_SAMUEL, RILEY, ROW_LIAM], 'accepted')
+    const plan = tickPlan(
+      [ROW_SAMUEL, RILEY, ROW_LIAM],
+      'accepted',
+      new Set(),
+      aidTinyNamer([], 2027)
+    )
     expect(plan.rows.map((r) => [r.requestId, r.round])).toEqual([
       ['reqsamuel000005', 1],
       ['reqriley0000004', 1],
@@ -71,7 +77,7 @@ describe('tickPlan (§4.10; Decision 17)', () => {
   })
 
   it('words the confirmation and the result', () => {
-    expect(tickWords(tickPlan([ROW_SAMUEL], 'accepted'))).toBe(
+    expect(tickWords(tickPlan([ROW_SAMUEL], 'accepted', new Set(), aidTinyNamer([], 2027)))).toBe(
       'Check Accepted on 1 request · 1 family'
     )
     expect(doneWords({ year: 2027, written: 1, unchanged: 0, operation_id: 'op2' })).toBe(
@@ -87,7 +93,12 @@ describe('tickPlan (§4.10; Decision 17)', () => {
 
   it('tells two requests of one camper apart by session, and leaves a unique name plain', () => {
     const second = { ...ROW_SAMUEL, request_id: 'reqsamuel000006', session_name: 'Session 4' }
-    const plan = tickPlan([ROW_SAMUEL, second, RILEY], 'accepted')
+    const plan = tickPlan(
+      [ROW_SAMUEL, second, RILEY],
+      'accepted',
+      new Set(),
+      aidTinyNamer([], 2027)
+    )
     // §14 (ruled 10-09, "Requests uses tiny everywhere"): the disambiguating session is the tiny form.
     expect(plan.rows.map((r) => r.label)).toEqual([
       'Samuel Johnson (S3)',
@@ -104,12 +115,17 @@ describe('tickPlan (§4.10; Decision 17)', () => {
       camper_name: '',
       household_label: 'Mia & Noah Johnson',
     }
-    const plan = tickPlan([household], 'accepted')
+    const plan = tickPlan([household], 'accepted', new Set(), aidTinyNamer([], 2027))
     expect(plan.rows.map((r) => r.label)).toEqual(['Mia & Noah Johnson'])
   })
 
   it('marks the rows a search, view or filter hides', () => {
-    const plan = tickPlan([ROW_SAMUEL, RILEY], 'accepted', new Set(['reqsamuel000005']))
+    const plan = tickPlan(
+      [ROW_SAMUEL, RILEY],
+      'accepted',
+      new Set(['reqsamuel000005']),
+      aidTinyNamer([], 2027)
+    )
     expect(plan.rows.map((r) => [r.label, r.hidden])).toEqual([
       ['Samuel Johnson', true],
       ['Riley Sam', false],

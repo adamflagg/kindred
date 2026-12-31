@@ -184,7 +184,9 @@ function buildItem(
     const candidateEvidence = evidence?.byCandidate.get(cmId)
     return {
       sessionCmId: cmId,
-      short: session ? seasonNamer(sessions?.sessions ?? [], 'short')(session) : `#${String(cmId)}`,
+      short: session
+        ? seasonNamer(sessions?.sessions ?? [], 'short', row.year)(session)
+        : `#${String(cmId)}`,
       dateRange: session ? formatDayRange(session.start_date, session.end_date) : '',
       isSuggested: bestGuessCmId !== undefined && bestGuessCmId === cmId,
       // Spread rather than assigned undefined: `exactOptionalPropertyTypes` is

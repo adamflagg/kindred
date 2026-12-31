@@ -120,7 +120,8 @@ describe('axis names that would read the same', () => {
 })
 
 describe('sessionAxisNames (OD-51 = A)', () => {
-  const axisName = (name: string, sessionType: string) => sessionAxisNames({ name, sessionType })[0]
+  const axisName = (name: string, sessionType: string) =>
+    sessionAxisNames(2027)({ name, sessionType })[0]
 
   it('states a 12-character budget for the 80px axis label', () => {
     expect(AXIS_LABEL_CHAR_BUDGET).toBe(12)
@@ -162,7 +163,7 @@ describe('sessionAxisNames (OD-51 = A)', () => {
   })
 
   it('climbs tiny, short, full', () => {
-    expect(sessionAxisNames({ name: 'Taste of Camp 2', sessionType: 'embedded' })).toEqual([
+    expect(sessionAxisNames(2027)({ name: 'Taste of Camp 2', sessionType: 'embedded' })).toEqual([
       'Taste 2',
       'Taste of Camp 2',
       'Taste of Camp 2',

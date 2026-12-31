@@ -31,10 +31,14 @@ export type ForecastSort = Pick<
 /** The columns that compare with prior years: gone when the season has no comparison (MG-8). */
 export const PRIOR_FIELDS: ReadonlySet<string> = new Set(['prior', 'vsPrior', 'twoYear'])
 
-export function forecastSortValue(s: SessionForecast, field: ForecastField): SortValue {
+export function forecastSortValue(
+  s: SessionForecast,
+  field: ForecastField,
+  year: number
+): SortValue {
   switch (field) {
     case 'name':
-      return sessionName(s.session_name, s.session_type, 'short')
+      return sessionName(s.session_name, s.session_type, 'short', year)
     case 'goal':
       return s.participant_goal
     case 'max':
@@ -76,8 +80,8 @@ export const maxCountsLessThanEnrolled = (
 /** The row that adds every summer section up. Weekend and Bay Area programs are never in it. */
 export const SUMMER_TOTAL = 'Summer total'
 
-export const cabinLabel = (cabin: SessionForecast) =>
-  `incl. ${sessionName(cabin.session_name, cabin.session_type, 'short')}`
+export const cabinLabel = (cabin: SessionForecast, year: number) =>
+  `incl. ${sessionName(cabin.session_name, cabin.session_type, 'short', year)}`
 
 export const outsideLabel = (kind: ForecastOutsideRow['kind'], year: number) =>
   kind === 'not_offered' ? `Not offered in ${String(year)}` : 'Second place, same camper'
@@ -208,10 +212,10 @@ export function forecastCsvRows(
   const out: CsvLine[] = []
   for (const section of sections) {
     for (const { session, cabins } of section.groups) {
-      const name = sessionName(session.session_name, session.session_type, 'short')
+      const name = sessionName(session.session_name, session.session_type, 'short', year)
       out.push(csvLine(columns, section.label, name, session))
       for (const cabin of cabins)
-        out.push(csvLine(columns, section.label, cabinLabel(cabin), cabin))
+        out.push(csvLine(columns, section.label, cabinLabel(cabin, year), cabin))
     }
     for (const row of section.outside) {
       out.push(

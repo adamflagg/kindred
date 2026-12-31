@@ -863,19 +863,25 @@ export function rowView(row: ApiAidHistoryRow, sessions?: SessionRecords): RowVi
 }
 
 /** A session in the ruled short form; its number when the season's read has no such session. */
-function shortSession(id: number, sessions: SessionRecords | undefined): string {
+function shortSession(id: number, year: number, sessions: SessionRecords | undefined): string {
   const session = sessions?.get(id)
-  return session ? aidSessionName(session.name, session.session_type) : `Session ${String(id)}`
+  return session
+    ? aidSessionName(session.name, session.session_type, year)
+    : `Session ${String(id)}`
 }
 
 /** The row's session in the ruled short form (the full name goes in a title); null when the row names none. */
-export function rowSession(row: ApiAidHistoryRow, sessions?: SessionRecords): string | null {
+export function rowSession(
+  row: ApiAidHistoryRow,
+  year: number,
+  sessions?: SessionRecords
+): string | null {
   const id =
     row.session_cm_id ??
     positiveInt(row.after, 'session_cm_id') ??
     positiveInt(row.before, 'session_cm_id')
   if (id === null || id === 0) return null
-  return shortSession(id, sessions)
+  return shortSession(id, year, sessions)
 }
 
 /** One line of the change list: a key, the old value (struck) and the new one (bold). */
@@ -1123,7 +1129,7 @@ function compactRow(r: ApiAidHistoryRow, view: AidView, sessions?: SessionRecord
     camperHref: requestHref(r, household, view),
     household: household === null ? '—' : (r.household_name ?? `Household ${String(household)}`),
     householdHref: home,
-    session: r.session_cm_id ? shortSession(r.session_cm_id, sessions) : '—',
+    session: r.session_cm_id ? shortSession(r.session_cm_id, view.year, sessions) : '—',
     sessionFull,
     round: counts?.text ?? (typeof roundText === 'number' ? `R${String(roundText)}` : null),
     roundMuted: counts?.muted ?? false,

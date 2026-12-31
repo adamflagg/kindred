@@ -71,7 +71,7 @@ describe('Ignore…', () => {
           request: { request_id: 'reqrachel000001', session_cm_id: WW, if_unlinked: 'withdrawn' },
         })}
         year={2027}
-        held={{ name: 'Rachel Garcia', names: sessionIndex(ADULT_SESSIONS) }}
+        held={{ name: 'Rachel Garcia', names: sessionIndex(ADULT_SESSIONS, 2027) }}
         onIgnore={vi.fn(() => Promise.resolve())}
         onCancel={vi.fn()}
       />

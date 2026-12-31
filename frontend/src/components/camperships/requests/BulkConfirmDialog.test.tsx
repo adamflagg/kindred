@@ -6,6 +6,7 @@ import { AidWriteError } from '../../../services/camperships/aidApi'
 import { BulkConfirmDialog } from './BulkConfirmDialog'
 import { ROW_EMMA, ROW_LIAM, ROW_RILEY, ROW_SAMUEL } from './gridFixtures'
 import { tickPlan } from './ticks'
+import { aidTinyNamer } from '../sessions/sessionShort'
 
 /** Riley, not cancelled: a second checkable family (its fixture's CampMinder cancellation refuses a check since #3023). */
 const RILEY = { ...ROW_RILEY, cancellation: null }
@@ -29,7 +30,7 @@ function open(
 ) {
   return render(
     <BulkConfirmDialog
-      plan={tickPlan(rows, 'accepted', props.hidden)}
+      plan={tickPlan(rows, 'accepted', props.hidden, aidTinyNamer([], 2027))}
       year={2027}
       onClose={props.onClose ?? (() => undefined)}
       onDone={onDone}

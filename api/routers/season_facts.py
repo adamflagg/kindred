@@ -1,4 +1,5 @@
-"""Season facts routes (#3236): the aid application deadline, edited on Manage > Registration.
+"""Season facts routes (#3236): the aid application deadline, the session fees and the sessions' short names, edited on
+Manage > Registration.
 
 Readable by whoever may edit it or see the Camperships rules; writable with registration.manage only, and refused
 (409) once the camp's own Round 1 has posted (a grant's match alone does not count). Each save lands in Manage > Audit
@@ -12,7 +13,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Request
 
-from api.schemas.season_facts import AidDeadlineIn, SeasonFactsOut, SessionPricesIn
+from api.schemas.season_facts import AidDeadlineIn, SeasonFactsOut, SeasonSessionNamesIn, SessionPricesIn
 from api.services.financial_aid_rules_service import AidRulesRepository, FinancialAidRulesService
 from api.services.season_facts_repository import Editor, SeasonFactsRepository
 from api.services.season_facts_service import (
@@ -21,10 +22,12 @@ from api.services.season_facts_service import (
     SeasonLockedError,
     approved_not_running,
 )
+from api.services.session_names_service import SessionNamesRepository, SessionNamesService
 from bunking.auth_middleware import AuthUser
 from bunking.financial_aid.rules.season_facts import SessionPrice
 from bunking.rbac.dependencies import require_any_permission, require_permission
 from bunking.rbac.permissions import Permission
+from bunking.session_names import Names, SessionNamesError
 
 from ..dependencies import pb
 from .metrics import invalidate_server_caches
@@ -98,4 +101,25 @@ async def set_session_prices(
     except SeasonLockedError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except PriceValidationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+def _names_service() -> SessionNamesService:
+    return SessionNamesService(SessionNamesRepository(pb))
+
+
+@router.put("/{year}/session-names", status_code=204)
+async def set_session_names(
+    year: _Year,
+    body: SeasonSessionNamesIn,
+    request: Request,
+    user: AuthUser = Depends(require_permission(Permission.REGISTRATION_MANAGE)),
+) -> None:
+    """The short and tiny names of the sessions named here; every other session keeps its own. Round 1 locks no name."""
+    names = {n.cm_id: Names(n.short_name, n.tiny_name) for n in body.names}
+    if len(names) < len(body.names):
+        raise HTTPException(status_code=422, detail="A session is named twice in this save.")
+    try:
+        await _names_service().save(year, names, _editor(user, request))
+    except SessionNamesError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
