@@ -4,6 +4,7 @@
  */
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { CHIP_TONES } from '../../kit/chipLooks'
 import { SectionCard } from './SectionCard'
 import type { ConfigSection, ConfigWithMetadata } from '../../hooks/useSolverConfig'
 import type { IsoAutoDateString } from '../../types/pocketbase-types'
@@ -170,18 +171,24 @@ describe('SectionCard object-value guard', () => {
 })
 
 describe('SectionCard chip and "?" tip', () => {
-  const weight = (value: number): ConfigWithMetadata =>
+  const setting = (
+    key: readonly [string, string, string],
+    value: number,
+    metadata: ConfigWithMetadata['metadata']
+  ): ConfigWithMetadata =>
     makeItem({
-      category: 'objective',
-      subcategory: 'source_multipliers',
-      config_key: 'internal_notes',
+      category: key[0],
+      subcategory: key[1],
+      config_key: key[2],
       value,
-      metadata: {
-        friendly_name: 'Internal Notes Importance',
-        component_type: 'slider',
-        min_value: 0.5,
-        max_value: 3,
-      },
+      metadata: { friendly_name: 'The setting', component_type: 'slider', ...metadata },
+    })
+  const PARENT = ['objective', 'source_multipliers', 'share_bunk_with'] as const
+  const parent = (value: number, standard?: number) =>
+    setting(PARENT, value, {
+      min_value: 0.5,
+      max_value: 3,
+      ...(standard === undefined ? {} : { default_value: standard }),
     })
 
   const renderRow = (item: ConfigWithMetadata, editedValues: Record<string, string> = {}) =>
@@ -194,35 +201,48 @@ describe('SectionCard chip and "?" tip', () => {
     )
 
   it.each([
-    [0.6, 'Reduced', 'This source carries 60% of normal weight: less influential.'],
-    [1, 'Normal', 'This source carries normal weight in decisions.'],
-    [1.1, 'Elevated', 'This source is 1.1x more important than baseline.'],
-    [1.75, 'Elevated', 'This source is 1.75x more important than baseline.'],
-    [3, 'High', 'This source is heavily weighted at 3x normal importance.'],
-  ])('a source weight of %s reads as a multiplier: %s', (value, chip, tip) => {
-    renderRow(weight(value))
-    expect(screen.getByText(chip)).toBeInTheDocument()
+    [1.75, 'Standard', CHIP_TONES.stone],
+    [1.25, 'Below standard (1.75)', CHIP_TONES.sky],
+    [2, 'Above standard (1.75)', CHIP_TONES.amber],
+  ])('a weight of %s against a standard of 1.75 reads %s', (value, chip, look) => {
+    renderRow(parent(value, 1.75))
+    expect(screen.getByText(chip)).toHaveClass(...look.split(' '))
+  })
+
+  it('compares the moved slider before it is saved', () => {
+    renderRow(parent(1.75, 1.75), { 'objective.source_multipliers.share_bunk_with': '1.8' })
+    expect(screen.getByText('Above standard (1.75)')).toBeInTheDocument()
+  })
+
+  it('names the standard in the "?" tip, and what the number does', () => {
+    renderRow(parent(1.25, 1.75))
     fireEvent.mouseEnter(screen.getByText('?'))
-    expect(screen.getByText('Multiplier Scale')).toBeInTheDocument()
-    expect(screen.getByText(tip)).toBeInTheDocument()
+    expect(screen.getByText('Standard: 1.75x')).toBeInTheDocument()
+    expect(screen.getByText('This is the value Kindred comes with.')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        "1.25x: a parent's bunk-with request counts 1.25 times a request with no weight of its own, so 500 points as a first wish instead of 400."
+      )
+    ).toBeInTheDocument()
   })
 
-  it('a weight moved from 1.5 to 1 stays a multiplier before it is saved', () => {
-    renderRow(weight(1.5), { 'objective.source_multipliers.internal_notes': '1' })
-    expect(screen.getByText('Normal')).toBeInTheDocument()
-    expect(screen.queryByText('Lenient')).toBeNull()
+  it('has no chip, bar or tip without a stored standard', () => {
+    const { container } = renderRow(parent(1.75))
+    expect(screen.queryByText(/standard/i)).toBeNull()
+    expect(screen.queryByText('?')).toBeNull()
+    expect(container.querySelector('.bg-gradient-to-r')).toBeNull()
   })
 
-  it.each([1, 3, 60, 120])('a time limit of %s seconds has no scale to explain', (value) => {
-    renderRow(
-      makeItem({
-        category: 'solver',
-        subcategory: 'time_limit',
-        config_key: 'seconds',
-        value,
-        metadata: { component_type: 'slider', min_value: 1, max_value: 600 },
+  it('has no chip, bar or tip on a setting whose number it cannot explain', () => {
+    const { container } = renderRow(
+      setting(['solver', '', 'auto_apply_timeout'], 5, {
+        min_value: 0,
+        max_value: 30,
+        default_value: 0,
       })
     )
+    expect(screen.queryByText(/standard/i)).toBeNull()
     expect(screen.queryByText('?')).toBeNull()
+    expect(container.querySelector('.bg-gradient-to-r')).toBeNull()
   })
 })

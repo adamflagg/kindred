@@ -80,7 +80,7 @@
     "components/admin/ConfigInputs.tsx": 4,
     "components/admin/geo/CanonicalReferenceList.tsx": 3,
     "components/admin/lodging/UnitMapPositionField.tsx": 1,
-    "components/admin/ScaleGuideSidebar.tsx": 21,
+    "components/admin/ScaleGuideSidebar.tsx": 12,
     "components/admin/SectionCard.tsx": 1,
     "components/admin/syncTypes.ts": 38,
     "components/admin/users/RoleDrawer.tsx": 2,

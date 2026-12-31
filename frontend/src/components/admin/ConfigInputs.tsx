@@ -1,13 +1,10 @@
 import { useState } from 'react'
 import { Clock, CheckCircle, XCircle, Info } from 'lucide-react'
-import { Chip } from '../../kit/Chip'
 import { Spinner } from '../../kit/States'
 import { NativeSelect } from '../../kit/NativeSelect'
 import { Toggle } from '../../kit/Toggle'
 import { RangeField } from '../../kit/RangeField'
-import { DarkTipCard, HelpMarkTip } from '../../kit/HoverTip'
 import { type SyncStatus } from '../../hooks/useSyncStatusAPI'
-import { type ScaleType, SCALE_DEFINITIONS, getImpactLevel } from '../../utils/scaleContext'
 import { KIT_FIELD } from '../../kit/tokens'
 
 // ============ INPUT COMPONENTS ============
@@ -216,42 +213,9 @@ export function formatDuration(seconds?: number | null): string {
   return `${minutes}m ${remainingSeconds}s`
 }
 
-// ============ SCALE CONTEXT UI COMPONENTS ============
-
-export interface ImpactBadgeProps {
-  scaleType: ScaleType
-  value: number
-  metadata?: Record<string, unknown> | null
-}
-
-export function ImpactBadge({ scaleType, value, metadata }: ImpactBadgeProps) {
-  const level = getImpactLevel(scaleType, value, metadata)
-  if (!level) return null
-
-  return (
-    <Chip shape="pill" tone={level.tone}>
-      {level.label}
-    </Chip>
-  )
-}
-
-export interface ScaleContextBarProps {
-  scaleType: ScaleType
-  value: number
-  metadata?: Record<string, unknown> | null
-}
-
-export function ScaleContextBar({ scaleType, value, metadata }: ScaleContextBarProps) {
-  const scale = SCALE_DEFINITIONS[scaleType]
-  if (scaleType === 'unknown') return null
-
-  const rawMin = metadata?.['min_value']
-  const rawMax = metadata?.['max_value']
-  const minValue = typeof rawMin === 'number' ? rawMin : scale.min
-  const maxValue = typeof rawMax === 'number' ? rawMax : scale.max
-
-  const normalizedValue = (value - minValue) / (maxValue - minValue)
-  const position = Math.max(0, Math.min(100, normalizedValue * 100))
+/** Where the value stands between the setting's lowest and highest. */
+export function RangeBar({ value, min, max }: { value: number; min: number; max: number }) {
+  const position = Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100))
 
   return (
     <div className="relative mt-1 h-1.5 w-full overflow-hidden rounded-full bg-stone-200 dark:bg-stone-700">
@@ -261,39 +225,6 @@ export function ScaleContextBar({ scaleType, value, metadata }: ScaleContextBarP
         style={{ left: `${position}%` }}
       />
     </div>
-  )
-}
-
-// ============ TOOLTIP COMPONENTS ============
-
-export interface ScaleTooltipProps {
-  scaleType: ScaleType
-  value: number
-  metadata?: Record<string, unknown> | null
-}
-
-export function ScaleTooltip({ scaleType, value, metadata }: ScaleTooltipProps) {
-  const scale = SCALE_DEFINITIONS[scaleType]
-
-  if (scaleType === 'unknown') return null
-
-  const rawMin = metadata?.['min_value']
-  const rawMax = metadata?.['max_value']
-  const minValue = typeof rawMin === 'number' ? rawMin : scale.min
-  const maxValue = typeof rawMax === 'number' ? rawMax : scale.max
-  const impactText = scale.impactExplainer(value, minValue, maxValue)
-
-  return (
-    <HelpMarkTip
-      deps={[scale, scaleType]}
-      content={
-        <DarkTipCard
-          title={`${scale.type.charAt(0).toUpperCase() + scale.type.slice(1)} Scale`}
-          body={scale.description}
-          footer={impactText}
-        />
-      }
-    />
   )
 }
 
