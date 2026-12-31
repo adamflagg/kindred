@@ -1582,6 +1582,18 @@ describe('CamperDetailsPanel', () => {
       )
 
       it.each([false, true])(
+        'shows the grade alone when the school was typed as "n/a" (embedded=%s)',
+        async (embedded) => {
+          const seventh = mockPerson({ ...withGrade('7th'), grade: 7, school: 'n/a' })
+          mockGetListPersons.mockResolvedValue({ items: [seventh], totalItems: 1 })
+          mockGetFullListPersons.mockResolvedValue([seventh])
+          render(<CamperDetailsPanel camperId="100" onClose={mockOnClose} embedded={embedded} />)
+          expect(await screen.findByText('7th')).toBeInTheDocument()
+          expect(screen.queryByText(/n\/a/)).not.toBeInTheDocument()
+        }
+      )
+
+      it.each([false, true])(
         'shows a camper past 12th grade as "Grad @ school" (embedded=%s)',
         async (embedded) => {
           const grad = mockPerson({ ...withGrade('12th+'), grade: 13, age: 18.02 })

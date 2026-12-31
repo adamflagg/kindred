@@ -328,6 +328,27 @@ describe('useCamperEnrollment', () => {
     expect(expectDefined(result.current.allAttendees[0]).assigned_bunk_cm_id).toBe(7000099)
   })
 
+  it.each([
+    ['', 'n/a', ''],
+    ['', 'Viaduct', 'Viaduct'],
+    ['Thornbury Vale High', 'thornbury vale', 'Thornbury Vale High'],
+  ])('with the clean name %j and %j typed, the school is %j', async (clean, typed, school) => {
+    const attendee = makeAttendee({
+      id: 'att_1',
+      sessionPbId: 'sess_1',
+      sessionCmId: 940000021,
+      sessionType: 'main',
+    })
+    attendee.expand.person = { ...fakePerson, normalized_school: clean, school: typed }
+    mockAttendeesGetFullList.mockResolvedValue([attendee])
+    mockAssignmentsGetFullList.mockResolvedValue([])
+    const { result } = renderHook(() => useCamperEnrollment(PERSON_CM_ID, YEAR), {
+      wrapper: createWrapper(),
+    })
+    await waitFor(() => expect(result.current.allAttendees).toHaveLength(1))
+    expect(result.current.allAttendees[0]?.school).toBe(school)
+  })
+
   it('loads a teen-only (scit) attendee and queries attendees with teen types included', async () => {
     mockAttendeesGetFullList.mockResolvedValue([
       makeAttendee({

@@ -11,6 +11,7 @@ import type {
 } from '../types/pocketbase-types'
 import type { Camper } from '../types/app-types'
 import { normalizeGender } from './genderUtils'
+import { schoolOf } from './typedSchool'
 
 /**
  * Transform database responses to app-level Camper type
@@ -26,6 +27,7 @@ export function toAppCamper(
 
   // Extract session CM ID - prefer from session object, fallback to hardcoded logic
   const sessionCmId = session?.cm_id ?? 0 // We need the session to be passed in properly
+  const school = schoolOf(person)
 
   const camper: Camper = {
     id: `${person.cm_id}:${sessionCmId}`,
@@ -47,9 +49,7 @@ export function toAppCamper(
     created: new Date().toISOString(),
     updated: new Date().toISOString(),
     years_at_camp: person.years_at_camp || 0,
-    ...((person.normalized_school || person.school) && {
-      school: person.normalized_school || person.school,
-    }),
+    ...(school && { school }),
     pronouns: person.gender_pronoun_name || '',
     email: '',
     tags: [],

@@ -8,10 +8,18 @@ original value for unknown schools.
 import json
 import re
 from importlib.resources import files
+from pathlib import Path
 
 import pytest
 
-from bunking.geo_normalizer.normalizer import is_no_answer, normalize_school_value, normalize_values
+from bunking.geo_normalizer.normalizer import (
+    _NO_ANSWERS,
+    is_no_answer,
+    normalize_school_value,
+    normalize_values,
+)
+
+NO_ANSWER_CASES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "no_answer_cases.json"
 
 
 class TestSchoolCanonicalLookup:
@@ -673,6 +681,14 @@ class TestNoAnswer:
 
     def test_a_blank_box_is_no_answer(self) -> None:
         assert is_no_answer("")
+
+    def test_the_list_matches_the_fixture_the_frontend_mirror_also_runs(self) -> None:
+        """The camper page (`frontend/src/utils/typedSchool.ts`) drops the same answers. Change one list and the
+        fixture together, or one of the two tests fails."""
+        cases = json.loads(NO_ANSWER_CASES.read_text())
+        assert sorted(cases["words"]) == sorted(_NO_ANSWERS)
+        assert [typed for typed in cases["no_answers"] if not is_no_answer(typed)] == []
+        assert [typed for typed in cases["answers"] if is_no_answer(typed)] == []
 
 
 class TestBrandeis:

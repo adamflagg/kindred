@@ -225,7 +225,7 @@ const CAMPER_SECTIONS: LegendGuideSection[] = [
             </li>
             <li className="flex items-center gap-2">
               <span className="bg-muted-foreground h-1 w-1 rounded-full" />
-              Grade ratio exceeds 67% from one grade
+              More than 67% from one grade, when the cabin has more than one
             </li>
             <li className="flex items-center gap-2">
               <span className="bg-muted-foreground h-1 w-1 rounded-full" />
