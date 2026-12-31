@@ -7,6 +7,7 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -105,6 +106,69 @@ func TestAListThatEndsTooSoonIsAFailure(t *testing.T) {
 	}
 }
 
+// Rows that came without any count, and then an empty page: nothing says that the list was whole.
+func TestAnEmptyPageOfAListWithoutAnyCountIsAFailure(t *testing.T) {
+	t.Parallel()
+	for name, list := range countedLists() {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			rows, err := list.read(serveSentPages(t, list, sentPage{list.pageSize, 0}, sentPage{0, 0}))
+
+			if want := "page 2 came back empty"; err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("error = %v, want one that says %q", err, want)
+			}
+			if len(rows) != 0 {
+				t.Errorf("%d rows returned, want none", len(rows))
+			}
+		})
+	}
+}
+
+// A row removed from the first page while a list is read moves a later one onto that page, where nobody
+// saw it, and the smaller count agrees with the rows that came. So the list is read again, once.
+func TestAListWhoseCountFallsIsReadAgain(t *testing.T) {
+	t.Parallel()
+	const size = 3
+	page := func(count int, ids ...int) string {
+		rows := make([]map[string]any, 0, len(ids))
+		for _, id := range ids {
+			rows = append(rows, map[string]any{"ID": id})
+		}
+		body, _ := json.Marshal(map[string]any{"TotalCount": count, "Results": rows})
+		return string(body)
+	}
+	for name, tc := range map[string]struct {
+		answers []string // in the order they are asked for
+		pages   []int
+		want    []int
+	}{
+		"once": {
+			[]string{page(5, 1, 2, 3), page(4, 5), page(4, 2, 3, 4), page(4, 5)},
+			[]int{1, 2, 1, 2}, []int{2, 3, 4, 5}},
+		"again while it is read again": {
+			[]string{page(5, 1, 2, 3), page(4, 5), page(4, 2, 3, 4), page(3)},
+			[]int{1, 2, 1, 2}, []int{2, 3, 4}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var asked []int
+			rows, err := readList(context.Background(), "things", size, true, func(page int) ([]byte, error) {
+				asked = append(asked, page)
+				if len(asked) > len(tc.answers) {
+					return nil, fmt.Errorf("asked for page %d after the end", page)
+				}
+				return []byte(tc.answers[len(asked)-1]), nil
+			})
+			if err != nil {
+				t.Fatalf("readList: %v", err)
+			}
+			if got := numbers(rows, "ID"); !slices.Equal(got, tc.want) || !slices.Equal(asked, tc.pages) {
+				t.Errorf("read %v from pages %v, want %v from %v", got, asked, tc.want, tc.pages)
+			}
+		})
+	}
+}
+
 // What CampMinder does on an ordinary night is never a failure: a list of any length, and one that
 // changes while it is read.
 func TestAWholeListIsNeverAFailure(t *testing.T) {
@@ -122,6 +186,7 @@ func TestAWholeListIsNeverAFailure(t *testing.T) {
 			{"a row sent twice", []sentPage{{size, size + 2}, {3, size + 2}}, size + 3},
 			{"a row added between two pages", []sentPage{{size, size + 1}, {2, size + 2}}, size + 2},
 			{"a row removed between two pages", []sentPage{{size, size + 2}, {1, size + 1}}, size + 1},
+			{"a row added after the last page was read", []sentPage{{size - 1, size - 1}, {0, size}}, size - 1},
 			{"pages shorter than asked for", []sentPage{{size - 1, size + 1}, {2, size + 1}}, size + 1},
 			{"no count", []sentPage{{size, 0}, {1, 0}}, size + 1},
 		} {

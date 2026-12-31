@@ -705,6 +705,7 @@ func (c *Client) GetBunkAssignments(
 	for i, request := range requests {
 		earlier := len(groups)
 		rows, count := 0, 0
+		whole := false
 		for page := 1; ; page++ {
 			body, err := c.getListPage(ctx, path, request, page, pageSize)
 			if err != nil {
@@ -722,13 +723,18 @@ func (c *Client) GetBunkAssignments(
 			if response.TotalCount > 0 {
 				count = response.TotalCount
 			}
-			// Every request ends with an empty page.
+			// Every request ends with an empty page. After a whole list its count says nothing: a pair added
+			// since the last page is in it.
 			if len(response.Results) == 0 {
+				if whole {
+					break
+				}
 				if err := endedTooSoon(page, rows, count); err != nil {
 					return nil, fmt.Errorf("bunk assignments request %d of %d: %w", i+1, len(requests), err)
 				}
 				break
 			}
+			whole = len(response.Results) < pageSize && rows >= count
 			for _, group := range response.Results {
 				if !brought[pair(group)] {
 					groups = append(groups, group)

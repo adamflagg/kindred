@@ -730,15 +730,18 @@ holds; the next run stores again what CampMinder still has.
 CampMinder gives a list's length (`TotalCount`) with every page. `readList` (`campminder/read_list.go`) reads
 a list to its end, and when fewer rows came than that count the call fails with the list's name, the rows read
 and the count. It makes no difference which page came short: an empty one, a middle one or the last. The job
-has written nothing by then and sweeps nothing, so the rows left out are not taken for gone, and it ends as
-failed. The exception is `persons`, which reads the staff list too: as after any failed staff read, it goes on
-with the enrolled campers, and sweeps no people or households. In the custom-answer jobs the list is one
-person's or household's: their stored answers stay as they were, the others are stored, and the run ends as
-failed.
+has written nothing of that list by then and doesn't sweep its table, so the rows left out are not taken for
+gone, and it ends as failed. (`staff_lookups` and `financial_lookups` read, write and sweep one list after the
+other, so the lists before the short one are stored.) The exception is `persons`, which reads the staff list
+too: as after any failed staff read, it goes on with the enrolled campers, and sweeps no people or households.
+In the custom-answer jobs the list is one person's or household's: their stored answers stay as they were, the
+others are stored, and the run ends as failed.
 
 More rows than the count are never an error. A row added while a list is read moves the others along, and one
 comes twice. The count of the latest page is the one that decides, because a list can change between two pages.
-Rows that Kindred itself skips are counted as read.
+When it falls, a row was removed, and one that stays may have moved onto a page already read: `readList` then
+reads the list again, once (`bunk_assignments` has its own loop, which doesn't). A list that gave rows, then an
+empty page, and no count with either, fails. Rows that Kindred itself skips are counted as read.
 
 This holds for enrollments, bunk plans, bunk assignments, people asked for by id, staff, sessions, session
 groups, divisions, program areas, organizational categories, positions, financial categories, custom field
