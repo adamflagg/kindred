@@ -9,6 +9,8 @@ import { useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import type { BunkStaffInfo } from '../../hooks/useBunkStaff'
 import { formatCount, formatRate } from '../../utils/numberFormat'
+import { atFullSize } from '../../kit/fullSize'
+import { pageWidth } from '../../kit/pageWidth'
 import { RetiredMark } from '../../kit/RetiredMark'
 import { ChartTooltipCard } from '../../kit/charts/ChartTooltipCard'
 
@@ -44,12 +46,10 @@ export function BunkCellTooltip({
   useLayoutEffect(() => {
     const box = card.current
     if (!box) return
-    // Near the right edge the words would wrap and the box measure too narrow.
-    box.style.left = '0px'
-    const { offsetWidth: width, offsetHeight: height } = box
+    const [width, height] = atFullSize(box, (el) => [el.offsetWidth, el.offsetHeight] as const)
     const place = (at: number, size: number, room: number) =>
       Math.max(EDGE, Math.min(at + size > room ? at - size - EDGE : at, room - size - EDGE))
-    box.style.left = `${place(position.x, width, window.innerWidth)}px`
+    box.style.left = `${place(position.x, width, pageWidth())}px`
     box.style.top = `${place(position.y, height, window.innerHeight)}px`
   }, [position.x, position.y, isVisible, bunkName, staff])
 

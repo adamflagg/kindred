@@ -265,6 +265,15 @@ describe('where the box stands', () => {
     expect(corner()).toEqual(['510px', '200px'])
   })
 
+  it('stays clear of the strip the page keeps for its scrollbar', () => {
+    vi.spyOn(document.documentElement, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 990, 3000)
+    )
+    // On the page, and pulled in to its own edge: 990 - 250 - 10
+    render(at(738, 200))
+    expect(corner()).toEqual(['730px', '200px'])
+  })
+
   it('follows the pointer and stays in the window', () => {
     const { rerender } = render(at(300, 200))
     rerender(at(300, 450))

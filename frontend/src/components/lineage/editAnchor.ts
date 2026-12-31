@@ -3,6 +3,7 @@
  * by then a refetch may have taken the button away. Whatever starts an edit records itself. A picker's rows do not: the
  * button that opened the picker asked. A drop records the card it landed on.
  */
+import { pageWidth } from '../../kit/pageWidth'
 import type { AnchorRect } from '../../kit/useAnchoredOverlay'
 
 let asker: { el: Element; was: AnchorRect } | null = null
@@ -27,12 +28,12 @@ const within = (at: number, size: number, screen: number) =>
 /** The asking button's place now, or its last one when it is gone; always on the screen. */
 export function askedAt(): AnchorRect {
   if (!asker) {
-    return { top: window.innerHeight / 3, left: window.innerWidth / 2, width: 0, height: 0 }
+    return { top: window.innerHeight / 3, left: pageWidth() / 2, width: 0, height: 0 }
   }
   const { top, left, width, height } = asker.el.isConnected ? rectOf(asker.el) : asker.was
   return {
     top: within(top, height, window.innerHeight),
-    left: within(left, width, window.innerWidth),
+    left: within(left, width, pageWidth()),
     width,
     height,
   }

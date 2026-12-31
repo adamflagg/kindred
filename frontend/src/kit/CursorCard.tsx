@@ -1,14 +1,15 @@
-import { useMemo, type ReactElement, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactElement, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 import { ChartTooltipCard } from './charts/ChartTooltipCard'
+import { atFullSize } from './fullSize'
 import { pageWidth } from './pageWidth'
 
 export interface CursorCardProps {
   isVisible: boolean
   position: { x: number; y: number }
-  /** The box the viewport clamp assumes, px: waitlist 240×180. */
-  estimate: { width: number; height: number }
+  /** The width the viewport clamp assumes, px: waitlist 240. The height is the card's own. */
+  width: number
   /** Gap from the cursor before any flip: waitlist 10. */
   cursorGap: number
   children: ReactNode
@@ -18,47 +19,36 @@ export interface CursorCardProps {
 export function CursorCard({
   isVisible,
   position,
-  estimate,
+  width,
   cursorGap,
   children,
 }: CursorCardProps): ReactElement | null {
-  const tooltipPosition = useMemo(() => {
-    if (!isVisible || position.x <= 0 || position.y <= 0) {
-      return { top: 0, left: 0 }
-    }
+  const card = useRef<HTMLDivElement>(null)
 
-    const tooltipWidth = estimate.width
-    const tooltipHeight = estimate.height
+  // Placed before it is painted, by its own height: a long waitlist makes a tall card.
+  useLayoutEffect(() => {
+    const box = card.current
+    if (!box) return
     const padding = 10
-
-    let left = position.x + cursorGap
-    let top = position.y + cursorGap
-
-    if (left + tooltipWidth > pageWidth()) {
-      left = position.x - tooltipWidth - padding
+    let left = 0
+    let top = 0
+    if (position.x > 0 && position.y > 0) {
+      const height = atFullSize(box, (el) => el.offsetHeight)
+      left = position.x + cursorGap
+      top = position.y + cursorGap
+      if (left + width > pageWidth()) left = position.x - width - padding
+      if (top + height > window.innerHeight) top = position.y - height - padding
+      left = Math.max(padding, Math.min(left, pageWidth() - width - padding))
+      top = Math.max(padding, Math.min(top, window.innerHeight - height - padding))
     }
-    if (top + tooltipHeight > window.innerHeight) {
-      top = Math.max(padding, position.y - tooltipHeight - padding)
-    }
-
-    left = Math.max(padding, Math.min(left, pageWidth() - tooltipWidth - padding))
-    top = Math.max(padding, Math.min(top, window.innerHeight - tooltipHeight - padding))
-
-    return { top, left }
-    // The estimate and gap are fixed per call site; position and visibility are the real inputs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [position.x, position.y, isVisible])
+    box.style.top = `${top}px`
+    box.style.left = `${left}px`
+  }, [position.x, position.y, isVisible, width, cursorGap, children])
 
   if (!isVisible) return null
 
   return createPortal(
-    <ChartTooltipCard
-      variant="cursor"
-      style={{
-        top: `${tooltipPosition.top}px`,
-        left: `${tooltipPosition.left}px`,
-      }}
-    >
+    <ChartTooltipCard variant="cursor" ref={card} style={{ top: '0px', left: '0px' }}>
       {children}
     </ChartTooltipCard>,
     document.body

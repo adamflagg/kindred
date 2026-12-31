@@ -21,6 +21,7 @@ import { useLockGroupContext } from '../contexts/LockGroupContext'
 import { useOverlayEscape } from '../hooks/useOverlayEscape'
 import { MenuPanel } from '../kit/MenuPanel'
 import { menuDividerClass, menuItemClass } from '../kit/menuStyles'
+import { pageWidth } from '../kit/pageWidth'
 import { PopoverCard } from '../kit/PopoverCard'
 import { emptyCamperSatisfaction } from '../types/satisfaction'
 import type { CardNoteSlots } from '../types/noteSlots'
@@ -405,7 +406,7 @@ function CamperCard({
             <PopoverCard
               variant="context-menu"
               style={{
-                left: `${Math.min(contextMenuPosition.x, window.innerWidth - 200)}px`,
+                left: `${Math.min(contextMenuPosition.x, pageWidth() - 200)}px`,
                 top: `${Math.min(contextMenuPosition.y, window.innerHeight - 120)}px`,
                 minWidth: '180px',
               }}

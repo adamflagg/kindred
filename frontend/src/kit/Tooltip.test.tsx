@@ -191,6 +191,31 @@ describe('Tooltip — at the right edge', () => {
     // 790 - 200 - 6
     expect(screen.getByRole('tooltip').style.left).toBe('584px')
   })
+
+  it('is measured at its full width, not squeezed where it last stood, once the window got narrower', () => {
+    vi.stubGlobal('innerWidth', 1400)
+    // As a browser lays out a fixed box: as wide as its words, or what is left of the window beside it.
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+      this: HTMLElement
+    ) {
+      return Math.min(288, Math.max(60, window.innerWidth - Number.parseFloat(this.style.left)))
+    })
+    renderChip()
+    trigger().getBoundingClientRect = () => new DOMRect(window.innerWidth - 40, 300, 20, 20)
+    fireEvent.pointerEnter(trigger())
+    expect(screen.getByRole('tooltip').style.left).toBe('1106px')
+    fireEvent.pointerLeave(trigger())
+    vi.stubGlobal('innerWidth', 1000)
+    fireEvent.pointerEnter(trigger())
+    // 1000 - 288 - 6
+    expect(screen.getByRole('tooltip').style.left).toBe('706px')
+    vi.stubGlobal('innerWidth', 800)
+    fireEvent(window, new Event('resize'))
+    expect(screen.getByRole('tooltip').style.left).toBe('506px')
+    // Placed where it already stands, it stays there.
+    fireEvent(window, new Event('resize'))
+    expect(screen.getByRole('tooltip').style.left).toBe('506px')
+  })
 })
 
 describe('Tooltip — keyboard', () => {
