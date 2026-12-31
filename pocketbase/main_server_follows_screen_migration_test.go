@@ -31,7 +31,7 @@ const (
 )
 
 // Owner rulings 305, 307 and 309, 2026-12-28. The tables that stay as they were are here because each one looks
-// like it belongs with its neighbours and does not: a page reads it for the people named.
+// like it belongs with its neighbors and does not: a page reads it for the people named.
 var screenReaders = map[string]string{
 	// A weekend plan that is not final, as summer's bunk_assignments_draft.
 	"lodging_assignments_draft": readByBunking,
@@ -86,8 +86,9 @@ func everyReader(t *testing.T) []reader {
 		t.Fatalf("read the permission list: %v", err)
 	}
 	readers := []reader{{name: "signed out"}, {name: "no role", signedIn: true}}
-	var all []string
-	for _, m := range regexp.MustCompile(`(?m)^    [A-Z_]+ = "([a-z_.]+)"$`).FindAllSubmatch(source, -1) {
+	named := regexp.MustCompile(`(?m)^ {4}[A-Z_]+ = "([a-z_.]+)"$`).FindAllSubmatch(source, -1)
+	all := make([]string, 0, len(named))
+	for _, m := range named {
 		all = append(all, string(m[1]))
 		readers = append(readers, reader{name: "only " + string(m[1]), signedIn: true, permissions: []string{string(m[1])}})
 	}
@@ -163,16 +164,16 @@ func TestAPersonIsSentWithoutTheParentsEmailsAndNames(t *testing.T) {
 		t.Fatalf("build mux: %v", err)
 	}
 	save := func(collection string, values map[string]any) *core.Record {
-		col, err := app.FindCollectionByNameOrId(collection)
-		if err != nil {
-			t.Fatalf("find %s: %v", collection, err)
+		col, findErr := app.FindCollectionByNameOrId(collection)
+		if findErr != nil {
+			t.Fatalf("find %s: %v", collection, findErr)
 		}
 		r := core.NewRecord(col)
 		if col.IsAuth() {
 			r.SetRandomPassword()
 		}
 		r.Load(values)
-		if err := app.SaveNoValidate(r); err != nil {
+		if err = app.SaveNoValidate(r); err != nil {
 			t.Fatalf("seed %s: %v", collection, err)
 		}
 		return r
@@ -224,7 +225,7 @@ func TestAPersonIsSentWithoutTheParentsEmailsAndNames(t *testing.T) {
 		}
 		_, reply := send(reads["view"], token)
 		var row map[string]any
-		if err := json.Unmarshal([]byte(reply), &row); err != nil {
+		if err = json.Unmarshal([]byte(reply), &row); err != nil {
 			t.Fatalf("%s: %v", r.name, err)
 		}
 		for _, field := range parentFields {

@@ -282,6 +282,7 @@ jobs:
             - 'tests/fixtures/family_answer_cases.json'
             - 'api/services/lodging_repository.py'
             - 'api/services/metrics_repository.py'
+            - 'bunking/rbac/permissions.py'
             - 'frontend/src/components/admin/syncTypes.ts'
             # The module files, at their real path. These used to read 'go.mod'
             # and 'go.sum' -- the repo root, where no Go module has ever lived.
