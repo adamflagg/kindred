@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { setSessionNames } from '../../../utils/sessionNameBook'
 import {
   applyEdit,
   buildRows,
@@ -10,6 +11,7 @@ import {
   priceWrites,
   seasonValue,
   setSeasonValue,
+  setupNames,
   shownRows,
   type ConfigRow,
   type RowField,
@@ -139,6 +141,30 @@ const fee = (rows: SetupRow[], edits: SeasonEdits, key: string) => {
   const r: ShownRow = row(shownRows(rows, edits), key)
   return [r.values.price, r.filledFrom.price]
 }
+
+describe('setupNames', () => {
+  it('calls a camp session by the name staff gave it, and a Hebrew class as CampMinder does', () => {
+    const given = (cm_id: number, name: string, session_type: string, short_name: string) => ({
+      year: 2028,
+      cm_id,
+      name,
+      session_type,
+      parent_id: 0,
+      short_name,
+      tiny_name: '',
+    })
+    const season = [
+      given(1, 'Session 2', 'main', 'Second Session'),
+      given(2, 'Hebrew 1', 'hebrew', 'Hebrew One'),
+    ]
+    setSessionNames(season)
+    expect(season.map(setupNames(season, 2028)).map((n) => n.name)).toEqual([
+      'Second Session',
+      'Hebrew 1',
+    ])
+    setSessionNames([])
+  })
+})
 
 describe('buildRows', () => {
   it('gives SCIT one row, B*Mitzvah one row, and a paired Adult Reg none', () => {

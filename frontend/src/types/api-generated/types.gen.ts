@@ -19972,6 +19972,20 @@ export type SeasonSessionNamesIn = {
 }
 
 /**
+ * SeasonSessionNamesOut
+ */
+export type SeasonSessionNamesOut = {
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * Names
+   */
+  names: Array<SessionNamesRow>
+}
+
+/**
  * SectionSaveIn
  *
  * One section editor's save: the section's whole JSON, and the rules draft version the editor opened.
@@ -20807,6 +20821,38 @@ export type SessionNamesIn = {
    * Tiny Name
    */
   tiny_name: string
+}
+
+/**
+ * SessionNamesRow
+ *
+ * One session staff can name: what CampMinder calls it, and what its two boxes hold ("" is blank).
+ */
+export type SessionNamesRow = {
+  /**
+   * Cm Id
+   */
+  cm_id: number
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Session Type
+   */
+  session_type: string
+  /**
+   * Short Name
+   */
+  short_name: string
+  /**
+   * Tiny Name
+   */
+  tiny_name: string
+  /**
+   * Named As
+   */
+  named_as: string
 }
 
 /**
@@ -34120,6 +34166,38 @@ export type SetSessionPricesApiSeasonFactsYearSessionPricesPutResponses = {
 
 export type SetSessionPricesApiSeasonFactsYearSessionPricesPutResponse =
   SetSessionPricesApiSeasonFactsYearSessionPricesPutResponses[keyof SetSessionPricesApiSeasonFactsYearSessionPricesPutResponses]
+
+export type ReadSessionNamesApiSeasonFactsYearSessionNamesGetData = {
+  body?: never
+  path: {
+    /**
+     * Year
+     */
+    year: number
+  }
+  query?: never
+  url: '/api/season-facts/{year}/session-names'
+}
+
+export type ReadSessionNamesApiSeasonFactsYearSessionNamesGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type ReadSessionNamesApiSeasonFactsYearSessionNamesGetError =
+  ReadSessionNamesApiSeasonFactsYearSessionNamesGetErrors[keyof ReadSessionNamesApiSeasonFactsYearSessionNamesGetErrors]
+
+export type ReadSessionNamesApiSeasonFactsYearSessionNamesGetResponses = {
+  /**
+   * Successful Response
+   */
+  200: SeasonSessionNamesOut
+}
+
+export type ReadSessionNamesApiSeasonFactsYearSessionNamesGetResponse =
+  ReadSessionNamesApiSeasonFactsYearSessionNamesGetResponses[keyof ReadSessionNamesApiSeasonFactsYearSessionNamesGetResponses]
 
 export type SetSessionNamesApiSeasonFactsYearSessionNamesPutData = {
   body: SeasonSessionNamesIn

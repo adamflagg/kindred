@@ -61,6 +61,15 @@ export function sessionName(
   return year <= LAST_RULE_SEASON ? ruleName(name, sessionType, form) : name
 }
 
+/**
+ * A session's name in a detail table, which keeps CampMinder's full ones, except that a camp session goes by the name
+ * staff gave it: the chart or table beside it does too, and its CampMinder name says no more.
+ */
+export function detailSessionName(name: string, year: number): string {
+  const { short, camp } = storedNames(year, name)
+  return camp && short ? short : name
+}
+
 /** What the clash rule reads: any session's name and type. */
 export interface TypedSessionName {
   readonly name: string

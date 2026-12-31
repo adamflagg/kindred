@@ -10,6 +10,8 @@
  * 6. Re-enrolled - cancelled then later re-enrolled (recovery)
  */
 
+import { ShortNamesLine } from '../../../components/ShortNamesLine'
+import { summerNamed } from '../../../components/shortNamesTypes'
 import { StatTile } from '../../../kit/Tiles'
 import { ChartFrame } from '../../../kit/ChartFrame'
 import { CompareBasisLine } from './CompareBasisLine'
@@ -290,7 +292,8 @@ export default function CancellationAnalysis() {
     [seasons, primarySession, compSessionData, sessionsRun]
   )
   // Session Details lists the sessions of the comparison table above it
-  const detailRows = sessionSummary?.rows ?? uncomparedRows(primarySession?.sorted ?? [])
+  const detailRows =
+    sessionSummary?.rows ?? uncomparedRows(primarySession?.sorted ?? [], currentYear)
 
   const primaryGrade = useMemo(() => (data ? transformCancelGradeData(data.by_grade) : []), [data])
   const compGrade = useMemo(
@@ -332,6 +335,7 @@ export default function CancellationAnalysis() {
               year={currentYear}
               compareYear={compareYear}
             />
+            <ShortNamesLine year={currentYear} types={summerNamed(activeSessionTypes)} />
 
             {/* Summary Cards */}
             <div

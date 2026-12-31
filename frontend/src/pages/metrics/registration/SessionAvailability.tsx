@@ -1,3 +1,5 @@
+import { ShortNamesLine } from '../../../components/ShortNamesLine'
+import { summerNamed } from '../../../components/shortNamesTypes'
 import { useState, useCallback, useMemo } from 'react'
 import { formatCount } from '../../../utils/numberFormat'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
@@ -74,10 +76,11 @@ type AvailField = 'name' | 'girls' | 'girlsWl' | 'boys' | 'boysWl'
 const available = ({ max, enrolled }: Judged): number | null =>
   max === null ? null : max - enrolled
 
-function availSortValue(session: SessionAvailabilityData, field: AvailField): SortValue {
+function availSortValue(
+  session: SessionAvailabilityData,
+  field: Exclude<AvailField, 'name'>
+): SortValue {
   switch (field) {
-    case 'name':
-      return session.session_name
     // One Max a session, so either half's heading sorts by it
     case 'girls':
     case 'boys':
@@ -553,8 +556,12 @@ export default function SessionAvailability() {
   )
 
   const sort = useTableSort<AvailField>('name')
+  const shownName = (s: SessionAvailabilityData) =>
+    sessionName(s.session_name, s.session_type, 'short', currentYear)
   const sortSessions = (list: SessionAvailabilityData[]) =>
-    sort.apply(list, (session, field) => availSortValue(session, field))
+    sort.apply(list, (session, field) =>
+      field === 'name' ? shownName(session) : availSortValue(session, field)
+    )
 
   // Tooltip state
   const [tooltipData, setTooltipData] = useState<{
@@ -678,6 +685,9 @@ export default function SessionAvailability() {
 
         const { ag_sessions } = guardedData
         const teenSessions = guardedData.teen_sessions
+        // The file keeps CampMinder's names, as its all-gender rows do.
+        const inTable = (list: readonly SessionAvailabilityData[]) =>
+          list.map((s) => ({ ...s, session_name: shownName(s) }))
         const shownCamp = sortSessions(campSessions)
         const shownQuest = sortSessions(questSessions)
 
@@ -703,11 +713,17 @@ export default function SessionAvailability() {
               />
             </div>
 
+            <ShortNamesLine year={currentYear} types={summerNamed(activeSessionTypes)} />
+
             <Card pad="4" tour="reg-availability-heatmap">
               <div className="space-y-6">
                 {/* Camp sessions matrix (main + embedded) */}
                 {campSessions.length > 0 && (
-                  <SessionsTable sessions={shownCamp} handlers={waitlistHandlers} sort={sort} />
+                  <SessionsTable
+                    sessions={inTable(shownCamp)}
+                    handlers={waitlistHandlers}
+                    sort={sort}
+                  />
                 )}
 
                 {/* AG Sessions + Teen Programs share one row: AG is the wide
@@ -797,7 +813,11 @@ export default function SessionAvailability() {
                 {questSessions.length > 0 && (
                   <div>
                     <h4 className="text-muted-foreground mb-3 text-sm font-semibold">Quests</h4>
-                    <SessionsTable sessions={shownQuest} handlers={waitlistHandlers} sort={sort} />
+                    <SessionsTable
+                      sessions={inTable(shownQuest)}
+                      handlers={waitlistHandlers}
+                      sort={sort}
+                    />
                   </div>
                 )}
               </div>

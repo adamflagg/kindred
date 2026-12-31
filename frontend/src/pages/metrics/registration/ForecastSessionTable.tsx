@@ -104,7 +104,9 @@ function PriorCells({
       </FoldedFigure>
     )
   const elsewhere = (names: string[] | null | undefined, length: string | null | undefined) => (
-    <span className={ROW_WORDS}>{countedWith(names ?? [], length, read.picked)}</span>
+    <span className={ROW_WORDS}>
+      {countedWith((names ?? []).map(read.short(read.year)), length, read.picked)}
+    </span>
   )
   const change = row.participants_vs_prior_year
   const at = row.prior_year_count === null ? row.split_with?.join(', ') : undefined
@@ -230,7 +232,9 @@ export function SessionRow({
           {row.compared_enrolled != null && read.showPrior && (
             <span className={`${ROW_WORDS} block`}>
               {formatCount(row.compared_enrolled)}{' '}
-              {row.split_with ? `together with ${row.split_with.join(' and ')}` : 'compared'}
+              {row.split_with
+                ? `together with ${row.split_with.map(read.short(read.year)).join(' and ')}`
+                : 'compared'}
             </span>
           )}
         </>

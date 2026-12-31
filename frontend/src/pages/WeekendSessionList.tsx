@@ -21,6 +21,8 @@
  * still holds lodging rows the sync deliberately cannot clean up, and its deep
  * link must keep resolving.
  */
+import { ShortNamesLine } from '../components/ShortNamesLine'
+import { WEEKEND_NAMED } from '../components/shortNamesTypes'
 import {
   AlertCircle,
   Ban,
@@ -355,26 +357,29 @@ export default function WeekendSessionList() {
               detail="Family and adult weekends appear here once sessions sync from CampMinder."
             />
           ) : (
-            <Card surface="stone-xl" className="overflow-hidden">
-              {ordered.map(([status, group]) =>
-                group.length === 0 ? null : (
-                  <div key={status}>
-                    <StatusSectionHeader status={status} count={group.length} />
-                    {group.map((session) => (
-                      <LanderGroup key={session.session_cm_id}>
-                        <WeekendRow
-                          year={currentYear}
-                          session={session}
-                          siblings={sessions}
-                          status={status}
-                          stats={statsByCmId.get(session.session_cm_id)}
-                        />
-                      </LanderGroup>
-                    ))}
-                  </div>
-                )
-              )}
-            </Card>
+            <>
+              <ShortNamesLine year={currentYear} types={WEEKEND_NAMED} className="px-1" />
+              <Card surface="stone-xl" className="overflow-hidden">
+                {ordered.map(([status, group]) =>
+                  group.length === 0 ? null : (
+                    <div key={status}>
+                      <StatusSectionHeader status={status} count={group.length} />
+                      {group.map((session) => (
+                        <LanderGroup key={session.session_cm_id}>
+                          <WeekendRow
+                            year={currentYear}
+                            session={session}
+                            siblings={sessions}
+                            status={status}
+                            stats={statsByCmId.get(session.session_cm_id)}
+                          />
+                        </LanderGroup>
+                      ))}
+                    </div>
+                  )
+                )}
+              </Card>
+            </>
           )
         }
       </QueryGuard>

@@ -46,6 +46,7 @@ import { useVelocityPace } from '../../../components/velocity/useVelocityPace'
 import { AddedInLine } from '../../../components/metrics/AddedInLine'
 import { ComparedWithLine } from '../../../components/velocity/ComparedWithLine'
 import { addedInRows, breakdownOf } from '../../../components/velocity/addedIn'
+import { velocitySessionName } from '../../../components/velocity/velocitySessionName'
 import type { PriorAt } from '../../../components/velocity/addedIn'
 import { lengthExport, lengthTotal } from '../../../components/velocity/lengthTotal'
 import { FoldedFigure } from '../../../components/metrics/FoldedFigure'
@@ -255,8 +256,8 @@ export default function CancellationVelocityPage() {
   const sessionColumns: SessionColumnDef[] = [
     {
       header: 'Session',
-      value: (session) => session.session_name ?? `Session ${String(session.session_cm_id)}`,
-      accessor: (session) => session.session_name ?? `Session ${session.session_cm_id}`,
+      value: velocitySessionName,
+      accessor: velocitySessionName,
       className: 'text-left',
       ...(durationParam && summaryCards
         ? lengthTotal(

@@ -1,5 +1,6 @@
 /**
- * Manage › Registration: a season's dates, grades, goals and fees on one card with one Save (MTG-1030-09).
+ * Manage › Registration: a season's dates, session names, grades, goals and fees on one card with one Save
+ * (MTG-1030-09).
  *
  * What staff type is held per year, over the stored values (`seasonSetupModel`), so a refetch, a Copy from last year,
  * or a look at another season never wipes it.
@@ -36,6 +37,8 @@ import {
   type SeasonEdits,
   type SeasonField,
 } from './seasonSetupModel'
+import { ShortNames } from './ShortNames'
+import { editNames, nameChanges, namesShown, withTypedNames } from './shortNamesModel'
 import { useCopyFromLastYear, type CopyGroup } from './useCopyFromLastYear'
 import { useSeasonSetup, type SaveOutcome } from './useSeasonSetup'
 
@@ -70,7 +73,11 @@ export function SeasonSetupCard() {
   const setEdits = (next: (held: SeasonEdits) => SeasonEdits) => {
     setEditsByYear((all) => ({ ...all, [year]: next(all[year] ?? NO_EDITS) }))
   }
-  const shown = useMemo(() => shownRows(loaded?.rows ?? [], edits), [loaded, edits])
+  const names = useMemo(() => namesShown(loaded?.names ?? [], edits), [loaded, edits])
+  const shown = useMemo(
+    () => withTypedNames(shownRows(loaded?.rows ?? [], edits), names),
+    [loaded, edits, names]
+  )
 
   if (loaded === null)
     return error === null ? (
@@ -87,10 +94,10 @@ export function SeasonSetupCard() {
     )
 
   const { rows, stored, locked } = loaded
-  const changes = changeCount(rows, edits, stored)
+  const changes = changeCount(rows, edits, stored) + nameChanges(names)
   const canSave = changes > 0 || priceWrites(shown).length > 0
   const limitedAt = seasonValue('limited_threshold', edits, stored)
-  const problemRow = shown.find((r) => r.problem !== null)
+  const problemRow = [...names, ...shown].find((r) => r.problem !== null)
   const problem =
     typeof limitedAt === 'number' && limitedAt > 100
       ? 'Limited at is a percent, up to 100'
@@ -192,6 +199,14 @@ export function SeasonSetupCard() {
           )}
         </div>
 
+        <ShortNames
+          sessions={names}
+          adultReg={rows.some((r) => r.hasAdultReg)}
+          onEdit={(cells) => {
+            setEdits((held) => editNames(names, held, cells))
+          }}
+        />
+
         {lastYear.available && lastYear.noSessions && (
           <StateLine className="mb-1.5">
             No sessions found for {year}. Run a sync to import session data first.
@@ -255,7 +270,7 @@ export function SeasonSetupCard() {
             {problem === null ? (
               <span className={KIT_SMALL}>
                 {changes > 0
-                  ? 'One Save for the dates, grades, goals and fees.'
+                  ? 'One Save for the dates, grades, goals, fees and short names.'
                   : 'Some fees above do not match. Save gives the sessions that share a fee the one shown.'}
               </span>
             ) : (

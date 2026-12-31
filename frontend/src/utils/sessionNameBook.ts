@@ -19,9 +19,14 @@ export interface StoredNames {
   readonly tiny: string
 }
 
-const NONE: StoredNames = { short: '', tiny: '' }
+/** A page's entry: the names, and whether it is a camp session (main or embedded). */
+interface Entry extends StoredNames {
+  readonly camp: boolean
+}
 
-let book: ReadonlyMap<string, StoredNames> = new Map()
+const NONE: Entry = { short: '', tiny: '', camp: false }
+
+let book: ReadonlyMap<string, Entry> = new Map()
 
 /** By season and CampMinder name: no two sessions of a season share one, and every read has it. */
 const page = (year: number, name: string) => `${String(year)} ${name}`
@@ -39,11 +44,13 @@ export function setSessionNames(rows: readonly SessionNamesRow[]): void {
   const byId = new Map(rows.map((r) => [page(r.year, String(r.cm_id)), r]))
   book = new Map(
     rows
-      .map((r) => [page(r.year, r.name), namesOf(r, byId)] as const)
+      .map((r) => {
+        const camp = r.session_type === 'main' || r.session_type === 'embedded'
+        return [page(r.year, r.name), { ...namesOf(r, byId), camp }] as const
+      })
       .filter(([, names]) => names.short || names.tiny)
   )
 }
 
 /** The names a session has in its season; both '' where staff gave none. */
-export const storedNames = (year: number, name: string): StoredNames =>
-  book.get(page(year, name)) ?? NONE
+export const storedNames = (year: number, name: string): Entry => book.get(page(year, name)) ?? NONE

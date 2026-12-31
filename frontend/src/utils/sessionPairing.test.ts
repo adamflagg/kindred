@@ -7,7 +7,8 @@
 import { describe, expect, it } from 'vitest'
 import type { SessionBreakdown } from '../types/metrics'
 import { lineageMap, type LineageSpec } from '../test/lineageFixtures'
-import { pairSessions, pairedSummaryItems } from './sessionPairing'
+import { setSessionNames } from './sessionNameBook'
+import { pairSessions, pairedSummaryItems, uncomparedRows } from './sessionPairing'
 
 function s(
   id: number,
@@ -179,6 +180,46 @@ describe('pairedSummaryItems (rows for a ComparisonSummaryTable with matchKey="p
     )
     expect(primaryData).toEqual([{ name: 'Session A', value: 5, pairKey: expect.any(String) }])
     expect(compareData).toEqual([{ name: 'Session B', value: 3, pairKey: primaryData[0]?.pairKey }])
+  })
+
+  it('calls each session what its own season does, in the table and in its rows', () => {
+    const given = (year: number, cm_id: number, name: string, short_name: string) => ({
+      year,
+      cm_id,
+      name,
+      session_type: 'main',
+      parent_id: 0,
+      short_name,
+      tiny_name: '',
+    })
+    setSessionNames([
+      given(2026, 9100001, 'Session 2', 'Second Session'),
+      given(2025, 9100002, 'Session 2', 'Two'),
+      given(2026, 9100003, 'Session 4', 'August Session'),
+      given(2025, 9100004, 'Session 4', 'Fourth Session'),
+    ])
+    const current = [row(9100001, 'Session 2', 5), row(9100003, 'Session 4', 6)]
+    const { primaryData, compareData, rows } = pairedSummaryItems(
+      current,
+      [row(9100002, 'Session 2', 3), row(9100004, 'Session 4', 2)],
+      seasons([
+        { year: 2026, cm_id: 9100001, key: 'SUM:A' },
+        { year: 2025, cm_id: 9100002, key: 'SUM:A' },
+        { year: 2026, cm_id: 9100003 },
+        { year: 2025, cm_id: 9100004 },
+      ]),
+      (r) => r.n
+    )
+    const alone = uncomparedRows(current, 2026)
+    setSessionNames([])
+    expect(primaryData.map((d) => d.name)).toEqual(['Second Session', 'August Session'])
+    expect(compareData.map((d) => d.name)).toEqual(['Two', 'Fourth Session'])
+    expect(rows.map((r) => [r.session_name, r.prior?.session_name])).toEqual([
+      ['Second Session', 'Two'],
+      ['August Session', undefined],
+      ['Fourth Session', 'Fourth Session'],
+    ])
+    expect(alone.map((r) => r.session_name)).toEqual(['Second Session', 'August Session'])
   })
 
   it('does not pair a new id with last year by name', () => {

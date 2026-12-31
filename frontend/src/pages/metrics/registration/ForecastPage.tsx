@@ -4,6 +4,8 @@
  * reads every table on that day; Day 1 of an opening reads each season at the end of the day after its own. A length
  * picked is a plain filter, as on Today (owner, 2026-12-23): both tables stay, cut to its rows, and no row's figure moves.
  */
+import { ShortNamesLine } from '../../../components/ShortNamesLine'
+import { PROGRAM_NAMED, summerNamed } from '../../../components/shortNamesTypes'
 import { Fragment, useMemo } from 'react'
 import { formatCount, formatPercent } from '../../../utils/numberFormat'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
@@ -305,7 +307,7 @@ export default function ForecastPage() {
               {lengthTable}
             </>
           )}
-          {sections.map((section) => (
+          {sections.map((section, i) => (
             <Fragment key={section.key}>
               <div>
                 {showSectionHeadings ? (
@@ -316,6 +318,16 @@ export default function ForecastPage() {
                       By session
                     </ForecastHeading>
                   )
+                )}
+                {i === 0 && (
+                  <ShortNamesLine
+                    year={currentYear}
+                    types={[
+                      ...summerNamed(sessionTypesParam.split(',')),
+                      ...(withPrograms ? PROGRAM_NAMED : []),
+                    ]}
+                    className="mb-2"
+                  />
                 )}
                 <ForecastSessionTable section={section} read={read} sort={sort} />
                 <ForecastSessionNotes section={section} read={read} />

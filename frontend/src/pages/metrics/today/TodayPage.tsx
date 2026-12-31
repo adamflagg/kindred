@@ -16,6 +16,8 @@
  * The mock's "Today" column (the change since this morning's stored point) waits on PR 5's hourly sync:
  * with one sync a day it would always read 0, so it is not drawn yet.
  */
+import { ShortNamesLine } from '../../../components/ShortNamesLine'
+import { summerNamed } from '../../../components/shortNamesTypes'
 import { useCallback } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import { HeroBar, HeroCard, type HeroSegment } from '../../../kit/HeroBar'
@@ -534,6 +536,7 @@ export default function TodayPage() {
                     onBasis={setFill}
                     notes={n}
                   />
+                  <ShortNamesLine year={year} types={summerNamed(scopeTypes)} className="px-1" />
                   <SessionFillTable
                     data={data}
                     oneSession={oneSession}

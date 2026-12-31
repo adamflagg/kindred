@@ -13,10 +13,12 @@ from bunking.session_lineage import LineageRow, SessionLineages
 from bunking.session_names import (
     NamedSession,
     Names,
+    SessionBox,
     SessionNamesError,
     carried_names,
     checked_names,
     filled_names,
+    session_boxes,
 )
 
 
@@ -271,3 +273,71 @@ def test_a_holder_gets_no_name_and_does_not_block_one() -> None:
 def test_a_season_after_2027_is_never_filled() -> None:
     with pytest.raises(ValueError, match="2027"):
         filled_names([session(1, "Session 2")], {1}, set())
+
+
+# -- the boxes on Manage > Registration ----------------------------------------------------------------------------------
+
+
+def boxes_of(*season: NamedSession, holders: set[int] | None = None) -> dict[int, tuple[Names, str]]:
+    return {b.session.cm_id: (b.names, b.named_as) for b in session_boxes(season, holders or set())}
+
+
+def test_a_box_holds_what_staff_typed_and_a_session_without_a_name_is_blank() -> None:
+    assert boxes_of(*SEASON, holders=HOLDERS) == {
+        1: (Names("Session 2", "S2"), ""),
+        2: (Names("", ""), ""),
+        3: (Names("", ""), ""),
+    }
+
+
+def test_a_box_says_what_campminder_called_the_session_when_it_was_named() -> None:
+    named = session(1, "Taste of Camp", short_name="Taste 1", names_given_for="Taste of Camp 1")
+    same = session(2, "Session 3", short_name="Session 3", names_given_for="Session 3")
+    cleared = session(3, "Session 4", names_given_for="Session Four")
+    assert boxes_of(named, same, cleared) == {
+        1: (Names("Taste 1", ""), "Taste of Camp 1"),
+        2: (Names("Session 3", ""), ""),
+        3: (Names("", ""), ""),
+    }
+
+
+def test_up_to_2027_a_box_nobody_filled_holds_the_name_pages_show() -> None:
+    long = "Overseas Program: Leaders of Tomorrow"
+    assert boxes_of(
+        session(1, "Family Camp 5: Grandparents Weekend", "family", 2027),
+        session(2, "Session 2", year=2027, short_name="Two", names_given_for="Session 2"),
+        session(3, long, "other", 2027),
+        session(
+            4, "Session 3", year=2027, names_given_for="Session 3"
+        ),  # staff cleared it: the old rule names it again
+    ) == {
+        1: (Names("Family Camp 5", "FC5"), ""),
+        2: (Names("Two", ""), ""),
+        3: (Names("", ""), ""),
+        4: (Names("Session 3", "S3"), ""),
+    }
+
+
+def test_up_to_2027_a_short_name_cleared_beside_a_tiny_one_is_the_old_rules_again() -> None:
+    weekend = "Family Camp 5: Grandparents Weekend"
+    cleared = session(1, weekend, "family", 2027, tiny_name="Five", names_given_for=weekend)
+    assert boxes_of(cleared) == {1: (Names("Family Camp 5", "Five"), "")}
+    assert boxes_of(replace(cleared, year=2028)) == {1: (Names("", "Five"), "")}
+
+
+def test_two_sessions_that_print_one_short_name_up_to_2027_are_both_blank() -> None:
+    assert boxes_of(
+        session(1, "Family Camp 2: Grandparents Weekend", "family", 2021),
+        session(2, "2021 Family Camp 2", "family", 2021),
+    ) == {1: (Names("", ""), ""), 2: (Names("", ""), "")}
+
+
+def test_the_boxes_stand_in_date_order() -> None:
+    late = session(1, "Session 4", start_date="2028-07-20")
+    early = session(2, "Session 2", start_date="2028-06-20")
+    assert [b.session.cm_id for b in session_boxes([late, early], set())] == [2, 1]
+    assert isinstance(session_boxes([late], set())[0], SessionBox)
+
+
+def test_a_season_with_no_sessions_has_no_boxes() -> None:
+    assert session_boxes([], set()) == []

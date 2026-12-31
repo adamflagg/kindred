@@ -403,13 +403,14 @@ describe('SeasonSetupCard lists every running session, by section', () => {
   it('waits for the season facts, then lists only running sessions', async () => {
     const pending: Array<() => void> = []
     const answer = jsonResponse(200, { year: 2026, ...backend.facts[2026] })
-    fetchWithAuth.mockImplementation(
-      () =>
-        new Promise<Response>((resolve) => {
-          pending.push(() => {
-            resolve(answer)
+    fetchWithAuth.mockImplementation((url: string) =>
+      url.endsWith('/session-names')
+        ? Promise.resolve(jsonResponse(200, { year: 2026, names: [] }))
+        : new Promise<Response>((resolve) => {
+            pending.push(() => {
+              resolve(answer)
+            })
           })
-        })
     )
     renderSeasonSetup()
     await waitFor(() => expect(getFullList).toHaveBeenCalled())

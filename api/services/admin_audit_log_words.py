@@ -58,6 +58,7 @@ _GEO_DID = {
     "rejection": "rejected",
 }
 _FEE_WORD = {"price": "fee", "family_rate_standard": "fee", "family_rate_infant": "infant fee"}
+_NAME_WORD = {"short_name": "short name", "tiny_name": "tiny name"}
 # What one session's `config` row holds, by its category: a word for all of it, and one for each figure.
 _SESSION_FIGURES: dict[str, tuple[str, dict[str, str]]] = {
     "budget": ("goal", {"participant_goal": "goal", "session_fee": "fee"}),
@@ -287,6 +288,17 @@ def _fee(entry: AuditLogEntry, detail: Mapping[str, Any]) -> str:
     return _session_fact(entry.target_label or entry.record_id, changes, _said(detail.get("year")))
 
 
+def _session_names(entry: AuditLogEntry, detail: Mapping[str, Any]) -> str:
+    year = _said(detail.get("year"))
+    if "names_given_for" in entry.fields:
+        return f"kept the names of {entry.target_label}, which CampMinder called ({year})"
+    before, after = entry.before or {}, entry.after or {}
+    changes = [
+        (word, before.get(field), after.get(field)) for field, word in _NAME_WORD.items() if field in entry.fields
+    ]
+    return _session_fact(entry.target_label or entry.record_id, changes, year)
+
+
 def _session_fact(session: str, changes: list[tuple[str, Any, Any]], year: str, all_of_it: str = "") -> str:
     said = [(*_change_words(before, after, "changed"), word) for word, before, after in changes]
     first = said[0][0] if said else "changed"
@@ -336,6 +348,8 @@ def _settings(entry: AuditLogEntry, detail: Mapping[str, Any]) -> str:
     match entry.action:
         case "session_fee":
             return _fee(entry, detail)
+        case "session_names":
+            return _session_names(entry, detail)
         case "geo_save" | "geo_undo":
             return _geo(entry, detail)
         case "sync_run":

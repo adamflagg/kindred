@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import type { PriorYearSessionSummary, VelocityCurve } from '../../types/velocity'
 import { PACE_LEVEL_CAMPERS, buildPaceModel } from './velocityPace'
 import { sessionPriorOf } from './velocityCompare'
+import { setSessionNames } from '../../utils/sessionNameBook'
 
 function curve(cmId: number, name: string, now: number): VelocityCurve {
   return {
@@ -198,5 +199,43 @@ describe('buildPaceModel on Cancellations', () => {
     expect(rows.get('Session 2')).toMatchObject({ now: 251, prior: 250, change: 1, level: false })
     expect(rows.get('Session 3')).toMatchObject({ now: 90, prior: 92, change: -2, level: false })
     expect(model().counts).toMatchObject({ level: 0, new: 1 })
+  })
+})
+
+describe('a name staff gave a camp session', () => {
+  afterEach(() => setSessionNames([]))
+
+  it("is on its bar, and a session not offered goes by last year's", () => {
+    setSessionNames([
+      {
+        year: 2026,
+        cm_id: 1,
+        name: 'Session 1',
+        session_type: 'main',
+        parent_id: 0,
+        short_name: 'First Session',
+        tiny_name: '',
+      },
+      {
+        year: 2025,
+        cm_id: 9,
+        name: 'Session 5',
+        session_type: 'main',
+        parent_id: 0,
+        short_name: 'Fifth Session',
+        tiny_name: '',
+      },
+    ])
+    const gone = prior(9, 'Session 5', 40, 44, { current_session_cm_id: null })
+    const matched = prior(1, 'Session 1', 230, 260)
+    const model = buildPaceModel({
+      sessions: [curve(1, 'Session 1', 200)],
+      priorSessionMap: mapOf([matched]),
+      summaries: [matched, gone],
+      basis: 'same_point',
+      count: 'enrolled',
+    })
+    expect(model.rows.map((r) => r.name)).toEqual(['First Session'])
+    expect(model.notOffered.map((r) => r.name)).toEqual(['Fifth Session'])
   })
 })

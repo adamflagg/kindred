@@ -225,6 +225,13 @@ const FEE_WORD: ReadonlyArray<readonly [string, string]> = [
   ['family_rate_infant', 'infant fee'],
 ]
 
+/** What a save of a session's names holds. `names_given_for` alone: its names were kept after CampMinder renamed it. */
+const NAME_WORD: ReadonlyArray<readonly [string, string]> = [
+  ['short_name', 'short name'],
+  ['tiny_name', 'tiny name'],
+  ['names_given_for', 'CampMinder’s name'],
+]
+
 /** "2027-03-15" → "Mar 15, 2027". */
 const dayWords = (value: unknown): string | null => formatLongDate(str(value)) || null
 /** To the cent: a log says what was typed, and two fees cents apart must not read the same. */
@@ -304,6 +311,12 @@ function seasonFactChanges(entry: AuditEntry): FieldChange[] | null {
   if (config.length > 0) return config
   const before = entry.before ?? {}
   const after = entry.after ?? {}
+  if (entry.action === 'session_names')
+    return NAME_WORD.filter(([field]) => entry.fields?.includes(field)).map(([field, word]) => ({
+      field: word,
+      before: formatValue(before[field]),
+      after: formatValue(after[field]),
+    }))
   if (entry.action !== 'session_fee') return null
   return FEE_WORD.filter(([field]) => entry.fields?.includes(field)).map(([field, word]) => ({
     field: word,
@@ -326,8 +339,11 @@ function sessionFactSentence(
   year: string,
   all = ''
 ): SentencePart[] {
+  const quoted = (value: string | null) =>
+    value !== null && entry.action === 'session_names' ? `“${value}”` : value
   const changes = (seasonFactChanges(entry) ?? []).map((change) => {
-    const [did, how] = changeWords(change, 'changed')
+    const said = { ...change, before: quoted(change.before), after: quoted(change.after) }
+    const [did, how] = changeWords(said, 'changed')
     return { did, what: change.field + how }
   })
   const did = changes[0]?.did ?? 'changed'
@@ -398,7 +414,15 @@ function geoSentence(entry: AuditEntry): SentencePart[] {
 function settingsSentence(entry: AuditEntry): SentencePart[] {
   const d = detailOf(entry)
   if (GEO_ACTIONS.has(entry.action)) return geoSentence(entry)
-  if (entry.action === 'session_fee')
+  if (entry.action === 'session_names' && entry.fields?.includes('names_given_for')) {
+    const called = str(entry.before?.['names_given_for'])
+    return [
+      t('kept the names of '),
+      b(firstText(entry.target_label, entry.record_id)),
+      t(`, which CampMinder called “${called}” (${str(d['year'])})`),
+    ]
+  }
+  if (entry.action === 'session_fee' || entry.action === 'session_names')
     return sessionFactSentence(
       entry,
       firstText(entry.target_label, entry.record_id),

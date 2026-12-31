@@ -11,6 +11,7 @@ import type { PriorYearSessionSummary, VelocityCurve } from '../../types/velocit
 import type { NamedCount } from '../metrics/namedCount'
 import { countOf, priorSessionCount, sessionPriorOf } from './velocityCompare'
 import type { SeasonCount } from './velocityCompare'
+import { velocitySessionName } from './velocitySessionName'
 
 /** Decision 19 / ruling #93: a session within this many campers of last year reads "level" and draws no bar. */
 export const PACE_LEVEL_CAMPERS = 2
@@ -75,7 +76,7 @@ export function buildPaceModel({
     const now = latest ? countOf(latest, count) : 0
     rows.push({
       cmId: session.session_cm_id,
-      name: session.session_name ?? `Session ${String(session.session_cm_id)}`,
+      name: velocitySessionName(session),
       now,
       prior,
       change: 0,
@@ -91,7 +92,7 @@ export function buildPaceModel({
     const prior = priorSessionCount(summary, count, basis)
     if (prior == null) continue
     notOffered.push({
-      name: summary.session_name ?? `Session ${String(summary.session_cm_id)}`,
+      name: velocitySessionName(summary),
       prior,
     })
   }

@@ -15,6 +15,8 @@
  * data using ComparisonSummaryTable for delta details.
  */
 
+import { ShortNamesLine } from '../../../components/ShortNamesLine'
+import { summerNamed } from '../../../components/shortNamesTypes'
 import { CompareBasisLine } from './CompareBasisLine'
 import { WaitingScope } from '../../../kit/WaitingLine'
 import { useWaitingForApproval } from '../../../hooks/useWaitingForApproval'
@@ -43,6 +45,7 @@ import { HorizontalBarChart } from '../../../kit/charts/HorizontalBarChart'
 import { SESSION_LABEL_WIDTH } from '../../../kit/charts/chartUtils'
 import { VerticalStackedBarChart } from '../../../kit/charts/VerticalStackedBarChart'
 import { buildSessionComparisonData } from '../../../utils/sessionComparisonData'
+import { detailSessionName } from '../../../utils/sessionName'
 import {
   buildSessionDateLookup,
   buildSessionTypeLookup,
@@ -110,7 +113,8 @@ interface StackedChartItem {
 function buildSessionLengthCssData(
   slsData: SessionLengthBySessionBreakdown[],
   sessionDateLookup: SessionDateLookup,
-  sessionTypeLookup: SessionTypeLookup
+  sessionTypeLookup: SessionTypeLookup,
+  year: number
 ): {
   chartData: StackedChartItem[]
   segments: Array<{ key: string; label: string; color: string }>
@@ -130,7 +134,7 @@ function buildSessionLengthCssData(
 
   const segments = sessionList.map(([id, name], i) => ({
     key: `session_${id}`,
-    label: name,
+    label: detailSessionName(name, year),
     color: CATEGORY_PALETTE[i % CATEGORY_PALETTE.length] ?? CHART_GREY,
   }))
 
@@ -494,6 +498,7 @@ export default function RegistrationOverview() {
           year={currentYear}
           compareYear={compareYear}
         />
+        <ShortNamesLine year={currentYear} types={summerNamed(activeSessionTypes)} />
 
         {/* Summary Cards */}
         <div
@@ -781,7 +786,8 @@ export default function RegistrationOverview() {
                   const result = buildSessionLengthCssData(
                     data.by_session_length_by_session ?? [],
                     sessionDateLookup,
-                    sessionTypeLookup
+                    sessionTypeLookup,
+                    currentYear
                   )
                   if (!result) return null
                   return (
@@ -895,7 +901,8 @@ export default function RegistrationOverview() {
                 const result = buildSessionLengthCssData(
                   data.by_session_length_by_session ?? [],
                   sessionDateLookup,
-                  sessionTypeLookup
+                  sessionTypeLookup,
+                  currentYear
                 )
                 if (!result) return null
                 return (
@@ -921,7 +928,8 @@ export default function RegistrationOverview() {
                 const result = buildSessionLengthCssData(
                   compData.by_session_length_by_session ?? [],
                   sessionDateLookup,
-                  sessionTypeLookup
+                  sessionTypeLookup,
+                  compareYear
                 )
                 if (!result) return null
                 return (

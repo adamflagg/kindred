@@ -13,6 +13,7 @@ import type {
   WeekOption,
 } from '../../../types/forecast'
 import { downloadCsv } from '../../../utils/csvExport'
+import { setSessionNames } from '../../../utils/sessionNameBook'
 import { DELTA_INK } from '../../../utils/deltaTokens'
 
 const mockFetch = vi.fn()
@@ -322,6 +323,45 @@ describe('Forecast by session', () => {
     expect(await screen.findByTestId('forecast-session-notes')).toHaveTextContent(
       "Session 2's goal is blank until it and AG 2 (7-8) have one too."
     )
+  })
+
+  it("names a split's other part as its row does", async () => {
+    const given = (cm_id: number, name: string, short_name: string) => ({
+      year: 2027,
+      cm_id,
+      name,
+      session_type: 'main',
+      parent_id: 0,
+      short_name,
+      tiny_name: '',
+    })
+    setSessionNames([
+      given(FOUR.session_cm_id, 'Session 3 North', 'Three N'),
+      given(9100032, 'Session 3 South', 'Three S'),
+    ])
+    show({
+      session_types: { 'Session 3 North': 'main', 'Session 3 South': 'main' },
+      sessions: [
+        {
+          ...FOUR,
+          session_name: 'Session 3 North',
+          compared_enrolled: 44,
+          split_with: ['Session 3 South'],
+        },
+        row({
+          session_cm_id: 9100032,
+          session_name: 'Session 3 South',
+          enrolled: 20,
+          split_with: ['Session 3 North'],
+          two_year_split_with: ['Session 3 North'],
+        }),
+      ],
+      lengths: null,
+    })
+    const table = await sessionTable()
+    setSessionNames([])
+    expect(table).toHaveTextContent('44 together with Three S')
+    expect(table).toHaveTextContent('counted with Three N')
   })
 
   it("compares a split's parts together on one row, in Today's words", async () => {

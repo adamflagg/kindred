@@ -49,12 +49,23 @@ export const configRow = (
   id = `${category}_${String(year)}_${config_key}`
 ) => ({ id, category, subcategory: String(year), config_key, value })
 
-const EMPTY: Facts = { application_deadline: null, locked: false, prices: [] }
-export const backend: { sessions: Row[]; config: Row[]; facts: Record<number, Facts> } = {
-  sessions: [],
-  config: [],
-  facts: {},
+/** One session's boxes as `/session-names` answers them. */
+export interface NamesRow {
+  cm_id: number
+  name: string
+  session_type: string
+  short_name: string
+  tiny_name: string
+  named_as: string
 }
+
+const EMPTY: Facts = { application_deadline: null, locked: false, prices: [] }
+export const backend: {
+  sessions: Row[]
+  config: Row[]
+  facts: Record<number, Facts>
+  names: Record<number, NamesRow[]>
+} = { sessions: [], config: [], facts: {}, names: {} }
 
 export const jsonResponse = (status: number, body: unknown): Response =>
   ({ ok: status < 400, status, json: () => Promise.resolve(body) }) as Response
@@ -81,8 +92,21 @@ export const create = vi.fn()
 export const update = vi.fn()
 export const fetchWithAuth = vi.fn()
 
+/** The season's boxes; a save writes both names of each session it lists, for the name CampMinder has now. */
+function answerNames(year: number, init?: RequestInit): Response {
+  const names = (backend.names[year] ??= [])
+  if (init?.method !== 'PUT') return jsonResponse(200, { year, names: structuredClone(names) })
+  const saved = (JSON.parse(init.body as string) as { names: Array<Partial<NamesRow>> }).names
+  backend.names[year] = names.map((n) => {
+    const own = saved.find((s) => s.cm_id === n.cm_id)
+    return own === undefined ? n : { ...n, ...own, named_as: '' }
+  })
+  return jsonResponse(204, undefined)
+}
+
 function answer(url: string, init?: RequestInit): Response {
   const year = Number(/season-facts\/(\d+)/.exec(url)?.[1])
+  if (url.endsWith('/session-names')) return answerNames(year, init)
   const facts = (backend.facts[year] ??= { ...EMPTY })
   if (init?.method === 'PUT') {
     const body = JSON.parse(init.body as string) as {
@@ -105,6 +129,7 @@ export function resetBackend() {
   backend.sessions = []
   backend.config = []
   backend.facts = {}
+  backend.names = {}
   let created = 0
   getFullList
     .mockReset()
@@ -151,6 +176,16 @@ export const pricePuts = () =>
         (JSON.parse((c[1] as RequestInit).body as string) as { prices: Array<Partial<FactsPrice>> })
           .prices
     )
+
+/** The names every session-names PUT sent, in order. */
+export const namePuts = () =>
+  fetchWithAuth.mock.calls
+    .filter(
+      (c) =>
+        (c[1] as RequestInit | undefined)?.method === 'PUT' &&
+        String(c[0]).endsWith('/session-names')
+    )
+    .map((c) => (JSON.parse((c[1] as RequestInit).body as string) as { names: unknown[] }).names)
 
 /** Every config row written, created or updated. */
 export const configWrites = (): Row[] => [

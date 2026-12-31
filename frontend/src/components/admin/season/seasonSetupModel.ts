@@ -208,6 +208,8 @@ export function setupNames(
   const nameOf = seasonNamer(season, 'short', year)
   return (s) => {
     switch (s.session_type) {
+      case 'main':
+      case 'embedded':
       case 'ag':
       case 'quest':
       case 'bmitzvah':

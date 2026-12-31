@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import type { SessionBreakdown } from '../../types/metrics'
 import { lineageMap, type LineageSpec } from '../../test/lineageFixtures'
 import type { ApiOverviewPair } from '../../types/api-types'
+import { setSessionNames } from '../../utils/sessionNameBook'
 import { buildSessionDetailRows, sessionDetailTotals, sessionsAtZero } from './sessionDetailRows'
 
 let nextId = 9100001
@@ -532,6 +533,30 @@ describe('with no session picked, a split and a merge count as Today counts them
       ['Session 3 North', 48, 84, -4, '80 together with Session 3 South'],
       ['Session 3 South', 40, null, null, 'counted with Session 3 North'],
       ['Session 6', 38, 68, -30, null],
+    ])
+  })
+
+  it('points at the other part, and at last year, by the name staff gave each', () => {
+    const given = (year: number, cm_id: number, name: string, short_name: string) => ({
+      year,
+      cm_id,
+      name,
+      session_type: 'main',
+      parent_id: 0,
+      short_name,
+      tiny_name: '',
+    })
+    setSessionNames([
+      given(2026, 1000031, 'Session 3 North', 'Three N'),
+      given(2026, 1000032, 'Session 3 South', 'Three S'),
+      given(2025, 1000002, 'Session 2', 'Two'),
+    ])
+    const rows = buildSessionDetailRows(2026, current, prior, true, seasonsOf, undefined, pairs)
+    setSessionNames([])
+    expect(rows.slice(0, 3).map((r) => [r.priorName, r.together])).toEqual([
+      ['Two', null],
+      [null, '80 together with Three S'],
+      [null, 'counted with Three N'],
     ])
   })
 

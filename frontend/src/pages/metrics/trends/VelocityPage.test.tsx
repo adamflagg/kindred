@@ -157,6 +157,7 @@ vi.mock('./phaseColors', () => ({
 
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import VelocityPage from './VelocityPage'
+import { setSessionNames } from '../../../utils/sessionNameBook'
 
 const chart = () => screen.getByTestId('season-chart')
 const controls = () =>
@@ -356,6 +357,26 @@ describe('VelocityPage compares with one year at the same point (#3209)', () => 
     expect(caption()).toBe('Camper-sessions enrolled and cancelled in that week of each season')
     openView('Running total')
     expect(caption()).toBe('Camper-sessions enrolled on that day of each season')
+  })
+
+  it('By Session calls a camp session by the name staff gave it', () => {
+    compareWith([2025], 2025)
+    setSessionNames([
+      {
+        year: 2026,
+        cm_id: 1,
+        name: 'Session 1',
+        session_type: 'main',
+        parent_id: 0,
+        short_name: 'First Session',
+        tiny_name: '',
+      },
+    ])
+    mockChart.sortedBySession = [sessionCurve(1, 'Session 1', 30), sessionCurve(2, 'Session 2', 30)]
+    renderEnrolled()
+    setSessionNames([])
+    expect(screen.getAllByText('First Session').some((el) => el.closest('tr'))).toBe(true)
+    expect(screen.queryByText('Session 1')).not.toBeInTheDocument()
   })
 
   it('By Session names the year and compares with the prior same point', () => {
