@@ -70,6 +70,7 @@ func newClearedStaffFixture(t *testing.T, statusID int, bunkStaff, cabin bool) *
 		&core.NumberField{Name: "person_id"}, &core.NumberField{Name: "year"},
 		&core.NumberField{Name: "status_id"}, &core.TextField{Name: "status"},
 		&core.BoolField{Name: "bunk_staff"},
+		&core.SelectField{Name: "international", Values: []string{"domestic", "international"}, MaxSelect: 1},
 	)
 	for _, field := range clearedStaffDates {
 		staff.Fields.Add(&core.DateField{Name: field})
@@ -86,6 +87,7 @@ func newClearedStaffFixture(t *testing.T, statusID int, bunkStaff, cabin bool) *
 		"position2":               position,
 		"division":                row("divisions", clearedStaffKnownCMID),
 		"bunks":                   row("bunks", clearedStaffKnownCMID),
+		"international":           "international",
 	}
 	for _, field := range clearedStaffDates {
 		stored[field] = clearedStaffDay
@@ -145,10 +147,10 @@ func (f *clearedStaffFixture) check(t *testing.T, changed map[string]string) {
 	}
 }
 
-// answerEach is one CampMinder answer giving `id` for every relation, `cabins` for the cabins
-// and `day` for every date.
-func answerEach(id, cabins, day any) map[string]any {
-	answer := map[string]any{"BunkAssignments": cabins}
+// answerEach is one CampMinder answer giving `id` for every relation, `cabins` for the cabins,
+// `day` for every date and `international` for International.
+func answerEach(id, cabins, day, international any) map[string]any {
+	answer := map[string]any{"BunkAssignments": cabins, "International": international}
 	for source := range clearedStaffRelations {
 		answer[source] = id
 	}
@@ -166,7 +168,7 @@ func TestAStaffFieldClearedInCampMinderIsClearedInKindred(t *testing.T) {
 	for name, noCabins := range map[string]any{"null": nil, "an empty list": []any{}} {
 		t.Run("cabins are "+name, func(t *testing.T) {
 			f := newClearedStaffFixture(t, 1, true, true)
-			answer := answerEach(nil, noCabins, nil)
+			answer := answerEach(nil, noCabins, nil, nil)
 			cleared := map[string]string{}
 			for field := range f.stored {
 				cleared[field] = ""
@@ -194,8 +196,8 @@ func TestAStaffFieldKindredCannotPlaceIsLeftAlone(t *testing.T) {
 		answer map[string]any
 	}{
 		{"the fields are missing", nil},
-		{"ids Kindred does not have, and a date it cannot read",
-			answerEach(clearedStaffNoSuchCMID, []map[string]any{{"ID": clearedStaffNoSuchCMID}}, "soon")},
+		{"ids Kindred does not have, a date it cannot read, and a blank International",
+			answerEach(clearedStaffNoSuchCMID, []map[string]any{{"ID": clearedStaffNoSuchCMID}}, "soon", "")},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newClearedStaffFixture(t, 1, true, true)
@@ -224,18 +226,28 @@ func TestSomeoneWhoLeftKeepsTheirLastCabinAndDivision(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newClearedStaffFixture(t, tc.statusID, tc.bunkStaff, tc.cabin)
-			answer := answerEach(nil, nil, nil)
+			answer := answerEach(nil, nil, nil, nil)
 			answer["BunkStaff"] = false
 			f.run(t, tc.statusID, answer)
 
 			// The rest follows CampMinder, as for everybody.
-			changed := map[string]string{"organizational_category": "", "position1": "", "position2": ""}
+			changed := map[string]string{
+				"organizational_category": "", "position1": "", "position2": "", "international": "",
+			}
 			for _, field := range clearedStaffDates {
 				changed[field] = ""
 			}
 			f.check(t, changed)
 		})
 	}
+
+	// Without a cabin list on the staff row, only the flag protects their cabin rows
+	// (protectNonActiveStaffAssignments).
+	t.Run("a null for bunk staff leaves the flag on", func(t *testing.T) {
+		f := newClearedStaffFixture(t, 2, true, false)
+		f.run(t, 2, map[string]any{"BunkStaff": nil})
+		f.check(t, map[string]string{"bunk_staff": "true"})
+	})
 
 	t.Run("a division CampMinder does name is taken", func(t *testing.T) {
 		f := newClearedStaffFixture(t, 2, true, true)

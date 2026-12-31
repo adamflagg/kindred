@@ -271,7 +271,9 @@ func (s *StaffSync) transformStaffToPB(
 	// Bunk assignments (multi-relation)
 	s.setBunkAssignments(pbData, data, bunkMap)
 
-	// Boolean
+	// Boolean. A null changes nothing: the active staff of 2026 all came with true or false, and
+	// for bunk staff who left, the stored flag is what keeps their cabin rows
+	// (protectNonActiveStaffAssignments).
 	if bunkStaff, ok := data["BunkStaff"].(bool); ok {
 		pbData["bunk_staff"] = bunkStaff
 	}
@@ -285,7 +287,9 @@ func (s *StaffSync) transformStaffToPB(
 	s.setDateField(pbData, data, "ContractDueDate", "contract_due_date")
 
 	// International
-	if international, ok := data["International"].(string); ok && international != "" {
+	if clearedInCampMinder(data, "International") {
+		pbData["international"] = ""
+	} else if international, ok := data["International"].(string); ok && international != "" {
 		pbData["international"] = strings.ToLower(international)
 	}
 
