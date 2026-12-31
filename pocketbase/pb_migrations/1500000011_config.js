@@ -510,8 +510,12 @@ migrate((app) => {
       }
     }
 
-    // Default to appropriate type based on value type
-    if (typeof value === "boolean" || value === 0 || value === 1) {
+    // Default to appropriate type based on value type. A setting that starts at 0 or 1 is an on/off
+    // switch only when it can hold nothing else: a weight may start at 1 and run from 0.5 to 3.
+    const range = [metadata.min_value, metadata.max_value].filter((bound) => bound !== undefined);
+    const isOnOff = typeof value === "boolean" ||
+      ((value === 0 || value === 1) && range.every((bound) => bound === 0 || bound === 1));
+    if (isOnOff) {
       return {
         component_type: "toggle",
         component_config: {}
@@ -524,7 +528,7 @@ migrate((app) => {
           component_config: {
             min: metadata.min_value || 0,
             max: metadata.max_value || 100,
-            step: Number.isInteger(value) ? 1 : 0.1,
+            step: [value, ...range].every(Number.isInteger) ? 1 : 0.1,
             showValue: true
           }
         };
