@@ -8,6 +8,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -133,7 +134,11 @@ func makeOlder(t *testing.T, app *tests.TestApp) {
 	for _, old := range []struct {
 		category, subcategory, key string
 		value                      int
-	}{{"soft", "grade_spread", "penalty", 3000}, {"soft", "age_spread", "penalty", 2500}, {"solver", "time_limit", "seconds", 60}} {
+	}{
+		{"soft", "grade_spread", "penalty", 3000},
+		{"soft", "age_spread", "penalty", 2500},
+		{"solver", "time_limit", "seconds", 60},
+	} {
 		addRecord(t, app, "config", map[string]any{
 			"category": old.category, "subcategory": old.subcategory, "config_key": old.key, "value": old.value,
 			"metadata": map[string]any{"default_value": old.value}})
@@ -255,11 +260,7 @@ func TestSolverSettingsOffMigration(t *testing.T) {
 // wantTheSevenSettings checks what is left after the way up, and the words of it.
 func wantTheSevenSettings(t *testing.T, app *tests.TestApp, page map[string]string) {
 	t.Helper()
-	var keys []string
-	for key := range page {
-		keys = append(keys, key)
-	}
-	slices.Sort(keys)
+	keys := slices.Sorted(maps.Keys(page))
 	want := []string{
 		"age-grade", "cabin-occupancy", ageBonusKey, occupancyKey, mutualBoostKey, bunkingNotesKey,
 		apartWeightKey, internalNotesKey, parentWeightKey, "request-weighting", "session_availability.2026.limited_threshold",
