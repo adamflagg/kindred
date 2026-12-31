@@ -8,6 +8,7 @@ import { CompareYearSelector } from '../../components/metrics/CompareYearSelecto
 import { MetricsSessionSelector } from '../../components/metrics/MetricsSessionSelector'
 import { useMetricsSession, type MetricsSessionContextType } from '../../hooks/useMetricsSession'
 import { capture } from './pickerHelpers'
+import { picked } from '../../test/pickedContext'
 
 process.env['TZ'] = 'UTC'
 
@@ -45,17 +46,9 @@ describe('plan 05 capture: metrics selectors', () => {
   })
 
   const context = {
-    selectedSessionCmId: null,
-    selectedSession: undefined,
-    selectedDuration: null,
+    ...picked(''),
+    setPick: vi.fn(),
     isLoading: false,
-    viewMode: 'sessions' as const,
-    setViewMode: vi.fn(),
-    setSelectedSessionCmId: vi.fn(),
-    setSelectedDuration: vi.fn(),
-    clearSession: vi.fn(),
-    activeSessionTypes: ['main', 'embedded'],
-    sessionTypesParam: 'main,embedded',
     sessions: [],
     campSessions: [
       {
@@ -85,8 +78,6 @@ describe('plan 05 capture: metrics selectors', () => {
     ],
     hasScit: true,
     hasTli: true,
-    selectedTeenType: null as 'scit' | 'tli' | null,
-    setSelectedTeenType: vi.fn(),
     durationGroups: new Map([
       [
         '1-week',
@@ -101,8 +92,6 @@ describe('plan 05 capture: metrics selectors', () => {
         ],
       ],
     ]) as MetricsSessionContextType['durationGroups'],
-    durationParam: undefined,
-    filterOptions: {} as MetricsSessionContextType['filterOptions'],
     expandedRetention: false,
     setExpandedRetention: vi.fn(),
     compareYear: null,

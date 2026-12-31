@@ -1,4 +1,5 @@
 /** The lines that name the sessions added in to a prior figure, on every page that adds them: never only on hover. */
+import { andList } from '../../utils/andList'
 import { Fragment } from 'react'
 import { formatCount } from '../../utils/numberFormat'
 import { namedAdded, type NamedCount } from './namedCount'
@@ -11,12 +12,6 @@ export interface AddedInRow {
 }
 
 const counted = (session: NamedCount) => `${session.name} (${formatCount(session.prior)})`
-
-function listed(items: readonly string[]): string {
-  return items.length < 2
-    ? items.join('')
-    : `${items.slice(0, -1).join(', ')} and ${String(items.at(-1))}`
-}
 
 /**
  * "To compare fairly, 2026’s **Session 2** also counts Session 1b (36), which ran during the same dates and isn’t offered
@@ -44,7 +39,7 @@ export function AddedInLine({
         <Fragment key={row.cmId}>
           {i > 0 && (i === rows.length - 1 ? ', and ' : ', ')}
           <b className="text-foreground font-medium">{row.name}</b>
-          {` also counts ${listed(row.added.map(counted))}`}
+          {` also counts ${andList(row.added.map(counted))}`}
         </Fragment>
       ))}
       {one
@@ -93,7 +88,7 @@ export function AddedInSeasonsLine({
       />
     )
   }
-  const each = adding.map((s) => `${listed(s.added.map(counted))} in ${String(s.year)}`)
+  const each = adding.map((s) => `${andList(s.added.map(counted))} in ${String(s.year)}`)
   return (
     <p className="text-muted-foreground text-xs">
       {'To compare fairly, earlier seasons of '}

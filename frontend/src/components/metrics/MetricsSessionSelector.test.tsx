@@ -2,33 +2,24 @@
  * Tests for MetricsSessionSelector component: the Who picker and the Length picker (two pickers, owner 2026-12-22).
  *
  * PR 4: presets are headings with their sessions under them, one option per row (pick 2B), drawn
- * with the kit Picker's heading level plus a session count (board 5, option i). The list is
- * about ten rows tall (board 7): ten 26px kit rows plus the list's 8px padding, so 270px.
+ * with the kit Picker's heading level plus a session count (board 5, option i). Every row ticks (#3513, look 1), and
+ * the list shows them all instead of about ten (board 7), because staff tick several.
  */
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { MetricsSessionSelector } from './MetricsSessionSelector'
 import type { MetricsSessionContextType } from '../../hooks/useMetricsSession'
+import { picked, pickNamed } from '../../test/pickedContext'
+import type { AnalyticsPick } from '../../utils/analyticsPick'
 import { setSessionNames } from '../../utils/sessionNameBook'
 
-const mockSetViewMode = vi.fn()
-const mockSetSelectedSessionCmId = vi.fn()
-const mockSetSelectedDuration = vi.fn()
-const mockSetSelectedTeenType = vi.fn()
+const mockSetPick = vi.fn()
 
 const baseMockContext = {
-  selectedSessionCmId: null,
-  selectedSession: undefined,
-  selectedDuration: null,
   isLoading: false,
-  viewMode: 'sessions' as const,
-  setViewMode: mockSetViewMode,
-  setSelectedSessionCmId: mockSetSelectedSessionCmId,
-  setSelectedDuration: mockSetSelectedDuration,
-  clearSession: vi.fn(),
-  activeSessionTypes: ['main', 'embedded'],
-  sessionTypesParam: 'main,embedded',
+  ...picked(''),
+  setPick: mockSetPick,
   sessions: [],
   campSessions: [
     {
@@ -58,8 +49,6 @@ const baseMockContext = {
   ],
   hasScit: true,
   hasTli: true,
-  selectedTeenType: null as 'scit' | 'tli' | null,
-  setSelectedTeenType: mockSetSelectedTeenType,
   durationGroups: new Map([
     [
       '1-week',
@@ -74,8 +63,6 @@ const baseMockContext = {
       ],
     ],
   ]) as MetricsSessionContextType['durationGroups'],
-  durationParam: undefined,
-  filterOptions: {} as MetricsSessionContextType['filterOptions'],
   expandedRetention: false,
   setExpandedRetention: vi.fn(),
   compareYear: null,
@@ -100,8 +87,27 @@ const mockUseMetricsSession = vi.mocked(useMetricsSession)
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mockUseMetricsSession.mockReturnValue(baseMockContext)
+  giveContext()
 })
+
+/** The context with these fields, and the pick they name. */
+const giveContext = (over: Partial<MetricsSessionContextType> = {}) => {
+  const context = { ...baseMockContext, ...over }
+  mockUseMetricsSession.mockReturnValue({ ...context, pick: over.pick ?? pickNamed(context) })
+}
+/** A row's own words, without its tick and its "only". */
+const wordsOf = (row: HTMLElement) => (row.textContent ?? '').replace(/^[✓–]|only$/g, '')
+const rows = () => screen.getAllByRole('option').map(wordsOf)
+const row = (name: string) => {
+  const found = screen.getAllByRole('option').find((o) => wordsOf(o) === name)
+  if (!found) throw new Error(`no row ${name}`)
+  return found
+}
+/** "only" on a row: what a click on the name picked before several could be. */
+const only = (name: string) => within(row(name)).getByRole('button', { name: 'only' })
+const ticked = () =>
+  screen.getAllByRole('option').flatMap((o) => (/^✓/.test(o.textContent ?? '') ? wordsOf(o) : []))
+const picks = (some: Partial<AnalyticsPick>) => ({ groups: [], sessions: [], lengths: [], ...some })
 
 const whoButton = () => screen.getByRole('button', { name: /^Sessions/ })
 const lengthButton = () => screen.getByRole('button', { name: /^Length/ })
@@ -116,49 +122,70 @@ describe('MetricsSessionSelector — the Who picker: presets as headings (2B, 5i
 
   it('lists All Summer, then each preset as a heading with its sessions under it, and no lengths', async () => {
     await open()
-    const names = screen.getAllByRole('option').map((o) => o.textContent)
-    expect(names).toEqual([
+    expect(rows()).toEqual([
       'All Summer',
-      '✓At Camp1',
+      'At Camp1',
       'Session 1',
       'Quests0',
       'Teens2',
       'SCIT',
       'TLI',
     ])
+    expect(ticked()).toEqual(['At Camp1', 'Session 1'])
     expect(screen.queryByText('By Duration')).not.toBeInTheDocument()
   })
 
   it('draws the presets as bold headings and their sessions indented', async () => {
     await open()
-    for (const h of ['At Camp', 'Quests', 'Teens']) {
-      expect(screen.getByRole('option', { name: new RegExp(`^✓?${h}`) })).toHaveClass('font-bold')
-    }
-    expect(screen.getByRole('option', { name: 'Session 1' }).style.paddingLeft).toBe('34px')
-    expect(screen.getByRole('option', { name: 'SCIT' }).style.paddingLeft).toBe('34px')
+    for (const h of ['At Camp1', 'Quests0', 'Teens2']) expect(row(h)).toHaveClass('font-bold')
+    expect(row('Session 1').style.paddingLeft).toBe('40px')
+    expect(row('SCIT').style.paddingLeft).toBe('40px')
   })
 
-  it('opens about ten rows tall', async () => {
+  it('opens as tall as its rows, as far as the window goes', async () => {
     await open()
-    expect(screen.getByRole('listbox')).toHaveClass('max-h-[270px]')
+    expect(screen.getByRole('listbox')).toHaveClass('max-h-[min(620px,calc(100vh-150px))]')
   })
 
-  it('clicking a heading picks the preset', async () => {
+  it('"only" on a heading picks the preset', async () => {
     const user = await open()
-    await user.click(screen.getByRole('option', { name: /^Teens/ }))
-    expect(mockSetViewMode).toHaveBeenCalledWith('teens')
+    await user.click(only('Teens2'))
+    expect(mockSetPick).toHaveBeenCalledExactlyOnceWith(picks({ groups: ['scit', 'tli'] }))
   })
 
-  it('clicking "SCIT" calls setSelectedTeenType("scit")', async () => {
+  it('"only" on SCIT picks that program', async () => {
     const user = await open()
-    await user.click(screen.getByRole('option', { name: 'SCIT' }))
-    expect(mockSetSelectedTeenType).toHaveBeenCalledWith('scit')
+    await user.click(only('SCIT'))
+    expect(mockSetPick).toHaveBeenCalledExactlyOnceWith(picks({ groups: ['scit'] }))
   })
 
-  it('clicking a session picks it', async () => {
+  it('"only" on a session picks it', async () => {
     const user = await open()
-    await user.click(screen.getByRole('option', { name: 'Session 1' }))
-    expect(mockSetSelectedSessionCmId).toHaveBeenCalledWith(1001)
+    await user.click(only('Session 1'))
+    expect(mockSetPick).toHaveBeenCalledExactlyOnceWith(picks({ sessions: [1001] }))
+  })
+
+  it('clicking rows adds them and takes them away, and the page follows when the list closes', async () => {
+    const user = await open()
+    await user.click(row('Teens2'))
+    await user.click(row('TLI'))
+    expect(whoButton()).toHaveTextContent('At Camp, SCIT')
+    expect(mockSetPick).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    expect(mockSetPick).toHaveBeenCalledExactlyOnceWith(picks({ groups: ['camp', 'scit'] }))
+  })
+
+  it('a camp session and a quest are picked together', async () => {
+    const quest = { ...baseMockContext.campSessions[0], cm_id: 1101, name: 'River Quest' }
+    giveContext({
+      questSessions: [{ ...quest, session_type: 'quest' }] as MetricsSessionContextType['sessions'],
+      ...{ selectedSessionCmId: 1001 },
+    })
+    const user = await open()
+    await user.click(row('River Quest'))
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    // Each is all its group has this season, so both read as the group
+    expect(mockSetPick).toHaveBeenCalledExactlyOnceWith(picks({ groups: ['camp', 'quests'] }))
   })
 
   it('keeps the calendar icon and the retention tour hook on the Who picker', () => {
@@ -191,24 +218,22 @@ describe('MetricsSessionSelector — the Who picker: presets as headings (2B, 5i
         given(1001, 'Session 1', 'main', 'First Session'),
         given(1002, 'Quest H20', 'quest', 'River Quest'),
       ])
-      mockUseMetricsSession.mockReturnValue({
-        ...baseMockContext,
+      giveContext({
         ...{ campSessions: [first], questSessions: [quest] },
         ...{ selectedSessionCmId: 1001, selectedSession: first },
       })
       const user = await open()
       expect(whoButton()).toHaveTextContent(/^First Session$/)
-      expect(screen.getByRole('option', { name: /First Session/ })).toBeInTheDocument()
-      expect(screen.queryByRole('option', { name: /Session 1|Quest H20/ })).toBeNull()
-      await user.click(screen.getByRole('option', { name: 'River Quest' }))
-      expect(mockSetSelectedSessionCmId).toHaveBeenCalledWith(1002)
+      expect(row('First Session')).toBeInTheDocument()
+      expect(rows().join()).not.toMatch(/Session 1|Quest H20/)
+      await user.click(only('River Quest'))
+      expect(mockSetPick).toHaveBeenCalledExactlyOnceWith(picks({ sessions: [1002] }))
     })
   })
 
   describe('with no teen programs this season', () => {
     beforeEach(() => {
-      mockUseMetricsSession.mockReturnValue({
-        ...baseMockContext,
+      giveContext({
         hasScit: false,
         hasTli: false,
         teenSessions: [],
@@ -217,9 +242,9 @@ describe('MetricsSessionSelector — the Who picker: presets as headings (2B, 5i
 
     it('has no Teens heading and no SCIT or TLI', async () => {
       await open()
-      expect(screen.queryByRole('option', { name: /^Teens/ })).not.toBeInTheDocument()
-      expect(screen.queryByRole('option', { name: 'SCIT' })).not.toBeInTheDocument()
-      expect(screen.queryByRole('option', { name: 'TLI' })).not.toBeInTheDocument()
+      expect(rows().join()).not.toContain('Teens')
+      expect(rows()).not.toContain('SCIT')
+      expect(rows()).not.toContain('TLI')
     })
   })
 
@@ -235,7 +260,7 @@ describe('MetricsSessionSelector — the Who picker: presets as headings (2B, 5i
       // a saved link that names a view beside a length counts At Camp, and the face says so
       [{ selectedDuration: '2-week' as const, viewMode: 'quests' as const }, 'At Camp'],
     ])('reads %o as "%s"', (over, label) => {
-      mockUseMetricsSession.mockReturnValue({ ...baseMockContext, ...over })
+      giveContext(over)
       render(<MetricsSessionSelector comparesWith={2025} />)
       expect(whoButton()).toHaveTextContent(new RegExp(`^${label}$`))
     })
@@ -244,7 +269,7 @@ describe('MetricsSessionSelector — the Who picker: presets as headings (2B, 5i
 
 describe('MetricsSessionSelector — the Length picker', () => {
   const openLength = async (over: Partial<MetricsSessionContextType> = {}, year = 2025) => {
-    mockUseMetricsSession.mockReturnValue({ ...baseMockContext, ...over })
+    giveContext(over)
     const user = userEvent.setup()
     render(<MetricsSessionSelector comparesWith={year} />)
     await user.click(lengthButton())
@@ -254,10 +279,8 @@ describe('MetricsSessionSelector — the Length picker', () => {
   it('reads All lengths with At Camp, and lists the lengths a live camp session runs', async () => {
     await openLength()
     expect(lengthButton()).toHaveTextContent('All lengths')
-    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
-      '✓All lengths',
-      '1 Week',
-    ])
+    expect(rows()).toEqual(['All lengths', '1 Week'])
+    expect(ticked()).toEqual(['All lengths', '1 Week'])
   })
 
   it('says how each pick compares, in muted lines inside the open list', async () => {
@@ -281,18 +304,19 @@ describe('MetricsSessionSelector — the Length picker', () => {
     expect(screen.getByRole('listbox')).toHaveClass('right-0')
   })
 
-  it('picking a length calls setSelectedDuration', async () => {
+  it('"only" on a length picks it', async () => {
     const user = await openLength()
-    await user.click(screen.getByRole('option', { name: '1 Week' }))
-    expect(mockSetSelectedDuration).toHaveBeenCalledWith('1-week')
+    await user.click(only('1 Week'))
+    expect(mockSetPick).toHaveBeenCalledExactlyOnceWith(
+      picks({ groups: ['camp'], lengths: ['1-week'] })
+    )
   })
 
-  it('picking All lengths while a length is picked goes back to At Camp (view=sessions, no duration)', async () => {
+  it('picking All lengths while a length is picked goes back to At Camp', async () => {
     const user = await openLength({ selectedDuration: '1-week' })
     expect(lengthButton()).toHaveTextContent('1 Week')
-    await user.click(screen.getByRole('option', { name: 'All lengths' }))
-    expect(mockSetViewMode).toHaveBeenCalledWith('sessions')
-    expect(mockSetSelectedDuration).not.toHaveBeenCalled()
+    await user.click(only('All lengths'))
+    expect(mockSetPick).toHaveBeenCalledExactlyOnceWith(picks({ groups: ['camp'] }))
   })
 
   it.each([
@@ -301,7 +325,7 @@ describe('MetricsSessionSelector — the Length picker', () => {
     ['Teens', { viewMode: 'teens' as const }],
     ['a teen program', { selectedTeenType: 'scit' as const }],
   ])('is greyed and reads "Length: At Camp only" with %s picked', (_n, over) => {
-    mockUseMetricsSession.mockReturnValue({ ...baseMockContext, ...over })
+    giveContext(over)
     render(
       <MetricsSessionSelector
         comparesWith={2025}
@@ -321,7 +345,7 @@ describe('MetricsSessionSelector — the Length picker', () => {
   })
 
   it('is greyed while sessions load', () => {
-    mockUseMetricsSession.mockReturnValue({ ...baseMockContext, isLoading: true })
+    giveContext({ isLoading: true })
     render(<MetricsSessionSelector comparesWith={2025} />)
     expect(lengthButton()).toBeDisabled()
   })
@@ -332,7 +356,7 @@ describe('MetricsSessionSelector — the Length picker', () => {
       /^At Camp$/
     )
     expect(lengthButton()).toHaveTextContent('2.5 Week')
-    expect(screen.getByRole('option', { name: /2\.5 Week/ })).toHaveTextContent('✓')
+    expect(ticked()).toContain('2.5 Week')
   })
 })
 
@@ -345,7 +369,7 @@ describe('MetricsSessionSelector — not used on this page (4B)', () => {
   })
 
   it('reads the length too when one is picked', () => {
-    mockUseMetricsSession.mockReturnValue({ ...baseMockContext, selectedDuration: '3-week' })
+    giveContext({ selectedDuration: '3-week' })
     render(<MetricsSessionSelector notUsedHere comparesWith={2025} />)
     expect(whoButton()).toHaveTextContent('At Camp · 3 Week · not used here')
   })
@@ -361,11 +385,11 @@ describe('MetricsSessionSelector — lengths skip retired sessions', () => {
     retired_at,
   })
   const lengths = async (over: Partial<MetricsSessionContextType>) => {
-    mockUseMetricsSession.mockReturnValue({ ...baseMockContext, ...over })
+    giveContext(over)
     const user = userEvent.setup()
     render(<MetricsSessionSelector comparesWith={2025} />)
     await user.click(lengthButton())
-    return screen.getAllByRole('option').map((o) => o.textContent)
+    return rows()
   }
 
   it('drops a length whose sessions are all retired and keeps one with a live session', async () => {
@@ -400,8 +424,7 @@ describe('MetricsSessionSelector — a retired session does not keep its length 
       end_date: '2026-06-29',
       retired_at: '2026-11-03 00:00:00.000Z',
     }
-    mockUseMetricsSession.mockReturnValue({
-      ...baseMockContext,
+    giveContext({
       selectedSessionCmId: 1,
       durationGroups: new Map([
         ['2-week', [retired]],
@@ -410,7 +433,7 @@ describe('MetricsSessionSelector — a retired session does not keep its length 
     const user = userEvent.setup()
     render(<MetricsSessionSelector comparesWith={2025} length={{ shown: true, reason: null }} />)
     await user.click(lengthButton())
-    expect(screen.queryByRole('option', { name: '2 Week' })).not.toBeInTheDocument()
+    expect(rows()).not.toContain('2 Week')
   })
 
   it('says nothing about a season to compare with on a page that spans seasons', async () => {
@@ -431,18 +454,17 @@ describe('MetricsSessionSelector — a length counts camp sessions only', () => 
     retired_at: '',
   })
   const context = {
-    ...baseMockContext,
     durationGroups: new Map([
       ['3-week', [of(1, 'main'), of(2, 'scit')]],
       ['4-week+', [of(3, 'tli')]],
     ]) as unknown as MetricsSessionContextType['durationGroups'],
   }
   const names = async (over: Partial<MetricsSessionContextType>) => {
-    mockUseMetricsSession.mockReturnValue({ ...context, ...over })
+    giveContext({ ...context, ...over })
     const user = userEvent.setup()
     render(<MetricsSessionSelector comparesWith={2025} />)
     await user.click(lengthButton())
-    return screen.getAllByRole('option').map((o) => o.textContent)
+    return rows()
   }
 
   it('leaves out a length only teen programs run', async () => {
@@ -461,8 +483,7 @@ describe('MetricsSessionSelector — selection stays listed (teens)', () => {
   const allTeensRetired = baseMockContext.teenSessions.map((t) => ({ ...t, retired_at: RETIRED }))
 
   async function openWith(overrides: Partial<MetricsSessionContextType>) {
-    mockUseMetricsSession.mockReturnValue({
-      ...baseMockContext,
+    giveContext({
       teenSessions: allTeensRetired,
       ...overrides,
     })
@@ -473,15 +494,15 @@ describe('MetricsSessionSelector — selection stays listed (teens)', () => {
 
   it('hides Teens when every teen session is retired and nothing teen is selected', async () => {
     await openWith({})
-    expect(screen.queryByRole('option', { name: /^Teens/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('option', { name: 'SCIT' })).not.toBeInTheDocument()
+    expect(rows().join()).not.toContain('Teens')
+    expect(rows()).not.toContain('SCIT')
   })
 
   it('keeps the selected teen type listed when all its sessions are retired', async () => {
     await openWith({ selectedTeenType: 'scit' })
     expect(screen.getByRole('option', { name: /^Teens/ })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: 'SCIT' })).toBeInTheDocument()
-    expect(screen.queryByRole('option', { name: 'TLI' })).not.toBeInTheDocument()
+    expect(rows()).toContain('SCIT')
+    expect(rows()).not.toContain('TLI')
   })
 
   it('keeps the Teens heading while the Teens view is open and all teen sessions are retired', async () => {

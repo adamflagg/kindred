@@ -93,6 +93,7 @@ const LENGTH_ONLY_FILTERS = ['/analytics/today', '/analytics/registration/foreca
 
 export default function MetricsTypeTabs() {
   const location = useLocation()
+  const session = useMetricsSession()
   const {
     expandedRetention,
     setExpandedRetention,
@@ -101,12 +102,7 @@ export default function MetricsTypeTabs() {
     includeTeenPipeline,
     setIncludeTeenPipeline,
     scopeHasTeens,
-    selectedSessionCmId,
-    selectedSession,
-    selectedTeenType,
-    selectedDuration,
-    viewMode,
-  } = useMetricsSession()
+  } = session
   const { currentYear, availableYears } = useCurrentYear()
 
   // Determine active tab based on current path
@@ -125,13 +121,7 @@ export default function MetricsTypeTabs() {
   const controls = metricsControls(location.pathname, {
     scopeHasTeens,
     emptyYear: hasRows === false ? currentYear : null,
-    lengthScope: lengthScopeOf({
-      selectedSessionCmId,
-      selectedSession,
-      selectedTeenType,
-      selectedDuration,
-      viewMode,
-    }),
+    lengthScope: lengthScopeOf(session),
   })
   // The Length list says which season it compares with: the one Compare names while it works, else last year.
   const comparesWith = SPANS_SEASONS.includes(location.pathname)

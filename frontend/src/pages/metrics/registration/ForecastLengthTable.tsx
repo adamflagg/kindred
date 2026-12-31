@@ -5,6 +5,7 @@
  * alone, with no total.
  */
 import type { ReactNode } from 'react'
+import { andList } from '../../../utils/andList'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
 import { csvFilename } from '../../../components/metrics/exportFilename'
 import { useTableSort } from '../../../hooks/useTableSort'
@@ -216,13 +217,6 @@ function LengthRow({
   )
 }
 
-/** "−14, −107 and −104" */
-function listed(items: readonly string[]): string {
-  return items.length > 1
-    ? `${items.slice(0, -1).join(', ')} and ${items.at(-1) ?? ''}`
-    : items.join('')
-}
-
 /** How the lines make the total's change, when a line with no match is part of it and so shows none of its own. */
 function totalNote(
   rows: readonly ForecastLengthRow[],
@@ -234,7 +228,7 @@ function totalNote(
   const losses = rows.filter((r) => !r.sessions.length && (r.prior_year_count ?? 0) > 0)
   if (!gains.length && !losses.length) return null
   const parts = [
-    listed(
+    andList(
       rows.flatMap((r) =>
         r.participants_vs_prior_year == null ? [] : [fmtSigned(r.participants_vs_prior_year)]
       )

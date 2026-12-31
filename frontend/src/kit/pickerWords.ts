@@ -7,6 +7,8 @@ export interface PickerOption<V extends string | number> {
   readonly level?: 'heading' | 'indent'
   /** On a heading: how many choices sit under it (Analytics' session picker, "At Camp 7"). */
   readonly count?: number
+  /** In a `held` PickerMulti: the options this one stands for. It is ticked while they all are, and ticks them all. */
+  readonly covers?: readonly V[]
   readonly disabled?: boolean
   /** A muted line under this option, not a choice ("Each session compares with its own match in 2026"). */
   readonly note?: string

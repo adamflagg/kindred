@@ -7,7 +7,8 @@
  */
 import { afterEach, describe, it, expect } from 'vitest'
 import { setSessionNames } from '../../utils/sessionNameBook'
-import { outsideSummer, scopeLine, scopeWho, scopeWords } from './scopeLine'
+import type { AnalyticsPick } from '../../utils/analyticsPick'
+import { faceOf, outsideSummer, scopeLine, scopeWho, scopeWords, severalWords } from './scopeLine'
 
 const atCamp = { label: 'At Camp', left: 'Quests and Teens not counted' }
 
@@ -253,5 +254,74 @@ describe('scopeLine — per page', () => {
     ],
   ])('says where the programs outside summer are: %s, %s', (path, label, words) => {
     expect(outsideSummer(path, { label, left: null })).toBe(words)
+  })
+})
+
+describe('several things picked at once (#3513)', () => {
+  const sessions = [
+    { cm_id: 1004, name: 'Session 4', session_type: 'main' },
+    { cm_id: 1002, name: 'Session 2', session_type: 'main' },
+    { cm_id: 1101, name: 'River Quest', session_type: 'quest' },
+  ]
+  const words = (pick: Partial<AnalyticsPick>) =>
+    severalWords({ groups: [], sessions: [], lengths: [], ...pick }, sessions)
+
+  it('names them in the order of the list, whole groups by their own name', () => {
+    expect(words({ sessions: [1101, 1002, 1004] }).names).toEqual([
+      'Session 4',
+      'Session 2',
+      'River Quest',
+    ])
+    expect(words({ groups: ['quests', 'scit', 'tli'], sessions: [1002] }).names).toEqual([
+      'Session 2',
+      'Quests',
+      'Teens',
+    ])
+    expect(words({ groups: ['camp', 'tli'] }).names).toEqual(['At Camp', 'TLI'])
+  })
+
+  it('counts the sessions it has no name for yet', () => {
+    expect(words({ sessions: [1, 2] }).names).toEqual(['2 sessions'])
+  })
+
+  it('says what is left out', () => {
+    expect(words({ sessions: [1002, 1004] }).left).toBe('other sessions not counted')
+    expect(words({ groups: ['camp', 'quests'] }).left).toBe('Teens not counted')
+    expect(words({ groups: ['quests', 'scit', 'tli'] }).left).toBe('At Camp not counted')
+    expect(words({ groups: ['camp', 'scit'] }).left).toBe('other sessions not counted')
+    expect(words({ groups: ['camp'], lengths: ['1-week', '2-week'] })).toEqual({
+      names: ['1 Week', '2 Week'],
+      left: 'other session lengths, Quests and Teens not counted',
+      lengths: true,
+    })
+  })
+
+  it('reads as one label in the title line', () => {
+    const none = {
+      viewMode: null,
+      selectedSession: undefined,
+      selectedDuration: null,
+      selectedTeenType: null,
+    }
+    expect(scopeWords({ ...none, several: words({ sessions: [1002, 1004] }) })).toEqual({
+      label: 'Session 4 + Session 2',
+      left: 'other sessions not counted',
+    })
+    const lengths = words({ groups: ['camp'], lengths: ['2-week', '3-week'] })
+    expect(scopeWords({ ...none, several: lengths })).toEqual({
+      label: 'At Camp · 2 Week + 3 Week',
+      follows: 'At Camp 2 Week and 3 Week',
+      left: 'other session lengths, Quests and Teens not counted',
+    })
+    expect(scopeWho({ ...none, several: lengths })).toBe('At Camp')
+  })
+
+  it('fits the button: two names while they are short, else the first and how many more', () => {
+    expect(faceOf(['Session 2', 'Session 4'])).toBe('Session 2, Session 4')
+    expect(faceOf(['Session 2', 'Session 4', 'Quests'])).toBe('Session 2, Session 4 +1')
+    expect(faceOf(['A long session name of its own', 'Session 4', 'Quests'])).toBe(
+      'A long session name of its own +2'
+    )
+    expect(faceOf(['Session 2'])).toBe('Session 2')
   })
 })

@@ -7,6 +7,7 @@
  * `lengthTotalNotes` makes the total's change add up in Forecast's words (ForecastLengthTable).
  */
 import type { ReactNode } from 'react'
+import { andList } from './andList'
 import { hasLength } from './sessionTypePredicates'
 import { lengthPhrase } from './noProgramIn'
 import { namedRow, seasonSessionNames } from './sessionName'
@@ -73,12 +74,6 @@ const possessive = (words: string) => (words.endsWith('s') ? `${words}'` : `${wo
 /** A figure's sign as Forecast writes it: "−10", "+24", "0". */
 const signed = (n: number) => formatSignedCount(n)
 
-function listed(items: readonly string[]): string {
-  return items.length > 1
-    ? `${items.slice(0, -1).join(', ')} and ${items.at(-1) ?? ''}`
-    : items.join('')
-}
-
 /**
  * How the lengths make their change: "−10, +24 and −73, plus 2.5 weeks' 58 with no match, make −1". `changes` are the
  * lengths both seasons ran; a length only one of them ran is a gain or a loss, by its filter name.
@@ -97,7 +92,7 @@ export function lengthSum({
   total: number
 }): string {
   const parts = [
-    listed(changes.map(signed)),
+    andList(changes.map(signed)),
     ...gains.map(
       ([length, n]) => `plus ${possessive(lengthPhrase(length))} ${formatCount(n)} with no match`
     ),
@@ -118,7 +113,7 @@ export function camperSessionsLine(
 ): string | null {
   if (seasons.every((s) => s.places === s.campers)) return null
   const higher = seasons.every((s) => s.places > s.campers)
-  return `Counts camper-sessions: a camper in two sessions counts in each, so the totals ${higher ? 'run higher than' : 'differ from'} Total Enrolled (${listed(seasons.map((s) => formatCount(s.campers)))}).`
+  return `Counts camper-sessions: a camper in two sessions counts in each, so the totals ${higher ? 'run higher than' : 'differ from'} Total Enrolled (${andList(seasons.map((s) => formatCount(s.campers)))}).`
 }
 
 export interface LengthNote {

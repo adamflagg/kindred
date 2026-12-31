@@ -9,10 +9,12 @@ import type { MetricsSession } from './useMetricsSessions'
 import type { MetricsViewMode } from '../utils/sessionTypePredicates'
 import type { DurationCategory } from '../utils/sessionUtils'
 import type { MetricsFilterOptions } from './useMetrics'
+import type { AnalyticsPick, OneOrMore, PickedSessions } from '../utils/analyticsPick'
+import type { SeveralWords } from '../pages/metrics/scopeLine'
 import type { SessionsRun } from '../utils/sessionPairing'
 
 export interface MetricsSessionContextType {
-  /** Currently selected session cm_id (null = all sessions) */
+  /** The one session picked, by cm_id (null with none, or several things, picked) */
   selectedSessionCmId: number | null
   /** The full session object for the selected session (undefined if all sessions or not found) */
   selectedSession: MetricsSession | undefined
@@ -20,14 +22,20 @@ export interface MetricsSessionContextType {
   sessions: MetricsSession[]
   /** Whether sessions are loading */
   isLoading: boolean
-  /** Set the selected session by cm_id (null to show all) */
-  setSelectedSessionCmId: (cmId: number | null) => void
-  /** Clear the session filter (show all sessions) */
-  clearSession: () => void
-  /** Current view mode: 'sessions' (camp) or 'quests' */
-  viewMode: MetricsViewMode
-  /** Set the view mode, clearing both session selection and duration filter */
-  setViewMode: (mode: MetricsViewMode) => void
+  /** All that is picked: whole groups and single sessions, or At Camp with lengths */
+  pick: AnalyticsPick
+  /** Pick something else, over all that was picked */
+  setPick: (pick: AnalyticsPick) => void
+  /** With several things picked at once, their names and what they leave out; null for one pick, which the fields here name */
+  several: SeveralWords | null
+  /** The sessions picked as every answer asks for them (`filterOptions.sessionCmId`); null while no single session is picked */
+  pickedSessions: PickedSessions | null
+  /** The lengths picked, one or several */
+  pickedLengths: readonly DurationCategory[]
+  /** Sessions the last season change or link named that this season did not run, by their CampMinder ID */
+  notRun: readonly number[]
+  /** The one view picked: 'sessions' (camp, and beside a session, a teen program or a length); null for several */
+  viewMode: MetricsViewMode | null
   /** Active session types derived from viewMode + selectedSessionCmId */
   activeSessionTypes: readonly string[]
   /** Comma-joined activeSessionTypes for API calls */
@@ -42,16 +50,12 @@ export interface MetricsSessionContextType {
   hasScit: boolean
   /** Whether any summer TLI sessions exist this year */
   hasTli: boolean
-  /** Currently selected teen sub-type (null = none) */
+  /** The one teen program picked (null = none) */
   selectedTeenType: 'scit' | 'tli' | null
-  /** Select a teen sub-type (clears session/duration/view) */
-  setSelectedTeenType: (t: 'scit' | 'tli' | null) => void
-  /** Currently selected duration category (null = no duration filter) */
+  /** The one session length picked (null = none, or several) */
   selectedDuration: DurationCategory | null
-  /** Set the duration filter and clear session selection */
-  setSelectedDuration: (duration: DurationCategory | null) => void
-  /** Duration param for API calls (e.g., '1-week') - undefined when not filtering by duration */
-  durationParam: string | undefined
+  /** Duration param for API calls (e.g., '1-week', or several) - undefined when not filtering by duration */
+  durationParam: OneOrMore<string> | undefined
   /** Pre-built filter options for metrics hooks (sessionTypes + sessionCmId/duration, mutually exclusive) */
   filterOptions: MetricsFilterOptions
   /** Camp + teen sessions grouped by duration, for the dropdown */

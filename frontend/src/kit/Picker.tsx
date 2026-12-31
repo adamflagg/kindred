@@ -1,6 +1,6 @@
 import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from '@headlessui/react'
 import { ChevronDown } from 'lucide-react'
-import { Fragment, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { placeList } from './listPlace'
 import { multiPickerWords, namesOf, type PickerOption, type PinnedRow } from './pickerWords'
@@ -73,6 +73,11 @@ const ANALYTICS_BUTTON =
   'listbox-button px-2.5 py-2 text-sm leading-5 font-medium disabled:cursor-not-allowed disabled:opacity-50'
 const ANALYTICS_LIST_BASE =
   'bg-card text-foreground border-border absolute top-[calc(100%+4px)] z-[70] max-h-[270px] w-max max-w-[320px] min-w-full overflow-auto rounded-[10px] border p-1 shadow-lg transition duration-200 ease-out focus:outline-none data-[closed]:-translate-y-1 data-[closed]:opacity-0'
+/** The list that is read when it closes shows every row it can: staff tick several, and its foot stays in view. */
+const HELD_LIST = ANALYTICS_LIST_BASE.replace(
+  'max-h-[270px]',
+  'flex max-h-[min(620px,calc(100vh-150px))] flex-col'
+).replace('overflow-auto', 'overflow-hidden')
 const ANALYTICS_LIST = `${ANALYTICS_LIST_BASE} left-0`
 const ANALYTICS_LIST_END = `${ANALYTICS_LIST_BASE} right-0`
 
@@ -165,17 +170,20 @@ function Face({
   title,
   label,
   className,
+  onClose,
 }: {
   shown: string
   title: string
   label: string
   className: string
+  onClose?: () => void
 }) {
   return (
     <ListboxButton className={className} title={title} aria-label={`${label}: ${shown}`}>
       {({ open }) => (
         <>
           <HoldEscape open={open} />
+          {onClose && <OnClose open={open} onClose={onClose} />}
           <span className="min-w-0 truncate">{shown}</span>
           <ChevronDown className="text-muted-foreground h-3.5 w-3.5 flex-none" aria-hidden />
         </>
@@ -299,33 +307,233 @@ export function Picker<V extends string | number>({
   )
 }
 
+/** A multi picker whose ticks are read when its list closes, not one by one (Analytics' session picker). */
+export interface HeldTicks<V extends string | number> {
+  /** What the button reads while the list is open and the ticks are not read yet. */
+  readonly face: (values: readonly V[]) => string
+  /** The row's small "only": leave just this one, and close. It may be a row that covers others. */
+  readonly onOnly: (value: V) => void
+}
+
+const ONLY =
+  'text-primary dark:text-forest-300 hover:bg-primary/10 -my-1 ml-auto flex-none cursor-pointer self-stretch rounded-md px-2.5 text-[11.5px] font-normal hover:underline'
+
+/** Says the list has closed, from the button, where Headless says whether it is open. */
+function OnClose({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const was = useRef(false)
+  useEffect(() => {
+    if (was.current && !open) onClose()
+    was.current = open
+  }, [open, onClose])
+  return null
+}
+
+/**
+ * `PickerMulti` with `held`: every row ticks, a row that `covers` others ticks them all, and nothing is read until the
+ * list closes. Esc drops the ticks. One always stays picked.
+ */
+function HeldPickerMulti<V extends string | number>({
+  label,
+  values,
+  options,
+  faceText,
+  onChange,
+  held,
+  align,
+  footnote,
+  disabled,
+  className,
+}: PickerBase<V> & {
+  readonly values: readonly V[]
+  readonly faceText?: string
+  readonly onChange: (values: V[]) => void
+  readonly held: HeldTicks<V>
+  readonly align?: 'end'
+  readonly footnote?: string
+}) {
+  const [ticks, setTicks] = useState<readonly V[] | null>(null)
+  const [stuck, setStuck] = useState(false)
+  const list = useRef<HTMLElement>(null)
+  const dropped = useRef(false)
+  const ownEsc = useRef(false)
+  const now = ticks ?? values
+  const rowsOf = (option: PickerOption<V>) => option.covers ?? [option.value]
+  const isOn = (option: PickerOption<V>) => rowsOf(option).every((v) => now.includes(v))
+  const isPart = (option: PickerOption<V>) => rowsOf(option).some((v) => now.includes(v))
+
+  const toggle = (next: readonly V[]) => {
+    const option = options.find((o) => isOn(o) !== next.includes(o.value))
+    if (!option) return
+    const own = rowsOf(option)
+    const without = now.filter((v) => !own.includes(v))
+    const after = isOn(option) ? without : [...without, ...own]
+    setStuck(after.length === 0)
+    // In the options' order, so the order of ticking never shows
+    if (after.length > 0) setTicks(options.map((o) => o.value).filter((v) => after.includes(v)))
+  }
+  const onClose = () => {
+    const picked = ticks
+    const drop = dropped.current
+    dropped.current = false
+    setTicks(null)
+    setStuck(false)
+    if (drop || picked === null) return
+    if (picked.length !== values.length || picked.some((v) => !values.includes(v)))
+      onChange([...picked])
+  }
+  // Headless gives a list no way to close itself but Esc
+  const close = (drop: boolean) => {
+    dropped.current = drop
+    ownEsc.current = true
+    list.current?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    ownEsc.current = false
+  }
+  const shown = ticks === null ? (faceText ?? held.face(values)) : held.face(ticks)
+
+  return (
+    <Listbox
+      value={options.filter(isOn).map((o) => o.value)}
+      onChange={toggle}
+      disabled={disabled ?? false}
+      multiple
+    >
+      <div
+        className={wrapOf(false, className)}
+        onKeyDownCapture={(e) => {
+          if (e.key === 'Escape' && !ownEsc.current) dropped.current = true
+        }}
+      >
+        <Face
+          shown={shown}
+          title={namesOf(
+            now,
+            options.filter((o) => o.covers === undefined)
+          )}
+          label={label}
+          className={ANALYTICS_BUTTON}
+          onClose={onClose}
+        />
+        <ListboxOptions
+          ref={list}
+          transition
+          className={`${HELD_LIST} ${align === 'end' ? 'right-0' : 'left-0'}`}
+        >
+          <div className="min-h-0 flex-1 overflow-auto" role="presentation">
+            <OptionList
+              options={options}
+              render={(option) => {
+                const on = isOn(option)
+                const part = !on && isPart(option)
+                const indent = option.level === 'indent'
+                return (
+                  <ListboxOption
+                    value={option.value}
+                    className={`${KIT_PICKER_OPTION} pr-0 data-[selected]:font-normal ${option.level === 'heading' ? 'font-bold data-[selected]:font-bold' : ''}`}
+                    style={{ paddingLeft: indent ? 40 : 24 }}
+                  >
+                    <span
+                      className={`${BOX} ${on || part ? BOX_ON : ''}`}
+                      style={{ left: indent ? 22 : 6 }}
+                      data-testid="tick"
+                      aria-hidden
+                    >
+                      {on ? '✓' : part ? '–' : ''}
+                    </span>
+                    {option.label}
+                    {option.count !== undefined && (
+                      <span className="text-muted-foreground pl-1 text-[11px] font-normal tabular-nums">
+                        {option.count}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      className={ONLY}
+                      onClick={(e) => {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        close(true)
+                        held.onOnly(option.value)
+                      }}
+                    >
+                      only
+                    </button>
+                  </ListboxOption>
+                )
+              }}
+            />
+          </div>
+          <div
+            className="border-border text-muted-foreground mx-1 mt-1 flex flex-none items-center gap-4 border-t px-1 pt-1.5 pb-0.5 text-[11.5px] leading-4"
+            role="presentation"
+          >
+            <span className={`flex-1 ${stuck ? 'text-foreground font-semibold' : ''}`}>
+              {stuck ? 'One has to stay picked.' : 'Click rows to add or remove.'}
+            </span>
+            <button
+              type="button"
+              className="bg-primary text-primary-foreground hover:bg-primary/90 flex-none cursor-pointer rounded-md px-3 py-1 text-xs font-semibold"
+              onClick={() => close(false)}
+            >
+              Done
+            </button>
+          </div>
+          {footnote !== undefined && (
+            <div className={KIT_PICKER_NOTE} role="presentation">
+              {footnote}
+            </div>
+          )}
+        </ListboxOptions>
+      </div>
+    </Listbox>
+  )
+}
+
 /**
  * The same white picker, multi-choice (rev1 2026-10-09: "the funds reporting group picker needs to
  * support multi select"): a checkbox per option, the popover staying open while staff check
  * several, and every picked name in the button's title.
  */
-export function PickerMulti<V extends string | number>({
-  label,
-  values,
-  options,
-  noun,
-  none,
-  faceText,
-  onChange,
-  size,
-  fill,
-  disabled,
-  className,
-}: PickerBase<V> & {
-  readonly values: readonly V[]
-  /** The plural for the count ("groups"). */
-  readonly noun: string
-  /** What nothing picked reads ("Needs a group"). */
-  readonly none: string
-  /** The button's own words ("Columns · 5") where the picks' names or count would not read right. */
-  readonly faceText?: string
-  readonly onChange: (values: V[]) => void
-}) {
+export function PickerMulti<V extends string | number>(
+  props: PickerBase<V> & {
+    readonly values: readonly V[]
+    /** The button's own words ("Columns · 5") where the picks' names or count would not read right. */
+    readonly faceText?: string
+    readonly onChange: (values: V[]) => void
+  } & (
+      | {
+          /** The plural for the count ("groups"). */
+          readonly noun: string
+          /** What nothing picked reads ("Needs a group"). */
+          readonly none: string
+          readonly held?: never
+        }
+      | {
+          /** Read the ticks when the list closes, with a small "only" on each row: Analytics' session picker. */
+          readonly held: HeldTicks<V>
+          /** Analytics' own button and list, the only dress a held list has. */
+          readonly look: 'analytics'
+          /** Open the list from the button's right edge, for a picker at the end of a row. */
+          readonly align?: 'end'
+          /** A muted line at the foot of the list, not a choice. */
+          readonly footnote?: string
+        }
+    )
+) {
+  if (props.held !== undefined) return <HeldPickerMulti {...props} />
+  const {
+    label,
+    values,
+    options,
+    noun,
+    none,
+    faceText,
+    onChange,
+    size,
+    fill,
+    disabled,
+    className,
+  } = props
   const shown = faceText ?? multiPickerWords(values, options, noun, none)
   const title = values.length === 0 ? none : namesOf(values, options)
   return (

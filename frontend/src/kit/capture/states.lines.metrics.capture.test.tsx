@@ -60,31 +60,20 @@ import RetentionOverview from '../../pages/metrics/retention/RetentionOverview'
 import CancellationVelocityPage from '../../pages/metrics/trends/CancellationVelocityPage'
 import TrendsOverview from '../../pages/metrics/trends/TrendsOverview'
 import VelocityPage from '../../pages/metrics/trends/VelocityPage'
+import { picked } from '../../test/pickedContext'
 import { CAPTURE_WAIT } from './wait'
 
 const noop = () => {}
 const METRICS: MetricsSessionContextType = {
-  selectedSessionCmId: null,
-  selectedSession: undefined,
+  ...picked(''),
+  setPick: noop,
   sessions: [],
   isLoading: false,
-  setSelectedSessionCmId: noop,
-  clearSession: noop,
-  viewMode: 'sessions',
-  setViewMode: noop,
-  activeSessionTypes: ['main', 'embedded', 'ag', 'quest'],
-  sessionTypesParam: 'main,embedded,ag,quest',
   campSessions: [],
   questSessions: [],
   teenSessions: [],
   hasScit: false,
   hasTli: false,
-  selectedTeenType: null,
-  setSelectedTeenType: noop,
-  selectedDuration: null,
-  setSelectedDuration: noop,
-  durationParam: undefined,
-  filterOptions: { sessionTypes: 'main,embedded,ag,quest' },
   durationGroups: new Map(),
   expandedRetention: false,
   setExpandedRetention: noop,
