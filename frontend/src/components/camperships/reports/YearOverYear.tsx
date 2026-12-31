@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router'
 
 import { useAidCommitteeReport } from '../../../hooks/camperships/useAidCommitteeReport'
 import { useAidDefinitions } from '../../../hooks/camperships/useAidDefinitions'
+import { useAidSeasonClosed } from '../../../hooks/camperships/useAidSeasonClosed'
 import { hasStatus } from '../../../services/camperships/aidApi'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { parseRequestSet, requestSetParam } from '../season/scenarios/controlsModel'
@@ -58,6 +59,7 @@ export function YearOverYear({ view }: { view: AidView }) {
   const committee = useAidCommitteeReport(requestSet)
   const { notes, numberOf } = useAidDefinitions('reports-committee')
   const setParam = useReportParam()
+  const closed = useAidSeasonClosed()
   const refusal =
     committee.error !== null && hasStatus(committee.error, 422) ? committee.error.message : null
   // A refused date refuses only the cutoff table: the other three never read it, so they come from a
@@ -173,6 +175,7 @@ export function YearOverYear({ view }: { view: AidView }) {
       >
         {(report) => {
           const csv = (table: string) => committeeCsvName(view, table, share, pools)
+          const headingOf = (title: string) => ({ ...committeeHeading(report, title), closed })
           return (
             <div
               data-stale={stale ? '' : undefined}
@@ -181,7 +184,7 @@ export function YearOverYear({ view }: { view: AidView }) {
               <ReportTable
                 waiting={stale}
                 refused={refusal !== null}
-                heading={committeeHeading(report, 'Round 1 phases, year over year')}
+                heading={headingOf('Round 1 phases, year over year')}
                 description="how much went out by the deadline, after it, and in appeals"
                 columns={phaseColumns(share, numberOf, phaseLabels(report))}
                 rows={phaseRows(report, share)}
@@ -193,7 +196,7 @@ export function YearOverYear({ view }: { view: AidView }) {
               {refusal !== null && typed !== null ? (
                 <ReportTable
                   refused
-                  heading={committeeHeading(report, 'Applications and Round 1 ask at the cutoff')}
+                  heading={headingOf('Applications and Round 1 ask at the cutoff')}
                   description={`Received through ${formatLongDate(typed)}`}
                   columns={applicationColumns(numberOf)}
                   rows={[]}
@@ -210,7 +213,7 @@ export function YearOverYear({ view }: { view: AidView }) {
                 <ReportTable
                   waiting={stale}
                   refused={refusal !== null}
-                  heading={committeeHeading(report, 'Applications and Round 1 ask at the cutoff')}
+                  heading={headingOf('Applications and Round 1 ask at the cutoff')}
                   description={
                     pools === 'pool'
                       ? 'each pool, then all pools'
@@ -227,7 +230,7 @@ export function YearOverYear({ view }: { view: AidView }) {
                 waiting={stale}
                 refused={refusal !== null}
                 fixed
-                heading={committeeHeading(report, 'Budget against actuals by pool')}
+                heading={headingOf('Budget against actuals by pool')}
                 description={
                   pools === 'pool' ? 'every season by pool' : 'all pools, and this season by pool'
                 }
@@ -239,7 +242,7 @@ export function YearOverYear({ view }: { view: AidView }) {
               <ReportTable
                 waiting={stale}
                 refused={refusal !== null}
-                heading={committeeHeading(report, 'Appeals and % of ask in Round 1')}
+                heading={headingOf('Appeals and % of ask in Round 1')}
                 description={
                   pools === 'pool'
                     ? 'this season by pool; appeals count once per season'

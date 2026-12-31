@@ -103,6 +103,16 @@ describe('Copy and CSV carry the as-of and the basis (RPT-33)', () => {
     ])
   })
 
+  it('says a closed season is closed, never live, and keeps the as-of (CSD-2)', () => {
+    const closed = { ...HEADING, season: 2025, closed: true }
+    const words = 'Season 2025 · closed, shown as history · As of Apr 10, 2027'
+    expect(headingLines(closed)[1]).toBe(words)
+    expect(headingLines({ ...closed, live: false })[1]).toBe(words)
+    expect(headingLines({ ...HEADING, closed: false })[1]).toBe(
+      'Season 2027 · As of Apr 10, 2027 (live)'
+    )
+  })
+
   it('names the request set when a reporting control is on (D138)', () => {
     expect(
       headingLines({ ...HEADING, live: false, requestSet: 'requests received through Feb 1, 2027' })

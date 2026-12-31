@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { aidSection, visibleSections, visibleTabs } from '../../../config/aidNav'
 import { useAidDefinitions } from '../../../hooks/camperships/useAidDefinitions'
 import { useAidDevelopment } from '../../../hooks/camperships/useAidDevelopment'
+import { useAidSeasonClosed } from '../../../hooks/camperships/useAidSeasonClosed'
 import { usePermissions } from '../../../hooks/usePermissions'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { EmptyPanel, StateLine } from '../../../kit/States'
@@ -44,6 +45,7 @@ const TITLE = 'Development report'
 export function DevelopmentReport({ view }: { view: AidView }) {
   // The on-demand column lives in component state only: leave the page and it is gone (D68).
   const [asOf, setAsOf] = useState<AsOfPick | null>(null)
+  const closed = useAidSeasonClosed()
   const live = useAidDevelopment()
   const asked = useAidDevelopment(asOf)
   // While the dated read is out, or if it was refused, the live report stays and so does the control.
@@ -81,7 +83,7 @@ export function DevelopmentReport({ view }: { view: AidView }) {
   const rows = table?.rows ?? []
   const emptyWords = data ? noFiguresWords(data) : null
   const exporter = useReportExport({
-    heading: data ? developmentHeading(data, TITLE) : EMPTY_HEADING,
+    heading: data ? { ...developmentHeading(data, TITLE), closed } : EMPTY_HEADING,
     columns,
     rows,
     csvFilename: developmentCsvName(view, 'report'),
@@ -145,7 +147,7 @@ export function DevelopmentReport({ view }: { view: AidView }) {
             <ReportTable
               showHeading={false}
               fixed
-              heading={developmentHeading(read, TITLE)}
+              heading={{ ...developmentHeading(read, TITLE), closed }}
               columns={columns}
               rows={rows}
               csvFilename={developmentCsvName(view, 'report')}

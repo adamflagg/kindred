@@ -5,6 +5,7 @@ import type { AidAsOf } from '../view/asOf'
 import { PageBand } from '../../../kit/PageBand'
 import { campToday, formatLongDate, formatShortDate } from '../../../kit/dates'
 import { Chip } from '../../../kit/Chip'
+import { CLOSED_SEASON_WORDS } from '../../../utils/closedSeason'
 
 interface AidPageBandProps {
   icon: LucideIcon
@@ -24,8 +25,6 @@ interface AidPageBandProps {
   /** A line under the subtitle, for a mark about the page's record (the household page's `RetiredNote`, OD-08). */
   note?: ReactNode | undefined
 }
-
-const CLOSED_SEASON_WORDS = 'closed, shown as history'
 
 function AsOfPill({ asOf, title }: { asOf: AidAsOf; title?: string | undefined }) {
   if (asOf.kind === 'live') return null

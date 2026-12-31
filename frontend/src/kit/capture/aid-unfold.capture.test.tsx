@@ -123,7 +123,10 @@ vi.mock('../../contexts/AuthContext', () => ({
 vi.mock('../../hooks/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: (p: string) => state.granted.includes(p) }),
 }))
-vi.mock('../../hooks/useCurrentYear', () => ({ useYear: () => state.year }))
+vi.mock('../../hooks/useCurrentYear', () => ({
+  useYear: () => state.year,
+  useConfiguredYear: () => 2027,
+}))
 vi.mock('../../hooks/camperships/useAidProgramNames', () => ({
   useAidProgramNames: () => ({ summer: 'At Camp', twr: 'Teen Programs', tbm: 'TBM' }),
   useAidProgramPool: () => (program: string) => (program === 'summer' ? 'Camp & Quest' : null),
