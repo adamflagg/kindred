@@ -66,6 +66,9 @@ const PIPELINE_GRID_COLS =
 /** The least of every column together. In a narrower window the list scrolls sideways in its own box. */
 const PIPELINE_MIN_WIDTH = 1476
 
+/** Camper's width while the list scrolls sideways: it stays in place, over the columns that pass under it. */
+const CAMPER_WIDTH = 160
+
 /** A cell that is never cut: it takes another line instead. */
 const WHOLE = `${LOOK.tdMuted} !whitespace-normal [overflow-wrap:anywhere]`
 
@@ -320,8 +323,16 @@ export function PipelineBatchList({
         <div className={`${LOOK.frame} !overflow-hidden`}>
           <div
             ref={parentRef}
-            className="overflow-auto text-sm"
-            style={{ maxHeight: `${VIRTUAL_VIEWPORT_HEIGHT}px` }}
+            className="group/scroll overflow-auto text-sm"
+            // On the box itself, not in state: a search with no match takes the box away, and the next one starts at its left.
+            onScroll={(e) => {
+              e.currentTarget.dataset['scrolled'] = String(e.currentTarget.scrollLeft > 0)
+            }}
+            // Tab brings a head that is wholly under Camper out beside it.
+            style={{
+              maxHeight: `${VIRTUAL_VIEWPORT_HEIGHT}px`,
+              scrollPaddingLeft: `${CAMPER_WIDTH}px`,
+            }}
           >
             {/* The whole table, never narrower than its columns: the head and the rows scroll sideways as one. */}
             <div style={{ minWidth: `${PIPELINE_MIN_WIDTH}px` }}>
@@ -350,7 +361,7 @@ export function PipelineBatchList({
                           <ArrowUpDown className="h-3 w-3 opacity-0 group-hover:opacity-100" />
                         )
                       }
-                      className={`${LOOK.th} group`}
+                      className={`${LOOK.th} group ${col.field === 'requester_name' ? LOOK.pin : ''}`}
                       buttonClassName="hover:text-foreground text-left select-none"
                     />
                   )
@@ -390,7 +401,10 @@ export function PipelineBatchList({
                       }}
                       className={`${LOOK.rowOpens} focus-visible:ring-forest-500 grid focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset ${PIPELINE_GRID_COLS}`}
                     >
-                      <div className={`${LOOK.td} font-medium`} title={item.requester_name}>
+                      <div
+                        className={`${LOOK.td} ${LOOK.pin} font-medium`}
+                        title={item.requester_name}
+                      >
                         {item.requester_name}
                       </div>
                       <div className={LOOK.td} title={item.target_name}>

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -171,5 +171,61 @@ describe('PipelineBatchList columns', () => {
     expect(at('Marlowe')).toBe(`translateY(${SHORT}px)`)
     expect(at('Tamsin')).toBe(`translateY(${2 * SHORT}px)`)
     expect(screen.getByRole('rowgroup')).toHaveStyle({ height: `${TALL + 2 * SHORT}px` })
+  })
+
+  it('keeps Camper in place while the list scrolls sideways: its head and its cells, over what passes under them', () => {
+    show([item('a', { ai_reasoning_summary: LONG_REASONING }), item('b', {})])
+    const heads = screen.getAllByRole('columnheader')
+    const camper = [heads[column('Camper')]!, ...bodyRows().map((r) => cellOf(r, 'Camper'))]
+    expect(camper).toHaveLength(3)
+    for (const cell of camper) expect(cell).toHaveClass('sticky', 'left-0', 'z-[1]')
+    // Opaque, so nothing shines through. A row's hover colours its cells, this one too.
+    expect(camper[0]).toHaveClass('bg-muted')
+    for (const cell of camper.slice(1)) expect(cell).toHaveClass('bg-card')
+    for (const row of bodyRows()) expect(row).toHaveClass('[&:hover>*]:bg-muted')
+    // Only Camper: the other columns scroll.
+    for (const other of [...heads, ...bodyRows().flatMap((r) => [...r.children])]) {
+      if (!camper.includes(other as HTMLElement)) expect(other).not.toHaveClass('sticky')
+    }
+  })
+
+  it('gives Camper an edge on its right only while something is scrolled under it', async () => {
+    show([item('a', {})])
+    const box = () => screen.getByRole('rowgroup').parentElement!.parentElement!
+    const scrollTo = (left: number) => {
+      box().scrollLeft = left
+      fireEvent.scroll(box())
+    }
+    // A named group: a plain one would show every head's sort arrow while the pointer is in the box.
+    expect(box()).toHaveClass('group/scroll')
+    expect(box()).not.toHaveClass('group')
+    for (const cell of [
+      screen.getAllByRole('columnheader')[column('Camper')]!,
+      cellOf(bodyRows()[0]!, 'Camper'),
+    ]) {
+      expect(cell.className).toMatch(/group-data-\[scrolled=true\]\/scroll:border-r(?: |$)/)
+      expect(cell.className).toMatch(/group-data-\[scrolled=true\]\/scroll:shadow-\[/)
+    }
+
+    expect(box()).not.toHaveAttribute('data-scrolled', 'true')
+    scrollTo(40)
+    expect(box()).toHaveAttribute('data-scrolled', 'true')
+    scrollTo(0)
+    expect(box()).not.toHaveAttribute('data-scrolled', 'true')
+
+    // A search with no match takes the box away; the next one starts at its left.
+    scrollTo(40)
+    const search = screen.getByPlaceholderText('Search names...')
+    await userEvent.type(search, 'zzz')
+    expect(screen.queryByRole('rowgroup')).toBeNull()
+    await userEvent.clear(search)
+    expect(box()).not.toHaveAttribute('data-scrolled', 'true')
+  })
+
+  it('leaves the room of Camper free when Tab brings a head into view', () => {
+    show([item('a', {})])
+    const box = screen.getByRole('rowgroup').parentElement!.parentElement!
+    const least = tracks(screen.getAllByRole('row')[0]!.className)[column('Camper')]!.least
+    expect(box).toHaveStyle({ scrollPaddingLeft: `${least}px` })
   })
 })

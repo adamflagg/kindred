@@ -261,6 +261,11 @@ const GRID = {
   td: GRID_CELL,
   tdNum: `${GRID_CELL} text-right`,
   tdMuted: `${GRID_CELL} text-muted-foreground`,
+  /**
+   * Added to a first column's head and cells: they stay at the left while the box scrolls sideways, with the roles
+   * matrix's edge once something is under them. The box is `group/scroll` and says `data-scrolled`.
+   */
+  pin: 'sticky left-0 z-[1] group-data-[scrolled=true]/scroll:border-r group-data-[scrolled=true]/scroll:shadow-[6px_0_8px_-6px_hsl(var(--shadow-color)/0.35)]',
   footBar: `${CELL_BG} text-muted-foreground flex items-center justify-between gap-3 px-3 py-2 text-xs`,
 } as const
 
