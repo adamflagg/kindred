@@ -42,6 +42,7 @@ export function SectionCard({
       raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
     const componentConfig: Record<string, unknown> = {
       ...baseConfig,
+      label: item.metadata?.friendly_name ?? item.config_key,
       ...(item.metadata?.['min_value'] != null ? { min: item.metadata['min_value'] } : {}),
       ...(item.metadata?.['max_value'] != null ? { max: item.metadata['max_value'] } : {}),
     }

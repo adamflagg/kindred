@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { describe, beforeEach, expect, it, vi } from 'vitest'
 
 const FROM_CAMPMINDER = 'bunk_assignments'
 const DRAFT_A = 'bunk_assignments_draft sc1'
@@ -41,6 +41,7 @@ vi.mock('../services/solver', () => ({
 
 import { invalidateAssignmentDerivedQueries } from '../utils/queryInvalidation'
 import ScenarioComparisonPage from './ScenarioComparisonPage'
+import { aidPicked, aidPicker } from '../test/aidPicker'
 
 const pilarIn = (bunk: string) => ({
   expand: {
@@ -221,4 +222,16 @@ it.each([
   expect(
     await screen.findByRole('button', { name: before ? 'New (1)' : 'Gone (1)' })
   ).toBeInTheDocument()
+})
+
+describe('the two scenario pickers', () => {
+  it('are the kit picker: CampMinder first, the scenarios under their heading, the other side greyed out', async () => {
+    await compare()
+    expect(aidPicked('Compare From (Before)')).toBe('CampMinder (Production)')
+    expect(aidPicked('Compare To (After)')).toBe('Draft A')
+    fireEvent.click(aidPicker('Compare From (Before)'))
+    expect(screen.getByText('Draft Scenarios')).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Draft A' })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('option', { name: 'CampMinder (Production)' })).toBeInTheDocument()
+  })
 })

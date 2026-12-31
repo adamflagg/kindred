@@ -93,6 +93,7 @@ vi.mock('../utils/csvExport', async (original) => ({
 }))
 
 import ScenarioComparisonPage from './ScenarioComparisonPage'
+import { aidPicker } from '../test/aidPicker'
 
 const PILAR: [number, string, string] = [1001, 'Pilar', 'Birdsong']
 const QUIANA: [number, string, string] = [1002, 'Quiana', 'Voss']
@@ -171,7 +172,7 @@ async function compare(after = 'Draft A', before?: string, session = '1000002') 
   fireEvent.click((await screen.findByText('Select a scenario...')).closest('button')!)
   fireEvent.click(await screen.findByRole('option', { name: after }))
   if (before) {
-    fireEvent.click(screen.getByText('CampMinder (Production)').closest('button')!)
+    fireEvent.click(aidPicker('Compare From (Before)'))
     fireEvent.click(await screen.findByRole('option', { name: before }))
   }
   await screen.findByRole('button', { name: 'Export All' })

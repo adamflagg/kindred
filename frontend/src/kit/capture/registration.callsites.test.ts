@@ -21,6 +21,6 @@ describe('Manage › Registration', () => {
     expect(source('SessionColumns.tsx')).toContain('<NumberBox')
     expect(source('SessionColumns.tsx')).toContain('<Picker')
     for (const file of ['SeasonSetupCard.tsx', 'SessionColumns.tsx'])
-      expect(source(file)).not.toMatch(/type="number"|KIT_FIELD\b|NativeSelect/)
+      expect(source(file)).not.toMatch(/type="number"|KIT_FIELD\b/)
   })
 })

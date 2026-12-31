@@ -87,7 +87,7 @@ import { Pencil } from 'lucide-react'
 import { useState } from 'react'
 
 import type { BunkingRequest } from '../../types/lodging'
-import { NativeSelect } from '../../kit/NativeSelect'
+import { Picker } from '../../kit/Picker'
 import { resolveBunkingRequestRuns } from './bunkingRequest'
 import { MarkRuns } from './MarkRun'
 import { OccupantRooms } from './OccupantRooms'
@@ -196,7 +196,7 @@ export function WriteInCard({
   const [draftNote, setDraftNote] = useState(occupant.note)
   // Seeded as a STRING, matching `AssignFamilyModal`'s `people` state — empty
   // when `occupant.partySize` is `null`, otherwise the count printed as text.
-  // A STRING because that is what a `<select>` value is, and `''` is the blank
+  // A STRING because `''` is the picker's blank
   // option; `draftPartySize` below turns it back into the number it means.
   const [draftPeople, setDraftPeople] = useState(
     occupant.partySize === null ? '' : String(occupant.partySize)
@@ -226,7 +226,7 @@ export function WriteInCard({
   // room wholesale, and Save is not gated on it.
   //
   // TOTAL, with no parse to fail (owner ruling 2026-08-23). `draftPeople` is a
-  // `<select>` value, so it is either `''` or one of `PARTY_SIZE_CHOICES`
+  // picker's value, so it is either `''` or one of `PARTY_SIZE_CHOICES`
   // rendered by `String(...)` -- `Number(...)` cannot return `NaN` here, and
   // the `Number.isInteger` / `>= 1` / `validity.badInput` checks that used to
   // stand around it are gone WITH the number input rather than relaxed
@@ -313,36 +313,28 @@ export function WriteInCard({
               in a board slot, and the two controls carry `aria-label` as test
               handles the way the occupant field above them already does
               (frontend/CLAUDE.md -- that is test infrastructure here, not an
-              accessibility affordance). The select's blank option reads as the
+              accessibility affordance). The picker's blank option reads as the
               same em dash the card draws for an unsized write-in. */}
           <div data-testid="write-in-edit-fields" className="flex items-center gap-1.5">
-            <NativeSelect
-              look="field"
-              className="w-[4.25rem] shrink-0"
-              aria-label="People"
-              value={draftPeople}
-              disabled={isSaving}
-              onChange={(event) => {
-                setDraftPeople(event.target.value)
-              }}
-              onKeyDown={(event) => {
-                // ↵ SAVES FROM A FIELD (weekend-card-vocabulary.md §6). Native
-                // form submission on Enter is not reliable under
-                // `fireEvent.keyDown` in jsdom, so this calls the same
-                // `trySubmit` the form's `onSubmit` calls, rather than relying
-                // on the surrounding `<form>` alone.
-                if (event.key !== 'Enter') return
-                event.preventDefault()
-                trySubmit()
-              }}
-            >
-              <option value="">—</option>
-              {partySizeOptions(occupant.partySize).map((count) => (
-                <option key={count} value={String(count)}>
-                  {count}
-                </option>
-              ))}
-            </NativeSelect>
+            {/* ↵ SAVES FROM A FIELD (weekend-card-vocabulary.md §6), this one too:
+                Headless submits the form on Enter while its list is closed. */}
+            <div className="w-[4.25rem] shrink-0">
+              <Picker
+                label="People"
+                size="field"
+                fill
+                value={draftPeople}
+                disabled={isSaving}
+                options={[
+                  { value: '', label: '—' },
+                  ...partySizeOptions(occupant.partySize).map((count) => ({
+                    value: String(count),
+                    label: String(count),
+                  })),
+                ]}
+                onChange={setDraftPeople}
+              />
+            </div>
             <input
               type="text"
               aria-label="Note (optional)"

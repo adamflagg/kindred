@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Clock, CheckCircle, XCircle, Info } from 'lucide-react'
 import { Spinner } from '../../kit/States'
-import { NativeSelect } from '../../kit/NativeSelect'
+import { Picker } from '../../kit/Picker'
 import { Toggle } from '../../kit/Toggle'
 import { RangeField } from '../../kit/RangeField'
 import { type SyncStatus } from '../../hooks/useSyncStatusAPI'
@@ -102,23 +102,24 @@ export interface SelectInputProps {
   value: string
   onChange: (value: string) => void
   config?: {
+    /** The setting's own name, which stands beside it. */
+    label?: string
     placeholder?: string
     options?: Array<{ value: string; label: string }>
   }
 }
 
 export function SelectInput({ value, onChange, config = {} }: SelectInputProps) {
-  const { placeholder = 'Select...', options = [] } = config
+  const { label = 'Setting', placeholder = 'Select...', options = [] } = config
 
   return (
-    <NativeSelect look="field" value={value} onChange={(e) => onChange(e.target.value)}>
-      {placeholder && <option value="">{placeholder}</option>}
-      {options.map((opt) => (
-        <option key={opt.value} value={opt.value}>
-          {opt.label}
-        </option>
-      ))}
-    </NativeSelect>
+    <Picker
+      label={label}
+      size="field"
+      value={value}
+      options={placeholder ? [{ value: '', label: placeholder }, ...options] : options}
+      onChange={onChange}
+    />
   )
 }
 

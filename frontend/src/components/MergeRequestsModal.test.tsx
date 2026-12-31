@@ -15,6 +15,7 @@ import { pb } from '../lib/pocketbase'
 import type { BunkRequestsResponse } from '../types/pocketbase-types'
 import { BunkRequestsRequestTypeOptions } from '../types/pocketbase-types'
 import { queryKeys } from '../utils/queryKeys'
+import { aidPicked, aidPicker, chooseAid } from '../test/aidPicker'
 
 // Mock the useApiWithAuth hook
 const mockFetchWithAuth = vi.fn()
@@ -171,7 +172,7 @@ describe('MergeRequestsModal', () => {
 
       const middle = screen.getByTestId('modal-body')
       expect(middle).toContainElement(screen.getByText(/A very long note/))
-      expect(middle).toContainElement(screen.getByLabelText('Final request type'))
+      expect(middle).toContainElement(aidPicker('Final request type'))
       expect(middle).not.toContainElement(screen.getByRole('heading', { name: 'Merge Requests' }))
       expect(middle).not.toContainElement(screen.getByRole('button', { name: 'Cancel' }))
       const merge = screen.getByRole('button', { name: 'Merge Requests' })
@@ -300,7 +301,7 @@ describe('MergeRequestsModal', () => {
       )
 
       // Should have a way to select final type
-      expect(screen.getByLabelText(/final.*type/i)).toBeInTheDocument()
+      expect(aidPicker('Final request type')).toBeInTheDocument()
     })
 
     describe('starts as the type of the request being kept', () => {
@@ -328,16 +329,14 @@ describe('MergeRequestsModal', () => {
       it('follows the kept request when staff pick the other one', () => {
         open()
         fireEvent.click(screen.getByDisplayValue('req_2'))
-        expect(screen.getByLabelText(/final.*type/i)).toHaveValue('not_bunk_with')
+        expect(aidPicked('Final request type')).toBe('Not Bunk With')
       })
 
-      it('stays on the type staff picked themselves', () => {
+      it('stays on the type staff picked themselves', async () => {
         open()
-        fireEvent.change(screen.getByLabelText(/final.*type/i), {
-          target: { value: 'age_preference' },
-        })
+        await chooseAid('Final request type', 'Age Preference')
         fireEvent.click(screen.getByDisplayValue('req_2'))
-        expect(screen.getByLabelText(/final.*type/i)).toHaveValue('age_preference')
+        expect(aidPicked('Final request type')).toBe('Age Preference')
       })
     })
   })

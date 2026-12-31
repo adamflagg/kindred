@@ -1,9 +1,10 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 
 import ProcessRequestOptions from './ProcessRequestOptions'
+import { aidPicker } from '../../test/aidPicker'
 
 vi.mock('../../lib/pocketbase', () => ({
   pb: {
@@ -49,6 +50,7 @@ describe('ProcessRequestOptions retired sessions', () => {
         wrapper,
       }
     )
+    fireEvent.click(aidPicker('Session'))
     await waitFor(() =>
       expect(screen.getByRole('option', { name: /^session 2$/i })).toBeInTheDocument()
     )

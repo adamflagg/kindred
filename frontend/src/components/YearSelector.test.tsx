@@ -42,9 +42,9 @@ describe('YearSelector', () => {
     expect(screen.getByText('2026')).toBeTruthy()
   })
 
-  // Final audit M-E5: on Camperships the Season picker is the kit's white 26px picker; Summer and
-  // Family Camp keep the shared compact button.
-  it('dresses the button in the kit picker only with the aid prop', () => {
+  // Every dropdown is the kit's white picker (#3596), the Season one included. Outside Camperships it keeps its
+  // calendar icon.
+  it('dresses the button in the kit picker, on Camperships and elsewhere', () => {
     const ctx = {
       currentYear: 2026,
       setCurrentYear: vi.fn(),
@@ -64,13 +64,12 @@ describe('YearSelector', () => {
     expect(aidButton).not.toHaveClass('listbox-button-compact')
     // The kit picker dims itself while the year switches (disabled), as the shared button does.
     expect(aidButton.className).toMatch(/disabled:opacity-\d+/)
-    expect(aidButton).toHaveClass('disabled:cursor-wait')
     // chrome-9: the mock's subbar has no calendar icon, and the chevron is Picker's 14px.
     expect(document.querySelector('.lucide-calendar')).toBeNull()
     expect(aidButton.querySelector('svg')).toHaveClass('h-3.5', 'w-3.5')
     unmount()
     renderWithContext(ctx)
-    expect(screen.getByText('2026').closest('button')).toHaveClass('listbox-button-compact')
+    expect(screen.getByText('2026').closest('button')?.className).toBe(aidButton.className)
     expect(document.querySelector('.lucide-calendar')).not.toBeNull()
   })
 
@@ -142,7 +141,7 @@ describe('YearSelector', () => {
       expect(context.setCurrentYear).toHaveBeenCalledWith(2025)
     })
 
-    it('draws the kit check beside the selected year only, in the aid variant only', async () => {
+    it('draws the kit check beside the selected year only, on Camperships and elsewhere', async () => {
       const { unmount } = render(
         createElement(
           CurrentYearContext.Provider,
@@ -161,7 +160,7 @@ describe('YearSelector', () => {
       unmount()
       renderWithContext(ctx(2026))
       await userEvent.click(screen.getByText('2026').closest('button') as HTMLElement)
-      expect(screen.queryByText('✓')).toBeNull()
+      expect(screen.getAllByText('✓')).toHaveLength(1)
     })
 
     it('greys nothing before the configured season is known', async () => {

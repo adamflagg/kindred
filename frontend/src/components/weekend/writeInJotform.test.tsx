@@ -17,6 +17,7 @@ import { LodgingBoard } from './LodgingBoard'
 import { WriteInCard } from './WriteInCard'
 import { WriteInDetailsPanel, type WriteInDetailsPanelProps } from './WriteInDetailsPanel'
 import { writeInEntries } from './writeIn'
+import { aidOptions, aidPicker, chooseAid, queryAidPicker } from '../../test/aidPicker'
 
 vi.mock('../../hooks/usePermissions', () => ({
   usePermissions: () => ({
@@ -663,14 +664,12 @@ describe('LodgingBoard — linked write-ins', () => {
     await user.click(screen.getByRole('button', { name: 'Write in an occupant for Cedar 1' }))
     const dialog = screen.getByRole('dialog')
     await user.type(within(dialog).getByRole('searchbox'), 'Pat')
-    const picker = within(dialog).getByRole('combobox', { name: 'Jotform filing' })
     // Only this weekend's filings.
-    expect(
-      within(picker)
-        .getAllByRole('option')
-        .map((o) => o.textContent)
-    ).toEqual(['None', 'Pat Doe (nametag “Patty”)'])
-    await user.selectOptions(picker, '6600000000000000011')
+    expect(await aidOptions('Jotform filing', dialog)).toEqual([
+      'None',
+      'Pat Doe (nametag “Patty”)',
+    ])
+    await chooseAid('Jotform filing', 'Pat Doe (nametag “Patty”)', dialog)
     expect(within(dialog).getByRole('searchbox')).toHaveValue('Pat Doe')
     await user.click(within(dialog).getByRole('button', { name: 'Write in' }))
 
@@ -737,7 +736,7 @@ describe('AssignFamilyModal — the Jotform picker', () => {
     const user = userEvent.setup()
     const onWriteIn = renderModal()
     await user.type(screen.getByRole('searchbox'), 'Kitchen crew')
-    expect(screen.queryByRole('combobox', { name: 'Jotform filing' })).not.toBeInTheDocument()
+    expect(queryAidPicker('Jotform filing')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Write in' }))
     expect(onWriteIn).toHaveBeenCalledWith({
       occupantName: 'Kitchen crew',
@@ -748,7 +747,7 @@ describe('AssignFamilyModal — the Jotform picker', () => {
 
   it('shows the picker before anything is typed', () => {
     renderModal([{ submissionId: '6600000000000000011', name: 'Pat Doe', nametag: '' }])
-    expect(screen.getByRole('combobox', { name: 'Jotform filing' })).toBeInTheDocument()
+    expect(aidPicker('Jotform filing')).toBeInTheDocument()
   })
 
   it('writes in a picked filing even when its name also matches a family', async () => {
@@ -771,10 +770,7 @@ describe('AssignFamilyModal — the Jotform picker', () => {
         },
       ]
     )
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: 'Jotform filing' }),
-      '6600000000000000011'
-    )
+    await chooseAid('Jotform filing', /Pat Doe/)
     await user.click(screen.getByRole('button', { name: 'Write in' }))
     expect(onWriteIn).toHaveBeenCalledWith({
       occupantName: 'Pat Doe',
@@ -803,10 +799,7 @@ describe('AssignFamilyModal — the Jotform picker', () => {
     it('links the form and keeps the note and headcount left blank here', async () => {
       const user = userEvent.setup()
       const onWriteIn = renderModal([FILING], [], held)
-      await user.selectOptions(
-        screen.getByRole('combobox', { name: 'Jotform filing' }),
-        FILING.submissionId
-      )
+      await chooseAid('Jotform filing', FILING.name)
       expect(screen.getByTestId('write-in-region')).toHaveTextContent(
         '“Quiana Voss” is already written in here. The form will be linked to them'
       )
@@ -826,11 +819,8 @@ describe('AssignFamilyModal — the Jotform picker', () => {
     it('sends what staff typed over what was there', async () => {
       const user = userEvent.setup()
       const onWriteIn = renderModal([FILING], [], held)
-      await user.selectOptions(
-        screen.getByRole('combobox', { name: 'Jotform filing' }),
-        FILING.submissionId
-      )
-      await user.selectOptions(screen.getByRole('combobox', { name: 'People' }), '3')
+      await chooseAid('Jotform filing', FILING.name)
+      await chooseAid('People', '3')
       await user.type(screen.getByRole('textbox', { name: 'Note' }), 'arrives Friday')
       await user.click(screen.getByRole('button', { name: 'Link to Quiana Voss' }))
       expect(onWriteIn).toHaveBeenCalledWith({
@@ -848,9 +838,8 @@ describe('AssignFamilyModal — the Jotform picker', () => {
       { submissionId: '6600000000000000011', name: 'Pat Doe', nametag: '' },
     ])
     await user.type(screen.getByRole('searchbox'), 'Pat')
-    const picker = screen.getByRole('combobox', { name: 'Jotform filing' })
-    await user.selectOptions(picker, '6600000000000000011')
-    await user.selectOptions(picker, '')
+    await chooseAid('Jotform filing', 'Pat Doe')
+    await chooseAid('Jotform filing', 'None')
     await user.click(screen.getByRole('button', { name: 'Write in' }))
     expect(onWriteIn).toHaveBeenCalledWith({ occupantName: 'Pat Doe', note: '', partySize: null })
   })

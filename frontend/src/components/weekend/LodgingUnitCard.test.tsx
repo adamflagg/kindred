@@ -16,6 +16,7 @@ import type { BoardSlot } from './boardLayout'
 import { mergeDragId, unitDroppableId } from './dragPlacement'
 import { LodgingUnitCard } from './LodgingUnitCard'
 import { MapUnitPopover } from './MapUnitPopover'
+import { chooseAid } from '../../test/aidPicker'
 
 /**
  * The amenity-cap hover cue is GSAP-driven and jsdom "cannot run GSAP
@@ -2426,9 +2427,7 @@ describe('LodgingUnitCard — placing a family from the space itself (kindred#20
     renderCard({ canSetAvailability: true, onSetAvailability })
     await user.click(assignPill())
     await user.type(screen.getByRole('searchbox'), 'Burst pipe')
-    // `selectOptions`, not `type` — People is a `<select>` since 2026-08-23
-    // (kindred#2540) and `user.type` does not drive one.
-    await user.selectOptions(screen.getByLabelText('People'), '2')
+    await chooseAid('People', '2')
     await user.click(screen.getByRole('button', { name: /^write in$/i }))
     expect(onSetAvailability).toHaveBeenCalledWith({
       unitId: 'u1',
@@ -2601,21 +2600,7 @@ describe('LodgingUnitCard — placing a family from the space itself (kindred#20
      * from that ruling without knowing it had moved.
      */
     renderCard({ canSetAvailability: true, onSetAvailability: vi.fn() })
-    // ⚠️ SCOPED TO THE CARD'S OWN CHROME, not the whole card (kindred#2540
-    // final scan, FINDING 7). `queryByRole('combobox')` was a unique proxy
-    // for `PlaceFamilyPicker` until 2026-08-23, when the write-in pencil's
-    // `People` field became a native `<select>` -- which carries the implicit
-    // role `combobox` and mounts INSIDE this card. The bare query passes here
-    // only because this fixture has no write-in and the pencil starts closed,
-    // so it is vacuous for a legitimate card state and a future test that
-    // opens a pencil would red it for a reason unrelated to the struck
-    // picker. Excluding the People control keeps the pin pointed at the
-    // typeahead it was written for. This is the sibling of the `option`-role
-    // collision repaired in `AssignFamilyModal.test.tsx`.
-    const comboboxes = screen
-      .queryAllByRole('combobox')
-      .filter((el) => el.getAttribute('aria-label') !== 'People')
-    expect(comboboxes).toHaveLength(0)
+    expect(screen.queryAllByRole('combobox')).toHaveLength(0)
   })
 })
 

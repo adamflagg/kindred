@@ -2,6 +2,7 @@ import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from '@headless
 import { ChevronDown } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
 
+import { placeList } from './listPlace'
 import { multiPickerWords, namesOf, type PickerOption, type PinnedRow } from './pickerWords'
 import {
   KIT_PICKER,
@@ -118,6 +119,11 @@ function settleScroller(scroller: HTMLDivElement | null): void {
   }
 }
 
+function optionLook({ level, muted }: Pick<PickerOption<string>, 'level' | 'muted'>): string {
+  const look = level === 'heading' ? `${KIT_PICKER_OPTION} font-bold` : KIT_PICKER_OPTION
+  return muted === true ? `${look} text-muted-foreground` : look
+}
+
 /** The options, with a heading wherever the group changes. */
 function OptionList<V extends string | number>({
   options,
@@ -207,9 +213,7 @@ export function Picker<V extends string | number>({
     <ListboxOption
       value={option.value}
       disabled={option.disabled ?? false}
-      className={
-        place ?? (option.level === 'heading' ? `${KIT_PICKER_OPTION} font-bold` : KIT_PICKER_OPTION)
-      }
+      className={place ?? optionLook(option)}
       style={option.level === 'indent' ? { paddingLeft: 34 } : undefined}
       {...(option.title === undefined ? {} : { title: option.title })}
       {...(place === undefined ? {} : { 'aria-label': option.label })}
@@ -240,7 +244,12 @@ export function Picker<V extends string | number>({
           label={label}
           className={look === 'analytics' ? ANALYTICS_BUTTON : faceOf(size, fill)}
         />
-        <ListboxOptions transition className={listOf(look, align, pinned !== undefined)}>
+        <ListboxOptions
+          transition
+          // The pinned list takes its height from its own part that scrolls (`settleScroller`)
+          {...(pinned === undefined ? { ref: placeList } : {})}
+          className={listOf(look, align, pinned !== undefined)}
+        >
           {pinned === undefined ? (
             <OptionList options={options} render={(option) => renderOption(option)} />
           ) : (

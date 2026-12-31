@@ -24,6 +24,7 @@ vi.mock('../../../hooks/useAuditLog', () => ({
 }))
 
 import { AuditLogTab } from './AuditLogTab'
+import { aidPicked, chooseAid } from '../../../test/aidPicker'
 
 function entry(overrides: Partial<AuditEntry>): AuditEntry {
   return {
@@ -141,11 +142,10 @@ describe('AuditLogTab', () => {
     expect(url()).toBe('')
   })
 
-  it('the person picker lists the actors and filters by email', () => {
+  it('the person picker lists the actors and filters by email', async () => {
     renderTab()
-    fireEvent.change(screen.getByRole('combobox', { name: 'Person' }), {
-      target: { value: 'alex.rivera@example.com' },
-    })
+    expect(aidPicked('Person')).toBe('Anyone')
+    await chooseAid('Person', 'Alex Rivera')
     expect(url()).toBe('?actor=alex.rivera%40example.com')
   })
 
@@ -297,14 +297,12 @@ describe('AuditLogTab', () => {
     expect(screen.getByText('No events match.')).toBeTruthy()
   })
 
-  it('pages through the URL', () => {
+  it('pages through the URL', async () => {
     page = { items: [entry({})], page: 1, per_page: 10, total: 42 }
     renderTab()
     fireEvent.click(screen.getByRole('button', { name: 'Older →' }))
     expect(url()).toBe('?page=2')
-    fireEvent.change(screen.getByRole('combobox', { name: /Rows per page/ }), {
-      target: { value: '25' },
-    })
+    await chooseAid('Rows per page', '25')
     expect(url()).toBe('?per=25')
   })
 

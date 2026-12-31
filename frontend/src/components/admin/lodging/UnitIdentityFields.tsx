@@ -13,11 +13,21 @@ import type {
   LodgingAreaRecord,
   LodgingUnitRecord,
 } from '../../../types/lodging'
-import { NativeSelect } from '../../../kit/NativeSelect'
+import { Picker } from '../../../kit/Picker'
 import { FIELD, LABEL } from './lodgingStyles'
 import { slugify } from './unitCode'
 import { parentCandidates } from './unitTree'
 import { KIT_LINK_SM } from '../../../kit/tokens'
+
+/**
+ * "Staff housing", not "Held for staff" (kindred#2078). This is a PERMANENT role — a cabin that was never weekend
+ * inventory — where the board's per-weekend control is now a write-in. Three surfaces shared the word "held" and the
+ * stats bar already counts the two facts separately.
+ */
+const ALLOCATIONS: ReadonlyArray<{ value: InventoryClassValue; label: string }> = [
+  { value: 'family_pool', label: 'Available to guests' },
+  { value: 'staff_default', label: 'Staff housing' },
+]
 
 export interface UnitIdentity {
   name: string
@@ -44,7 +54,7 @@ export interface UnitIdentityFieldsProps {
    * family_pool unit but not the reverse — see `parentCandidates` in
    * ./unitTree for why that narrowing runs one direction only.
    */
-  inventoryClass: string
+  inventoryClass: InventoryClassValue
   /**
    * The Allocation select sits right after the Parent unit field — live so a
    * staffer who has just switched a room to staff housing sees the parent
@@ -121,25 +131,21 @@ export function UnitIdentityFields({
           </div>
         ))}
 
-      <label className="text-sm">
+      <div className="text-sm">
         <span className={LABEL}>Area</span>
-        <NativeSelect
-          look="field"
-          className="w-full"
+        <Picker
+          label="Area"
+          size="field"
+          fill
           value={value.area}
-          onChange={(e) => {
-            onChange({ ...value, area: e.target.value })
+          options={areas.map((entry) => ({ value: entry.id, label: entry.name }))}
+          onChange={(area) => {
+            onChange({ ...value, area })
           }}
-        >
-          {areas.map((entry) => (
-            <option key={entry.id} value={entry.id}>
-              {entry.name}
-            </option>
-          ))}
-        </NativeSelect>
-      </label>
+        />
+      </div>
 
-      <label className="text-sm">
+      <div className="text-sm">
         <span className={LABEL}>Parent unit</span>
         {/* The subdivide/combine hierarchy (spec §3.2). Nothing validates a
             merge against this tree — see docs/architecture/lodging-occupancy.md
@@ -152,46 +158,36 @@ export function UnitIdentityFields({
             parent survives that narrowing regardless — and why that has to be
             `value.parent_unit`, the LIVE selection below, not a lookup of the
             stored record (#2065). */}
-        <NativeSelect
-          look="field"
-          className="w-full"
+        <Picker
+          label="Parent unit"
+          size="field"
+          fill
           value={value.parent_unit}
-          onChange={(e) => {
-            onChange({ ...value, parent_unit: e.target.value })
+          options={[
+            { value: '', label: 'No parent' },
+            ...parentCandidates(unitId, units, value.parent_unit, value.area, inventoryClass).map(
+              (candidate) => ({ value: candidate.id, label: candidate.name })
+            ),
+          ]}
+          onChange={(parent) => {
+            onChange({ ...value, parent_unit: parent })
           }}
-        >
-          <option value="">No parent</option>
-          {parentCandidates(unitId, units, value.parent_unit, value.area, inventoryClass).map(
-            (candidate) => (
-              <option key={candidate.id} value={candidate.id}>
-                {candidate.name}
-              </option>
-            )
-          )}
-        </NativeSelect>
-      </label>
+        />
+      </div>
 
-      <label className="text-sm">
+      <div className="text-sm">
         <span className={LABEL}>Allocation</span>
         {/* No blank option: an empty inventory_class matches neither
             branch of the family-availability rules. */}
-        <NativeSelect
-          look="field"
-          className="w-full"
+        <Picker<InventoryClassValue>
+          label="Allocation"
+          size="field"
+          fill
           value={inventoryClass}
-          onChange={(e) => {
-            onInventoryClassChange(e.target.value as InventoryClassValue)
-          }}
-        >
-          <option value="family_pool">Available to guests</option>
-          {/* "Staff housing", not "Held for staff" (kindred#2078). This is a
-              PERMANENT role — a cabin that was never weekend inventory — where
-              the board's per-weekend control is now a write-in. Three surfaces
-              shared the word "held" and the stats bar already counts the two
-              facts separately. */}
-          <option value="staff_default">Staff housing</option>
-        </NativeSelect>
-      </label>
+          options={ALLOCATIONS}
+          onChange={onInventoryClassChange}
+        />
+      </div>
     </>
   )
 }

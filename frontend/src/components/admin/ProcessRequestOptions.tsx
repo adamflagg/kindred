@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Brain, AlertTriangle } from 'lucide-react'
-import { NativeSelect } from '../../kit/NativeSelect'
+import { Picker } from '../../kit/Picker'
 import { Spinner } from '../../kit/States'
 import { Checkbox } from '../../kit/Checkbox'
 import { Modal } from '../../kit/Modal'
@@ -155,23 +155,16 @@ export default function ProcessRequestOptions({
         <div className="space-y-4">
           {/* Session Selector */}
           <div>
-            <label htmlFor="session-select" className={`${KIT_FIELD_LABEL} mb-1.5`}>
-              Session
-            </label>
-            <NativeSelect
-              look="field"
-              className="w-full"
-              id="session-select"
+            <div className={`${KIT_FIELD_LABEL} mb-1.5`}>Session</div>
+            <Picker
+              label="Session"
+              size="field"
+              fill
               value={session}
-              onChange={(e) => setSession(e.target.value)}
+              options={sessionOptions}
+              onChange={setSession}
               disabled={isProcessing}
-            >
-              {sessionOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </NativeSelect>
+            />
           </div>
 
           {/* Source Fields — fieldset/legend, not a <label>, because the

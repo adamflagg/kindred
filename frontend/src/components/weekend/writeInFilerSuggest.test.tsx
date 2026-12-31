@@ -18,6 +18,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { AssignFamilyModal, type JotformFilingChoice } from './AssignFamilyModal'
 import { LodgingBoard } from './LodgingBoard'
+import { aidPicked, chooseAid } from '../../test/aidPicker'
 
 vi.mock('../../hooks/usePermissions', () => ({
   usePermissions: () => ({
@@ -114,14 +115,17 @@ function renderModal(filings: JotformFilingChoice[] = FILINGS, parties: RosterPa
   return onWriteIn
 }
 
-const picker = () => screen.getByRole('combobox', { name: 'Jotform filing' })
+/** How the two filings read in the picker. */
+const EMMA = 'Emma Johnson (nametag “Emmy”)'
+const OLIVIA = 'Olivia Chen'
+const picked = () => aidPicked('Jotform filing')
 
 describe('AssignFamilyModal — suggesting the filer from the typed name', () => {
   it("pre-selects the one filing whose nametag was typed, and keeps staff's name", async () => {
     const user = userEvent.setup()
     const onWriteIn = renderModal()
     await user.type(screen.getByRole('searchbox'), 'Emmy')
-    expect(picker()).toHaveValue(EMMA_ID)
+    expect(picked()).toBe(EMMA)
     expect(screen.getByRole('searchbox')).toHaveValue('Emmy')
     await user.click(screen.getByRole('button', { name: 'Write in' }))
     expect(onWriteIn).toHaveBeenCalledWith({
@@ -136,8 +140,8 @@ describe('AssignFamilyModal — suggesting the filer from the typed name', () =>
     const user = userEvent.setup()
     const onWriteIn = renderModal()
     await user.type(screen.getByRole('searchbox'), 'emma johnson')
-    expect(picker()).toHaveValue(EMMA_ID)
-    await user.selectOptions(picker(), '')
+    expect(picked()).toBe(EMMA)
+    await chooseAid('Jotform filing', 'None')
     await user.click(screen.getByRole('button', { name: 'Write in' }))
     expect(onWriteIn).toHaveBeenCalledWith({
       occupantName: 'emma johnson',
@@ -150,10 +154,10 @@ describe('AssignFamilyModal — suggesting the filer from the typed name', () =>
     const user = userEvent.setup()
     const onWriteIn = renderModal()
     await user.type(screen.getByRole('searchbox'), 'Emny')
-    expect(picker()).toHaveValue('')
+    expect(picked()).toBe('None')
     expect(screen.getByText("Looks like Emma Johnson's form")).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Use it' }))
-    expect(picker()).toHaveValue(EMMA_ID)
+    expect(picked()).toBe(EMMA)
     expect(screen.queryByText("Looks like Emma Johnson's form")).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Write in' }))
     expect(onWriteIn).toHaveBeenCalledWith({
@@ -168,7 +172,7 @@ describe('AssignFamilyModal — suggesting the filer from the typed name', () =>
     const user = userEvent.setup()
     renderModal()
     await user.type(screen.getByRole('searchbox'), 'Kitchen crew')
-    expect(picker()).toHaveValue('')
+    expect(picked()).toBe('None')
     expect(screen.queryByText(/Looks like/)).not.toBeInTheDocument()
   })
 
@@ -177,11 +181,11 @@ describe('AssignFamilyModal — suggesting the filer from the typed name', () =>
     renderModal()
     const search = screen.getByRole('searchbox')
     await user.type(search, 'Emmy')
-    expect(picker()).toHaveValue(EMMA_ID)
-    await user.selectOptions(picker(), '')
+    expect(picked()).toBe(EMMA)
+    await chooseAid('Jotform filing', 'None')
     await user.clear(search)
     await user.type(search, 'Olivia')
-    expect(picker()).toHaveValue('')
+    expect(picked()).toBe('None')
     await user.clear(search)
     await user.type(search, 'Emny')
     expect(screen.queryByText(/Looks like/)).not.toBeInTheDocument()
@@ -205,7 +209,7 @@ describe('AssignFamilyModal — suggesting the filer from the typed name', () =>
       },
     ])
     await user.type(screen.getByRole('searchbox'), 'Olivia')
-    expect(picker()).toHaveValue(OLIVIA_ID)
+    expect(picked()).toBe(OLIVIA)
     expect(screen.queryByTestId('write-in-region')).not.toBeInTheDocument()
   })
 })
@@ -250,6 +254,6 @@ describe('LodgingBoard — the filer names reach the picker', () => {
     await user.click(screen.getByRole('button', { name: 'Write in an occupant for Cedar 1' }))
     const dialog = screen.getByRole('dialog')
     await user.type(within(dialog).getByRole('searchbox'), 'Emmy')
-    expect(within(dialog).getByRole('combobox', { name: 'Jotform filing' })).toHaveValue(EMMA_ID)
+    expect(aidPicked('Jotform filing', dialog)).toBe(EMMA)
   })
 })

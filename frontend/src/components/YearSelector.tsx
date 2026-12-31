@@ -1,18 +1,10 @@
 import { Calendar } from 'lucide-react'
 import { Spinner } from '../kit/States'
-import {
-  ListPicker,
-  ListPickerButton,
-  ListPickerOption,
-  ListPickerOptions,
-} from '../kit/ListPicker'
+import { Picker } from '../kit/Picker'
 import { useCurrentYear } from '../hooks/useCurrentYear'
 import { isClosedSeason } from '../utils/closedSeason'
 
-/**
- * `aid` dresses the button and its list in the Camperships kit's white 26px picker (design language
- * §3, §21); Summer and Family Camp keep the shared compact button.
- */
+/** The season, in the kit's white picker everywhere. `aid`: Camperships' bar has no calendar icon beside it. */
 export default function YearSelector({ aid = false }: { aid?: boolean }) {
   const {
     currentYear,
@@ -42,32 +34,21 @@ export default function YearSelector({ aid = false }: { aid?: boolean }) {
     <div className="relative">
       <div className="flex items-center gap-2">
         {!aid && <Calendar className="text-primary h-4 w-4 flex-shrink-0" />}
-        <ListPicker value={currentYear} onChange={setCurrentYear} disabled={isTransitioning}>
-          <ListPickerButton
-            face={aid ? 'kitSeason' : 'season'}
-            className={aid ? undefined : 'min-w-[80px]'}
-          >
-            {currentYear}
-          </ListPickerButton>
-          <ListPickerOptions
-            look={aid ? 'kit' : 'app'}
-            className={aid ? undefined : 'w-auto min-w-[80px]'}
-          >
-            {availableYears.map((year) => (
-              <ListPickerOption
-                key={year}
-                value={year}
-                look={aid ? 'kit' : 'snug'}
-                // Owner ruling 2026-10-29: a closed season (older than N-1) reads a shade lighter than the
-                // two open ones. No lock mark; it stays selectable.
-                muted={closed(year)}
-                title={closed(year) ? `${String(year)} is closed: shown as history` : undefined}
-              >
-                <span>{year}</span>
-              </ListPickerOption>
-            ))}
-          </ListPickerOptions>
-        </ListPicker>
+        <Picker<number>
+          label="Season"
+          value={currentYear}
+          onChange={setCurrentYear}
+          disabled={isTransitioning}
+          options={availableYears.map((year) => ({
+            value: year,
+            label: String(year),
+            // Owner ruling 2026-10-29: a closed season (older than N-1) reads a shade lighter than the
+            // two open ones. No lock mark; it stays selectable.
+            ...(closed(year)
+              ? { muted: true, title: `${String(year)} is closed: shown as history` }
+              : {}),
+          }))}
+        />
       </div>
 
       {isTransitioning && (

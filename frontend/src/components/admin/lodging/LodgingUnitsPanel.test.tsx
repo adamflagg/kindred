@@ -637,8 +637,8 @@ describe('LodgingUnitsPanel — the editor opens in a modal', () => {
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByRole('heading', { name: 'Cabin A' })).toBeInTheDocument()
     // The area, since the row it came from is behind the backdrop now. Scoped
-    // to the heading's own block: the Area <select> lists every area as an
-    // option, so the name appears more than once inside the dialog.
+    // to the heading's own block: the Area picker shows the same name, so it
+    // appears more than once inside the dialog.
     expect(
       within(dialog).getByRole('heading', { name: 'Cabin A' }).parentElement
     ).toHaveTextContent('North Zone')

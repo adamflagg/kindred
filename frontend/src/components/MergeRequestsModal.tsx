@@ -10,7 +10,7 @@ import { pb } from '../lib/pocketbase'
 import { useApiWithAuth } from '../hooks/useApiWithAuth'
 import { invalidateRequestQueries } from '../utils/queryKeys'
 import { Spinner } from '../kit/States'
-import { NativeSelect } from '../kit/NativeSelect'
+import { Picker } from '../kit/Picker'
 import { Chip } from '../kit/Chip'
 import { Radio } from '../kit/Checkbox'
 import { KIT_BTN, KIT_BTN2, KIT_FIELD_LABEL, KIT_NOTE_SCROLL } from '../kit/tokens'
@@ -327,23 +327,15 @@ function MergeRequestsForm({
 
         {/* Final type selection */}
         <div>
-          <label htmlFor="final-type" className={`${KIT_FIELD_LABEL} mb-2`}>
-            Final Request Type:
-          </label>
-          <NativeSelect
-            look="field"
-            id="final-type"
-            aria-label="Final request type"
+          <div className={`${KIT_FIELD_LABEL} mb-2`}>Final Request Type:</div>
+          <Picker<BunkRequestsRequestTypeOptions>
+            label="Final request type"
+            size="field"
+            fill
             value={finalType}
-            onChange={(e) => setPickedType(e.target.value as BunkRequestsRequestTypeOptions)}
-            className="w-full"
-          >
-            {REQUEST_TYPE_OPTIONS.map(({ value, label }) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </NativeSelect>
+            options={REQUEST_TYPE_OPTIONS}
+            onChange={setPickedType}
+          />
         </div>
 
         {/* Combined source fields preview */}

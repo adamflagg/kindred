@@ -108,12 +108,12 @@ describe('AllCampersView session filter across seasons', () => {
   ])('%s becomes %s (%s), and comes back', async (from, to) => {
     const { flip } = await pick(from)
     flip(2027)
-    expect(await screen.findByRole('button', { name: to })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: `Session: ${to}` })).toBeInTheDocument()
     await waitFor(() => {
       expect(count()).toBe('1')
     })
     flip(2026)
-    expect(await screen.findByRole('button', { name: from })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: `Session: ${from}` })).toBeInTheDocument()
   })
 
   it.each([
@@ -125,7 +125,7 @@ describe('AllCampersView session filter across seasons', () => {
     fireEvent.click(await screen.findByRole('option', { name: from }))
     state.year = 2027
     view.rerender(<AllCampersView />)
-    expect(await screen.findByRole('button', { name: to })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: `Bunk: ${to}` })).toBeInTheDocument()
     await waitFor(() => {
       expect(count()).toBe('2')
     })
@@ -134,7 +134,7 @@ describe('AllCampersView session filter across seasons', () => {
   it('shows the whole summer where the season has nothing for it', async () => {
     const { flip } = await pick('Session Z')
     flip(2027)
-    expect(await screen.findByRole('button', { name: 'All Summer' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Session: All Summer' })).toBeInTheDocument()
     await waitFor(() => {
       expect(count()).toBe('2')
     })
@@ -144,10 +144,10 @@ describe('AllCampersView session filter across seasons', () => {
     const { flip } = await pick('Session A')
     state.index = 'loading'
     flip(2027)
-    expect(screen.getByRole('button', { name: 'Session A' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Session: Session A' })).toBeInTheDocument()
     // The season's own reads settle; only the map is missing.
     await new Promise((resolve) => setTimeout(resolve, 150))
-    expect(screen.getByRole('button', { name: 'Session A' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Session: Session A' })).toBeInTheDocument()
     expect(screen.getByText('Loading campers...')).toBeInTheDocument()
     expect(screen.queryByText('No campers found')).toBeNull()
   })
@@ -156,6 +156,6 @@ describe('AllCampersView session filter across seasons', () => {
     const { flip } = await pick('Session 3')
     state.index = 'failed'
     flip(2027)
-    expect(await screen.findByRole('button', { name: 'Session 3' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Session: Session 3' })).toBeInTheDocument()
   })
 })

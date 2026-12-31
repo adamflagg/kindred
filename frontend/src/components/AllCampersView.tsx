@@ -4,13 +4,8 @@ import { Link, useLocation } from 'react-router'
 import { bunkAreaTone } from '../utils/bunkAreaTone'
 import { keepSeason } from '../utils/programUrls'
 import { Search, Home, X, Settings } from 'lucide-react'
-import {
-  ListPicker,
-  ListPickerButton,
-  ListPickerGroup,
-  ListPickerOption,
-  ListPickerOptions,
-} from '../kit/ListPicker'
+import { Picker } from '../kit/Picker'
+import type { PickerOption } from '../kit/pickerWords'
 import { CampMinderIcon } from './icons'
 import { StatusBadge } from './StatusBadge'
 import { pb } from '../lib/pocketbase'
@@ -57,7 +52,7 @@ import {
 } from '../utils/sessionTypePredicates'
 import { buildCsvContent, downloadCsv, todayIso } from '../utils/csvExport'
 import { buildCamperRows, CAMPER_CSV_HEADERS } from '../utils/csvExportHelpers'
-import { filterSexLabel, filterSexCsvSegment } from '../utils/filterSexFormat'
+import { SEX_CHOICES, filterSexCsvSegment } from '../utils/filterSexFormat'
 import { Chip, ChipLink } from '../kit/Chip'
 import { CsvButton } from '../kit/CsvButton'
 import { Cut } from '../kit/Cut'
@@ -420,6 +415,30 @@ export default function AllCampersView() {
     isUnassigned(camper, cabinSessionCmIds)
   ).length
 
+  const inGroup = (group: string, sessions: typeof offeredCampSessions) =>
+    sessions.map((session) => ({
+      value: session.id,
+      label: getSessionDisplayName(session, allSessions),
+      group,
+    }))
+  const sessionChoices: PickerOption<string>[] = [
+    { value: FILTER_ALL, label: 'All Summer' },
+    { value: FILTER_AT_CAMP, label: 'At Camp' },
+    ...(teenSessions.length > 0 ? [{ value: FILTER_TEENS, label: 'Teen Programs' }] : []),
+    { value: FILTER_QUESTS, label: 'Quests' },
+    ...inGroup('Camp Sessions', offeredCampSessions),
+    ...inGroup('Teen Programs', offeredTeenSessions),
+    ...inGroup('Quests', offeredQuestSessions),
+  ]
+  // A picked session that is no longer offered (retired) still reads by its name
+  const pickedSession = dropdownSessions.find((s) => s.id === filterSession)
+  const notOffered =
+    filterSession === FILTER_TEENS
+      ? 'Teen Programs'
+      : pickedSession
+        ? getSessionDisplayName(pickedSession, allSessions)
+        : 'Unknown Session'
+
   // Check if any filters are active
   const hasActiveFilters =
     filterSession !== FILTER_ALL || filterSex !== 'all' || filterBunk !== 'all'
@@ -472,95 +491,33 @@ export default function AllCampersView() {
 
           {/* Filter Controls */}
           <div className="flex items-center gap-2">
-            <ListPicker value={filterSession} onChange={setFilterSession}>
-              <ListPickerButton face="filter">
-                {waitingFor ??
-                  (filterSession === FILTER_ALL
-                    ? 'All Summer'
-                    : filterSession === FILTER_AT_CAMP
-                      ? 'At Camp'
-                      : filterSession === FILTER_QUESTS
-                        ? 'Quests'
-                        : filterSession === FILTER_TEENS
-                          ? 'Teen Programs'
-                          : (() => {
-                              const session = dropdownSessions.find((s) => s.id === filterSession)
-                              return session
-                                ? getSessionDisplayName(session, allSessions)
-                                : 'Unknown Session'
-                            })())}
-              </ListPickerButton>
-              <ListPickerOptions className="w-auto min-w-[180px]">
-                {/* Type groupings */}
-                <ListPickerOption value={FILTER_ALL}>All Summer</ListPickerOption>
-                <ListPickerOption value={FILTER_AT_CAMP}>At Camp</ListPickerOption>
-                {teenSessions.length > 0 && (
-                  <ListPickerOption value={FILTER_TEENS}>Teen Programs</ListPickerOption>
-                )}
-                <ListPickerOption value={FILTER_QUESTS}>Quests</ListPickerOption>
+            <Picker
+              label="Session"
+              value={filterSession}
+              placeholder={notOffered}
+              {...(waitingFor === null ? {} : { faceText: waitingFor })}
+              options={sessionChoices}
+              onChange={setFilterSession}
+            />
 
-                {/* Camp sessions */}
-                {offeredCampSessions.length > 0 && (
-                  <ListPickerGroup id="campers-camp-sessions-group-label" label="Camp Sessions">
-                    {offeredCampSessions.map((session) => (
-                      <ListPickerOption key={session.id} value={session.id}>
-                        {getSessionDisplayName(session, allSessions)}
-                      </ListPickerOption>
-                    ))}
-                  </ListPickerGroup>
-                )}
+            <Picker
+              label="Boys or girls"
+              value={filterSex}
+              options={SEX_CHOICES}
+              onChange={setFilterSex}
+            />
 
-                {/* Teen Programs */}
-                {offeredTeenSessions.length > 0 && (
-                  <ListPickerGroup id="campers-teen-programs-group-label" label="Teen Programs">
-                    {offeredTeenSessions.map((session) => (
-                      <ListPickerOption key={session.id} value={session.id}>
-                        {getSessionDisplayName(session, allSessions)}
-                      </ListPickerOption>
-                    ))}
-                  </ListPickerGroup>
-                )}
-
-                {/* Quests */}
-                {offeredQuestSessions.length > 0 && (
-                  <ListPickerGroup id="campers-quests-group-label" label="Quests">
-                    {offeredQuestSessions.map((session) => (
-                      <ListPickerOption key={session.id} value={session.id}>
-                        {getSessionDisplayName(session, allSessions)}
-                      </ListPickerOption>
-                    ))}
-                  </ListPickerGroup>
-                )}
-              </ListPickerOptions>
-            </ListPicker>
-
-            <ListPicker value={filterSex} onChange={(v) => setFilterSex(v)}>
-              <ListPickerButton face="filterPlain">{filterSexLabel(filterSex)}</ListPickerButton>
-              <ListPickerOptions className="w-auto min-w-[100px]">
-                <ListPickerOption value="all">All</ListPickerOption>
-                <ListPickerOption value="M">Boys</ListPickerOption>
-                <ListPickerOption value="F">Girls</ListPickerOption>
-              </ListPickerOptions>
-            </ListPicker>
-
-            <ListPicker value={filterBunk} onChange={setFilterBunk}>
-              <ListPickerButton face="filter" className="max-w-40">
-                {filterBunk === 'all'
-                  ? 'All Bunks'
-                  : filterBunk === 'unassigned'
-                    ? 'Unassigned'
-                    : (allBunks.find((b) => b.id === filterBunk)?.name ?? 'Select...')}
-              </ListPickerButton>
-              <ListPickerOptions className="w-auto min-w-[140px]">
-                <ListPickerOption value="all">All Bunks</ListPickerOption>
-                <ListPickerOption value="unassigned">Unassigned</ListPickerOption>
-                {allBunks.map((bunk) => (
-                  <ListPickerOption key={bunk.id} value={bunk.id}>
-                    {bunk.name}
-                  </ListPickerOption>
-                ))}
-              </ListPickerOptions>
-            </ListPicker>
+            <Picker
+              label="Bunk"
+              value={filterBunk}
+              placeholder="Select..."
+              options={[
+                { value: 'all', label: 'All Bunks' },
+                { value: 'unassigned', label: 'Unassigned' },
+                ...allBunks.map((bunk) => ({ value: bunk.id, label: bunk.name })),
+              ]}
+              onChange={setFilterBunk}
+            />
 
             {hasActiveFilters && (
               <button

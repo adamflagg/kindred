@@ -27,7 +27,7 @@ const ROOTS = ['pages/metrics', 'components/metrics', 'components/velocity']
 /** A control by its tag: wherever one is rendered on an Analytics page, it is inside the chrome. */
 const CONTROL_TAGS = new Set([
   'select',
-  'NativeSelect',
+  'Picker',
   'input',
   'Segmented',
   'GeoLayerToggles',

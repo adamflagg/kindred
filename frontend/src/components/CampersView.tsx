@@ -3,12 +3,7 @@ import { Link, useLocation } from 'react-router'
 import { bunkAreaTone } from '../utils/bunkAreaTone'
 import { keepSeason } from '../utils/programUrls'
 import { Home, X, Users } from 'lucide-react'
-import {
-  ListPicker,
-  ListPickerButton,
-  ListPickerOption,
-  ListPickerOptions,
-} from '../kit/ListPicker'
+import { Picker } from '../kit/Picker'
 import { CampMinderIcon } from './icons'
 import {
   getGenderIdentityDisplay,
@@ -25,7 +20,7 @@ import { matchesPersonName, nameWithNickname } from '../utils/nickname'
 import type { Camper, Bunk, Session } from '../types/app-types'
 import { buildCsvContent, downloadCsv, slugify, todayIso } from '../utils/csvExport'
 import { buildCamperRows, CAMPER_CSV_HEADERS } from '../utils/csvExportHelpers'
-import { filterSexLabel, filterSexCsvSegment } from '../utils/filterSexFormat'
+import { SEX_CHOICES, filterSexCsvSegment } from '../utils/filterSexFormat'
 import { Chip } from '../kit/Chip'
 import { CsvButton } from '../kit/CsvButton'
 import { Cut } from '../kit/Cut'
@@ -179,33 +174,24 @@ export default function CampersView({
 
           {/* Filter Controls */}
           <div className="flex items-center gap-2">
-            <ListPicker value={filterSex} onChange={(v) => setFilterSex(v)}>
-              <ListPickerButton face="filterPlain">{filterSexLabel(filterSex)}</ListPickerButton>
-              <ListPickerOptions className="w-auto min-w-[100px]">
-                <ListPickerOption value="all">All</ListPickerOption>
-                <ListPickerOption value="M">Boys</ListPickerOption>
-                <ListPickerOption value="F">Girls</ListPickerOption>
-              </ListPickerOptions>
-            </ListPicker>
+            <Picker
+              label="Boys or girls"
+              value={filterSex}
+              options={SEX_CHOICES}
+              onChange={setFilterSex}
+            />
 
-            <ListPicker value={filterBunk} onChange={setFilterBunk}>
-              <ListPickerButton face="filter" className="max-w-40">
-                {filterBunk === 'all'
-                  ? 'All Bunks'
-                  : filterBunk === 'unassigned'
-                    ? 'Unassigned'
-                    : (visibleBunks.find((b) => b.id === filterBunk)?.name ?? 'Select...')}
-              </ListPickerButton>
-              <ListPickerOptions className="w-auto min-w-[140px]">
-                <ListPickerOption value="all">All Bunks</ListPickerOption>
-                <ListPickerOption value="unassigned">Unassigned</ListPickerOption>
-                {visibleBunks.map((bunk) => (
-                  <ListPickerOption key={bunk.id} value={bunk.id}>
-                    {bunk.name}
-                  </ListPickerOption>
-                ))}
-              </ListPickerOptions>
-            </ListPicker>
+            <Picker
+              label="Bunk"
+              value={filterBunk}
+              placeholder="Select..."
+              options={[
+                { value: 'all', label: 'All Bunks' },
+                { value: 'unassigned', label: 'Unassigned' },
+                ...visibleBunks.map((bunk) => ({ value: bunk.id, label: bunk.name })),
+              ]}
+              onChange={setFilterBunk}
+            />
 
             {(hasActiveFilters || searchTerm) && (
               <button

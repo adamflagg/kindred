@@ -27,6 +27,13 @@ vi.mock('react-hot-toast', () => ({
 
 import type { LodgingAreaRecord, LodgingUnitInput, LodgingUnitRecord } from '../../../types/lodging'
 import { LodgingUnitForm } from './LodgingUnitForm'
+import {
+  aidOptions,
+  aidPicked,
+  aidPicker,
+  chooseAid,
+  queryAidPicker,
+} from '../../../test/aidPicker'
 
 const AREAS: LodgingAreaRecord[] = [
   { id: 'area_1', name: 'North Zone', code: 'NORTH', map_x: 0.3, map_y: 0.2, sort_order: 1 },
@@ -133,9 +140,13 @@ describe('LodgingUnitForm — create', () => {
     expect(payload.shareability).toBe('')
   })
 
-  it.each(['shareable', 'single_party', ''] as const)(
+  it.each([
+    ['shareable', 'Two or more families may share'],
+    ['single_party', 'One family only'],
+    ['', 'Not classified'],
+  ] as const)(
     'carries shareability %j through to the save payload unchanged',
-    async (value) => {
+    async (value, words) => {
       createLodgingUnit.mockResolvedValue({ id: 'u1' })
       const user = userEvent.setup()
 
@@ -150,7 +161,7 @@ describe('LodgingUnitForm — create', () => {
       )
 
       await user.type(screen.getByLabelText('Name'), 'Cabin N')
-      await user.selectOptions(screen.getByLabelText('Sharing'), value)
+      await chooseAid('Sharing', words)
       await user.click(screen.getByRole('button', { name: 'Create unit' }))
 
       await waitFor(() => {
@@ -173,7 +184,7 @@ describe('LodgingUnitForm — create', () => {
       <LodgingUnitForm areas={AREAS} units={[]} year={2026} onSaved={vi.fn()} onCancel={vi.fn()} />
     )
 
-    await user.selectOptions(screen.getByLabelText('Sharing'), 'shareable')
+    await chooseAid('Sharing', 'Two or more families may share')
     await user.type(screen.getByLabelText('Sleeps'), '8')
 
     expect(screen.queryByText(/but the unit as edited reads/)).not.toBeInTheDocument()
@@ -190,13 +201,13 @@ describe('LodgingUnitForm — create', () => {
       <LodgingUnitForm areas={AREAS} units={[]} year={2026} onSaved={vi.fn()} onCancel={vi.fn()} />
     )
 
-    await user.selectOptions(screen.getByLabelText('Sharing'), 'single_party')
+    await chooseAid('Sharing', 'One family only')
     await user.type(screen.getByLabelText('Sleeps'), '15')
 
     expect(screen.queryByText(/but the unit as edited reads/)).not.toBeInTheDocument()
   })
 
-  it('offers a real blank option for sharing, unlike allocation', () => {
+  it('offers a real blank option for sharing, unlike allocation', async () => {
     // The contrast is the point. An empty inventory_class matches neither
     // branch of the availability rules, so Allocation offers no blank. An
     // empty shareability is a STATE — nobody has classified this — and the
@@ -205,20 +216,21 @@ describe('LodgingUnitForm — create', () => {
     render(
       <LodgingUnitForm areas={AREAS} units={[]} year={2026} onSaved={vi.fn()} onCancel={vi.fn()} />
     )
-    const select = screen.getByLabelText<HTMLSelectElement>('Sharing')
-    expect([...select.options].map((o) => o.value)).toEqual(['', 'shareable', 'single_party'])
+    expect(await aidOptions('Sharing')).toEqual([
+      'Not classified',
+      'Two or more families may share',
+      'One family only',
+    ])
   })
 
-  it('offers no blank option for the allocation default', () => {
+  it('offers no blank option for the allocation default', async () => {
     render(
       <LodgingUnitForm areas={AREAS} units={[]} year={2026} onSaved={vi.fn()} onCancel={vi.fn()} />
     )
-    const select = screen.getByLabelText<HTMLSelectElement>('Allocation')
-    const values = [...select.options].map((option) => option.value)
-    expect(values).toEqual(['family_pool', 'staff_default'])
+    expect(await aidOptions('Allocation')).toHaveLength(2)
   })
 
-  it('calls staff allocation "Staff housing", not "Held for staff" (kindred#2078)', () => {
+  it('calls staff allocation "Staff housing", not "Held for staff" (kindred#2078)', async () => {
     // THREE things shared one word until this. `inventory_class` is a
     // PERMANENT role — a cabin that houses full-time staff and was never
     // weekend inventory — while the board's per-weekend control is now a
@@ -229,9 +241,7 @@ describe('LodgingUnitForm — create', () => {
     render(
       <LodgingUnitForm areas={AREAS} units={[]} year={2026} onSaved={vi.fn()} onCancel={vi.fn()} />
     )
-    const select = screen.getByLabelText<HTMLSelectElement>('Allocation')
-    const labels = [...select.options].map((option) => option.textContent)
-    expect(labels).toEqual(['Available to guests', 'Staff housing'])
+    expect(await aidOptions('Allocation')).toEqual(['Available to guests', 'Staff housing'])
   })
 
   it('sends no sleeps value when capacity is left blank', async () => {
@@ -258,8 +268,12 @@ describe('LodgingUnitForm — create', () => {
     render(
       <LodgingUnitForm areas={AREAS} units={[]} year={2026} onSaved={vi.fn()} onCancel={vi.fn()} />
     )
-    const bathroom = screen.getByLabelText<HTMLSelectElement>('Bathroom')
-    expect([...bathroom.options].map((o) => o.value)).toEqual(['', 'none', 'private', 'shared'])
+    expect(await aidOptions('Bathroom')).toEqual([
+      'Unknown',
+      'None (bathhouse walk)',
+      'Private',
+      'Shared',
+    ])
 
     await user.type(screen.getByLabelText('Name'), 'Cabin N')
     await user.click(screen.getByRole('button', { name: 'Create unit' }))
@@ -361,7 +375,7 @@ describe('LodgingUnitForm — code autogeneration', () => {
 })
 
 describe('LodgingUnitForm — spec fields Phase C omitted', () => {
-  it('offers a parent unit picker that excludes the unit itself', () => {
+  it('offers a parent unit picker that excludes the unit itself', async () => {
     const other = {
       ...UNIT,
       id: 'u2',
@@ -379,10 +393,8 @@ describe('LodgingUnitForm — spec fields Phase C omitted', () => {
         onCancel={vi.fn()}
       />
     )
-    const select = screen.getByLabelText<HTMLSelectElement>('Parent unit')
-    const values = [...select.options].map((o) => o.value)
-    // '' (no parent) plus the other unit — never itself, which would be a cycle.
-    expect(values).toEqual(['', 'u2'])
+    // No parent plus the other unit — never itself, which would be a cycle.
+    expect(await aidOptions('Parent unit')).toEqual(['No parent', 'North Lodge'])
   })
 
   it('submits the amenity fields the spec requires', async () => {
@@ -456,7 +468,7 @@ describe('LodgingUnitForm — spec fields Phase C omitted', () => {
 })
 
 describe('LodgingUnitForm — parent picker safety', () => {
-  it('excludes a non-container unit from the parent picker', () => {
+  it('excludes a non-container unit from the parent picker', async () => {
     const room = { ...UNIT, id: 'u2', name: 'Plain Room', code: 'plain-room', is_container: false }
     render(
       <LodgingUnitForm
@@ -468,11 +480,10 @@ describe('LodgingUnitForm — parent picker safety', () => {
         onCancel={vi.fn()}
       />
     )
-    const select = screen.getByLabelText<HTMLSelectElement>('Parent unit')
-    expect([...select.options].map((o) => o.value)).toEqual([''])
+    expect(await aidOptions('Parent unit')).toEqual(['No parent'])
   })
 
-  it("excludes the unit's own descendants, direct and grandchild, so a parent edit cannot create a cycle", () => {
+  it("excludes the unit's own descendants, direct and grandchild, so a parent edit cannot create a cycle", async () => {
     const child = {
       ...UNIT,
       id: 'u2',
@@ -506,8 +517,7 @@ describe('LodgingUnitForm — parent picker safety', () => {
         onCancel={vi.fn()}
       />
     )
-    const select = screen.getByLabelText<HTMLSelectElement>('Parent unit')
-    expect([...select.options].map((o) => o.value)).toEqual(['', 'u4'])
+    expect(await aidOptions('Parent unit')).toEqual(['No parent', 'Unrelated Building'])
   })
 
   it('disables "is a building" once a unit has children, so unticking it cannot orphan them under a non-container parent', () => {
@@ -583,7 +593,6 @@ describe('LodgingUnitForm — the parent picker reflects a live allocation chang
       is_container: true,
       inventory_class: 'staff_default',
     }
-    const user = userEvent.setup()
 
     render(
       <LodgingUnitForm
@@ -598,19 +607,16 @@ describe('LodgingUnitForm — the parent picker reflects a live allocation chang
 
     // Held onto across the change below, not re-queried — a remount would
     // detach this reference rather than update it.
-    const parentSelect = screen.getByLabelText<HTMLSelectElement>('Parent unit')
+    const parentPicker = aidPicker('Parent unit')
     // A room still marked for guests is not offered the staff building.
-    expect([...parentSelect.options].map((o) => o.value)).toEqual(['', 'guest_building'])
+    expect(await aidOptions('Parent unit')).toEqual(['No parent', 'Guest Lodge'])
 
-    await user.selectOptions(screen.getByLabelText('Allocation'), 'staff_default')
+    await chooseAid('Allocation', 'Staff housing')
 
     // Same render, no save, no remount — the picker widens to include the
     // staff building the instant Allocation flips to "Staff housing".
-    expect([...parentSelect.options].map((o) => o.value)).toEqual([
-      '',
-      'guest_building',
-      'staff_building',
-    ])
+    expect(parentPicker).toBeInTheDocument()
+    expect(await aidOptions('Parent unit')).toEqual(['No parent', 'Guest Lodge', 'Staff Quarters'])
   })
 
   // #2065: the mirror of the test above. #2051 pinned only the widening
@@ -642,7 +648,6 @@ describe('LodgingUnitForm — the parent picker reflects a live allocation chang
       is_container: true,
       inventory_class: 'staff_default',
     }
-    const user = userEvent.setup()
 
     render(
       <LodgingUnitForm
@@ -655,22 +660,19 @@ describe('LodgingUnitForm — the parent picker reflects a live allocation chang
       />
     )
 
-    const parentSelect = screen.getByLabelText<HTMLSelectElement>('Parent unit')
-
     // Flip to staff, pick the staff building as parent, then flip back to
     // guest — all in the same render, no save, no remount.
-    await user.selectOptions(screen.getByLabelText('Allocation'), 'staff_default')
-    await user.selectOptions(parentSelect, 'staff_building')
-    await user.selectOptions(screen.getByLabelText('Allocation'), 'family_pool')
+    await chooseAid('Allocation', 'Staff housing')
+    await chooseAid('Parent unit', 'Staff Quarters')
+    await chooseAid('Allocation', 'Available to guests')
 
     // `parentCandidates` used to spare the STORED parent
     // (`units.find(...)?.parent_unit`, still '' for this room) rather than
     // the live selection, so the staff building dropped out of the options
-    // while `identity.parent_unit` still held it. A `<select>` whose value
-    // is not among its options renders blank while quietly keeping the
-    // stale value, which is what saved a guest room under a staff building.
-    expect([...parentSelect.options].map((o) => o.value)).toContain('staff_building')
-    expect(parentSelect.value).toBe('staff_building')
+    // while `identity.parent_unit` still held it, which is what saved a guest
+    // room under a staff building.
+    expect(await aidOptions('Parent unit')).toContain('Staff Quarters')
+    expect(aidPicked('Parent unit')).toBe('Staff Quarters')
   })
 })
 
@@ -681,7 +683,7 @@ describe('LodgingUnitForm — beds', () => {
     )
 
     expect(container.querySelector('label[for="bed-type-picker"]')).toBeNull()
-    expect(screen.getByLabelText('Add a bed type')).toBeInTheDocument()
+    expect(aidPicker('Add a bed type')).toBeInTheDocument()
   })
 
   it('shows the suggested occupancy from the bed inventory', async () => {
@@ -690,7 +692,7 @@ describe('LodgingUnitForm — beds', () => {
       <LodgingUnitForm areas={AREAS} units={[]} year={2026} onSaved={vi.fn()} onCancel={vi.fn()} />
     )
 
-    await user.selectOptions(screen.getByLabelText('Add a bed type'), 'queen')
+    await chooseAid('Add a bed type', 'Queen')
     await user.click(screen.getByRole('button', { name: 'Add bed' }))
 
     expect(screen.getByText(/Suggested: sleeps 2/i)).toBeInTheDocument()
@@ -702,7 +704,7 @@ describe('LodgingUnitForm — beds', () => {
       <LodgingUnitForm areas={AREAS} units={[]} year={2026} onSaved={vi.fn()} onCancel={vi.fn()} />
     )
 
-    await user.selectOptions(screen.getByLabelText('Add a bed type'), 'queen')
+    await chooseAid('Add a bed type', 'Queen')
     await user.click(screen.getByRole('button', { name: 'Add bed' }))
     expect(screen.getByLabelText('Sleeps')).toHaveValue(null)
 
@@ -718,7 +720,7 @@ describe('LodgingUnitForm — beds', () => {
       <LodgingUnitForm areas={AREAS} units={[]} year={2026} onSaved={vi.fn()} onCancel={vi.fn()} />
     )
     await user.type(screen.getByLabelText('Name'), 'Cabin N')
-    await user.selectOptions(screen.getByLabelText('Add a bed type'), 'twin')
+    await chooseAid('Add a bed type', 'Twin')
     await user.click(screen.getByRole('button', { name: 'Add bed' }))
     await user.click(screen.getByRole('button', { name: 'Create unit' }))
 
@@ -738,7 +740,7 @@ describe('LodgingUnitForm — beds', () => {
       <LodgingUnitForm areas={AREAS} units={[]} year={2026} onSaved={vi.fn()} onCancel={vi.fn()} />
     )
 
-    await user.selectOptions(screen.getByLabelText('Add a bed type'), 'queen')
+    await chooseAid('Add a bed type', 'Queen')
     await user.click(screen.getByRole('button', { name: 'Add bed' }))
 
     const count = screen.getByLabelText('Queen count')
@@ -753,7 +755,7 @@ describe('LodgingUnitForm — beds', () => {
       <LodgingUnitForm areas={AREAS} units={[]} year={2026} onSaved={vi.fn()} onCancel={vi.fn()} />
     )
 
-    await user.selectOptions(screen.getByLabelText('Add a bed type'), 'queen')
+    await chooseAid('Add a bed type', 'Queen')
     await user.click(screen.getByRole('button', { name: 'Add bed' }))
     await user.click(screen.getByRole('button', { name: 'Remove Queen' }))
 
@@ -1117,11 +1119,10 @@ describe('LodgingUnitForm — fields staff have no use for', () => {
     // Read LIVE off the SELECTED parent, not the stored record — the invariant
     // the superseded version of this test protected, now keyed on the control
     // that actually decides it.
-    const user = userEvent.setup()
     renderWithParent({ ...UNIT, parent_unit: 'u0' })
     expect(screen.queryByLabelText(/edit position/i)).not.toBeInTheDocument()
 
-    await user.selectOptions(screen.getByLabelText('Parent unit'), '')
+    await chooseAid('Parent unit', 'No parent')
 
     expect(screen.getByLabelText(/edit position/i)).toBeInTheDocument()
   })
@@ -1130,11 +1131,10 @@ describe('LodgingUnitForm — fields staff have no use for', () => {
     // The other direction, which the rewrite dropped. Present -> absent is the
     // half that catches a gate stuck open, and nothing in the ruling forced
     // giving it up.
-    const user = userEvent.setup()
     renderWithParent(UNIT)
     expect(screen.getByLabelText(/edit position/i)).toBeInTheDocument()
 
-    await user.selectOptions(screen.getByLabelText('Parent unit'), 'u0')
+    await chooseAid('Parent unit', 'Cedar House')
 
     expect(screen.queryByLabelText(/edit position/i)).not.toBeInTheDocument()
     expect(screen.getByText(/Drawn at Cedar House\u2019s pin/)).toBeInTheDocument()
@@ -1335,7 +1335,7 @@ describe('LodgingUnitForm — only the X removes a bed', () => {
       <LodgingUnitForm areas={AREAS} units={[]} year={2026} onSaved={vi.fn()} onCancel={vi.fn()} />
     )
 
-    await user.selectOptions(screen.getByLabelText('Add a bed type'), 'queen')
+    await chooseAid('Add a bed type', 'Queen')
     await user.click(screen.getByRole('button', { name: 'Add bed' }))
 
     // fireEvent.change, not clear()+type(): the input is CONTROLLED, so
@@ -1355,7 +1355,7 @@ describe('LodgingUnitForm — only the X removes a bed', () => {
       <LodgingUnitForm areas={AREAS} units={[]} year={2026} onSaved={vi.fn()} onCancel={vi.fn()} />
     )
 
-    await user.selectOptions(screen.getByLabelText('Add a bed type'), 'queen')
+    await chooseAid('Add a bed type', 'Queen')
     await user.click(screen.getByRole('button', { name: 'Add bed' }))
     // Atomic replacement for the same reason as the test above: typing into a
     // controlled input appends to the stored value rather than replacing it.
@@ -1476,7 +1476,7 @@ describe('LodgingUnitForm — the default-combined control', () => {
     // rather than "the combined ancestor" would disable correctly here but
     // mislead a staffer about which building to go edit instead. Scoped to
     // "already combined" for the same reason as the single-level naming test
-    // above: both names are also valid options in the "Parent unit" <select>
+    // above: both names are also valid options in the "Parent unit" picker
     // this same render produces.
     renderForm({
       unit: unitRecord({ id: 'room', is_container: true, parent_unit: 'wing' }),
@@ -1503,7 +1503,7 @@ describe('LodgingUnitForm — the default-combined control', () => {
   it('names the combined ancestor beside the disabled control', () => {
     // Scoped to "already combined" so this cannot pass merely because
     // 'North Lodge' also appears as an option text in the parent-unit
-    // <select> above — a real risk here, since 'house' is a valid parent
+    // picker above — a real risk here, since 'house' is a valid parent
     // candidate for 'wing' and would render there regardless of this
     // control's own reason text.
     renderForm({
@@ -1632,7 +1632,7 @@ describe('LodgingUnitForm — a bathroom share is named in rooms', () => {
     const one = grouped(ROOM_ONE, 'hh-hall')
     renderRoom(one, [HOUSE, one, grouped(ROOM_TWO, 'hh-hall'), ROOM_THREE])
 
-    await user.selectOptions(screen.getByLabelText('Add a room that shares this bathroom'), 'r3')
+    await chooseAid('Add a room that shares this bathroom', 'Room Three')
     await user.click(screen.getByRole('button', { name: 'Add room' }))
     await user.click(screen.getByRole('button', { name: 'Save unit' }))
 
@@ -1705,7 +1705,8 @@ describe('LodgingUnitForm — a bathroom share is named in rooms', () => {
     const one = grouped(ROOM_ONE, 'hh-hall')
     renderRoom(one, [HOUSE, one, grouped(ROOM_TWO, 'hh-hall')])
 
-    expect(screen.getByLabelText('Add a room that shares this bathroom')).toBeDisabled()
+    expect(aidPicker('Add a room that shares this bathroom')).toBeDisabled()
+    expect(aidPicked('Add a room that shares this bathroom')).toBe('No rooms left')
     expect(screen.getByRole('button', { name: 'Add room' })).toBeDisabled()
     expect(screen.getByText(/already listed/i)).toBeInTheDocument()
   })
@@ -1718,7 +1719,7 @@ describe('LodgingUnitForm — a bathroom share is named in rooms', () => {
     renderRoom(orphan, [orphan])
 
     expect(screen.getByLabelText('Shares a bathroom with')).toHaveAttribute('list')
-    expect(screen.queryByLabelText('Add a room that shares this bathroom')).not.toBeInTheDocument()
+    expect(queryAidPicker('Add a room that shares this bathroom')).not.toBeInTheDocument()
   })
 
   it('writes no peer from the raw id field, which never named one', async () => {
@@ -1805,7 +1806,7 @@ describe('LodgingUnitForm — a bathroom share is named in rooms', () => {
     const one = grouped(ROOM_ONE, 'hh-hall')
     const onSaved = renderRoom(one, [HOUSE, one, grouped(ROOM_TWO, 'hh-hall'), ROOM_THREE])
 
-    await user.selectOptions(screen.getByLabelText('Add a room that shares this bathroom'), 'r3')
+    await chooseAid('Add a room that shares this bathroom', 'Room Three')
     await user.click(screen.getByRole('button', { name: 'Add room' }))
     await user.click(screen.getByRole('button', { name: 'Save unit' }))
 
@@ -1840,8 +1841,8 @@ describe('LodgingUnitForm — a bathroom share is named in rooms', () => {
     )
 
     await user.type(screen.getByLabelText('Name'), 'Room Four')
-    await user.selectOptions(screen.getByLabelText('Parent unit'), 'house')
-    await user.selectOptions(screen.getByLabelText('Add a room that shares this bathroom'), 'r1')
+    await chooseAid('Parent unit', 'Hall House')
+    await chooseAid('Add a room that shares this bathroom', 'Room One')
     await user.click(screen.getByRole('button', { name: 'Add room' }))
     await user.click(screen.getByRole('button', { name: 'Create unit' }))
 
@@ -1884,9 +1885,9 @@ describe('LodgingUnitForm — a bathroom share is named in rooms', () => {
     )
 
     await user.type(screen.getByLabelText('Name'), 'Room Four')
-    await user.selectOptions(screen.getByLabelText('Parent unit'), 'house')
+    await chooseAid('Parent unit', 'Hall House')
     await user.type(screen.getByLabelText('Sleeps'), '4')
-    await user.selectOptions(screen.getByLabelText('Add a room that shares this bathroom'), 'r1')
+    await chooseAid('Add a room that shares this bathroom', 'Room One')
     await user.click(screen.getByRole('button', { name: 'Add room' }))
     await user.click(screen.getByRole('button', { name: 'Create unit' }))
 

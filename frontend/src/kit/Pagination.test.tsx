@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { Pagination } from './Pagination'
 import { pageWindow } from './paginationParts'
+import { aidOptions, aidPicked, chooseAid } from '../test/aidPicker'
 
 function renderPager(page: number, total: number, perPage = 10) {
   const onPageChange = vi.fn()
@@ -23,15 +24,11 @@ function renderPager(page: number, total: number, perPage = 10) {
 }
 
 describe('Pagination', () => {
-  it('says which rows are showing and offers the rows-per-page choices', () => {
+  it('says which rows are showing and offers the rows-per-page choices', async () => {
     renderPager(1, 42)
     expect(screen.getByText(/1–10 of 42/)).toBeTruthy()
-    const select = screen.getByRole('combobox')
-    expect([...select.querySelectorAll('option')].map((o) => o.textContent)).toEqual([
-      '10',
-      '15',
-      '25',
-    ])
+    expect(aidPicked('Rows per page')).toBe('10')
+    expect(await aidOptions('Rows per page')).toEqual(['10', '15', '25'])
   })
 
   it('the last page shows a short range', () => {
@@ -59,9 +56,9 @@ describe('Pagination', () => {
     expect(screen.getByRole('button', { name: '3' }).className).not.toContain('bg-primary')
   })
 
-  it('reports a rows-per-page change', () => {
+  it('reports a rows-per-page change', async () => {
     const { onPerPageChange } = renderPager(1, 42)
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: '25' } })
+    await chooseAid('Rows per page', '25')
     expect(onPerPageChange).toHaveBeenCalledWith(25)
   })
 

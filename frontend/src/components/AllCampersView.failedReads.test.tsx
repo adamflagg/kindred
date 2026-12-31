@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import AllCampersView from './AllCampersView'
+import { aidPicker } from '../test/aidPicker'
 
 const SESSION = {
   id: 'pb-1',
@@ -152,7 +153,7 @@ describe('AllCampersView when a read fails', () => {
     await screen.findByText(NO_CABINS)
     expect(screen.getByText('1')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'All Bunks' }))
+    fireEvent.click(aidPicker('Bunk'))
     fireEvent.click(await screen.findByRole('option', { name: 'Unassigned' }))
     expect(screen.queryByText('1')).not.toBeInTheDocument()
     expect(screen.queryByText('0')).not.toBeInTheDocument()

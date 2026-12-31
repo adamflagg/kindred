@@ -20,13 +20,9 @@ import { CsvButton } from '../kit/CsvButton'
 import { PopoverCard } from '../kit/PopoverCard'
 import { Segmented } from '../kit/Segmented'
 import { BackBand } from '../kit/PageBand'
-import {
-  ListPicker,
-  ListPickerButton,
-  ListPickerHeading,
-  ListPickerOption,
-  ListPickerOptions,
-} from '../kit/ListPicker'
+import { Picker } from '../kit/Picker'
+import type { PickerOption } from '../kit/pickerWords'
+import { KIT_FIELD_LABEL } from '../kit/tokens'
 import { pb } from '../lib/pocketbase'
 import type {
   SavedScenariosResponse,
@@ -888,6 +884,21 @@ export default function ScenarioComparisonPage() {
     )
   }
 
+  // CampMinder first, then the drafts. The one the other side shows is greyed out here (CampMinder on the right only).
+  const scenarioChoices = (other: string, productionToo: boolean): PickerOption<string>[] => [
+    {
+      value: 'production',
+      label: 'CampMinder (Production)',
+      disabled: productionToo && other === 'production',
+    },
+    ...scenarios.map((s) => ({
+      value: s.id,
+      label: s.name,
+      group: 'Draft Scenarios',
+      disabled: s.id === other,
+    })),
+  ]
+
   return (
     <div
       className="bg-background min-h-screen"
@@ -930,33 +941,16 @@ export default function ScenarioComparisonPage() {
           <div className="flex flex-col items-center gap-4 lg:flex-row lg:gap-8">
             {/* Left Scenario */}
             <div className="w-full flex-1">
-              <ListPicker
+              <div className={`${KIT_FIELD_LABEL} mb-1.5`}>Compare From (Before)</div>
+              <Picker
+                label="Compare From (Before)"
+                size="field"
+                fill
                 value={leftScenarioId}
+                placeholder="Select..."
+                options={scenarioChoices(rightScenarioId, false)}
                 onChange={setLeftScenarioId}
-                caption="Compare From (Before)"
-              >
-                <ListPickerButton face="compare">
-                  {leftScenarioId === 'production'
-                    ? 'CampMinder (Production)'
-                    : (scenarios.find((s) => s.id === leftScenarioId)?.name ?? 'Select...')}
-                </ListPickerButton>
-                <ListPickerOptions className="w-full">
-                  <ListPickerOption value="production" look="draft">
-                    ⬩ CampMinder (Production)
-                  </ListPickerOption>
-                  {scenarios.length > 0 && <ListPickerHeading>Draft Scenarios</ListPickerHeading>}
-                  {scenarios.map((s) => (
-                    <ListPickerOption
-                      key={s.id}
-                      value={s.id}
-                      disabled={s.id === rightScenarioId}
-                      look="roomy"
-                    >
-                      {s.name}
-                    </ListPickerOption>
-                  ))}
-                </ListPickerOptions>
-              </ListPicker>
+              />
             </div>
 
             {/* Arrow indicator */}
@@ -968,39 +962,16 @@ export default function ScenarioComparisonPage() {
 
             {/* Right Scenario */}
             <div className="w-full flex-1">
-              <ListPicker
+              <div className={`${KIT_FIELD_LABEL} mb-1.5`}>Compare To (After)</div>
+              <Picker
+                label="Compare To (After)"
+                size="field"
+                fill
                 value={rightScenarioId}
+                placeholder={rightScenarioId ? 'Select...' : 'Select a scenario...'}
+                options={scenarioChoices(leftScenarioId, true)}
                 onChange={setRightScenarioId}
-                caption="Compare To (After)"
-              >
-                <ListPickerButton face="compare" muted={!rightScenarioId}>
-                  {!rightScenarioId
-                    ? 'Select a scenario...'
-                    : rightScenarioId === 'production'
-                      ? 'CampMinder (Production)'
-                      : (scenarios.find((s) => s.id === rightScenarioId)?.name ?? 'Select...')}
-                </ListPickerButton>
-                <ListPickerOptions className="w-full">
-                  <ListPickerOption
-                    value="production"
-                    look="draft"
-                    disabled={leftScenarioId === 'production'}
-                  >
-                    ⬩ CampMinder (Production)
-                  </ListPickerOption>
-                  {scenarios.length > 0 && <ListPickerHeading>Draft Scenarios</ListPickerHeading>}
-                  {scenarios.map((s) => (
-                    <ListPickerOption
-                      key={s.id}
-                      value={s.id}
-                      disabled={s.id === leftScenarioId}
-                      look="roomy"
-                    >
-                      {s.name}
-                    </ListPickerOption>
-                  ))}
-                </ListPickerOptions>
-              </ListPicker>
+              />
             </div>
           </div>
         </div>

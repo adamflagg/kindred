@@ -162,7 +162,7 @@ describe('an edit that repeats another request', () => {
     afterEach(() => vi.unstubAllGlobals())
     const mergeAsOffered = async () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Merge Requests' }))
-      await screen.findByLabelText('Final request type')
+      await screen.findByRole('button', { name: /^Final request type: / })
       fireEvent.click(screen.getAllByRole('button', { name: 'Merge Requests' }).at(-1)!)
       await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
       const [url, { body }] = post.mock.calls[0] as [string, { body: string }]
@@ -260,7 +260,7 @@ describe('an edit that repeats another request', () => {
       hiddenPair()
       await pick()
       fireEvent.click(await screen.findByRole('button', { name: 'Merge Requests' }))
-      await screen.findByLabelText('Final request type')
+      await screen.findByRole('button', { name: /^Final request type: / })
       expect(screen.getByText('1 selected')).toBeInTheDocument()
       fireEvent.click(screen.getAllByRole('button', { name: 'Merge Requests' }).at(-1)!)
       await waitFor(() => expect(post).toHaveBeenCalledTimes(1))

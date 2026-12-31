@@ -14,7 +14,8 @@ import ProcessRequestOptions from '../../components/admin/ProcessRequestOptions'
 import { AuditLogTab } from '../../components/admin/audit/AuditLogTab'
 import YearSelector from '../../components/YearSelector'
 import { CurrentYearContext } from '../../hooks/useCurrentYear'
-import { around, capture, must } from './pickerHelpers'
+import { around, capture } from './pickerHelpers'
+import { aidPicker } from '../../test/aidPicker'
 
 vi.mock('../../lib/pocketbase', () => ({
   pb: {
@@ -110,10 +111,7 @@ describe('plan 05 capture: admin selects', () => {
     )
     await capture(
       'process-request-session',
-      around(
-        must(document.querySelector('label[for="session-select"]'), 'label'),
-        must(document.querySelector('#session-select'), '#session-select')
-      )
+      around(screen.getByText('Session'), aidPicker('Session'))
     )
   })
 
@@ -123,6 +121,7 @@ describe('plan 05 capture: admin selects', () => {
         value=""
         onChange={vi.fn()}
         config={{
+          label: 'Mode',
           placeholder: 'Select...',
           options: [
             { value: 'a', label: 'Option A' },
@@ -140,7 +139,7 @@ describe('plan 05 capture: admin selects', () => {
         <AuditLogTab />
       </MemoryRouter>
     )
-    await capture('audit-person', screen.getByLabelText('Person').parentElement)
+    await capture('audit-person', aidPicker('Person').parentElement?.parentElement)
   })
 })
 

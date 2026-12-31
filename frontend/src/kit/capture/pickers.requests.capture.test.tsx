@@ -7,6 +7,7 @@ import { describe, it, vi } from 'vitest'
 
 import { around, capture, must } from './pickerHelpers'
 import { CAPTURE_WAIT } from './wait'
+import { aidPicker, chooseAid } from '../../test/aidPicker'
 
 vi.mock('../../lib/pocketbase', () => ({
   pb: {
@@ -56,13 +57,13 @@ const q = (sel: string) => document.querySelector(sel)
 describe('plan 05 capture: Summer request dialogs', () => {
   it('captures create-request-type', async () => {
     createModal()
-    await capture('create-request-type', q('#create-request-type')?.parentElement)
+    await capture('create-request-type', aidPicker('Request Type').parentElement?.parentElement)
   })
 
   it('captures create-request-age', async () => {
     createModal()
-    await userEvent.selectOptions(screen.getByLabelText(/Request Type/i), 'age_preference')
-    await capture('create-request-age', q('#create-request-age-preference')?.parentElement)
+    await chooseAid('Request Type', 'Age Preference')
+    await capture('create-request-age', aidPicker('Age Preference').parentElement?.parentElement)
   })
 
   it('captures create-request-requester-results', async () => {
@@ -113,6 +114,6 @@ describe('plan 05 capture: Summer request dialogs', () => {
         onMergeComplete={() => {}}
       />
     )
-    await capture('merge-final-type', q('#final-type')?.parentElement)
+    await capture('merge-final-type', aidPicker('Final request type').parentElement?.parentElement)
   })
 })

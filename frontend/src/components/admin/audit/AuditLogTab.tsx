@@ -25,7 +25,7 @@ import { Chip } from '../../../kit/Chip'
 import type { ChipTone } from '../../../kit/chipLooks'
 import { Modal } from '../../../kit/Modal'
 import { Pagination } from '../../../kit/Pagination'
-import { NativeSelect } from '../../../kit/NativeSelect'
+import { Picker } from '../../../kit/Picker'
 import { Card } from '../../../kit/CardSurface'
 import { EmptyPanel } from '../../../kit/States'
 import { ToolbarRow, ToolbarText } from '../../../kit/ToolbarParts'
@@ -330,19 +330,18 @@ export function AuditLogTab() {
           }))}
           onChange={(type) => apply({ types: selectType(type) })}
         />
-        <NativeSelect
-          aria-label="Person"
+        <Picker
+          label="Person"
           value={query.actor}
-          onChange={(e) => apply({ actor: e.target.value })}
-          look="auditPerson"
-        >
-          <option value="">Anyone</option>
-          {(actors.data?.actors ?? []).map((a) => (
-            <option key={a.email} value={a.email}>
-              {firstText(a.name, a.email)}
-            </option>
-          ))}
-        </NativeSelect>
+          options={[
+            { value: '', label: 'Anyone' },
+            ...(actors.data?.actors ?? []).map((a) => ({
+              value: a.email,
+              label: firstText(a.name, a.email),
+            })),
+          ]}
+          onChange={(actor) => apply({ actor })}
+        />
         {/* One choice, on or off: picked is on. */}
         <Segmented
           label="Sign-ins"

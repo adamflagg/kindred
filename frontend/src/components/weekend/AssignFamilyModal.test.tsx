@@ -28,6 +28,7 @@ import { KIT_FIELD_LABEL } from '../../kit/tokens'
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { AssignFamilyModal } from './AssignFamilyModal'
 import { unplacedFilterGroupsFor } from './unplacedFilters'
+import { aidOptions, aidPicked, aidPicker, chooseAid } from '../../test/aidPicker'
 
 function unit(overrides: Partial<LodgingUnitRow> = {}): LodgingUnitRow {
   return {
@@ -1139,11 +1140,10 @@ describe('AssignFamilyModal — W3, one live box and only the region below it sw
     renderModal()
     await user.type(searchBox(), 'Burst pipe')
     // THE LISTBOX IS GONE, asserted directly rather than as "no `option`
-    // roles anywhere" (kindred#2540). The People control is a native
-    // `<select>` since 2026-08-23 and its `<option>` elements carry the same
-    // implicit role as the candidate rows, so a document-wide `option` count
-    // now answers a different question than this test is asking. The listbox
-    // is the candidate list itself, which is the thing that swapped away.
+    // roles anywhere" (kindred#2540). The People picker's own list
+    // carries the same roles while it is open, so a document-wide `option`
+    // count would answer a different question than this test is asking. The
+    // listbox is the candidate list itself, which is the thing that swapped away.
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
     expect(screen.getByTestId('write-in-region')).toBeInTheDocument()
     // The sentence explaining the swap sits OUTSIDE the region that swapped —
@@ -1317,11 +1317,11 @@ describe('AssignFamilyModal — Enter saves from a FIELD, never from the search 
       expect(props.onWriteIn).toHaveBeenCalledTimes(1)
     })
 
-    it('carries the People and Note the staff member filled in', () => {
+    it('carries the People and Note the staff member filled in', async () => {
       const { props } = renderModal()
       fireEvent.change(searchBox(), { target: { value: 'Burst pipe' } })
       fireEvent.change(screen.getByLabelText(/note/i), { target: { value: 'back Monday' } })
-      fireEvent.change(screen.getByLabelText('People'), { target: { value: '3' } })
+      await chooseAid('People', '3')
 
       fireEvent.keyDown(screen.getByLabelText(/note/i), { key: 'Enter', ctrlKey: true })
 
@@ -1428,7 +1428,7 @@ describe('AssignFamilyModal — Enter saves from a FIELD, never from the search 
       const { props } = renderModal()
       fireEvent.change(searchBox(), { target: { value: 'Burst pipe' } })
 
-      fireEvent.keyDown(screen.getByLabelText('People'), { key: 'Enter', metaKey: true })
+      fireEvent.keyDown(aidPicker('People'), { key: 'Enter', metaKey: true })
 
       expect(props.onWriteIn).toHaveBeenCalledTimes(1)
     })
@@ -1683,24 +1683,22 @@ describe('AssignFamilyModal — the People field, kindred#2503', () => {
     renderModal()
     fireEvent.change(searchBox(), { target: { value: 'Burst pipe' } })
     const row = screen.getByTestId('write-in-fields')
-    // ONE ROW is the structural claim: both labels are children of the SAME
+    // ONE ROW is the structural claim: both captions are children of the SAME
     // flex container, which is what puts them on a line. Read that way rather
     // than off computed style -- jsdom does not apply Tailwind, so
     // `getComputedStyle(row).display` would answer `block` however the page
     // actually renders.
-    const labels = Array.from(row.querySelectorAll('label'))
+    const labels = Array.from(row.children)
     expect(labels).toHaveLength(2)
     for (const label of labels) expect(label).toHaveClass(...KIT_FIELD_LABEL.split(' '))
     expect(row.className).toContain('flex')
     // `querySelectorAll` walks in document order, so this is a direct read of
-    // which field the row draws first. Matched by the CONTROL each label owns,
-    // not by `textContent` -- the People label wraps a `<select>`, so its text
-    // content is the word followed by all 21 option labels.
-    expect(labels[0]).toContainElement(screen.getByLabelText('People'))
+    // which field the row draws first. Matched by the CONTROL each caption owns.
+    expect(labels[0]).toContainElement(aidPicker('People'))
     expect(labels[1]).toContainElement(screen.getByLabelText('Note'))
   })
 
-  it('offers a blank and the integers 1 to 20, and nothing else', () => {
+  it('offers a blank and the integers 1 to 20, and nothing else', async () => {
     // THE BOUND IS 20 (owner ruling 2026-08-23) and it is not derived from the
     // unit's capacity, deliberately. Two reasons, both measured against the
     // registry: the largest unit sleeps 19, so 20 covers every real cabin; and
@@ -1715,10 +1713,8 @@ describe('AssignFamilyModal — the People field, kindred#2503', () => {
     // and quietly retire the red.
     renderModal()
     fireEvent.change(searchBox(), { target: { value: 'Burst pipe' } })
-    const options = Array.from(screen.getByLabelText('People').querySelectorAll('option')).map(
-      (el) => el.value
-    )
-    expect(options).toEqual(['', ...Array.from({ length: 20 }, (_, i) => String(i + 1))])
+    const options = await aidOptions('People')
+    expect(options).toEqual(['—', ...Array.from({ length: 20 }, (_, i) => String(i + 1))])
   })
 
   it('writes somebody in with no people count at all', () => {
@@ -1731,7 +1727,7 @@ describe('AssignFamilyModal — the People field, kindred#2503', () => {
     // the select opens on it rather than on `1`.
     const { props } = renderModal()
     fireEvent.change(searchBox(), { target: { value: 'Burst pipe' } })
-    expect(screen.getByLabelText('People')).toHaveValue('')
+    expect(aidPicked('People')).toBe('—')
     fireEvent.click(screen.getByRole('button', { name: /write in/i }))
     expect(props.onWriteIn).toHaveBeenCalledWith({
       occupantName: 'Burst pipe',
@@ -1740,10 +1736,10 @@ describe('AssignFamilyModal — the People field, kindred#2503', () => {
     })
   })
 
-  it('sends a chosen count', () => {
+  it('sends a chosen count', async () => {
     const { props } = renderModal()
     fireEvent.change(searchBox(), { target: { value: 'Burst pipe' } })
-    fireEvent.change(screen.getByLabelText('People'), { target: { value: '2' } })
+    await chooseAid('People', '2')
     fireEvent.click(screen.getByRole('button', { name: /write in/i }))
     expect(props.onWriteIn).toHaveBeenCalledWith({
       occupantName: 'Burst pipe',
@@ -1752,7 +1748,7 @@ describe('AssignFamilyModal — the People field, kindred#2503', () => {
     })
   })
 
-  it('never disables the commit on account of the People field', () => {
+  it('never disables the commit on account of the People field', async () => {
     // THE GATE COLLAPSED TO `isSaving` and this pins that it stays collapsed.
     // A select cannot hold an invalid value, so a People-shaped disable would
     // be dead code — and a dead disable is how the pre-select build ended up
@@ -1760,18 +1756,18 @@ describe('AssignFamilyModal — the People field, kindred#2503', () => {
     renderModal()
     fireEvent.change(searchBox(), { target: { value: 'Burst pipe' } })
     expect(screen.getByRole('button', { name: /write in/i })).toBeEnabled()
-    fireEvent.change(screen.getByLabelText('People'), { target: { value: '20' } })
+    await chooseAid('People', '20')
     expect(screen.getByRole('button', { name: /write in/i })).toBeEnabled()
   })
 
-  it('saves on Enter from People, as it does from Note', () => {
+  it('saves on Enter from People, as it does from Note', async () => {
     // weekend-card-vocabulary.md §6, locked: Enter saves from a FIELD, never
     // from the search box. Changing the control's type does not change which
     // half of that rule it carries.
     const { props } = renderModal()
     fireEvent.change(searchBox(), { target: { value: 'Burst pipe' } })
-    const people = screen.getByLabelText('People')
-    fireEvent.change(people, { target: { value: '2' } })
+    const people = aidPicker('People')
+    await chooseAid('People', '2')
     fireEvent.keyDown(people, { key: 'Enter' })
     expect(props.onWriteIn).toHaveBeenCalledWith({
       occupantName: 'Burst pipe',
@@ -1780,18 +1776,42 @@ describe('AssignFamilyModal — the People field, kindred#2503', () => {
     })
   })
 
-  it('still does nothing on Enter in the search box, even with a count already chosen', () => {
+  it('Enter in the open list picks the count and saves nothing yet', async () => {
     const { props } = renderModal()
     fireEvent.change(searchBox(), { target: { value: 'Burst pipe' } })
-    fireEvent.change(screen.getByLabelText('People'), { target: { value: '2' } })
+    const user = userEvent.setup()
+    await user.click(aidPicker('People'))
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+    expect(aidPicked('People')).toBe('2')
+    expect(props.onWriteIn).not.toHaveBeenCalled()
+  })
+
+  it('Esc in the open list closes the list, not the window', async () => {
+    const { props } = renderModal()
+    fireEvent.change(searchBox(), { target: { value: 'Burst pipe' } })
+    const user = userEvent.setup()
+    await user.click(aidPicker('People'))
+    await user.keyboard('{Escape}')
+    await waitFor(() =>
+      expect(screen.queryByRole('option', { name: '12' })).not.toBeInTheDocument()
+    )
+    expect(props.onClose).not.toHaveBeenCalled()
+    await user.keyboard('{Escape}')
+    expect(props.onClose).toHaveBeenCalled()
+  })
+
+  it('still does nothing on Enter in the search box, even with a count already chosen', async () => {
+    const { props } = renderModal()
+    fireEvent.change(searchBox(), { target: { value: 'Burst pipe' } })
+    await chooseAid('People', '2')
     fireEvent.keyDown(searchBox(), { key: 'Enter' })
     expect(props.onWriteIn).not.toHaveBeenCalled()
   })
 
-  it('clears the chosen count after a write-in, so the next one opens blank', () => {
+  it('clears the chosen count after a write-in, so the next one opens blank', async () => {
     const { props } = renderModal()
     fireEvent.change(searchBox(), { target: { value: 'Burst pipe' } })
-    fireEvent.change(screen.getByLabelText('People'), { target: { value: '3' } })
+    await chooseAid('People', '3')
     fireEvent.click(screen.getByRole('button', { name: /write in/i }))
     expect(props.onWriteIn).toHaveBeenCalledWith({
       occupantName: 'Burst pipe',
@@ -1799,7 +1819,7 @@ describe('AssignFamilyModal — the People field, kindred#2503', () => {
       partySize: 3,
     })
     fireEvent.change(searchBox(), { target: { value: 'Caretaker' } })
-    expect(screen.getByLabelText('People')).toHaveValue('')
+    expect(aidPicked('People')).toBe('—')
   })
 })
 
