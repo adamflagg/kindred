@@ -135,7 +135,7 @@ export default function GeoAnalysis() {
   })
 
   const compareBasis = describeGeoCompareBasis(compareYear, compData)
-  const addedIn = useAddedIn(compData)
+  const addedIn = useAddedIn(compData, compareYear)
   // The compare query keeps its previous result too, so a new compare year gets the busy cue
   // as well: its label must not sit over the last compare year's numbers (D-UNCOVERED, #3207).
   // A compare year read for the first time has no last result: this season's page waits, dimmed.

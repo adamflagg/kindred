@@ -4,6 +4,7 @@
  * A page that counts every part of a pick (`allParts`, or a server scope by lineage) names them with this.
  */
 import { sameSessionIn } from '../utils/sessionLineage'
+import { pickedSessionName } from '../utils/sessionName'
 import { useCurrentYear } from './useCurrentYear'
 import { useMetricsSession } from './useMetricsSession'
 import { useSessionLineages } from './useSessionLineages'
@@ -13,8 +14,8 @@ export function usePickedParts(): string | null {
   const { selectedSessionCmId: picked, sessions } = useMetricsSession()
   const lineages = useSessionLineages().data
   if (picked === null || !lineages) return null
-  const parts = sameSessionIn(lineages, currentYear, picked, currentYear).flatMap(
-    (id) => sessions.find((s) => s.cm_id === id)?.name ?? []
+  const parts = sameSessionIn(lineages, currentYear, picked, currentYear).flatMap((id) =>
+    sessions.filter((s) => s.cm_id === id).map(pickedSessionName)
   )
   return parts.length > 1 ? parts.join(' and ') : null
 }

@@ -70,6 +70,24 @@ export function detailSessionName(name: string, year: number): string {
   return camp && short ? short : name
 }
 
+/**
+ * What Analytics calls the session its picker holds, a camp session or a quest: in the picker, the line under each page
+ * title, the print header, and every sentence that repeats the pick. It is the short name staff typed for the session's
+ * own season, else CampMinder's. A stored name the old rule makes too was put there by the one-time fill, not typed.
+ */
+export function pickedSessionName({
+  name,
+  year,
+}: {
+  readonly name: string
+  readonly year?: number | undefined
+}): string {
+  if (year === undefined) return name
+  const { short, type } = storedNames(year, name)
+  const typed = year > LAST_RULE_SEASON || short !== ruleName(name, type, 'short')
+  return short && typed ? short : name
+}
+
 /** What the clash rule reads: any session's name and type. */
 export interface TypedSessionName {
   readonly name: string

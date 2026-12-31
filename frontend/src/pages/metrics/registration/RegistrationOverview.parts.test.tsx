@@ -3,12 +3,13 @@
  * figure on the page counts every part together, as Analytics › Today does, and the page says which sessions.
  */
 import { render, screen, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import RegistrationOverview from './RegistrationOverview'
 import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegistrationData'
 import { useDrilldown } from '../../../hooks/useDrilldown'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { useOverviewPairs } from '../../../hooks/useOverviewPairs'
+import { setSessionNames } from '../../../utils/sessionNameBook'
 
 const session = (session_cm_id: number, session_name: string, count: number) => ({
   session_cm_id,
@@ -81,7 +82,7 @@ function show(
   } as unknown as ReturnType<typeof useOverviewPairs>)
   vi.mocked(useMetricsSession).mockReturnValue({
     selectedSessionCmId: pick,
-    sessions: Object.entries(NAMES).map(([id, name]) => ({ cm_id: Number(id), name })),
+    sessions: Object.entries(NAMES).map(([id, name]) => ({ cm_id: Number(id), name, year: 2026 })),
     activeSessionTypes: ['main', 'embedded', 'ag'],
     compareYear: comparison && 2025,
     isComparing: comparison !== null,
@@ -262,6 +263,34 @@ describe('RegistrationOverview with no session picked, sessions a split or a mer
     expect(row('Session 3 South')).not.toHaveTextContent('NEW')
     expect(row('Session 6')).toHaveTextContent('−30')
     expect(screen.queryAllByText('Session 3 North').length).toBeGreaterThan(1)
+  })
+})
+
+describe('RegistrationOverview with a picked session staff gave a short name', () => {
+  const given = (year: number, cm_id: number, name: string, short_name: string) => ({
+    ...{ year, cm_id, name, session_type: 'main', parent_id: 0, short_name, tiny_name: '' },
+  })
+  afterEach(() => setSessionNames([]))
+
+  it('names every part of a split by its own', () => {
+    setSessionNames([given(2026, 1000032, 'Session 3 South', 'South Three')])
+    show(1000031, metrics(2026, 80, PARTS), null)
+    expect(enrolledCard()).toHaveTextContent('In Session 3 North and South Three')
+  })
+
+  it('and the line under the comparison names both seasons’ sessions', () => {
+    setSessionNames([
+      given(2026, 1000002, 'Session 2', 'Second Session'),
+      given(2025, 1000021, 'Session 2a', 'Mini Two'),
+    ])
+    show(1000002, metrics(2026, 70, [session(1000002, 'Session 2', 70)]), {
+      ...metrics(2025, 61, [session(1000002, 'Session 2', 61)]),
+      added_in: [{ name: 'Session 2a', prior: 14, folded: true }],
+      prior_basis: 'final',
+    })
+    expect(screen.getByText(/^To compare fairly,/)).toHaveTextContent(
+      '2025’s Second Session also counts Mini Two (14)'
+    )
   })
 })
 

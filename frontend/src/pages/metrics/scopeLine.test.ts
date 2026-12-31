@@ -5,8 +5,9 @@
  * reads, the scope the session filter picked, what that scope leaves out, the page's unit (board
  * 8: the plan's wording plus the lead's per-page proposals), and the standing "Summer only" note.
  */
-import { describe, it, expect } from 'vitest'
-import { outsideSummer, scopeLine, scopeWords } from './scopeLine'
+import { afterEach, describe, it, expect } from 'vitest'
+import { setSessionNames } from '../../utils/sessionNameBook'
+import { outsideSummer, scopeLine, scopeWho, scopeWords } from './scopeLine'
 
 const atCamp = { label: 'At Camp', left: 'Quests and Teens not counted' }
 
@@ -44,6 +45,27 @@ describe('scopeWords — what the session filter picked, and what it leaves out'
     expect(scopeWords({ ...base, selectedSession: { name: 'Session 2' } })).toEqual({
       label: 'Session 2',
       left: 'other sessions not counted',
+    })
+  })
+
+  describe('a session staff gave a short name', () => {
+    afterEach(() => setSessionNames([]))
+
+    it('is called by it on the picker, the title line and the print header', () => {
+      setSessionNames([
+        {
+          year: 2027,
+          cm_id: 1000200,
+          name: 'Session 2',
+          session_type: 'main',
+          parent_id: 0,
+          short_name: 'Second Session',
+          tiny_name: '',
+        },
+      ])
+      const picked = { ...base, selectedSession: { name: 'Session 2', year: 2027 } }
+      expect(scopeWho(picked)).toBe('Second Session')
+      expect(scopeWords(picked).label).toBe('Second Session')
     })
   })
 

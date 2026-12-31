@@ -28,6 +28,7 @@ import {
   scopeWords,
 } from '../../pages/metrics/scopeLine'
 import { liveOnly } from '../../utils/retired'
+import { pickedSessionName } from '../../utils/sessionName'
 
 const ALL_SESSIONS_VALUE = 'all-sessions'
 const ALL_QUESTS_VALUE = 'all-quests'
@@ -125,13 +126,13 @@ export function MetricsSessionSelector({
     { value: ALL_SESSIONS_VALUE, label: 'At Camp', level: 'heading', count: liveCamp.length },
     ...liveCamp.map((s) => ({
       value: s.cm_id.toString(),
-      label: s.name,
+      label: pickedSessionName(s),
       level: 'indent' as const,
     })),
     { value: ALL_QUESTS_VALUE, label: 'Quests', level: 'heading', count: liveQuest.length },
     ...liveQuest.map((s) => ({
       value: s.cm_id.toString(),
-      label: s.name,
+      label: pickedSessionName(s),
       level: 'indent' as const,
     })),
     // The Teens view being open keeps its heading too, so the picker never loses the view being shown.

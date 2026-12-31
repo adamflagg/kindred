@@ -192,7 +192,7 @@ export default function CancellationAnalysis() {
     isPlaceholderData ||
     comparison?.isPlaceholderData === true ||
     (compData !== undefined && sessionsRunLoading)
-  const addedIn = useAddedIn(compData)
+  const addedIn = useAddedIn(compData, compareYear)
   const busyYear = isPlaceholderData || compareYear === null ? currentYear : compareYear
 
   // #2898 ruling 58: campers with no identity answer count by the Gender field; a visible line under each

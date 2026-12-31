@@ -265,7 +265,7 @@ export default function RegistrationOverview() {
     comparison?.data,
     { duration: durationParam, primary: data, compareYear }
   )
-  const addedIn = useAddedIn(compData)
+  const addedIn = useAddedIn(compData, compareYear)
   // The comparison is at the same point only while this season is live
   const waiting = useWaitingForApproval(
     currentYear,

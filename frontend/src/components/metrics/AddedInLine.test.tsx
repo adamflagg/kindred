@@ -1,6 +1,7 @@
 import { render } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { AddedInLine, AddedInSeasonsLine, type AddedInRow } from './AddedInLine'
+import { setSessionNames } from '../../utils/sessionNameBook'
 
 const row = (name: string, ...added: Array<[string, number]>): AddedInRow => ({
   cmId: Number(name.replace(/\D/g, '')),
@@ -91,5 +92,22 @@ describe('AddedInSeasonsLine', () => {
 
   it('is not there when no season added one', () => {
     expect(seasons(inside(2025), inside(2026))).toBe('')
+  })
+
+  describe('an added session staff gave a short name', () => {
+    afterEach(() => setSessionNames([]))
+
+    it('goes by it, each season by its own', () => {
+      setSessionNames([
+        {
+          ...{ year: 2026, cm_id: 1000201, name: 'Session 2a', session_type: 'embedded' },
+          ...{ parent_id: 0, short_name: 'Mini Two', tiny_name: '' },
+        },
+      ])
+      expect(seasons(inside(2026, ['Session 2a', 14]))).toContain('also counts Mini Two (14)')
+      expect(seasons(inside(2025, ['Session 2a', 24]), inside(2026, ['Session 2a', 14]))).toContain(
+        ': Mini Two (14) in 2026, and Session 2a (24) in 2025.'
+      )
+    })
   })
 })

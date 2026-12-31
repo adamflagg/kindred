@@ -52,7 +52,7 @@ export default function SessionFlowPage() {
     filterOptions,
     includeTeenPipeline
   )
-  const addedIn = useAddedIn(data)
+  const addedIn = useAddedIn(data, priorYear)
 
   return (
     <div className="space-y-4">
