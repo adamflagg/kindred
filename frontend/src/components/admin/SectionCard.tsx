@@ -1,17 +1,10 @@
 import { useState } from 'react'
 import { FoldSection } from '../../kit/CardSurface'
 import { type ConfigSection, type ConfigWithMetadata } from '../../hooks/useSolverConfig'
-import { inferScaleType } from '../../utils/scaleContext'
-import { HoverTip, TipCard } from '../../kit/HoverTip'
-import {
-  COMPONENT_MAP,
-  inferComponentType,
-  ImpactBadge,
-  ScaleContextBar,
-  ScaleTooltip,
-  TextInput,
-  Info,
-} from './ConfigInputs'
+import { formatSetting, SETTING_MEANINGS, standardChip } from '../../utils/settingStandard'
+import { Chip } from '../../kit/Chip'
+import { DarkTipCard, HelpMarkTip, HoverTip, TipCard } from '../../kit/HoverTip'
+import { COMPONENT_MAP, inferComponentType, RangeBar, TextInput, Info } from './ConfigInputs'
 
 export interface SectionCardProps {
   section: ConfigSection
@@ -54,13 +47,14 @@ export function SectionCard({
     }
     const Component = COMPONENT_MAP[componentType as string] ?? TextInput
 
-    // Determine scale type for numeric values (not toggles)
-    const isNumeric =
-      componentType !== 'toggle' && componentType !== 'select' && !isNaN(numericValue)
-    const scaleType = isNumeric
-      ? inferScaleType(item.config_key, numericValue, item.metadata)
-      : 'unknown'
-    const showScaleContext = isNumeric && scaleType !== 'unknown'
+    // The chip, the bar and the "?" tip: only where the number does something Kindred can explain,
+    // and only against a stored standard.
+    const meaning = SETTING_MEANINGS[fullKey]
+    const standard = item.metadata?.['default_value']
+    const against =
+      meaning && typeof standard === 'number' && !isNaN(numericValue)
+        ? { ...meaning, standard, chip: standardChip(numericValue, standard) }
+        : null
 
     return (
       <div
@@ -74,9 +68,10 @@ export function SectionCard({
               <span className="text-foreground text-base font-medium">
                 {item.metadata?.friendly_name ?? item.config_key}
               </span>
-              {/* Impact badge for numeric values */}
-              {showScaleContext && (
-                <ImpactBadge scaleType={scaleType} value={numericValue} metadata={item.metadata} />
+              {against && (
+                <Chip shape="pill" tone={against.chip.tone}>
+                  {against.chip.label}
+                </Chip>
               )}
               {/* Existing tooltip */}
               {item.metadata?.tooltip && (
@@ -90,13 +85,12 @@ export function SectionCard({
                 {item.description}
               </p>
             )}
-            {/* Scale context bar */}
-            {showScaleContext && (
+            {against && (
               <div className="mt-2 max-w-[200px]">
-                <ScaleContextBar
-                  scaleType={scaleType}
+                <RangeBar
                   value={numericValue}
-                  metadata={item.metadata}
+                  min={Number(componentConfig['min'] ?? 0)}
+                  max={Number(componentConfig['max'] ?? 100)}
                 />
               </div>
             )}
@@ -109,9 +103,16 @@ export function SectionCard({
               onChange={(value: string) => onValueChange(fullKey, value)}
               config={componentConfig}
             />
-            {/* Scale explanation tooltip */}
-            {showScaleContext && (
-              <ScaleTooltip scaleType={scaleType} value={numericValue} metadata={item.metadata} />
+            {against && (
+              <HelpMarkTip
+                content={
+                  <DarkTipCard
+                    title={`Standard: ${formatSetting(against.standard)}${against.unit}`}
+                    body="This is the value Kindred comes with."
+                    footer={against.explain(numericValue)}
+                  />
+                }
+              />
             )}
             {hasChange && (
               <div

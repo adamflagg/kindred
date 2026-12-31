@@ -22,6 +22,11 @@ describe('ConfigInputs', () => {
       fireEvent.keyUp(screen.getByRole('slider'), { key: 'Tab' })
       expect(onChange).not.toHaveBeenCalled()
     })
+
+    it('reads a stored 0 as 0, also below the lowest it can be moved to', () => {
+      render(<Slider value="0" onChange={() => {}} config={{ min: 0.5, max: 3, step: 0.1 }} />)
+      expect(screen.getByText('0')).toBeInTheDocument()
+    })
   })
 
   describe('inferComponentType', () => {

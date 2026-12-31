@@ -55,9 +55,9 @@ const YEAR_CONTEXT: CurrentYearContextType = {
 function item(overrides: Partial<ConfigWithMetadata> = {}): ConfigWithMetadata {
   return {
     id: 'rec123',
-    category: 'solver',
-    subcategory: 'penalties',
-    config_key: 'penalty.cabin_overflow',
+    category: 'constraint',
+    subcategory: 'cabin_minimum_occupancy',
+    config_key: 'penalty',
     value: 500,
     description: 'A test config',
     created: '2026-01-01T00:00:00Z' as unknown as IsoAutoDateString,
@@ -66,6 +66,9 @@ function item(overrides: Partial<ConfigWithMetadata> = {}): ConfigWithMetadata {
       section: 'penalties',
       friendly_name: 'Cabin overflow',
       tooltip: 'Charged when a cabin goes over its cap.',
+      default_value: 500,
+      min_value: 0,
+      max_value: 10000,
     },
     ...overrides,
   }
@@ -147,7 +150,7 @@ describe('plan 08 capture: admin overlays', () => {
     ['scale-guide-open', true],
   ] as const) {
     it(`drawer/${name}`, () => {
-      const { container } = render(<ScaleGuideSidebar activeCategory="solver" />)
+      const { container } = render(<ScaleGuideSidebar />)
       if (open) fireEvent.click(screen.getByLabelText('Toggle scale guide'))
       expectFixture('drawer', name, normalisedHtml(canonical(container)))
     })

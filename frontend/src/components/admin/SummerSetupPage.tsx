@@ -165,8 +165,8 @@ export function SummerSetupPage() {
 
       {ready && (
         <div>
-          {/* Scale guide: a pull tab on the right edge */}
-          <ScaleGuideSidebar activeCategory={activeCategory} />
+          {/* Scale guide: a pull tab on the right edge. No setting of Request Processing has a word. */}
+          {activeCategory === 'solver' && <ScaleGuideSidebar />}
 
           {/* Search */}
           <div className="mb-5 sm:mb-6">

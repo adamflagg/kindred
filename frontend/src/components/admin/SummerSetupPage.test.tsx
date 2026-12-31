@@ -154,6 +154,14 @@ describe('SummerSetupPage', () => {
     expect(screen.queryByText('Test Setting')).toBeNull()
   })
 
+  it('offers the Scales panel only where settings carry a word', () => {
+    const view = open('optimizer')
+    expect(screen.getByLabelText('Toggle scale guide')).toBeInTheDocument()
+    view.unmount()
+    open('requests')
+    expect(screen.queryByLabelText('Toggle scale guide')).toBeNull()
+  })
+
   it('opens Bunk Optimizer for an address that names no tab of its own', () => {
     open('no-such-tab')
     expect(lit()).toEqual(['Bunk Optimizer'])

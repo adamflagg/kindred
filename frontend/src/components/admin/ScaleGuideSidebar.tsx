@@ -1,11 +1,6 @@
 import { useState, useEffect } from 'react'
-import type { SetupCategory } from '../../config/summerSetup'
 import { Chip } from '../../kit/Chip'
 import { PullTabDrawer } from '../../kit/PullTabDrawer'
-
-export interface ScaleGuideSidebarProps {
-  activeCategory: SetupCategory
-}
 
 // Mini visual bar showing scale gradient
 function MiniScaleBar({ colors }: { colors: string[] }) {
@@ -30,7 +25,7 @@ function ScaleCard({
   range: string
   color: string
   items: Array<{ label: string; desc: string }>
-  barColors: string[]
+  barColors?: string[]
 }) {
   return (
     <div className="rounded-lg border border-stone-200/50 bg-white/50 p-4 dark:border-stone-700/50 dark:bg-stone-800/50">
@@ -39,7 +34,7 @@ function ScaleCard({
         <span className="text-foreground text-base font-semibold">{title}</span>
         <span className="text-muted-foreground ml-auto text-sm font-medium">{range}</span>
       </div>
-      <MiniScaleBar colors={barColors} />
+      {barColors && <MiniScaleBar colors={barColors} />}
       <div className="mt-3 space-y-2">
         {items.map((item, i) => (
           <div key={i} className="flex justify-between text-sm">
@@ -52,7 +47,54 @@ function ScaleCard({
   )
 }
 
-export function ScaleGuideSidebar({ activeCategory }: ScaleGuideSidebarProps) {
+// What the solver does with the numbers: bunking/solver/direct_solver.py, add_objective.
+const SCALES = [
+  {
+    title: 'The word beside a setting',
+    range: '',
+    color: 'bg-stone-400',
+    barColors: ['bg-sky-400', 'bg-stone-300', 'bg-amber-400'],
+    items: [
+      { label: 'Below standard', desc: 'Turned down' },
+      { label: 'Standard', desc: 'As Kindred comes' },
+      { label: 'Above standard', desc: 'Turned up' },
+    ],
+  },
+  {
+    title: 'A request at 1x',
+    range: 'points',
+    color: 'bg-forest-500',
+    items: [
+      { label: 'First wish', desc: '400' },
+      { label: 'Second wish', desc: '200' },
+      { label: 'Each later one', desc: '40' },
+    ],
+  },
+  {
+    title: 'Importance and boost',
+    range: 'multiply',
+    color: 'bg-sky-500',
+    barColors: ['bg-slate-300', 'bg-sky-400', 'bg-forest-400'],
+    items: [
+      { label: '0.5x', desc: 'Half the points' },
+      { label: '1x', desc: 'Changes nothing' },
+      { label: '2x', desc: 'Twice the points' },
+    ],
+  },
+  {
+    title: 'Penalties and bonus',
+    range: 'points',
+    color: 'bg-amber-500',
+    barColors: ['bg-sky-400', 'bg-amber-400', 'bg-orange-400', 'bg-red-400'],
+    items: [
+      { label: '0', desc: 'Changes nothing' },
+      { label: '400', desc: 'As much as one first wish' },
+      { label: '2,000', desc: 'As much as five' },
+    ],
+  },
+]
+
+export function ScaleGuideSidebar() {
   const [isOpen, setIsOpen] = useState(() => {
     if (typeof window !== 'undefined') {
       return localStorage.getItem('scaleGuideOpen') === 'true'
@@ -64,82 +106,6 @@ export function ScaleGuideSidebar({ activeCategory }: ScaleGuideSidebarProps) {
     localStorage.setItem('scaleGuideOpen', String(isOpen))
   }, [isOpen])
 
-  // Tab-specific scale definitions
-  const solverScales = [
-    {
-      title: 'Penalties',
-      range: '0-10k',
-      color: 'bg-amber-500',
-      barColors: ['bg-sky-400', 'bg-amber-400', 'bg-orange-400', 'bg-red-400'],
-      items: [
-        { label: '< 1,500', desc: '~1-2 requests' },
-        { label: '1.5-4k', desc: '~3-5 requests' },
-        { label: '> 4k', desc: 'Critical rule' },
-      ],
-    },
-    {
-      title: 'Multipliers',
-      range: '1-10x',
-      color: 'bg-sky-500',
-      barColors: ['bg-slate-300', 'bg-sky-400', 'bg-forest-400'],
-      items: [
-        { label: '1-3x', desc: 'Standard' },
-        { label: '5x', desc: 'Prioritized' },
-        { label: '10x', desc: 'Top priority' },
-      ],
-    },
-    {
-      title: 'Weights',
-      range: '0-100',
-      color: 'bg-forest-500',
-      barColors: ['bg-slate-300', 'bg-amber-300', 'bg-forest-400'],
-      items: [
-        { label: '< 20', desc: 'Low impact' },
-        { label: '20-60', desc: 'Balanced' },
-        { label: '> 60', desc: 'High priority' },
-      ],
-    },
-  ]
-
-  const processingScales = [
-    {
-      title: 'Thresholds',
-      range: '0-100%',
-      color: 'bg-forest-500',
-      barColors: ['bg-sky-400', 'bg-amber-400', 'bg-orange-400', 'bg-red-400'],
-      items: [
-        { label: '< 50%', desc: 'Lenient' },
-        { label: '50-85%', desc: 'Balanced' },
-        { label: '> 85%', desc: 'Strict' },
-      ],
-    },
-    {
-      title: 'Weights',
-      range: '0-1',
-      color: 'bg-sky-500',
-      barColors: ['bg-slate-300', 'bg-sky-400', 'bg-forest-400'],
-      items: [
-        { label: '< 0.3', desc: 'Minor factor' },
-        { label: '0.3-0.7', desc: 'Contributing' },
-        { label: '> 0.7', desc: 'Primary factor' },
-      ],
-    },
-    {
-      title: 'Boosts',
-      range: '0-50 pts',
-      color: 'bg-amber-500',
-      barColors: ['bg-slate-300', 'bg-amber-300', 'bg-amber-500'],
-      items: [
-        { label: '< 5', desc: 'Small nudge' },
-        { label: '5-20', desc: 'Notable' },
-        { label: '> 20', desc: 'Strong signal' },
-      ],
-    },
-  ]
-
-  const scales = activeCategory === 'solver' ? solverScales : processingScales
-  const tabLabel = activeCategory === 'solver' ? 'Bunk Optimizer' : 'Processing'
-
   return (
     <PullTabDrawer
       isOpen={isOpen}
@@ -148,7 +114,7 @@ export function ScaleGuideSidebar({ activeCategory }: ScaleGuideSidebarProps) {
       toggleAriaLabel="Toggle scale guide"
       tabLabel="Scales"
       title="Scale Reference"
-      subtitle={`${tabLabel} Settings`}
+      subtitle="Bunk Optimizer Settings"
       footer={
         <>
           Hover{' '}
@@ -159,7 +125,7 @@ export function ScaleGuideSidebar({ activeCategory }: ScaleGuideSidebarProps) {
         </>
       }
     >
-      {scales.map((scale, i) => (
+      {SCALES.map((scale, i) => (
         <ScaleCard key={i} {...scale} />
       ))}
     </PullTabDrawer>
