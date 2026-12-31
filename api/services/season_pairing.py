@@ -30,7 +30,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Any, Literal
 
-from api.schemas.today import TodayLengthComparison, TodayPriorPart
+from api.schemas.today import AddedInPart, TodayLengthComparison, TodayPriorPart
 from api.services.reconstruction import get_enrollment_date, people_once
 from api.services.session_lineage_loader import load_lineages_if_picked
 from api.utils.retired import is_retired
@@ -541,13 +541,17 @@ class PickedSessions:
     """The embedded sessions added to its match in another season; none in its own."""
     row_of: dict[int, int] = field(default_factory=dict)
     """Each session added in, and its cabins → the matched session it is added to."""
+    added_to: dict[int, int] = field(default_factory=dict)
+    """Each session added in → the picked session whose match it is added to."""
 
-    def named(self, sessions: Mapping[int, Any], records: Iterable[Any]) -> list[TodayPriorPart]:
+    def named(self, sessions: Mapping[int, Any], records: Iterable[Any]) -> list[AddedInPart]:
         """What was added in, each with its own campers among ``records``: one in it and in its all-gender cabin once,
         as every figure on the page counts them. One with nobody is left out, as Today does."""
         held = list(records)
         return [
-            TodayPriorPart(name=str(getattr(sessions[sid], "name", "") or ""), prior=n, folded=True)
+            AddedInPart(
+                name=str(getattr(sessions[sid], "name", "") or ""), prior=n, folded=True, added_to=self.added_to[sid]
+            )
             for sid in self.added_in
             if (n := count_campers_once(held, with_ag(sessions, [sid]))) > 0
         ]
@@ -566,7 +570,9 @@ def pick_in_season(
     folds = pair_season(picked_season, {pick.cm_id}, other_season, pick.lineages, pick.year, other_year).folds
     added_in = folded_into(matched, folds)
     row_of = {sid: host for host in matched for sid in with_ag(other_season, folds.get(host, []))}
-    return PickedSessions(with_ag(other_season, [*matched, *added_in]), tuple(added_in), row_of)
+    return PickedSessions(
+        with_ag(other_season, [*matched, *added_in]), tuple(added_in), row_of, dict.fromkeys(added_in, pick.cm_id)
+    )
 
 
 def _picks_in_season(
@@ -579,6 +585,7 @@ def _picks_in_season(
         ids=set().union(*(one.ids for one in each)),
         added_in=tuple(dict.fromkeys(sid for one in each for sid in one.added_in)),
         row_of={sid: host for one in each for sid, host in one.row_of.items()},
+        added_to={sid: pick for one in reversed(each) for sid, pick in one.added_to.items()},
     )
 
 

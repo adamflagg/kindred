@@ -17,6 +17,14 @@ class TodayPriorPart(BaseModel):
     )
 
 
+class AddedInPart(TodayPriorPart):
+    """An embedded session of an earlier season that was added to a picked session's match there."""
+
+    added_to: int = Field(
+        description="The picked session it was added to: its CampMinder ID in the season it was picked in"
+    )
+
+
 class ForecastOutsideRow(BaseModel):
     """What a section's comparison counts beyond its session rows, so the rows shown add up to its totals."""
 

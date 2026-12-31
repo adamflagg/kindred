@@ -127,6 +127,12 @@ def test_two_sessions_count_what_each_counts_alone() -> None:
     assert compared is not None
     assert compared.added_in == (1012, 1013)
     assert compared.row_of == {1012: 1002, 1013: 1003}
+    # Each added session says which picked one it was added to, so the page can name both
+    campers = [
+        SimpleNamespace(person_id=n, session_cm_id=sid, expand={}) for n, sid in ((1, 1012), (2, 1013), (3, 1013))
+    ]
+    named = compared.named(SEASONS[2026], campers)
+    assert [(p.name, p.prior, p.added_to) for p in named] == [("1012", 1, 1002), ("1013", 2, 1003)]
 
 
 def test_a_session_with_no_match_adds_nothing_to_last_year() -> None:
