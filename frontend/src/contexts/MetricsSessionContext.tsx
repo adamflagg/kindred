@@ -37,7 +37,9 @@ import {
   writePick,
   type AnalyticsPick,
 } from '../utils/analyticsPick'
-import { namedPick } from '../pages/metrics/scopeLine'
+import { fileWords, namedPick } from '../pages/metrics/scopeLine'
+import { UNFILTERED } from '../components/metrics/metricsControls'
+import { PickInFilesContext } from '../hooks/useCsvFilename'
 
 const SESSION_PARAM = 'session'
 const VIEW_PARAM = 'view'
@@ -59,7 +61,10 @@ const NONE: readonly number[] = []
 
 export function MetricsSessionProvider({ children }: { children: ReactNode }) {
   const [searchParams, setSearchParams] = useSearchParams()
-  const { state: historyState } = useLocation() as { state: DroppedState | null }
+  const { pathname, state: historyState } = useLocation() as {
+    pathname: string
+    state: DroppedState | null
+  }
   const { currentYear } = useCurrentYear()
   const [expandedRetention, setExpandedRetention] = useState(false)
 
@@ -353,5 +358,11 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
     ]
   )
 
-  return <MetricsSessionContext value={value}>{children}</MetricsSessionContext>
+  return (
+    <MetricsSessionContext value={value}>
+      <PickInFilesContext value={UNFILTERED.includes(pathname) ? '' : fileWords(value)}>
+        {children}
+      </PickInFilesContext>
+    </MetricsSessionContext>
+  )
 }

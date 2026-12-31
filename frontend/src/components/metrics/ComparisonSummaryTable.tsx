@@ -17,7 +17,7 @@ import { useTableSort } from '../../hooks/useTableSort'
 import { TableSortHeader } from '../../kit/TableSortHeader'
 import { Chip } from '../../kit/Chip'
 import { TableExportButtons } from './TableExportButtons'
-import { csvFilename } from './exportFilename'
+import { useCsvFilename } from '../../hooks/useCsvFilename'
 import { TABLE_LOOK } from '../../kit/tableLooks'
 import { Card } from '../../kit/CardSurface'
 import { useWaiting } from '../../kit/waiting'
@@ -84,6 +84,7 @@ export function ComparisonSummaryTable({
   unmatchedWords,
   totalLabel,
 }: ComparisonSummaryTableProps) {
+  const csvFile = useCsvFilename()
   const waiting = useWaiting()
   const onlyInOf = (row: ComparisonMergedItem): 'primary' | 'compare' | undefined => {
     if (row.skipChange) return undefined
@@ -144,7 +145,7 @@ export function ComparisonSummaryTable({
         <h3 className="text-foreground text-base font-semibold">{title}</h3>
         {sortable && (
           <TableExportButtons
-            filename={csvFilename(primaryYear, title)}
+            filename={csvFile(primaryYear, title)}
             headers={[
               categoryLabel,
               String(primaryYear),

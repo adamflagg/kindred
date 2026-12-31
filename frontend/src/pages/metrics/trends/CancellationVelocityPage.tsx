@@ -11,7 +11,7 @@
  */
 
 import { Chip } from '../../../kit/Chip'
-import { csvFilename } from '../../../components/metrics/exportFilename'
+import { useCsvFilename } from '../../../hooks/useCsvFilename'
 import { formatCount, formatSignedCount } from '../../../utils/numberFormat'
 import { useEffect, useMemo } from 'react'
 import { useVelocity } from '../../../hooks/useVelocity'
@@ -66,6 +66,7 @@ function invertedDeltaColorClass(value: number | null): string {
 }
 
 export default function CancellationVelocityPage() {
+  const csvFile = useCsvFilename()
   const { pickedSessions, sessionTypesParam, sessions, durationParam } = useMetricsSession()
   const { currentYear, availableYears } = useCurrentYear()
   const controls = useVelocityControls(availableYears, currentYear)
@@ -468,7 +469,7 @@ export default function CancellationVelocityPage() {
               sortedBySession={chartData.sortedBySession}
               priorSessionMap={chartData.priorSessionMap}
               columns={sessionColumns}
-              exportFile={csvFilename(currentYear, 'Trends cancellation velocity by session')}
+              exportFile={csvFile(currentYear, 'Trends cancellation velocity by session')}
             />
             {pace && comparisonYear != null && (
               <PaceLines
@@ -500,7 +501,7 @@ export default function CancellationVelocityPage() {
             columns={deltaColumns}
             firstWeeks={12}
             currentWeek={todayDayOffset != null ? latestWeek?.week_number : undefined}
-            exportFile={csvFilename(currentYear, 'Trends cancellation velocity weekly')}
+            exportFile={csvFile(currentYear, 'Trends cancellation velocity weekly')}
           />
         </Card>
       </div>

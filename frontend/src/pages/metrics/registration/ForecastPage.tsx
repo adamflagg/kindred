@@ -28,7 +28,7 @@ import { formatLongDate } from '../../../kit/dates'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { useTableSort } from '../../../hooks/useTableSort'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
-import { csvFilename } from '../../../components/metrics/exportFilename'
+import { useCsvFilename } from '../../../hooks/useCsvFilename'
 import { EmptyPanel, LoadingBlock, StateLine } from '../../../kit/States'
 import { WaitingLine, WaitingScope } from '../../../kit/WaitingLine'
 import { pctColor } from './forecastFormat'
@@ -51,6 +51,7 @@ import { ForecastSessionNotes, GoalCountNote, MaxCountNote } from './ForecastSes
 import { ForecastSessionTable, SessionRow } from './ForecastSessionTable'
 
 export default function ForecastPage() {
+  const csvFile = useCsvFilename()
   const { currentYear } = useCurrentYear()
   const {
     selectedSessionCmId,
@@ -251,7 +252,7 @@ export default function ForecastPage() {
             )}
             <div className="ml-auto flex items-center gap-3">
               <TableExportButtons
-                filename={csvFilename(currentYear, 'Enrollment Forecast')}
+                filename={csvFile(currentYear, 'Enrollment Forecast')}
                 headers={forecastCsvHeaders(
                   csvBasisOf(data.prior_basis, shown),
                   csvColumns.withSection,

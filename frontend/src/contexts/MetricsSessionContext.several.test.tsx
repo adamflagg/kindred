@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MetricsSessionProvider } from './MetricsSessionContext'
 import { CurrentYearContext, type CurrentYearContextType } from '../hooks/useCurrentYear'
 import { useMetricsSession } from '../hooks/useMetricsSession'
+import { useCsvFilename } from '../hooks/useCsvFilename'
 import { lineageMap, loadedLineages } from '../test/lineageFixtures'
 
 const state = vi.hoisted((): { byYear: Record<number, unknown>; lineages: unknown } => ({
@@ -46,9 +47,9 @@ const YEARS: Record<number, unknown[]> = {
 }
 
 let year = 2027
-function open(search: string) {
+function open(search: string, path = '/analytics/registration') {
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <MemoryRouter initialEntries={[`/analytics/registration${search}`]}>
+    <MemoryRouter initialEntries={[`${path}${search}`]}>
       <CurrentYearContext
         value={{ currentYear: year, setCurrentYear: vi.fn() } as unknown as CurrentYearContextType}
       >
@@ -56,7 +57,10 @@ function open(search: string) {
       </CurrentYearContext>
     </MemoryRouter>
   )
-  const { result } = renderHook(() => ({ ...useMetricsSession(), at: useLocation() }), { wrapper })
+  const { result } = renderHook(
+    () => ({ ...useMetricsSession(), at: useLocation(), file: useCsvFilename() }),
+    { wrapper }
+  )
   return {
     now: () => result.current,
     search: () => decodeURIComponent(result.current.at.search),
@@ -189,5 +193,35 @@ describe('a mix from another season', () => {
     await waitFor(() => expect(search()).toBe('?view=quests'))
     expect(now().viewMode).toBe('quests')
     expect(now().notRun).toEqual([1004])
+  })
+})
+
+describe('a downloaded file', () => {
+  const nameOf = (search: string, path?: string) =>
+    open(search, path)
+      .now()
+      .file(2027, 'Session Details')
+      .replace(/-\d{4}-\d\d-\d\d\.csv$/, '')
+
+  it('says what was picked', () => {
+    expect(nameOf('')).toBe('2027-session-details-at-camp')
+    expect(nameOf('?session=1002')).toBe('2027-session-details-session-2')
+    expect(nameOf('?session=quests,1004,1002')).toBe(
+      '2027-session-details-session-2-session-4-quests'
+    )
+    expect(nameOf('?duration=2-week,3-week')).toBe('2027-session-details-at-camp-2-week-3-week')
+  })
+
+  it('names four at most, then says how many more', () => {
+    expect(nameOf('?session=1002,1003,1101,scit,tli')).toBe(
+      '2027-session-details-session-2-session-3-river-quest-teens'
+    )
+    expect(nameOf('?session=1002,1003,1004,1101,scit')).toBe(
+      '2027-session-details-session-2-session-3-session-4-and-2-more'
+    )
+  })
+
+  it('says nothing where the page reads every cabin', () => {
+    expect(nameOf('?session=1002', '/analytics/retention/bunks')).toBe('2027-session-details')
   })
 })

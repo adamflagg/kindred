@@ -212,6 +212,22 @@ export function scopeWords(s: ScopeInputs): ScopeWords {
   return { label: VIEW_MODE_LABELS[view], left: VIEW_MODE_LEFT[view] }
 }
 
+/** How many of several names a file's own name holds. */
+const FILE_NAMES = 4
+
+/** What a downloaded file's name says was picked: every name while they are few. */
+export function fileWords(s: ScopeInputs): string {
+  if (!s.several) return scopeWords(s).label
+  const { names, lengths } = s.several
+  const fit = names.length <= FILE_NAMES ? names.length : FILE_NAMES - 1
+  const more = names.length - fit
+  return [
+    ...(lengths ? [VIEW_MODE_LABELS.sessions] : []),
+    ...names.slice(0, fit),
+    ...(more > 0 ? [`and ${String(more)} more`] : []),
+  ].join(' ')
+}
+
 const CAMPERS = 'counted in campers'
 const LAST_YEARS = "counted in last year's campers"
 

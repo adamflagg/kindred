@@ -13,7 +13,7 @@
  * - Week by week, a table of every week
  */
 
-import { csvFilename } from '../../../components/metrics/exportFilename'
+import { useCsvFilename } from '../../../hooks/useCsvFilename'
 import { formatCount, formatSignedCount } from '../../../utils/numberFormat'
 import { useMemo, useState } from 'react'
 import { useVelocity } from '../../../hooks/useVelocity'
@@ -86,6 +86,7 @@ function deltaColorClass(value: number | null): string {
 }
 
 export default function VelocityPage() {
+  const csvFile = useCsvFilename()
   const { pickedSessions, sessionTypesParam, sessions, durationParam } = useMetricsSession()
   const { currentYear, availableYears } = useCurrentYear()
   const controls = useVelocityControls(availableYears, currentYear)
@@ -542,7 +543,7 @@ export default function VelocityPage() {
               sortedBySession={chartData.sortedBySession}
               priorSessionMap={chartData.priorSessionMap}
               columns={sessionColumns}
-              exportFile={csvFilename(currentYear, 'Trends velocity by session')}
+              exportFile={csvFile(currentYear, 'Trends velocity by session')}
             />
             {paceUnavailableLine && comparisonYear != null && (
               <p className={`${KIT_SMALL} mt-2`}>{paceUnavailableLine}</p>
@@ -577,7 +578,7 @@ export default function VelocityPage() {
             columns={deltaColumns}
             firstWeeks={12}
             currentWeek={todayDayOffset != null ? latestWeek?.week_number : undefined}
-            exportFile={csvFilename(currentYear, 'Trends velocity weekly')}
+            exportFile={csvFile(currentYear, 'Trends velocity weekly')}
             phaseByWeek={phaseByWeek}
           />
         </Card>

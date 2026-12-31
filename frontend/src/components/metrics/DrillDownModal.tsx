@@ -32,7 +32,8 @@ import { campToday, formatLongDate } from '../../kit/dates'
 import { Chip } from '../../kit/Chip'
 import { CsvButton } from '../../kit/CsvButton'
 import { Cut } from '../../kit/Cut'
-import { csvFilename, type RowsMode } from './exportFilename'
+import type { RowsMode } from './exportFilename'
+import { useCsvFilename } from '../../hooks/useCsvFilename'
 import { Segmented } from '../../kit/Segmented'
 import { DefinitionNotes, DefRef, type DefinitionNote } from '../../kit/DefinitionNotes'
 import { KIT_BTN2_BAR, KIT_GLYPH_BTN } from '../../kit/tokens'
@@ -222,6 +223,7 @@ export function DrillDownModal({
   otherSeason,
   onClose,
 }: DrillDownModalProps) {
+  const csvFile = useCsvFilename()
   const { search } = useLocation()
   // Another season's camper opens in that season: this one may have no record of them
   const camperSeason = otherSeason ? `?year=${String(year)}` : search
@@ -536,7 +538,7 @@ export function DrillDownModal({
     const headers = columns.map(([header]) => header)
     const stringRows = listedRows.map((a) => columns.map(([, cell]) => String(cell(a))))
     const csv = buildCsvContent(headers, stringRows)
-    triggerCsvDownload(csv, csvFilename(year, filter?.label, mode))
+    triggerCsvDownload(csv, csvFile(year, filter?.label, mode))
   }
 
   // Numbered notes, never hover (owner Q-NOTE): what Enrolled on means, how far Enrolled In looks, what the CSV adds.

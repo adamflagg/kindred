@@ -18,7 +18,7 @@ import { useTableSort } from '../../hooks/useTableSort'
 import { TableSortHeader } from '../../kit/TableSortHeader'
 import { useWaiting } from '../../kit/waiting'
 import { TableExportButtons } from './TableExportButtons'
-import { csvFilename } from './exportFilename'
+import { useCsvFilename } from '../../hooks/useCsvFilename'
 import { TABLE_LOOK } from '../../kit/tableLooks'
 import { KIT_SMALL } from '../../kit/tokens'
 
@@ -75,6 +75,7 @@ export function SessionDetailsTable({
   /** The sessions each season ran in the page's scope: they tell another length from not offered. */
   run?: SessionsRun | undefined
 }) {
+  const csvFile = useCsvFilename()
   // Each season names its own sessions: two that would print the same use the next longer name
   const [ofNow, ofBefore] = (
     [
@@ -155,7 +156,7 @@ export function SessionDetailsTable({
       <div className={LOOK.headBarSplit}>
         <h3 className="text-foreground text-base font-semibold">Session Details</h3>
         <TableExportButtons
-          filename={csvFilename(currentYear, 'Session Details')}
+          filename={csvFile(currentYear, 'Session Details')}
           headers={headers}
           rows={exportRows}
         />

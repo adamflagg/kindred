@@ -7,7 +7,7 @@
 import type { ReactNode } from 'react'
 import { andList } from '../../../utils/andList'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
-import { csvFilename } from '../../../components/metrics/exportFilename'
+import { useCsvFilename } from '../../../hooks/useCsvFilename'
 import { useTableSort } from '../../../hooks/useTableSort'
 import { useWaiting } from '../../../kit/waiting'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
@@ -270,6 +270,7 @@ export function ForecastLengthTable({
   /** A week of this season is picked: goals and Maxes are today's all the same. */
   pastWeek: boolean
 }) {
+  const csvFile = useCsvFilename()
   const { year, showPrior } = read
   const sort = useTableSort<LengthField>('length')
   const at = new Map(lengths.rows.map((row, i) => [row, i]))
@@ -374,7 +375,7 @@ export function ForecastLengthTable({
         compares={compares}
         right={
           <TableExportButtons
-            filename={csvFilename(year, 'Forecast by program length')}
+            filename={csvFile(year, 'Forecast by program length')}
             headers={csvHeaders}
             rows={csvRows}
           />
