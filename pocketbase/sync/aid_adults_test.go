@@ -294,6 +294,30 @@ func TestSyncAidAdults_DryRunWritesNothing(t *testing.T) {
 	}
 }
 
+// Three relatives past a whole batch, asked for alone, would be too few for an answer with nobody to
+// count as a failed request (campminder.FewestPeopleNeverAllGone), and their adults would be lost.
+func TestSyncAidAdults_AFewRelativesPastAWholeBatchJoinTheOneBefore(t *testing.T) {
+	t.Parallel()
+	app := aidAdultsTestApp(t)
+	aidAdultsHousehold(t, app, 9410001, nil)
+	aidAdultsPerson(t, app, 9400001, 9410001)
+	aidApplication(t, app, aidAdultsYear, 9400001, true)
+	many := make([]relativeRef, 0, 503)
+	for i := range 503 {
+		many = append(many, relativeRef{ID: 9500000 + i})
+	}
+	fetch := &fakeFetch{}
+
+	s := NewPersonsSync(app, nil)
+	if _, err := s.syncAidAdults(aidAdultsYear, map[int][]relativeRef{9400001: many},
+		map[int]personHouseholdIDs{9400001: {PrimaryChildhoodID: 9410001}}, fetch.fetch); err != nil {
+		t.Fatalf("syncAidAdults: %v", err)
+	}
+	if len(fetch.calls) != 1 || len(fetch.calls[0]) != 503 {
+		t.Errorf("%d GetPersons calls for %d relatives, want one for all 503", len(fetch.calls), len(fetch.fetchedIDs()))
+	}
+}
+
 func TestSyncAidAdults_FetchesRelativesInGetPersonsBatches(t *testing.T) {
 	t.Parallel()
 	app := aidAdultsTestApp(t)

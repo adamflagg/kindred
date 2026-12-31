@@ -220,7 +220,9 @@ call that sends a list:
 - each id is sent once, lowest first;
 - a list that doesn't fit in `maxAddressLength` goes in several requests, each read to its own last page;
 - with two lists, each pair of ids is in exactly one request;
-- one failed request is an error for the whole call, never a shorter answer.
+- one failed request is an error for the whole call, never a shorter answer. In `GetPersons` a request
+  that names ten people or more and brings nobody has failed (`FewestPeopleNeverAllGone`). An empty answer
+  is ordinary for `GetBunkAssignments`.
 
 A job fetches everything before it writes (`bunk_assignments`, `persons`), so a refused request stores
 nothing and sweeps nothing. The persons job's aid step asks after those writes: a refusal there is counted

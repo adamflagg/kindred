@@ -23,7 +23,9 @@ type longListCampMinder struct {
 	groups    []map[string]any
 	household int // every person's household, when set
 	refuse    func(url.Values) bool
-	answered  int // people and groups sent so far
+	nobody    func(url.Values) bool // the requests answered without an error and without a row
+	gone      func(id int) bool     // the people left out of an answer
+	answered  int                   // people and groups sent so far
 	refused   int
 }
 
@@ -37,6 +39,9 @@ func (f *longListCampMinder) RoundTrip(req *http.Request) (*http.Response, error
 	case "persons":
 		for _, id := range q["id"] {
 			n, _ := strconv.Atoi(id)
+			if f.gone != nil && f.gone(n) {
+				continue
+			}
 			person := map[string]any{"ID": n, "CamperDetails": map[string]any{},
 				"Name": map[string]any{"First": "Emma", "Last": "Johnson"}}
 			if f.household > 0 {
@@ -55,7 +60,7 @@ func (f *longListCampMinder) RoundTrip(req *http.Request) (*http.Response, error
 		return nil, fmt.Errorf("unexpected CampMinder request: %s", path)
 	}
 	if path != "auth/apikey" {
-		if q.Get("pagenumber") != "1" {
+		if q.Get("pagenumber") != "1" || (f.nobody != nil && f.nobody(q)) {
 			rows = rows[:0]
 		}
 		body = map[string]any{"TotalCount": len(rows), "Results": rows}
@@ -254,6 +259,101 @@ func TestPersonsSync_AnAnswerWithNobodyRetiresNoHousehold(t *testing.T) {
 	for _, collection := range []string{"persons", "households"} {
 		if n := countRows(t, app, collection, "retired_at = ''"); n != 1 {
 			t.Errorf("%d live rows in %s, want the one stored before the run", n, collection)
+		}
+	}
+}
+
+// newStoredSeason is a season whose people are all stored, one stored household, 8, that nobody is
+// linked to, and a fake CampMinder that has everyone in household 7.
+func newStoredSeason(t *testing.T, people int) (core.App, *longListCampMinder) {
+	t.Helper()
+	t.Setenv("CAMPMINDER_SEASON_ID", fmt.Sprint(quietTestYear-1)) // the aid step is not run
+	app := newUnreadableReadsApp(t)
+	for i := range people {
+		id := 10_000_001 + i
+		saveRecord(t, app, attendeesCollection, map[string]any{"person_id": id, "status_id": 2, "year": quietTestYear})
+		saveRecord(t, app, "persons", map[string]any{"cm_id": id, "first_name": "Olivia", "year": quietTestYear})
+	}
+	saveRecord(t, app, "households", map[string]any{"cm_id": 8, "year": quietTestYear})
+	campMinder := &longListCampMinder{household: 7}
+	campMinder.serve(t)
+	return app, campMinder
+}
+
+// A part of the people that comes back with nobody is a failed request, wherever it is in the list,
+// also when most of the season did come: nobody is stored, and no person or household is retired. The
+// last case is a list that is a few people longer than a whole number of batches.
+//
+// Not parallel: t.Setenv for the client and the season, and serve swaps a global.
+func TestPersonsSync_APartWithNobodyStoresAndRetiresNobody(t *testing.T) {
+	for name, tc := range map[string]struct{ people, nobody int }{
+		"the first part":           {700, 10_000_001},
+		"the last part":            {700, 10_000_700},
+		"a few past a whole batch": {503, 10_000_503},
+	} {
+		t.Run(name, func(t *testing.T) {
+			app, campMinder := newStoredSeason(t, tc.people)
+			campMinder.nobody = func(q url.Values) bool { return slices.Contains(q["id"], strconv.Itoa(tc.nobody)) }
+
+			status := quietVerdict(NewPersonsSync(app, newTestCampMinderClient(t, quietTestYear)))
+
+			if status.Status != statusFailed || !strings.Contains(status.Error, "answered with nobody") {
+				t.Errorf("status = %q, error = %q; want %q, saying CampMinder answered with nobody",
+					status.Status, status.Error, statusFailed)
+			}
+			if n := countRows(t, app, "persons", "first_name = 'Olivia' && retired_at = ''"); n != tc.people {
+				t.Errorf("%d people are live and as they were before the run, want all %d", n, tc.people)
+			}
+			if all, live := countRows(t, app, "households", "id != ''"),
+				countRows(t, app, "households", "cm_id = 8 && retired_at = ''"); all != 1 || live != 1 {
+				t.Errorf("%d households stored, %d of them live from before the run; want only that one", all, live)
+			}
+		})
+	}
+}
+
+// People CampMinder really no longer has are retired as before, also when they are the last of the
+// list, alone past a whole batch.
+//
+// Not parallel: t.Setenv for the client and the season, and serve swaps a global.
+func TestPersonsSync_TheLastTwoPeopleOfALongListCanBeGone(t *testing.T) {
+	app, campMinder := newStoredSeason(t, 502)
+	campMinder.gone = func(id int) bool { return id > 10_000_500 }
+
+	status := quietVerdict(NewPersonsSync(app, newTestCampMinderClient(t, quietTestYear)))
+
+	if status.Status != statusSuccess {
+		t.Errorf("status = %q, error = %q; want %q", status.Status, status.Error, statusSuccess)
+	}
+	if live, retired := countRows(t, app, "persons", "first_name = 'Emma' && retired_at = ''"),
+		countRows(t, app, "persons", "cm_id > 10000500 && retired_at != ''"); live != 500 || retired != 2 {
+		t.Errorf("%d people live and %d retired, want 500 and 2", live, retired)
+	}
+}
+
+// People a few past a whole batch are asked for with the batch before them: on their own they would
+// be too few for an answer with nobody to count as a failure.
+func TestPersonBatches_AFewPastAWholeBatchJoinTheOneBefore(t *testing.T) {
+	t.Parallel()
+	for people, want := range map[int][]int{
+		0:    nil,
+		3:    {3},
+		500:  {500},
+		509:  {509},
+		510:  {500, 10},
+		1003: {500, 503},
+	} {
+		var sizes, all []int
+		ids := make([]int, people)
+		for i := range ids {
+			ids[i] = i + 1
+		}
+		for _, batch := range personBatches(ids) {
+			sizes = append(sizes, len(batch))
+			all = append(all, batch...)
+		}
+		if !slices.Equal(sizes, want) || !slices.Equal(all, ids) {
+			t.Errorf("%d people: batches of %v with %d people in all, want batches of %v", people, sizes, len(all), want)
 		}
 	}
 }

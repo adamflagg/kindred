@@ -397,8 +397,7 @@ func (s *PersonsSync) processPersonBatches(
 	// Fetch everyone before writing anyone: a person's household is written after the last batch, so a
 	// run that stopped at a refused one would leave the people before it without theirs. A batch may
 	// still be more than one request: GetPersons splits what is too long for one address.
-	const batchSize = 500
-	batches := slices.Collect(slices.Chunk(personIDs, batchSize))
+	batches := personBatches(personIDs)
 	fetched := make([][]map[string]any, 0, len(batches))
 	for i, batch := range batches {
 		if err := ctx.Err(); err != nil {
@@ -425,6 +424,21 @@ func (s *PersonsSync) processPersonBatches(
 
 	slog.Info("Extracted unique households from persons", "count", len(result.extractedHouseholds))
 	return result, nil
+}
+
+// personBatchSize is how many people one GetPersons call asks for.
+const personBatchSize = 500
+
+// personBatches cuts ids into GetPersons calls. A last batch that is too short for an answer with
+// nobody to count as a failed request (campminder.FewestPeopleNeverAllGone) goes with the one before
+// it, so only a list that short as a whole is ever believed to be all gone.
+func personBatches(ids []int) [][]int {
+	batches := slices.Collect(slices.Chunk(ids, personBatchSize))
+	if last := len(batches) - 1; last > 0 && len(batches[last]) < campminder.FewestPeopleNeverAllGone {
+		batches[last-1] = slices.Concat(batches[last-1], batches[last])
+		batches = batches[:last]
+	}
+	return batches
 }
 
 // recordNotReturned warns about, and counts, every id in asked that CampMinder did not
