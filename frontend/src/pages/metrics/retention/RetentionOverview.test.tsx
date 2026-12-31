@@ -120,14 +120,14 @@ vi.mock('../../../components/metrics/CssVerticalRetentionBarChart', () => ({
     axisNames?: (bar: Pick<RetentionRateBarItem, 'name' | 'sessionType'>) => string[]
   }) => {
     retentionChartProps.set(props.title, props)
-    return null
+    return <div>{props.title}</div>
   },
 }))
 vi.mock('../../../components/metrics/RetentionRateLineChart', () => ({
   RetentionRateLineChart: () => null,
 }))
 vi.mock('../../../components/metrics/RetentionNotableOutliers', () => ({
-  OutlierSection: () => null,
+  OutlierSection: () => <div>the box beside</div>,
 }))
 
 describe('RetentionOverview teen-pipeline flag from context', () => {
@@ -468,5 +468,54 @@ describe('RetentionOverview chart labels (P-20 option B, shorter names)', () => 
     expect(retentionChartProps.get('Retention by City (Top 15)')).toBeDefined()
     expect(retentionChartProps.get('Retention by City (Top 15)')?.axisNames).toBeUndefined()
     expect(retentionChartProps.get('Retention by Region')?.axisNames).toBeUndefined()
+  })
+})
+
+describe('RetentionOverview rows of two', () => {
+  const row = { base_count: 20, returned_count: 12, retention_rate: 0.6 }
+
+  // Owner, 2026-12-31 (question 334): the columns fit their half; the charts never leave it
+  it.each([3, 14])('keeps the two session charts side by side with %i sessions', (n) => {
+    const nums = Array.from({ length: n }, (_, i) => i + 1)
+    useRetentionMetricsMock.mockReturnValue({
+      data: {
+        ...mockData,
+        by_session: nums.map((i) => ({
+          session_cm_id: 1000 + i,
+          session_name: `Session ${i}`,
+          session_type: 'main',
+          ...row,
+        })),
+        by_prior_session: nums.map((i) => ({
+          prior_session: `Session ${i}`,
+          session_type: 'main',
+          ...row,
+        })),
+      },
+      isLoading: false,
+      error: null,
+    })
+    render(<RetentionOverview />)
+    expect(screen.getByText('Retention by 2026 Session').parentElement).toHaveClass(
+      'grid',
+      'lg:grid-cols-2'
+    )
+  })
+
+  it('keeps each box beside its chart from the same width', () => {
+    useRetentionMetricsMock.mockReturnValue({
+      data: {
+        ...mockData,
+        by_city: [{ city: 'Springfield', ...row }],
+        by_school: [{ school: 'Harbor School', ...row }],
+        by_synagogue: [{ synagogue: 'Temple Emet', ...row }],
+      },
+      isLoading: false,
+      error: null,
+    })
+    render(<RetentionOverview />)
+    const boxes = screen.getAllByText('the box beside')
+    expect(boxes).toHaveLength(4)
+    for (const box of boxes) expect(box.parentElement).toHaveClass('grid', 'lg:grid-cols-3')
   })
 })

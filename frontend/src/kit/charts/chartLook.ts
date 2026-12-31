@@ -14,6 +14,17 @@ export const CHART_MUTED = 'hsl(var(--muted))'
 export const CHART_GREY = 'hsl(0, 0%, 50%)'
 export const CHART_INK_FAINT = 'hsl(var(--muted-foreground) / 0.45)'
 
+/**
+ * On the % sign and the arrow of a figure over a column: between these two widths of its column the figure stands
+ * without them (`VerticalBarChart`'s FIGURES, which turns the whole figure below the smaller one).
+ */
+export const NOT_IN_SHORT_FIGURES = '@min-[27px]:@max-[33px]:hidden'
+/** Between the same two widths: a figure one character too long ("+100.0"), closed up so two neighbours don't touch. */
+export const LONG_SHORT_FIGURE =
+  '@min-[27px]:@max-[33px]:text-[9.5px] @min-[27px]:@max-[33px]:tracking-tighter'
+/** Where FIGURES get smaller: an arrow stands close to its figure. Never beside a count, which would read as one number. */
+export const CLOSE_ARROW = '@max-[42px]:[word-spacing:-0.3em]'
+
 /** Every series hue in use today. plum is NOT purple (55% vs 50% lightness): keep both. */
 export const CHART_HUE = {
   green: 'hsl(160, 100%, 35%)',

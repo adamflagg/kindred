@@ -46,7 +46,7 @@ describe('chip capture 03b: analytics', () => {
     expectFixture('chip', 'phase-badge-every-phase', normalisedHtml(container))
   })
 
-  it('components/metrics/RetentionNotableOutliers.tsx:42 above and below', () => {
+  it('components/metrics/RetentionNotableOutliers.tsx above and below', () => {
     const outliers = [
       {
         name: 'Springfield',

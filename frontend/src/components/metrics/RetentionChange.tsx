@@ -6,6 +6,7 @@
 import { DefRef } from '../../kit/DefinitionNotes'
 import { DELTA_INK } from '../../utils/deltaTokens'
 import { formatCount } from '../../utils/numberFormat'
+import { CLOSE_ARROW, LONG_SHORT_FIGURE, NOT_IN_SHORT_FIGURES } from '../../kit/charts/chartLook'
 import {
   changeArrow,
   changeInk,
@@ -42,15 +43,31 @@ export function RetentionChange({
   const value = compact ? formatSignedPointsBare(points) : formatSignedPoints(points)
   const count = showCount
     ? compact
-      ? ` · ${formatCount(baseCount)}`
+      ? ` ·\u00a0${formatCount(baseCount)}`
       : ` · ${formatCount(baseCount)} campers`
     : ''
+  // "+100.0" is the one change too long for a narrow column's short figures: closed up, two neighbours don't touch
+  const tight = compact && value.length > '+99.9'.length ? LONG_SHORT_FIGURE : ''
   // #91: a small row keeps its change, muted and without the arrow, so it reads as a soft figure
   if (small)
-    return <span className={`${DELTA_INK.neutral} font-normal`}>{`${value}${count}${suffix}`}</span>
+    return (
+      <span className={`${DELTA_INK.neutral} font-normal ${tight}`}>
+        {`${value}${count}${suffix}`}
+      </span>
+    )
+  // On a narrow chart face the line may break, but only before a count; in `VerticalBarChart`'s narrow columns the arrow
+  // stands close to its figure (not beside a count: "+30.0 · 40" closed up reads as one number)
+  const arrow = changeArrow(points)
   return (
-    <span className={`${changeInk(points)} font-medium`}>
-      {`${changeArrow(points)}${value}${count}${suffix}`}
+    <span
+      className={`${changeInk(points)} font-medium ${compact && !count ? CLOSE_ARROW : ''} ${tight}`}
+    >
+      {compact && arrow ? (
+        <span className={NOT_IN_SHORT_FIGURES}>{arrow.replace(' ', '\u00a0')}</span>
+      ) : (
+        arrow
+      )}
+      {`${value}${count}${suffix}`}
     </span>
   )
 }

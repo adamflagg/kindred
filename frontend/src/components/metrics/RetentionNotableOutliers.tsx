@@ -1,75 +1,45 @@
 /**
- * RetentionNotableOutliers - Compact display of geographic categories
- * with retention rates notably above or below the overall average.
+ * The places whose retention rate is well above or below the overall rate, beside their chart.
+ *
+ * It compares a place with the overall rate; it is not a change over time. The chart beside it does show each place's
+ * change from last year, and the two can point opposite ways, so nothing here is green or red or has an arrow.
  */
 
-import { TrendingUp, TrendingDown } from 'lucide-react'
 import { Chip } from '../../kit/Chip'
 import type { RetentionOutlier } from '../../utils/retentionTransforms'
-import { formatCount, formatPercent, formatSignedPercent } from '../../utils/numberFormat'
-import { DELTA_CHIP_TONE } from '../../utils/deltaTokens'
+import { formatCount, formatPercent } from '../../utils/numberFormat'
 import { Card } from '../../kit/CardSurface'
-
-interface RetentionNotableOutliersProps {
-  cityOutliers: RetentionOutlier[]
-  schoolOutliers: RetentionOutlier[]
-  synagogueOutliers: RetentionOutlier[]
-  maxPerCategory?: number
-}
 
 export function OutlierSection({ outliers, max }: { outliers: RetentionOutlier[]; max: number }) {
   if (outliers.length === 0) return null
 
   return (
     <Card pad="4">
-      <h3 className="text-foreground text-base font-semibold">Notable Changes</h3>
+      <h3 className="text-foreground text-base font-semibold">
+        Well above or below the overall rate
+      </h3>
       <ul className="divide-border mt-2 divide-y">
-        {outliers.slice(0, max).map((o) => {
-          const isAbove = o.deviation > 0
-          const Icon = isAbove ? TrendingUp : TrendingDown
-          return (
-            <li key={o.name} className="flex items-start justify-between gap-2 py-2">
-              <div className="min-w-0">
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-foreground truncate text-sm font-medium">{o.name}</span>
-                  <span className="text-muted-foreground text-sm">
-                    {formatPercent(o.retentionRate * 100)}
-                  </span>
-                </div>
-                <p className="text-muted-foreground text-xs">
-                  {formatCount(o.returnedCount)} of {formatCount(o.baseCount)} returned
-                </p>
+        {outliers.slice(0, max).map((o) => (
+          <li key={o.name} className="flex items-start justify-between gap-2 py-2">
+            <div className="min-w-0">
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-foreground min-w-0 text-sm font-medium break-words">
+                  {o.name}
+                </span>
+                <span className="text-muted-foreground text-sm">
+                  {formatPercent(o.retentionRate * 100)}
+                </span>
               </div>
-              <Chip shape="pill" tone={isAbove ? DELTA_CHIP_TONE.good : DELTA_CHIP_TONE.bad}>
-                <Icon className="h-3 w-3" />
-                {formatSignedPercent(o.deviation)}
-              </Chip>
-            </li>
-          )
-        })}
+              <p className="text-muted-foreground text-xs">
+                {formatCount(o.returnedCount)} of {formatCount(o.baseCount)} returned
+              </p>
+            </div>
+            <Chip shape="pill" tone="line">
+              {`${Math.abs(o.deviation)} points ${o.deviation > 0 ? 'above' : 'below'}`}
+            </Chip>
+          </li>
+        ))}
       </ul>
-    </Card>
-  )
-}
-
-export function RetentionNotableOutliers({
-  cityOutliers,
-  schoolOutliers,
-  synagogueOutliers,
-  maxPerCategory = 5,
-}: RetentionNotableOutliersProps) {
-  if (cityOutliers.length === 0 && schoolOutliers.length === 0 && synagogueOutliers.length === 0) {
-    return null
-  }
-
-  return (
-    <Card pad="4">
-      <h3 className="text-foreground mb-3 text-base font-semibold">Notable Outliers</h3>
-      <div className="space-y-3">
-        <OutlierSection outliers={cityOutliers} max={maxPerCategory} />
-        <OutlierSection outliers={schoolOutliers} max={maxPerCategory} />
-        <OutlierSection outliers={synagogueOutliers} max={maxPerCategory} />
-      </div>
     </Card>
   )
 }

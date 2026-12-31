@@ -4,7 +4,7 @@
  * The owner chose option B, "Shorter names", on the P-20 mock (2026-10-15): the
  * charts keep their angled, 80px-capped axis, and the text gets shorter instead.
  * Only the AXIS text changes. The tooltip, the drill-down filter and its title,
- * and Notable Changes all keep the full name.
+ * and the places above or below the overall rate all keep the full name.
  *
  * Sessions use `sessionName(..., 'short')`, and the `tiny` form where that would
  * clip (OD-51 = A, owner 2026-12-08). Schools and synagogues use the fixed rules
