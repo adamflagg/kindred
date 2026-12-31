@@ -60,7 +60,7 @@ import {
 } from './todayModel'
 import { LENGTH_SESSION_TYPES } from '../../../utils/sessionTypePredicates'
 import { DURATION_LABELS } from '../scopeLine'
-import { keepSeason } from '../../../utils/programUrls'
+import { keepPick } from '../../../utils/analyticsPick'
 import { pickedSessionName } from '../../../utils/sessionName'
 import { Card } from '../../../kit/CardSurface'
 import { WaitingLine, WaitingScope } from '../../../kit/WaitingLine'
@@ -120,7 +120,7 @@ function StatusRows({
           >
             {r.href ? (
               <Link
-                to={keepSeason(r.href, location.search)}
+                to={keepPick(r.href, location.search)}
                 className="text-foreground truncate font-semibold hover:underline"
               >
                 {r.label} ›

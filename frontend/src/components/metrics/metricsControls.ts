@@ -63,7 +63,7 @@ const COMPARE_OFF = [
   '/analytics/registration/day1',
 ]
 const EXPANDED_OFF = ['/analytics/trends/velocity', '/analytics/trends/cancellations']
-const UNFILTERED = ['/analytics/retention/bunks', '/analytics/retention/staff']
+export const UNFILTERED = ['/analytics/retention/bunks', '/analytics/retention/staff']
 
 /** The sub-nav label of the page at `pathname`, for "not on {page}". */
 function pageLabel(pathname: string): string {

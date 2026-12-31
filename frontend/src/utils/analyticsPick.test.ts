@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  keepPick,
   AT_CAMP_PICK,
   isSeveral,
   pickTypes,
@@ -169,5 +170,18 @@ describe('settled against the sessions of the season', () => {
   it('hands back the same pick when nothing changes', () => {
     const same = pick({ sessions: [1002, 1101] })
     expect(settlePick(same, sessions)).toBe(same)
+  })
+})
+
+describe('a link to another Analytics page', () => {
+  it('keeps the season and the pick, and nothing else of this page', () => {
+    const to = (search: string) => keepPick('/analytics/registration/forecast', search)
+    expect(to('?year=2027&view=quests&fill=goal&compare=2026')).toBe(
+      '/analytics/registration/forecast?year=2027&view=quests'
+    )
+    expect(to('?duration=2-week%2C3-week')).toBe(
+      '/analytics/registration/forecast?duration=2-week%2C3-week'
+    )
+    expect(to('?fill=goal')).toBe('/analytics/registration/forecast')
   })
 })

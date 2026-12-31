@@ -44,7 +44,7 @@ import {
   type FillBasis,
   type FillRow,
 } from './todayModel'
-import { keepSeason } from '../../../utils/programUrls'
+import { keepPick } from '../../../utils/analyticsPick'
 
 const LOOK = TABLE_LOOK.reportMid
 
@@ -106,7 +106,7 @@ export function SessionFillHead({ data, oneSession: picked, basis, onBasis, note
           <Link
             data-app-chrome
             className={`${KIT_LINK_SM} whitespace-nowrap`}
-            to={keepSeason('/analytics/registration/availability', location.search)}
+            to={keepPick('/analytics/registration/availability', location.search)}
           >
             Availability ›
           </Link>
@@ -114,7 +114,7 @@ export function SessionFillHead({ data, oneSession: picked, basis, onBasis, note
           <Link
             data-app-chrome
             className={`${KIT_LINK_SM} whitespace-nowrap`}
-            to={keepSeason('/analytics/registration/forecast', location.search)}
+            to={keepPick('/analytics/registration/forecast', location.search)}
           >
             Forecast ›
           </Link>

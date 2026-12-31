@@ -116,6 +116,17 @@ export function writePick(params: URLSearchParams, unsorted: AnalyticsPick): voi
   }
 }
 
+/** A link to another Analytics page: it keeps the season and the pick, and nothing else of this page. */
+export function keepPick(path: string, search: string): string {
+  const from = new URLSearchParams(search)
+  const kept = new URLSearchParams()
+  for (const param of ['year', ...PICK_PARAMS]) {
+    const value = from.get(param)
+    if (value) kept.set(param, value)
+  }
+  return kept.size > 0 ? `${path}?${kept.toString()}` : path
+}
+
 /** Whether more than one thing is picked. Teens and All Summer are one: each has a row of its own. */
 export function isSeveral(pick: AnalyticsPick): boolean {
   if (pick.lengths.length > 0) return pick.lengths.length > 1

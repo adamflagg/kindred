@@ -21,6 +21,8 @@ import { usePickedParts } from '../../hooks/usePickedParts'
 import { outsideSummer, scopeLine, scopeWords, type ScopeLine } from './scopeLine'
 import { PageTitle } from '../../kit/PageTitle'
 import { StickyNav } from '../../kit/AppNav'
+import { NotRunLine } from '../../components/metrics/NotRunLine'
+import { UNFILTERED } from '../../components/metrics/metricsControls'
 import { AnalyticsPrintFrame } from '../../components/metrics/AnalyticsPrintFrame'
 import { EmptyPanel, LoadingBlock } from '../../kit/States'
 import { KIT_LINK } from '../../kit/tokens'
@@ -238,6 +240,7 @@ export default function MetricsLayout() {
 
             {/* Page Content */}
             <div className="mt-6">
+              {!UNFILTERED.includes(location.pathname) && <NotRunLine />}
               <SeasonGatedOutlet />
             </div>
           </PrintableBody>

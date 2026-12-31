@@ -454,6 +454,27 @@ describe('Today › other statuses', () => {
     })
   })
 
+  it('its links keep what is picked, and the season (#3513)', () => {
+    withHero({ applied: 3, incomplete: 2 })
+    renderPage('/analytics/today?year=2027&session=quests%2C1002&fill=max')
+    const analytics = screen
+      .getAllByRole('link')
+      .map((link) => link.getAttribute('href') ?? '')
+      .filter((href) => href.startsWith('/analytics/'))
+    expect(new Set(analytics.map((href) => href.split('?')[0]))).toEqual(
+      new Set([
+        '/analytics/registration/waitlist',
+        '/analytics/registration/cancellations',
+        '/analytics/registration/overview',
+        '/analytics/registration/availability',
+        '/analytics/trends/velocity',
+      ])
+    )
+    for (const href of analytics) {
+      expect(href.split('?')[1]).toBe('year=2027&session=quests%2C1002')
+    }
+  })
+
   it('Waiting for approval and Incomplete link to Overview like Waitlisted and Cancelled (OQ-122)', () => {
     withHero({ applied: 3, incomplete: 2 })
     renderPage()
