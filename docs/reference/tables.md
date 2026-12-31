@@ -320,7 +320,7 @@ Person records with demographics, contacts, and relationships.
 | `primary_childhood_household` | relation | Primary childhood household |
 | `alternate_childhood_household` | relation | Alternate childhood household |
 | `division` | relation | Assigned division |
-| `tags` | relation | Multi-relation to person_tag_defs |
+| `tags` | relation | Multi-relation to person_tag_defs (a removed tag comes off; the person stays) |
 | `is_camper` | bool | Is a camper (vs parent/staff) |
 | `parent_names` | json | Parent names array |
 | `email_addresses` | json | Email addresses array (legacy, for backward compat) |
