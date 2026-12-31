@@ -10,6 +10,8 @@
  */
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 
+import { pageWidth } from './pageWidth'
+
 export interface AnchorRect {
   top: number
   left: number
@@ -118,12 +120,7 @@ export function useAnchoredOverlay<T extends HTMLElement>({
       const next = computeAnchoredPosition(
         anchor,
         { width: element.offsetWidth, height: element.offsetHeight },
-        // The page's own width: innerWidth counts the strip kept for the scrollbar (`scrollbar-gutter`), which
-        // cuts off what stands on it, and clientWidth counts it too while the page is short. jsdom reports 0.
-        {
-          width: document.documentElement.getBoundingClientRect().width || window.innerWidth,
-          height: window.innerHeight,
-        },
+        { width: pageWidth(), height: window.innerHeight },
         placement,
         gap,
         edge

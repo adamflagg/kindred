@@ -2,6 +2,7 @@ import { useMemo, type ReactElement, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 import { ChartTooltipCard } from './charts/ChartTooltipCard'
+import { pageWidth } from './pageWidth'
 
 export interface CursorCardProps {
   isVisible: boolean
@@ -33,14 +34,14 @@ export function CursorCard({
     let left = position.x + cursorGap
     let top = position.y + cursorGap
 
-    if (left + tooltipWidth > window.innerWidth) {
+    if (left + tooltipWidth > pageWidth()) {
       left = position.x - tooltipWidth - padding
     }
     if (top + tooltipHeight > window.innerHeight) {
       top = Math.max(padding, position.y - tooltipHeight - padding)
     }
 
-    left = Math.max(padding, Math.min(left, window.innerWidth - tooltipWidth - padding))
+    left = Math.max(padding, Math.min(left, pageWidth() - tooltipWidth - padding))
     top = Math.max(padding, Math.min(top, window.innerHeight - tooltipHeight - padding))
 
     return { top, left }

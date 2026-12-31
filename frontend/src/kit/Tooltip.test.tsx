@@ -173,6 +173,26 @@ describe('Tooltip — hover', () => {
   })
 })
 
+describe('Tooltip — at the right edge', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('stays clear of the strip the page keeps for its scrollbar', () => {
+    vi.stubGlobal('innerWidth', 800)
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(200)
+    vi.spyOn(document.documentElement, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 790, 3000)
+    )
+    renderChip()
+    trigger().getBoundingClientRect = () => new DOMRect(760, 300, 20, 20)
+    fireEvent.pointerEnter(trigger())
+    // 790 - 200 - 6
+    expect(screen.getByRole('tooltip').style.left).toBe('584px')
+  })
+})
+
 describe('Tooltip — keyboard', () => {
   it('opens on focus and closes on blur', () => {
     renderChip()

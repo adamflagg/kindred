@@ -5,7 +5,7 @@
  * Covers: calculateVerticalLayout, useVerticalColumnTooltip,
  * VerticalYAxis, VerticalXAxis, ColumnHoverOverlay, VerticalTooltipShell.
  */
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import { render, screen, act } from '@testing-library/react'
 import { renderHook } from '@testing-library/react'
 import { type MouseEvent, createRef } from 'react'
@@ -140,6 +140,37 @@ describe('calculateVerticalLayout', () => {
 // ---------------------------------------------------------------------------
 // useVerticalColumnTooltip
 // ---------------------------------------------------------------------------
+describe('useChartTooltip at the right edge', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  function xFor(clientX: number): number {
+    vi.stubGlobal('innerWidth', 800)
+    vi.spyOn(document.documentElement, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 790, 3000)
+    )
+    const { result } = renderHook(() => useChartTooltip<string>())
+    const card = document.createElement('div')
+    card.getBoundingClientRect = () => new DOMRect(0, 0, 200, 80)
+    result.current.tooltipRef.current = card
+    act(() => {
+      result.current.handleMouseMove({ clientX, clientY: 300 } as MouseEvent, 'Emma Johnson')
+    })
+    return result.current.tooltip.x
+  }
+
+  it('turns left of the cursor before it reaches the strip kept for the scrollbar', () => {
+    // 575 + 12 + 200 = 787: clear of the window's edge (792), not of the page's (782)
+    expect(xFor(575)).toBe(363)
+  })
+
+  it('stays right of the cursor while it fits the page', () => {
+    expect(xFor(570)).toBe(582)
+  })
+})
+
 describe('useVerticalColumnTooltip', () => {
   it('should initialize with hoveredIndex null and tooltip not visible', () => {
     const { result } = renderHook(() => useVerticalColumnTooltip())

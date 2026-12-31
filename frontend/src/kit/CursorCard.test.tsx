@@ -1,5 +1,5 @@
 import { render } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { CursorCard } from './CursorCard'
 import { entries } from './registry/overlays'
@@ -29,6 +29,10 @@ describe('CursorCard', () => {
   beforeEach(() => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 800 })
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: 600 })
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
   })
 
   it('renders nothing when not visible', () => {
@@ -70,6 +74,16 @@ describe('CursorCard', () => {
     const far = show({ x: 790, y: 590 })
     expect(far.style.left).toBe('540px')
     expect(far.style.top).toBe('400px')
+  })
+
+  it('stays clear of the strip the page keeps for its scrollbar', () => {
+    vi.spyOn(document.documentElement, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 790, 3000)
+    )
+    // 545 + 10 + 240 = 795: inside the window, but over the strip, so it flips: 545 - 240 - 10
+    expect(show({ x: 545, y: 100 }).style.left).toBe('295px')
+    // 535 + 10 + 240 = 785: on the page, and pulled in to its 10px edge: 790 - 240 - 10
+    expect(show({ x: 535, y: 100 }).style.left).toBe('540px')
   })
 
   it('a zero gap starts at the cursor', () => {
