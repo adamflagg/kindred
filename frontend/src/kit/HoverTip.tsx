@@ -3,9 +3,9 @@ import { createPortal } from 'react-dom'
 
 import { useAnchoredOverlay } from './useAnchoredOverlay'
 
-// Mouse-only hover tips drawn under their trigger, else above or beside it, never over it. They are always
-// mounted and fade by opacity/visibility, so a tip never moves focus or touches the overlay stack, and its real
-// size is known before it shows.
+// Mouse-only hover tips drawn under their trigger, else above or beside it, so they stay clear of it (`below-clear`).
+// They are always mounted and fade by opacity/visibility, so a tip never moves focus or touches the overlay stack,
+// and its real size is known before it shows.
 
 function useTipPlacement() {
   const triggerRef = useRef<HTMLDivElement>(null)

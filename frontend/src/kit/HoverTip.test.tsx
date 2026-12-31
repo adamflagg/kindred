@@ -57,6 +57,7 @@ afterEach(() => {
     Object.defineProperty(HTMLElement.prototype, key, realSizes[i] as PropertyDescriptor)
   })
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 describe('HoverTip', () => {
@@ -159,13 +160,12 @@ describe('HelpMarkTip', () => {
   })
 
   it('stays clear of the strip the page keeps for its scrollbar', () => {
-    const room = vi
-      .spyOn(document.documentElement, 'getBoundingClientRect')
-      .mockReturnValue(new DOMRect(0, 0, 785, 3000))
+    vi.spyOn(document.documentElement, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 785, 3000)
+    )
     hoverMarkAt(mark(), 750, 300)
     // 785 - 320 - 8
     expect(placed().left).toBe('457px')
-    room.mockRestore()
   })
 
   it('stands beside its mark in a window too low for under or above', () => {

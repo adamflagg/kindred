@@ -20,7 +20,8 @@ export interface AnchorRect {
 /**
  * `below-end` is `below` with the right edges in line: a menu under a button at the end of its row.
  * `below-clear` is `below` that goes beside the anchor when neither under nor above has room, where the others
- * cover it: a hover card must not hide the mark it explains.
+ * cover it: a hover card must not hide the mark it explains. In a window too narrow for beside as well, staying
+ * inside the window wins and it can cover the anchor.
  */
 export type AnchoredPlacement = 'below' | 'below-end' | 'below-clear' | 'beside'
 

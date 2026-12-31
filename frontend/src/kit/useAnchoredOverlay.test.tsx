@@ -57,12 +57,20 @@ describe('computeAnchoredPosition — below-clear', () => {
     }
   })
 
-  it('goes beside the anchor when neither has room, never over it', () => {
+  it('goes beside the anchor when neither has room, clear of it', () => {
     const low = { width: 1000, height: 280 }
     const at = { ...anchor, top: 120 }
     expect(computeAnchoredPosition(at, SIZE, low, 'below-clear')).toEqual({ top: 114, left: 448 })
     // the other overlays keep their own answer
     expect(computeAnchoredPosition(at, SIZE, low, 'below')).toEqual({ top: 8, left: 310 })
+  })
+
+  it('stays inside a window too small for any side, though it then covers the anchor', () => {
+    const small = { width: 400, height: 280 }
+    const at = { ...anchor, top: 120, left: 180 }
+    const { top, left } = computeAnchoredPosition(at, SIZE, small, 'below-clear')
+    expect(top).toBe(small.height - SIZE.height - 8)
+    expect(left).toBe(small.width - SIZE.width - 8)
   })
 })
 
