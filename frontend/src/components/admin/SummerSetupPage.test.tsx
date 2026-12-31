@@ -1,9 +1,11 @@
 /** Summer › Setup: what is left of Manage › Configuration (#3511). The tab comes from the address. */
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router'
 import { afterEach, describe, it, expect, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useSolverConfig } from '../../hooks/useSolverConfig'
+import { useResetSolverConfig } from '../../hooks/useSolverConfigMutation'
+import { ConfirmWindow } from '../../kit/ConfirmWindow'
 import { SummerSetupPage } from './SummerSetupPage'
 
 // Mock useSolverConfig to avoid API calls
@@ -74,6 +76,7 @@ function open(tab: string, search = '') {
         <Routes>
           <Route path="/summer/setup/:tab" element={<SummerSetupPage />} />
         </Routes>
+        <ConfirmWindow />
       </MemoryRouter>
     </QueryClientProvider>
   )
@@ -123,6 +126,28 @@ describe('SummerSetupPage', () => {
       expect(refetch).toHaveBeenCalledTimes(1)
     } finally {
       vi.mocked(useSolverConfig).mockReturnValue(loaded)
+    }
+  })
+
+  it.each([
+    ['resets every setting once Reset to Defaults is answered', 'Reset to Defaults', 1],
+    ['resets nothing on Cancel', 'Cancel', 0],
+  ])('%s', async (_name, answer, resets) => {
+    const mutateAsync = vi.fn().mockResolvedValue(undefined)
+    const reset = useResetSolverConfig()
+    vi.mocked(useResetSolverConfig).mockReturnValue({ ...reset, mutateAsync } as never)
+    try {
+      open('optimizer')
+      fireEvent.click(screen.getByRole('button', { name: 'Reset to Defaults' }))
+      const asked = screen.getByRole('dialog', { name: 'Reset ALL settings to factory defaults?' })
+      expect(asked).toHaveTextContent('This cannot be undone and will affect optimizer behavior.')
+      expect(mutateAsync).not.toHaveBeenCalled()
+
+      fireEvent.click(within(asked).getByRole('button', { name: answer }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(mutateAsync).toHaveBeenCalledTimes(resets)
+    } finally {
+      vi.mocked(useResetSolverConfig).mockReturnValue(reset)
     }
   })
 

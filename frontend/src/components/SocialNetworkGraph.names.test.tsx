@@ -221,8 +221,27 @@ it("keeps its toolbar under the page's stuck tab row, except when it fills the w
   const card = () => screen.getByText('Social Network Graph', { exact: false }).closest('.flex-col')
   expect(card()).toHaveClass('isolate')
   await userEvent.click(screen.getByTitle('Expand graph'))
-  expect(card()).toHaveClass('fixed', 'z-50')
+  expect(card()?.parentElement).toHaveClass('fixed', 'inset-0', 'z-50')
   expect(card()).not.toHaveClass('isolate')
+})
+
+it('grows into a window and back with the same drawing in it, by the button or a click outside', async () => {
+  await visit('return')
+  const drawn = h.graphs.length
+  const card = () => screen.getByText('Social Network Graph', { exact: false }).closest('.flex-col')
+  const onPage = card()
+
+  await userEvent.click(screen.getByTitle('Expand graph'))
+  expect(screen.getByText('Social Network Graph - Expanded View')).toBeInTheDocument()
+  expect(card()).toBe(onPage)
+
+  const scrim = onPage?.previousElementSibling
+  expect(scrim).toHaveClass('bg-black/50')
+  await userEvent.click(scrim as HTMLElement)
+  expect(screen.queryByText('Social Network Graph - Expanded View')).toBeNull()
+  expect(card()).toBe(onPage)
+  expect(onPage?.previousElementSibling).toBeNull()
+  expect(h.graphs).toHaveLength(drawn)
 })
 
 describe('the switch when a choice has nothing to draw', () => {

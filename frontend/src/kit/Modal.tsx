@@ -1,7 +1,7 @@
 import { Transition, TransitionChild } from '@headlessui/react'
 import { X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
-import type { ReactNode, RefObject } from 'react'
+import type { MouseEvent, ReactNode, RefObject } from 'react'
 import { createPortal } from 'react-dom'
 
 import { lineAboveContext } from './lineAbove'
@@ -30,6 +30,8 @@ interface ModalProps {
    * the final mocks' `.cf-scrim`; every other caller keeps the blur.
    */
   plainBackdrop?: boolean
+  /** Over every other window, the solver's (z-9999) included: `ConfirmWindow`, whose question can come while one is open. */
+  onTop?: boolean
   /**
    * Opt in, `header` mode only: no close X (Escape and the backdrop still close). The Camperships dialogs' mocks
    * draw none. A `title` or untitled modal keeps its X.
@@ -278,6 +280,7 @@ export function Modal({
   closeAlign = 'center',
   closeDisabled = false,
   plainBackdrop = false,
+  onTop = false,
   hideCloseButton = false,
 }: ModalProps) {
   const contentRef = useRef<HTMLDivElement>(null)
@@ -302,6 +305,8 @@ export function Modal({
         // Modal).
         const token = overlayTokenRef.current
         if (token !== null && !isTopOverlay(token)) return
+        // Used up here, so a Headless dialog under this one (`SideSheet`), which has no token, stays open.
+        e.preventDefault()
         if (closeDisabled) return
         onClose()
         return
@@ -374,7 +379,9 @@ export function Modal({
   // Modal closed on a click in its own backdrop area even while its
   // confirm/edit/create Modal sat on top of it — the same asymmetry Escape
   // fixed under kindred#2205, just never carried over to the pointer path.
-  const handleBackdropClick = () => {
+  const handleBackdropClick = (e: MouseEvent) => {
+    // The second half of the double click that opened this.
+    if (e.detail > 1) return
     const token = overlayTokenRef.current
     if (token !== null && !isTopOverlay(token)) return
     if (closeDisabled) return
@@ -432,7 +439,7 @@ export function Modal({
           measured on the stacked confirm in ScenarioManagementModal (2530
           review finding 1). */}
       <div
-        className={`pointer-events-none fixed inset-0 z-[100] flex justify-center ${
+        className={`pointer-events-none fixed inset-0 ${onTop ? 'z-[10000]' : 'z-[100]'} flex justify-center ${
           // `pt-[10vh]` rather than a fixed offset: the dialog should sit in the
           // upper third at any viewport height, and `items-start` alone would
           // pin it to the very edge.

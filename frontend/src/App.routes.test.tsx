@@ -181,3 +181,10 @@ it('an address that no longer exists goes home in the season it names', () => {
   const appSource = readFileSync(resolve(__dirname, './App.tsx'), 'utf-8')
   expect(appSource).toContain('<Route path="*" element={<SeasonRedirect to="/" />} />')
 })
+
+it('mounts the window askConfirm asks in, inside the router, or every question would wait for ever', () => {
+  const appSource = readFileSync(resolve(__dirname, './App.tsx'), 'utf-8')
+  const at = appSource.indexOf('<ConfirmWindow />')
+  expect(at).toBeGreaterThan(appSource.indexOf('<BrowserRouter>'))
+  expect(at).toBeLessThan(appSource.indexOf('</BrowserRouter>'))
+})

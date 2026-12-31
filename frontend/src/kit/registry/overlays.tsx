@@ -3,6 +3,7 @@ import { createElement, useState, type ReactNode } from 'react'
 import { AsideDrawer } from '../AsideDrawer'
 import { askConfirm } from '../confirm'
 import { ConfirmPopover } from '../ConfirmPopover'
+import { ConfirmWindow } from '../ConfirmWindow'
 import { CursorCard } from '../CursorCard'
 import { DialogFrame, type DialogFrameVariant } from '../DialogFrame'
 import { DarkTipCard, HelpMarkTip, HoverTip, TipCard } from '../HoverTip'
@@ -274,6 +275,16 @@ export const entries: KitEntry[] = [
     'near-full-screen workspace, Activity-kept',
     { open: true }
   ),
+  {
+    ...frame(
+      'grown',
+      [`${COMPONENTS}/SocialNetworkGraph.tsx`],
+      ['dialog.frame-social-graph'],
+      'a card on the page that grows into a window and back, holding the same drawing',
+      { open: true }
+    ),
+    status: 'final',
+  },
   card(
     'note',
     [`${COMPONENTS}/notes/SubjectNotePopover.tsx`],
@@ -402,7 +413,7 @@ export const entries: KitEntry[] = [
     export: 'ConfirmPopover',
     status: 'provisional',
     origin: [`${COMPONENTS}/ConfirmActionPopover.tsx`],
-    nearest: ['dialog.frame-bulk', 'dialog.native-confirm'],
+    nearest: ['dialog.frame-bulk', 'dialog.confirm'],
     note: 'anchored approve/decline confirm',
     specimen: () => (
       <OpenOnClick
@@ -443,17 +454,30 @@ export const entries: KitEntry[] = [
       ),
   },
   {
-    id: 'dialog.native-confirm',
+    id: 'dialog.confirm',
     family: 'dialog',
-    export: 'askConfirm',
-    status: 'provisional',
-    origin: [`${COMPONENTS}/admin/SummerSetupPage.tsx`],
+    export: 'ConfirmWindow',
+    status: 'final',
+    origin: ['frontend/src/App.tsx'],
     nearest: ['popover.confirm'],
-    note: 'browser-drawn confirm',
+    note: 'what askConfirm asks in, one question at a time; the button says what it does',
     specimen: () => (
-      <button type="button" onClick={() => askConfirm('Clear all assignments?')}>
-        Ask
-      </button>
+      <>
+        <button
+          type="button"
+          onClick={() =>
+            void askConfirm({
+              title: 'Delete “Bug Squad”?',
+              message: 'This will remove all 4 campers from the group.',
+              confirmLabel: 'Delete Group',
+              danger: true,
+            })
+          }
+        >
+          Ask
+        </button>
+        <ConfirmWindow />
+      </>
     ),
   },
   {

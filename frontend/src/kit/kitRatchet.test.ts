@@ -723,8 +723,11 @@ describe('countHits (plan 08: native confirms and direct toast imports)', () => 
     expect(countHits('toastImport', "import { toast } from '../kit/toast'", 'a.ts')).toBe(0)
   })
 
-  it('the kit replacement files are exempt for both measures', () => {
-    expect(exemptHits('windowConfirm', 'kit/confirm.ts', 1)).toBe(0)
+  it('exempts no file from windowConfirm: askConfirm draws its own window', () => {
+    expect(exemptHits('windowConfirm', 'kit/confirm.ts', 1)).toBe(1)
+  })
+
+  it("the toast wrapper's two files are exempt from toastImport", () => {
     expect(exemptHits('toastImport', 'kit/toast.ts', 1)).toBe(0)
     expect(exemptHits('toastImport', 'kit/Toaster.tsx', 1)).toBe(0)
     expect(exemptHits('toastImport', 'test/test-utils.tsx', 1)).toBe(1)

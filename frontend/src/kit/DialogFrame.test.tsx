@@ -127,6 +127,32 @@ describe('DialogFrame', () => {
     expect(() => fireEvent.click(b.container.firstElementChild!.firstElementChild!)).not.toThrow()
   })
 
+  it('grown: a card on the page that opens into a window over a scrim, holding the same nodes', () => {
+    const onScrimClick = vi.fn()
+    const at = (open: boolean) => (
+      <DialogFrame variant="grown" open={open} onScrimClick={onScrimClick}>
+        <canvas />
+      </DialogFrame>
+    )
+    const { container, rerender } = render(at(false))
+    const root = () => container.firstElementChild as HTMLElement
+    const drawing = container.querySelector('canvas')
+    expect(root().className).toBe('contents')
+    expect(root().children).toHaveLength(1)
+    expect(root().firstElementChild).toHaveClass('card-lodge', 'isolate')
+
+    rerender(at(true))
+    expect(root()).toHaveClass('fixed', 'inset-0', 'z-50')
+    expect(root().lastElementChild).not.toHaveClass('card-lodge')
+    expect(container.querySelector('canvas')).toBe(drawing)
+    fireEvent.click(root().firstElementChild as HTMLElement)
+    expect(onScrimClick).toHaveBeenCalledTimes(1)
+
+    rerender(at(false))
+    expect(root().children).toHaveLength(1)
+    expect(container.querySelector('canvas')).toBe(drawing)
+  })
+
   it('social-graph: open shows the black scrim, closed the transparent one', () => {
     const open = render(
       <DialogFrame variant="social-graph" open>

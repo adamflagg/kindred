@@ -26,7 +26,7 @@ vi.mock('../../hooks/useApiWithAuth', () => ({
   useApiWithAuth: () => ({ fetchWithAuth, isAuthenticated: true, isAuthLoading: false }),
 }))
 vi.mock('../../hooks/useCurrentYear', () => ({ useYear: () => 2026 }))
-vi.mock('../../kit/confirm', () => ({ askConfirm: () => true }))
+vi.mock('../../kit/confirm', () => ({ askConfirm: () => Promise.resolve(true) }))
 vi.mock('../../hooks/useTheme', () => ({ useTheme: () => ({ resolvedTheme: 'light' }) }))
 
 let client: QueryClient

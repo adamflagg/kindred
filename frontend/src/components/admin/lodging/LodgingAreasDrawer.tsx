@@ -34,6 +34,7 @@ import { invalidateLodgingRegistryQueries } from '../../../utils/queryKeys'
 import { KIT_FIELD } from '../../../kit/tokens'
 import { LABEL } from './lodgingStyles'
 import { askConfirm } from '../../../kit/confirm'
+import type { LodgingAreaRecord } from '../../../types/lodging'
 
 function slugify(name: string): string {
   return name
@@ -115,6 +116,24 @@ export function LodgingAreasDrawer({ open, onClose }: LodgingAreasDrawerProps) {
     await run(() => reorderLodgingAreas(next.map((a) => a.id)), 'Failed to reorder the areas')
   }
 
+  /**
+   * The units table never offers delete at all (spec §3.8). Areas must, since an area with no units is genuinely
+   * removable, and an empty area deletes silently and unrecoverably without this question.
+   */
+  const remove = async (area: LodgingAreaRecord) => {
+    const yes = await askConfirm({
+      title: `Delete the area “${area.name}”?`,
+      message: 'This cannot be undone.',
+      confirmLabel: 'Delete Area',
+      danger: true,
+    })
+    if (!yes) return
+    await run(
+      () => deleteLodgingArea(area.id),
+      `Cannot delete ${area.name} while units still belong to it.`
+    )
+  }
+
   return (
     <SideSheet open={open} onClose={onClose}>
       <div className="flex items-start justify-between gap-3">
@@ -173,19 +192,7 @@ export function LodgingAreasDrawer({ open, onClose }: LodgingAreasDrawerProps) {
             )}
             <button
               type="button"
-              onClick={() => {
-                // The units table never offers delete at all (spec §3.8).
-                // Areas must, since an area with no units is genuinely
-                // removable — and an empty area deletes silently and
-                // unrecoverably without this confirmation.
-                if (!askConfirm(`Delete the area “${area.name}”? This cannot be undone.`)) {
-                  return
-                }
-                void run(
-                  () => deleteLodgingArea(area.id),
-                  `Cannot delete ${area.name} while units still belong to it.`
-                )
-              }}
+              onClick={() => void remove(area)}
               aria-label={`Delete ${area.name}`}
               className={KIT_LINK_SM_DANGER}
             >

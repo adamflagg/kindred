@@ -9,6 +9,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { AskedWindow } from '../../../test/AskedWindow'
 import { CurrentYearContext, type CurrentYearContextType } from '../../../hooks/useCurrentYear'
 
 const deleteLodgingAlias = vi.fn()
@@ -85,8 +86,6 @@ beforeEach(() => {
   deleteLodgingAlias.mockReset().mockResolvedValue(undefined)
   listLodgingUnits.mockReset().mockResolvedValue([])
   listLodgingAliases.mockReset().mockResolvedValue(ALIAS_ROWS)
-  // jsdom has no confirm(); default to "the staffer clicked OK".
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
 })
 
 const YEAR_CONTEXT: CurrentYearContextType = {
@@ -101,6 +100,7 @@ function wrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <CurrentYearContext.Provider value={YEAR_CONTEXT}>{children}</CurrentYearContext.Provider>
+      <AskedWindow />
     </QueryClientProvider>
   )
 }
@@ -315,7 +315,11 @@ describe('LodgingAliasesPanel — deleting an alias', () => {
 
     await user.click(screen.getByRole('button', { name: 'Delete Old Hall' }))
 
-    expect(window.confirm).toHaveBeenCalled()
+    expect(screen.getByRole('dialog', { name: 'Delete the alias “Old Hall”?' })).toHaveTextContent(
+      'Any cabin name it resolved returns to the unresolved queue.'
+    )
+    expect(deleteLodgingAlias).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Delete Alias' }))
     await waitFor(() => {
       expect(deleteLodgingAlias).toHaveBeenCalledWith('a3')
     })
@@ -332,7 +336,6 @@ describe('LodgingAliasesPanel — deleting an alias', () => {
   })
 
   it('deletes nothing when the staffer cancels', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(false)
     const user = userEvent.setup()
     render(<LodgingAliasesPanel />, { wrapper })
     await waitFor(() => {
@@ -340,7 +343,9 @@ describe('LodgingAliasesPanel — deleting an alias', () => {
     })
 
     await user.click(screen.getByRole('button', { name: 'Delete Old Hall' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
 
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(deleteLodgingAlias).not.toHaveBeenCalled()
   })
 })

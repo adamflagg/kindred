@@ -60,7 +60,7 @@ vi.mock('../lib/pocketbase', () => ({
   getCurrentUserEmail: () => 'test@example.com',
 }))
 vi.mock('../kit/toast', () => ({ toast: { error: toastError, success: vi.fn() } }))
-vi.mock('../kit/confirm', () => ({ askConfirm: () => true }))
+vi.mock('../kit/confirm', () => ({ askConfirm: () => Promise.resolve(true) }))
 vi.mock('../hooks/useCurrentYear', () => ({ useYear: () => 2026 }))
 vi.mock('../hooks/useGroupConflictConfirm', () => ({
   useGroupConflictConfirm: () => ({

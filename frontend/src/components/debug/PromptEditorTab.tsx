@@ -23,6 +23,7 @@ import { Picker } from '../../kit/Picker'
 import { Toolbar, ToolbarLabel } from '../../kit/Toolbar'
 import { Card } from '../../kit/CardSurface'
 import { askConfirm } from '../../kit/confirm'
+import { hasOpenModal } from '../../kit/modalStack'
 import { KIT_BTN } from '../../kit/tokens'
 
 /**
@@ -216,10 +217,14 @@ export function PromptEditorTab() {
     }
   }, [selectedPrompt, hasUnsavedChanges, editorContent, updatePromptMutation])
 
-  const handlePickPrompt = (name: string) => {
+  const handlePickPrompt = async (name: string) => {
     if (
       hasUnsavedChanges &&
-      !askConfirm('You have unsaved changes. Are you sure you want to switch prompts?')
+      !(await askConfirm({
+        title: 'Switch prompts?',
+        message: 'You have unsaved changes. Switching drops them.',
+        confirmLabel: 'Switch Prompt',
+      }))
     ) {
       return
     }
@@ -236,7 +241,8 @@ export function PromptEditorTab() {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 's') {
         e.preventDefault()
-        void handleSave()
+        // Not while it asks whether to drop these edits.
+        if (!hasOpenModal()) void handleSave()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
@@ -278,7 +284,7 @@ export function PromptEditorTab() {
                 }))}
                 placeholder="Select a prompt..."
                 disabled={isLoadingList}
-                onChange={handlePickPrompt}
+                onChange={(name) => void handlePickPrompt(name)}
               />
             </ToolbarLabel>
             {selectedPromptMeta && (

@@ -4,9 +4,10 @@
  * The panel must reserve bottom space (pb-20) when the action bar is visible,
  * so the fixed-bottom bar isn't covered by the panel.
  */
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { AskedWindow } from '../test/AskedWindow'
 
 // Controls what each useQuery returns — swap per test. Splitting by queryKey
 // prevents the false-positive where groups and members queries share a fixture.
@@ -964,30 +965,64 @@ describe('LockGroupPanel — deleting the selected group clears selectedGroupId'
     updated: '',
   }
 
-  it('calls onGroupSelect(null) when the selected group is deleted', () => {
+  it('asks first, then calls onGroupSelect(null) when the selected group is deleted', async () => {
     const onGroupSelect = vi.fn()
     mockQueryData = [testGroup]
     mockContext.membersByGroup = { 'group-abc': [] }
 
-    // Mock window.confirm to return true (user confirms deletion)
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
-
     render(
-      <LockGroupPanel
-        isOpen={true}
-        onClose={() => {}}
-        sessionPbId="sess-1"
-        scenarioId="scn-1"
-        selectedGroupId="group-abc"
-        onGroupSelect={onGroupSelect}
-      />
+      <>
+        <LockGroupPanel
+          isOpen={true}
+          onClose={() => {}}
+          sessionPbId="sess-1"
+          scenarioId="scn-1"
+          selectedGroupId="group-abc"
+          onGroupSelect={onGroupSelect}
+        />
+        <AskedWindow />
+      </>
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete group' }))
 
-    expect(onGroupSelect).toHaveBeenCalledWith(null)
+    expect(screen.getByRole('dialog', { name: 'Delete "Emma Squad"?' })).toBeInTheDocument()
+    expect(onGroupSelect).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Group' }))
+    await waitFor(() => expect(onGroupSelect).toHaveBeenCalledWith(null))
+  })
 
-    vi.restoreAllMocks()
+  it.each([
+    [0, 'No camper is in it.'],
+    [1, 'This will remove its 1 camper from the group.'],
+    [2, 'This will remove all 2 campers from the group.'],
+  ])('says what goes with a group of %i, and Cancel deletes nothing', (count, words) => {
+    const onGroupSelect = vi.fn()
+    mockGroups = [testGroup]
+    mockMembers = Array.from({ length: count }, (_, i) => ({
+      id: `m${String(i)}`,
+      group: 'group-abc',
+      attendee: `att-${String(i)}`,
+    }))
+    render(
+      <>
+        <LockGroupPanel
+          isOpen={true}
+          onClose={() => {}}
+          sessionPbId="sess-1"
+          scenarioId="scn-1"
+          selectedGroupId="group-abc"
+          onGroupSelect={onGroupSelect}
+        />
+        <AskedWindow />
+      </>
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete group' }))
+    expect(screen.getByRole('dialog', { name: 'Delete "Emma Squad"?' })).toHaveTextContent(words)
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog', { name: /^Delete/ })).toBeNull()
+    expect(onGroupSelect).not.toHaveBeenCalled()
   })
 })
 

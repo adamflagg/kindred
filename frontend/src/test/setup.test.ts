@@ -38,11 +38,6 @@ describe('test setup browser stubs', () => {
     expect(vi.mocked(console.warn)).not.toHaveBeenCalled()
   })
 
-  it('answers window.confirm with "cancel" without reporting it missing', () => {
-    expect(window.confirm('Remove Emma Johnson?')).toBe(false)
-    expect(reported).toEqual([])
-  })
-
   it('follows a clicked link nowhere without reporting navigation missing', async () => {
     const link = document.createElement('a')
     link.href = '/summer/sessions'

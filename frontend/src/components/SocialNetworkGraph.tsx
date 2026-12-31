@@ -9,6 +9,7 @@ import cytoscapeSvg from 'cytoscape-svg'
 import { useYear } from '../hooks/useCurrentYear'
 import { useBunkNames } from '../hooks/useBunkNames'
 import { Network } from 'lucide-react'
+import { DialogFrame } from '../kit/DialogFrame'
 import { FailedLine, QueryGuard } from '../kit/QueryGuard'
 import CamperDetailsPanel from './CamperDetailsPanel'
 import clsx from 'clsx'
@@ -739,29 +740,8 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
 
   return (
     <>
-      {/* Backdrop - only shown when expanded */}
-      {isExpanded && (
-        // Decorative full-viewport dismiss backdrop for the expanded view;
-        // `aria-hidden` marks it non-perceivable rather than bolting on a
-        // fake interactive role. The keyboard equivalent is the Escape
-        // listener above (handleEscape), not an onKeyDown on this element.
-        <div
-          className="fixed inset-0 z-40 bg-black/50"
-          onClick={handleExpandToggle}
-          aria-hidden="true"
-        />
-      )}
-
-      {/* Main container - card style when normal, fixed fullscreen when expanded */}
-      <div
-        className={clsx(
-          'flex flex-col overflow-hidden',
-          isExpanded
-            ? 'bg-card border-border shadow-lodge-xl fixed inset-4 z-50 rounded-2xl border'
-            : // Its toolbar (z-30) stays inside the card, or it covers the page's tabs as the page scrolls.
-              'card-lodge isolate'
-        )}
-      >
+      {/* The scrim's keyboard equivalent is the Escape listener above (handleEscape). */}
+      <DialogFrame variant="grown" open={isExpanded} onScrimClick={handleExpandToggle}>
         <ToolbarRow variant="graphHead">
           <ToolbarText variant="graphTitle">
             <Network className="text-primary h-5 w-5 shrink-0" />
@@ -892,7 +872,7 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
         </QueryGuard>
 
         {showHelp && <GraphHelp />}
-      </div>
+      </DialogFrame>
 
       {/* Camper detail panel — opens when a node is tapped (#35). */}
       {shownGraph && selectedNodeId != null && (

@@ -435,6 +435,21 @@ function LockGroupPanel({
     },
   })
 
+  const askToDelete = async (group: { id: string; name?: string }, count: number) => {
+    const yes = await askConfirm({
+      title: group.name ? `Delete "${group.name}"?` : 'Delete this group?',
+      message:
+        count === 0
+          ? 'No camper is in it.'
+          : count === 1
+            ? 'This will remove its 1 camper from the group.'
+            : `This will remove all ${String(count)} campers from the group.`,
+      confirmLabel: 'Delete Group',
+      danger: true,
+    })
+    if (yes) deleteGroupMutation.mutate(group.id)
+  }
+
   // Delete group mutation
   const deleteGroupMutation = useMutation({
     // Its members go with it: PocketBase cascades the delete.
@@ -638,14 +653,7 @@ function LockGroupPanel({
                           <button
                             onClick={(e) => {
                               e.stopPropagation()
-                              const displayName = group.name || 'this group'
-                              if (
-                                askConfirm(
-                                  `Delete "${displayName}"? This will remove all ${members.length} campers from the group.`
-                                )
-                              ) {
-                                deleteGroupMutation.mutate(group.id)
-                              }
+                              void askToDelete(group, members.length)
                             }}
                             className={KIT_GLYPH_BTN}
                             title="Delete group"
