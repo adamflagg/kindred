@@ -8,8 +8,6 @@ import { pageWidth } from './pageWidth'
 export interface CursorCardProps {
   isVisible: boolean
   position: { x: number; y: number }
-  /** The width the viewport clamp assumes, px: waitlist 240. The height is the card's own. */
-  width: number
   /** Gap from the cursor before any flip: waitlist 10. */
   cursorGap: number
   children: ReactNode
@@ -19,13 +17,12 @@ export interface CursorCardProps {
 export function CursorCard({
   isVisible,
   position,
-  width,
   cursorGap,
   children,
 }: CursorCardProps): ReactElement | null {
   const card = useRef<HTMLDivElement>(null)
 
-  // Placed before it is painted, by its own height: a long waitlist makes a tall card.
+  // Placed before it is painted, by its own size: a long waitlist makes a tall card.
   useLayoutEffect(() => {
     const box = card.current
     if (!box) return
@@ -33,7 +30,7 @@ export function CursorCard({
     let left = 0
     let top = 0
     if (position.x > 0 && position.y > 0) {
-      const height = atFullSize(box, (el) => el.offsetHeight)
+      const [width, height] = atFullSize(box, (el) => [el.offsetWidth, el.offsetHeight] as const)
       left = position.x + cursorGap
       top = position.y + cursorGap
       if (left + width > pageWidth()) left = position.x - width - padding
@@ -43,7 +40,7 @@ export function CursorCard({
     }
     box.style.top = `${top}px`
     box.style.left = `${left}px`
-  }, [position.x, position.y, isVisible, width, cursorGap, children])
+  }, [position.x, position.y, isVisible, cursorGap, children])
 
   if (!isVisible) return null
 

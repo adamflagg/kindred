@@ -15,6 +15,7 @@ import { getNiceTicks, calculateBarSizing, useChartTooltip } from './chartUtils'
 
 import { HorizontalBarChart } from './HorizontalBarChart'
 import { StackedHorizontalBarChart } from './StackedHorizontalBarChart'
+import { VerticalStackedBarChart } from './VerticalStackedBarChart'
 
 // New vertical exports
 import {
@@ -149,14 +150,14 @@ describe('useChartTooltip at the right edge', () => {
     vi.restoreAllMocks()
   })
 
-  function xFor(clientX: number): number {
+  function xFor(clientX: number, width = 200): number {
     vi.stubGlobal('innerWidth', 800)
     vi.spyOn(document.documentElement, 'getBoundingClientRect').mockReturnValue(
       new DOMRect(0, 0, 790, 3000)
     )
     const { result } = renderHook(() => useChartTooltip<string>())
     const card = document.createElement('div')
-    card.getBoundingClientRect = () => new DOMRect(0, 0, 200, 80)
+    card.getBoundingClientRect = () => new DOMRect(0, 0, width, 80)
     result.current.tooltipRef.current = card
     act(() => {
       result.current.handleMouseMove({ clientX, clientY: 300 } as MouseEvent, 'Emma Johnson')
@@ -171,6 +172,11 @@ describe('useChartTooltip at the right edge', () => {
 
   it('stays right of the cursor while it fits the page', () => {
     expect(xFor(570)).toBe(582)
+  })
+
+  it('never leaves the page on the left after it turned', () => {
+    // 150 + 12 + 640 = 802 does not fit the page; 150 - 640 - 12 = -502 would be off it
+    expect(xFor(150, 640)).toBe(8)
   })
 
   describe.each([
@@ -335,6 +341,83 @@ describe('useVerticalColumnTooltip', () => {
     })
 
     expect(result.current.tooltip.item).toEqual({ name: 'Test', value: 42 })
+  })
+})
+
+describe('useVerticalColumnTooltip on the very first move', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  const data = ['Grade 5', 'Grade 6'].map((name) => ({ name, girls: 10, total: 10 }))
+
+  /** A chart from `left` to `left + 400`, columns 200 wide; the box as wide as the browser gives it on a 990 page. */
+  function firstBox(column: 0 | 1, { left = 100, width = 300, clientY = 200 } = {}) {
+    vi.spyOn(document.documentElement, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 990, 3000)
+    )
+    const fit = (el: HTMLElement) =>
+      Math.min(width, Math.max(60, 990 - Number.parseFloat(el.style.left)))
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+      this: HTMLElement
+    ) {
+      return this.matches('.fixed') ? fit(this) : 0
+    })
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+      this: HTMLElement
+    ) {
+      return this.matches('.fixed') ? 90 : 0
+    })
+    const { container } = render(
+      <VerticalStackedBarChart
+        title="By grade"
+        segments={[{ key: 'girls', label: 'Girls', color: 'red' }]}
+        data={data}
+      />
+    )
+    const row = container.querySelector('.border-l.items-end') as HTMLElement
+    row.getBoundingClientRect = () => new DOMRect(left, 50, 400, 250)
+    const columns = [...row.querySelectorAll<HTMLElement>('.h-full.flex-col')]
+    columns.forEach((el, i) => {
+      el.getBoundingClientRect = () => new DOMRect(left + 200 * i, 50, 200, 250)
+    })
+    // The browser sends both for one step of the mouse.
+    act(() => {
+      fireEvent.mouseEnter(columns[column] as HTMLElement)
+      fireEvent.mouseMove(columns[column] as HTMLElement, { clientX: left + 50, clientY })
+    })
+    const { style } = container.querySelector('.fixed') as HTMLElement
+    return [style.left, style.top]
+  }
+
+  it('stands right of the column, centred on the pointer', () => {
+    expect(firstBox(0, { width: 200 })).toEqual(['308px', '155px'])
+  })
+
+  it('turns left of the column by its real width', () => {
+    // 608 + 300 is past the chart's end (600 + 40): 400 - 300 - 8
+    expect(firstBox(1, { left: 200 })).toEqual(['92px', '155px'])
+  })
+
+  it('never leaves the page on the left after it turned', () => {
+    // 300 - 300 - 8
+    expect(firstBox(1)).toEqual(['8px', '155px'])
+  })
+
+  it('turns left by its whole width near the right edge of the page', () => {
+    // 900 + 8 leaves it 82 to stand in: 700 - 300 - 8
+    expect(firstBox(1, { left: 500 })).toEqual(['392px', '155px'])
+  })
+
+  it('turns left when the page ends before the chart and its 40 px do', () => {
+    // 768 + 230 = 998 is within the chart's end + 40 (1000), but not on the page of 990: 560 - 230 - 8
+    expect(firstBox(0, { left: 560, width: 230 })).toEqual(['322px', '155px'])
+  })
+
+  it('stays above the bottom of the chart by its real height', () => {
+    // 300 - 90 - 8
+    expect(firstBox(0, { width: 200, clientY: 290 })[1]).toBe('202px')
   })
 })
 

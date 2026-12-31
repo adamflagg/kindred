@@ -12,31 +12,34 @@ function show(
   extra: Partial<Parameters<typeof CursorCard>[0]> = {}
 ) {
   render(
-    <CursorCard isVisible position={position} width={240} cursorGap={10} {...extra}>
+    <CursorCard isVisible position={position} cursorGap={10} {...extra}>
       Emma Johnson
     </CursorCard>
   )
   return document.body.lastElementChild as HTMLElement
 }
 
-/** The card's own height, as the browser would report it. */
+/** The card's own size, as the browser would report it. */
+let width = 240
 let height = 180
 
 describe('CursorCard', () => {
   beforeEach(() => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 800 })
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: 600 })
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(() => width)
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => height)
   })
 
   afterEach(() => {
     vi.restoreAllMocks()
+    width = 240
     height = 180
   })
 
   it('renders nothing when not visible', () => {
     const { container } = render(
-      <CursorCard isVisible={false} position={{ x: 100, y: 100 }} width={240} cursorGap={10}>
+      <CursorCard isVisible={false} position={{ x: 100, y: 100 }} cursorGap={10}>
         x
       </CursorCard>
     )
@@ -55,6 +58,14 @@ describe('CursorCard', () => {
   it('flips left of the cursor near the right edge', () => {
     const card = show({ x: 700, y: 100 })
     expect(card.style.left).toBe('450px')
+  })
+
+  it('a narrow card stays right of the cursor as long as it fits, and turns left by its own width', () => {
+    width = 180
+    // 600 + 10 + 180 = 790
+    expect(show({ x: 600, y: 100 }).style.left).toBe('610px')
+    // 700 - 180 - 10
+    expect(show({ x: 700, y: 100 }).style.left).toBe('510px')
   })
 
   it('flips above near the bottom edge', () => {
@@ -77,7 +88,7 @@ describe('CursorCard', () => {
 
   it('is measured again when its words change under a cursor that stays', () => {
     const card = (words: string) => (
-      <CursorCard isVisible position={{ x: 300, y: 450 }} width={240} cursorGap={10}>
+      <CursorCard isVisible position={{ x: 300, y: 450 }} cursorGap={10}>
         {words}
       </CursorCard>
     )
@@ -109,7 +120,7 @@ describe('CursorCard', () => {
   })
 
   it('a zero gap starts at the cursor', () => {
-    const card = show({ x: 100, y: 100 }, { cursorGap: 0, width: 220 })
+    const card = show({ x: 100, y: 100 }, { cursorGap: 0 })
     expect(card.style.top).toBe('100px')
     expect(card.style.left).toBe('100px')
   })

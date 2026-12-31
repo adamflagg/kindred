@@ -40,7 +40,7 @@ export function WaitlistTooltip({
     : `${formatCount(totalCount)} waitlisted${suffix}`
 
   return (
-    <CursorCard isVisible={isVisible} position={position} width={240} cursorGap={10}>
+    <CursorCard isVisible={isVisible} position={position} cursorGap={10}>
       <div className="text-foreground mb-2 border-b pb-1.5 text-xs font-bold">{headerText}</div>
       {persons.length > 0 ? (
         <>

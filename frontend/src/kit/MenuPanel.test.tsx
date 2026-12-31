@@ -72,6 +72,17 @@ describe('MenuPanel', () => {
     expect((right.container.firstElementChild as HTMLElement).className).toBe(`${base} right-0`)
   })
 
+  it('context-submenu flies out to the left on request', () => {
+    const { container } = render(
+      <MenuPanel variant="context-submenu" align="right">
+        x
+      </MenuPanel>
+    )
+    expect((container.firstElementChild as HTMLElement).className).toBe(
+      'card-lodge shadow-lodge-lg animate-scale-in absolute right-full mr-1 min-w-[160px] p-1'
+    )
+  })
+
   it('scenario-editor drops the card chrome', () => {
     const { container } = render(
       <MenuPanel variant="scenario-editor" align="right">

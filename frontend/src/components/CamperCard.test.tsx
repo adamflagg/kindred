@@ -44,12 +44,16 @@ vi.mock('../hooks', () => ({
   useCamperHistoryContext: () => ({ getLastYearHistory: () => null }),
 }))
 
+const lockGroups = vi.hoisted((): { list: Array<{ id: string; name: string; color: string }> } => ({
+  list: [],
+}))
+
 vi.mock('../contexts/LockGroupContext', () => ({
   useLockGroupContext: () => ({
     addPendingCamper: vi.fn(),
     removePendingCamper: vi.fn(),
     getPendingAnimationDelay: () => 0,
-    groups: [],
+    groups: lockGroups.list,
     addCamperToGroup: vi.fn(),
     getCamperLockGroup: () => null,
     getGroupMembers: () => [],
@@ -148,6 +152,166 @@ describe('CamperCard — context-menu overlay token (kindred#2237)', () => {
   it('registers no token while the context menu is closed', () => {
     render(<CamperCard camper={mockCamper({ person_cm_id: 9002 })} isDraftMode />)
     expect(hasOpenModal()).toBe(false)
+  })
+})
+
+describe('CamperCard: the right-click menu stays on the page', () => {
+  /** As a browser lays them out: a page of 990 by 500, the menu 180 by 210, its "Add to Group" row the last one. */
+  const MENU = { width: 180, height: 210 }
+  const ROW = { width: 170, height: 36, above: 169 }
+  let list = { width: 288, height: 120 }
+
+  const isMenu = (el: Element) => el.matches('[data-context-menu]')
+  const isList = (el: Element) => el.matches('[data-context-menu] .card-lodge')
+  const px = (value: string) => Number.parseFloat(value)
+
+  beforeEach(() => {
+    list = { width: 288, height: 120 }
+    lockGroups.list = [{ id: 'g1', name: 'Emma and Liam', color: '#22c55e' }]
+    vi.stubGlobal('innerHeight', 500)
+    const size = (side: 'width' | 'height') =>
+      function (this: HTMLElement) {
+        if (isList(this)) return list[side]
+        if (!isMenu(this)) return 0
+        return side === 'height' && !this.querySelector('div.relative')
+          ? MENU.height - ROW.height
+          : MENU[side]
+      }
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(size('width'))
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(size('height'))
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element
+    ) {
+      if (this === document.documentElement) return new DOMRect(0, 0, 990, 3000)
+      const menu = this.closest<HTMLElement>('[data-context-menu]')
+      if (!menu || !this.matches('div.relative')) return new DOMRect(0, 0, 0, 0)
+      return new DOMRect(
+        px(menu.style.left) + 5,
+        px(menu.style.top) + ROW.above,
+        ROW.width,
+        ROW.height
+      )
+    })
+  })
+
+  afterEach(() => {
+    lockGroups.list = []
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  async function menuAt(clientX: number, clientY: number): Promise<HTMLElement> {
+    render(<CamperCard camper={mockCamper({ person_cm_id: 9004 })} isDraftMode />)
+    fireEvent.contextMenu(document.querySelector('[data-camper-card]') as HTMLElement, {
+      clientX,
+      clientY,
+    })
+    const item = await screen.findByText('View Details')
+    return item.closest('[data-context-menu]') as HTMLElement
+  }
+
+  async function listAt(clientX: number, clientY: number) {
+    const menu = await menuAt(clientX, clientY)
+    const row = screen.getByText('Add to Group').closest('div.relative') as HTMLElement
+    fireEvent.mouseEnter(row)
+    const box = screen.getByText('Emma and Liam').closest('.absolute') as HTMLElement
+    const rowTop = px(menu.style.top) + ROW.above
+    return { box, top: rowTop + px(box.style.top) }
+  }
+
+  it('opens at the pointer where it fits', async () => {
+    const menu = await menuAt(300, 100)
+    expect([menu.style.left, menu.style.top]).toEqual(['300px', '100px'])
+  })
+
+  it('low in the window it moves up by its own height, so its last item shows', async () => {
+    // 500 - 210 - 8
+    expect((await menuAt(300, 460)).style.top).toBe('282px')
+  })
+
+  it('moves up again when the groups arrive while it is open and add their row', async () => {
+    const groups = lockGroups.list
+    lockGroups.list = []
+    const card = () => <CamperCard camper={mockCamper({ person_cm_id: 9004 })} isDraftMode />
+    const { rerender } = render(card())
+    fireEvent.contextMenu(document.querySelector('[data-camper-card]') as HTMLElement, {
+      clientX: 300,
+      clientY: 460,
+    })
+    const item = await screen.findByText('View Details')
+    const menu = item.closest('[data-context-menu]') as HTMLElement
+    expect(menu.style.top).toBe('318px')
+    lockGroups.list = groups
+    rerender(card())
+    expect(screen.getByText('Add to Group')).toBeInTheDocument()
+    expect(menu.style.top).toBe('282px')
+  })
+
+  it('in a window lower than the menu its first items show', async () => {
+    vi.stubGlobal('innerHeight', 150)
+    expect((await menuAt(300, 100)).style.top).toBe('8px')
+  })
+
+  it('opens the groups to the right of the row where they fit, tops in line', async () => {
+    const { box, top } = await listAt(300, 50)
+    expect(box).toHaveClass('left-full', 'ml-1')
+    expect(top).toBe(219)
+  })
+
+  it('opens the groups to the left when the page ends before they do', async () => {
+    const { box } = await listAt(700, 50)
+    expect(box).toHaveClass('right-full', 'mr-1')
+    expect(box).not.toHaveClass('left-full')
+  })
+
+  it('keeps them on the right when the left has no room either', async () => {
+    list = { width: 700, height: 120 }
+    expect((await listAt(400, 50)).box).toHaveClass('left-full')
+  })
+
+  it.each([
+    ['right', 300, 'left-full'],
+    ['left', 700, 'right-full'],
+  ])(
+    'the gap to a list on the %s is still the row, so crossing it keeps the list',
+    async (_side, x, edge) => {
+      const { box } = await listAt(x, 50)
+      const gap = box.parentElement?.querySelector('[data-row-gap]')
+      expect(gap).toHaveClass('absolute', 'w-1', edge)
+    }
+  )
+
+  it('opens again without the list that stood open when Escape closed it', async () => {
+    await listAt(300, 100)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => {
+      expect(screen.queryByText('View Details')).toBeNull()
+    })
+    fireEvent.contextMenu(document.querySelector('[data-camper-card]') as HTMLElement, {
+      clientX: 300,
+      clientY: 50,
+    })
+    await screen.findByText('View Details')
+    expect(screen.queryByText('Emma and Liam')).toBeNull()
+  })
+
+  it('low in the window the groups end where the row ends', async () => {
+    // The row ends at 282 + 169 + 36.
+    const { top } = await listAt(300, 460)
+    expect(top + list.height).toBe(487)
+  })
+
+  it('a long list starts at the top of the window, not above it', async () => {
+    list = { width: 288, height: 444 }
+    const { top } = await listAt(300, 100)
+    expect(top).toBe(8)
+  })
+
+  it('a list taller than the window scrolls in it', async () => {
+    const { box } = await listAt(300, 100)
+    // jsdom writes calc(100vh - 16px) its own way.
+    expect(box.style.maxHeight).toBe('calc(-16px + 100vh)')
+    expect(box.style.overflowY).toBe('auto')
   })
 })
 
