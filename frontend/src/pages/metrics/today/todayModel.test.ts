@@ -377,6 +377,12 @@ describe('todayNotes', () => {
       }).find((n) => n.key === 'same')?.text
     expect(same({ total: true })).toMatch(/today is day 91/)
     expect(same({ total: true })).toContain(' The total counts every session in both years. ')
+    // Several sessions picked (#3513): the total is theirs, and so is what the headline counts once
+    const several = same({ total: true, severalPicked: true })
+    expect(several).toContain(
+      ' The total adds up the picked sessions, and what each compares with. '
+    )
+    expect(several).toContain('with sessions picked, the headline counts each camper in them once.')
     expect(same({ total: true, byLength: true })).toContain(
       ' The total adds them up, with any 2026 session of that length not offered this year. '
     )

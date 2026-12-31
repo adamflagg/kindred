@@ -212,7 +212,7 @@ const outsideNote = (
     return (
       <>
         <Term>{label}</Term>: a camper in two linked sessions is compared once on their row and
-        counts twice in {section.label}.
+        counts twice in {section.totalLabel}.
       </>
     )
   const years = SEASONS.flatMap(([back, , parts]) => {
@@ -227,7 +227,7 @@ const outsideNote = (
   })
   return (
     <>
-      <Term>{label}</Term> counts in {section.label} but in no session:{' '}
+      <Term>{label}</Term> counts in {section.totalLabel} but in no session:{' '}
       {years.map((text, i) => (
         <Fragment key={i}>
           {i > 0 && '; '}
@@ -248,7 +248,7 @@ function unmatchedNote(section: SectionInView, read: ForecastRead) {
   if (change == null || !alone.length) return []
   const text = (
     <>
-      {section.label}&apos;s {fmtSigned(change)} also counts sessions with no match in{' '}
+      {section.totalLabel}&apos;s {fmtSigned(change)} also counts sessions with no match in{' '}
       {String(read.year - 1)}:{' '}
       {counted(
         alone.map((s) => ({ name: s.session_name, prior: s.enrolled })),

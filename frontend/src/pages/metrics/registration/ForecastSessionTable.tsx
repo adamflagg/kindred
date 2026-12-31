@@ -315,7 +315,7 @@ export function ForecastSessionTable({
       </tbody>
       {section.withTotal && section.total && (
         <tfoot>
-          <SessionRow row={section.total} name={section.label} kind="total" read={read} />
+          <SessionRow row={section.total} name={section.totalLabel} kind="total" read={read} />
         </tfoot>
       )}
     </ForecastFrame>

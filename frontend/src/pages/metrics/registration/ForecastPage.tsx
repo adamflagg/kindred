@@ -34,6 +34,7 @@ import { WaitingLine, WaitingScope } from '../../../kit/WaitingLine'
 import { pctColor } from './forecastFormat'
 import {
   PRIOR_FIELDS,
+  PICKED_TOTAL,
   SUMMER_TOTAL,
   countsLessThanEnrolled,
   maxCountsLessThanEnrolled,
@@ -47,8 +48,16 @@ import { ForecastFrame, ForecastHeading, ForecastNotes, type ForecastRead } from
 import { ForecastLengthTable } from './ForecastLengthTable'
 import { ForecastPrograms } from './ForecastPrograms'
 import { csvBasisOf, programCsvRows, sectionsOf } from './forecastPrograms'
+import type { PickGroup } from '../../../utils/analyticsPick'
 import { ForecastSessionNotes, GoalCountNote, MaxCountNote } from './ForecastSessionNotes'
 import { ForecastSessionTable, SessionRow } from './ForecastSessionTable'
+
+/** The picker's groups each section holds. */
+const SECTION_GROUPS: Record<string, readonly PickGroup[]> = {
+  camp: ['camp'],
+  quest: ['quests'],
+  teen: ['scit', 'tli'],
+}
 
 export default function ForecastPage() {
   const csvFile = useCsvFilename()
@@ -58,6 +67,8 @@ export default function ForecastPage() {
     selectedTeenType,
     durationParam,
     pickedSessions,
+    several,
+    pick,
     sessionTypesParam,
     viewMode,
     sessions: metricsSessions,
@@ -147,6 +158,10 @@ export default function ForecastPage() {
     short: (year) => (name) => listedSessionName(name, data.session_types ?? {}, year),
   }
 
+  // Several picked: a section only some of whose sessions are picked never totals as the whole group
+  const pickedInPart = (key: string) =>
+    several ? !(SECTION_GROUPS[key] ?? []).every((group) => pick.groups.includes(group)) : false
+  const grandName = several ? PICKED_TOTAL : SUMMER_TOTAL
   const sections: SectionInView[] = buildForecastSections(allSessions, data).map((section) => {
     const outside = showPrior ? section.outside : []
     // One session picked needs no total, so nothing to add up to
@@ -156,6 +171,7 @@ export default function ForecastPage() {
       ...section,
       // One length's sessions are only part of At Camp
       label: byLengths ? 'Total' : section.label,
+      totalLabel: byLengths || pickedInPart(section.key) ? 'Total' : section.label,
       outside: withTotal ? outside : [],
       withTotal,
       // A cabin stays under its session. MG-8: a sort left on a prior column that is no longer shown leaves the rows in
@@ -263,6 +279,7 @@ export default function ForecastPage() {
                     ...csvColumns,
                     year: currentYear,
                     grandTotal: showGrandTotal ? grand_total : null,
+                    grandName,
                   }),
                   ...(shown ? programCsvRows(shown, csvColumns) : []),
                 ]}
@@ -344,7 +361,7 @@ export default function ForecastPage() {
           {showGrandTotal && (
             <ForecastFrame>
               <tbody>
-                <SessionRow row={grand_total} name={SUMMER_TOTAL} kind="total" read={read} />
+                <SessionRow row={grand_total} name={grandName} kind="total" read={read} />
               </tbody>
             </ForecastFrame>
           )}

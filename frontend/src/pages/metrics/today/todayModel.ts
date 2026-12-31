@@ -452,6 +452,8 @@ interface NoteInputs {
   readonly merge?: boolean
   /** A length is picked: the headline and Pace compare it whole, Session fill each session with its own match. */
   readonly byLength?: boolean
+  /** Several sessions or groups are picked together. */
+  readonly severalPicked?: boolean
   /** Session fill's total compares every session: not one picked, and there is a same day. */
   readonly total?: boolean
   /** The by-length table shows under Session fill. */
@@ -463,7 +465,7 @@ interface NoteInputs {
 /** The page's numbered notes (decision 11), in page order, only the ones that show; never on hover. */
 export function todayNotes(i: NoteInputs): TodayNote[] {
   const py = String(i.priorYear)
-  const fold = `A ${py} embedded session with no ${String(i.priorYear + 1)} match is added to the ${py} figure of the session whose dates contain it (dotted figures show the breakdown)${i.byLength ? '' : '; with one session picked, the headline counts each camper in them once'}.`
+  const fold = `A ${py} embedded session with no ${String(i.priorYear + 1)} match is added to the ${py} figure of the session whose dates contain it (dotted figures show the breakdown)${i.byLength ? '' : `; with ${i.severalPicked ? 'sessions' : 'one session'} picked, the headline counts each camper in them once`}.`
   const split = i.split
     ? ` When several ${String(i.priorYear + 1)} sessions continue one ${py} session, they compare with it together, each camper counted once.`
     : ''
@@ -474,7 +476,9 @@ export function todayNotes(i: NoteInputs): TodayNote[] {
     ? ''
     : i.byLength
       ? ` The total adds them up, with any ${py} session of that length not offered this year.`
-      : ` The total counts every session in both years.`
+      : i.severalPicked
+        ? ` The total adds up the picked sessions, and what each compares with.`
+        : ` The total counts every session in both years.`
   const lengths =
     i.lengths && !i.byLength
       ? ` By program length sets every session of a length in ${String(i.priorYear + 1)} beside every one in ${py}, all-gender cabins with their session.`
@@ -521,7 +525,7 @@ export function todayNotes(i: NoteInputs): TodayNote[] {
     ['fill', fill, i.fill !== null || !i.fillFailed],
     [
       'pace',
-      `Pace: camper-sessions enrolled on each day, from the day the office enrolled them until the day they cancelled. Today's point is Session fill's total. ${py} is who was enrolled on the same registration day, in every session ${i.byLength ? 'of that length' : 'that season ran'}.`,
+      `Pace: camper-sessions enrolled on each day, from the day the office enrolled them until the day they cancelled. Today's point is Session fill's total. ${py} is who was enrolled on the same registration day, in ${i.byLength ? 'every session of that length' : i.severalPicked ? 'the sessions the picked ones compare with' : 'every session that season ran'}.`,
       true,
     ],
     [

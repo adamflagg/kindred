@@ -82,6 +82,8 @@ export const maxCountsLessThanEnrolled = (
 
 /** The row that adds every summer section up. Weekend and Bay Area programs are never in it. */
 export const SUMMER_TOTAL = 'Summer total'
+/** The same row with several things picked, which is not all of summer. */
+export const PICKED_TOTAL = 'Everything picked'
 
 export const cabinLabel = (cabin: SessionForecast, year: number) =>
   `incl. ${sessionName(cabin.session_name, 'short', year)}`
@@ -241,6 +243,8 @@ export function forecastCsvHeaders(
 
 export interface SectionInView extends ForecastSection {
   readonly withTotal: boolean
+  /** What the total row adds up: the section, or only the picked part of it. */
+  readonly totalLabel: string
 }
 
 /** Every section's rows in the order on screen, each section's Total after it, the summer total last. */
@@ -250,13 +254,14 @@ export function forecastCsvRows(
     year: number
     withSection: boolean
     grandTotal: SessionForecast | null
+    grandName?: string
     showPrior: boolean
     withInfants?: boolean
     short?: CsvColumns['short']
     picked?: CsvColumns['picked']
   }
 ): CsvLine[] {
-  const { year, grandTotal } = options
+  const { year, grandTotal, grandName = SUMMER_TOTAL } = options
   const columns: CsvColumns = { ...options, withInfants: options.withInfants ?? false }
   const out: CsvLine[] = []
   for (const section of sections) {
@@ -278,6 +283,6 @@ export function forecastCsvRows(
     if (section.withTotal && section.total)
       out.push(csvLine(columns, section.label, 'Total', section.total))
   }
-  if (grandTotal) out.push(csvLine(columns, '', SUMMER_TOTAL, grandTotal))
+  if (grandTotal) out.push(csvLine(columns, '', grandName, grandTotal))
   return out
 }
