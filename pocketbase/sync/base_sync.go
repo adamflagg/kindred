@@ -117,6 +117,10 @@ type BaseSyncService struct {
 	// custom-values services set it so that a cabin value and the record of its being cleared go
 	// together (cabinClears.deleteRow).
 	deleteOrphanRow func(record *core.Record) error
+	// earlierRejected is how many records the run had rejected before the list it is on, set by the
+	// jobs that fill several tables from one Stats (staff_lookups, financial_lookups). A guard must
+	// not take another list's rejections for the reason this one is short.
+	earlierRejected int
 }
 
 // NewBaseSyncService creates a new base sync service
@@ -220,6 +224,9 @@ func (b *BaseSyncService) TrackProcessedCompositeKey(compositeKey string, year i
 //   - getIDFunc: Function to extract the composite key from a record for comparison
 //   - entityName: Human-readable name for logging (e.g., "session", "attendee")
 //   - filter: Optional filter to restrict which records to check for orphans (e.g., "year = 2025")
+//
+// It has no collapse guard: an empty CampMinder answer clears the table. No job calls it any more. A
+// job sweeps with sweepList, or with DeleteOrphansGuarded when its key has several parts.
 func (b *BaseSyncService) DeleteOrphans(
 	collection string,
 	getIDFunc func(record *core.Record) (string, bool),
@@ -238,7 +245,8 @@ const retiredAtField = "retired_at"
 
 // RetireOrphans is DeleteOrphans for a collection some of whose orphans are retired rather than
 // deleted: retireIf decides per orphan, as in RetireOrphansGuarded. It takes no collapse guard,
-// for the callers DeleteOrphans serves. The collection must carry a retiredAtField date field.
+// so its one caller, sessions, never reaches it with an empty list. The collection must carry a
+// retiredAtField date field.
 func (b *BaseSyncService) RetireOrphans(
 	collection string,
 	getIDFunc func(record *core.Record) (string, bool),
@@ -362,6 +370,39 @@ func (b *BaseSyncService) DeleteOrphansGuarded(
 	return b.deleteOrphans(collection, getIDFunc, entityName, filter, &guard, nil, false)
 }
 
+// sweepList is DeleteOrphansGuarded for a job that fills a table from one short CampMinder list.
+// Such a list is never empty once it has rows, and nothing takes away half of a long one, so either
+// is a broken answer: a refused sweep is returned, and fails the run. A read of the sweep that fails
+// is counted in Stats.Errors, which fails the run too.
+//
+// It stays apart from DeleteOrphansGuarded because that one's callers build the same key twice, and
+// declare both (grain.go). Here both sides are CompositeKey of the record's one identifier.
+//
+// year is 0 for a table without seasons.
+func (b *BaseSyncService) sweepList(
+	collection string,
+	getIDFunc func(record *core.Record) (string, bool),
+	entityName string,
+	filter string,
+	year int,
+) error {
+	guard := OrphanSweepGuard{
+		Entity:   collection,
+		Year:     year,
+		Computed: len(b.ProcessedKeys),
+		Hint:     "CampMinder's list came back empty or far too short. Nothing was deleted; run the job again",
+	}
+	err := b.deleteOrphans(collection, getIDFunc, entityName, filter, &guard, nil, false)
+	if isSweepRefusal(err) {
+		return wrapOrphanSweepError(err)
+	}
+	if err != nil {
+		slog.Error("Error deleting orphans", "collection", collection, "error", err)
+		b.Stats.Errors++
+	}
+	return nil
+}
+
 // skipSweepForRejections reports whether this run rejected a record, which makes
 // every sweep the service performs unsafe, and logs the reason when it did.
 //
@@ -371,7 +412,7 @@ func (b *BaseSyncService) DeleteOrphansGuarded(
 // service has to remember, and forgetting it is silent: the sweep runs and the row
 // is gone (kindred#2295).
 //
-// These five entry points -- the three DeleteOrphans forms, RetireOrphans and
+// These six entry points -- the three DeleteOrphans forms, sweepList, RetireOrphans and
 // RetireOrphansGuarded -- are the whole exposed surface. The one hand-rolled sweep a rejecting service owns,
 // PersonsSync.deleteHouseholdOrphans, is structurally exempt rather than overlooked --
 // it builds its key set upstream of the transform that rejects, so nothing is ever
@@ -486,7 +527,7 @@ func (b *BaseSyncService) deleteOrphans(
 		// rejection turn an unrelated collapse into a warning; failing on Check
 		// first would turn warn-only rejections into a red run. The accounting is
 		// what separates the two, with no threshold guessed (kindred#2299).
-		guard.Rejected = b.Stats.Rejected
+		guard.Rejected = b.Stats.Rejected - b.earlierRejected
 		if guardErr := guard.Check(inspected); guardErr != nil &&
 			!guard.RejectionsExplainShortfall(inspected) {
 			return guardErr

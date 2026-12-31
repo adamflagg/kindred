@@ -62,11 +62,6 @@ func (s *BunksSync) Sync(ctx context.Context) error {
 		return fmt.Errorf("fetching bunks: %w", err)
 	}
 
-	if len(bunks) == 0 {
-		slog.Info("No bunks to sync")
-		return nil
-	}
-
 	slog.Info("Fetched bunks from CampMinder", "count", len(bunks))
 	s.SyncSuccessful = true
 
@@ -97,13 +92,13 @@ func (s *BunksSync) Sync(ctx context.Context) error {
 
 		// Track as processed using base class tracking
 		yearValue := pbData["year"]
-		year, ok := yearValue.(int)
+		bunkYear, ok := yearValue.(int)
 		if !ok {
 			slog.Error("Invalid year type in pbData")
 			s.Stats.Rejected++
 			continue
 		}
-		s.TrackProcessedKey(key, year)
+		s.TrackProcessedKey(key, bunkYear)
 
 		// Process the record - specify fields to compare (excluding year for idempotency)
 		compareFields := []string{"cm_id", "name", "gender", "is_active", "sort_order", "area_id"}
@@ -119,7 +114,7 @@ func (s *BunksSync) Sync(ctx context.Context) error {
 	}
 
 	// Delete orphans using base class tracking
-	if err := s.DeleteOrphans(
+	sweepErr := s.sweepList(
 		"bunks",
 		func(record *core.Record) (string, bool) {
 			// Build composite key from record for comparison
@@ -137,10 +132,8 @@ func (s *BunksSync) Sync(ctx context.Context) error {
 		},
 		"bunk",
 		filter, // Use the same year filter
-	); err != nil {
-		slog.Error("Error deleting orphans", "error", err)
-		s.Stats.Errors++
-	}
+		year,
+	)
 
 	// Force WAL checkpoint
 	if err := s.ForceWALCheckpoint(); err != nil {
@@ -148,7 +141,7 @@ func (s *BunksSync) Sync(ctx context.Context) error {
 	}
 
 	s.LogSyncComplete("Bunks")
-	return nil
+	return sweepErr
 }
 
 // transformBunkToPB transforms CampMinder bunk data to PocketBase format

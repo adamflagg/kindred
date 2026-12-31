@@ -238,8 +238,14 @@ After processing all CampMinder records, delete PocketBase records that no longe
 
 ### Simple key orphan deletion (re-queries PocketBase):
 
+`sweepList` refuses an empty answer, and one with fewer than half as many entries as the 20 or more rows
+stored. It returns the refusal: return it at the end of `Sync`, so that the run fails. Its last argument is
+the season, 0 for a table without seasons. Track only keys that `getIDFunc` can return: a tracked key whose
+row the sweep leaves out makes a short answer look longer. `DeleteOrphans` has no guard and no job uses it. A key made of several
+parts goes through `DeleteOrphansGuarded`.
+
 ```go
-s.DeleteOrphans("widgets",
+sweepErr := s.sweepList("widgets",
     func(record *core.Record) (string, bool) {
         cmID, _ := record.Get("cm_id").(float64)
         yearVal, _ := record.Get("year").(float64)
@@ -250,6 +256,7 @@ s.DeleteOrphans("widgets",
     },
     "widget",
     filter,
+    year,
 )
 ```
 
@@ -353,7 +360,7 @@ hits are prose in the census tests' own comments and because `householdStats.Rej
 contains the same substring.
 
 **Before you reclassify a site, check that its sweep is actually guarded.** The _rejection_
-arm reaches `DeleteOrphans`, `DeleteOrphansGuarded` and `DeleteOrphansFromPreloaded` — every
+arm reaches `DeleteOrphans`, `sweepList`, `DeleteOrphansGuarded` and `DeleteOrphansFromPreloaded` — every
 sweep that routes through `BaseSyncService`, which is the only thing that fills in
 `OrphanSweepGuard.Rejected`. Seven services (`aid_postings`,
 `camper_dietary`, `camper_transportation`, `family_camp_derived`, `financial_aid_applications`,

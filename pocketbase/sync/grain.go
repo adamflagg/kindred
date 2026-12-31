@@ -142,36 +142,36 @@ type ServiceGrain struct {
 var serviceGrainDeclarations = []ServiceGrain{
 	// ---------------------------------------------------------------- Global
 	// Cross-year definition tables, refreshed by the Sunday-2am cron. Every one
-	// of them writes through ProcessSimpleRecordGlobal and sweeps through the
-	// UNGUARDED DeleteOrphans, so none has a DeleteOrphansGuarded call site to
-	// read a key pair off.
+	// of them writes through ProcessSimpleRecordGlobal and sweeps through sweepList,
+	// which has the collapse guard but one identifier for a key, so none has a
+	// DeleteOrphansGuarded call site to read a key pair off.
 
 	{Service: "person_tag_defs", Writes: []CollectionGrain{{
 		Collection: "person_tag_defs",
-		NoGrain: "ProcessSimpleRecordGlobal + unguarded DeleteOrphans " +
-			"(person_tag_definitions.go); no guarded sweep, so a key declared here " +
+		NoGrain: "ProcessSimpleRecordGlobal + sweepList (person_tag_definitions.go); " +
+			"both sides key on the tag's name, so a key declared here " +
 			"would be read by nothing and drift unnoticed",
 	}}},
 
 	{Service: "custom_field_defs", Writes: []CollectionGrain{{
 		Collection: "custom_field_defs",
-		NoGrain: "ProcessSimpleRecordGlobal + unguarded DeleteOrphans " +
-			"(custom_field_definitions.go); no guarded sweep",
+		NoGrain: "ProcessSimpleRecordGlobal + sweepList " +
+			"(custom_field_definitions.go); one identifier, no key pair",
 	}}},
 
 	{Service: "staff_lookups", Writes: []CollectionGrain{
 		{
 			Collection: "staff_positions",
 			NoGrain: "one of three lookup tables staff_lookups.go syncs from a single " +
-				"Stats; ProcessSimpleRecordGlobal + unguarded DeleteOrphans",
+				"Stats; ProcessSimpleRecordGlobal + sweepList",
 		},
 		{
 			Collection: "staff_org_categories",
-			NoGrain:    "second of staff_lookups.go's three tables; same unguarded sweep",
+			NoGrain:    "second of staff_lookups.go's three tables; same sweep",
 		},
 		{
 			Collection: "staff_program_areas",
-			NoGrain:    "third of staff_lookups.go's three tables; same unguarded sweep",
+			NoGrain:    "third of staff_lookups.go's three tables; same sweep",
 		},
 	}},
 
@@ -179,17 +179,17 @@ var serviceGrainDeclarations = []ServiceGrain{
 		{
 			Collection: "financial_categories",
 			NoGrain: "one of two lookup tables financial_lookups.go syncs from a single " +
-				"Stats; ProcessSimpleRecordGlobal + unguarded DeleteOrphans",
+				"Stats; ProcessSimpleRecordGlobal + sweepList",
 		},
 		{
 			Collection: "payment_methods",
-			NoGrain:    "second of financial_lookups.go's two tables; same unguarded sweep",
+			NoGrain:    "second of financial_lookups.go's two tables; same sweep",
 		},
 	}},
 
 	{Service: "divisions", Writes: []CollectionGrain{{
 		Collection: "divisions",
-		NoGrain: "ProcessSimpleRecordGlobal + unguarded DeleteOrphans (divisions.go); " +
+		NoGrain: "ProcessSimpleRecordGlobal + sweepList (divisions.go); " +
 			"the only year-less CampMinder table in the source set",
 	}}},
 
@@ -197,8 +197,8 @@ var serviceGrainDeclarations = []ServiceGrain{
 
 	{Service: "session_groups", Writes: []CollectionGrain{{
 		Collection: "session_groups",
-		NoGrain: "ProcessSimpleRecord + unguarded DeleteOrphans (session_groups.go); " +
-			"no guarded sweep",
+		NoGrain: "ProcessSimpleRecord + sweepList (session_groups.go); " +
+			"one identifier, no key pair",
 	}}},
 
 	{Service: "sessions", Writes: []CollectionGrain{{
@@ -255,7 +255,7 @@ var serviceGrainDeclarations = []ServiceGrain{
 
 	{Service: "bunks", Writes: []CollectionGrain{{
 		Collection: "bunks",
-		NoGrain:    "ProcessSimpleRecord + unguarded DeleteOrphans (bunks.go)",
+		NoGrain:    "ProcessSimpleRecord + sweepList (bunks.go)",
 	}}},
 
 	{Service: "bunk_plans", Writes: []CollectionGrain{{

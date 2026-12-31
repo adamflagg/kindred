@@ -2,6 +2,7 @@ package sync
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 
@@ -38,16 +39,25 @@ func (s *StaffLookupsSync) Sync(ctx context.Context) error {
 	// 2. staff_org_categories (no dependencies)
 	// 3. staff_positions (depends on program_areas for relation)
 
-	if err := s.syncProgramAreas(ctx); err != nil {
-		return fmt.Errorf("syncing staff_program_areas: %w", err)
-	}
-
-	if err := s.syncOrgCategories(ctx); err != nil {
-		return fmt.Errorf("syncing staff_org_categories: %w", err)
-	}
-
-	if err := s.syncPositions(ctx); err != nil {
-		return fmt.Errorf("syncing staff_positions: %w", err)
+	// A refused sweep fails the run at its end: the lists after it are still stored.
+	var refused error
+	for _, list := range []struct {
+		table string
+		sync  func(context.Context) error
+	}{
+		{"staff_program_areas", s.syncProgramAreas},
+		{"staff_org_categories", s.syncOrgCategories},
+		{"staff_positions", s.syncPositions},
+	} {
+		s.earlierRejected = s.Stats.Rejected
+		err := list.sync(ctx)
+		if isSweepRefusal(err) {
+			refused = errors.Join(refused, err)
+			continue
+		}
+		if err != nil {
+			return errors.Join(refused, fmt.Errorf("syncing %s: %w", list.table, err))
+		}
 	}
 
 	// Force WAL checkpoint
@@ -56,7 +66,7 @@ func (s *StaffLookupsSync) Sync(ctx context.Context) error {
 	}
 
 	s.LogSyncComplete("Staff Lookups")
-	return nil
+	return refused
 }
 
 // syncProgramAreas syncs staff_program_areas from CampMinder
@@ -121,7 +131,7 @@ func (s *StaffLookupsSync) syncProgramAreas(ctx context.Context) error {
 	}
 
 	// Delete orphans (global table)
-	if err := s.DeleteOrphans(
+	return s.sweepList(
 		"staff_program_areas",
 		func(record *core.Record) (string, bool) {
 			cmIDValue := record.Get("cm_id")
@@ -133,12 +143,8 @@ func (s *StaffLookupsSync) syncProgramAreas(ctx context.Context) error {
 		},
 		"staff program area",
 		"", // No filter - all records
-	); err != nil {
-		slog.Error("Error deleting orphan program areas", "error", err)
-		s.Stats.Errors++
-	}
-
-	return nil
+		0,
+	)
 }
 
 // syncOrgCategories syncs staff_org_categories from CampMinder
@@ -203,7 +209,7 @@ func (s *StaffLookupsSync) syncOrgCategories(ctx context.Context) error {
 	}
 
 	// Delete orphans (global table)
-	if err := s.DeleteOrphans(
+	return s.sweepList(
 		"staff_org_categories",
 		func(record *core.Record) (string, bool) {
 			cmIDValue := record.Get("cm_id")
@@ -215,12 +221,8 @@ func (s *StaffLookupsSync) syncOrgCategories(ctx context.Context) error {
 		},
 		"staff org category",
 		"", // No filter - all records
-	); err != nil {
-		slog.Error("Error deleting orphan org categories", "error", err)
-		s.Stats.Errors++
-	}
-
-	return nil
+		0,
+	)
 }
 
 // syncPositions syncs staff_positions from CampMinder
@@ -292,7 +294,7 @@ func (s *StaffLookupsSync) syncPositions(ctx context.Context) error {
 	}
 
 	// Delete orphans (global table)
-	if err := s.DeleteOrphans(
+	return s.sweepList(
 		"staff_positions",
 		func(record *core.Record) (string, bool) {
 			cmIDValue := record.Get("cm_id")
@@ -304,12 +306,8 @@ func (s *StaffLookupsSync) syncPositions(ctx context.Context) error {
 		},
 		"staff position",
 		"", // No filter - all records
-	); err != nil {
-		slog.Error("Error deleting orphan positions", "error", err)
-		s.Stats.Errors++
-	}
-
-	return nil
+		0,
+	)
 }
 
 // Transform functions

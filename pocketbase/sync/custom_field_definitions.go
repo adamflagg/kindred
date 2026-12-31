@@ -98,8 +98,11 @@ func (s *CustomFieldDefinitionsSync) Sync(ctx context.Context) error {
 				continue
 			}
 
-			// Track as processed (no year - definitions are global)
-			s.TrackProcessedKey(cmID, 0)
+			// Track as processed (no year - definitions are global). The sweep never looks at an uncollected
+			// question, so counting one here would let a list without the others pass its guard.
+			if !uncollectedFieldCMIDs[cmID] {
+				s.TrackProcessedKey(cmID, 0)
+			}
 
 			// Process the record using cm_id as key
 			compareFields := []string{"cm_id", "name", "data_type", "partition", "is_seasonal", "is_array", "is_active"}
@@ -120,7 +123,7 @@ func (s *CustomFieldDefinitionsSync) Sync(ctx context.Context) error {
 	}
 
 	// Delete orphans (no year filter - definitions are global)
-	if err := s.DeleteOrphans(
+	sweepErr := s.sweepList(
 		"custom_field_defs",
 		func(record *core.Record) (string, bool) {
 			cmIDValue := record.Get("cm_id")
@@ -137,10 +140,8 @@ func (s *CustomFieldDefinitionsSync) Sync(ctx context.Context) error {
 		},
 		"custom_field_definition",
 		"", // No filter - all records
-	); err != nil {
-		slog.Error("Error deleting orphans", "error", err)
-		s.Stats.Errors++
-	}
+		0,
+	)
 
 	// Force WAL checkpoint
 	if err := s.ForceWALCheckpoint(); err != nil {
@@ -148,7 +149,7 @@ func (s *CustomFieldDefinitionsSync) Sync(ctx context.Context) error {
 	}
 
 	s.LogSyncComplete("CustomFieldDefinitions")
-	return nil
+	return sweepErr
 }
 
 // transformCustomFieldDefinitionToPB transforms CampMinder custom field definition data to PocketBase format

@@ -664,13 +664,30 @@ nightly sync stops deleting what CampMinder stops returning.
 
 When a season's list comes back empty or far shorter than what is stored, the sweep deletes nothing
 (`OrphanSweepGuard`) and the job ends as failed: Manage › Sync shows "orphan sweep refused" with the
-counts. The rows the run did receive are written. Two jobs still end as successful on a wholly empty
-list that CampMinder also counts as empty, with nothing swept: `bunk_plans` and `bunk_assignments`.
+counts. The rows the run did receive are written. Three jobs still end as successful on a wholly empty
+list that CampMinder also counts as empty, with nothing swept: `bunk_plans`, `bunk_assignments` and `sessions`.
 `persons` does only for a season of fewer than ten people (next section). A sweep, or a pass that links rows after
-they are written, whose own database read or write fails also fails the run: a guarded sweep under the
-same "orphan sweep refused" heading, the rest as a failed database operation. Refresh Bunking and
+they are written, whose own database read or write fails also fails the run: the sweep of a long list under
+the same "orphan sweep refused" heading, the rest as a failed database operation. Refresh Bunking and
 Refresh Housing stop at the first failed job, so a refused clean-up stops them. The hourly run doesn't
 sweep, so its next success replaces a failure of `attendees` on the page; `sync_runs` keeps both.
+
+**The short lists have the same guard** (`sweepList`, `sync/base_sync.go`): tags, custom field definitions,
+program areas, organizational categories, positions, financial categories, payment methods, divisions,
+session groups and bunks. None of them is ever empty once it has rows, so an empty answer with rows stored
+deletes nothing and fails the run. An empty answer into an empty table succeeds. With 20 rows or more
+stored, an answer with fewer than half as many entries is refused too. Below 20 only an empty one is: a
+table of four can really lose three. The guard compares the two counts, not which rows they are. Questions
+Kindred no longer collects are in neither count (`uncollectedFieldCMIDs`): their definitions always stay.
+The two jobs that fill several lists (`staff_lookups`, `financial_lookups`) store and sweep the other lists
+before they end as failed.
+
+If the camp really does remove more than half of a long list at once, the job stays failed and the old
+rows stay, until enough new rows bring the list back above half.
+
+Two sweeps have no such guard. `sessions` doesn't sweep on an empty list, but takes a short one as it is
+(it retires a session something still references and deletes the rest). The households one is in the next
+section.
 
 ### A refused CampMinder request stops `persons` and `bunk_assignments` before they write
 
