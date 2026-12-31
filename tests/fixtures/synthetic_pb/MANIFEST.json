@@ -12,7 +12,7 @@
     "_collections": 115,
     "_externalAuths": 0,
     "_mfas": 0,
-    "_migrations": 251,
+    "_migrations": 252,
     "_otps": 0,
     "_params": 1,
     "_superusers": 0,
@@ -60,8 +60,8 @@
     "camp_sessions": 8,
     "camper_dietary": 0,
     "camper_transportation": 0,
-    "config": 179,
-    "config_sections": 17,
+    "config": 162,
+    "config_sections": 3,
     "custom_field_defs": 0,
     "debug_parse_results": 0,
     "debug_pipeline_runs": 0,
@@ -127,6 +127,6 @@
     "user_roles": 0,
     "users": 0
   },
-  "logical_dump_sha256": "dd1e570e7471cb84d26d73234de0b1afc0548aec8fe0bbdab6cea50f4498b261",
-  "artifact_bytes": 197259
+  "logical_dump_sha256": "dcc4763de8460df06f55ff84c94f68d3ba8d6ef91e29af7247d828e5da9c11e9",
+  "artifact_bytes": 193594
 }

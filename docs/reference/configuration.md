@@ -202,18 +202,16 @@ SOLVER_NUM_WORKERS=8
 
 ## Runtime Configuration (Database)
 
-Runtime configuration is database-driven, not file-driven. Values live in the PocketBase `config` collection (created by `pb_migrations/1500000011_config.js`) and are grouped by `config_sections`. Admins edit the solver's and request processing's in **Summer > Setup** (`/summer/setup`, which opens `/summer/setup/optimizer`). The old `/manage/config` addresses redirect there.
+Runtime configuration is database-driven, not file-driven. Values live in the PocketBase `config` collection (created by `pb_migrations/1500000011_config.js`) and are grouped by `config_sections`. Admins edit the solver's in **Summer > Setup** (`/summer/setup`, which opens `/summer/setup/optimizer`). The old `/manage/config` addresses redirect there.
 
 Every valid key is declared in `CONFIG_SCHEMA` (`bunking/config/schema.py`) and read through `ConfigLoader` (`bunking/config/loader.py`). An unlisted key is rejected, and a required key missing from the database is an error: there are no hardcoded fallbacks for them.
 
 The solver-facing keys include:
 
-- `objective.source_multipliers.share_bunk_with`, `.do_not_share_with`, `.bunking_notes`, `.internal_notes`, `.socialize_preference`
-- `objective.enable_first_boost`, `objective.mutual_request_boost`
+- `objective.source_multipliers.share_bunk_with`, `.do_not_share_with`, `.bunking_notes`, `.internal_notes`
+- `objective.mutual_request_boost`
 - `constraint.age_spread.preferred_bonus`
-- `constraint.level_progression.no_regression`, `constraint.level_progression.no_regression_penalty`
 - `constraint.cabin_minimum_occupancy.penalty`
-- `solver.auto_apply_enabled`, `solver.auto_apply_timeout`
 
 Keep this list short; the full list, ranges, and the constants that are deliberately hardcoded (cabin capacity, grade and age spread caps) are in [Solver Configuration](../guides/solver-configuration.md) and `CONFIG_SCHEMA`.
 
@@ -223,7 +221,7 @@ There is no `config/ai_config.json`, and the `category='ai'` rows were dropped f
 
 - **Provider, key and model** come from the environment: `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL` (see above).
 - **Match and review thresholds** are the `CONFIDENCE_THRESHOLDS` constant in `bunking/sync/bunk_request_processor/core/constants.py` (for example `auto_accept` 0.95 and `resolved` 0.85). Changing one is a code change.
-- **Name-resolution tuning** is the `smart_local_resolution.*` keys in the `config` table, shown in Summer > Setup > Request Processing.
+- **Name-resolution tuning** is constants in `bunking/sync/bunk_request_processor/services/phase2_resolution_service.py`.
 
 See `docs/architecture/bunk-request-pipeline.md` for how the pipeline uses them.
 

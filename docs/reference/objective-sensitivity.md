@@ -11,7 +11,8 @@
 > **Known drift since the snapshot (2026-10-15 audit).** The request-weight
 > table below is still current (`BASE_REQUEST_WEIGHT`, the slot multipliers and
 > the source multipliers all match `bunking/solver/direct_solver.py` and
-> `CONFIG_SCHEMA`). The penalty inventory is not: the `grade_spread_soft` and
+> `CONFIG_SCHEMA`), except the `socialize_with` row: the objective takes no age
+> preference, and its multiplier left with migration `1500000305`. The penalty inventory is not: the `grade_spread_soft` and
 > `age_spread` soft paths were deleted in the Phase 2 config cleanup (grade
 > spread is now hard-only, `MAX_UNIQUE_GRADES_PER_BUNK`; age spread is a hard
 > 24-month cap with an edge-bunk escape hatch at `EDGE_AGE_OVERFLOW_PENALTY`),
@@ -63,9 +64,8 @@ constants in `direct_solver.py` (`BASE_REQUEST_WEIGHT`, `FIRST_/SECOND_/THIRD_PL
 be tuned without a code PR.
 
 Slot ordering: per-camper requests are sorted before the slot stack is
-applied. If `objective.enable_first_boost = 1` (seed: 1), each family's
-`is_first_requested=true` request lands at slot 0 first; everything else
-fills in order.
+applied. Each family's `is_first_requested=true` request lands at slot 0
+first; everything else fills in order.
 
 The mutual boost applies **only** to `bunk_with`. Other source types ignore
 the `mutual` flag — see `add_objective` in `direct_solver.py` and the regression test
