@@ -49,9 +49,13 @@ function Question({ question }: { question: AskedQuestion }) {
             ref={yes}
             type="button"
             className={danger ? KIT_BTN_DANGER : KIT_BTN}
-            // The second half of a double click on what opened this can land here: it is no answer.
+            // What opened this can still be under way when it gets here, and is no answer: the second half of a double
+            // click, or an Enter held down.
             onClick={(e) => {
               if (e.detail <= 1) answer(true)
+            }}
+            onKeyDown={(e) => {
+              if (e.repeat) e.preventDefault()
             }}
           >
             {confirmLabel}

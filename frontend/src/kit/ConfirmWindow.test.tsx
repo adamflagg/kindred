@@ -106,6 +106,14 @@ describe('askConfirm', () => {
     gone()
   })
 
+  it('takes no answer from an Enter still held down from opening it', () => {
+    open()
+    // False: the press was used up, so the browser clicks nothing.
+    expect(fireEvent.keyDown(button('Delete Group'), { key: 'Enter', repeat: true })).toBe(false)
+    expect(fireEvent.keyDown(button('Delete Group'), { key: 'Enter' })).toBe(true)
+    fireEvent.click(button('Cancel'))
+  })
+
   it('asks one question at a time, in the order they came', async () => {
     const { onAnswer } = open()
     const second = vi.fn()
