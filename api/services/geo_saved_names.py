@@ -199,7 +199,7 @@ def list_items(
         kept_from = min(map(counts_from, keepers), default=None)
         split = kept_from or seasons[0] + 1
         parts = [s for s in seasons if s >= split], [s for s in seasons if s < split]
-        newest = next(r for r in reversed(in_view) if _is_about(r, saved.name))
+        newest = next(r for r in reversed(in_view) if _is_about(r, saved.name) and not is_nightly_spot(r))
         return SavedNameItem(
             id=row.id,
             kind=saved.kind,

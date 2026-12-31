@@ -273,9 +273,14 @@ _ONE_NIGHT = timedelta(hours=12)  # both synced seasons' runs are in it, and the
 NO_ANSWER_YET = "OpenStreetMap has not answered yet"
 
 # A family may type more than a town in the town's box. Only words go out, and none that end or begin like a street.
+# A person's name typed there alone reads like a town, so nothing here can hold it back.
 _TOWN_WORDS = re.compile(r"[^\W\d_]+(?:(?:\. |[ .'\u2019-])[^\W\d_]+)*\.?")
 _STREET = re.compile(
-    r".* (?:street|st\.?|road|rd\.?|avenue|ave\.?|lane|drive)|(?:rue|calle|avenida|via|rehov) .*", re.IGNORECASE
+    r".* (?:street|st\.?|road|rd\.?|avenue|ave\.?|lane|drive|close|crescent|way|court|gardens|terrace|place|square|mews"
+    r"|boulevard|blvd\.?)"
+    r"|.*(?:stra\u00dfe|strasse|straat)"
+    r"|(?:rue|avenue|boulevard|chemin|place|calle|avenida|plaza|rua|via|piazza|rehov|derech) .*",
+    re.IGNORECASE,
 )
 
 
@@ -291,14 +296,32 @@ def _is_only_a_town(name: str) -> bool:
     return bool(_TOWN_WORDS.fullmatch(name)) and not _STREET.fullmatch(name)
 
 
-def _towns_abroad(mappings: list[Any]) -> dict[str, str]:
-    """Each town whose campers all live in one country abroad, with that country's two letters."""
+def _countries_of(mappings: list[Any]) -> dict[str, set[str]]:
+    """The countries that each town's campers live in."""
     countries: dict[str, set[str]] = defaultdict(set)
     for m in mappings:
         countries[m.normalized_value].add((m.address_country or "").strip().upper())
+    return countries
+
+
+def _without_other_countries(rows: list[Any], mappings: list[Any]) -> list[Any]:
+    """`rows` without the nightly's spots of a town that isn't the one the season's campers live in, or not surely.
+
+    A town's name doesn't say its country: London was found in England, and this season's campers are from Ontario.
+    """
+    countries = _countries_of(mappings)
+    return [
+        row
+        for row in rows
+        if not is_nightly_spot(row) or countries.get(row.canonical_name, {row.address_country}) == {row.address_country}
+    ]
+
+
+def _towns_abroad(mappings: list[Any]) -> dict[str, str]:
+    """Each town whose campers all live in one country abroad, with that country's two letters."""
     return {
         name: country
-        for name, (country, *others) in sorted(countries.items())
+        for name, (country, *others) in sorted(_countries_of(mappings).items())
         if not others and not is_us(country) and re.fullmatch("[A-Z]{2}", country) and _is_only_a_town(name)
     }
 
@@ -649,7 +672,7 @@ class GeoService:
             self._counted_person_ids(year, active_only, session_types, picked),
         )
         mappings = self._campers_once(mappings_raw, person_ids)
-        overrides = saves_for(year, overrides_raw)
+        overrides = _without_other_countries(saves_for(year, overrides_raw), mappings_raw)
 
         # Names staff approved or created. One without coordinates lacks a spot, not a decision,
         # so it belongs with the listed names.
@@ -766,7 +789,7 @@ class GeoService:
             self._counted_person_ids(year, active_only, session_types, picked),
         )
         signups: list[Any] = mappings_raw
-        overrides = saves_for(year, overrides_raw)
+        overrides = _without_other_countries(saves_for(year, overrides_raw), signups)
         mappings = self._campers_once(signups, person_ids)
         location = self._locations(category, signups)
 
@@ -815,14 +838,12 @@ class GeoService:
         # a save for next season moves nobody in a closed one until Normalize Geo is run for it.
         latest_override_type: dict[str, str] = {}
         for ov in overrides:
-            existing = all_canonicals.get(ov.canonical_name)
-            if is_nightly_spot(ov) and (existing is None or existing.source == "suggested"):
-                if existing:  # the spot of a name nobody approved (`find_towns_abroad`)
-                    existing.has_coords = _saved_coords(ov) is not None
+            if is_nightly_spot(ov):  # decides nothing about the name (`find_towns_abroad`)
                 continue
             latest_override_type[ov.canonical_name] = ov.override_type
             if ov.override_type != "canonical":
                 continue
+            existing = all_canonicals.get(ov.canonical_name)
             has_coords = _saved_coords(ov) is not None or (existing.has_coords if existing else False)
             all_canonicals[ov.canonical_name] = CanonicalEntry(
                 canonical_name=ov.canonical_name,
@@ -837,6 +858,10 @@ class GeoService:
         for name, otype in latest_override_type.items():
             if otype in ("rejected", "merge") and name not in camper_counts:
                 all_canonicals.pop(name, None)
+
+        for ov in overrides:
+            if is_nightly_spot(ov) and _saved_coords(ov) and (entry := all_canonicals.get(ov.canonical_name)):
+                entry.has_coords = True
 
         # Filter by in_use_only (names on a sign-up this season)
         if in_use_only:
@@ -938,11 +963,18 @@ class GeoService:
             ),
         )
         rows, signups = found
+        saves = saves_for(year, rows)
+        if any(map(is_nightly_spot, saves)):
+            towns = await self._page(
+                NORMALIZED_MAPPINGS,
+                {"filter": f'category = "city" && year = {year}', "fields": "id,normalized_value,address_country"},
+            )
+            saves = _without_other_countries(saves, towns)
         places: dict[tuple[str, str], PlaceCoords] = {
             ("school", name): PlaceCoords(category="school", name=name, lat=place.at[0], lng=place.at[1])
             for name, place in self._schools_near_their_campers(signups).items()
         }
-        for ov in sorted(saves_for(year, rows), key=is_nightly_spot, reverse=True):  # the last one stands
+        for ov in sorted(saves, key=is_nightly_spot, reverse=True):  # the last one stands
             if coords := _saved_coords(ov):
                 places[(ov.category, ov.canonical_name)] = PlaceCoords(
                     category=ov.category, name=ov.canonical_name, lat=coords[0], lng=coords[1]
@@ -1206,7 +1238,7 @@ class GeoService:
             self._page(GEO_OVERRIDES, self._overrides_query(category, year)),
         )
         mappings: list[Any] = mappings_raw
-        overrides = saves_for(year, overrides_raw)
+        overrides = _without_other_countries(saves_for(year, overrides_raw), mappings)
 
         approved = _approved(overrides)
         names_in_use = {m.normalized_value for m in mappings}
@@ -1308,7 +1340,7 @@ class GeoService:
         }
 
     async def find_towns_abroad(self, year: int) -> TownsAbroadDone:
-        """Look up the spot of each town abroad in `year` that nobody decided about, once.
+        """Look up the spot of each town abroad in `year` that nobody decided about, once in each country it is in.
 
         Called by the Normalize Geo sync after it stored the season's names. The spot approves nothing: the name stays
         on Geographic Data until staff approve it. Only the town and its country go out. A doubtful answer is kept as
@@ -1322,7 +1354,9 @@ class GeoService:
         rows: list[Any] = saves_for(year, overrides_raw)
         now = datetime.now(UTC).replace(tzinfo=None)  # the SDK reads PocketBase's times as naive UTC
 
-        looked_up = {row.canonical_name: row for row in rows if is_nightly_spot(row)}
+        looked_up = {
+            row.canonical_name: row for row in _without_other_countries(rows, mappings) if is_nightly_spot(row)
+        }
         decided = {
             row.canonical_name.lower() for row in rows if row.override_type != "alias" and not is_nightly_spot(row)
         }
@@ -1336,7 +1370,7 @@ class GeoService:
             )
 
         due = {name: country for name, country in _towns_abroad(mappings).items() if is_due(name)}
-        room = TOWNS_A_NIGHT - sum(now - row.updated <= _ONE_NIGHT for row in looked_up.values())
+        room = TOWNS_A_NIGHT - sum(now - row.updated <= _ONE_NIGHT for row in rows if is_nightly_spot(row))
         asked = found = no_answer = in_a_row = 0
         for name, country in list(due.items())[: max(room, 0)]:
             if in_a_row == _NO_ANSWERS_IN_A_ROW:

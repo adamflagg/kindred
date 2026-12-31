@@ -112,6 +112,17 @@ class TestATownAbroadGetsItsSpot:
             "Flat B, London",
             "Oakdale Road",
             "Rue Oakdale",
+            "Oakdale Close",
+            "Oakdale Crescent",
+            "Oakdale Way",
+            "Oakdale Court",
+            "Oakdale Gardens",
+            "Oakdale Terrace",
+            "Oakdale Boulevard",
+            "Oakdaler Straße",
+            "Oakdalestrasse",
+            "Rua Oakdale",
+            "Chemin Oakdale",
             "c/o Emma Johnson",
             "London (Johnson)",
             "emma@example.com",
@@ -125,7 +136,9 @@ class TestATownAbroadGetsItsSpot:
         geocoder.assert_not_called()
         assert kept(pb) == []
 
-    @pytest.mark.parametrize("name", ["Tel-Aviv", "San José", "St. Gallen", "L'Aquila", "Chester-le-Street", "תל אביב"])
+    @pytest.mark.parametrize(
+        "name", ["Tel-Aviv", "San José", "St. Gallen", "L'Aquila", "Chester-le-Street", "Ashby Magna", "תל אביב"]
+    )
     async def test_a_town_may_be_spelled_as_towns_are(self, geocoder: AsyncMock, name: str) -> None:
         await service(FakePB(mappings=[town(name, "GB")])).find_towns_abroad(2026)
 
@@ -201,6 +214,63 @@ class TestEachTownIsAskedForOnce:
 
         geocoder.assert_not_called()
         assert (kept(pb), pb.overrides.update.call_args) == ([], None)
+
+
+class TestATownOfAnotherCountry:
+    """The same name in another country is another town, so what was found for the one says nothing about the other."""
+
+    async def test_it_is_asked_for_and_kept_beside_the_first(self, geocoder: AsyncMock) -> None:
+        ontario = (42.98, -81.25)
+        answers(geocoder, place(*ontario, "ca", 0.60))
+        pb = FakePB([found(year=2025)], [town("London", "CA")])
+
+        await service(pb).find_towns_abroad(2026)
+
+        assert [(row["address_country"], row["lat"]) for row in kept(pb)] == [("CA", ontario[0])]
+        pb.overrides.update.assert_not_called()
+
+    async def test_each_is_asked_for_once(self, geocoder: AsyncMock) -> None:
+        rows = [found(), found(address_country="CA", lat=42.98, lng=-81.25)]
+        for country in ("GB", "CA"):
+            await service(FakePB(rows, [town("London", country)])).find_towns_abroad(2026)
+
+        geocoder.assert_not_called()
+
+    async def test_the_first_still_counts_toward_the_nights_cap(self, geocoder: AsyncMock) -> None:
+        rows = [found(f"Oak{'a' * n}", updated=NOW) for n in range(1, TOWNS_A_NIGHT + 1)]
+        in_use = [town("Oaka", "CA")]
+
+        done = await service(FakePB(rows, in_use)).find_towns_abroad(2026)
+
+        assert (done.asked, done.waiting) == (0, 1)
+
+    @pytest.mark.parametrize("countries", [("CA",), ("GB", "CA")], ids=["only there", "in both"])
+    async def test_the_map_does_not_draw_its_campers_in_the_first(self, countries: tuple[str, ...]) -> None:
+        pb = FakePB([found()], [town("London", country) for country in countries])
+
+        assert await service(pb).place_coords(2026) == []
+
+    async def test_the_map_draws_each_season_in_its_own_country(self) -> None:
+        rows = [found(), found(address_country="CA", lat=42.98, lng=-81.25)]
+
+        for country, lat in (("gb", LONDON[0]), ("CA", 42.98)):
+            places = await service(FakePB(rows, [town("London", country)])).place_coords(2026)
+            assert [p.lat for p in places] == [lat]
+
+    async def test_geo_data_does_not_call_it_located(self) -> None:
+        pb = FakePB([found(), saved("canonical", "London", address_country="CA")], [town("London", "CA")])
+
+        gaps = await service(pb).get_gaps("city", 2026)
+        listed = await service(pb).search_canonicals("city", "london", 2026)
+
+        assert [gap.name for gap in gaps.canonical_no_coords] == ["London"]
+        assert [e.has_coords for e in listed.results if e.canonical_name == "London"] == [False]
+
+    async def test_fill_them_all_in_looks_it_up(self, geocoder: AsyncMock) -> None:
+        answers(geocoder, place(42.98, -81.25, "ca", 0.60))
+        pb = FakePB([found(), saved("canonical", "London", address_country="CA")], [town("London", "CA")])
+
+        assert (await service(pb).batch_resolve_coords("city", 2026))["resolved"] == 1
 
 
 class TestNoAnswerIsTriedAgain:
@@ -311,6 +381,21 @@ class TestASpotApprovesNothing:
         assert (gaps.total_gaps, gaps.matched) == (0, 1)
         assert [(e.source, e.has_coords) for e in listed.results if e.canonical_name == "London"] == [("manual", True)]
 
+    async def test_a_later_seasons_lookup_leaves_what_staff_saved_in_the_list(self) -> None:
+        approved = saved("canonical", "London", city="London", state="England", year=2025)
+
+        listed = await service(FakePB([approved, found()], [town("London", "GB")])).search_canonicals("city", "", 2026)
+
+        (entry,) = [e for e in listed.results if e.canonical_name == "London"]
+        assert (entry.source, entry.city, entry.state, entry.has_coords) == ("verified", "London", "England", True)
+
+    async def test_a_rejected_name_is_not_offered_for_its_later_lookup(self) -> None:
+        rows = [saved("canonical", "London", year=2025), saved("rejected", "London", year=2025), found()]
+
+        listed = await service(FakePB(rows)).search_canonicals("city", "london", 2026)
+
+        assert "London" not in [e.canonical_name for e in listed.results]
+
     async def test_the_map_draws_it(self) -> None:
         places = await service(FakePB([found()])).place_coords(2026)
 
@@ -324,21 +409,35 @@ class TestASpotApprovesNothing:
         assert [(p.lat, p.lng) for p in places] == [(51.6, -0.2)]
 
 
-async def test_undo_says_a_name_is_dropped_though_its_spot_was_looked_up() -> None:
-    """Only a rename still makes it a name, from 2026 on. The lookup of the season before doesn't."""
-    rows = [
-        found(id="s1", year=2025),
-        saved("canonical", "London", id="a1", raw_value="London", year=2025),
-        saved("canonical", "London", id="r1", raw_value="Londen", year=2026),
-    ]
+async def saved_names(*rows: Any) -> list[Any]:
+    """Saved Name Changes, as the page lists them."""
     log = MagicMock()
     log.get_full_list.return_value = []
-    pb = FakePB(rows)
+    pb = FakePB(list(rows))
     with (
         patch.object(pb, "collection", lambda name: pb.overrides if name == "geo_overrides" else log),
         patch("api.services.geo_service.synced_season_years", AsyncMock(return_value=[2026, 2025])),
     ):
-        items = await service(pb).list_saved_names("city", 2026)
+        return await service(pb).list_saved_names("city", 2026)
+
+
+async def test_undo_says_a_name_is_dropped_though_its_spot_was_looked_up() -> None:
+    """Only a rename still makes it a name, from 2026 on. The lookup of the season before doesn't."""
+    items = await saved_names(
+        found(id="s1", year=2025),
+        saved("canonical", "London", id="a1", raw_value="London", year=2025),
+        saved("canonical", "London", id="r1", raw_value="Londen", year=2026),
+    )
 
     (approval,) = [item for item in items if item.kind == "approval"]
     assert (approval.kept_from, approval.drops_name, approval.drops_spot) == (2025, True, False)
+
+
+async def test_an_approval_rejected_since_reads_as_replaced_though_its_spot_was_looked_up_later() -> None:
+    items = await saved_names(
+        saved("canonical", "London", id="a1", raw_value="London", year=2025),
+        saved("rejected", "London", id="x1", year=2025),
+        found(id="s1", year=2026),
+    )
+
+    assert [item.replaced for item in items if item.kind == "approval"] == [True]
