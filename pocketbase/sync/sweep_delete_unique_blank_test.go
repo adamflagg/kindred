@@ -324,20 +324,52 @@ func TestBootedSweepDeletesDoNotCollideOnABlankedUniqueRelation(t *testing.T) {
 
 	// The opposite class: a relation that DOES cascade from a list one CampMinder removal shrinks.
 	t.Run("nothing unreviewed is deleted with a removed CampMinder list entry", func(t *testing.T) {
+		assertEverySweptListIsChecked(t)
 		assertNoUnreviewedListCascades(t, app)
 	})
 }
 
 // campMinderLists are the tables whose rows a job deletes when CampMinder drops the entry: the
-// sweepList callers, and camp_sessions.
+// sweepList callers (each one is required to be here, below), camp_sessions and attendees.
 var campMinderLists = []string{
-	"bunks", "camp_sessions", "custom_field_defs", "divisions", "financial_categories", "payment_methods",
-	"person_tag_defs", "session_groups", "staff_org_categories", "staff_positions", "staff_program_areas",
+	"attendees", "bunks", "camp_sessions", "custom_field_defs", "divisions", "financial_categories",
+	"payment_methods", "person_tag_defs", "session_groups", "staff_org_categories", "staff_positions",
+	"staff_program_areas",
+}
+
+var sweepListCall = regexp.MustCompile(`\.sweepList\(\s*("\w+")?`)
+
+// assertEverySweptListIsChecked fails a job that sweeps a list campMinderLists does not name.
+func assertEverySweptListIsChecked(t *testing.T) {
+	t.Helper()
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatalf("list the sync sources: %v", err)
+	}
+	calls := 0
+	for _, file := range files {
+		if strings.HasSuffix(file, "_test.go") {
+			continue
+		}
+		src, err := os.ReadFile(file) //nolint:gosec // a source file of this package
+		if err != nil {
+			t.Fatalf("read %s: %v", file, err)
+		}
+		for _, call := range sweepListCall.FindAllStringSubmatch(string(src), -1) {
+			calls++
+			if table := strings.Trim(call[1], `"`); !slices.Contains(campMinderLists, table) {
+				t.Errorf("%s sweeps %q, which campMinderLists does not name", file, table)
+			}
+		}
+	}
+	if calls == 0 {
+		t.Error("no sweepList call found in the sync sources: this check asserted nothing")
+	}
 }
 
 // listCascadesReviewed lists every relation that cascades from one of campMinderLists, and says why
 // its rows may go with the entry. Such a relation takes every row that points at the entry, in every
-// season the entry serves, so one that holds people or staff's own work must not cascade.
+// season the entry serves, so one whose rows still mean something without the entry must not cascade.
 var listCascadesReviewed = map[string]string{
 	"bunk_assignments.bunk":    "a CampMinder placement in a cabin of one season; without the cabin it says nothing",
 	"bunk_plans.bunk":          "a CampMinder link between a cabin and a session; without the cabin it says nothing",
@@ -345,6 +377,9 @@ var listCascadesReviewed = map[string]string{
 	"bunk_plans.session":       "as for bunk_assignments.session",
 	"normalized_mappings.session": "as for bunk_assignments.session; the rows are also rebuilt by " +
 		"normalize_geographic",
+	"camper_transportation.attendee": "one camper's transportation for the enrollment that is gone",
+	"locked_group_members.attendee": "staff put this enrollment in a locked group; without the enrollment " +
+		"there is nobody to lock",
 }
 
 func assertNoUnreviewedListCascades(t *testing.T, app core.App) {

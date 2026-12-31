@@ -689,6 +689,9 @@ rows stay, until enough new rows bring the list back above half.
 goes with it. Only a bunk takes rows along: its season's `bunk_assignments` and `bunk_plans`. Everywhere else
 the link is emptied and the row stays: a removed tag comes off its people in every season (`persons.tags`, whose
 cascade 1500000302 turned off), a removed division leaves people, staff and transactions without one.
+Tags are known by name, so a renamed tag is a removed one plus a new one. In a closed season a person left with
+no tag gets CampMinder's current ones at the next all-seasons re-sync, as any blank field does; one who still has
+another tag keeps just that.
 An answer to a removed custom field stays without its field; where one person or household answered two
 removed fields in a season, the second removal is refused (the answers' unique index).
 `TestBootedSweepDeletesDoNotCollideOnABlankedUniqueRelation` fails on a new cascade from one of these lists.
