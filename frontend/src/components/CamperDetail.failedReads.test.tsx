@@ -26,11 +26,12 @@ const ATTENDEE = {
 const reads = vi.hoisted(() => ({
   down: new Set<string>(),
   failed: 0,
+  held: Promise.resolve(),
 }))
 vi.mock('../lib/pocketbase', () => {
   const rows: Record<string, unknown[]> = { persons: [], attendees: [] }
   const read = (name: string) => {
-    if (!reads.down.has(name)) return Promise.resolve(rows[name] ?? [])
+    if (!reads.down.has(name)) return reads.held.then(() => rows[name] ?? [])
     reads.failed += 1
     return Promise.reject(new Error('read timed out'))
   }
@@ -69,11 +70,11 @@ vi.mock('../hooks/useApiWithAuth', () => ({
   }),
 }))
 
-function open() {
+function open(at = '/camper/1000001') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/camper/1000001']}>
+      <MemoryRouter initialEntries={[at]}>
         <Routes>
           <Route path="/camper/:camperId" element={<CamperDetail />} />
         </Routes>
@@ -86,6 +87,7 @@ function open() {
 beforeEach(async () => {
   reads.down.clear()
   reads.failed = 0
+  reads.held = Promise.resolve()
   const { rows } = (await import('../lib/pocketbase')) as unknown as {
     rows: Record<string, unknown[]>
   }
@@ -172,6 +174,14 @@ describe('CamperDetail when a read fails', () => {
       await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
     })
 
+    it('goes back to All Campers in the season the address names', async () => {
+      open('/camper/1000001?year=2025')
+      expect(await screen.findByRole('link', { name: /Back to All Campers/ })).toHaveAttribute(
+        'href',
+        '/campers?year=2025'
+      )
+    })
+
     it('still shows the bare number when the read worked and there is no such person', async () => {
       const { rows } = (await import('../lib/pocketbase')) as unknown as {
         rows: Record<string, unknown[]>
@@ -219,11 +229,32 @@ describe('CamperDetail when a read fails', () => {
     }
   )
 
-  it('says the parent input could not be read, instead of leaving it out', async () => {
-    reads.down.add('original_bunk_requests')
+  it.each([
+    ['original_bunk_requests', "Couldn't load parent input."],
+    ['bunk_requests', "Couldn't load bunk requests."],
+  ])('says %s could not be read, until Try again has read it', async (table, words) => {
+    reads.down.add(table)
     open()
-    expect(
-      await screen.findByText("Couldn't load parent input. Try refreshing.")
-    ).toBeInTheDocument()
+    expect(await screen.findByText(words)).toBeInTheDocument()
+
+    reads.down.clear()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(screen.queryByText(words)).not.toBeInTheDocument())
+  })
+
+  it('never says there are no bunk requests while Try again asks for them', async () => {
+    reads.down.add('bunk_requests')
+    open()
+    await screen.findByText("Couldn't load bunk requests.")
+
+    reads.down.clear()
+    let answer = () => {}
+    reads.held = new Promise((resolve) => (answer = resolve))
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(screen.queryByText('No bunk requests on file')).not.toBeInTheDocument()
+
+    await act(async () => answer())
+    expect(await screen.findByText('No bunk requests on file')).toBeInTheDocument()
   })
 })

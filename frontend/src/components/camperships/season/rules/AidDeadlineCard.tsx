@@ -1,8 +1,9 @@
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 
 import { useSeasonFacts } from '../../../../hooks/useSeasonFacts'
 import { formatLongDate } from '../../../../kit/dates'
 import { KIT_BODY, KIT_LINK, KIT_PILL } from '../../../../kit/tokens'
+import { keepSeason } from '../../../../utils/programUrls'
 
 /**
  * Rules' Dates chapter: the aid application deadline, read-only. It is a season fact now, edited on Manage › Registration
@@ -10,6 +11,7 @@ import { KIT_BODY, KIT_LINK, KIT_PILL } from '../../../../kit/tokens'
  */
 export function AidDeadlineCard({ year }: { year: number }) {
   const { data: facts, error } = useSeasonFacts(year)
+  const { search } = useLocation()
   const deadline = facts?.application_deadline ?? null
   // Nothing while loading, and the error when the read fails: a corrupt stored row must stay loud, never read as
   // "no deadline".
@@ -30,7 +32,7 @@ export function AidDeadlineCard({ year }: { year: number }) {
       {facts?.locked === true && <span className={KIT_PILL.stone}>Locked: Round 1 has posted</span>}
       <span>
         Also the default &quot;received through&quot; date for reports and what-ifs. Set it on{' '}
-        <Link to="/manage/registration" className={KIT_LINK}>
+        <Link to={keepSeason('/manage/registration', search)} className={KIT_LINK}>
           Manage › Registration ›
         </Link>
       </span>

@@ -111,3 +111,16 @@ it.each(['attendees', 'persons', 'bunk_requests', 'original_bunk_requests', 'jou
     await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
   }
 )
+
+it.each([
+  ['bunk_requests', "Couldn't load bunk requests."],
+  ['original_bunk_requests', "Couldn't load parent input."],
+])('says when %s could not be read, until Try again has read it', async (table, words) => {
+  reads.down.add(table)
+  open()
+  expect(await screen.findByText(words)).toBeInTheDocument()
+
+  reads.down.clear()
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  await waitFor(() => expect(screen.queryByText(words)).not.toBeInTheDocument())
+})

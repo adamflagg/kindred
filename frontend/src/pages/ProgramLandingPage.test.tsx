@@ -11,13 +11,14 @@ vi.mock('../hooks/usePermissions', () => ({
 }))
 
 function Where() {
-  return <div data-testid="where">{useLocation().pathname}</div>
+  const { pathname, search } = useLocation()
+  return <div data-testid="where">{pathname + search}</div>
 }
 
-function renderPage() {
+function renderPage(at = '/') {
   return render(
     <ProgramProvider>
-      <MemoryRouter initialEntries={['/']}>
+      <MemoryRouter initialEntries={[at]}>
         <Routes>
           <Route path="/" element={<ProgramLandingPage />} />
           <Route path="*" element={<Where />} />
@@ -67,6 +68,12 @@ describe('ProgramLandingPage', () => {
 
     expect(screen.getByTestId('where')).toHaveTextContent(path)
     expect(localStorage.setItem).toHaveBeenCalledWith('bunking-program-selection', stored)
+  })
+
+  it('opens the program in the season the address names', async () => {
+    renderPage('/?year=2025')
+    await userEvent.click(screen.getByRole('button', { name: /Weekend Housing/ }))
+    expect(screen.getByTestId('where').textContent).toBe('/weekend/sessions?year=2025')
   })
 
   it('keeps each card’s features and call to action', () => {

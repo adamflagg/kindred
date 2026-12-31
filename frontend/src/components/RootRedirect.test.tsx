@@ -18,12 +18,13 @@ vi.mock('../hooks/usePermissions', () => ({
 vi.mock('../pages/ProgramLandingPage', () => ({ default: () => <div>Program picker</div> }))
 
 function Where() {
-  return <div data-testid="where">{useLocation().pathname}</div>
+  const { pathname, search } = useLocation()
+  return <div data-testid="where">{pathname + search}</div>
 }
 
-function renderRoot() {
+function renderRoot(at = '/') {
   return render(
-    <MemoryRouter initialEntries={['/']}>
+    <MemoryRouter initialEntries={[at]}>
       <Routes>
         <Route path="/" element={<RootRedirect />} />
         <Route path="*" element={<Where />} />
@@ -42,6 +43,12 @@ describe('RootRedirect', () => {
     saved = 'summer'
     renderRoot()
     expect(screen.getByTestId('where')).toHaveTextContent('/summer/sessions')
+  })
+
+  it('opens it in the season the address names', () => {
+    saved = 'summer'
+    renderRoot('/?year=2025')
+    expect(screen.getByTestId('where').textContent).toBe('/summer/sessions?year=2025')
   })
 
   it('opens Camperships for a saved choice the user still holds', () => {

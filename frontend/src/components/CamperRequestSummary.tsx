@@ -12,6 +12,7 @@ import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-
 import { StateLine } from '../kit/States'
 import { Busy, FailedLine } from '../kit/QueryGuard'
 import { NOT_MERGED_AWAY } from '../utils/bunkRequestFilters'
+import { unreadWords } from '../utils/failedReads'
 import { groupWishes } from '../utils/sameWish'
 
 interface CamperRequestSummaryProps {
@@ -117,7 +118,9 @@ export function CamperRequestSummary({
       busy={false}
       what={undefined}
       refreshFailed={namesFailed || isRefetchError || isNamesRefetchError}
-      failedWords={namesFailed ? "Couldn't load the campers' names." : undefined}
+      failedWords={
+        namesFailed ? unreadWords("Couldn't load the campers' names.", isRefetchError) : undefined
+      }
       onRetry={tryAgain}
     >
       {null}

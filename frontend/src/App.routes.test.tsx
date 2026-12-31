@@ -164,3 +164,20 @@ describe('the Debug redirects keep the season', () => {
     expect(appSource).not.toContain(`<Navigate to="/summer/debug/${tab}"`)
   })
 })
+
+/** The old addresses of Users and My Account, under each program, open them in the season they name. */
+describe('the old /user and /users addresses keep the season', () => {
+  const appSource = readFileSync(resolve(__dirname, './App.tsx'), 'utf-8')
+
+  it.each(['user', 'users'])('/%s', (page) => {
+    expect(appSource).toContain(
+      `<Route path="${page}" element={<SeasonRedirect to="/${page}" />} />`
+    )
+    expect(appSource).not.toContain(`<Navigate to="/${page}"`)
+  })
+})
+
+it('an address that no longer exists goes home in the season it names', () => {
+  const appSource = readFileSync(resolve(__dirname, './App.tsx'), 'utf-8')
+  expect(appSource).toContain('<Route path="*" element={<SeasonRedirect to="/" />} />')
+})

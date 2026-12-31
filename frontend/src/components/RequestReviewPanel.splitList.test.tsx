@@ -194,6 +194,25 @@ describe("the Split window's list", () => {
     await waitFor(() => expect(ticks()).toEqual({ first: true, second: true, third: true }))
   })
 
+  it('says so when it could not be read again, and has the request merged in since once Try again works', async () => {
+    stored.push(row('third', 'Katya Popescu'))
+    serve()
+    await openSplit()
+    await waitFor(() => expect(ticks()).toEqual({ first: true, second: true }))
+    await cancel()
+    await mergeAnotherIn()
+
+    down.add('merged')
+    const dialog = await openSplit()
+    expect(await within(dialog).findByText(/The last refresh failed/)).toBeInTheDocument()
+    expect(ticks()).toEqual({ first: true, second: true })
+
+    down.clear()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(ticks()).toEqual({ first: true, second: true, third: true }))
+    expect(within(dialog).queryByText(/The last refresh failed/)).not.toBeInTheDocument()
+  })
+
   it('is read again when the server refuses a split, because someone else split one off', async () => {
     serve()
     const dialog = await openSplit()

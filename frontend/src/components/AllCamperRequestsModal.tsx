@@ -25,6 +25,7 @@ import { Chip } from '../kit/Chip'
 import { Card } from '../kit/CardSurface'
 import { KIT_BTN, KIT_GLYPH_BTN, KIT_GLYPH_BTN_DANGER } from '../kit/tokens'
 import { NOT_MERGED_AWAY } from '../utils/bunkRequestFilters'
+import { unreadWords } from '../utils/failedReads'
 import { saveRefusedWords } from '../utils/requestRepeats'
 
 export interface AllCamperRequestsModalProps {
@@ -377,7 +378,7 @@ export function AllCamperRequestsModal({
             }}
           >
             {namesFailed
-              ? `Couldn't load the campers' names.${isRefetchError ? ' The last refresh failed, so this may be out of date.' : ''}`
+              ? unreadWords("Couldn't load the campers' names.", isRefetchError)
               : undefined}
           </FailedLine>
         )}

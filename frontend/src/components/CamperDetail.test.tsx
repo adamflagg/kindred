@@ -25,6 +25,7 @@ let lastSiblingsViewerArg: unknown = undefined
 let mockJourneyError: Error | null = null
 // The same, for useAllBunkRequests.
 let mockRequestsError: Error | null = null
+let mockRequestsLoading = false
 
 // Mock the camper data hooks to return a minimal fixture.
 vi.mock('../hooks/camper', () => ({
@@ -77,8 +78,9 @@ vi.mock('../hooks/camper', () => ({
   }),
   useAllBunkRequests: () => ({
     allBunkRequests: [],
-    isLoading: false,
+    isLoading: mockRequestsLoading,
     error: mockRequestsError,
+    unread: mockRequestsError !== null,
   }),
 }))
 
@@ -215,6 +217,7 @@ beforeEach(() => {
   lastEnrollmentYearArg = null
   mockJourneyError = null
   mockRequestsError = null
+  mockRequestsLoading = false
   // Finding #19: tests below mutate `mockFetchWithAuth`; reset to default so
   // a later test doesn't inherit a prior suite's stub state.
   mockFetchWithAuth = _defaultMockFetchWithAuth
@@ -479,7 +482,16 @@ describe('CamperDetail when the bunk requests cannot be read', () => {
     mockAuthValue = { user: { is_admin: true, cached_permissions: [] }, isLoading: false }
     mockRequestsError = new Error('boom')
     renderDetail()
-    expect(await screen.findByText("Couldn't load bunk requests")).toBeInTheDocument()
+    expect(await screen.findByText("Couldn't load bunk requests.")).toBeInTheDocument()
+    expect(screen.queryByText('No bunk requests on file')).toBeNull()
+    expect(screen.queryByText(/0 requests/)).toBeNull()
+  })
+
+  it('says they are loading, never that there are none, until the first read answers', async () => {
+    mockAuthValue = { user: { is_admin: true, cached_permissions: [] }, isLoading: false }
+    mockRequestsLoading = true
+    renderDetail()
+    expect(await screen.findByText('Loading bunk requests...')).toBeInTheDocument()
     expect(screen.queryByText('No bunk requests on file')).toBeNull()
     expect(screen.queryByText(/0 requests/)).toBeNull()
   })
@@ -487,7 +499,7 @@ describe('CamperDetail when the bunk requests cannot be read', () => {
   it('still says there are none when the read worked and found none', async () => {
     renderDetail()
     expect(await screen.findByText('No bunk requests on file')).toBeInTheDocument()
-    expect(screen.queryByText("Couldn't load bunk requests")).toBeNull()
+    expect(screen.queryByText(/Couldn't load bunk requests/)).toBeNull()
   })
 })
 

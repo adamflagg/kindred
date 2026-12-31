@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router'
+import { BrowserRouter, Routes, Route, useParams } from 'react-router'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { KitToaster } from './kit/Toaster'
 import { ThemeProvider } from './contexts/ThemeContext'
@@ -349,8 +349,8 @@ function App() {
                             {/* Redirects for routes moved to global */}
                             <Route path="campers" element={<SeasonRedirect to="/campers" />} />
                             <Route path="camper/:camperId" element={<CamperRedirect />} />
-                            <Route path="user" element={<Navigate to="/user" replace />} />
-                            <Route path="users" element={<Navigate to="/users" replace />} />
+                            <Route path="user" element={<SeasonRedirect to="/user" />} />
+                            <Route path="users" element={<SeasonRedirect to="/users" />} />
                             {/* Debug routes — pipeline trace tool + prompt editor */}
                             <Route path="debug">
                               <Route
@@ -613,8 +613,8 @@ function App() {
                             </Route>
 
                             {/* Redirects for routes moved to global */}
-                            <Route path="user" element={<Navigate to="/user" replace />} />
-                            <Route path="users" element={<Navigate to="/users" replace />} />
+                            <Route path="user" element={<SeasonRedirect to="/user" />} />
+                            <Route path="users" element={<SeasonRedirect to="/users" />} />
                           </Route>
 
                           {/* Camperships routes (spec §3.1, §3.3). The first permission-gated
@@ -773,8 +773,8 @@ function App() {
                               }
                             />
                             {/* Redirects for routes moved to global */}
-                            <Route path="user" element={<Navigate to="/user" replace />} />
-                            <Route path="users" element={<Navigate to="/users" replace />} />
+                            <Route path="user" element={<SeasonRedirect to="/user" />} />
+                            <Route path="users" element={<SeasonRedirect to="/users" />} />
                           </Route>
 
                           {/* Popout routes — bare windows with no app shell */}
@@ -811,7 +811,7 @@ function App() {
                           />
 
                           {/* Catch-all redirect */}
-                          <Route path="*" element={<Navigate to="/" replace />} />
+                          <Route path="*" element={<SeasonRedirect to="/" />} />
                         </Route>
                       </Routes>
                     </ErrorBoundary>

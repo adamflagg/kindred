@@ -294,6 +294,14 @@ describe('AllCampersView — settings link target', () => {
     const settingsLink = screen.getByTitle('Admin Settings')
     expect(settingsLink).toHaveAttribute('href', '/manage')
   })
+
+  it('opens Manage in the season the address names', () => {
+    window.history.replaceState({}, '', '/campers?year=2025')
+    render(<AllCampersView />, { wrapper: createWrapper() })
+    const gear = screen.getByTitle('Admin Settings').getAttribute('href')
+    window.history.replaceState({}, '', '/')
+    expect(gear).toBe('/manage?year=2025')
+  })
 })
 
 /** The clear button sits in the green search band, where the set's red icon is dark red on dark green (#3803). */

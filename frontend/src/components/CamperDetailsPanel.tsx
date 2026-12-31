@@ -1040,9 +1040,9 @@ export default function CamperDetailsPanel({
         )}
 
         {requestsFailed && (
-          <StateLine tone="error" as="div" role="alert" className="px-3 py-2">
-            Couldn&apos;t load bunk requests. Try refreshing.
-          </StateLine>
+          <FailedLine onRetry={retryFailedReads} className="px-3 py-2">
+            Couldn&apos;t load bunk requests.
+          </FailedLine>
         )}
 
         {/* Bunking Preferences - Compact view (R3: Parent → Staff → Age partition) */}
@@ -1132,9 +1132,9 @@ export default function CamperDetailsPanel({
 
         {/* Siblings, found through the household on the person's own record */}
         {(siblingsError !== null || personFailed) && (
-          <StateLine tone="error" as="div" role="alert" className="px-3 py-2">
-            Couldn&apos;t load siblings. Try refreshing.
-          </StateLine>
+          <FailedLine onRetry={retryFailedReads} className="px-3 py-2">
+            Couldn&apos;t load siblings.
+          </FailedLine>
         )}
         {siblings.length > 0 && (
           <section>
@@ -1248,15 +1248,11 @@ export default function CamperDetailsPanel({
           </StateLine>
         )}
         {errorOriginalBunkData && !isLoadingOriginalBunkData && (
-          <StateLine
-            tone="error"
-            as="div"
-            role="alert"
-            className="px-3 py-2"
-            testId="original-bunk-data-error"
-          >
-            Couldn&apos;t load parent input. Try refreshing.
-          </StateLine>
+          <div role="alert" data-testid="original-bunk-data-error">
+            <FailedLine onRetry={retryFailedReads} className="px-3 py-2">
+              Couldn&apos;t load parent input.
+            </FailedLine>
+          </div>
         )}
 
         {/* Bunk Request Form — parent-sourced form input, expanded by default (quick-ref).

@@ -1,11 +1,10 @@
-import { Navigate } from 'react-router'
-
 import { canOpenProgram } from '../config/programAccess'
 import { useAuth } from '../contexts/AuthContext'
 import { useProgram } from '../contexts/ProgramContext'
 import { usePermissions } from '../hooks/usePermissions'
 import ProgramLandingPage from '../pages/ProgramLandingPage'
 import { getProgramHomeUrl } from '../utils/programUrls'
+import { SeasonRedirect } from './SeasonRedirect'
 import { FullPageSpinner } from '../kit/States'
 
 /**
@@ -20,7 +19,7 @@ export function RootRedirect() {
 
   if (isLoading) return <FullPageSpinner />
   if (currentProgram && canOpenProgram(currentProgram, { hasPermission })) {
-    return <Navigate to={getProgramHomeUrl(currentProgram)} replace />
+    return <SeasonRedirect to={getProgramHomeUrl(currentProgram)} />
   }
   return <ProgramLandingPage />
 }

@@ -192,6 +192,14 @@ describe('RulesTab for the registrar (D76: the approved version, read only)', ()
     )
   })
 
+  it('links to Manage in the season the address names', () => {
+    renderAt('/aid/season/rules?open=6&year=2026')
+    expect(screen.getByRole('link', { name: /Manage › Registration/ })).toHaveAttribute(
+      'href',
+      '/manage/registration?year=2026'
+    )
+  })
+
   it('says so when the season has no aid deadline yet', () => {
     seasonFacts = { data: { year: 2027, application_deadline: null, locked: false } }
     renderAt('/aid/season/rules?open=6')
