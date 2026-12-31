@@ -6,7 +6,7 @@
 import { DefRef } from '../../kit/DefinitionNotes'
 import { DELTA_INK } from '../../utils/deltaTokens'
 import { formatCount } from '../../utils/numberFormat'
-import { NOT_IN_SHORT_FIGURES } from '../../kit/charts/chartLook'
+import { CLOSE_ARROW, LONG_SHORT_FIGURE, NOT_IN_SHORT_FIGURES } from '../../kit/charts/chartLook'
 import {
   changeArrow,
   changeInk,
@@ -47,10 +47,7 @@ export function RetentionChange({
       : ` · ${formatCount(baseCount)} campers`
     : ''
   // "+100.0" is the one change too long for a narrow column's short figures: closed up, two neighbours don't touch
-  const tight =
-    compact && value.length > '+99.9'.length
-      ? '@min-[27px]:@max-[33px]:text-[9.5px] @min-[27px]:@max-[33px]:tracking-tighter'
-      : ''
+  const tight = compact && value.length > '+99.9'.length ? LONG_SHORT_FIGURE : ''
   // #91: a small row keeps its change, muted and without the arrow, so it reads as a soft figure
   if (small)
     return (
@@ -63,7 +60,7 @@ export function RetentionChange({
   const arrow = changeArrow(points)
   return (
     <span
-      className={`${changeInk(points)} font-medium ${compact && !count ? '@max-[42px]:[word-spacing:-0.3em]' : ''} ${tight}`}
+      className={`${changeInk(points)} font-medium ${compact && !count ? CLOSE_ARROW : ''} ${tight}`}
     >
       {compact && arrow ? (
         <span className={NOT_IN_SHORT_FIGURES}>{arrow.replace(' ', '\u00a0')}</span>

@@ -36,7 +36,10 @@ export interface VerticalBarItem {
 
 /** Space over the tallest bar (px): one short line, or the figures of a chart with angled names. */
 const ONE_LINE_ROOM = 16
-/** A rate (16), its change (12), a small row's count under it (12) and the gap to the bar (4). */
+/**
+ * A rate (16), its change (12), a small row's count under it (12) and the gap to the bar (4), all upright. Turned figures
+ * with a count can stand up to 10px higher over a bar at 100%, in the gap under the title.
+ */
 const FIGURES_ROOM = 44
 
 /**
@@ -44,7 +47,7 @@ const FIGURES_ROOM = 44
  * In a half row 14 columns are about 34px each: there the figures are a little smaller. Under 33px "100.0%" no longer
  * fits across, so the % sign and the arrow go (`NOT_IN_SHORT_FIGURES`) and the rest stays upright: a full season's 15 to
  * 17 sessions are 28 to 32px each. Under 27px that does not fit either, so the whole figures are turned, read down to
- * the bar; this writing mode keeps an arrow pointing up or down.
+ * the bar; this writing mode keeps an arrow pointing up or down. The widths are repeated in `chartLook.ts`: move them together.
  */
 const FIGURES = [
   'px-[3px] text-xs tabular-nums',
