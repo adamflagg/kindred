@@ -612,6 +612,10 @@ var serialGroups = []struct {
 			"TestFASyncKeepsAClosedSeasonsOrphansWithoutTheSwitch",
 			"TestSeasonInstanceKeepsAClosedSeason",
 			"TestRunWrappersSwitchAClosedSeasonsCreateOnlyJobs",
+			"TestTownsAbroad_AreLookedUpInASyncedSeason",
+			"TestTownsAbroad_AClosedSeasonAsksNothing",
+			"TestTownsAbroad_ADryRunAsksNothing",
+			"TestTownsAbroad_AFailedLookupKeepsTheNames",
 		},
 	},
 	{
