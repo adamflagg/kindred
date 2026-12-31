@@ -122,11 +122,7 @@ describe('card surfaces: analytics components', () => {
 
   it('card-retention-above-or-below', () => {
     const { container } = render(
-      <OutlierSection
-        outliers={[outlier('Rivertown', 8), outlier('Lakeside', -9)]}
-        max={5}
-        overallRate={0.6}
-      />
+      <OutlierSection outliers={[outlier('Rivertown', 8), outlier('Lakeside', -9)]} max={5} />
     )
     expect(container.querySelector('.card-lodge')).not.toBeNull()
     expectFixture('card', 'retention-notable-outliers-22', normalisedOuterHtml(surface(container)))

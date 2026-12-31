@@ -65,7 +65,7 @@ describe('chip capture 03b: analytics', () => {
         impact: 4.3,
       },
     ] as RetentionOutlier[]
-    const { container } = render(<OutlierSection outliers={outliers} max={5} overallRate={0.463} />)
+    const { container } = render(<OutlierSection outliers={outliers} max={5} />)
     expectFixture('chip', 'retention-notable-outliers-above-below', normalisedHtml(container))
   })
 

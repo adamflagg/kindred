@@ -22,7 +22,7 @@ const outliers = [
   },
 ] as RetentionOutlier[]
 
-const show = () => render(<OutlierSection outliers={outliers} max={5} overallRate={0.4634} />)
+const show = () => render(<OutlierSection outliers={outliers} max={5} />)
 
 describe('OutlierSection number format', () => {
   it('writes each rate to one decimal and the counts with separators', () => {
@@ -36,14 +36,10 @@ describe('OutlierSection number format', () => {
 // The box compares a place with the overall rate; its chart, beside it, shows the change from last year. It read
 // "Notable Changes" with a green arrow up over a place whose bar said it fell (release check, 2026-12-23).
 describe('OutlierSection is a comparison with the overall rate, not a change', () => {
-  it('says so in its title and names the rate it compares with', () => {
+  it('says so in its title alone, with no line under it (owner, 2026-12-31)', () => {
     show()
-    expect(
-      screen.getByRole('heading', { name: 'Well above or below the overall rate' })
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText('The overall rate is 46%. This is not a change from last year.')
-    ).toBeInTheDocument()
+    const title = screen.getByRole('heading', { name: 'Well above or below the overall rate' })
+    expect(title.nextElementSibling?.tagName).toBe('UL')
   })
 
   it('writes how far a place stands from it in words', () => {
@@ -66,7 +62,7 @@ describe('OutlierSection with a long name', () => {
   it('runs the name onto a second line and never cuts it', () => {
     const name = 'Congregation Beth Example of the Northern Hills and the Coast'
     const long = [{ ...outliers[0], name }] as RetentionOutlier[]
-    render(<OutlierSection outliers={long} max={5} overallRate={0.4634} />)
+    render(<OutlierSection outliers={long} max={5} />)
     const shown = screen.getByText(name)
     expect(shown).not.toHaveClass('truncate')
     // One long word breaks too, instead of pushing the chip out of the box

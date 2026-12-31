@@ -127,9 +127,7 @@ vi.mock('../../../components/metrics/RetentionRateLineChart', () => ({
   RetentionRateLineChart: () => null,
 }))
 vi.mock('../../../components/metrics/RetentionNotableOutliers', () => ({
-  OutlierSection: ({ overallRate }: { overallRate: number }) => (
-    <div>{`beside ${overallRate}`}</div>
-  ),
+  OutlierSection: () => <div>the box beside</div>,
 }))
 
 describe('RetentionOverview teen-pipeline flag from context', () => {
@@ -473,56 +471,41 @@ describe('RetentionOverview chart labels (P-20 option B, shorter names)', () => 
   })
 })
 
-describe('RetentionOverview session charts with many sessions', () => {
+describe('RetentionOverview rows of two', () => {
   const row = { base_count: 20, returned_count: 12, retention_rate: 0.6 }
-  const sessions = (n: number) =>
-    Array.from({ length: n }, (_, i) => ({
-      session_cm_id: 1001 + i,
-      session_name: `Session ${i + 1}`,
-      session_type: 'main',
-      ...row,
-    }))
-  const priorSessions = (n: number) =>
-    Array.from({ length: n }, (_, i) => ({
-      prior_session: `Session ${i + 1}`,
-      session_type: 'main',
-      ...row,
-    }))
-  const showWith = (now: number, before: number) => {
+
+  // Owner, 2026-12-31 (question 334): the columns fit their half; the charts never leave it
+  it.each([3, 14])('keeps the two session charts side by side with %i sessions', (n) => {
+    const nums = Array.from({ length: n }, (_, i) => i + 1)
     useRetentionMetricsMock.mockReturnValue({
-      data: { ...mockData, by_session: sessions(now), by_prior_session: priorSessions(before) },
+      data: {
+        ...mockData,
+        by_session: nums.map((i) => ({
+          session_cm_id: 1000 + i,
+          session_name: `Session ${i}`,
+          session_type: 'main',
+          ...row,
+        })),
+        by_prior_session: nums.map((i) => ({
+          prior_session: `Session ${i}`,
+          session_type: 'main',
+          ...row,
+        })),
+      },
       isLoading: false,
       error: null,
     })
     render(<RetentionOverview />)
-    return screen.getByText('Retention by 2026 Session').parentElement
-  }
-
-  it.each([
-    [10, 3],
-    [3, 10],
-  ])('gives each chart its own row with %i and %i sessions', (now, before) => {
-    const grid = showWith(now, before)
-    expect(grid).toHaveClass('grid')
-    expect(grid?.className).not.toMatch(/:grid-cols-2/)
+    expect(screen.getByText('Retention by 2026 Session').parentElement).toHaveClass(
+      'grid',
+      'lg:grid-cols-2'
+    )
   })
 
-  it('keeps the two side by side while every bar has room for its figures', () => {
-    expect(showWith(9, 9)).toHaveClass('grid', 'xl:grid-cols-2')
-  })
-
-  it('puts them one under the other in a window narrower than 1280px, where 9 bars have no such room', () => {
-    expect(showWith(9, 9)?.className).not.toMatch(/(sm|md|lg):grid-cols-/)
-  })
-})
-
-describe('RetentionOverview places well above or below the overall rate', () => {
-  beforeEach(() => {
-    const row = { base_count: 20, returned_count: 12, retention_rate: 0.6 }
+  it('keeps each box beside its chart from the same width', () => {
     useRetentionMetricsMock.mockReturnValue({
       data: {
         ...mockData,
-        overall_retention_rate: 0.4634,
         by_city: [{ city: 'Springfield', ...row }],
         by_school: [{ school: 'Harbor School', ...row }],
         by_synagogue: [{ synagogue: 'Temple Emet', ...row }],
@@ -530,21 +513,9 @@ describe('RetentionOverview places well above or below the overall rate', () => 
       isLoading: false,
       error: null,
     })
-  })
-
-  it('tells each box the overall rate its places are measured against', () => {
     render(<RetentionOverview />)
-    expect(screen.getAllByText('beside 0.4634')).toHaveLength(4)
-  })
-
-  // Beside its box, a chart of 15 places in a window under 1280px has columns narrower than the figures over its bars
-  it('puts each box under its chart until the window is 1280px wide', () => {
-    render(<RetentionOverview />)
-    for (const box of screen.getAllByText('beside 0.4634')) {
-      const row = box.parentElement
-      expect(row).toHaveClass('grid', 'grid-cols-1', 'xl:grid-cols-3')
-      expect(row?.innerHTML).toMatch(/xl:col-span-[23]/)
-      expect(row?.outerHTML).not.toMatch(/(sm|md|lg):(grid-cols|col-span)-/)
-    }
+    const boxes = screen.getAllByText('the box beside')
+    expect(boxes).toHaveLength(4)
+    for (const box of boxes) expect(box.parentElement).toHaveClass('grid', 'lg:grid-cols-3')
   })
 })

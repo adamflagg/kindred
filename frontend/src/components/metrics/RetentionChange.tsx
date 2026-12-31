@@ -42,15 +42,20 @@ export function RetentionChange({
   const value = compact ? formatSignedPointsBare(points) : formatSignedPoints(points)
   const count = showCount
     ? compact
-      ? ` · ${formatCount(baseCount)}`
+      ? ` ·\u00a0${formatCount(baseCount)}`
       : ` · ${formatCount(baseCount)} campers`
     : ''
   // #91: a small row keeps its change, muted and without the arrow, so it reads as a soft figure
   if (small)
     return <span className={`${DELTA_INK.neutral} font-normal`}>{`${value}${count}${suffix}`}</span>
+  // On a narrow chart face the line may break, but only before a count; in `VerticalBarChart`'s narrow columns the arrow
+  // stands close to its figure
+  const arrow = compact ? changeArrow(points).replace(' ', '\u00a0') : changeArrow(points)
   return (
-    <span className={`${changeInk(points)} font-medium`}>
-      {`${changeArrow(points)}${value}${count}${suffix}`}
+    <span
+      className={`${changeInk(points)} font-medium ${compact ? '@max-[42px]:[word-spacing:-0.3em]' : ''}`}
+    >
+      {`${arrow}${value}${count}${suffix}`}
     </span>
   )
 }

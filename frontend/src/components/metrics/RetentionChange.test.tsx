@@ -78,6 +78,27 @@ describe('RetentionChange', () => {
     expect(screen.getByText('+6.3 · 16')).toBeInTheDocument()
   })
 
+  it('breaks on a narrow chart face only between the change and its count', () => {
+    const { container, rerender } = render(
+      <RetentionChange rate={0.563} priorRate={0.5} baseCount={16} compact showCount />
+    )
+    expect(container.textContent).toBe('+6.3 ·\u00a016')
+    rerender(<RetentionChange rate={0.64} priorRate={0.618} baseCount={500} compact />)
+    expect(container.textContent).toBe('▲\u00a0+2.2')
+  })
+
+  // "+30.0 · 12" without its spaces reads as one number
+  it('closes up the arrow on a very narrow chart face, never a change and its count', () => {
+    const { rerender } = render(
+      <RetentionChange rate={0.64} priorRate={0.618} baseCount={500} compact />
+    )
+    expect(screen.getByText('▲ +2.2').className).toMatch(/word-spacing/)
+    rerender(<RetentionChange rate={0.563} priorRate={0.5} baseCount={16} compact showCount />)
+    expect(screen.getByText('+6.3 · 16').className).not.toMatch(/word-spacing/)
+    rerender(<RetentionChange rate={0.64} priorRate={0.618} baseCount={500} />)
+    expect(screen.getByText('▲ +2.2 pts').className).not.toMatch(/word-spacing/)
+  })
+
   it('reads a dash for a row last year did not have', () => {
     render(<RetentionChange rate={0.6} priorRate={null} baseCount={40} />)
     expect(screen.getByText('—')).toBeInTheDocument()

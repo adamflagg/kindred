@@ -10,16 +10,7 @@ import type { RetentionOutlier } from '../../utils/retentionTransforms'
 import { formatCount, formatPercent } from '../../utils/numberFormat'
 import { Card } from '../../kit/CardSurface'
 
-export function OutlierSection({
-  outliers,
-  max,
-  overallRate,
-}: {
-  outliers: RetentionOutlier[]
-  max: number
-  /** The rate they are measured against, 0–1. */
-  overallRate: number
-}) {
+export function OutlierSection({ outliers, max }: { outliers: RetentionOutlier[]; max: number }) {
   if (outliers.length === 0) return null
 
   return (
@@ -27,10 +18,6 @@ export function OutlierSection({
       <h3 className="text-foreground text-base font-semibold">
         Well above or below the overall rate
       </h3>
-      <p className="text-muted-foreground mt-1 text-xs">
-        {/* Whole, as `computeRetentionOutliers` reads it: with a decimal, the distances would look wrong by up to 1 */}
-        The overall rate is {Math.round(overallRate * 100)}%. This is not a change from last year.
-      </p>
       <ul className="divide-border mt-2 divide-y">
         {outliers.slice(0, max).map((o) => (
           <li key={o.name} className="flex items-start justify-between gap-2 py-2">

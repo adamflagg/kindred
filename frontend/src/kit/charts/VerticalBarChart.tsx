@@ -33,6 +33,23 @@ export interface VerticalBarItem {
   [key: string]: unknown // extra fields for tooltip access
 }
 
+/** Space over the tallest bar (px): one short line, or the figures of a chart with angled names. */
+const ONE_LINE_ROOM = 16
+/** A rate (16), its change (12), a small row's count under it (12) and the gap to the bar (4). */
+const FIGURES_ROOM = 44
+
+/**
+ * The figures over a bar fit its column, read off the column's own width (`@container` on the box around them).
+ * In a half row 14 columns are about 34px each: there the figures are a little smaller. Under 33px "100.0%" no longer
+ * fits across, so they are turned, read down to the bar; this writing mode keeps an arrow pointing up or down.
+ */
+const FIGURES = [
+  'px-[3px] text-xs tabular-nums',
+  '@max-[42px]:text-[10.5px] @max-[42px]:leading-3.5 @max-[42px]:tracking-tight',
+  '@max-[33px]:text-end @max-[33px]:leading-2.5 @max-[33px]:[writing-mode:vertical-lr]',
+].join(' ')
+const SUB_FIGURE = 'block text-[10.5px] leading-3 @max-[42px]:text-[9.5px] @max-[33px]:leading-2.5'
+
 interface CssVerticalBarChartProps {
   data: VerticalBarItem[]
   title?: string
@@ -79,9 +96,14 @@ export function VerticalBarChart({
   renderSubLabel,
 }: CssVerticalBarChartProps) {
   const xAxisHeight = rotateLabels ? X_AXIS_HEIGHT_ROTATED : X_AXIS_HEIGHT_STRAIGHT
-  const { barsHeight, drawingHeight } = calculateVerticalLayout(height, { xAxisHeight })
+  // The extra room is added to the chart, so the bars stay as tall as with one short line over them
+  const labelRoom = rotateLabels ? FIGURES_ROOM : ONE_LINE_ROOM
+  const { barsHeight, drawingHeight } = calculateVerticalLayout(
+    height + labelRoom - ONE_LINE_ROOM,
+    { xAxisHeight, topPadding: labelRoom }
+  )
   const columnSizing = calculateColumnSizing(data.length)
-  const halfGap = columnSizing.gap / 2
+  const padding = columnSizing.columnPadding + columnSizing.gap / 2
 
   const {
     hoveredIndex,
@@ -165,24 +187,25 @@ export function VerticalBarChart({
                 ...(columnSizing.maxWidth
                   ? { maxWidth: `${columnSizing.maxWidth}px`, width: '100%' }
                   : {}),
-                paddingLeft: `${columnSizing.columnPadding + halfGap}px`,
-                paddingRight: `${columnSizing.columnPadding + halfGap}px`,
+                paddingLeft: `${padding}px`,
+                paddingRight: `${padding}px`,
               }
               const columnContent = (
                 <>
-                  {/* Label above bar */}
-                  <span className="text-muted-foreground relative z-[1] mb-1 text-xs tabular-nums">
-                    {label}
-                    {renderSubLabel && (
-                      <span className="block text-center text-[10.5px] leading-3 whitespace-nowrap">
-                        {renderSubLabel(item)}
-                      </span>
-                    )}
-                  </span>
+                  {/* Label above bar, in a box as wide as the column: it takes the column's padding back */}
+                  <div
+                    className="@container relative z-[1] mb-1 flex shrink-0 justify-center self-stretch"
+                    style={{ marginLeft: `${-padding}px`, marginRight: `${-padding}px` }}
+                  >
+                    <span className={`text-muted-foreground text-center ${FIGURES}`}>
+                      {label}
+                      {renderSubLabel && <span className={SUB_FIGURE}>{renderSubLabel(item)}</span>}
+                    </span>
+                  </div>
 
                   {/* Bar */}
                   <div
-                    className={`relative z-[1] rounded-t transition-all duration-300 ${barWidthPercent ? '' : 'w-full'}`}
+                    className={`relative z-[1] shrink-0 rounded-t transition-all duration-300 ${barWidthPercent ? '' : 'w-full'}`}
                     style={{
                       height: `${barHeightPx}px`,
                       minHeight: item.value > 0 ? '4px' : '0px',

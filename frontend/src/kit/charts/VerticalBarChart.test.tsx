@@ -50,6 +50,67 @@ describe('VerticalBarChart column widths', () => {
 })
 
 // ---------------------------------------------------------------------------
+// The figures over a bar fit its column (question 334: the session charts stay side by side)
+// ---------------------------------------------------------------------------
+describe('VerticalBarChart figures over the bars', () => {
+  const many = Array.from({ length: 14 }, (_, i) => ({ name: `Bar ${i + 1}`, value: 100 - i }))
+  const show = (props = {}) =>
+    render(
+      <VerticalBarChart
+        data={many}
+        yAxisMax={100}
+        labelFormat={(d) => `rate of ${d.name}`}
+        renderSubLabel={(d) => <span>{`change of ${d.name}`}</span>}
+        {...props}
+      />
+    )
+  const figures = (name: string) => screen.getByText(`rate of ${name}`)
+
+  // jsdom draws nothing, so these hold the rules; the widths were measured in a browser
+  it('may wrap, inside a box as wide as the column', () => {
+    show()
+    const box = figures('Bar 1').parentElement
+    expect(box).toHaveClass('@container', 'self-stretch')
+    // The column's own padding (dense: 1 + half the gap of 2) is taken back
+    expect(box).toHaveStyle({ marginLeft: '-2px', marginRight: '-2px' })
+    expect(box?.innerHTML).not.toContain('whitespace-nowrap')
+  })
+
+  it('get smaller in a narrow column and stand upright in a very narrow one', () => {
+    show()
+    expect(figures('Bar 1')).toHaveClass(
+      '@max-[42px]:text-[10.5px]',
+      '@max-[33px]:[writing-mode:vertical-lr]'
+    )
+    // Turned half round, an arrow up would point down
+    expect(figures('Bar 1').outerHTML).not.toContain('rotate')
+  })
+
+  it('never press a bar flat: a bar keeps the height of its value', () => {
+    show()
+    const bar = figures('Bar 1').parentElement?.nextElementSibling
+    expect(bar).toHaveClass('shrink-0')
+  })
+
+  it('have their own room over the tallest bar with angled names, and the bars stay as tall', () => {
+    const height = (el: Element | null | undefined) => parseFloat((el as HTMLElement).style.height)
+    const read = () => {
+      const box = figures('Bar 1').parentElement
+      return {
+        bar: height(box?.nextElementSibling),
+        row: height(box?.parentElement?.parentElement),
+      }
+    }
+    const { unmount } = show({ rotateLabels: true, height: 300 })
+    // 300 less the names' 72 and the 16 every chart keeps free
+    expect(read()).toEqual({ bar: 212, row: 212 + 44 })
+    unmount()
+    show({ height: 300 })
+    expect(read()).toEqual({ bar: 250, row: 266 })
+  })
+})
+
+// ---------------------------------------------------------------------------
 // Rendering basics
 // ---------------------------------------------------------------------------
 describe('VerticalBarChart rendering', () => {
