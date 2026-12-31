@@ -153,6 +153,20 @@ async function renderPanel() {
   })
 }
 
+// A weekend's note counts the cabins with no allocation and links here, so they have to stand out.
+describe('LodgingUnitsPanel Allocation column', () => {
+  it.each([
+    ['family_pool', 'Available to guests'],
+    ['staff_default', 'Staff housing'],
+    ['', 'Not set'],
+  ])('%s reads "%s"', async (inventory_class, words) => {
+    listLodgingUnits.mockResolvedValue([fixtureUnit({ inventory_class })])
+    await renderPanel()
+    const row = within(screen.getByText('Cabin A').closest('tr')!)
+    expect(row.getByText(words)).toBeInTheDocument()
+  })
+})
+
 describe('LodgingUnitsPanel opened from a note on a weekend', () => {
   const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView')
   const row = (name: string) => screen.getByText(name).closest('tr')

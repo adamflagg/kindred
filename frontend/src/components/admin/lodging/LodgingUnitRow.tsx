@@ -36,6 +36,12 @@ const LOOK = TABLE_LOOK.lodging
 /** Indent per tree depth, in pixels. Inline, not a Tailwind class — depth is unbounded, so no fixed set of classes covers it. */
 const INDENT_STEP_PX = 20
 
+const ALLOCATION_WORDS: Readonly<Record<LodgingUnitRecord['inventory_class'], string>> = {
+  family_pool: 'Available to guests',
+  staff_default: 'Staff housing',
+  '': 'Not set',
+}
+
 export interface LodgingUnitRowProps {
   unit: LodgingUnitRecord
   /** How deep `flattenUnitTree` placed this row under its parent. 0 = a root row, no indent. */
@@ -97,8 +103,9 @@ export function LodgingUnitRow({
       <td className={LOOK.td}>
         {/* "Staff housing", not "Held for staff" (kindred#2078) — the same
             permanent role the Allocation select names, and deliberately not
-            the board's per-weekend write-in. */}
-        {unit.inventory_class === 'staff_default' ? 'Staff housing' : 'Available to guests'}
+            the board's per-weekend write-in. "Not set" is still open to
+            guests until somebody sets it (`is_family_available`). */}
+        {ALLOCATION_WORDS[unit.inventory_class]}
       </td>
       <td className={LOOK.td}>
         <div className="flex flex-wrap items-center gap-1.5">

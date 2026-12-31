@@ -33,6 +33,7 @@ const mockGetFullListBunkAssignments = vi.fn()
 const mockGetFullListBunkRequests = vi.fn()
 const mockGetListOriginalBunkRequests = vi.fn()
 const mockGetListPersons = vi.fn()
+const mockGetFullListCampSessions = vi.fn()
 
 // Mock the pocketbase module with per-collection dispatch
 vi.mock('../lib/pocketbase', () => ({
@@ -52,6 +53,8 @@ vi.mock('../lib/pocketbase', () => ({
           return { getFullList: mockGetFullListBunkRequests }
         case 'original_bunk_requests':
           return { getList: mockGetListOriginalBunkRequests }
+        case 'camp_sessions':
+          return { getFullList: mockGetFullListCampSessions }
         default:
           return {
             getFullList: vi.fn().mockResolvedValue([]),
@@ -302,6 +305,7 @@ describe('CamperDetailsPanel', () => {
     mockGetFullListAttendees.mockResolvedValue([])
     mockGetFullListBunkAssignments.mockResolvedValue([])
     mockGetFullListBunkRequests.mockResolvedValue([])
+    mockGetFullListCampSessions.mockResolvedValue([])
     mockGetListPersons.mockResolvedValue({ items: [], totalItems: 0 })
     mockGetListOriginalBunkRequests.mockResolvedValue({ items: [], totalItems: 0 })
     mockUseCamperJourney.mockReturnValue(journeyWith([]))
@@ -979,6 +983,100 @@ describe('CamperDetailsPanel', () => {
       expect(trip.parentElement).toHaveTextContent(/^Session 902 · Trip Name$/)
       // Inside the fact's own text, so a word space goes before the dot and not the icon's gap.
       expect(trip.parentElement?.tagName).toBe('SPAN')
+    })
+  })
+
+  // One all-gender enrolment used to read "AG 2 (7-9)" here, and "Session 2" as soon as the camper
+  // had a second session.
+  describe('Quick Stats bar — an all-gender enrolment is named by its session', () => {
+    const AG_ATTENDEE: Record<string, unknown> = {
+      ...EMMA_ATTENDEE,
+      id: 'att-emma-ag',
+      session: 'sess-ag',
+      expand: {
+        person: EMMA,
+        session: {
+          id: 'sess-ag',
+          cm_id: 3001,
+          name: 'All-Gender Cabin-Session 2 (7th - 9th grades)',
+          session_type: 'ag',
+          parent_id: 2002,
+        },
+      },
+    }
+    const PARENT_SESSION = { year: 2025, cm_id: 2002, name: 'Session 2', session_type: 'main' }
+
+    it.each([
+      ['the only enrolment', [AG_ATTENDEE], undefined],
+      ['one of two', [EMMA_ATTENDEE, AG_ATTENDEE], undefined],
+      ['the only one, waitlisted', [{ ...AG_ATTENDEE, status: 'waitlisted', status_id: 3 }], 'W'],
+    ])('%s', async (_name, attendees, mark) => {
+      setupDeclinedRequestMocks()
+      mockGetFullListAttendees.mockResolvedValue(attendees)
+      mockGetFullListCampSessions.mockResolvedValue([PARENT_SESSION])
+
+      render(<CamperDetailsPanel camperId="100" onClose={mockOnClose} />)
+
+      const strip = await screen.findByTestId('quick-stats-bar')
+      expect(within(strip).getByText('Session 2')).toBeInTheDocument()
+      expect(within(strip).queryByText(/AG|All-Gender/)).toBeNull()
+      expect(within(strip).queryAllByText('W')).toHaveLength(mark === undefined ? 0 : 1)
+    })
+
+    it('keeps the short all-gender name when the session it belongs to is not found', async () => {
+      setupDeclinedRequestMocks()
+      mockGetFullListAttendees.mockResolvedValue([AG_ATTENDEE])
+      mockGetFullListCampSessions.mockResolvedValue([])
+
+      render(<CamperDetailsPanel camperId="100" onClose={mockOnClose} />)
+
+      const strip = await screen.findByTestId('quick-stats-bar')
+      expect(within(strip).getByText('AG 2 (7-9)')).toBeInTheDocument()
+    })
+  })
+
+  describe('Quick Stats bar — not drawn with nothing to say', () => {
+    it.each([false, true])('no city, summers or session (embedded: %s)', async (embedded) => {
+      setupDeclinedRequestMocks()
+      mockGetFullListAttendees.mockResolvedValue([])
+
+      render(
+        <CamperDetailsPanel
+          camperId="100"
+          onClose={mockOnClose}
+          embedded={embedded}
+          notesSlot={<section data-testid="notes-slot" />}
+        />
+      )
+
+      const sections = (await screen.findByTestId('notes-slot')).parentElement!
+      expect(screen.queryByTestId('quick-stats-bar')).toBeNull()
+      // The strip kept the first section off the head; without it the sections do.
+      expect(sections).toHaveClass('pt-4')
+    })
+
+    it.each([
+      ['a city', { items: [{ ...EMMA, normalized_city: 'Riverdale' }], totalItems: 1 }, 0],
+      ['a summer', { items: [], totalItems: 0 }, 3],
+    ])('drawn for %s alone', async (_name, persons, summers) => {
+      setupDeclinedRequestMocks()
+      mockGetFullListAttendees.mockResolvedValue([])
+      mockGetListPersons.mockResolvedValue(persons)
+      mockUseCamperJourney.mockReturnValue(
+        journeyWith([], { summers, familyWeekends: 0, adultWeekends: 0 })
+      )
+
+      render(
+        <CamperDetailsPanel
+          camperId="100"
+          onClose={mockOnClose}
+          notesSlot={<section data-testid="notes-slot" />}
+        />
+      )
+
+      const strip = await screen.findByTestId('quick-stats-bar')
+      expect(strip).toHaveTextContent(summers > 0 ? '3 summers' : 'Riverdale')
+      expect(screen.getByTestId('notes-slot').parentElement).not.toHaveClass('pt-4')
     })
   })
 
@@ -2905,6 +3003,7 @@ describe('CamperDetailsPanel', () => {
     mockGetFullListAttendees.mockResolvedValue([EMMA_ATTENDEE])
     mockGetFullListBunkAssignments.mockResolvedValue([])
     mockGetFullListBunkRequests.mockResolvedValue([])
+    mockGetFullListCampSessions.mockResolvedValue([])
     mockGetListPersons.mockResolvedValue({ items: [], totalItems: 0 })
     mockGetListOriginalBunkRequests.mockResolvedValue({
       items: records,
@@ -3249,6 +3348,7 @@ describe('CamperDetailsPanel for a person CampMinder no longer returns (OD-08)',
     mockGetFullListAttendees.mockResolvedValue([EMMA_ATTENDEE])
     mockGetFullListBunkAssignments.mockResolvedValue([])
     mockGetFullListBunkRequests.mockResolvedValue([])
+    mockGetFullListCampSessions.mockResolvedValue([])
     mockGetListPersons.mockResolvedValue({ items: [RETIRED_EMMA], totalItems: 1 })
     mockGetListOriginalBunkRequests.mockResolvedValue({ items: [], totalItems: 0 })
     mockUseCamperJourney.mockReturnValue(journeyWith([]))
