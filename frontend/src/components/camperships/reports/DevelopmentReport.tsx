@@ -76,9 +76,10 @@ export function DevelopmentReport({ view }: { view: AidView }) {
       data
         ? developmentColumns(data, shown, {
             pastNote: pastAt < 0 ? null : pastAt + 1,
+            closed,
           })
         : [],
-    [data, shown, pastAt]
+    [data, shown, pastAt, closed]
   )
   const rows = table?.rows ?? []
   const emptyWords = data ? noFiguresWords(data) : null

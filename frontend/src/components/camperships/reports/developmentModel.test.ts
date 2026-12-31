@@ -323,6 +323,28 @@ describe('the report', () => {
     })
   })
 
+  it("heads the report year's own column “closed” once its season is, never live (CSD-2)", () => {
+    const own = DEVELOPMENT_LIVE.columns[2]!
+    expect(columnHead(own, DEVELOPMENT_LIVE, true)).toEqual({
+      header: '2027',
+      sub: 'closed',
+      title: "2027, closed: the dashboard's decisions at the season's end",
+    })
+    const dev = {
+      ...DEVELOPMENT_LIVE,
+      year: 2026,
+      columns: [{ ...own, season: 2026, label: '2026' }],
+    }
+    const [, column] = developmentColumns(dev, null, { closed: true })
+    expect(column).toMatchObject({
+      sub: 'closed',
+      title: "2026, closed: reproduced by the dashboard from finance's repaired sheet",
+      width: 104, // a closed column's width: only "live · Jun 3" needs more
+    })
+    // a past day's column keeps its day
+    expect(columnHead(DEVELOPMENT.columns[3]!, DEVELOPMENT, true).sub).toBe('as of Mar 9')
+  })
+
   it('groups the columns Past seasons, As reported (note 6 on each) and The dashboard (a stronger rule before it)', () => {
     const closed = { ...DEVELOPMENT.columns[2]!, season: 2026, label: '2026' }
     const dev = {
