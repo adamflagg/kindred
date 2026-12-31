@@ -17,8 +17,12 @@ export interface AnchorRect {
   height: number
 }
 
-/** `below-end` is `below` with the right edges in line: a menu under a button at the end of its row. */
-export type AnchoredPlacement = 'below' | 'below-end' | 'beside'
+/**
+ * `below-end` is `below` with the right edges in line: a menu under a button at the end of its row.
+ * `below-clear` is `below` that goes beside the anchor when neither under nor above has room, where the others
+ * cover it: a hover card must not hide the mark it explains.
+ */
+export type AnchoredPlacement = 'below' | 'below-end' | 'below-clear' | 'beside'
 
 export interface AnchoredPosition {
   top: number
@@ -33,12 +37,15 @@ export function computeAnchoredPosition(
   gap = 8,
   edge = 8
 ): AnchoredPosition {
-  if (placement === 'below' || placement === 'below-end') {
+  const fitsUnderOrAbove =
+    anchor.top + anchor.height + gap + size.height <= viewport.height - edge ||
+    anchor.top - size.height - gap >= edge
+  if (placement !== 'beside' && (placement !== 'below-clear' || fitsUnderOrAbove)) {
     let top = anchor.top + anchor.height + gap
     let left =
-      placement === 'below'
-        ? anchor.left + anchor.width / 2 - size.width / 2
-        : anchor.left + anchor.width - size.width
+      placement === 'below-end'
+        ? anchor.left + anchor.width - size.width
+        : anchor.left + anchor.width / 2 - size.width / 2
     if (top + size.height > viewport.height - edge)
       top = Math.max(edge, anchor.top - size.height - gap)
     if (left + size.width > viewport.width - edge)

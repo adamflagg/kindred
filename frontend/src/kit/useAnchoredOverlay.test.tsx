@@ -45,6 +45,27 @@ describe('computeAnchoredPosition — below', () => {
   })
 })
 
+describe('computeAnchoredPosition — below-clear', () => {
+  const anchor = { top: 100, left: 400, width: 40, height: 40 }
+
+  it('is below, else above, while one of them has room', () => {
+    for (const top of [100, 700]) {
+      const at = { ...anchor, top }
+      expect(computeAnchoredPosition(at, SIZE, VIEWPORT, 'below-clear')).toEqual(
+        computeAnchoredPosition(at, SIZE, VIEWPORT, 'below')
+      )
+    }
+  })
+
+  it('goes beside the anchor when neither has room, never over it', () => {
+    const low = { width: 1000, height: 280 }
+    const at = { ...anchor, top: 120 }
+    expect(computeAnchoredPosition(at, SIZE, low, 'below-clear')).toEqual({ top: 114, left: 448 })
+    // the other overlays keep their own answer
+    expect(computeAnchoredPosition(at, SIZE, low, 'below')).toEqual({ top: 8, left: 310 })
+  })
+})
+
 describe('computeAnchoredPosition — beside', () => {
   it('sits to the right of the anchor, nudged up 6px', () => {
     const anchor = { top: 100, left: 100, width: 200, height: 60 }
