@@ -293,7 +293,7 @@ func wantTheSevenSettings(t *testing.T, app *tests.TestApp, page map[string]stri
 		},
 		parentWeightKey: {
 			"How much weight to give parents' bunk-with requests",
-			"One wish per family is kept whatever the weight, if it is possible.",
+			"One wish per camper is kept whatever the weight, if it is possible.",
 		},
 		occupancyKey: {shortOf10, shortOf10},
 	} {

@@ -29,7 +29,7 @@ const SETTINGS_THAT_STAY = [
       min_value: 0.5,
       max_value: 3,
       friendly_name: "Parent Request Importance",
-      tooltip: "One wish per family is kept whatever the weight, if it is possible.",
+      tooltip: "One wish per camper is kept whatever the weight, if it is possible.",
       section: "request-weighting",
       display_order: 1,
       business_category: "solver",
