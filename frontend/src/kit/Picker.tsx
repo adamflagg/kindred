@@ -405,10 +405,12 @@ function HeldPickerMulti<V extends string | number>({
       >
         <Face
           shown={shown}
-          title={namesOf(
-            now,
-            options.filter((o) => o.covers === undefined)
-          )}
+          title={
+            namesOf(
+              now,
+              options.filter((o) => o.covers === undefined)
+            ) || shown
+          }
           label={label}
           className={ANALYTICS_BUTTON}
           onClose={onClose}
@@ -428,7 +430,7 @@ function HeldPickerMulti<V extends string | number>({
                 return (
                   <ListboxOption
                     value={option.value}
-                    className={`${KIT_PICKER_OPTION} pr-0 data-[selected]:font-normal ${option.level === 'heading' ? 'font-bold data-[selected]:font-bold' : ''}`}
+                    className={`${KIT_PICKER_OPTION} ${option.level === 'heading' ? 'font-bold' : ''}`}
                     style={{ paddingLeft: indent ? 40 : 24 }}
                   >
                     <span

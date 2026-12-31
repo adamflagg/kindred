@@ -51,6 +51,14 @@ beforeEach(() => {
 })
 
 describe('PickerMulti, held until it closes', () => {
+  it('names every pick in the title, and with no row of its own picked says what the button says', () => {
+    const { unmount } = render(<Held />)
+    expect(button()).toHaveAttribute('title', 'First, Second')
+    unmount()
+    render(<Held start={['a']} />)
+    expect(button()).toHaveAttribute('title', '1 picked')
+  })
+
   it('ticks every row picked, a row whose own are all ticked, and marks one with some', async () => {
     render(<Held />)
     await userEvent.click(button())

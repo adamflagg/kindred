@@ -82,6 +82,7 @@ vi.mock('../../hooks/useMetricsSession', () => ({
     sessionTypesParam: 'main,embedded,ag',
     campSessions: [],
     questSessions: [],
+    filterOptions: {},
   })),
 }))
 vi.mock('../../hooks/useDrilldown', () => ({
