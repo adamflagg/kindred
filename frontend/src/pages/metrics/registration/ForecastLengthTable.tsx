@@ -167,6 +167,10 @@ function Counted({ row, read }: { row: ForecastLengthRow; read: ForecastRead }) 
   )
 }
 
+/** A length, or the total: At Camp's, or that of the lengths picked. */
+const lineName = (row: ForecastLengthRow, read: ForecastRead) =>
+  row.length === null && read.picked.length > 0 ? 'Total' : lengthWords(row.length)
+
 function LengthRow({
   row,
   read,
@@ -186,7 +190,7 @@ function LengthRow({
   return (
     <tr className={total ? LOOK.totalRow : LOOK.row}>
       <td className={`${LOOK.td} align-top ${total ? '' : 'font-medium'}`}>
-        {lengthWords(row.length)}
+        {lineName(row, read)}
       </td>
       <td className="px-2 py-2 align-top text-xs leading-5">
         {!total && <Counted row={row} read={read} />}
@@ -353,7 +357,7 @@ export function ForecastLengthTable({
     ...(showPriorMax ? ['Prior Yr Max', 'Prior Yr % of Max'] : []),
   ]
   const csvRows = lines.map((r) => [
-    lengthWords(r.length),
+    lineName(r, read),
     csvList(r.sessions, read, 0),
     ...(showPrior
       ? [csvList(r.prior_sessions, read, 1), csvList(r.two_year_sessions, read, 2)]

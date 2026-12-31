@@ -643,6 +643,13 @@ describe('Forecast by program length', () => {
     expect(screen.getByRole('heading', { name: 'By program length' })).toBeInTheDocument()
   })
 
+  it('several lengths picked: the total is theirs, not At Camp (#3513)', async () => {
+    show({ durations: ['2-week', '2.5-week', '3-week'] })
+    const rows = within(await lengthTable()).getAllByRole('row')
+    expect(rows.map((tr) => tr.firstElementChild?.textContent)).toContain('Total')
+    expect(rows.map((tr) => tr.firstElementChild?.textContent)).not.toContain('At Camp')
+  })
+
   it('names At Camp when Quests show too', async () => {
     const quest = row({
       session_cm_id: 9100500,

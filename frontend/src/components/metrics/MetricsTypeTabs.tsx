@@ -17,7 +17,12 @@ import { useCurrentYear } from '../../hooks/useCurrentYear'
 import { useSeasonHasRows } from '../../hooks/useSeasonHasRows'
 import { KIT_TABBAR } from '../../kit/tokens'
 import { PageTab, PAGE_TAB_BAR } from '../../kit/PageTab'
-import { lengthScopeOf, metricsControls, type ControlState } from './metricsControls'
+import {
+  LENGTH_ONLY_FILTERS,
+  lengthScopeOf,
+  metricsControls,
+  type ControlState,
+} from './metricsControls'
 import { Checkbox } from '@/kit/Checkbox'
 
 interface MetricTypeTab {
@@ -87,9 +92,6 @@ const SPANS_SEASONS = [
   '/analytics/trends/cancellations',
   '/analytics/registration/day1',
 ]
-
-/** Where a picked length only filters the session table: By program length, beside it, compares the length whole. */
-const LENGTH_ONLY_FILTERS = ['/analytics/today', '/analytics/registration/forecast']
 
 export default function MetricsTypeTabs() {
   const location = useLocation()

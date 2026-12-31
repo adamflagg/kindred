@@ -111,7 +111,7 @@ export function LengthFillTable({
     key: 'total',
     kind: 'total',
     cells: [
-      { kind: 'text', value: 'At Camp' },
+      { kind: 'text', value: picked.length > 0 ? 'Total' : 'At Camp' },
       countValue(total.enrolled),
       ...(hasBasis
         ? basisCells(

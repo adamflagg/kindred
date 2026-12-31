@@ -1377,6 +1377,12 @@ describe('Today › by program length (owner, 2026-12-22)', () => {
     expect(total()[2]).toBe('415')
   })
 
+  it('several lengths picked: the total is theirs, not At Camp (#3513)', () => {
+    show({ ...WITH_LENGTHS, durations: ['1-week', '2.5-week', '3-week'] })
+    expect(cells('Total').slice(0, 2)).toEqual(['Total', '386'])
+    expect(within(table()).queryByText('At Camp')).toBeNull()
+  })
+
   it('one muted line makes the change add up', () => {
     show(WITH_LENGTHS)
     expect(within(table()).getByTestId('length-sum')).toHaveTextContent(

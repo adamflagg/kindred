@@ -63,6 +63,9 @@ const COMPARE_OFF = [
   '/analytics/registration/day1',
 ]
 const EXPANDED_OFF = ['/analytics/trends/velocity', '/analytics/trends/cancellations']
+/** Where a picked length only filters the session table: By program length, beside it, compares the length whole. */
+export const LENGTH_ONLY_FILTERS = ['/analytics/today', '/analytics/registration/forecast']
+
 export const UNFILTERED = ['/analytics/retention/bunks', '/analytics/retention/staff']
 
 /** The sub-nav label of the page at `pathname`, for "not on {page}". */
