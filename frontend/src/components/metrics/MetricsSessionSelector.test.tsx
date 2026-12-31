@@ -7,9 +7,10 @@
  */
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { MetricsSessionSelector } from './MetricsSessionSelector'
 import type { MetricsSessionContextType } from '../../hooks/useMetricsSession'
+import { setSessionNames } from '../../utils/sessionNameBook'
 
 const mockSetViewMode = vi.fn()
 const mockSetSelectedSessionCmId = vi.fn()
@@ -172,6 +173,36 @@ describe('MetricsSessionSelector — the Who picker: presets as headings (2B, 5i
       expect(b).toHaveClass('listbox-button', 'text-sm')
       expect(b).not.toHaveClass('min-w-[180px]')
     }
+  })
+
+  describe('sessions staff gave a short name', () => {
+    const given = (cm_id: number, name: string, session_type: string, short_name: string) => ({
+      ...{ year: 2026, cm_id, name, session_type, parent_id: 0, short_name, tiny_name: '' },
+    })
+    const dates = { year: 2026, start_date: '2026-06-15', end_date: '2026-06-29' }
+    const [first, quest] = [
+      { ...dates, cm_id: 1001, name: 'Session 1', session_type: 'main' as const },
+      { ...dates, cm_id: 1002, name: 'Quest H20', session_type: 'quest' as const },
+    ]
+    afterEach(() => setSessionNames([]))
+
+    it('are listed and shown by it, and a pick still goes by the CampMinder number', async () => {
+      setSessionNames([
+        given(1001, 'Session 1', 'main', 'First Session'),
+        given(1002, 'Quest H20', 'quest', 'River Quest'),
+      ])
+      mockUseMetricsSession.mockReturnValue({
+        ...baseMockContext,
+        ...{ campSessions: [first], questSessions: [quest] },
+        ...{ selectedSessionCmId: 1001, selectedSession: first },
+      })
+      const user = await open()
+      expect(whoButton()).toHaveTextContent(/^First Session$/)
+      expect(screen.getByRole('option', { name: /First Session/ })).toBeInTheDocument()
+      expect(screen.queryByRole('option', { name: /Session 1|Quest H20/ })).toBeNull()
+      await user.click(screen.getByRole('option', { name: 'River Quest' }))
+      expect(mockSetSelectedSessionCmId).toHaveBeenCalledWith(1002)
+    })
   })
 
   describe('with no teen programs this season', () => {

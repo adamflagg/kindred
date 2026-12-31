@@ -19,6 +19,11 @@ import {
 
 export interface MetricsSession {
   cm_id: number
+  /**
+   * The season it belongs to, which `pickedSessionName` names it by: while another season loads, this list is still the
+   * last one's. Optional so a hand-built session reads as CampMinder has it.
+   */
+  year?: number
   name: string
   session_type: 'main' | 'embedded' | 'quest' | 'scit' | 'tli'
   start_date: string
@@ -52,6 +57,7 @@ export function useMetricsSessions(year: number) {
 
       const mapped = sessions.map((s) => ({
         cm_id: s.cm_id,
+        year: s.year,
         name: s.name,
         session_type: s.session_type as 'main' | 'embedded' | 'quest' | 'scit' | 'tli',
         start_date: s.start_date,

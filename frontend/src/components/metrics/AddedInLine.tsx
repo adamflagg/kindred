@@ -1,7 +1,7 @@
 /** The lines that name the sessions added in to a prior figure, on every page that adds them: never only on hover. */
 import { Fragment } from 'react'
 import { formatCount } from '../../utils/numberFormat'
-import type { NamedCount } from './namedCount'
+import { namedAdded, type NamedCount } from './namedCount'
 
 /** One of this year's sessions and the sessions added to its prior figure. */
 export interface AddedInRow {
@@ -76,7 +76,10 @@ export function AddedInSeasonsLine({
   seasons: readonly AddedInSeason[]
   note?: string
 }) {
-  const adding = seasons.filter((s) => s.added.length > 0).sort((a, b) => b.year - a.year)
+  const adding = seasons
+    .filter((s) => s.added.length > 0)
+    .map((s) => ({ year: s.year, added: namedAdded(s.added, s.year) }))
+    .sort((a, b) => b.year - a.year)
   const [first] = adding
   if (first === undefined) return null
   if (adding.length === 1) {

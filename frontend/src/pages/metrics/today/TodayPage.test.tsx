@@ -4,7 +4,7 @@
  */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import TodayPage from './TodayPage'
 import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegistrationData'
@@ -14,6 +14,7 @@ import { useTodayRecent, useTodaySessions } from '../../../hooks/useToday'
 import { useVelocity } from '../../../hooks/useVelocity'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { DELTA_INK } from '../../../utils/deltaTokens'
+import { setSessionNames } from '../../../utils/sessionNameBook'
 import type { RegistrationMetrics } from '../../../types/metrics'
 import type { ApiRecentSignups, ApiTodaySessions } from '../../../types/api-types'
 
@@ -306,6 +307,57 @@ describe('Today › hero (enrolled campers)', () => {
     )
     renderPage()
     expect(within(hero()).getByRole('heading', { name: 'Session 2, 2027' })).toBeInTheDocument()
+  })
+
+  describe('a picked session staff gave a short name', () => {
+    const given = (cm_id: number, name: string, short_name: string) => ({
+      ...{ year: 2027, cm_id, name, session_type: 'main', parent_id: 0, short_name, tiny_name: '' },
+    })
+    afterEach(() => setSessionNames([]))
+
+    it('is called by it in the title and in Session fill', () => {
+      setSessionNames([given(1000200, 'Session 2', 'Second Session')])
+      vi.mocked(useMetricsSession).mockReturnValue(
+        session({
+          selectedSessionCmId: 1000200,
+          selectedSession: { cm_id: 1000200, name: 'Session 2', year: 2027 },
+        })
+      )
+      vi.mocked(useTodaySessions).mockReturnValue(
+        q({
+          ...SESSIONS,
+          rows: SESSIONS.rows.filter((r) => r.session_name === 'Session 2'),
+        }) as unknown as ReturnType<typeof useTodaySessions>
+      )
+      renderPage()
+      expect(
+        within(hero()).getByRole('heading', { name: 'Second Session, 2027' })
+      ).toBeInTheDocument()
+      const fill = within(screen.getByTestId('today-fill'))
+      expect(fill.getByText(/^Second Session by cabin group/)).toBeInTheDocument()
+      expect(fill.queryByText('Session 2')).toBeNull()
+    })
+
+    it('part by part when it runs in parts', () => {
+      setSessionNames([given(1000302, 'Session 3 South', 'South Three')])
+      vi.mocked(useMetricsSession).mockReturnValue(
+        session({
+          selectedSessionCmId: 1000301,
+          selectedSession: { cm_id: 1000301, name: 'Session 3 North', year: 2027 },
+        })
+      )
+      vi.mocked(useTodaySessions).mockReturnValue(
+        q({
+          ...SESSIONS,
+          picked_parts: ['Session 3 North', 'Session 3 South'],
+        }) as unknown as ReturnType<typeof useTodaySessions>
+      )
+      renderPage()
+      expect(screen.getByText('Session 3 North and South Three, 2027')).toBeInTheDocument()
+      expect(vi.mocked(useDrilldown).mock.lastCall?.[0]).toMatchObject({
+        countedTogether: 'Session 3 North and South Three',
+      })
+    })
   })
 
   it('never shows a "started" pill (owner, 2026-10-14)', () => {

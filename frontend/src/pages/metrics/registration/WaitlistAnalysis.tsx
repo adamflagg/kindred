@@ -202,7 +202,7 @@ export default function WaitlistAnalysis() {
   const isComparing = compareYear !== null
   const { offersComparable } = compareView
   const compData = compareView.comparable ? comparison?.data : undefined
-  const addedIn = useAddedIn(compData)
+  const addedIn = useAddedIn(compData, compareYear)
   // The compare query keeps its previous result too, so a new compare year gets the busy cue
   // as well: its label must not sit over the last compare year's numbers (D-UNCOVERED, #3207).
   // So does a comparison that is in before both seasons' session lists: they settle NEW and GONE.

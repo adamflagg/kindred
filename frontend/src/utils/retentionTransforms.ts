@@ -249,6 +249,8 @@ function defaultSessionComparator(nameA: string, nameB: string): number {
 /** Session name comparator function */
 type SessionComparator = (nameA: string, nameB: string) => number
 
+const asGiven = (name: string) => name
+
 /**
  * Convert SessionFlowItem[] from API to Recharts Sankey data format.
  *
@@ -260,10 +262,15 @@ type SessionComparator = (nameA: string, nameB: string) => number
  *   `{ source, target }` comparators when each side has its own year's date/type
  *   data (e.g. via compareByDateCampThenQuest with per-year lookups).
  *   Falls back to name-based sorting (parseSessionName).
+ * @param shown - What each side calls a session, by its own season. Sorting and matching keep the name in `data`.
  */
 export function sessionFlowToSankeyData(
   data: SessionFlowItem[] | undefined,
-  comparators?: { source?: SessionComparator | undefined; target?: SessionComparator | undefined }
+  comparators?: { source?: SessionComparator | undefined; target?: SessionComparator | undefined },
+  shown: { source: (name: string) => string; target: (name: string) => string } = {
+    source: asGiven,
+    target: asGiven,
+  }
 ): SankeyData | null {
   if (!data?.length) return null
 
@@ -293,13 +300,13 @@ export function sessionFlowToSankeyData(
   const nodeIndexMap = new Map<string, number>()
 
   for (const [name, cmId] of sortedSources) {
-    const displayName = `${name} (from)`
+    const displayName = `${shown.source(name)} (from)`
     nodeIndexMap.set(`source:${name}`, nodes.length)
     nodes.push({ name: displayName, cmId })
   }
 
   for (const [name, cmId] of sortedTargets) {
-    const displayName = name === 'Did Not Return' ? name : `${name} (to)`
+    const displayName = name === 'Did Not Return' ? name : `${shown.target(name)} (to)`
     nodeIndexMap.set(`target:${name}`, nodes.length)
     nodes.push({ name: displayName, cmId: cmId ?? null })
   }

@@ -19,12 +19,13 @@ export interface StoredNames {
   readonly tiny: string
 }
 
-/** A page's entry: the names, and whether it is a camp session (main or embedded). */
+/** A page's entry: the names, its type, and whether it is a camp session (main or embedded). */
 interface Entry extends StoredNames {
+  readonly type: string
   readonly camp: boolean
 }
 
-const NONE: Entry = { short: '', tiny: '', camp: false }
+const NONE: Entry = { short: '', tiny: '', type: '', camp: false }
 
 let book: ReadonlyMap<string, Entry> = new Map()
 
@@ -46,7 +47,7 @@ export function setSessionNames(rows: readonly SessionNamesRow[]): void {
     rows
       .map((r) => {
         const camp = r.session_type === 'main' || r.session_type === 'embedded'
-        return [page(r.year, r.name), { ...namesOf(r, byId), camp }] as const
+        return [page(r.year, r.name), { ...namesOf(r, byId), type: r.session_type, camp }] as const
       })
       .filter(([, names]) => names.short || names.tiny)
   )

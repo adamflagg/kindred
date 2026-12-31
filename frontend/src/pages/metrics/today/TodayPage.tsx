@@ -61,6 +61,7 @@ import {
 import { LENGTH_SESSION_TYPES } from '../../../utils/sessionTypePredicates'
 import { DURATION_LABELS } from '../scopeLine'
 import { keepSeason } from '../../../utils/programUrls'
+import { pickedSessionName } from '../../../utils/sessionName'
 import { Card } from '../../../kit/CardSurface'
 import { WaitingLine, WaitingScope } from '../../../kit/WaitingLine'
 
@@ -383,7 +384,13 @@ export default function TodayPage() {
   // Null until Session fill answers: neither basis is drawn or described, so the page never jumps between them
   const fill = sessions.data ? fillBasisOf(askedFill, sessions.data) : askedFill
 
-  const pickedParts = selectedSession ? sessions.data?.picked_parts?.join(' and ') : undefined
+  // Named by the answer's own season: a kept answer is the last season's while another loads
+  const answer = sessions.data
+  const pickedParts = selectedSession
+    ? answer?.picked_parts
+        ?.map((name) => pickedSessionName({ name, year: answer.year }))
+        .join(' and ')
+    : undefined
   const { setFilter, drilldownModal } = useDrilldown({
     year,
     sessionCmId: selectedSessionCmId ?? undefined,
@@ -442,13 +449,13 @@ export default function TodayPage() {
     pace: noteNumber(notes, 'pace'),
   }
 
-  const oneSession = selectedSession?.name ?? null
+  const oneSession = selectedSession ? pickedSessionName(selectedSession) : null
   // #51: only a one-session scope folds the headline; whole-scope views keep Overview's own figure
   const headlinePrior = oneSession !== null ? (sessions.data?.headline_prior ?? null) : null
   // The hero reads Session fill for #51's headline, and for a length that a season did not run
   const heroReadsFill = oneSession !== null || byLength
   const title = selectedSession
-    ? `${pickedParts ?? selectedSession.name}, ${String(year)}`
+    ? `${pickedParts ?? pickedSessionName(selectedSession)}, ${String(year)}`
     : length
       ? `${DURATION_LABELS[length]}, ${String(year)}`
       : `Summer ${String(year)}`

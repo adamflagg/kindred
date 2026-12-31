@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   SESSION_NAME_FORMS,
   detailSessionName,
+  pickedSessionName,
   seasonNamer,
   seasonSessionNames,
   sessionName,
@@ -172,4 +173,37 @@ it("a detail table keeps CampMinder's names, but calls a camp session by the one
     'Session 9',
   ])
   expect(detailSessionName('Session 2', 2027)).toBe('Session 2')
+})
+
+describe('the session picked in Analytics, and everything that repeats the pick', () => {
+  const picked = (name: string, year = 2028) => pickedSessionName({ name, year })
+
+  it('goes by the name staff gave it, camp session or quest, in its own season only', () => {
+    setSessionNames([
+      row({ short_name: 'Session Two' }),
+      row({ cm_id: 2, name: 'Session 2a', session_type: 'embedded', short_name: 'Two A' }),
+      row({ cm_id: 3, name: 'Quest H20', session_type: 'quest', short_name: 'River Quest' }),
+    ])
+    expect(['Session 2', 'Session 2a', 'Quest H20', 'Session 9'].map((n) => picked(n))).toEqual([
+      'Session Two',
+      'Two A',
+      'River Quest',
+      'Session 9',
+    ])
+    expect(picked('Session 2', 2027)).toBe('Session 2')
+  })
+
+  it("keeps CampMinder's where the stored name is only the old rule's, which nobody typed", () => {
+    const quest = { cm_id: 3, name: 'Surf `n` Turf Quest', session_type: 'quest' }
+    const stored = (year: number) => row({ ...quest, year, short_name: 'Surf n Turf Quest' })
+    setSessionNames([stored(2027), stored(2028)])
+    expect(picked(quest.name, 2027)).toBe('Surf `n` Turf Quest')
+    // The rule names no session after 2027: this one was typed
+    expect(picked(quest.name, 2028)).toBe('Surf n Turf Quest')
+  })
+
+  it('a session with no season on it keeps its own name', () => {
+    setSessionNames([row({ short_name: 'Session Two' })])
+    expect(pickedSessionName({ name: 'Session 2' })).toBe('Session 2')
+  })
 })

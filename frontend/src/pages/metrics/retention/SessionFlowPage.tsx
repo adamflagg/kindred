@@ -12,6 +12,7 @@ import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { useAddedIn } from '../../../hooks/useAddedIn'
 import { useSessionOrder } from '../../../hooks/useSessionOrder'
 import { sessionFlowToSankeyData } from '../../../utils/retentionTransforms'
+import { pickedSessionName } from '../../../utils/sessionName'
 import { AddedInLine } from '../../../components/metrics/AddedInLine'
 import { SessionDatesFailed } from '../../../components/metrics/SessionDatesFailed'
 import { SessionFlowSankey } from '../../../components/metrics/SessionFlowSankey'
@@ -52,7 +53,7 @@ export default function SessionFlowPage() {
     filterOptions,
     includeTeenPipeline
   )
-  const addedIn = useAddedIn(data)
+  const addedIn = useAddedIn(data, priorYear)
 
   return (
     <div className="space-y-4">
@@ -67,7 +68,11 @@ export default function SessionFlowPage() {
         emptyMessage="No session flow data available"
       >
         {(data) => {
-          const sankeyData = sessionFlowToSankeyData(data.session_flow, comparators)
+          // The boxes go by the names the line above them and the picker use
+          const sankeyData = sessionFlowToSankeyData(data.session_flow, comparators, {
+            source: (name) => pickedSessionName({ name, year: priorYear }),
+            target: (name) => pickedSessionName({ name, year: currentYear }),
+          })
           return sankeyData ? (
             <div className="space-y-4">
               <SessionDatesFailed last={last} now={now} />

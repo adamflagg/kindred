@@ -305,3 +305,12 @@ describe('useMetricsSessions retired sessions', () => {
     expect(callArg?.filter).not.toContain('retired_at')
   })
 })
+
+it('each session carries its own season, by which it is named while the next season loads', async () => {
+  const dates = { start_date: '2025-06-15', end_date: '2025-06-28' }
+  mockGetFullList.mockResolvedValue([
+    { cm_id: 1, year: 2025, name: 'Session 1', session_type: 'main', ...dates },
+  ])
+  const { result } = renderHook(() => useMetricsSessions(2025), { wrapper: createWrapper() })
+  await waitFor(() => expect(result.current.data?.[0]?.year).toBe(2025))
+})

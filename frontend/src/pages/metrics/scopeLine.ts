@@ -9,6 +9,7 @@
 
 import type { MetricsViewMode } from '../../utils/sessionTypePredicates'
 import type { DurationCategory } from '../../utils/sessionUtils'
+import { pickedSessionName } from '../../utils/sessionName'
 
 /**
  * The end of the line: where the programs outside summer are. Only Forecast shows them (kindred#3696), below its summer
@@ -60,7 +61,7 @@ export interface ScopeWords {
 
 export interface ScopeInputs {
   viewMode: MetricsViewMode
-  selectedSession: { name: string } | undefined
+  selectedSession: { name: string; year?: number | undefined } | undefined
   selectedDuration: DurationCategory | null
   selectedTeenType: 'scit' | 'tli' | null
 }
@@ -73,7 +74,7 @@ const LENGTH_LEFT = 'other session lengths, Quests and Teens not counted'
 
 /** Who the picks count, without a length: "At Camp", "Session 2", "SCIT". A length counts At Camp. */
 export function scopeWho(s: ScopeInputs): string {
-  if (s.selectedSession) return s.selectedSession.name
+  if (s.selectedSession) return pickedSessionName(s.selectedSession)
   if (s.selectedTeenType) return TEEN_TYPE_LABELS[s.selectedTeenType]
   if (s.selectedDuration) return VIEW_MODE_LABELS.sessions
   return VIEW_MODE_LABELS[s.viewMode]
@@ -82,7 +83,7 @@ export function scopeWho(s: ScopeInputs): string {
 /** The picks in words. The title line, the print header and Retention's "follows" read these, the one source. */
 export function scopeWords(s: ScopeInputs): ScopeWords {
   if (s.selectedSession)
-    return { label: s.selectedSession.name, left: 'other sessions not counted' }
+    return { label: pickedSessionName(s.selectedSession), left: 'other sessions not counted' }
   if (s.selectedTeenType)
     return { label: TEEN_TYPE_LABELS[s.selectedTeenType], left: 'other sessions not counted' }
   if (s.selectedDuration) {
