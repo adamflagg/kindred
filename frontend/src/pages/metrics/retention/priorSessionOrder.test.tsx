@@ -116,4 +116,12 @@ describe.each([
     fireEvent.click(within(line).getByRole('button', { name: 'Try again' }))
     expect(refetch).toHaveBeenCalledTimes(1)
   })
+
+  it('keeps the rates and the line, dimmed, while Try again asks for the dates', () => {
+    state = { data: undefined, isLoading: true, isFetched: true }
+    open()
+    expect(screen.getByText('Loading 2026…')).toBeInTheDocument()
+    expect(screen.getByRole('table', { hidden: true }).closest('[inert]')).not.toBeNull()
+    expect(screen.getByText(/session dates could not be loaded/)).toBeInTheDocument()
+  })
 })

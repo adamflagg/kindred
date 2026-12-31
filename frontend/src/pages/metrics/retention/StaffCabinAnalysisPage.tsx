@@ -15,13 +15,14 @@ import { Users } from 'lucide-react'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useStaffRetentionData } from '../../../hooks/useStaffRetentionData'
 import type { StaffRetentionRow } from '../../../hooks/useStaffRetentionData'
-import { useMetricsSessions } from '../../../hooks/useMetricsSessions'
-import { FailedLine, QueryGuard } from '../../../kit/QueryGuard'
+import { useSessionOrder } from '../../../hooks/useSessionOrder'
+import { QueryGuard } from '../../../kit/QueryGuard'
 import { SortableColumnHeader, type SortDirection } from '../../../kit/SortableColumnHeader'
+import { SessionDatesFailed } from '../../../components/metrics/SessionDatesFailed'
 import { BunkCellTooltip } from '../../../components/metrics/BunkStaffTooltip'
 import type { BunkStaffInfo } from '../../../hooks/useBunkStaff'
 import { getRetentionCellColor } from '../../../utils/retentionColors'
-import { buildSessionDateLookup, compareByDateThenName } from '../../../utils/sessionUtils'
+import { compareByDateThenName } from '../../../utils/sessionUtils'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
 import { csvFilename } from '../../../components/metrics/exportFilename'
 import { RetiredMark } from '../../../kit/RetiredMark'
@@ -65,26 +66,16 @@ export default function StaffCabinAnalysisPage() {
     priorYear,
     currentYear
   )
-  const {
-    data: priorSessions,
-    isLoading: sessionsLoading,
-    isPlaceholderData: otherSeasonsOrder,
-    isError: sessionsFailed,
-    refetch: refetchSessions,
-  } = useMetricsSessions(priorYear)
+  // The columns are last year's sessions, so they stand in last year's order.
+  const last = useSessionOrder(priorYear)
   const [sortField, setSortField] = useState<SortField>('name')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
   const [hoveredCell, setHoveredCell] = useState<HoveredCell | null>(null)
   const [tooltipPos, setTooltipPos] = useState({ x: 0, y: 0 })
 
-  // The columns are last year's sessions, so they stand in last year's order.
-  const sessionDateLookup = useMemo(
-    () => buildSessionDateLookup(priorSessions ?? []),
-    [priorSessions]
-  )
   const sortedSessions = useMemo(
-    () => sessions.toSorted((a, b) => compareByDateThenName(a, b, sessionDateLookup)),
-    [sessions, sessionDateLookup]
+    () => sessions.toSorted((a, b) => compareByDateThenName(a, b, last.dateLookup)),
+    [sessions, last.dateLookup]
   )
 
   const sortedRows = useMemo(
@@ -201,7 +192,9 @@ export default function StaffCabinAnalysisPage() {
       </div>
 
       <QueryGuard
-        isLoading={isLoading || sessionsLoading || otherSeasonsOrder}
+        isPlaceholderData={last.busy}
+        loadingLabel={String(currentYear)}
+        isLoading={isLoading || last.isLoading}
         error={error}
         data={guardData}
         label="staff retention"
@@ -210,12 +203,7 @@ export default function StaffCabinAnalysisPage() {
       >
         {() => (
           <>
-            {sessionsFailed && !priorSessions && (
-              <FailedLine onRetry={() => void refetchSessions()}>
-                Last year&apos;s session dates could not be loaded, so the sessions may be out of
-                order.
-              </FailedLine>
-            )}
+            <SessionDatesFailed last={last} />
             <Card pad="4" tour="retention-staff-table">
               <div className="mb-3 flex justify-end">
                 <TableExportButtons

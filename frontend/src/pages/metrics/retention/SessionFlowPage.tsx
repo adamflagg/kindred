@@ -10,11 +10,13 @@ import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useRetentionMetrics } from '../../../hooks/useMetrics'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { useAddedIn } from '../../../hooks/useAddedIn'
-import { useMetricsSessions } from '../../../hooks/useMetricsSessions'
+import { useSessionOrder } from '../../../hooks/useSessionOrder'
 import { sessionFlowToSankeyData } from '../../../utils/retentionTransforms'
 import { AddedInLine } from '../../../components/metrics/AddedInLine'
+import { SessionDatesFailed } from '../../../components/metrics/SessionDatesFailed'
 import { SessionFlowSankey } from '../../../components/metrics/SessionFlowSankey'
 import { QueryGuard } from '../../../kit/QueryGuard'
+import { EmptyPanel } from '../../../kit/States'
 import {
   buildSessionDateLookup,
   buildSessionTypeLookup,
@@ -23,7 +25,7 @@ import {
 
 /** Build a camp-then-quest comparator from session records */
 function buildComparator(
-  sessions: Array<{ name: string; start_date: string; session_type: string }>
+  sessions: Array<{ name: string; start_date: string; session_type: string }> = []
 ) {
   if (sessions.length === 0) return undefined
   const dateLookup = buildSessionDateLookup(sessions)
@@ -33,19 +35,15 @@ function buildComparator(
 
 export default function SessionFlowPage() {
   const { currentYear } = useCurrentYear()
-  const { sessions, filterOptions, includeTeenPipeline } = useMetricsSession()
+  const { filterOptions, includeTeenPipeline } = useMetricsSession()
   const priorYear = currentYear - 1
 
-  // Fetch prior year sessions for source-side ordering
-  const { data: priorSessions = [], isLoading: priorLoading } = useMetricsSessions(priorYear)
-
-  // Each side gets its own year's date/type lookups for correct ordering
+  // Each side stands in its own season's order
+  const last = useSessionOrder(priorYear)
+  const now = useSessionOrder(currentYear)
   const comparators = useMemo(
-    () => ({
-      source: buildComparator(priorSessions),
-      target: buildComparator(sessions),
-    }),
-    [sessions, priorSessions]
+    () => ({ source: buildComparator(last.sessions), target: buildComparator(now.sessions) }),
+    [last.sessions, now.sessions]
   )
 
   const { data, isLoading, error, refetch, isPlaceholderData } = useRetentionMetrics(
@@ -60,9 +58,9 @@ export default function SessionFlowPage() {
     <div className="space-y-4">
       <QueryGuard
         onRetry={() => void refetch()}
-        isPlaceholderData={isPlaceholderData}
+        isPlaceholderData={isPlaceholderData || last.busy || now.busy}
         loadingLabel={String(currentYear)}
-        isLoading={isLoading || priorLoading}
+        isLoading={isLoading || last.isLoading || now.isLoading}
         error={error}
         data={data}
         label="session flow"
@@ -72,6 +70,7 @@ export default function SessionFlowPage() {
           const sankeyData = sessionFlowToSankeyData(data.session_flow, comparators)
           return sankeyData ? (
             <div className="space-y-4">
+              <SessionDatesFailed last={last} now={now} />
               {/* Each added session is a box of its own on last year's side: say why it is there */}
               <AddedInLine rows={addedIn} year={currentYear} priorYear={priorYear} className="" />
               <div data-tour="retention-flow-sankey">
@@ -81,7 +80,9 @@ export default function SessionFlowPage() {
                 />
               </div>
             </div>
-          ) : null
+          ) : (
+            <EmptyPanel title="No session flow data available" />
+          )
         }}
       </QueryGuard>
     </div>
