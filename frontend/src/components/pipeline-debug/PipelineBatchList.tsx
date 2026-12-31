@@ -69,6 +69,13 @@ const PIPELINE_MIN_WIDTH = 1476
 /** Camper's width while the list scrolls sideways: it stays in place, over the columns that pass under it. */
 const CAMPER_WIDTH = 160
 
+/** The box keeps Camper's room free when it brings a head into view, and Camper's own head stands in that room: a click on
+ *  it would throw the list to the left. So the browser is told to look for it one Camper further right. */
+const CAMPER_IN_VIEW = '-scroll-ml-[160px] scroll-mr-[160px]'
+
+/** Shift+Tab brings a row that is wholly under the head, which is 26px, out below it. */
+const CLEAR_OF_HEAD = 'scroll-mt-[26px]'
+
 /** A cell that is never cut: it takes another line instead. */
 const WHOLE = `${LOOK.tdMuted} !whitespace-normal [overflow-wrap:anywhere]`
 
@@ -362,7 +369,7 @@ export function PipelineBatchList({
                         )
                       }
                       className={`${LOOK.th} group ${col.field === 'requester_name' ? LOOK.pin : ''}`}
-                      buttonClassName="hover:text-foreground text-left select-none"
+                      buttonClassName={`hover:text-foreground text-left select-none ${col.field === 'requester_name' ? CAMPER_IN_VIEW : ''}`}
                     />
                   )
                 })}
@@ -399,7 +406,7 @@ export function PipelineBatchList({
                         width: '100%',
                         transform: `translateY(${virtualRow.start}px)`,
                       }}
-                      className={`${LOOK.rowOpens} focus-visible:ring-forest-500 grid focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset ${PIPELINE_GRID_COLS}`}
+                      className={`${LOOK.rowOpens} ${CLEAR_OF_HEAD} focus-visible:ring-forest-500 grid focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset ${PIPELINE_GRID_COLS}`}
                     >
                       <div
                         className={`${LOOK.td} ${LOOK.pin} font-medium`}

@@ -228,4 +228,23 @@ describe('PipelineBatchList columns', () => {
     const least = tracks(screen.getAllByRole('row')[0]!.className)[column('Camper')]!.least
     expect(box).toHaveStyle({ scrollPaddingLeft: `${least}px` })
   })
+
+  it('does not move for the Camper head itself, which stands in that room: a click on it threw the list to the left', () => {
+    show([item('a', {})])
+    const box = screen.getByRole('rowgroup').parentElement!.parentElement!
+    const room = parseInt(box.style.scrollPaddingLeft, 10)
+    for (const head of screen.getAllByRole('columnheader')) {
+      const button = within(head).getByRole('button')
+      const shifted = [`-scroll-ml-[${room}px]`, `scroll-mr-[${room}px]`]
+      // The browser looks for Camper's head past the room, where it counts as in view. Measured in Chrome.
+      if (head.textContent === 'Camper') expect(button).toHaveClass(...shifted)
+      else expect(button).not.toHaveClass(...shifted)
+    }
+  })
+
+  it('leaves the room of the head free when Shift+Tab brings a row into view', () => {
+    show([item('a', {}), item('b', {})])
+    // The head is 26px, measured in Chrome.
+    for (const row of bodyRows()) expect(row).toHaveClass('scroll-mt-[26px]')
+  })
 })
