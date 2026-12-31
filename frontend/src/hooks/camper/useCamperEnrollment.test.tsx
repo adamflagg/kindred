@@ -330,8 +330,8 @@ describe('useCamperEnrollment', () => {
 
   it.each([
     ['', 'n/a', ''],
-    ['', 'Oakwood', 'Oakwood'],
-    ['Oakwood Academy', 'oakwood', 'Oakwood Academy'],
+    ['', 'Viaduct', 'Viaduct'],
+    ['Thornbury Vale High', 'thornbury vale', 'Thornbury Vale High'],
   ])('with the clean name %j and %j typed, the school is %j', async (clean, typed, school) => {
     const attendee = makeAttendee({
       id: 'att_1',

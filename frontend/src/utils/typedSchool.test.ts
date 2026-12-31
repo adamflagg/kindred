@@ -25,8 +25,8 @@ describe('schoolOf', () => {
   })
 
   it('takes the clean name before the typed one', () => {
-    expect(schoolOf({ normalized_school: 'Oakwood Academy', school: 'n/a' })).toBe(
-      'Oakwood Academy'
+    expect(schoolOf({ normalized_school: 'Thornbury Vale High', school: 'n/a' })).toBe(
+      'Thornbury Vale High'
     )
   })
 
