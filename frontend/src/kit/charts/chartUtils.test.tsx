@@ -2,7 +2,7 @@
  * TDD Tests for vertical chart utilities in cssChartUtils.
  *
  * Tests written FIRST before implementation (TDD).
- * Covers: calculateVerticalLayout, useVerticalColumnTooltip,
+ * Covers: calculateVerticalLayout, useChartTooltip, useVerticalColumnTooltip,
  * VerticalYAxis, VerticalXAxis, ColumnHoverOverlay, VerticalTooltipShell.
  */
 import { afterEach, describe, it, expect, vi } from 'vitest'
@@ -138,7 +138,7 @@ describe('calculateVerticalLayout', () => {
 })
 
 // ---------------------------------------------------------------------------
-// useVerticalColumnTooltip
+// useChartTooltip
 // ---------------------------------------------------------------------------
 describe('useChartTooltip at the right edge', () => {
   afterEach(() => {
@@ -171,6 +171,9 @@ describe('useChartTooltip at the right edge', () => {
   })
 })
 
+// ---------------------------------------------------------------------------
+// useVerticalColumnTooltip
+// ---------------------------------------------------------------------------
 describe('useVerticalColumnTooltip', () => {
   it('should initialize with hoveredIndex null and tooltip not visible', () => {
     const { result } = renderHook(() => useVerticalColumnTooltip())
