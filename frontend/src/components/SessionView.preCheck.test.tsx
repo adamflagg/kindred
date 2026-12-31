@@ -64,9 +64,6 @@ vi.mock('../hooks/session', () => ({
 vi.mock('../hooks/session/useLastUploadSummary', () => ({
   useLastUploadSummary: () => ({ runId: null, session: null, global: null }),
 }))
-vi.mock('../hooks/useSolverConfig', () => ({
-  useSolverConfigValue: (_key: string, fallback: unknown) => fallback,
-}))
 vi.mock('../services/socialGraph', () => ({
   socialGraphService: { getSessionSocialGraph: () => Promise.resolve(null) },
 }))

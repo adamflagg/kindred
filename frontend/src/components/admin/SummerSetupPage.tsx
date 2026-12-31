@@ -7,7 +7,7 @@ import { Save, RotateCcw, Search, TreePine, X } from 'lucide-react'
 import { FailedLine } from '../../kit/QueryGuard'
 import { EmptyPanel, ErrorPanel, LoadingBlock, Spinner } from '../../kit/States'
 import toast from '../../kit/toast'
-import { useSolverConfig, type ConfigSection } from '../../hooks/useSolverConfig'
+import { useSolverConfig } from '../../hooks/useSolverConfig'
 import { useUpdateSolverConfig, useResetSolverConfig } from '../../hooks/useSolverConfigMutation'
 import { SectionCard } from './SectionCard'
 import { ToolbarRow } from '../../kit/ToolbarParts'
@@ -18,12 +18,14 @@ import { keepSeason } from '../../utils/programUrls'
 import { askConfirm } from '../../kit/confirm'
 import { KIT_BTN, KIT_BTN2, KIT_BTN_DANGER2 } from '../../kit/tokens'
 
+/** The settings table also holds each season's goals, grades and dates, which Manage edits. */
+const SOLVER_CATEGORIES = new Set(['constraint', 'objective'])
+
 export function SummerSetupPage() {
   const { tab } = useParams<{ tab?: string }>()
   const { search } = useLocation()
   // A mistyped tab opens the first one rather than an empty page, as on Weekend › Setup.
   const activeTab = SUMMER_SETUP_TABS.find((entry) => entry.id === tab) ?? SUMMER_SETUP_TABS[0]
-  const activeCategory = activeTab.category
   const [searchTerm, setSearchTerm] = useState('')
   const [editedValues, setEditedValues] = useState<Record<string, string>>({})
 
@@ -31,42 +33,23 @@ export function SummerSetupPage() {
   const updateConfig = useUpdateSolverConfig()
   const resetConfig = useResetSolverConfig()
 
-  const sections = useMemo(() => solverConfigData?.sections ?? [], [solverConfigData?.sections])
-
-  // Group configs by business_category, splitting sections as needed
-  const categorizedSections = useMemo(() => {
-    const result: Record<string, ConfigSection[]> = { solver: [], processing: [] }
-
-    sections.forEach((section) => {
-      const configsByCategory: Record<string, typeof section.configs> = {}
-
-      section.configs.forEach((config) => {
-        const businessCategory = (config.metadata?.['business_category'] as string) || 'solver'
-        configsByCategory[businessCategory] ??= []
-        configsByCategory[businessCategory].push(config)
-      })
-
-      for (const [category, configs] of Object.entries(configsByCategory)) {
-        if (configs.length > 0 && result[category]) {
-          result[category].push({
-            ...section,
-            configs: configs,
-          })
-        }
-      }
-    })
-
-    return result
-  }, [sections])
+  const sections = useMemo(
+    () =>
+      (solverConfigData?.sections ?? [])
+        .map((section) => ({
+          ...section,
+          configs: section.configs.filter((config) => SOLVER_CATEGORIES.has(config.category)),
+        }))
+        .filter((section) => section.configs.length > 0),
+    [solverConfigData?.sections]
+  )
 
   // Filter sections by search term
   const filteredSections = useMemo(() => {
-    const categorySections = categorizedSections[activeCategory] ?? []
-
-    if (!searchTerm.trim()) return categorySections
+    if (!searchTerm.trim()) return sections
 
     const term = searchTerm.toLowerCase()
-    return categorySections
+    return sections
       .map((section) => ({
         ...section,
         configs: section.configs.filter(
@@ -77,7 +60,7 @@ export function SummerSetupPage() {
         ),
       }))
       .filter((section) => section.configs.length > 0)
-  }, [categorizedSections, activeCategory, searchTerm])
+  }, [sections, searchTerm])
 
   const hasChanges = Object.keys(editedValues).length > 0
 
@@ -126,7 +109,7 @@ export function SummerSetupPage() {
         variant="lander"
         icon={TreePine}
         title="Summer Setup"
-        subtitle="How the bunk optimizer and request processing work"
+        subtitle="How the bunk optimizer works"
       />
 
       <nav className={PAGE_TAB_BAR['rule-row']} aria-label="Summer setup sections">
@@ -145,7 +128,6 @@ export function SummerSetupPage() {
             </PageTab>
           )
         })}
-        {/* One button for both tabs: it resets both at once. */}
         {ready && (
           <button
             onClick={handleResetToDefaults}
@@ -165,8 +147,8 @@ export function SummerSetupPage() {
 
       {ready && (
         <div>
-          {/* Scale guide: a pull tab on the right edge. No setting of Request Processing has a word. */}
-          {activeCategory === 'solver' && <ScaleGuideSidebar />}
+          {/* Scale guide: a pull tab on the right edge */}
+          <ScaleGuideSidebar />
 
           {/* Search */}
           <div className="mb-5 sm:mb-6">

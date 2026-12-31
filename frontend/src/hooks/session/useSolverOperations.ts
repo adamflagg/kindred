@@ -4,7 +4,7 @@
  *
  * This hook encapsulates:
  * - Running the solver
- * - Auto-applying results
+ * - Saving its results
  * - Clearing scenario assignments
  * - Error handling with helpful messages
  */
@@ -13,7 +13,6 @@ import { useState, useCallback } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from '../../kit/toast'
 import {
-  skippedHeading,
   solverService,
   type BrokenStaffSeparationRaw,
   type CamperWithoutFamilyRequestRaw,
@@ -24,19 +23,11 @@ import { moveFailureMessage } from '../../services/batchMove'
 import type { SkippedCamper } from '../../types/api-generated'
 import { queryKeys } from '../../utils/queryKeys'
 import { invalidateAssignmentDerivedQueries } from '../../utils/queryInvalidation'
-import { askConfirm } from '../../kit/confirm'
 
 /** What a save left undone. `failure` is what to tell staff when none of it was confirmed. */
 interface SaveOutcome {
   failure?: string
   skipped: SkippedCamper[]
-}
-
-/** A delayed save's problems. The run's dialog may still be open over the toast, so it stays until dismissed. */
-function toastSaveProblems({ failure, skipped }: SaveOutcome): void {
-  const people = skipped.map(({ name, reason }) => `${name} (${reason})`).join(', ')
-  const message = failure ?? (people && `${skippedHeading(skipped.length)}: ${people}`)
-  if (message) toast.error(message, { duration: Infinity })
 }
 
 /** Type for fetchWithAuth function from useApiWithAuth */
@@ -81,8 +72,6 @@ export interface UseSolverOperationsOptions {
   currentYear: number
   currentScenario: ScenarioOption | null
   scenarios: ScenarioOption[]
-  autoApplyEnabled: boolean
-  autoApplyTimeout: number
   fetchWithAuth: FetchWithAuthFn
   respectLocks: boolean
   lockedBunkCmIds: number[]
@@ -92,8 +81,6 @@ export interface SolverRunResultWithStats {
   success: boolean
   /** The run found cabins but they were not saved; `errorMessage` says what to tell staff. */
   saveFailed?: true
-  /** On a success, whether the cabins are saved by now: not when staff said no, or while a delayed save waits. */
-  saved?: boolean
   /** Campers the save had nowhere to put, on a success. */
   skipped?: SkippedCamper[]
   stats?: SolverStats | undefined
@@ -108,7 +95,7 @@ export interface UseSolverOperationsReturn {
   isApplyingResults: boolean
   /** Captured scenario ID during solver run (for UI indicator) */
   capturedScenarioId: string | null
-  /** Run the solver and optionally auto-apply results. Returns stats on success. */
+  /** Run the solver and save its results. Returns stats on success. */
   handleRunSolver: (timeLimit?: number) => Promise<SolverRunResultWithStats>
   /** Clear all assignments in the current scenario */
   handleClearAssignments: () => Promise<void>
@@ -121,8 +108,6 @@ export function useSolverOperations({
   currentYear,
   currentScenario,
   scenarios: _scenarios,
-  autoApplyEnabled,
-  autoApplyTimeout,
   fetchWithAuth,
   respectLocks,
   lockedBunkCmIds,
@@ -204,28 +189,16 @@ export function useSolverOperations({
             )
           }
 
-          let saved: SaveOutcome | undefined
-          if (autoApplyEnabled && autoApplyTimeout > 0) {
-            setTimeout(
-              () => void applyResults(solverRun.id).then(toastSaveProblems),
-              autoApplyTimeout * 1000
-            )
-          } else if (
-            autoApplyEnabled ||
-            askConfirm('Apply results? This will update all camper assignments.')
-          ) {
-            saved = await applyResults(solverRun.id)
-          }
-          if (saved?.failure) {
-            return { success: false, saveFailed: true, errorMessage: saved.failure }
+          const { failure, skipped } = await applyResults(solverRun.id)
+          if (failure) {
+            return { success: false, saveFailed: true, errorMessage: failure }
           }
 
           // Return success with stats
           return {
             success: true,
-            saved: saved !== undefined,
             stats: resultStats,
-            skipped: saved?.skipped ?? [],
+            skipped,
           }
         } else {
           const errorMessage = solverRun.error_message ?? 'Optimization failed'
@@ -241,17 +214,12 @@ export function useSolverOperations({
         return { success: false, errorMessage }
       } finally {
         setIsSolving(false)
-        if (!autoApplyEnabled) {
-          setCapturedScenarioId(null)
-        }
       }
     },
     [
       selectedSession,
       currentYear,
       currentScenario,
-      autoApplyEnabled,
-      autoApplyTimeout,
       fetchWithAuth,
       applyResults,
       respectLocks,

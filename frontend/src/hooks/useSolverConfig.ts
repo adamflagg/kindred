@@ -26,8 +26,6 @@ export interface ConfigSection {
 
 export interface SolverConfigData {
   sections: ConfigSection[]
-  configs: ConfigWithMetadata[]
-  flat: Record<string, unknown>
 }
 
 export function useSolverConfig() {
@@ -111,45 +109,8 @@ export function useSolverConfig() {
         (a, b) => a.display_order - b.display_order
       )
 
-      // Create flat structure for backward compatibility
-      const flat = configs.reduce<Record<string, unknown>>((acc, config) => {
-        const key = [config.category, config.subcategory, config.config_key]
-          .filter(Boolean)
-          .join('.')
-        acc[key] = config.value
-        return acc
-      }, {})
-
-      return {
-        sections: sortedSections,
-        configs: configs,
-        flat: flat,
-      }
+      return { sections: sortedSections }
     },
     enabled: !isLoading,
   })
-}
-
-// Helper function to get a specific config value
-export function useSolverConfigValue<T = unknown>(key: string, defaultValue?: T): T | undefined {
-  const { data } = useSolverConfig()
-
-  if (!data) return defaultValue
-
-  // Check flat structure for quick access
-  if (key in data.flat) {
-    return data.flat[key] as T
-  }
-
-  // Search through configs for the key (in case it's a partial match)
-  for (const config of data.configs) {
-    const fullKey = [config.category, config.subcategory, config.config_key]
-      .filter(Boolean)
-      .join('.')
-    if (fullKey === key || config.config_key === key) {
-      return config.value as T
-    }
-  }
-
-  return defaultValue
 }

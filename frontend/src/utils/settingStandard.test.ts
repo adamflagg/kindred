@@ -14,6 +14,18 @@ describe('standardChip', () => {
 })
 
 describe('SETTING_MEANINGS', () => {
+  it('explains each setting on the page, and no other', () => {
+    expect(Object.keys(SETTING_MEANINGS).sort()).toEqual([
+      'constraint.age_spread.preferred_bonus',
+      'constraint.cabin_minimum_occupancy.penalty',
+      'objective.mutual_request_boost',
+      'objective.source_multipliers.bunking_notes',
+      'objective.source_multipliers.do_not_share_with',
+      'objective.source_multipliers.internal_notes',
+      'objective.source_multipliers.share_bunk_with',
+    ])
+  })
+
   const says = (key: string, value: number) => SETTING_MEANINGS[key]?.explain(value)
 
   // 40 points x weight x 10 for the first wish: bunking/solver/direct_solver.py, add_objective.
@@ -53,11 +65,6 @@ describe('SETTING_MEANINGS', () => {
       'constraint.cabin_minimum_occupancy.penalty',
       '2,000 points lost for each camper a cabin in use is short of 10.',
       '0: a cabin short of 10 campers loses no points.',
-    ],
-    [
-      'constraint.level_progression.no_regression_penalty',
-      '2,000 points lost for each camper put in a lower cabin than last year, while Prevent Level Regression is on. That makes it less likely, not impossible.',
-      '0: a lower cabin than last year loses no points.',
     ],
     [
       'constraint.age_spread.preferred_bonus',

@@ -79,10 +79,13 @@ export function useResetSolverConfig() {
         return Promise.resolve(config)
       })
 
-      return await Promise.all(updates)
+      // Wait for every write, so what loads next is what the settings came to.
+      for (const update of await Promise.allSettled(updates)) {
+        if (update.status === 'rejected') throw update.reason
+      }
     },
-    onSuccess: () => {
-      // Invalidate solver config query to refetch
+    // After a failure too: the settings written before it are reset.
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['solver-config'] })
     },
   })

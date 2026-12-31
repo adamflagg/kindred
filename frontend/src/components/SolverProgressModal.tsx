@@ -84,8 +84,6 @@ export interface SolverResultStats {
         affected_campers: number
       }
     | undefined
-  /** The run's cabins are on the board: not when staff said no to applying it, or while a delayed save waits. */
-  saved?: boolean | undefined
   /** Campers the solver placed whose cabin could not be saved, and why. */
   skipped_campers?: SkippedCamper[] | undefined
   staff_keep_aparts_broken?: BrokenKeepApart[] | undefined
@@ -326,7 +324,7 @@ function RunNotices({ stats }: { stats: SolverResultStats }) {
         <Notice
           title={`${plural(keepAparts.length, 'staff keep-apart')} not kept`}
           why="The solver found no plan that meets every staff and family request, so it put these pairs in one cabin."
-          next={stats.saved && 'To fix one, move a camper on the board.'}
+          next="To fix one, move a camper on the board."
         >
           <ul className="mt-1 space-y-0.5">
             {keepAparts.map(({ names: [one, other], cabin, gaveWayFor }) => (
@@ -413,7 +411,7 @@ export default function SolverProgressModal({
   let sublabel = config.sublabel
   if (isFailed && saveFailed) sublabel = 'Problem saving the results'
   if (brokenKeepAparts > 0)
-    sublabel = `${stats?.saved ? 'Saved, but ' : ''}${plural(brokenKeepAparts, 'staff keep-apart')} ${brokenKeepAparts === 1 ? 'was' : 'were'} not kept.`
+    sublabel = `Saved, but ${plural(brokenKeepAparts, 'staff keep-apart')} ${brokenKeepAparts === 1 ? 'was' : 'were'} not kept.`
 
   // Calculate progress percentage based on elapsed time and phase
   const progressPercent = isInProgress
