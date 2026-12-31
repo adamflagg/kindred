@@ -202,6 +202,51 @@ describe('computeRetentionOutliers', () => {
     expect(outliers.length).toBe(1)
     expect(outliers[0]!.name).toBe('Ghost Town')
   })
+
+  // The distance is between the two exact rates. Made from whole percents it is off by up to a point, both ways.
+  describe('measures the distance between the exact rates', () => {
+    const names = (data: RetentionRateBarItem[], overall: number) =>
+      computeRetentionOutliers(data, overall).map((o) => o.name)
+
+    it('leaves out a place under the limit whose whole percents are 10 apart', () => {
+      // 65.5 and 56.4: 9.1 points apart, while 66 - 56 = 10
+      expect(names([makeItem('Oak Valley', 0.655, 100)], 0.564)).toEqual([])
+      expect(names([makeItem('Oak Valley', 0.564, 100)], 0.655)).toEqual([])
+    })
+
+    it('rounds only the points it shows', () => {
+      // 85.4 and 64.6: 20.8 apart, shown as 21, while 85 - 65 = 20
+      const [above] = computeRetentionOutliers([makeItem('Riverside', 0.854, 100)], 0.646)
+      expect(above!.deviation).toBe(21)
+      const [below] = computeRetentionOutliers([makeItem('Hillcrest', 0.646, 100)], 0.854)
+      expect(below!.deviation).toBe(-21)
+    })
+
+    it.each([
+      [0.75, 0.65],
+      [0.65, 0.75],
+      [0.7, 0.6],
+      [0.4, 0.3],
+    ])('lists a place exactly at the limit (%d against %d)', (rate, overall) => {
+      expect(names([makeItem('Riverside', rate, 100)], overall)).toEqual(['Riverside'])
+    })
+
+    it('weighs a place by the exact distance too', () => {
+      // 29 campers, 10.4 points: 3.02 campers more than expected, enough. From 75 - 65 = 10 it was 2.9
+      expect(names([makeItem('Riverside', 0.754, 29)], 0.65)).toEqual(['Riverside'])
+      // 28 campers, 10.6 points: 2.97, too few. From 76 - 65 = 11 it was 3.08
+      expect(names([makeItem('Oak Valley', 0.756, 28)], 0.65)).toEqual([])
+    })
+
+    it.each([
+      [10, 14, 1 / 2],
+      [4, 14, 1 / 2],
+      [10, 21, 1 / 3],
+      [11, 21, 2 / 3],
+    ])('lists a place exactly 3 campers from expected (%d of %d)', (returned, base, overall) => {
+      expect(names([makeItem('Riverside', returned / base, base)], overall)).toEqual(['Riverside'])
+    })
+  })
 })
 
 describe('regionToBarData', () => {

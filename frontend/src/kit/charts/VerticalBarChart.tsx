@@ -7,10 +7,13 @@
 
 import { useMemo, type ReactNode } from 'react'
 import {
-  calculateVerticalLayout,
+  layoutWithFigures,
+  barRowClass,
+  figureColumn,
   calculateColumnSizing,
   useVerticalColumnTooltip,
   getNiceTicks,
+  ONE_LINE_ROOM,
   getYAxisMarginLeft,
   X_AXIS_HEIGHT_STRAIGHT,
   X_AXIS_HEIGHT_ROTATED,
@@ -34,9 +37,8 @@ export interface VerticalBarItem {
   [key: string]: unknown // extra fields for tooltip access
 }
 
-/** Space over the tallest bar (px): one short line, or the figures of a chart with angled names. */
-const ONE_LINE_ROOM = 16
 /**
+ * The room the figures of a chart with angled names need over the tallest bar (px).
  * A rate (16), its change (12), a small row's count under it (12) and the gap to the bar (4), all upright. Turned figures
  * with a count can stand up to 10px higher over a bar at 100%, in the gap under the title.
  */
@@ -107,14 +109,11 @@ export function VerticalBarChart({
   renderSubLabel,
 }: CssVerticalBarChartProps) {
   const xAxisHeight = rotateLabels ? X_AXIS_HEIGHT_ROTATED : X_AXIS_HEIGHT_STRAIGHT
-  // The extra room is added to the chart, so the bars stay as tall as with one short line over them
-  const labelRoom = rotateLabels ? FIGURES_ROOM : ONE_LINE_ROOM
-  const { barsHeight, drawingHeight } = calculateVerticalLayout(
-    height + labelRoom - ONE_LINE_ROOM,
-    { xAxisHeight, topPadding: labelRoom }
-  )
+  const { barsHeight, drawingHeight } = layoutWithFigures(height, {
+    xAxisHeight,
+    room: rotateLabels ? FIGURES_ROOM : ONE_LINE_ROOM,
+  })
   const columnSizing = calculateColumnSizing(data.length)
-  const padding = columnSizing.columnPadding + columnSizing.gap / 2
 
   const {
     hoveredIndex,
@@ -169,45 +168,24 @@ export function VerticalBarChart({
           />
 
           {/* Bars area */}
-          <div
-            ref={chartRef}
-            className={`border-foreground/40 relative flex min-w-0 flex-1 items-end border-l ${columnSizing.mode === 'sparse' ? 'justify-center' : ''}`}
-            style={{ height: barsHeight }}
-          >
+          <div ref={chartRef} className={barRowClass(columnSizing)} style={{ height: barsHeight }}>
             <HorizontalGridlines ticks={ticks} axisMax={axisMax} drawingHeight={drawingHeight} />
 
             {data.map((item, index) => {
               const barHeightPx = (item.value / axisMax) * drawingHeight
               const label = labelFormat ? labelFormat(item) : formatCount(item.value)
 
-              const sparseHoverClass =
-                columnSizing.mode === 'sparse'
-                  ? `rounded transition-colors duration-150 ${hoveredIndex === index ? 'bg-foreground/[0.06]' : ''}`
-                  : ''
-              // min-w-0, here and on the row: a wide label must not widen its column, or the bars leave the names' equal columns
-              const columnClass = [
-                'relative flex h-full min-w-0 flex-col items-center justify-end',
-                columnSizing.maxWidth ? '' : 'flex-1',
-                isClickable && 'cursor-pointer',
-                sparseHoverClass,
-              ]
-                .filter(Boolean)
-                .join(' ')
-
-              const columnStyle: React.CSSProperties = {
-                ...(columnSizing.maxWidth
-                  ? { maxWidth: `${columnSizing.maxWidth}px`, width: '100%' }
-                  : {}),
-                paddingLeft: `${padding}px`,
-                paddingRight: `${padding}px`,
-              }
+              const {
+                className: columnClass,
+                style: columnStyle,
+                figureBox,
+              } = figureColumn(columnSizing, {
+                clickable: isClickable,
+                hovered: hoveredIndex === index,
+              })
               const columnContent = (
                 <>
-                  {/* Label above bar, in a box as wide as the column: it takes the column's padding back */}
-                  <div
-                    className="@container relative z-[1] mb-1 flex shrink-0 justify-center self-stretch"
-                    style={{ marginLeft: `${-padding}px`, marginRight: `${-padding}px` }}
-                  >
+                  <div {...figureBox}>
                     <span className={`text-muted-foreground text-center ${FIGURES}`}>
                       {label.endsWith('%') ? (
                         <>

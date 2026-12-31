@@ -208,8 +208,8 @@ export interface RetentionOutlier {
   retentionRate: number
   baseCount: number
   returnedCount: number
-  deviation: number // percentage points above/below overall rate
-  impact: number // abs(deviation_pp) * baseCount / 100
+  deviation: number // whole percentage points above/below overall rate, to show
+  impact: number // campers away from the overall rate: exact distance * baseCount
   expectedCount: number // Math.round(overallRate * baseCount)
 }
 
@@ -321,6 +321,9 @@ export function sessionFlowToSankeyData(
   return { nodes, links }
 }
 
+/** Six decimals, so 75% against 65% is 10 points and not 9.999999999999998, and stays in at a limit of 10. */
+const dropFloatError = (n: number) => Number(n.toFixed(6))
+
 export function computeRetentionOutliers(
   data: RetentionRateBarItem[],
   overallRate: number,
@@ -333,26 +336,30 @@ export function computeRetentionOutliers(
   return data
     .filter((d) => d.baseCount >= minBaseCount && d.name !== OTHER_ANSWERS)
     .map((d) => {
-      const deviation = Math.round(d.retentionRate * 100) - Math.round(overallRate * 100)
-      const impact = (Math.abs(deviation) * d.baseCount) / 100
-      const expectedCount = Math.round(overallRate * d.baseCount)
+      // Between the exact rates, rounded only to be shown: from two whole percents it is off by up to a point.
+      const gap = d.retentionRate - overallRate
+      const distance = dropFloatError(Math.abs(gap) * 100)
       return {
-        name: d.name,
-        retentionRate: d.retentionRate,
-        baseCount: d.baseCount,
-        returnedCount: d.returnedCount,
-        deviation,
-        impact,
-        expectedCount,
+        distance,
+        outlier: {
+          name: d.name,
+          retentionRate: d.retentionRate,
+          baseCount: d.baseCount,
+          returnedCount: d.returnedCount,
+          deviation: Math.sign(gap) * Math.round(distance),
+          impact: dropFloatError(Math.abs(gap) * d.baseCount),
+          expectedCount: Math.round(overallRate * d.baseCount),
+        },
       }
     })
-    .filter((d) => {
+    .filter(({ distance, outlier }) => {
       // Must have meaningful deviation
-      if (Math.abs(d.deviation) < minDeviation) return false
+      if (distance < minDeviation) return false
       // Zero retention always notable if base count qualifies
-      if (d.retentionRate === 0) return true
+      if (outlier.retentionRate === 0) return true
       // Must have meaningful impact
-      return d.impact >= minImpact
+      return outlier.impact >= minImpact
     })
+    .map(({ outlier }) => outlier)
     .sort((a, b) => b.impact - a.impact)
 }

@@ -8,6 +8,7 @@
 
 import { formatCount } from '../../utils/numberFormat'
 import {
+  type CSSProperties,
   type MouseEvent,
   type RefObject,
   type ReactNode,
@@ -205,10 +206,66 @@ export function calculateVerticalLayout(
   }
 ): VerticalChartLayout {
   const xAxisHeight = options?.xAxisHeight ?? 34
-  const topPadding = options?.topPadding ?? 16
+  const topPadding = options?.topPadding ?? ONE_LINE_ROOM
   const barsHeight = height - xAxisHeight
   const drawingHeight = barsHeight - topPadding
   return { barsHeight, drawingHeight, xAxisHeight }
+}
+
+/** Space every vertical chart keeps over its tallest bar (px), a figure there or not: `calculateVerticalLayout`'s default. */
+export const ONE_LINE_ROOM = 16
+
+/**
+ * The layout of a chart whose figures need `room` over the tallest bar. What is over the usual room comes on top of the
+ * chart's height, so the bars stay as tall as without it.
+ */
+export function layoutWithFigures(
+  height: number,
+  { xAxisHeight, room }: { xAxisHeight: number; room: number }
+): VerticalChartLayout {
+  return calculateVerticalLayout(height + room - ONE_LINE_ROOM, { xAxisHeight, topPadding: room })
+}
+
+/** The row the columns stand in. */
+export function barRowClass(sizing: ColumnSizing): string {
+  return `border-foreground/40 relative flex min-w-0 flex-1 items-end border-l ${sizing.mode === 'sparse' ? 'justify-center' : ''}`
+}
+
+/**
+ * One column with a figure over its bar. min-w-0, here and on the row: a wide figure must not widen its column, or the
+ * bars leave the names' equal columns. The bar itself is `shrink-0`, or a full column presses it flat. `figureBox` is
+ * the box around the figure.
+ */
+export function figureColumn(
+  sizing: ColumnSizing,
+  { clickable, hovered }: { clickable: boolean; hovered: boolean }
+): {
+  className: string
+  style: CSSProperties
+  figureBox: { className: string; style: CSSProperties }
+} {
+  const padding = sizing.columnPadding + sizing.gap / 2
+  return {
+    className: [
+      'relative flex h-full min-w-0 flex-col items-center justify-end',
+      sizing.maxWidth ? '' : 'flex-1',
+      clickable && 'cursor-pointer',
+      sizing.mode === 'sparse' &&
+        `rounded transition-colors duration-150 ${hovered ? 'bg-foreground/[0.06]' : ''}`,
+    ]
+      .filter(Boolean)
+      .join(' '),
+    style: {
+      ...(sizing.maxWidth ? { maxWidth: `${sizing.maxWidth}px`, width: '100%' } : {}),
+      paddingLeft: `${padding}px`,
+      paddingRight: `${padding}px`,
+    },
+    // As wide as the column: it takes the column's padding back. A figure reads its size off this width.
+    figureBox: {
+      className: '@container relative z-[1] mb-1 flex shrink-0 justify-center self-stretch',
+      style: { marginLeft: `${-padding}px`, marginRight: `${-padding}px` },
+    },
+  }
 }
 
 /**

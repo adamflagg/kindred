@@ -10,10 +10,13 @@ import { useMemo, type ReactNode } from 'react'
 
 import { DefRef } from '../DefinitionNotes'
 import {
-  calculateVerticalLayout,
+  layoutWithFigures,
+  barRowClass,
+  figureColumn,
   calculateColumnSizing,
   useVerticalColumnTooltip,
   getNiceTicks,
+  ONE_LINE_ROOM,
   getYAxisMarginLeft,
   X_AXIS_HEIGHT_STRAIGHT,
   X_AXIS_HEIGHT_ROTATED,
@@ -35,6 +38,11 @@ export interface VerticalStackedSegment {
   /** Hatched: a segment that folds several labels (gender identity's Another identity, #2898). */
   hatch?: boolean
 }
+
+/** One line of text-sm (20) and its gap to the bar (4). */
+const FIGURE_ROOM = 24
+/** Three figures are 26px wide: in a column narrower than 30px they get smaller, or two neighbours read as one number. */
+const FIGURE = 'text-sm @max-[30px]:text-[11px]'
 
 interface DataItem {
   name: string
@@ -80,7 +88,12 @@ export function VerticalStackedBarChart({
   footer,
 }: CssVerticalStackedBarChartProps) {
   const xAxisHeight = rotateLabels ? X_AXIS_HEIGHT_ROTATED : X_AXIS_HEIGHT_STRAIGHT
-  const { barsHeight, drawingHeight } = calculateVerticalLayout(height, { xAxisHeight })
+  // Determine whether to show total labels
+  const shouldShowLabel = showTotalLabel ?? !percentMode
+  const { barsHeight, drawingHeight } = layoutWithFigures(height, {
+    xAxisHeight,
+    room: shouldShowLabel ? FIGURE_ROOM : ONE_LINE_ROOM,
+  })
   const baseColumnSizing = calculateColumnSizing(data.length)
   // Don't apply maxColumnWidth in sparse mode — sparse columns (<=4) are
   // intentionally wide (e.g. gender composition bars).
@@ -93,7 +106,6 @@ export function VerticalStackedBarChart({
           columnPadding: baseColumnSizing.columnPadding,
         }
       : baseColumnSizing
-  const halfGap = columnSizing.gap / 2
 
   const {
     hoveredIndex,
@@ -125,9 +137,6 @@ export function VerticalStackedBarChart({
       formatTick: undefined as ((tick: number) => string) | undefined,
     }
   }, [data, percentMode])
-
-  // Determine whether to show total labels
-  const shouldShowLabel = showTotalLabel ?? (percentMode ? false : true)
 
   const yAxisMarginLeft = getYAxisMarginLeft()
 
@@ -178,11 +187,7 @@ export function VerticalStackedBarChart({
           />
 
           {/* Bars area */}
-          <div
-            ref={chartRef}
-            className={`border-foreground/40 relative flex flex-1 items-end border-l ${columnSizing.mode === 'sparse' ? 'justify-center' : ''}`}
-            style={{ height: barsHeight }}
-          >
+          <div ref={chartRef} className={barRowClass(columnSizing)} style={{ height: barsHeight }}>
             <HorizontalGridlines ticks={ticks} axisMax={axisMax} drawingHeight={drawingHeight} />
 
             {data.map((item, index) => {
@@ -191,38 +196,28 @@ export function VerticalStackedBarChart({
                 : (item.total / axisMax) * drawingHeight
               const label = labelFormat ? labelFormat(item) : formatCount(item.total)
 
-              const sparseHoverClass =
-                columnSizing.mode === 'sparse'
-                  ? `rounded transition-colors duration-150 ${hoveredIndex === index ? 'bg-foreground/[0.06]' : ''}`
-                  : ''
-              const columnClass = [
-                'relative flex h-full flex-col items-center justify-end',
-                columnSizing.maxWidth ? '' : 'flex-1',
-                isClickable && 'cursor-pointer',
-                sparseHoverClass,
-              ]
-                .filter(Boolean)
-                .join(' ')
-
-              const columnStyle: React.CSSProperties = {
-                ...(columnSizing.maxWidth
-                  ? { maxWidth: `${columnSizing.maxWidth}px`, width: '100%' }
-                  : {}),
-                paddingLeft: `${columnSizing.columnPadding + halfGap}px`,
-                paddingRight: `${columnSizing.columnPadding + halfGap}px`,
-              }
+              const {
+                className: columnClass,
+                style: columnStyle,
+                figureBox,
+              } = figureColumn(columnSizing, {
+                clickable: isClickable,
+                hovered: hoveredIndex === index,
+              })
               const columnContent = (
                 <>
                   {/* Label above bar */}
                   {shouldShowLabel && (
-                    <span className="text-muted-foreground relative z-[1] mb-1 text-sm tabular-nums">
-                      {label}
-                    </span>
+                    <div {...figureBox}>
+                      <span className={`text-muted-foreground tabular-nums ${FIGURE}`}>
+                        {label}
+                      </span>
+                    </div>
                   )}
 
                   {/* Stacked bar */}
                   <div
-                    className="relative z-[1] flex w-full flex-col overflow-hidden rounded-t transition-all duration-300"
+                    className="relative z-[1] flex w-full shrink-0 flex-col overflow-hidden rounded-t transition-all duration-300"
                     style={{
                       height: `${barHeightPx}px`,
                       minHeight: item.total > 0 ? '4px' : '0px',
