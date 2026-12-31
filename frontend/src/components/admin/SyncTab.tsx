@@ -98,10 +98,6 @@ const stoppedWhy = (run: StoppedRun) =>
   run.reason === 'cancelled' ? 'canceled' : 'ran out of time'
 const stoppedWhen = (run: StoppedRun) => formatDateLook(new Date(run.stopped_at), 'usMonthDayTime')
 const jobCount = (count: number) => `${String(count)} ${count === 1 ? 'job' : 'jobs'}`
-
-/** The jobs that write what the cabin check reads (MissingCabinsLine). */
-const CABIN_CHECK_JOBS = ['sessions', 'attendees', 'bunk_assignments'] as const
-
 const uploadedWhen = (at: string) => formatDateLook(new Date(at), 'usMonthDayTime')
 
 /** The bold words of the stopped-runs row, at the header's size. */
@@ -185,8 +181,6 @@ export function SyncTab() {
   const isLoading = !syncStatus
   // A finished sessions sync is when CampMinder can have added or renamed a session.
   useSyncFinishInvalidation(syncStatus, ['sessions'], queryKeys.sessionLineageAudit(), syncYear)
-  // Any of these can bring a summer's cabins, sign-ups or sessions in, or take them out.
-  useSyncFinishInvalidation(syncStatus, CABIN_CHECK_JOBS, queryKeys.missingCabins(), syncYear)
   const runIndividualSync = useRunIndividualSync()
   const runOnDemandSync = useRunOnDemandSync()
   const unifiedSync = useUnifiedSync()

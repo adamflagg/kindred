@@ -3,6 +3,11 @@ import { useQuery } from '@tanstack/react-query'
 import { ApiError } from '../services/apiError'
 import { queryKeys } from '../utils/queryKeys'
 import { useApiWithAuth } from './useApiWithAuth'
+import { useSyncFinishInvalidation } from './useSyncFinishInvalidation'
+import { useSyncStatusAPI } from './useSyncStatusAPI'
+
+/** The jobs that can bring a summer's sessions, sign-ups or cabins in, or take them out. */
+const CABIN_CHECK_JOBS = ['sessions', 'attendees', 'bunk_assignments'] as const
 
 /** One season's summer sessions that ran while many of their campers have no cabin here (pocketbase/sync/missing_cabins.go). */
 export interface SeasonMissingCabins {
@@ -17,11 +22,13 @@ export interface SeasonMissingCabins {
 
 /**
  * The seasons with such sessions, newest first; an empty list when every summer has its cabins. Every season,
- * whatever Manage > Sync shows. Inherits the app's query defaults; the Sync tab invalidates it when a sessions,
- * attendees or assignments sync finishes.
+ * whatever Manage > Sync shows, so it asks again when one of its jobs finishes for any season (the status with no
+ * year): the run that clears a line is an old season's, and can end while the page shows another one.
  */
 export function useMissingCabins() {
   const { fetchWithAuth, isAuthenticated, isAuthLoading } = useApiWithAuth()
+  const { data: status } = useSyncStatusAPI()
+  useSyncFinishInvalidation(status, CABIN_CHECK_JOBS, queryKeys.missingCabins())
   return useQuery<SeasonMissingCabins[]>({
     queryKey: queryKeys.missingCabins(),
     queryFn: async () => {
@@ -30,5 +37,7 @@ export function useMissingCabins() {
       return ((await res.json()) as { seasons: SeasonMissingCabins[] }).seasons
     },
     enabled: isAuthenticated && !isAuthLoading,
+    // Only an open page sees a run finish, so one that ended meanwhile is caught here. One cheap query.
+    refetchOnMount: 'always',
   })
 }
