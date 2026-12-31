@@ -48,7 +48,7 @@ import type { SeasonView } from '../../../components/velocity/seasonView'
 import { useVelocityPace } from '../../../components/velocity/useVelocityPace'
 import { AddedInLine } from '../../../components/metrics/AddedInLine'
 import { ComparedWithLine } from '../../../components/velocity/ComparedWithLine'
-import { addedInRows, breakdownOf } from '../../../components/velocity/addedIn'
+import { addedInRows, breakdownOf, rowsAndPicked } from '../../../components/velocity/addedIn'
 import { velocitySessionName } from '../../../components/velocity/velocitySessionName'
 import type { PriorAt } from '../../../components/velocity/addedIn'
 import { lengthExport, lengthTotal } from '../../../components/velocity/lengthTotal'
@@ -283,12 +283,13 @@ export default function VelocityPage() {
   const addedIn =
     comparesSessions && comparisonYear != null
       ? addedInRows(
-          chartData.sortedBySession.length > 0 || pickedSessions == null
-            ? chartData.sortedBySession
-            : // Picked, and nobody has applied to it yet: no row of its own, but last year's figures are on the cards
-              sessions
-                .filter((s) => chartData.priorSessionMap.has(s.cm_id))
-                .map((s) => ({ session_cm_id: s.cm_id, session_name: s.name, year: currentYear })),
+          rowsAndPicked(
+            chartData.sortedBySession,
+            pickedSessions,
+            sessions,
+            chartData.priorSessionMap,
+            currentYear
+          ),
           chartData.priorSessionMap,
           count,
           lineAt

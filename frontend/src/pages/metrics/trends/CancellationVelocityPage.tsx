@@ -45,7 +45,7 @@ import type { SeasonView } from '../../../components/velocity/seasonView'
 import { useVelocityPace } from '../../../components/velocity/useVelocityPace'
 import { AddedInLine } from '../../../components/metrics/AddedInLine'
 import { ComparedWithLine } from '../../../components/velocity/ComparedWithLine'
-import { addedInRows, breakdownOf } from '../../../components/velocity/addedIn'
+import { addedInRows, breakdownOf, rowsAndPicked } from '../../../components/velocity/addedIn'
 import { velocitySessionName } from '../../../components/velocity/velocitySessionName'
 import type { PriorAt } from '../../../components/velocity/addedIn'
 import { lengthExport, lengthTotal } from '../../../components/velocity/lengthTotal'
@@ -228,7 +228,18 @@ export default function CancellationVelocityPage() {
   const lineAt: PriorAt = data.prior_basis === 'final' ? 'final' : 'same_point'
   const addedIn =
     comparesSessions && comparisonYear != null
-      ? addedInRows(chartData.sortedBySession, chartData.priorSessionMap, 'enrolled', lineAt)
+      ? addedInRows(
+          rowsAndPicked(
+            chartData.sortedBySession,
+            pickedSessions,
+            sessions,
+            chartData.priorSessionMap,
+            currentYear
+          ),
+          chartData.priorSessionMap,
+          'enrolled',
+          lineAt
+        )
       : []
   const showBySession = chartData.sortedBySession.length > (durationParam ? 0 : 1)
   const sessionNow = (session: VelocityCurve) => session.weekly.at(-1)?.enrolled ?? 0

@@ -24,7 +24,12 @@ export function lengthsInWords(durations: OneOrMore<string>): string {
  * "No 2.5-week program in 2026", or "No camp session of 4+ weeks in 2027" when only a teen program ran that length. With
  * several lengths picked it is said of a season that ran none of them: "No 2-week or 2.5-week program in 2026".
  */
-export function noProgramIn(durations: OneOrMore<string>, year: number, teensOnly = false): string {
+export function noProgramIn(
+  durations: OneOrMore<string>,
+  /** One season, or several already in words ("2024 or 2025"). */
+  year: number | string,
+  teensOnly = false
+): string {
   const lengths = [durations].flat()
   return teensOnly
     ? `No camp session of ${andList(lengths.map(lengthPhrase), 'or')} in ${String(year)}`

@@ -61,15 +61,15 @@ export function whoRows(pick: AnalyticsPick, sessions: PickerSessions): PickRows
     label: pickedSessionName(s),
     session: s.cm_id,
   })
-  // A teen program is one row, however many sessions it ran. The Teens group stays listed while it is the pick
+  // A teen program is one row, however many sessions it ran. One picked stays listed in a season that did not run it,
+  // to be taken away again, and so does the Teens group while it is the pick
+  const allTeens = TEENS.every((g) => pick.groups.includes(g))
   const programs = TEENS.filter(
     (g): g is 'scit' | 'tli' =>
       offered(sessions.teens).some((s) => s.session_type === g) ||
-      (pick.groups.includes(g) &&
-        pick.groups.length === 1 &&
-        sessions.teens.some((s) => s.session_type === g))
+      (pick.groups.includes(g) && !allTeens)
   )
-  const teensPicked = pick.groups.length === 2 && TEENS.every((g) => pick.groups.includes(g))
+  const teensPicked = pick.groups.length === 2 && allTeens
   const sections: Section[] = [
     {
       value: 'camp',

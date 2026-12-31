@@ -4,7 +4,7 @@
  * it; the server adds them up (`parts`). A session length compares as one total, whatever sessions it is made of.
  */
 import { lengthsInWords } from '../../utils/noProgramIn'
-import type { OneOrMore } from '../../utils/analyticsPick'
+import type { OneOrMore, PickedSessions } from '../../utils/analyticsPick'
 import type { ApiTodayPriorPart } from '../../types/api-types'
 import type { PriorYearSessionSummary, VelocityCurve } from '../../types/velocity'
 import { detailSessionName } from '../../utils/sessionName'
@@ -33,9 +33,33 @@ export function breakdownOf(
   return parts.some((part) => part.folded) ? parts : null
 }
 
+type NamedRow = Pick<VelocityCurve, 'session_cm_id' | 'session_name' | 'year'>
+
+/**
+ * The table's rows, and each picked session with nobody in it yet: it has no row of its own, but last year's figures for
+ * it are on the page.
+ */
+export function rowsAndPicked(
+  rows: readonly NamedRow[],
+  picked: PickedSessions | null | undefined,
+  sessions: ReadonlyArray<{ cm_id: number; name: string }>,
+  priorSessionMap: ReadonlyMap<number, PriorYearSessionSummary>,
+  year: number
+): readonly NamedRow[] {
+  if (picked == null) return rows
+  const ids = [picked].flat()
+  const rowless = sessions.filter(
+    (s) =>
+      priorSessionMap.has(s.cm_id) &&
+      (rows.length === 0 || ids.includes(s.cm_id)) &&
+      !rows.some((row) => row.session_cm_id === s.cm_id)
+  )
+  return [...rows, ...rowless.map((s) => ({ session_cm_id: s.cm_id, session_name: s.name, year }))]
+}
+
 /** The sessions with others added in, in the table's order. */
 export function addedInRows(
-  sessions: ReadonlyArray<Pick<VelocityCurve, 'session_cm_id' | 'session_name' | 'year'>>,
+  sessions: readonly NamedRow[],
   priorSessionMap: ReadonlyMap<number, PriorYearSessionSummary>,
   count: VelocityCount,
   at: PriorAt

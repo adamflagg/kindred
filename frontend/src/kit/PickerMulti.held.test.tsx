@@ -141,4 +141,14 @@ describe('PickerMulti, held until it closes', () => {
     await userEvent.click(button())
     expect(tick('Third')).toBe('')
   })
+
+  it('reads the ticks after an Esc pressed on the closed button', async () => {
+    render(<Held />)
+    button().focus()
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(button())
+    await userEvent.click(row('Third'))
+    await userEvent.click(screen.getByText('elsewhere'))
+    expect(changed).toHaveBeenCalledExactlyOnceWith(['a1', 'a2', 'b1'])
+  })
 })

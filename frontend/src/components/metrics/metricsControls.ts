@@ -57,7 +57,8 @@ interface Inputs {
 
 const HIDDEN: ControlState = { shown: false, reason: null }
 
-const COMPARE_OFF = [
+/** Registration's pages with no Compare. */
+export const COMPARE_OFF = [
   '/analytics/registration/forecast',
   '/analytics/registration/availability',
   '/analytics/registration/day1',

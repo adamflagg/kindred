@@ -71,13 +71,15 @@ vi.mock('../../../hooks/useCurrentYear', () => ({
 const mockSession = {
   durationParam: undefined as string | undefined,
   selectedSessionCmId: null as number | null,
+  /** Several picked; with none, the one above. */
+  several: null as number[] | null,
   sessions: [] as Array<{ cm_id: number; name: string }>,
 }
 
 vi.mock('../../../hooks/useMetricsSession', () => ({
   useMetricsSession: () => ({
     selectedSessionCmId: mockSession.selectedSessionCmId,
-    pickedSessions: mockSession.selectedSessionCmId,
+    pickedSessions: mockSession.several ?? mockSession.selectedSessionCmId,
     selectedSession: undefined,
     sessions: mockSession.sessions,
     isLoading: false,
@@ -1231,6 +1233,7 @@ describe('VelocityPage: what By Session compares with (owner, 2026-12-22)', () =
     mockControls.splitByGender = false
     mockSession.durationParam = undefined
     mockSession.selectedSessionCmId = null
+    mockSession.several = null
     mockSession.sessions = []
     mockChart.comparisonYear = null
     mockChart.sortedBySession = []
@@ -1345,6 +1348,19 @@ describe('VelocityPage: what By Session compares with (owner, 2026-12-22)', () =
     expect(screen.getByText(/^To compare fairly,/)).toHaveTextContent(
       'To compare fairly, 2025’s Session 2 also counts Session 2a (14) and Starter Camp 2 (10). They ran during the same dates and aren’t offered in 2026.'
     )
+  })
+
+  it('says it too of one of several picked that nobody has applied to yet (#3513)', () => {
+    mockSession.several = [1, 2]
+    mockSession.sessions = [
+      { cm_id: 1, name: 'Session 1' },
+      { cm_id: 2, name: 'Session 2' },
+    ]
+    show()
+    mockChart.sortedBySession = [sessionCurve(1, 'Session 1', 20)]
+    cleanup()
+    render(<VelocityPage />)
+    expect(screen.getByText(/^To compare fairly,/)).toHaveTextContent('Session 2a (14)')
   })
 
   describe('with a length picked', () => {

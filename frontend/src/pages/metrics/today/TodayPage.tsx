@@ -32,6 +32,7 @@ import { useDrilldown } from '../../../hooks/useDrilldown'
 import { useRegistrationMetrics } from '../../../hooks/useMetrics'
 import { useWaitingForApproval } from '../../../hooks/useWaitingForApproval'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
+import { usePickedParts } from '../../../hooks/usePickedParts'
 import { usePriorityRegDate } from '../../../hooks/useRegistrationDates'
 import { useTodayRecent, useTodaySessions } from '../../../hooks/useToday'
 import { useVelocity } from '../../../hooks/useVelocity'
@@ -385,13 +386,14 @@ export default function TodayPage() {
   // Null until Session fill answers: neither basis is drawn or described, so the page never jumps between them
   const fill = sessions.data ? fillBasisOf(askedFill, sessions.data) : askedFill
 
+  const severalParts = usePickedParts()
   // Named by the answer's own season: a kept answer is the last season's while another loads
   const answer = sessions.data
   const pickedParts = selectedSession
     ? answer?.picked_parts
         ?.map((name) => pickedSessionName({ name, year: answer.year }))
         .join(' and ')
-    : undefined
+    : (severalParts ?? undefined)
   const { setFilter, drilldownModal } = useDrilldown({
     year,
     sessionCmId: pickedOptions.sessionCmId,
@@ -459,7 +461,7 @@ export default function TodayPage() {
   const title = selectedSession
     ? `${pickedParts ?? pickedSessionName(selectedSession)}, ${String(year)}`
     : length || several
-      ? `${selectedDuration ? DURATION_LABELS[selectedDuration] : (several?.names.join(' + ') ?? '')}, ${String(year)}`
+      ? `${selectedDuration ? DURATION_LABELS[selectedDuration] : (severalParts ?? several?.names.join(' + ') ?? '')}, ${String(year)}`
       : `Summer ${String(year)}`
   const priorityLabel = priorityDate ? formatShortDate(priorityDate) : null
   const busyWhat = String(year)

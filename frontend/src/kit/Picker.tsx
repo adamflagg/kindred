@@ -364,6 +364,8 @@ function HeldPickerMulti<V extends string | number>({
   const toggle = (next: readonly V[]) => {
     const option = options.find((o) => isOn(o) !== next.includes(o.value))
     if (!option) return
+    // An Esc pressed on the closed button drops nothing: only one after the ticks does
+    dropped.current = false
     const own = rowsOf(option)
     const without = now.filter((v) => !own.includes(v))
     const after = isOn(option) ? without : [...without, ...own]

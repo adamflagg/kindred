@@ -14,6 +14,8 @@ import { useTodayRecent, useTodaySessions } from '../../../hooks/useToday'
 import { useVelocity } from '../../../hooks/useVelocity'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { DELTA_INK } from '../../../utils/deltaTokens'
+import { picked } from '../../../test/pickedContext'
+import type { MetricsSession } from '../../../hooks/useMetricsSessions'
 import { setSessionNames } from '../../../utils/sessionNameBook'
 import type { RegistrationMetrics } from '../../../types/metrics'
 import type { ApiRecentSignups, ApiTodaySessions } from '../../../types/api-types'
@@ -61,6 +63,14 @@ vi.mock('../../../hooks/useDrilldownAttendees', () => ({
   }),
 }))
 vi.mock('../../../hooks/useMetricsSession', () => ({ useMetricsSession: vi.fn() }))
+// Session 3 runs in two parts this season (a split)
+vi.mock('../../../hooks/useSessionLineages', async () => {
+  const { lineageMap, loadedLineages } = await import('../../../test/lineageFixtures')
+  const split = lineageMap(
+    [1000301, 1000302].map((cm_id) => ({ year: 2027, cm_id, key: 'SUM:three', role: 'part' }))
+  )
+  return { useSessionLineages: () => loadedLineages(split) }
+})
 
 function session(over: Record<string, unknown> = {}) {
   return {
@@ -360,6 +370,21 @@ describe('Today › hero (enrolled campers)', () => {
       expect(vi.mocked(useDrilldown).mock.lastCall?.[0]).toMatchObject({
         countedTogether: 'Session 3 North and South Three',
       })
+    })
+
+    it('with every part of a split beside the others when several are picked (#3513)', () => {
+      const season = [
+        { cm_id: 1000200, name: 'Session 2', year: 2027, session_type: 'main' },
+        { cm_id: 1000301, name: 'Session 3 North', year: 2027, session_type: 'main' },
+        { cm_id: 1000302, name: 'Session 3 South', year: 2027, session_type: 'main' },
+      ] as MetricsSession[]
+      vi.mocked(useMetricsSession).mockReturnValue(
+        session({ ...picked('?session=1000200,1000301', season), sessions: season })
+      )
+      renderPage()
+      const names = 'Session 2 + Session 3 North + Session 3 South'
+      expect(screen.getByText(`${names}, 2027`)).toBeInTheDocument()
+      expect(vi.mocked(useDrilldown).mock.lastCall?.[0]).toMatchObject({ countedTogether: names })
     })
   })
 

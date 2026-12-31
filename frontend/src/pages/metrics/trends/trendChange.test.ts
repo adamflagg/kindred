@@ -107,4 +107,19 @@ describe('trendChange with a session picked', () => {
       reason: 'No campers in this session yet',
     })
   })
+
+  it('speaks of several when several are picked', () => {
+    expect(trendChange(seasons(0, 0, 76), 'session', true)).toMatchObject({
+      reason: 'First season of these sessions',
+    })
+    expect(trendChange(seasons(0, 0, 0), 'session', true)).toMatchObject({
+      reason: 'No campers in these sessions yet',
+    })
+    expect(trendChange(seasons(0, 0, 76), 'length', true)).toMatchObject({
+      reason: 'First season of these lengths',
+    })
+    expect(trendChange(seasons(0, 0, 0), 'length', true)).toMatchObject({
+      reason: 'No campers of these lengths yet',
+    })
+  })
 })

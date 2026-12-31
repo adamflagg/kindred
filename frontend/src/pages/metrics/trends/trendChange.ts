@@ -28,18 +28,23 @@ export type TrendChange =
 export type TrendPick = 'session' | 'length' | null
 
 const NONE_YET = {
-  session: 'No campers in this session yet',
-  length: 'No campers of this length yet',
+  session: 'No campers in',
+  length: 'No campers of',
 } as const
 
-export function trendChange(years: readonly Season[], picked: TrendPick): TrendChange {
+export function trendChange(
+  years: readonly Season[],
+  picked: TrendPick,
+  /** More than one of them is picked. */
+  several = false
+): TrendChange {
   const last = years.at(-1)
   let startIndex = 0
   if (picked) {
     startIndex = years.findIndex((y) => y.total_enrolled > 0)
-    if (startIndex === -1) return { kind: 'none', reason: NONE_YET[picked] }
-    if (years[startIndex] === last)
-      return { kind: 'none', reason: `First season of this ${picked}` }
+    const them = several ? `these ${picked}s` : `this ${picked}`
+    if (startIndex === -1) return { kind: 'none', reason: `${NONE_YET[picked]} ${them} yet` }
+    if (years[startIndex] === last) return { kind: 'none', reason: `First season of ${them}` }
   }
   const first = years[startIndex]
   const seasons = years.length - startIndex

@@ -98,7 +98,7 @@ cancellations, or that compares one season with another.
 | **A length** (2-week) | Every camp session of that length last year, as one total | At Camp sessions only: Quests and Teens have no length. Never session by session: a session can change length. Today's and Forecast's session rows are the exception, below |
 | **A group** (At Camp, Quests, Teens, All Summer) | That group's own sessions last year | As one total: a session new this year counts, and so does one not offered any more, on Today's Session fill as on Forecast |
 | **One session**, and each session row | The session its lineage names, plus last year's embedded sessions that ran inside its dates and that nothing this year continues ("added in") | `api/services/season_pairing.py`: `pair_season` for rows, `pick_in_season` for a pick. Don't write a second rule |
-| **Several at once** (sessions, whole groups, or lengths) | Each picked session with its own match, each whole group with all it ran last year, each length with that length | One total, each camper counted once. The same rule per part, joined in `pick_in_season`; no rule of its own |
+| **Several at once** (sessions, whole groups, or lengths) | Each picked session with its own match, each whole group with all it ran last year, each length with that length | One total, each camper counted once. The same rule per part, joined in `scope_across_seasons` (each session by `pick_in_season`); no rule of its own |
 
 - Session rows add up places: a camper in Session 2 and in 2a, added to it, is in both. A total that counts campers counts
   them once. So does the row of a program that ran in parts in either season, the sessions added to it included.

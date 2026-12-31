@@ -69,13 +69,18 @@ vi.mock('../../../hooks/useCurrentYear', () => ({
   useCurrentYear: () => mockCurrentYear,
 }))
 
-const mockSession = { durationParam: undefined as string | undefined }
+const mockSession = {
+  durationParam: undefined as string | undefined,
+  several: null as number[] | null,
+  sessions: [] as Array<{ cm_id: number; name: string }>,
+}
 
 vi.mock('../../../hooks/useMetricsSession', () => ({
   useMetricsSession: () => ({
     selectedSessionCmId: null,
+    pickedSessions: mockSession.several,
     selectedSession: undefined,
-    sessions: [],
+    sessions: mockSession.sessions,
     isLoading: false,
     setSelectedSessionCmId: vi.fn(),
     clearSession: vi.fn(),
@@ -153,7 +158,7 @@ vi.mock('../../../hooks/useVelocityChartData', () => ({
 
 vi.mock('../../../kit/charts/SeasonCharts', () => import('../../../test/seasonChartsStub'))
 
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import CancellationVelocityPage from './CancellationVelocityPage'
 import { setSessionNames } from '../../../utils/sessionNameBook'
 
@@ -766,6 +771,16 @@ describe('CancellationVelocityPage: what a session compares with (owner, 2026-12
     expect(screen.getByText(/^To compare fairly,/)).toHaveTextContent(
       'To compare fairly, 2025’s Session 2 also counts Session 2a (5), which ran during the same dates and isn’t offered in 2026.'
     )
+  })
+
+  it('names what is added to one of several picked that nobody has left (#3513)', () => {
+    Object.assign(mockSession, { several: [1, 2], sessions: [{ cm_id: 2, name: 'Session 2' }] })
+    show()
+    mockChart.sortedBySession = [row(1, 'Session 1', 3)]
+    cleanup()
+    render(<CancellationVelocityPage />)
+    expect(screen.getByText(/^To compare fairly,/)).toHaveTextContent('Session 2a (5)')
+    Object.assign(mockSession, { several: null, sessions: [] })
   })
 
   it('one session picked: the line stands with the seasons', () => {

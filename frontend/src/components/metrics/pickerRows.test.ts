@@ -93,6 +93,16 @@ describe('the rows of the Sessions picker', () => {
     expect(pickOf(['quests', '1002'])).toEqual(pick({ groups: ['quests'], sessions: [1002] }))
   })
 
+  it('keeps a row for a teen program picked beside others in a season that did not run it', () => {
+    const rows = whoRows(pick({ groups: ['camp', 'scit'] }), { ...SEASON, teens: [] })
+    expect(labels(rows)).toContain('SCIT')
+    expect(rows.values).toContain('scit')
+    expect(rows.pickOf(['1002', '1003'])).toEqual(AT_CAMP_PICK)
+    expect(labels(whoRows(pick({ groups: PICK_GROUPS }), { ...SEASON, teens: [] }))).not.toContain(
+      'SCIT'
+    )
+  })
+
   it('keeps a session CampMinder no longer has while it is the one picked', () => {
     const rows = whoRows(pick({ sessions: [9] }), SEASON)
     expect(labels(rows)).toContain('Old')
