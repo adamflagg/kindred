@@ -115,6 +115,12 @@ bash scripts/pre-push-verify.sh          # scoped to changed files
 bash scripts/pre-push-verify.sh --all    # everything
 ```
 
+**Don't repeat a check that just passed.** When `scripts/pre-push-verify.sh` has just passed on the exact
+commit being pushed, push with `LEFTHOOK=0 git push`: the pre-push hook would run the same tests again. Any
+later commit ends this, because the gate no longer covers it: run that change's scoped tests and push with the
+hook on. Still verify the push by the remote ref, and a merge still needs CI Gate green on that head SHA. Pass
+this rule into every subagent prompt that pushes.
+
 Escape hatches and manual runs: `docs/reference/git-workflow.md`
 
 ### Error Handling
