@@ -5,6 +5,8 @@
 import { compile } from 'tailwindcss'
 import { render, screen, within } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
+
+import { setSessionNames } from '../../../utils/sessionNameBook'
 import RegistrationOverview from './RegistrationOverview'
 import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegistrationData'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
@@ -442,6 +444,34 @@ describe('RegistrationOverview: a length counts At Camp sessions only', () => {
   it("and under each season's when comparing", () => {
     show(SUMMER, { ...lengths, year: 2026 }, { ...lengths, year: 2025 })
     expect(screen.getAllByText(LINE)).toHaveLength(4)
+  })
+
+  it('names a camp session in the length bars as staff do', () => {
+    setSessionNames([
+      {
+        year: 2026,
+        cm_id: 1,
+        name: 'Session 2',
+        session_type: 'main',
+        parent_id: 0,
+        short_name: 'Session Two',
+        tiny_name: '',
+      },
+    ])
+    show(SUMMER, {
+      ...lengths,
+      by_session_length_by_session: [
+        {
+          length_category: '3-week',
+          total: 4,
+          sessions: [{ session_cm_id: 1, session_name: 'Session 2', count: 4 }],
+        },
+      ],
+    })
+    const chart = screen.getByText('Enrollment by Session Length').closest('.card-lodge')
+    expect(chart).toHaveTextContent('Session Two')
+    expect(chart).not.toHaveTextContent('Session 2')
+    setSessionNames([])
   })
 
   it('At Camp needs no such line', () => {

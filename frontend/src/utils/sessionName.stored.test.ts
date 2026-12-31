@@ -7,7 +7,13 @@ import { resolve } from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { SESSION_NAME_FORMS, seasonNamer, seasonSessionNames, sessionName } from './sessionName'
+import {
+  SESSION_NAME_FORMS,
+  detailSessionName,
+  seasonNamer,
+  seasonSessionNames,
+  sessionName,
+} from './sessionName'
 import { setSessionNames, type SessionNamesRow } from './sessionNameBook'
 
 const row = (over: Partial<SessionNamesRow>): SessionNamesRow => ({
@@ -150,4 +156,20 @@ describe('the one-time fill changes no name a page prints', () => {
     fill(season, 2021)
     expect(named()).toEqual(before.map((names) => names.map((n) => n.replace(/^2021 /, ''))))
   })
+})
+
+it("a detail table keeps CampMinder's names, but calls a camp session by the one staff gave", () => {
+  setSessionNames([
+    row({ short_name: 'Session Two' }),
+    row({ cm_id: 2, name: 'Session 2a', session_type: 'embedded', short_name: 'Two A' }),
+    row({ cm_id: 3, name: 'All-Gender Cabin-Session 2', session_type: 'ag', short_name: 'AG 2' }),
+  ])
+  const names = ['Session 2', 'Session 2a', 'All-Gender Cabin-Session 2', 'Session 9']
+  expect(names.map((name) => detailSessionName(name, 2028))).toEqual([
+    'Session Two',
+    'Two A',
+    'All-Gender Cabin-Session 2',
+    'Session 9',
+  ])
+  expect(detailSessionName('Session 2', 2027)).toBe('Session 2')
 })
