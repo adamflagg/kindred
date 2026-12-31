@@ -1511,6 +1511,37 @@ describe('CamperDetailsPanel', () => {
       expect(screen.queryByText('0th')).not.toBeInTheDocument()
     })
 
+    // A dot stands only between two facts that are there: PocketBase sends '' for what is not on file.
+    describe('header facts', () => {
+      const born = { birthdate: '2014-05-10', gender: 'M' }
+      const cases: Array<[string, Record<string, unknown>, string]> = [
+        ['everything', { gender_pronoun_name: 'He/Him' }, '•He/Him•AGE'],
+        ['no pronouns', { gender_pronoun_name: '' }, '•AGE'],
+        ['blank pronouns', { gender_pronoun_name: ' ' }, '•AGE'],
+        [
+          'no pronouns and no age',
+          { gender_pronoun_name: '', birthdate: '', age: 0 },
+          '•No birthdate',
+        ],
+      ]
+      it.each(cases.flatMap((c) => [[...c, false] as const, [...c, true] as const]))(
+        'with %s on file (%o, "%s", embedded=%s)',
+        async (_name, extra, want, embedded) => {
+          const camper = mockPerson({ ...EMMA_H, ...born, ...extra })
+          mockGetListPersons.mockResolvedValue({ items: [camper], totalItems: 1 })
+          mockGetFullListPersons.mockResolvedValue([camper])
+          render(<CamperDetailsPanel camperId="100" onClose={mockOnClose} embedded={embedded} />)
+          const line = (await screen.findByText(embedded ? 'M' : 'Male')).parentElement!
+          const facts = [...line.querySelectorAll(':scope > span')]
+            .filter((el) => !el.className)
+            .map((el) => el.textContent)
+            .join('')
+            .replace(/\d+ years(, \d+ months?)?/, 'AGE')
+          expect(facts).toBe(`${embedded ? 'M' : 'Male'}${want}`)
+        }
+      )
+    })
+
     // kindred#2779: the sibling line reads `grade_name`, so a preschooler
     // shows as one rather than as nothing.
     // kindred#2779 (CodeRabbit on #2782): both headers read `grade_name`, and

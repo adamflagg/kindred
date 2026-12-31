@@ -42,6 +42,18 @@ export function PanelHeadFrame({
 /** A family or a write-in has no gender to colour its tile by. */
 const PLAIN_TILE = 'bg-forest-400 dark:bg-forest-500'
 
+/** A head's facts with a dot between each two; a blank one is left out, and its dot with it. */
+export function PanelFacts({ facts }: { readonly facts: readonly string[] }) {
+  return facts
+    .filter((fact) => fact.trim() !== '')
+    .map((fact, index) => (
+      <Fragment key={index}>
+        {index > 0 && <span>•</span>}
+        <span>{fact}</span>
+      </Fragment>
+    ))
+}
+
 /** Who a slide-in panel is about: the letter tile, the name, a line of facts and the X. */
 export function PanelHeadSubject({
   letter,
@@ -57,7 +69,7 @@ export function PanelHeadSubject({
   readonly name: ReactNode
   /** After the name. */
   readonly badge?: ReactNode
-  /** Printed as given, with dots between: drop a blank one before passing it. */
+  /** Printed with dots between; a blank one is left out (`PanelFacts`). */
   readonly facts: readonly string[]
   readonly onClose: () => void
   /** Lines under the facts. */
@@ -84,12 +96,7 @@ export function PanelHeadSubject({
             </button>
           </div>
           <div className="text-forest-100 mt-1 flex items-center gap-2 text-sm">
-            {facts.map((fact, index) => (
-              <Fragment key={index}>
-                {index > 0 && <span>•</span>}
-                <span>{fact}</span>
-              </Fragment>
-            ))}
+            <PanelFacts facts={facts} />
           </div>
           {children}
         </div>

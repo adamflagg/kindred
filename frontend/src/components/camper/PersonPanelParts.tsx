@@ -66,7 +66,7 @@ export function PersonPanelHead({
   gender: string | undefined
   /** After the name. */
   badge?: ReactNode
-  /** Printed as given, with dots between: drop a blank one before passing it. */
+  /** Printed with dots between; a blank one is left out (`PanelFacts`). */
   facts: readonly string[]
   /** '' draws no chip. */
   genderIdentity: string
