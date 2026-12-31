@@ -128,43 +128,25 @@ func (s *AttendeesSync) Sync(ctx context.Context) error {
 		return err
 	}
 
-	// Fetch all attendees page by page
-	page := 1
-	pageSize := LargePageSize
+	// Fetch the whole list before writing any of it.
+	attendees, err := s.Client.GetAttendees(ctx, LargePageSize)
+	if err != nil {
+		return fmt.Errorf("fetching attendees: %w", err)
+	}
+	slog.Info("Processing attendees", "count", len(attendees))
 
-	for {
-		// Check context cancellation
-		select {
-		case <-ctx.Done():
-			return fmt.Errorf("attendees sync cancelled: %w", ctx.Err())
-		default:
+	// The fetch succeeded, so the sweep may run. An empty list too: CampMinder keeps a cancelled
+	// enrollment on the list, so none at all is a broken answer, and the sweep's guard refuses it.
+	s.SyncSuccessful = true
+
+	for _, attendee := range attendees {
+		if err := ctx.Err(); err != nil {
+			return fmt.Errorf("attendees sync cancelled: %w", err)
 		}
-
-		// Fetch page
-		attendees, hasMore, err := s.Client.GetAttendeesPage(page, pageSize)
-		if err != nil {
-			return fmt.Errorf("fetching attendees page %d: %w", page, err)
+		if err := s.processAttendee(attendee, existingAttendees); err != nil {
+			slog.Error("Error processing attendee", "error", err)
+			s.Stats.Errors++
 		}
-
-		slog.Info("Processing attendees page", "page", page, "count", len(attendees))
-
-		// The fetch succeeded, so the sweep may run. An empty list too: CampMinder keeps a cancelled
-		// enrollment on the list, so none at all is a broken answer, and the sweep's guard refuses it.
-		s.SyncSuccessful = true
-
-		// Process each attendee on this page
-		for _, attendee := range attendees {
-			if err := s.processAttendee(attendee, existingAttendees); err != nil {
-				slog.Error("Error processing attendee", "error", err)
-				s.Stats.Errors++
-			}
-		}
-
-		// Check if we have more pages
-		if !hasMore || len(attendees) == 0 {
-			break
-		}
-		page++
 	}
 
 	// Delete orphaned attendees. A refused sweep fails the run, below: the rows above are written.

@@ -49,77 +49,51 @@ func (s *CustomFieldDefinitionsSync) Sync(ctx context.Context) error {
 	// Clear processed tracker
 	s.ClearProcessedKeys()
 
-	// Fetch custom field definitions page by page
-	page := 1
-	pageSize := LargePageSize
+	definitions, err := s.Client.GetCustomFieldDefinitions(ctx, LargePageSize)
+	if err != nil {
+		return fmt.Errorf("fetching custom field definitions: %w", err)
+	}
+	slog.Info("Processing custom field definitions", "count", len(definitions))
+	s.SyncSuccessful = true
 
-	for {
-		// Check context cancellation
+	for _, defData := range definitions {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		default:
 		}
 
-		// Fetch page
-		definitions, hasMore, err := s.Client.GetCustomFieldDefinitionsPage(page, pageSize)
+		// Transform to PocketBase format
+		pbData, err := s.transformCustomFieldDefinitionToPB(defData)
 		if err != nil {
-			return fmt.Errorf("fetching custom field definitions page %d: %w", page, err)
+			slog.Error("Error transforming custom field definition", "error", err)
+			s.Stats.Rejected++
+			continue
 		}
 
-		slog.Info("Processing custom field definitions page", "page", page, "count", len(definitions))
-
-		// Mark sync as successful once we've successfully fetched data
-		if page == 1 {
-			s.SyncSuccessful = true
+		// Extract key (cm_id is the identifier)
+		cmID, ok := pbData["cm_id"].(int)
+		if !ok || cmID == 0 {
+			slog.Error("Invalid custom field definition cm_id")
+			s.Stats.Rejected++
+			continue
 		}
 
-		// Process each definition on this page
-		for _, defData := range definitions {
-			select {
-			case <-ctx.Done():
-				return ctx.Err()
-			default:
-			}
-
-			// Transform to PocketBase format
-			pbData, err := s.transformCustomFieldDefinitionToPB(defData)
-			if err != nil {
-				slog.Error("Error transforming custom field definition", "error", err)
-				s.Stats.Rejected++
-				continue
-			}
-
-			// Extract key (cm_id is the identifier)
-			cmID, ok := pbData["cm_id"].(int)
-			if !ok || cmID == 0 {
-				slog.Error("Invalid custom field definition cm_id")
-				s.Stats.Rejected++
-				continue
-			}
-
-			// Track as processed (no year - definitions are global). The sweep never looks at an uncollected
-			// question, so counting one here would let a list without the others pass its guard.
-			if !uncollectedFieldCMIDs[cmID] {
-				s.TrackProcessedKey(cmID, 0)
-			}
-
-			// Process the record using cm_id as key
-			compareFields := []string{"cm_id", "name", "data_type", "partition", "is_seasonal", "is_array", "is_active"}
-			noteRename(existingRecords[cmID], pbData, nowFn())
-			err = s.ProcessSimpleRecordGlobal(
-				"custom_field_defs", cmID, pbData, existingRecords, compareFields)
-			if err != nil {
-				slog.Error("Error processing custom field definition", "cm_id", cmID, "error", err)
-				s.Stats.Errors++
-			}
+		// Track as processed (no year - definitions are global). The sweep never looks at an uncollected
+		// question, so counting one here would let a list without the others pass its guard.
+		if !uncollectedFieldCMIDs[cmID] {
+			s.TrackProcessedKey(cmID, 0)
 		}
 
-		// Check if we have more pages
-		if !hasMore || len(definitions) == 0 {
-			break
+		// Process the record using cm_id as key
+		compareFields := []string{"cm_id", "name", "data_type", "partition", "is_seasonal", "is_array", "is_active"}
+		noteRename(existingRecords[cmID], pbData, nowFn())
+		err = s.ProcessSimpleRecordGlobal(
+			"custom_field_defs", cmID, pbData, existingRecords, compareFields)
+		if err != nil {
+			slog.Error("Error processing custom field definition", "cm_id", cmID, "error", err)
+			s.Stats.Errors++
 		}
-		page++
 	}
 
 	// Delete orphans (no year filter - definitions are global)

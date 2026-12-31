@@ -190,7 +190,7 @@ func (s *PersonsSync) Sync(ctx context.Context) error {
 	year := s.Client.GetSeasonID()
 
 	// Gather person IDs from attendees and staff
-	gatherResult, err := s.gatherPersonIDs(year)
+	gatherResult, err := s.gatherPersonIDs(ctx, year)
 	if err != nil {
 		return err
 	}
@@ -270,7 +270,7 @@ func (s *PersonsSync) Sync(ctx context.Context) error {
 
 // gatherPersonIDs collects person IDs from both attendees and staff.
 // Returns a result containing both the merged IDs and a set indicating which are campers (from attendees).
-func (s *PersonsSync) gatherPersonIDs(year int) (*gatherPersonIDsResult, error) {
+func (s *PersonsSync) gatherPersonIDs(ctx context.Context, year int) (*gatherPersonIDsResult, error) {
 	attendeePersonIDs, err := s.getPersonIDsFromAttendees(year)
 	if err != nil {
 		return nil, fmt.Errorf("getting person IDs from attendees: %w", err)
@@ -282,7 +282,7 @@ func (s *PersonsSync) gatherPersonIDs(year int) (*gatherPersonIDsResult, error) 
 		camperIDsSet[id] = true
 	}
 
-	staffPersonIDs, err := s.getPersonIDsFromStaff()
+	staffPersonIDs, err := s.getPersonIDsFromStaff(ctx)
 	if err != nil {
 		slog.Warn("Error getting staff person IDs, continuing with attendees only", "error", err)
 		staffPersonIDs = nil
@@ -2066,29 +2066,18 @@ func (s *PersonsSync) deleteHouseholdOrphans(year int, processedIDs map[int]bool
 // getPersonIDsFromStaff fetches staff records from CampMinder and extracts their person IDs
 // This ensures staff members are included in the persons sync so their person relation
 // can be populated in the staff table.
-// Note: Uses the client's configured seasonID internally via GetStaffPage
-func (s *PersonsSync) getPersonIDsFromStaff() ([]int, error) {
+// Note: Uses the client's configured seasonID internally via GetStaff
+func (s *PersonsSync) getPersonIDsFromStaff(ctx context.Context) ([]int, error) {
 	slog.Debug("Fetching staff person IDs from CampMinder")
 
-	pageSize := 500
+	// Staff across all statuses (active, resigned, dismissed, cancelled)
 	var allStaffRecords []map[string]any
-
-	// Fetch staff across all statuses (active, resigned, dismissed, cancelled)
 	for _, status := range allStaffStatuses {
-		page := 1
-		for {
-			staffRecords, hasMore, err := s.Client.GetStaffPage(status, page, pageSize)
-			if err != nil {
-				return nil, fmt.Errorf("fetching staff page %d (status %d): %w", page, status, err)
-			}
-
-			allStaffRecords = append(allStaffRecords, staffRecords...)
-
-			if !hasMore {
-				break
-			}
-			page++
+		staffRecords, err := s.Client.GetStaff(ctx, status, LargePageSize)
+		if err != nil {
+			return nil, fmt.Errorf("fetching staff: %w", err)
 		}
+		allStaffRecords = append(allStaffRecords, staffRecords...)
 	}
 
 	personIDs := s.extractPersonIDsFromStaffRecords(allStaffRecords)

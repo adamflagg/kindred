@@ -112,96 +112,84 @@ func (s *StaffSync) syncStaff(ctx context.Context) error {
 
 	s.ClearProcessedKeys()
 
-	// Fetch staff from CampMinder across all statuses with pagination
-	pageSize := 500
+	// Fetch staff from CampMinder across all statuses, before any is written
+	staffByStatus := make(map[int][]map[string]any, len(allStaffStatuses))
+	for _, status := range allStaffStatuses {
+		staffRecords, err := s.Client.GetStaff(ctx, status, LargePageSize)
+		if err != nil {
+			return fmt.Errorf("fetching staff: %w", err)
+		}
+		staffByStatus[status] = staffRecords
+	}
+
 	totalProcessed := 0
 	statusCounts := make(map[int]int)
 
 	for _, status := range allStaffStatuses {
-		page := 1
-		for {
-			select {
-			case <-ctx.Done():
-				return ctx.Err()
-			default:
-			}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		slog.Debug("Processing staff", "status", status, "count", len(staffByStatus[status]))
 
-			staffRecords, hasMore, err := s.Client.GetStaffPage(status, page, pageSize)
+		for _, data := range staffByStatus[status] {
+			pbData, err := s.transformStaffToPB(data, year, orgCategoryMap, positionMap, divisionMap, bunkMap, personMap)
 			if err != nil {
-				return fmt.Errorf("fetching staff page %d (status %d): %w", page, status, err)
+				slog.Error("Error transforming staff record", "error", err)
+				s.Stats.Rejected++
+				continue
 			}
 
-			if len(staffRecords) == 0 {
-				break
+			// Get person PocketBase ID (the relation field value)
+			personPBID, _ := pbData["person"].(string)
+			if personPBID == "" {
+				// Staff member doesn't have a matching person record - skip
+				cmPersonID, _ := data["PersonID"].(float64)
+				slog.Warn("Staff record has no matching person in persons table, skipping",
+					"cm_person_id", int(cmPersonID))
+				s.Stats.Skipped++
+				continue
 			}
 
-			slog.Debug("Processing staff page", "status", status, "page", page, "count", len(staffRecords))
+			// Skip duplicates: see allStaffStatuses above for the precedence policy this
+			// implements (first status seen this run wins). isDuplicateStaffStatus does
+			// the bookkeeping for both outcomes -- tracking a first sighting, or counting
+			// and logging a later one dropped.
+			if s.isDuplicateStaffStatus(personPBID, year, status) {
+				continue
+			}
 
-			for _, data := range staffRecords {
-				pbData, err := s.transformStaffToPB(data, year, orgCategoryMap, positionMap, divisionMap, bunkMap, personMap)
-				if err != nil {
-					slog.Error("Error transforming staff record", "error", err)
+			// Preserve bunk data for non-active staff — CampMinder clears
+			// BunkAssignments on dismissal, but we keep last-known assignments.
+			if existing, hasExisting := existingRecords[CompositeKey(personPBID, year)]; hasExisting {
+				statusID, _ := pbData["status_id"].(int)
+				existingBunks := existing.GetStringSlice("bunks")
+				if shouldPreserveBunkData(statusID, existing.GetBool("bunk_staff"), existingBunks) {
+					delete(pbData, "bunks")
+					delete(pbData, "bunk_staff")
+				}
+			}
+			keepLastPlacement(pbData)
+
+			compareFields := []string{
+				"year", "status_id", "status",
+				"organizational_category", "position1", "position2", "division",
+				"bunks", "bunk_staff",
+				"hire_date", "employment_start_date", "employment_end_date",
+				"contract_in_date", "contract_out_date", "contract_due_date",
+				"international", "years",
+			}
+			if err := s.ProcessSimpleRecord("staff", personPBID, pbData, existingRecords, compareFields); err != nil {
+				if errors.Is(err, errRejectedRecord) {
+					slog.Warn("Rejected staff record", "person_pb_id", personPBID, "error", err)
 					s.Stats.Rejected++
-					continue
+				} else {
+					slog.Error("Error processing staff record", "person_pb_id", personPBID, "error", err)
+					s.Stats.Errors++
 				}
-
-				// Get person PocketBase ID (the relation field value)
-				personPBID, _ := pbData["person"].(string)
-				if personPBID == "" {
-					// Staff member doesn't have a matching person record - skip
-					cmPersonID, _ := data["PersonID"].(float64)
-					slog.Warn("Staff record has no matching person in persons table, skipping",
-						"cm_person_id", int(cmPersonID))
-					s.Stats.Skipped++
-					continue
-				}
-
-				// Skip duplicates: see allStaffStatuses above for the precedence policy this
-				// implements (first status seen this run wins). isDuplicateStaffStatus does
-				// the bookkeeping for both outcomes -- tracking a first sighting, or counting
-				// and logging a later one dropped.
-				if s.isDuplicateStaffStatus(personPBID, year, status) {
-					continue
-				}
-
-				// Preserve bunk data for non-active staff — CampMinder clears
-				// BunkAssignments on dismissal, but we keep last-known assignments.
-				if existing, hasExisting := existingRecords[CompositeKey(personPBID, year)]; hasExisting {
-					statusID, _ := pbData["status_id"].(int)
-					existingBunks := existing.GetStringSlice("bunks")
-					if shouldPreserveBunkData(statusID, existing.GetBool("bunk_staff"), existingBunks) {
-						delete(pbData, "bunks")
-						delete(pbData, "bunk_staff")
-					}
-				}
-				keepLastPlacement(pbData)
-
-				compareFields := []string{
-					"year", "status_id", "status",
-					"organizational_category", "position1", "position2", "division",
-					"bunks", "bunk_staff",
-					"hire_date", "employment_start_date", "employment_end_date",
-					"contract_in_date", "contract_out_date", "contract_due_date",
-					"international", "years",
-				}
-				if err := s.ProcessSimpleRecord("staff", personPBID, pbData, existingRecords, compareFields); err != nil {
-					if errors.Is(err, errRejectedRecord) {
-						slog.Warn("Rejected staff record", "person_pb_id", personPBID, "error", err)
-						s.Stats.Rejected++
-					} else {
-						slog.Error("Error processing staff record", "person_pb_id", personPBID, "error", err)
-						s.Stats.Errors++
-					}
-				}
-
-				statusCounts[status]++
-				totalProcessed++
 			}
 
-			if !hasMore {
-				break
-			}
-			page++
+			statusCounts[status]++
+			totalProcessed++
 		}
 	}
 

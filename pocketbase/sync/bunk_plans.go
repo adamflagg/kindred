@@ -253,44 +253,25 @@ func isAGBunk(bunkName string) bool {
 
 // syncBunkPlans fetches and syncs all bunk plans
 func (s *BunkPlansSync) syncBunkPlans(ctx context.Context) error {
-	page := 1
 	// CampMinder API appears to have a limit of 10 for bunk plans
-	pageSize := SmallPageSize
+	plans, err := s.Client.GetBunkPlans(ctx, SmallPageSize)
+	if err != nil {
+		return fmt.Errorf("fetching: %w", err)
+	}
+
+	// Mark sync as successful once we've successfully fetched data
+	if len(plans) > 0 {
+		s.SyncSuccessful = true
+	}
+
 	totalTemplates := 0
 	totalAssignments := 0
-
-	for {
-		// Check context cancellation
-		select {
-		case <-ctx.Done():
-			return fmt.Errorf("bunk plans sync cancelled: %w", ctx.Err())
-		default:
+	for _, plan := range plans {
+		if err := ctx.Err(); err != nil {
+			return fmt.Errorf("bunk plans sync cancelled: %w", err)
 		}
-
-		// Fetch page of bunk plans
-		slog.Info("Fetching bunk plans page", "page", page, "pageSize", pageSize)
-		plans, hasMore, err := s.Client.GetBunkPlansPage(page, pageSize)
-		if err != nil {
-			return fmt.Errorf("fetching page %d: %w", page, err)
-		}
-
-		slog.Info("Processing bunk plans page", "page", page, "count", len(plans), "hasMore", hasMore)
-
-		// Mark sync as successful once we've successfully fetched data
-		if page == 1 && len(plans) > 0 {
-			s.SyncSuccessful = true
-		}
-
-		// Process each plan
-		for _, plan := range plans {
-			totalTemplates++
-			totalAssignments += s.processBunkPlan(plan)
-		}
-
-		if !hasMore || len(plans) == 0 {
-			break
-		}
-		page++
+		totalTemplates++
+		totalAssignments += s.processBunkPlan(plan)
 	}
 
 	// Store counts for use in completion log

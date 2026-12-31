@@ -583,99 +583,21 @@ func (c *Client) newAPIRequest(
 	return req, nil
 }
 
-// sessionsPageSize is the page size used by GetSessions and GetSessionGroups.
-// Both methods loop across pages using TotalCount, so this bounds request
-// count rather than capping the result set (see #2437).
-const sessionsPageSize = 100
+// sessionsPageSize is the page size used by GetSessions and GetSessionGroups, and lookupPageSize the one
+// for the short lists, which fit on one page today.
+const (
+	sessionsPageSize = 100
+	lookupPageSize   = 500
+)
 
-// emptyTooSoon is the error for a page that came back without rows before the end of its list, and nil
-// for any other page. Taken for the end, such a page would make the rows on it look gone, and the sync
-// deletes or retires what is gone. count is the list's length as CampMinder gives it on every page, one
-// past the end included.
-//
-// The link to a next page can't tell: CampMinder also sends one with a full page that is the last. Nor
-// can the count of GetBunks, which is not the number of bunks.
-func emptyTooSoon(page, pageSize, rows, count int) error {
-	before := (page - 1) * pageSize // the most rows the earlier pages held
-	noCount := page > 1 && count == 0
-	if rows > 0 || (count <= before && !noCount) {
-		return nil
-	}
-	return fmt.Errorf("page %d came back empty before the end of the list (CampMinder's count: %d)", page, count)
-}
-
-// GetSessions retrieves all sessions for the configured season, paginating
-// as needed so that a TotalCount beyond one page is never silently dropped
-// (#2437).
-//
-//nolint:dupl // Similar pattern to GetSessionGroups, intentional for different endpoints
+// GetSessions retrieves all sessions for the configured season.
 func (c *Client) GetSessions() ([]map[string]any, error) {
-	var all []map[string]any
-
-	for page := 1; ; page++ {
-		params := map[string]string{
-			paramClientID:   c.clientID,
-			paramSeasonID:   strconv.Itoa(c.seasonID),
-			paramPageNumber: strconv.Itoa(page),
-			paramPageSize:   strconv.Itoa(sessionsPageSize),
-		}
-
-		body, err := c.makeRequest("GET", "sessions", params)
-		if err != nil {
-			return nil, err
-		}
-
-		var response struct {
-			TotalCount int              `json:"TotalCount"`
-			Results    []map[string]any `json:"Results"`
-		}
-
-		if err := json.Unmarshal(body, &response); err != nil {
-			return nil, fmt.Errorf("decode sessions response: %w", err)
-		}
-		if err := emptyTooSoon(page, sessionsPageSize, len(response.Results), response.TotalCount); err != nil {
-			return nil, fmt.Errorf("sessions: %w", err)
-		}
-
-		all = append(all, response.Results...)
-
-		if len(response.Results) == 0 || len(all) >= response.TotalCount {
-			break
-		}
-	}
-
-	return all, nil
+	return c.getList(context.Background(), "sessions", "sessions", c.season(), sessionsPageSize)
 }
 
-// GetAttendeesPage retrieves attendees with pagination
-func (c *Client) GetAttendeesPage(page, pageSize int) (results []map[string]any, hasMore bool, err error) {
-	params := map[string]string{
-		paramClientID:   c.clientID,
-		paramSeasonID:   strconv.Itoa(c.seasonID),
-		paramPageNumber: strconv.Itoa(page),
-		paramPageSize:   strconv.Itoa(pageSize),
-	}
-
-	body, err := c.makeRequest("GET", "sessions/attendees", params)
-	if err != nil {
-		return nil, false, err
-	}
-
-	var response struct {
-		TotalCount int              `json:"TotalCount"`
-		Next       *string          `json:"Next"`
-		Results    []map[string]any `json:"Results"`
-	}
-
-	if err := json.Unmarshal(body, &response); err != nil {
-		return nil, false, fmt.Errorf("decode attendees response: %w", err)
-	}
-	if err := emptyTooSoon(page, pageSize, len(response.Results), response.TotalCount); err != nil {
-		return nil, false, err
-	}
-
-	hasMore = response.Next != nil && *response.Next != ""
-	return response.Results, hasMore, nil
+// GetAttendees retrieves every enrollment of the configured season, whatever its status.
+func (c *Client) GetAttendees(ctx context.Context, pageSize int) ([]map[string]any, error) {
+	return c.getList(ctx, "attendees", "sessions/attendees", c.season(), pageSize)
 }
 
 // FewestPeopleNeverAllGone is the shortest list of people for which an answer with nobody in it is a
@@ -686,7 +608,8 @@ const FewestPeopleNeverAllGone = 10
 
 // GetPersons retrieves person records by IDs, in several requests when the list is too long for one
 // (long_lists.go). An error means no records at all: a part that failed is never left out of the
-// answer. A part that names FewestPeopleNeverAllGone people or more and brings nobody has failed too.
+// answer. A part that brings fewer people than CampMinder counts has failed too, and so has one that names
+// FewestPeopleNeverAllGone people or more and brings nobody.
 func (c *Client) GetPersons(ctx context.Context, personIDs []int) ([]map[string]any, error) {
 	params := url.Values{}
 	params.Set(paramClientID, c.clientID)
@@ -719,43 +642,19 @@ func (c *Client) GetPersons(ctx context.Context, personIDs []int) ([]map[string]
 			return nil, fmt.Errorf("persons request %d of %d: CampMinder was asked for %d people and answered with nobody",
 				i+1, len(requests), asked)
 		}
+		// The count is without the people CampMinder no longer has.
+		if rows := len(response.Results); rows < response.TotalCount {
+			return nil, fmt.Errorf("persons request %d of %d: %w",
+				i+1, len(requests), tooFewRows(rows, response.TotalCount))
+		}
 		people = append(people, response.Results...)
 	}
 	return people, nil
 }
 
-// GetPersonsPage retrieves all persons with pagination (no seasonid for latest data)
-func (c *Client) GetPersonsPage(page, pageSize int) (results []map[string]any, hasMore bool, err error) {
-	params := map[string]string{
-		paramClientID:             c.clientID,
-		paramPageNumber:           strconv.Itoa(page),
-		paramPageSize:             strconv.Itoa(pageSize),
-		"includecamperdetails":    paramValueTrue,
-		"includecontactdetails":   paramValueTrue,
-		"includerelatives":        paramValueTrue,
-		"includefamilypersons":    paramValueTrue,
-		"includehouseholddetails": paramValueTrue,
-		"includetags":             paramValueTrue,
-		// No seasonid - gets latest data
-	}
-
-	body, err := c.makeRequest("GET", "persons", params)
-	if err != nil {
-		return nil, false, err
-	}
-
-	var response struct {
-		TotalCount int              `json:"TotalCount"`
-		Next       *string          `json:"Next"`
-		Results    []map[string]any `json:"Results"`
-	}
-
-	if err := json.Unmarshal(body, &response); err != nil {
-		return nil, false, fmt.Errorf("decode persons response: %w", err)
-	}
-
-	hasMore = response.Next != nil && *response.Next != ""
-	return response.Results, hasMore, nil
+// season is the parameter that asks for the configured season.
+func (c *Client) season() map[string]string {
+	return map[string]string{paramSeasonID: strconv.Itoa(c.seasonID)}
 }
 
 // GetSeasonID returns the configured season ID
@@ -770,67 +669,25 @@ func (c *Client) GetClientID() string {
 
 // GetBunks retrieves all bunks for the configured season
 func (c *Client) GetBunks() ([]map[string]any, error) {
-	params := map[string]string{
-		paramClientID:    c.clientID,
-		paramSeasonID:    strconv.Itoa(c.seasonID),
-		paramPageNumber:  "1",
-		paramPageSize:    "500",
-		"orderby":        "Name",
-		"orderascending": paramValueTrue,
-	}
-
-	body, err := c.makeRequest("GET", "bunks", params)
-	if err != nil {
-		return nil, err
-	}
-
-	var response struct {
-		Results []map[string]any `json:"Results"`
-		Count   int              `json:"count"`
-	}
-
-	if err := json.Unmarshal(body, &response); err != nil {
-		return nil, fmt.Errorf("decode bunks response: %w", err)
-	}
-
-	return response.Results, nil
+	params := c.season()
+	params["orderby"] = "Name"
+	params["orderascending"] = paramValueTrue
+	// Not counted: CampMinder counts a bunk once for every plan it is in.
+	return readList(context.Background(), "bunks", lookupPageSize, false, func(page int) ([]byte, error) {
+		return c.makeRequest("GET", "bunks", c.pageParams(params, page, lookupPageSize))
+	})
 }
 
-// GetBunkPlansPage retrieves a page of bunk plans
-func (c *Client) GetBunkPlansPage(page, pageSize int) (results []map[string]any, hasMore bool, err error) {
-	params := map[string]string{
-		paramClientID:    c.clientID,
-		paramSeasonID:    strconv.Itoa(c.seasonID),
-		paramPageNumber:  strconv.Itoa(page),
-		paramPageSize:    strconv.Itoa(pageSize),
-		"orderascending": paramValueTrue,
-	}
-
-	body, err := c.makeRequest("GET", "bunks/plans", params)
-	if err != nil {
-		return nil, false, err
-	}
-
-	var response struct {
-		TotalCount int              `json:"TotalCount"`
-		Results    []map[string]any `json:"Results"`
-		Next       *string          `json:"next"`
-	}
-
-	if err := json.Unmarshal(body, &response); err != nil {
-		return nil, false, fmt.Errorf("decode bunk plans response: %w", err)
-	}
-	if err := emptyTooSoon(page, pageSize, len(response.Results), response.TotalCount); err != nil {
-		return nil, false, err
-	}
-
-	hasMore = response.Next != nil && *response.Next != ""
-	return response.Results, hasMore, nil
+// GetBunkPlans retrieves every bunk plan of the configured season.
+func (c *Client) GetBunkPlans(ctx context.Context, pageSize int) ([]map[string]any, error) {
+	params := c.season()
+	params["orderascending"] = paramValueTrue // CampMinder answers 404 without it
+	return c.getList(ctx, "bunk plans", "bunks/plans", params, pageSize)
 }
 
 // GetBunkAssignments retrieves every bunk assignment of the given bunk plans in the given bunks: all
 // pages, of several requests when the two lists are too long for one (long_lists.go). An error means no
-// assignments at all: a part or page that failed, or came back empty too soon, is never left out of the
+// assignments at all: a part or page that failed, or a list that ended too soon, is never left out of the
 // answer.
 func (c *Client) GetBunkAssignments(
 	ctx context.Context, bunkPlanIDs, bunkIDs []int, pageSize int,
@@ -847,7 +704,8 @@ func (c *Client) GetBunkAssignments(
 	requests := c.listRequests(path, params, newIDList("bunkplanids", bunkPlanIDs), newIDList("bunkids", bunkIDs))
 	for i, request := range requests {
 		earlier := len(groups)
-		count := 0
+		rows, count := 0, 0
+		whole := false
 		for page := 1; ; page++ {
 			body, err := c.getListPage(ctx, path, request, page, pageSize)
 			if err != nil {
@@ -861,17 +719,22 @@ func (c *Client) GetBunkAssignments(
 			if err := json.Unmarshal(body, &response); err != nil {
 				return nil, fmt.Errorf("decode assignments response: %w", err)
 			}
-			// Every request ends with an empty page. One that gives no count is judged by the count of
-			// the page before it.
+			rows += len(response.Results)
 			if response.TotalCount > 0 {
 				count = response.TotalCount
 			}
-			if err := emptyTooSoon(page, pageSize, len(response.Results), count); err != nil {
-				return nil, fmt.Errorf("bunk assignments request %d of %d: %w", i+1, len(requests), err)
-			}
+			// Every request ends with an empty page. After a whole list its count says nothing: a pair added
+			// since the last page is in it.
 			if len(response.Results) == 0 {
+				if whole {
+					break
+				}
+				if err := endedTooSoon(page, rows, count); err != nil {
+					return nil, fmt.Errorf("bunk assignments request %d of %d: %w", i+1, len(requests), err)
+				}
 				break
 			}
+			whole = len(response.Results) < pageSize && rows >= count
 			for _, group := range response.Results {
 				if !brought[pair(group)] {
 					groups = append(groups, group)
@@ -1011,47 +874,9 @@ func rateLimitWaitFor(body string, h http.Header, attempt int) time.Duration {
 	return jitterWait(wait)
 }
 
-// GetSessionGroups retrieves session groupings for the configured season,
-// paginating as needed so that a TotalCount beyond one page is never
-// silently dropped (#2437).
-//
-//nolint:dupl // Similar pattern to GetSessions, intentional for different endpoints
+// GetSessionGroups retrieves all session groups for the configured season.
 func (c *Client) GetSessionGroups() ([]map[string]any, error) {
-	var all []map[string]any
-
-	for page := 1; ; page++ {
-		params := map[string]string{
-			paramClientID:   c.clientID,
-			paramSeasonID:   strconv.Itoa(c.seasonID),
-			paramPageNumber: strconv.Itoa(page),
-			paramPageSize:   strconv.Itoa(sessionsPageSize),
-		}
-
-		body, err := c.makeRequest("GET", "sessions/groups", params)
-		if err != nil {
-			return nil, err
-		}
-
-		var response struct {
-			TotalCount int              `json:"TotalCount"`
-			Results    []map[string]any `json:"Results"`
-		}
-
-		if err := json.Unmarshal(body, &response); err != nil {
-			return nil, fmt.Errorf("decode session groups response: %w", err)
-		}
-		if err := emptyTooSoon(page, sessionsPageSize, len(response.Results), response.TotalCount); err != nil {
-			return nil, fmt.Errorf("session groups: %w", err)
-		}
-
-		all = append(all, response.Results...)
-
-		if len(response.Results) == 0 || len(all) >= response.TotalCount {
-			break
-		}
-	}
-
-	return all, nil
+	return c.getList(context.Background(), "session groups", "sessions/groups", c.season(), sessionsPageSize)
 }
 
 // GetPersonTagDefinitions retrieves person tag definitions from CampMinder
@@ -1077,119 +902,35 @@ func (c *Client) GetPersonTagDefinitions() ([]map[string]any, error) {
 	return results, nil
 }
 
-// GetCustomFieldDefinitionsPage retrieves custom field definitions with pagination
+// GetCustomFieldDefinitions retrieves every custom field definition.
 // Endpoint: GET /persons/custom-fields
 // Returns: array of custom field definitions with Id, Name, DataType, Partition, IsSeasonal, IsArray, IsActive
-func (c *Client) GetCustomFieldDefinitionsPage(
-	page, pageSize int,
-) (results []map[string]any, hasMore bool, err error) {
-	params := map[string]string{
-		paramClientID:   c.clientID,
-		paramPageNumber: strconv.Itoa(page),
-		paramPageSize:   strconv.Itoa(pageSize),
-	}
-
-	body, err := c.makeRequest("GET", "persons/custom-fields", params)
-	if err != nil {
-		return nil, false, err
-	}
-
-	// CampMinder uses inconsistent casing across endpoints
-	// /persons/custom-fields uses camelCase: totalCount, next, result
-	var response struct {
-		TotalCount int              `json:"totalCount"`
-		Next       *string          `json:"next"`
-		Result     []map[string]any `json:"result"`
-	}
-
-	if err := json.Unmarshal(body, &response); err != nil {
-		return nil, false, fmt.Errorf("decode custom field definitions response: %w", err)
-	}
-	if err := emptyTooSoon(page, pageSize, len(response.Result), response.TotalCount); err != nil {
-		return nil, false, err
-	}
-
-	hasMore = response.Next != nil && *response.Next != ""
-	return response.Result, hasMore, nil
+func (c *Client) GetCustomFieldDefinitions(ctx context.Context, pageSize int) ([]map[string]any, error) {
+	return c.getList(ctx, "custom field definitions", "persons/custom-fields", nil, pageSize)
 }
 
-// GetPersonCustomFieldValuesPage retrieves custom field values for a specific person with pagination
+// GetPersonCustomFieldValues retrieves every custom field value of one person.
 // Endpoint: GET /persons/{id}/custom-fields
 // Returns: array of custom field values with id, clientId, seasonId, value, lastUpdated (camelCase)
-// Note: Requires 1 API call per person - use sparingly
+// Note: Requires at least 1 API call per person - use sparingly
 // Does NOT retry a 429: it returns a *RateLimitError at once, and the caller's
-// ratelimit.ExecuteWithRetry is the only retry layer (see makeRequestNoRetry). ctx bounds the request.
-//
-//nolint:dupl // Similar pattern to GetHouseholdCustomFieldValuesPage, intentional for person variant
-func (c *Client) GetPersonCustomFieldValuesPage(
-	ctx context.Context, personID, page, pageSize int,
-) (results []map[string]any, hasMore bool, err error) {
-	endpoint := fmt.Sprintf("persons/%d/custom-fields", personID)
-	params := map[string]string{
-		paramClientID:   c.clientID,
-		paramSeasonID:   strconv.Itoa(c.seasonID),
-		paramPageNumber: strconv.Itoa(page),
-		paramPageSize:   strconv.Itoa(pageSize),
-	}
-
-	body, err := c.makeRequestNoRetry(ctx, "GET", endpoint, params)
-	if err != nil {
-		return nil, false, err
-	}
-
-	// CampMinder uses camelCase for custom field endpoints
-	var response struct {
-		TotalCount int              `json:"totalCount"`
-		Next       *string          `json:"next"`
-		Result     []map[string]any `json:"result"`
-	}
-
-	if err := json.Unmarshal(body, &response); err != nil {
-		return nil, false, fmt.Errorf("decode person custom field values response: %w", err)
-	}
-
-	hasMore = response.Next != nil && *response.Next != ""
-	return response.Result, hasMore, nil
+// ratelimit.ExecuteWithRetry is the only retry layer (see makeRequestNoRetry). ctx bounds the requests.
+func (c *Client) GetPersonCustomFieldValues(ctx context.Context, personID, pageSize int) ([]map[string]any, error) {
+	return c.getCustomFieldValues(ctx, fmt.Sprintf("persons/%d/custom-fields", personID), pageSize)
 }
 
-// GetHouseholdCustomFieldValuesPage retrieves custom field values for a specific household with pagination
+// GetHouseholdCustomFieldValues is GetPersonCustomFieldValues for one household.
 // Endpoint: GET /persons/households/{id}/custom-fields
-// Returns: array of custom field values with id, clientId, seasonId, value, lastUpdated (camelCase)
-// Note: Requires 1 API call per household - use sparingly
-// Does NOT retry a 429: it returns a *RateLimitError at once, and the caller's
-// ratelimit.ExecuteWithRetry is the only retry layer (see makeRequestNoRetry). ctx bounds the request.
-//
-//nolint:dupl // Similar pattern to GetPersonCustomFieldValuesPage, intentional for household variant
-func (c *Client) GetHouseholdCustomFieldValuesPage(
-	ctx context.Context, householdID, page, pageSize int,
-) (results []map[string]any, hasMore bool, err error) {
-	// Verified via API testing: custom-fields (with hyphen) is the correct format
-	endpoint := fmt.Sprintf("persons/households/%d/custom-fields", householdID)
-	params := map[string]string{
-		paramClientID:   c.clientID,
-		paramSeasonID:   strconv.Itoa(c.seasonID),
-		paramPageNumber: strconv.Itoa(page),
-		paramPageSize:   strconv.Itoa(pageSize),
-	}
+func (c *Client) GetHouseholdCustomFieldValues(
+	ctx context.Context, householdID, pageSize int,
+) ([]map[string]any, error) {
+	return c.getCustomFieldValues(ctx, fmt.Sprintf("persons/households/%d/custom-fields", householdID), pageSize)
+}
 
-	body, err := c.makeRequestNoRetry(ctx, "GET", endpoint, params)
-	if err != nil {
-		return nil, false, err
-	}
-
-	// CampMinder uses camelCase for custom field endpoints
-	var response struct {
-		TotalCount int              `json:"totalCount"`
-		Next       *string          `json:"next"`
-		Result     []map[string]any `json:"result"`
-	}
-
-	if err := json.Unmarshal(body, &response); err != nil {
-		return nil, false, fmt.Errorf("decode household custom field values response: %w", err)
-	}
-
-	hasMore = response.Next != nil && *response.Next != ""
-	return response.Result, hasMore, nil
+func (c *Client) getCustomFieldValues(ctx context.Context, path string, pageSize int) ([]map[string]any, error) {
+	return readList(ctx, "custom field values", pageSize, true, func(page int) ([]byte, error) {
+		return c.makeRequestNoRetry(ctx, "GET", path, c.pageParams(c.season(), page, pageSize))
+	})
 }
 
 // GetDivisions retrieves all division definitions from CampMinder
@@ -1197,27 +938,7 @@ func (c *Client) GetHouseholdCustomFieldValuesPage(
 // Returns: array of divisions with ID, Name, Description, GradeRange, GenderID, Capacity, etc.
 // Note: Divisions are global (not year-specific) - they define age/gender groups
 func (c *Client) GetDivisions() ([]map[string]any, error) {
-	params := map[string]string{
-		paramClientID:   c.clientID,
-		paramPageNumber: "1",
-		paramPageSize:   "500", // Get all divisions in one call (typically < 50)
-	}
-
-	body, err := c.makeRequest("GET", "divisions", params)
-	if err != nil {
-		return nil, err
-	}
-
-	var response struct {
-		TotalCount int              `json:"TotalCount"`
-		Results    []map[string]any `json:"Results"`
-	}
-
-	if err := json.Unmarshal(body, &response); err != nil {
-		return nil, fmt.Errorf("decode divisions response: %w", err)
-	}
-
-	return response.Results, nil
+	return c.getList(context.Background(), "divisions", "divisions", nil, lookupPageSize)
 }
 
 // GetStaffProgramAreas retrieves staff program area definitions from CampMinder
@@ -1225,27 +946,7 @@ func (c *Client) GetDivisions() ([]map[string]any, error) {
 // Returns: array of program areas with ID, Name
 // Note: Global lookup table (not year-specific)
 func (c *Client) GetStaffProgramAreas() ([]map[string]any, error) {
-	params := map[string]string{
-		paramClientID:   c.clientID,
-		paramPageNumber: "1",
-		paramPageSize:   "500", // Get all in one call (typically < 100)
-	}
-
-	body, err := c.makeRequest("GET", "staff/programareas", params)
-	if err != nil {
-		return nil, err
-	}
-
-	var response struct {
-		TotalCount int              `json:"TotalCount"`
-		Results    []map[string]any `json:"Results"`
-	}
-
-	if err := json.Unmarshal(body, &response); err != nil {
-		return nil, fmt.Errorf("decode staff program areas response: %w", err)
-	}
-
-	return response.Results, nil
+	return c.getList(context.Background(), "staff program areas", "staff/programareas", nil, lookupPageSize)
 }
 
 // GetStaffOrgCategories retrieves staff organizational category definitions from CampMinder
@@ -1253,27 +954,7 @@ func (c *Client) GetStaffProgramAreas() ([]map[string]any, error) {
 // Returns: array of org categories with ID, Name
 // Note: Global lookup table (not year-specific)
 func (c *Client) GetStaffOrgCategories() ([]map[string]any, error) {
-	params := map[string]string{
-		paramClientID:   c.clientID,
-		paramPageNumber: "1",
-		paramPageSize:   "500", // Get all in one call (typically < 100)
-	}
-
-	body, err := c.makeRequest("GET", "staff/organizationalcategories", params)
-	if err != nil {
-		return nil, err
-	}
-
-	var response struct {
-		TotalCount int              `json:"TotalCount"`
-		Results    []map[string]any `json:"Results"`
-	}
-
-	if err := json.Unmarshal(body, &response); err != nil {
-		return nil, fmt.Errorf("decode staff org categories response: %w", err)
-	}
-
-	return response.Results, nil
+	return c.getList(context.Background(), "staff org categories", "staff/organizationalcategories", nil, lookupPageSize)
 }
 
 // GetStaffPositions retrieves staff position definitions from CampMinder
@@ -1281,62 +962,17 @@ func (c *Client) GetStaffOrgCategories() ([]map[string]any, error) {
 // Returns: array of positions with ID, Name, ProgramAreaID, ProgramAreaName
 // Note: Global lookup table (not year-specific)
 func (c *Client) GetStaffPositions() ([]map[string]any, error) {
-	params := map[string]string{
-		paramClientID:   c.clientID,
-		paramPageNumber: "1",
-		paramPageSize:   "500", // Get all in one call (typically < 100)
-	}
-
-	body, err := c.makeRequest("GET", "staff/positions", params)
-	if err != nil {
-		return nil, err
-	}
-
-	var response struct {
-		TotalCount int              `json:"TotalCount"`
-		Results    []map[string]any `json:"Results"`
-	}
-
-	if err := json.Unmarshal(body, &response); err != nil {
-		return nil, fmt.Errorf("decode staff positions response: %w", err)
-	}
-
-	return response.Results, nil
+	return c.getList(context.Background(), "staff positions", "staff/positions", nil, lookupPageSize)
 }
 
-// GetStaffPage retrieves staff records with pagination
+// GetStaff retrieves every staff record of the configured season that has the given status.
 // Endpoint: GET /staff
 // Parameters: seasonid (year), status (1=Active, 2=Resigned, 3=Dismissed, 4=Canceled)
 // Returns: array of staff with PersonID, StatusID, Position1ID, Position2ID, BunkAssignments, etc.
-func (c *Client) GetStaffPage(status, page, pageSize int) (results []map[string]any, hasMore bool, err error) {
-	params := map[string]string{
-		paramClientID:   c.clientID,
-		paramSeasonID:   strconv.Itoa(c.seasonID),
-		"status":        strconv.Itoa(status),
-		paramPageNumber: strconv.Itoa(page),
-		paramPageSize:   strconv.Itoa(pageSize),
-	}
-
-	body, err := c.makeRequest("GET", "staff", params)
-	if err != nil {
-		return nil, false, err
-	}
-
-	var response struct {
-		TotalCount int              `json:"TotalCount"`
-		Next       *string          `json:"Next"`
-		Results    []map[string]any `json:"Results"`
-	}
-
-	if err := json.Unmarshal(body, &response); err != nil {
-		return nil, false, fmt.Errorf("decode staff response: %w", err)
-	}
-	if err := emptyTooSoon(page, pageSize, len(response.Results), response.TotalCount); err != nil {
-		return nil, false, err
-	}
-
-	hasMore = response.Next != nil && *response.Next != ""
-	return response.Results, hasMore, nil
+func (c *Client) GetStaff(ctx context.Context, status, pageSize int) ([]map[string]any, error) {
+	params := c.season()
+	params["status"] = strconv.Itoa(status)
+	return c.getList(ctx, fmt.Sprintf("staff with status %d", status), "staff", params, pageSize)
 }
 
 // GetFinancialCategories retrieves financial category definitions from CampMinder
@@ -1344,53 +980,9 @@ func (c *Client) GetStaffPage(status, page, pageSize int) (results []map[string]
 // Returns: array of categories with id, name, isArchived
 // Note: Global lookup table (not year-specific)
 func (c *Client) GetFinancialCategories(includeArchived bool) ([]map[string]any, error) {
-	params := map[string]string{
-		paramClientID:     c.clientID,
-		"includeArchived": strconv.FormatBool(includeArchived),
-		paramPageNumber:   "1",
-		paramPageSize:     "500", // Get all in one call (typically < 100)
-	}
-
-	body, err := c.makeRequest("GET", "financials/financialcategories", params)
-	if err != nil {
-		return nil, err
-	}
-
-	// CampMinder uses inconsistent casing across endpoints
-	// Try PascalCase paginated response first (TotalCount, Results)
-	var pascalResponse struct {
-		TotalCount int              `json:"TotalCount"`
-		Results    []map[string]any `json:"Results"`
-	}
-	if err := json.Unmarshal(body, &pascalResponse); err == nil && pascalResponse.Results != nil {
-		return pascalResponse.Results, nil
-	}
-
-	// Try camelCase paginated response (totalCount, result - singular like custom fields)
-	var camelResponse struct {
-		TotalCount int              `json:"totalCount"`
-		Result     []map[string]any `json:"result"`
-	}
-	if err := json.Unmarshal(body, &camelResponse); err == nil && camelResponse.Result != nil {
-		return camelResponse.Result, nil
-	}
-
-	// Try camelCase with plural results
-	var camelPluralResponse struct {
-		TotalCount int              `json:"totalCount"`
-		Results    []map[string]any `json:"results"`
-	}
-	if err := json.Unmarshal(body, &camelPluralResponse); err == nil && camelPluralResponse.Results != nil {
-		return camelPluralResponse.Results, nil
-	}
-
-	// Fall back to raw array response (API may return either)
-	var results []map[string]any
-	if err := json.Unmarshal(body, &results); err != nil {
-		return nil, fmt.Errorf("decode financial categories response: %w", err)
-	}
-
-	return results, nil
+	params := map[string]string{"includeArchived": strconv.FormatBool(includeArchived)}
+	return c.getList(
+		context.Background(), "financial categories", "financials/financialcategories", params, lookupPageSize)
 }
 
 // GetPaymentMethods retrieves payment method definitions from CampMinder
