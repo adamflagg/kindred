@@ -208,8 +208,8 @@ export interface RetentionOutlier {
   retentionRate: number
   baseCount: number
   returnedCount: number
-  deviation: number // percentage points above/below overall rate
-  impact: number // abs(deviation_pp) * baseCount / 100
+  deviation: number // whole percentage points above/below overall rate, to show
+  impact: number // exact distance in points * baseCount / 100
   expectedCount: number // Math.round(overallRate * baseCount)
 }
 
@@ -333,26 +333,31 @@ export function computeRetentionOutliers(
   return data
     .filter((d) => d.baseCount >= minBaseCount && d.name !== OTHER_ANSWERS)
     .map((d) => {
-      const deviation = Math.round(d.retentionRate * 100) - Math.round(overallRate * 100)
-      const impact = (Math.abs(deviation) * d.baseCount) / 100
-      const expectedCount = Math.round(overallRate * d.baseCount)
+      // Between the exact rates, rounded only to be shown: from two whole percents it is off by up to a point.
+      // Six decimals, so 75% against 65% is 10 and not 9.999999999999998.
+      const points = Number(((d.retentionRate - overallRate) * 100).toFixed(6))
+      const distance = Math.abs(points)
       return {
-        name: d.name,
-        retentionRate: d.retentionRate,
-        baseCount: d.baseCount,
-        returnedCount: d.returnedCount,
-        deviation,
-        impact,
-        expectedCount,
+        distance,
+        outlier: {
+          name: d.name,
+          retentionRate: d.retentionRate,
+          baseCount: d.baseCount,
+          returnedCount: d.returnedCount,
+          deviation: Math.sign(points) * Math.round(distance),
+          impact: (distance * d.baseCount) / 100,
+          expectedCount: Math.round(overallRate * d.baseCount),
+        },
       }
     })
-    .filter((d) => {
+    .filter(({ distance, outlier }) => {
       // Must have meaningful deviation
-      if (Math.abs(d.deviation) < minDeviation) return false
+      if (distance < minDeviation) return false
       // Zero retention always notable if base count qualifies
-      if (d.retentionRate === 0) return true
+      if (outlier.retentionRate === 0) return true
       // Must have meaningful impact
-      return d.impact >= minImpact
+      return outlier.impact >= minImpact
     })
+    .map(({ outlier }) => outlier)
     .sort((a, b) => b.impact - a.impact)
 }

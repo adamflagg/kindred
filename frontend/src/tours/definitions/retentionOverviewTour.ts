@@ -10,7 +10,7 @@ const retentionOverviewTour: TourDefinition = {
       popover: {
         title: 'Summary Cards',
         description:
-          'These show the big picture. Click any card to see the individual campers behind the number.',
+          'These show the big picture. Click a count of campers to see who is behind it.',
         side: 'bottom',
         align: 'start',
       },
@@ -28,8 +28,9 @@ const retentionOverviewTour: TourDefinition = {
     {
       element: '[data-tour="retention-geographic"]',
       popover: {
-        title: 'Geographic Outliers',
-        description: 'Outlier sections highlight groups with notably high or low retention.',
+        title: 'Well above or below the overall rate',
+        description:
+          'These boxes list the places whose retention stands well above or below the overall rate.',
         side: 'top',
         align: 'start',
       },

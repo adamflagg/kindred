@@ -50,6 +50,52 @@ describe('VerticalStackedBarChart rendering', () => {
 })
 
 // ---------------------------------------------------------------------------
+// Every column stays over its own name, every bar as tall as its number (VerticalBarChart's rule, chartUtils.ts)
+// ---------------------------------------------------------------------------
+describe('VerticalStackedBarChart columns', () => {
+  const many = Array.from({ length: 13 }, (_, i) => ({
+    name: `Grade ${i}`,
+    total: 250 - i,
+    male_count: 125,
+    female_count: 125 - i,
+  }))
+  const column = (el: HTMLElement) => el.closest<HTMLElement>('.h-full')
+  const px = (el: Element | null | undefined) => parseFloat((el as HTMLElement).style.height)
+
+  it.each([
+    ['plain', undefined],
+    ['clickable', vi.fn()],
+  ])('lets a %s column be narrower than its number', (_kind, onBarClick) => {
+    render(<VerticalStackedBarChart data={many} segments={segments} onBarClick={onBarClick} />)
+    // 250 is on the axis too
+    for (const { total } of many.slice(1))
+      expect(column(screen.getByText(String(total)))).toHaveClass('min-w-0', 'flex-1')
+    expect(column(screen.getByText('249'))?.parentElement).toHaveClass('min-w-0')
+  })
+
+  it('stands each number in a box as wide as its column', () => {
+    render(<VerticalStackedBarChart data={many} segments={segments} />)
+    const box = screen.getByText('249').parentElement
+    expect(box).toHaveClass('@container', 'self-stretch', 'shrink-0')
+    expect(box).toHaveStyle({ marginLeft: '-2px', marginRight: '-2px' })
+  })
+
+  it('never presses a bar flat, and gives the number its own room over the tallest bar', () => {
+    const { container, rerender } = render(
+      <VerticalStackedBarChart data={many} segments={segments} height={250} />
+    )
+    const bar = () => container.querySelector('.rounded-t.overflow-hidden')
+    const row = () => bar()?.closest('.h-full')?.parentElement
+    expect(bar()).toHaveClass('shrink-0')
+    // 250 less the names' 34 and the 16 every chart keeps free; a number and its gap are 24
+    expect([px(bar()), px(row())]).toEqual([200, 224])
+    // No number, no room for one
+    rerender(<VerticalStackedBarChart data={many} segments={segments} height={250} percentMode />)
+    expect([px(bar()), px(row())]).toEqual([200, 216])
+  })
+})
+
+// ---------------------------------------------------------------------------
 // Empty state
 // ---------------------------------------------------------------------------
 describe('VerticalStackedBarChart empty state', () => {
