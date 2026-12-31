@@ -6,12 +6,15 @@
  * VerticalYAxis, VerticalXAxis, ColumnHoverOverlay, VerticalTooltipShell.
  */
 import { afterEach, describe, it, expect, vi } from 'vitest'
-import { render, screen, act } from '@testing-library/react'
+import { fireEvent, render, screen, act } from '@testing-library/react'
 import { renderHook } from '@testing-library/react'
 import { type MouseEvent, createRef } from 'react'
 
 // Existing exports (sanity check)
 import { getNiceTicks, calculateBarSizing, useChartTooltip } from './chartUtils'
+
+import { HorizontalBarChart } from './HorizontalBarChart'
+import { StackedHorizontalBarChart } from './StackedHorizontalBarChart'
 
 // New vertical exports
 import {
@@ -168,6 +171,57 @@ describe('useChartTooltip at the right edge', () => {
 
   it('stays right of the cursor while it fits the page', () => {
     expect(xFor(570)).toBe(582)
+  })
+
+  describe.each([
+    [
+      'HorizontalBarChart',
+      <HorizontalBarChart key="h" title="By grade" data={[{ name: 'Grade 5', value: 10 }]} />,
+    ],
+    [
+      'StackedHorizontalBarChart',
+      <StackedHorizontalBarChart
+        key="s"
+        title="By grade"
+        segments={[{ key: 'girls', label: 'Girls', color: 'red' }]}
+        data={[{ name: 'Grade 5', girls: 10, total: 10 }]}
+      />,
+    ],
+  ])('in %s', (_name, chart) => {
+    // As a browser lays out a fixed box: 200 wide, or what is left of the page beside it.
+    function boxAfter(...moves: number[]) {
+      vi.stubGlobal('innerWidth', 800)
+      vi.stubGlobal('innerHeight', 600)
+      vi.spyOn(document.documentElement, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 0, 790, 3000)
+      )
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: HTMLElement
+      ) {
+        const left = Number.parseFloat(this.style.left)
+        return new DOMRect(left, 0, Math.min(200, Math.max(60, 790 - left)), 80)
+      })
+      const { container } = render(chart)
+      const row = screen.getByText('Grade 5')
+      for (const clientX of moves) {
+        fireEvent.mouseMove(row, { clientX, clientY: 590 })
+      }
+      return container.querySelector<HTMLElement>('.fixed')?.style
+    }
+
+    it('turns left by its whole width on the very first move', () => {
+      // 700 - 200 - 12
+      expect(boxAfter(700)?.left).toBe('488px')
+    })
+
+    it('stays clear of the bottom on the very first move', () => {
+      // 600 - 80 / 2 - 8: the box is centred on its top
+      expect(boxAfter(100)?.top).toBe('552px')
+    })
+
+    it('keeps its place when the next move asks for the same one', () => {
+      expect(boxAfter(700, 700)?.left).toBe('488px')
+    })
   })
 })
 

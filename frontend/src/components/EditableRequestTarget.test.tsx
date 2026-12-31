@@ -61,6 +61,21 @@ describe('EditableRequestTarget', () => {
     })
   })
 
+  it('opens its list clear of the strip the page keeps for its scrollbar', () => {
+    const page = vi
+      .spyOn(document.documentElement, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(0, 0, 790, 3000))
+    render(<EditableRequestTarget {...defaultProps} />)
+    const button = screen.getByRole('button')
+    button.getBoundingClientRect = () => new DOMRect(700, 100, 80, 20)
+    fireEvent.click(button)
+    // 790 - 340
+    expect(screen.getByText('Looking for:').closest<HTMLElement>('.fixed')?.style.left).toBe(
+      '450px'
+    )
+    page.mockRestore()
+  })
+
   describe('camper list not here', () => {
     const openWith = (read: object) => {
       camperPersons.read = { data: undefined, ...read }

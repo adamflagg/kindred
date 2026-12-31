@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { askedAt, forgetAsker, recordAsker } from './editAnchor'
 
 const rect = (top: number, left: number, width = 100, height = 26) =>
@@ -41,6 +41,17 @@ describe('editAnchor', () => {
       top: window.innerHeight - 26,
       left: window.innerWidth - 100,
     })
+  })
+
+  it('counts the page without the strip kept for the scrollbar', () => {
+    const page = vi
+      .spyOn(document.documentElement, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(0, 0, 790, 3000))
+    expect(askedAt().left).toBe(395)
+    const b = button(rect(200, 5000))
+    recordAsker(b.el)
+    expect(askedAt().left).toBe(690)
+    page.mockRestore()
   })
 
   it('is the middle of the screen when nothing asked', () => {

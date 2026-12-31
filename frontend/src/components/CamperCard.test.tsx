@@ -130,6 +130,21 @@ describe('CamperCard — context-menu overlay token (kindred#2237)', () => {
     expect(hasOpenModal()).toBe(false)
   })
 
+  it('opens clear of the strip the page keeps for its scrollbar', async () => {
+    const page = vi
+      .spyOn(document.documentElement, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(0, 0, 790, 3000))
+    render(<CamperCard camper={mockCamper({ person_cm_id: 9003 })} isDraftMode />)
+    fireEvent.contextMenu(document.querySelector('[data-camper-card]') as HTMLElement, {
+      clientX: 780,
+      clientY: 100,
+    })
+    const item = await screen.findByText('View Details')
+    // 790 - 200
+    expect(item.closest<HTMLElement>('[data-context-menu]')?.style.left).toBe('590px')
+    page.mockRestore()
+  })
+
   it('registers no token while the context menu is closed', () => {
     render(<CamperCard camper={mockCamper({ person_cm_id: 9002 })} isDraftMode />)
     expect(hasOpenModal()).toBe(false)

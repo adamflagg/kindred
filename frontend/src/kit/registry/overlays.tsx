@@ -498,12 +498,7 @@ export const entries: KitEntry[] = [
     specimen: () => (
       <OpenOnClick
         render={() => (
-          <CursorCard
-            isVisible
-            position={{ x: 40, y: 40 }}
-            estimate={{ width: 240, height: 180 }}
-            cursorGap={10}
-          >
+          <CursorCard isVisible position={{ x: 40, y: 40 }} width={240} cursorGap={10}>
             <p>Emma Johnson</p>
           </CursorCard>
         )}

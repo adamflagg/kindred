@@ -7,6 +7,7 @@
  */
 
 import { formatCount } from '../../utils/numberFormat'
+import { atFullSize } from '../fullSize'
 import { pageWidth } from '../pageWidth'
 import {
   type CSSProperties,
@@ -17,6 +18,7 @@ import {
   Fragment,
   useState,
   useCallback,
+  useLayoutEffect,
   useRef,
 } from 'react'
 
@@ -142,33 +144,46 @@ export function calculateBarSizing(containerHeight: number, itemCount: number): 
 /**
  * Hook encapsulating tooltip state, mouse tracking, and viewport clamping.
  * Returns tooltip state, a ref for the tooltip element, and mouse handlers.
+ *
+ * The box is in the page only while it shows, so it is placed after it renders and before it is painted: on the first
+ * move there is nothing to measure yet.
  */
 export function useChartTooltip<T>() {
   const tooltipRef = useRef<HTMLDivElement>(null)
-  const [tooltip, setTooltip] = useState<TooltipState<T>>({
+  const [cursor, setCursor] = useState<TooltipState<T>>({
     visible: false,
     x: 0,
     y: 0,
     item: null,
   })
+  const [at, setAt] = useState({ x: 0, y: 0 })
+
+  useLayoutEffect(() => {
+    if (!cursor.visible) return
+    const place = () => {
+      let x = cursor.x + 12
+      let y = cursor.y - 12
+      const tt = tooltipRef.current
+      if (tt) {
+        const { width, height } = atFullSize(tt, (el) => el.getBoundingClientRect())
+        if (x + width > pageWidth() - 8) x = cursor.x - width - 12
+        if (y - height / 2 < 8) y = height / 2 + 8
+        if (y + height / 2 > window.innerHeight - 8) y = window.innerHeight - height / 2 - 8
+      }
+      setAt({ x, y })
+    }
+    place()
+  }, [cursor])
 
   const handleMouseMove = useCallback((e: MouseEvent, item: T) => {
-    let x = e.clientX + 12
-    let y = e.clientY - 12
-    const tt = tooltipRef.current
-    if (tt) {
-      const { width, height } = tt.getBoundingClientRect()
-      if (x + width > pageWidth() - 8) x = e.clientX - width - 12
-      if (y - height / 2 < 8) y = height / 2 + 8
-      if (y + height / 2 > window.innerHeight - 8) y = window.innerHeight - height / 2 - 8
-    }
-    setTooltip({ visible: true, x, y, item })
+    setCursor({ visible: true, x: e.clientX, y: e.clientY, item })
   }, [])
 
   const handleMouseLeave = useCallback(() => {
-    setTooltip((prev) => ({ ...prev, visible: false }))
+    setCursor((prev) => ({ ...prev, visible: false }))
   }, [])
 
+  const tooltip: TooltipState<T> = { ...cursor, ...at }
   return { tooltip, tooltipRef, handleMouseMove, handleMouseLeave }
 }
 

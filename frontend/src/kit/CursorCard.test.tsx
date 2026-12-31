@@ -12,37 +12,31 @@ function show(
   extra: Partial<Parameters<typeof CursorCard>[0]> = {}
 ) {
   render(
-    <CursorCard
-      isVisible
-      position={position}
-      estimate={{ width: 240, height: 180 }}
-      cursorGap={10}
-      {...extra}
-    >
+    <CursorCard isVisible position={position} width={240} cursorGap={10} {...extra}>
       Emma Johnson
     </CursorCard>
   )
   return document.body.lastElementChild as HTMLElement
 }
 
+/** The card's own height, as the browser would report it. */
+let height = 180
+
 describe('CursorCard', () => {
   beforeEach(() => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 800 })
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: 600 })
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => height)
   })
 
   afterEach(() => {
     vi.restoreAllMocks()
+    height = 180
   })
 
   it('renders nothing when not visible', () => {
     const { container } = render(
-      <CursorCard
-        isVisible={false}
-        position={{ x: 100, y: 100 }}
-        estimate={{ width: 240, height: 180 }}
-        cursorGap={10}
-      >
+      <CursorCard isVisible={false} position={{ x: 100, y: 100 }} width={240} cursorGap={10}>
         x
       </CursorCard>
     )
@@ -68,6 +62,34 @@ describe('CursorCard', () => {
     expect(card.style.top).toBe('360px')
   })
 
+  it('a tall card moves up beside the cursor until its last name is in the window', () => {
+    height = 415
+    // Neither under the cursor (210 + 415) nor above it: at the 10px edge, ending at 425.
+    expect(show({ x: 300, y: 200 }).style.top).toBe('10px')
+    // Above it: 560 - 415 - 10
+    expect(show({ x: 300, y: 560 }).style.top).toBe('135px')
+  })
+
+  it('a short card stands right above the cursor, not where a taller one would', () => {
+    height = 73
+    expect(show({ x: 300, y: 560 }).style.top).toBe('477px')
+  })
+
+  it('is measured again when its words change under a cursor that stays', () => {
+    const card = (words: string) => (
+      <CursorCard isVisible position={{ x: 300, y: 450 }} width={240} cursorGap={10}>
+        {words}
+      </CursorCard>
+    )
+    height = 73
+    const { rerender } = render(card('Emma Johnson'))
+    const box = document.body.lastElementChild as HTMLElement
+    expect(box.style.top).toBe('460px')
+    height = 180
+    rerender(card('Liam Garcia'))
+    expect(box.style.top).toBe('260px')
+  })
+
   it('clamps to the 10px edge', () => {
     const card = show({ x: 5, y: 5 })
     expect(card.style.top).toBe('15px')
@@ -87,7 +109,7 @@ describe('CursorCard', () => {
   })
 
   it('a zero gap starts at the cursor', () => {
-    const card = show({ x: 100, y: 100 }, { cursorGap: 0, estimate: { width: 220, height: 120 } })
+    const card = show({ x: 100, y: 100 }, { cursorGap: 0, width: 220 })
     expect(card.style.top).toBe('100px')
     expect(card.style.left).toBe('100px')
   })

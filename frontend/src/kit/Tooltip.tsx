@@ -77,6 +77,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 
+import { atFullSize } from './fullSize'
 import { acquireOverlayToken, isTopOverlay, releaseOverlayToken } from './modalStack'
 import { pageWidth } from './pageWidth'
 
@@ -227,8 +228,11 @@ export function Tooltip({
       const bubble = bubbleRef.current
       if (!anchor || !bubble) return
       const rect = anchor.getBoundingClientRect()
-      const width = bubble.offsetWidth
-      const height = bubble.offsetHeight
+      // It still stands where it last did, in a window that may have been wider.
+      const { width, height } = atFullSize(bubble, (el) => ({
+        width: el.offsetWidth,
+        height: el.offsetHeight,
+      }))
       const EDGE = 6
       // Above by default, flipped below when there is no room. The bubble's
       // own transparent padding IS the visual gap, so its box touches the

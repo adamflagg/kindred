@@ -8,6 +8,7 @@ import clsx from 'clsx'
 import { useClickOutside } from '../hooks/useClickOutside'
 import { useSessionCamperPersons } from '../hooks/useSessionCamperPersons'
 import { matchesPersonName, nameWithNickname } from '../utils/nickname'
+import { pageWidth } from '../kit/pageWidth'
 import { KIT_BTN, KIT_FIELD_GLYPH, KIT_FIELD_SEARCH, KIT_GLYPH_BTN } from '../kit/tokens'
 import { StateLine } from '../kit/States'
 import { inAllGenderCabin, requestTargetText } from './requestEditableHelpers'
@@ -303,7 +304,7 @@ export default function EditableRequestTarget({
           style={{
             top: dropdownPosition.top ?? undefined,
             bottom: dropdownPosition.bottom ?? undefined,
-            left: Math.min(dropdownPosition.left, window.innerWidth - 340), // Keep on screen
+            left: Math.min(dropdownPosition.left, pageWidth() - 340), // Keep on screen
             maxWidth: 'calc(100vw - 2rem)',
           }}
         >
