@@ -131,6 +131,8 @@ describe('PipelineBatchList columns', () => {
     // Camper and Target keep the room of a full name.
     expect(columns[column('Camper')]!.least).toBeGreaterThanOrEqual(159)
     expect(columns[column('Target')]!.least).toBeGreaterThanOrEqual(159)
+    // The word and its sort arrow, which Method's head would cover: 98px, measured in Chrome.
+    expect(columns[column('Confidence')]!.least).toBeGreaterThanOrEqual(98)
     // 40 to 60 letters a line, measured in Chrome.
     expect(columns[column('Reasoning')]!.least).toBeGreaterThanOrEqual(340)
     expect(columns[column('Reasoning')]!.most).toBeLessThanOrEqual(420)

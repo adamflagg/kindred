@@ -61,10 +61,10 @@ const LOOK = TABLE_LOOK.grid
  *  Method is as wide as the longest method the pipeline writes (`ai_candidate_disambiguated`), and Reasoning as wide as
  *  40 to 60 letters. Both show all their words, on as many lines as it takes. What is left over goes to the names. */
 const PIPELINE_GRID_COLS =
-  'grid-cols-[minmax(160px,1fr)_minmax(160px,1fr)_150px_98px_188px_80px_204px_56px_360px]'
+  'grid-cols-[minmax(160px,1fr)_minmax(160px,1fr)_150px_98px_188px_100px_204px_56px_360px]'
 
 /** The least of every column together. In a narrower window the list scrolls sideways in its own box. */
-const PIPELINE_MIN_WIDTH = 1456
+const PIPELINE_MIN_WIDTH = 1476
 
 /** A cell that is never cut: it takes another line instead. */
 const WHOLE = `${LOOK.tdMuted} !whitespace-normal [overflow-wrap:anywhere]`
