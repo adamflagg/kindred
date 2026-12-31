@@ -169,6 +169,8 @@ export const queryKeys = {
   syncPhases: () => ['sync-phases'] as const,
   /** Admin > Sync's session matching audit; a finished `sessions` sync invalidates it. */
   sessionLineageAudit: () => ['session-lineage-audit'] as const,
+  /** Manage > Sync's summers with no cabins; a finished sessions, attendees or assignments sync invalidates it. */
+  missingCabins: () => ['missing-cabins'] as const,
   csvPipelineStatus: () => ['csv-pipeline-status'] as const,
   lastUploadSummaryPrefix: () => ['lastUploadSummary'] as const,
   lastUploadSummary: (year: number) => ['lastUploadSummary', year] as const,

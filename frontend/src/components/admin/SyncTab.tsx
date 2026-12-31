@@ -27,6 +27,7 @@ import {
 } from '../../hooks/useSyncStatusAPI'
 import { useSyncCompletionToasts } from '../../hooks/useSyncCompletionToasts'
 import { QuestionRenameLines, QuestionRenameMark } from './QuestionRenames'
+import { MissingCabinsLine } from './MissingCabinsLine'
 import { SessionLineageAuditLine } from './SessionLineageAuditLine'
 import { useSyncFinishInvalidation } from '../../hooks/useSyncFinishInvalidation'
 import { queryKeys } from '../../utils/queryKeys'
@@ -97,6 +98,10 @@ const stoppedWhy = (run: StoppedRun) =>
   run.reason === 'cancelled' ? 'canceled' : 'ran out of time'
 const stoppedWhen = (run: StoppedRun) => formatDateLook(new Date(run.stopped_at), 'usMonthDayTime')
 const jobCount = (count: number) => `${String(count)} ${count === 1 ? 'job' : 'jobs'}`
+
+/** The jobs that write what the cabin check reads (MissingCabinsLine). */
+const CABIN_CHECK_JOBS = ['sessions', 'attendees', 'bunk_assignments'] as const
+
 const uploadedWhen = (at: string) => formatDateLook(new Date(at), 'usMonthDayTime')
 
 /** The bold words of the stopped-runs row, at the header's size. */
@@ -180,6 +185,8 @@ export function SyncTab() {
   const isLoading = !syncStatus
   // A finished sessions sync is when CampMinder can have added or renamed a session.
   useSyncFinishInvalidation(syncStatus, ['sessions'], queryKeys.sessionLineageAudit(), syncYear)
+  // Any of these can bring a summer's cabins, sign-ups or sessions in, or take them out.
+  useSyncFinishInvalidation(syncStatus, CABIN_CHECK_JOBS, queryKeys.missingCabins(), syncYear)
   const runIndividualSync = useRunIndividualSync()
   const runOnDemandSync = useRunOnDemandSync()
   const unifiedSync = useUnifiedSync()
@@ -545,6 +552,8 @@ export function SyncTab() {
           )}
           {/* Outside the run branch: the not-loaded warning matters most before the first run. */}
           {syncType.id === 'sessions' && <SessionLineageAuditLine />}
+          {/* Every season's, whichever one is picked. */}
+          {syncType.id === 'bunk_assignments' && <MissingCabinsLine />}
         </div>
 
         {/* Run button - special handling for process_requests, and none at all for jobs

@@ -725,6 +725,16 @@ part that is empty from its first page, with a count of zero, is an ordinary ans
 only matters for a season whose plans and bunks take more than one request, and there the 50% guard is what
 holds; the next run stores again what CampMinder still has.
 
+**What none of these rules sees is a season with no placements at all**: a run for an old season that failed
+and was never repeated, or one that got an empty list and said success. The cards show only the last two
+seasons' runs and `sync_runs` keeps 90 days, so `GET /api/custom/sync/missing-cabins` (administrators,
+`missing_cabins.go`) goes by the result instead. It reads every season for summer sessions (main, embedded,
+all-gender) that have begun and where fewer than 9 in 10 of the enrolled campers have a `bunk_assignments` row.
+Manage > Sync says it in one amber line per season on the Assignments card, and draws nothing when there is
+nothing to say. A session counts from the end of the first nightly after its first day (04:30 the next
+morning, camp time). It can only find a session most of whose campers are missing; a plan that loses a few
+stays below it.
+
 ### A list that ends before CampMinder's count is a refused request
 
 CampMinder gives a list's length (`TotalCount`) with every page. `readList` (`campminder/read_list.go`) reads

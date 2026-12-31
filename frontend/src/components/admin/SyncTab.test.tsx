@@ -98,6 +98,10 @@ vi.mock('../../hooks/useSyncCompletionToasts', () => ({
 vi.mock('./SessionLineageAuditLine', () => ({
   SessionLineageAuditLine: () => <div>lineage audit lines</div>,
 }))
+// So has the Assignments card's line on summers with no cabins.
+vi.mock('./MissingCabinsLine', () => ({
+  MissingCabinsLine: () => <div>missing cabins lines</div>,
+}))
 
 const notPending = { mutate: vi.fn(), isPending: false }
 
@@ -1129,6 +1133,40 @@ describe('SyncTab Sessions card lineage audit', () => {
     expect(within(card).getByText('Not run yet')).toBeInTheDocument()
     expect(within(card).getByText('lineage audit lines')).toBeInTheDocument()
   })
+})
+
+describe('SyncTab Assignments card, summers with no cabins', () => {
+  afterEach(() => {
+    seasonStatusFields = {}
+    vi.restoreAllMocks()
+  })
+
+  // The line is about every season, so it stands whatever this season's own card says.
+  it('shows the lines on an Assignments card that has not run yet, and nowhere else', () => {
+    seasonStatusFields = { bunk_assignments: idleStatus }
+    renderSyncTab()
+    const card = getCard('Assignments')
+    expect(within(card).getByText('Not run yet')).toBeInTheDocument()
+    expect(within(card).getByText('missing cabins lines')).toBeInTheDocument()
+    expect(screen.getAllByText('missing cabins lines')).toHaveLength(1)
+  })
+
+  // The way out of the line is a run for that season, so the line must go when it finishes.
+  it.each(['sessions', 'attendees', 'bunk_assignments'])(
+    'asks again when a %s run finishes',
+    (job) => {
+      const run = (end_time: string) => ({ [job]: { status: 'success', end_time } })
+      seasonStatusFields = run('2026-12-30T11:20:00Z')
+      const invalidate = vi.spyOn(QueryClient.prototype, 'invalidateQueries')
+      const { rerenderSyncTab } = renderSyncTab()
+      const asked = () =>
+        invalidate.mock.calls.filter(([f]) => f?.queryKey?.[0] === 'missing-cabins').length
+      expect(asked()).toBe(0)
+      seasonStatusFields = run('2026-12-31T11:20:00Z')
+      rerenderSyncTab()
+      expect(asked()).toBe(1)
+    }
+  )
 })
 
 // Owner, 2026-12-23 (#3805): the header is one line with no card, at the small size, and a button's colour says what

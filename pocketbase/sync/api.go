@@ -350,6 +350,11 @@ func InitializeSyncService(app *pocketbase.PocketBase, e *core.ServeEvent) error
 		return handleGetAvailableYears(e, app)
 	}))
 
+	// The seasons whose summer sessions ran and have no cabins here (missing_cabins.go), for the line
+	// under Assignments. An administrator's, as the page is.
+	e.Router.GET("/api/custom/sync/missing-cabins",
+		RequireAdmin("Only an administrator can read the cabin check.", handleMissingCabins))
+
 	// Test connection endpoint
 	e.Router.GET("/api/custom/sync/test-connection",
 		requireAdmin(func(e *core.RequestEvent) error {
