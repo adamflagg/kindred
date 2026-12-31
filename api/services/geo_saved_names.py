@@ -75,8 +75,16 @@ def saves_for(season: int, rows: Iterable[Any]) -> list[Any]:
 
 
 def is_spot(row: Any) -> bool:
-    """A row that only says where a place is: typed by staff, or looked up by Auto-fill."""
+    """A row that only says where a place is: typed by staff, or looked up by Auto-fill or the nightly."""
     return row.override_type == "canonical" and not row.raw_value and (_has_spot(row) or bool(_lookup(row)))
+
+
+def is_nightly_spot(row: Any) -> bool:
+    """What the nightly keeps of a town abroad it looked up. It says nothing about the name, where any other spot makes
+    the name a known one: staff gave it, or Auto-fill did for a name that was listed or approved. Only the nightly
+    keeps the country with a lookup.
+    """
+    return bool(_lookup(row) and getattr(row, "address_country", ""))
 
 
 def _lookup(row: Any) -> str:
@@ -180,18 +188,23 @@ def list_items(
         others = [choice for r in rows if r.id != row.id and (choice := saved_name(r))]
         seasons = seasons_changed(row, synced)
         is_approval = saved.kind == "approval"
-        gone = [row]
+        gone, spot_stays = [row], False
         if is_approval:
             keepers = [o.row for o in others if o.becomes == saved.name and o.kind in ("approval", "rename")]
             # `dropSpots` in pocketbase/geonames/undo.go takes the spots too, unless another choice makes the name one.
-            # A spot that stays makes it one as well, from its own season on.
-            (keepers or gone).extend(r for r in rows if is_spot(r) and r.canonical_name == saved.name)
+            # A spot that stays makes it one as well, from its own season on, unless the nightly found it.
+            spots = [r for r in rows if is_spot(r) and r.canonical_name == saved.name]
+            if keepers:
+                spot_stays = any(map(_has_spot, [*keepers, *spots]))
+                keepers.extend(r for r in spots if not is_nightly_spot(r))
+            else:
+                gone.extend(spots)
         else:
             keepers = [o.row for o in others if o.kind == "rejection" and o.name.lower() == saved.name.lower()]
         kept_from = min(map(counts_from, keepers), default=None)
         split = kept_from or seasons[0] + 1
         parts = [s for s in seasons if s >= split], [s for s in seasons if s < split]
-        newest = next(r for r in reversed(in_view) if _is_about(r, saved.name))
+        newest = next(r for r in reversed(in_view) if _is_about(r, saved.name) and not is_nightly_spot(r))
         return SavedNameItem(
             id=row.id,
             kind=saved.kind,
@@ -207,10 +220,7 @@ def list_items(
             unchanged_seasons=list(range(counts_from(row), seasons[-1])),
             stays=[],
             drops_name=is_approval and saved.name not in listed and (kept_from is None or kept_from > counts_from(row)),
-            drops_spot=is_approval
-            and saved.name not in located
-            and any(map(_has_spot, gone))
-            and not any(map(_has_spot, keepers)),
+            drops_spot=is_approval and saved.name not in located and any(map(_has_spot, gone)) and not spot_stays,
         )
 
     def item(saved: SavedName) -> SavedNameItem:

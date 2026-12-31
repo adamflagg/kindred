@@ -13,8 +13,8 @@ every `FindCollectionByNameOrId` that feeds an `App.Save` or `App.Delete`.
 A collection a job only READS is not listed -- `bunk_assignments` reads
 `persons` and `attendees` to resolve its rows, but writes only its own table.
 
-The one writer that is not Go: `process_requests` hands the batch to the Python
-processor, which marks `original_bunk_requests.processed`
+Two jobs have Python write a table for them, as said beside them below: `normalize_geographic` and
+`grant_placements`. And `process_requests` hands the batch to the Python processor, which marks `original_bunk_requests.processed`
 (`bunking/sync/bunk_request_processor/integration/original_requests_loader.py`).
 
 Table-level on purpose, never column-level. `normalize_geographic` writes only
@@ -47,6 +47,7 @@ from api.constants.collections import (
     FAMILY_CAMP_ADULTS,
     FAMILY_CAMP_MEDICAL,
     FAMILY_CAMP_REGISTRATIONS,
+    GEO_OVERRIDES,
     HOUSEHOLD_CUSTOM_VALUES,
     HOUSEHOLDS,
     JOTFORM_ANSWERS,
@@ -121,7 +122,8 @@ SYNC_JOB_WRITES: dict[str, frozenset[str]] = {
     "quest_registrations": frozenset({"quest_registrations"}),
     "staff_applications": frozenset({"staff_applications"}),
     "staff_vehicle_info": frozenset({"staff_vehicle_info"}),
-    "normalize_geographic": frozenset({NORMALIZED_MAPPINGS, PERSONS}),
+    # geo_overrides: the spots of towns abroad, which it has Python look up (`find_towns_abroad`).
+    "normalize_geographic": frozenset({GEO_OVERRIDES, NORMALIZED_MAPPINGS, PERSONS}),
     "enrollment_snapshots": frozenset({ENROLLMENT_SNAPSHOTS}),
     # Clears `bunk`/`bunk_plan` on summer drafts and `units` on lodging drafts;
     # never touches the live `lodging_assignments` rows.

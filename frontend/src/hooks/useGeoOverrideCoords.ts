@@ -1,5 +1,5 @@
 /**
- * The spots staff saved by hand, for the Geographic map to draw over its built-in table.
+ * The spots staff saved and the ones that were looked up, for the Geographic map to draw over its built-in table.
  *
  * Returns a Map<string, LatLng> keyed by "category:canonical_name" for `getLocationCoordsWithOverrides`. Reads the
  * endpoint anyone signed in may call: the full rows need metrics.geo, and most people who open that page lack it.

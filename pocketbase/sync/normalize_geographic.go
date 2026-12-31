@@ -46,6 +46,7 @@ const filterYearParam = "year = {:year}"
 //     read, with the same overrides applied
 //  7. Deleting orphaned mappings no longer in source data
 //  8. Running WAL checkpoint if any records were modified
+//  9. Having the spots of new towns abroad looked up (normalize_geographic_towns_abroad.go)
 type NormalizeGeographicSync struct {
 	App            core.App
 	Year           int
@@ -220,6 +221,9 @@ func (n *NormalizeGeographicSync) Sync(ctx context.Context) error {
 	if orphanErr != nil {
 		return wrapOrphanSweepError(orphanErr)
 	}
+
+	// Step 9: Have the spots of new towns abroad looked up
+	n.findTownsAbroad(ctx, year)
 
 	slog.Info("Geographic normalization completed",
 		"year", year,

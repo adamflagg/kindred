@@ -7,6 +7,7 @@ import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 
 from api.main import create_app
+from api.services.geo_service import TownsAbroadDone
 from tests.unit.api.conftest import INTERNAL_HEADERS
 
 
@@ -101,6 +102,19 @@ class TestCongregationsNear:
         response = await client.post("/api/internal/congregations-near", json={"answers": []})
         assert response.status_code == 200
         assert response.json() == {"joins": []}
+
+
+class TestTownsAbroad:
+    """Tests for POST /api/internal/towns-abroad."""
+
+    @pytest.mark.asyncio
+    async def test_says_what_the_lookup_did(self, client):
+        done = TownsAbroadDone(asked=3, found=1, no_answer=1, waiting=4)
+        with patch("api.routers.internal.GeoService.find_towns_abroad", AsyncMock(return_value=done)) as lookup:
+            response = await client.post("/api/internal/towns-abroad", params={"year": 2026})
+        lookup.assert_awaited_once_with(2026)
+        assert response.status_code == 200
+        assert response.json() == {"asked": 3, "found": 1, "no_answer": 1, "waiting": 4}
 
 
 class TestSchoolLevels:

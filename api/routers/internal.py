@@ -31,6 +31,7 @@ from api.services.financial_aid_grants_service import GrantsService
 from api.services.financial_aid_intake_repository import FinancialAidIntakeRepository
 from api.services.financial_aid_intake_service import INTAKE_CLOSED_SEASON, FinancialAidIntakeService, IntakeReport
 from api.services.financial_aid_rules_service import AidRulesRepository, FinancialAidRulesService
+from api.services.geo_service import GeoService
 from api.services.season_facts_repository import SeasonFactsRepository
 from api.services.season_facts_rules import SeasonFactsRules
 from api.services.session_names_service import SessionNamesRepository, SessionNamesService
@@ -169,6 +170,24 @@ def congregations_near(body: TownAnswersRequest) -> TownJoinsResponse:
     ]
     logger.info(f"Changed {len(joins)} of {len(body.answers)} synagogue answers by the family's town")
     return TownJoinsResponse(joins=joins)
+
+
+class TownsAbroadResponse(BaseModel):
+    asked: int
+    found: int
+    no_answer: int
+    waiting: int  # left for the next night
+
+
+@router.post("/towns-abroad")
+async def towns_abroad(year: int = Query(..., ge=2000, le=2100)) -> TownsAbroadResponse:
+    """Find the spots of the season's new towns abroad on OpenStreetMap, each once.
+
+    Called by PocketBase's normalize_geographic sync after it stored the season's names.
+    """
+    done = await GeoService(pb).find_towns_abroad(year)
+    logger.info(f"Towns abroad of {year}: asked {done.asked}, found {done.found}, {done.waiting} wait")
+    return TownsAbroadResponse(**done._asdict())
 
 
 # --- Process Requests ---

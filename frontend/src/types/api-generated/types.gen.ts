@@ -23618,6 +23618,28 @@ export type TownJoinsResponse = {
 }
 
 /**
+ * TownsAbroadResponse
+ */
+export type TownsAbroadResponse = {
+  /**
+   * Asked
+   */
+  asked: number
+  /**
+   * Found
+   */
+  found: number
+  /**
+   * No Answer
+   */
+  no_answer: number
+  /**
+   * Waiting
+   */
+  waiting: number
+}
+
+/**
  * TraceStep
  */
 export type TraceStep = {
@@ -35006,6 +35028,38 @@ export type CongregationsNearApiInternalCongregationsNearPostResponses = {
 
 export type CongregationsNearApiInternalCongregationsNearPostResponse =
   CongregationsNearApiInternalCongregationsNearPostResponses[keyof CongregationsNearApiInternalCongregationsNearPostResponses]
+
+export type TownsAbroadApiInternalTownsAbroadPostData = {
+  body?: never
+  path?: never
+  query: {
+    /**
+     * Year
+     */
+    year: number
+  }
+  url: '/api/internal/towns-abroad'
+}
+
+export type TownsAbroadApiInternalTownsAbroadPostErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type TownsAbroadApiInternalTownsAbroadPostError =
+  TownsAbroadApiInternalTownsAbroadPostErrors[keyof TownsAbroadApiInternalTownsAbroadPostErrors]
+
+export type TownsAbroadApiInternalTownsAbroadPostResponses = {
+  /**
+   * Successful Response
+   */
+  200: TownsAbroadResponse
+}
+
+export type TownsAbroadApiInternalTownsAbroadPostResponse =
+  TownsAbroadApiInternalTownsAbroadPostResponses[keyof TownsAbroadApiInternalTownsAbroadPostResponses]
 
 export type ProcessRequestsApiInternalProcessRequestsPostData = {
   body: ProcessRequestsRequest
