@@ -3,6 +3,7 @@ package sync
 import (
 	"errors"
 	"maps"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -26,6 +27,7 @@ type rosterFixture struct {
 func newRosterFixture(t *testing.T) *rosterFixture {
 	t.Helper()
 	app := newSyncTestApp(t)
+	addCancelledAt(t, app)
 	f := &rosterFixture{t: t, app: app}
 	f.sessionID = f.addSession(cmIDFamilyCamp1, "Family Camp 2: Spring Weekend", "family",
 		"2026-08-20 07:00:00.000Z", "2026-08-23 07:00:00.000Z")
@@ -49,6 +51,19 @@ func (f *rosterFixture) addSession(cmID int, name, sessionType, start, end strin
 		f.t.Fatalf("save session %q: %v", name, err)
 	}
 	return record.Id
+}
+
+// markSession marks the weekend cancelled, or takes the mark off ("").
+func (f *rosterFixture) markSession(at string) {
+	f.t.Helper()
+	record, err := f.app.FindRecordById("camp_sessions", f.sessionID)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	record.Set(CancelledAtField, at)
+	if err := f.app.Save(record); err != nil {
+		f.t.Fatal(err)
+	}
 }
 
 // addHousehold creates a households row and returns its record id.
@@ -504,9 +519,28 @@ func TestBuildFamilyCampRosterRefusals(t *testing.T) {
 	t.Run("unknown session", func(t *testing.T) {
 		t.Parallel()
 		app := newSyncTestApp(t)
+		addCancelledAt(t, app)
 		_, err := BuildFamilyCampRoster(app, rosterYear, 1234567, exportedAt)
 		if !errors.Is(err, ErrRosterSessionNotFound) {
 			t.Fatalf("err = %v, want ErrRosterSessionNotFound", err)
+		}
+	})
+
+	// A cancelled weekend answers as one that does not exist, and as before once the mark is off.
+	t.Run("a cancelled session", func(t *testing.T) {
+		t.Parallel()
+		f := newRosterFixture(t)
+		f.addCamper(f.addHousehold(9001), &rosterTestPerson{CMID: 1, First: "Emma", Last: "Johnson"})
+		before := f.mustBuild()
+
+		f.markSession(markedAt)
+		if _, err := f.build(); !errors.Is(err, ErrRosterSessionNotFound) {
+			t.Fatalf("err = %v, want ErrRosterSessionNotFound", err)
+		}
+
+		f.markSession("")
+		if after := f.mustBuild(); !reflect.DeepEqual(after, before) {
+			t.Errorf("the roster is not as it was: %+v, was %+v", after, before)
 		}
 	})
 

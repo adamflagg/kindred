@@ -25,14 +25,10 @@ import (
 
 var workLeft = map[string]map[string]string{
 	"lane 4: boards, lists, Geo Data, Sheets": {
-		"enrolledcounts/handler.go":        "campers per session, in the session pickers",
-		"sync/bunk_requests.go":            "when a camper's summer is over; whose answers are kept stays as it is",
-		"sync/family_camp_roster_build.go": "the roster sheet of one weekend",
-		"sync/missing_cabins.go":           "the summer sessions listed as missing cabins",
-		"sync/multi_workbook_export.go":    "the Sheets export: a session's own workbook and its name",
-		"sync/normalize_geographic.go":     "the people counted on Geo Data",
-		"sync/session_resolver.go":         "the session a sync button is asked to run for",
-		"sync/table_exporter.go":           "the Sheets export: the sessions and sign-ups tabs",
+		"enrolledcounts/handler.go": "campers per session, in the session pickers",
+		"sync/bunk_requests.go":     "when a camper's summer is over; whose answers are kept stays as it is",
+		"sync/missing_cabins.go":    "the summer sessions listed as missing cabins",
+		"sync/session_resolver.go":  "the session a sync button is asked to run for",
 	},
 }
 
@@ -64,6 +60,7 @@ var readsOnPurpose = map[string]string{
 	"sync/lodging_assignments_sync.go":          "places families as CampMinder has them",
 	"sync/lodging_cancelled_parties.go":         "families who cancelled, for the cabins they held",
 	"sync/lodging_session_attribution.go":       "the weekend a cabin answer is about",
+	"sync/normalize_geographic.go":              "the names of every sign-up's city and school; Geo Data counts them",
 	"sync/persons.go":                           "the people CampMinder is asked for",
 	"sync/quest_registrations.go":               "a camper's answers for the year",
 	"sync/reconcile_request_lifecycle.go":       "closes the requests of a camper who left",

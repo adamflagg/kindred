@@ -579,6 +579,7 @@ func GetReadableYearExports() []ExportConfig {
 			Collection: "attendees",
 			SheetName:  "Attendees",
 			IsGlobal:   false,
+			Filter:     RunningSignUpsFilter(""),
 			Columns: []ColumnConfig{
 				{Field: "person_id", Header: "Person ID", Type: FieldTypeNumber},
 				{
@@ -648,6 +649,7 @@ func GetReadableYearExports() []ExportConfig {
 			Collection: "camp_sessions",
 			SheetName:  "Sessions",
 			IsGlobal:   false,
+			Filter:     RunningFilter,
 			Columns: []ColumnConfig{
 				{Field: "cm_id", Header: "Session ID", Type: FieldTypeNumber},
 				{Field: "name", Header: "Name", Type: FieldTypeText},
@@ -736,6 +738,7 @@ func GetReadableYearExports() []ExportConfig {
 			Collection: "bunk_assignments",
 			SheetName:  "Bunk Assignments",
 			IsGlobal:   false,
+			Filter:     RunningSignUpsFilter(""),
 			Columns: []ColumnConfig{
 				{Field: "cm_id", Header: "Assignment ID", Type: FieldTypeNumber},
 				{Field: "person", Header: "Person ID", Type: FieldTypeForeignKeyID, RelatedCol: "persons"},

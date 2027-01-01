@@ -559,7 +559,16 @@ func (m *MultiWorkbookExport) countCollection(collection, filter string) int {
 		if err != nil {
 			return 0, fmt.Errorf("building filter: %w", err)
 		}
-		return m.App.CountRecords(col, expr)
+		// A filter on a relation (a sign-up's session) needs its join, which CountRecords does not make.
+		query := m.App.RecordQuery(col).Select("COUNT(DISTINCT [[" + col.Name + ".id]])").AndWhere(expr)
+		if err = resolver.UpdateQuery(query); err != nil {
+			return 0, fmt.Errorf("joining the filter's relations: %w", err)
+		}
+		var total int64
+		if err = query.Row(&total); err != nil {
+			return 0, fmt.Errorf("counting: %w", err)
+		}
+		return total, nil
 	}
 	n, err := count()
 	if err != nil {
@@ -681,9 +690,9 @@ func (m *MultiWorkbookExport) preloadGlobalLookups(resolver *FieldResolver) erro
 	return nil
 }
 
-// loadSessions loads all sessions for a year into a map keyed by PB ID.
+// loadSessions loads the sessions of a year that were not cancelled into a map keyed by PB ID: no tab names another.
 func (m *MultiWorkbookExport) loadSessions(year int) (map[string]SessionRecord, error) {
-	filter := fmt.Sprintf("year = %d", year)
+	filter := RunningSessionsFilter(fmt.Sprintf("year = %d", year))
 	records, err := m.App.FindRecordsByFilter("camp_sessions", filter, "", 0, 0)
 	if err != nil {
 		return nil, fmt.Errorf("loading sessions for year %d: %w", year, err)
