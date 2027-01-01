@@ -16852,9 +16852,10 @@ export type RegistrationMetricsResponse = {
   /**
    * Prior Unavailable Reason
    *
-   * Why prior_basis is 'unavailable'
+   * Why prior_basis is 'unavailable'. 'registration_dates_unreadable': this year's own dates, on an all_year read only (any other read fails)
    */
-  prior_unavailable_reason?: 'season_dates_unreadable' | 'no_registration_anchor' | null
+  prior_unavailable_reason?:
+    'registration_dates_unreadable' | 'season_dates_unreadable' | 'no_registration_anchor' | null
   /**
    * Length Not Run
    *

@@ -744,6 +744,23 @@ describe('a part that could not be read', () => {
     await waitFor(() => expect(screen.queryByText(new RegExp(words))).toBeNull())
   })
 
+  it('comes back with summer when Try again above asks for both', async () => {
+    serve({ ...PROGRAMS, not_loaded: ['prior'] }, { ...SUMMER, not_loaded: ['prior'] })
+    show()
+    await table('Family Camp 1')
+
+    serve(PROGRAMS)
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(screen.queryByText(new RegExp(words))).toBeNull())
+  })
+
+  it('is said once when summer above says the same and more', async () => {
+    serve({ ...PROGRAMS, not_loaded: ['prior'] }, { ...SUMMER, not_loaded: ['maxes', 'prior'] })
+    show()
+    await table('Family Camp 1')
+    expect(screen.getAllByText(new RegExp(words))).toHaveLength(1)
+  })
+
   it('is said once when summer above says the same', async () => {
     serve({ ...PROGRAMS, not_loaded: ['prior'] }, { ...SUMMER, not_loaded: ['prior'] })
     show()

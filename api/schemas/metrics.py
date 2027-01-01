@@ -525,8 +525,14 @@ class RegistrationMetricsResponse(BaseModel):
             "read a day from (see prior_unavailable_reason): no comparison"
         ),
     )
-    prior_unavailable_reason: Literal["season_dates_unreadable", "no_registration_anchor"] | None = Field(
-        default=None, description="Why prior_basis is 'unavailable'"
+    prior_unavailable_reason: (
+        Literal["registration_dates_unreadable", "season_dates_unreadable", "no_registration_anchor"] | None
+    ) = Field(
+        default=None,
+        description=(
+            "Why prior_basis is 'unavailable'. 'registration_dates_unreadable': this year's own dates, on an all_year "
+            "read only (any other read fails)"
+        ),
     )
     length_not_run: bool = Field(
         default=False,

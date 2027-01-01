@@ -425,6 +425,8 @@ export default function TodayPage() {
   const recentError = recent.error
   const recentShown = (recentData?.lines.length ?? 0) > 0 || (recentData?.waitlist_joins ?? 0) > 0
   const dayOffset = sameDay === 'same_point' ? comparison?.data?.day_offset : undefined
+  const datesUnread = (answer: { prior_unavailable_reason?: string | null } | undefined) =>
+    datesUnreadableLine(year, answer?.prior_unavailable_reason, String(priorYear))
   const notes = todayNotes({
     basis: sameDay,
     dayOffset,
@@ -443,6 +445,7 @@ export default function TodayPage() {
     total: sessions.data?.total != null,
     lengths: sessions.data?.lengths != null,
     noProgram,
+    datesUnread: datesUnread(comparison?.data),
   })
   const n = {
     enrolled: noteNumber(notes, 'enrolled'),
@@ -466,8 +469,6 @@ export default function TodayPage() {
       : `Summer ${String(year)}`
   const priorityLabel = priorityDate ? formatShortDate(priorityDate) : null
   const busyWhat = String(year)
-  const datesUnread = (answer: { prior_unavailable_reason?: string | null } | undefined) =>
-    datesUnreadableLine(year, answer?.prior_unavailable_reason, String(priorYear))
   const retryHero = () => {
     void primary.refetch()
     void comparison?.refetch()

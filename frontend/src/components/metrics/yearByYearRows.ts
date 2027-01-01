@@ -69,8 +69,12 @@ export function buildYearRows(
     const liveRetention = retentionLive && year.year === newestTo
     const priorRate = liveRetention ? before?.same_point_rate : before?.retention_rate
     const intoRate = into?.retention_rate ?? null
+    const noRetentionCompare =
+      withheld || (retention?.prior_basis === 'unavailable' && year.year === newestTo)
     const retentionChange =
-      !withheld && intoRate !== null && priorRate != null ? (intoRate - priorRate) * 100 : null
+      !noRetentionCompare && intoRate !== null && priorRate != null
+        ? (intoRate - priorRate) * 100
+        : null
     const prev = ordered[i - 1]
     const isLive = year.year === live?.year
     const lastYear = isLive ? live.priorTotal : (prev?.total_enrolled ?? null)

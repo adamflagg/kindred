@@ -34,11 +34,7 @@ import type { YearEnrollment } from '../../../types/metrics'
 import { formatSignedCount, formatSignedPercent } from '../../../utils/numberFormat'
 import { otherAnswersLast } from '../../../utils/otherAnswers'
 import { YearByYearTable } from '../../../components/metrics/YearByYearTable'
-import {
-  datesUnreadableLine,
-  lengthNotRunLine,
-  samePointUnavailableLine,
-} from '../../../utils/samePointUnavailable'
+import { lengthNotRunLine, samePointUnavailableLine } from '../../../utils/samePointUnavailable'
 import { trendChange } from './trendChange'
 import { yearNoteCount, type LiveCompare } from '../../../components/metrics/yearByYearRows'
 import { AT_CAMP_TYPES } from '../../../utils/sessionTypePredicates'
@@ -248,10 +244,14 @@ export default function TrendsOverview() {
     return (trendsData?.years ?? []).slice(-numYearsDisplay)
   }, [trendsData?.years, numYearsDisplay])
 
+  // An earlier season's dates: only retention reads them all, so this season's enrollment change stands without them
+  const retentionDatesUnread =
+    trendsData?.prior_unavailable_reason === 'registration_dates_unreadable'
   // A finished season has no same day to wait for, but only this season's own read can say it is finished (or that its
   // registration dates can't be used)
   const samePointNeeded =
     trendsIsLastPick ||
+    retentionDatesUnread ||
     (trendsData?.prior_basis !== 'final' && trendsData?.prior_basis !== 'unavailable')
   const failed = failedReads({
     main: historyRead,
@@ -293,7 +293,6 @@ export default function TrendsOverview() {
   const unavailableLine =
     samePointUnavailableLine(currentYear, retention) ??
     samePointUnavailableLine(currentYear, samePointData) ??
-    datesUnreadableLine(currentYear, retention?.prior_unavailable_reason, 'an earlier season') ??
     lengthLine
   // Their Cancelled and Cancel % are dashes: not counted, rather than none
   const cancellationsUnread = data.years.filter((y) => y.has_cancellation_data === false)
@@ -375,6 +374,12 @@ export default function TrendsOverview() {
         <FailedLine onRetry={() => void historyRead.refetch()}>
           The cancellations of {andList(cancellationsUnread.map((y) => String(y.year)))} could not
           be loaded.
+        </FailedLine>
+      )}
+      {retentionDatesUnread && (
+        <FailedLine onRetry={() => void trendsRead.refetch()}>
+          No retention comparison: an earlier season&apos;s registration dates couldn&apos;t be
+          read.
         </FailedLine>
       )}
       <div className="space-y-6">
@@ -470,7 +475,7 @@ export default function TrendsOverview() {
         </div>
 
         {unavailableLine && <p className="text-muted-foreground text-sm">{unavailableLine}</p>}
-        {retention?.prior_basis && !unavailableLine && (
+        {retention?.prior_basis && !unavailableLine && !retentionDatesUnread && (
           <p className="text-muted-foreground text-sm">
             {samePoint ? (
               <>

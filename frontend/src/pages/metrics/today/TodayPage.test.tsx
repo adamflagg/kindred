@@ -296,18 +296,25 @@ describe('Today › hero (enrolled campers)', () => {
     expect(within(hero()).getByTestId('hero-figure')).toHaveTextContent('880')
   })
 
-  it("says when this season's registration dates could not be read, and asks again", () => {
-    withHero({
-      prior: reg(2026, {
-        prior_basis: 'unavailable',
-        prior_unavailable_reason: 'season_dates_unreadable',
-      }),
-    })
-    renderPage()
-    expect(hero()).toHaveTextContent("No comparison: 2027's registration dates couldn't be read.")
-    expect(within(hero()).getByTestId('hero-figure')).toHaveTextContent('880')
-    expect(within(hero()).getByRole('button', { name: 'Try again' })).toBeInTheDocument()
-  })
+  it.each([
+    ['season_dates_unreadable', 2027],
+    ['registration_dates_unreadable', 2026],
+  ] as const)(
+    'says whose registration dates could not be read, and asks again: %s',
+    (reason, whose) => {
+      withHero({
+        prior: reg(2026, { prior_basis: 'unavailable', prior_unavailable_reason: reason }),
+      })
+      renderPage()
+      const words = `No comparison: ${String(whose)}'s registration dates couldn't be read`
+      expect(hero()).toHaveTextContent(`${words}.`)
+      // The numbered note gives the same reason, never that they are not set (its first words are bold: read whole)
+      expect(document.body).toHaveTextContent(`${words}, so there is no same registration day`)
+      expect(document.body).not.toHaveTextContent("aren't set")
+      expect(within(hero()).getByTestId('hero-figure')).toHaveTextContent('880')
+      expect(within(hero()).getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    }
+  )
 
   it.each([
     ['season_dates_unreadable', "No comparison: 2027's registration dates couldn't be read."],

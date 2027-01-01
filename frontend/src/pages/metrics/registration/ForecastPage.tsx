@@ -254,7 +254,7 @@ export default function ForecastPage() {
       failedWords={notLoaded && unreadWords(notLoaded, error !== null)}
       onRetry={() => {
         if (error || notLoaded) void refetch()
-        if (programs.error) void programs.refetch()
+        if (programs.error || programsNotLoaded) void programs.refetch()
       }}
     >
       <WaitingScope on={waiting !== null} className="space-y-6">
@@ -376,7 +376,7 @@ export default function ForecastPage() {
             </ForecastFrame>
           )}
           <ForecastNotes testId="forecast-total-notes" notes={grandNotes} />
-          {programsNotLoaded && programsNotLoaded !== notLoaded && (
+          {programsNotLoaded && !notLoaded?.includes(programsNotLoaded) && (
             <FailedLine className="" onRetry={() => void programs.refetch()}>
               {programsNotLoaded}
             </FailedLine>

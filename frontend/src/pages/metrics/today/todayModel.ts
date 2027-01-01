@@ -460,6 +460,8 @@ interface NoteInputs {
   readonly lengths?: boolean
   /** `noProgramWords`: a season ran nothing that long, so the length has no comparison. */
   readonly noProgram?: string | null
+  /** `datesUnreadableLine`: there is no same day because the dates could not be read, not because none are set. */
+  readonly datesUnread?: string | null
 }
 
 /** The page's numbered notes (decision 11), in page order, only the ones that show; never on hover. */
@@ -497,7 +499,7 @@ export function todayNotes(i: NoteInputs): TodayNote[] {
             ? ` (today is day ${String(i.dayOffset + 1)})`
             : ''
         }. Enrolled then means approved by that day and not cancelled by it. Registration never closes: families come off waitlists until the day before a session starts, so every change on this page compares this way, all year, even after the season. ${pairs}`
-      : `No comparison: this season's or ${py}'s registration dates aren't set in Kindred, so there is no same registration day to read ${py} at. Today never compares with another day in its place.`
+      : `${i.datesUnread?.replace(/\.$/, '') ?? `No comparison: this season's or ${py}'s registration dates aren't set in Kindred`}, so there is no same registration day to read ${py} at. Today never compares with another day in its place.`
   const same = i.noProgram
     ? `${i.noProgram}, so the headline, Pace and By program length show no gain or loss. ${comparison}`
     : comparison
