@@ -112,7 +112,7 @@ Get status and results of a solver run. `status` is `pending`, `running`, `compl
 }
 ```
 
-**Response (Completed):** `results.assignments` maps a person's CampMinder id to a bunk name; `stats` carries the solver statistics plus `assignments_changed` and `new_assignments`; `satisfied_requests` maps a person id to the request ids that were satisfied.
+**Response (Completed):** `results.assignments` maps a person's CampMinder id to a bunk name; `stats` carries the solver statistics plus `assignments_changed`, `new_assignments` and `last_year_unread` (true when last year's cabins could not be read, so the run did not keep anyone from a lower cabin level); `satisfied_requests` maps a person id to the request ids that were satisfied.
 ```json
 {
   "id": "uuid-string",
@@ -457,9 +457,13 @@ Validate current bunking assignments for a session, checking for constraint viol
   ],
   "validated_at": "2025-01-28T10:30:00Z",
   "session_id": "1000001",
-  "scenario": null
+  "scenario": null,
+  "last_year_unread": false,
+  "impossible_unread": false
 }
 ```
+
+The check still answers when one of two reads fails, and says so: `last_year_unread` (no `level_regression` could be found) and `impossible_unread` (the unmet counts hold requests nobody could meet too).
 
 `statistics` carries more than the abridged fields: `session_breakdown`, capacity utilization, `placed_by_area` (enrolled campers who have a cabin: girls, boys, all-gender), per-field request stats (`field_stats`) and the material-parent counters. `request_score` says what stands behind a `request_satisfaction_rate` of 0: `no_requests` (the session has none at all, declined ones included), `none_count` (it has some, but none that the rate counts: waiting for review, only "socialize with", or impossible to meet) or `scored`. The full shape is `ValidationStatistics` in `bunking/bunking_validator.py`.
 

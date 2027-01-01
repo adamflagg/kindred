@@ -134,7 +134,7 @@ export function buildFamilyRows(
     raw.push({
       cm_id: s.requester_cm_id,
       name: s.requester_name,
-      grade: 0, // unsatisfied_material_parent_detail carries no grade field
+      grade: s.requester_grade ?? 0,
       gender: '',
       cohort: 'sacrificed_mp',
       session: s.requester_bunk_name, // use requester bunk as session proxy (no session_cm_id here)

@@ -14,6 +14,17 @@ import { ApiError } from '../services/apiError'
 import PreValidateRequestsButton from './PreValidateRequestsButton'
 import ValidateBunkingButton from './ValidateBunkingButton'
 
+// What is asked for in the window; how it looks is PostValidationResultsModal's own test.
+vi.mock('./PostValidationResultsModal', () => ({
+  default: ({
+    results,
+    onRecheck,
+  }: {
+    results: { validated_at: string }
+    onRecheck: () => void
+  }) => <button onClick={onRecheck}>checked {results.validated_at}</button>,
+}))
+
 beforeEach(() => {
   vi.clearAllMocks()
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -96,4 +107,19 @@ describe.each([
     expect(screen.getByRole('button')).toBeDisabled()
     expect(screen.getByRole('button')).toHaveTextContent('Checking...')
   })
+})
+
+it('checks again when the window of Check Bunking asks to', async () => {
+  service.preValidateRequests.mockResolvedValue({})
+  service.validateBunking
+    .mockResolvedValueOnce({ validated_at: 'first' })
+    .mockResolvedValue({ validated_at: 'second' })
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ValidateBunkingButton sessionCmId={1000001} year={2026} onFailed={vi.fn()} />
+    </QueryClientProvider>
+  )
+  await userEvent.click(screen.getByRole('button', { name: /Check Bunking/ }))
+  await userEvent.click(await screen.findByRole('button', { name: 'checked first' }))
+  expect(await screen.findByRole('button', { name: 'checked second' })).toBeInTheDocument()
 })

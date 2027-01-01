@@ -2702,6 +2702,41 @@ def test_unsatisfied_material_parent_detail_populated_with_requester_target_and_
     assert entry["target_bunk_name"] == "Oak 2"
 
 
+@pytest.mark.parametrize(
+    "wish",
+    [
+        {"request_type": "bunk_with", "requested_person_cm_id": "2002"},
+        {"request_type": "age_preference", "requested_person_cm_id": None, "age_preference_target": "older"},
+    ],
+    ids=["friend", "older campers"],
+)
+@pytest.mark.parametrize("grade", [5, None])
+def test_an_unmet_family_request_carries_the_campers_grade(wish: dict[str, Any], grade: int | None) -> None:
+    """Check Bunking and its PDF list those families by grade. None where CampMinder has no grade."""
+    persons = [
+        MockPerson(campminder_id="2001", name="Emma Johnson", grade=grade),
+        MockPerson(campminder_id="2002", name="Liam Garcia", grade=7),
+    ]
+    request = MockBunkRequest(
+        requester_person_cm_id="2001",
+        status="resolved",
+        source_field=SourceField.BUNK_REQUEST_FORM,
+        source="family",
+        **wish,
+    )
+
+    result = BunkingValidator().validate_bunking(
+        session=_mock_session(cm_id="10000001", name="DetailGrade"),
+        bunks=cast(list[Bunk], [MockBunk(campminder_id="3001", name="Pine 3", max_size=8)]),
+        assignments=cast(list[BunkAssignment], [_mock_assignment("2001", "3001")]),
+        persons=cast(list[Person], persons),
+        requests=cast(list[BunkRequest], [request]),
+    )
+
+    [entry] = result.statistics.unsatisfied_material_parent_detail
+    assert entry["requester_grade"] == grade
+
+
 def test_unsatisfied_material_parent_detail_falls_back_when_person_missing():
     """When requester or target is absent from `persons`, the detail row must still
     appear with a `Person {pid}` fallback name — mirroring the sibling

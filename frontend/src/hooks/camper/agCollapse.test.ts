@@ -36,6 +36,30 @@ describe('collapseAgEnrollments', () => {
     expect(collapseAgEnrollments([cmIdless, ag])).toEqual([cmIdless, ag])
   })
 
+  describe('by who is enrolled', () => {
+    const row = (session: E, attendeeStatus: string) => ({ ...session, attendeeStatus })
+    const main = e('main', 100, 0)
+    const ag = e('ag', 101, 100)
+
+    it.each([
+      ['left the main session for its all-gender one', 'cancelled', 'enrolled', [101]],
+      ['left the all-gender session for its main one', 'enrolled', 'cancelled', [100]],
+      ['is in both', 'enrolled', 'enrolled', [100]],
+      ['is in neither', 'cancelled', 'waitlisted', [100]],
+    ])('keeps one row of a camper who %s', (_, inMain, inAg, kept) => {
+      const rows = collapseAgEnrollments([row(ag, inAg), row(main, inMain)])
+      expect(rows.map((r) => r.sessionCmId)).toEqual(kept)
+    })
+
+    it("keeps a cancelled main session that is not that all-gender session's", () => {
+      const other = row(e('main', 200, 0), 'cancelled')
+      const parentless = row(e('ag', 300, 0), 'enrolled')
+      const cmIdless = row(e('main', 0, 0), 'cancelled')
+      const rows = [row(ag, 'enrolled'), other, parentless, cmIdless]
+      expect(collapseAgEnrollments(rows)).toEqual(rows)
+    })
+  })
+
   it('leaves non-AG rows untouched', () => {
     const rows = [e('main', 1, 0), e('quest', 2, 0), e('embedded', 3, 0)]
     expect(collapseAgEnrollments(rows)).toEqual(rows)

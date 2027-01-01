@@ -223,3 +223,10 @@ it.each([1, 2])(
     expect(screen.queryByText(/overridden/)).not.toBeInTheDocument()
   }
 )
+
+it("says that last year's cabins could not be read for the run", async () => {
+  outcome.current = { success: true, stats: { last_year_unread: true } }
+  runSolver()
+
+  expect(await screen.findByText("Couldn't load last year's cabins")).toBeInTheDocument()
+})

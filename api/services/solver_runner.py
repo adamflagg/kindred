@@ -183,6 +183,7 @@ async def run_solver_task_v2(
                 year=year,
                 historical_bunking=historical_bunking,
             )
+            solver_input.last_year_unread = historical_bunking is None
 
         minimal_details["session_attendee_count"] = len(solver_input.persons)
 
@@ -288,6 +289,7 @@ async def run_solver_task_v2(
             **(result.stats or {}),
             "assignments_changed": assignments_changed,
             "new_assignments": new_assignments,
+            "last_year_unread": solver_input.last_year_unread,
         }
 
         results_data: dict[str, Any] = {

@@ -2,6 +2,7 @@ import { useParams, useSearchParams } from 'react-router'
 import { useEffect } from 'react'
 import { LazyCamperDetailsPanel } from '../../components/impossibility/LazyCamperDetailsPanel'
 import { BunkRequestProvider } from '../../providers/BunkRequestProvider'
+import { LockGroupProvider } from '../../contexts/LockGroupContext'
 import { Suspense } from 'react'
 import { ErrorBoundary } from '../../components/ErrorBoundary'
 import { KIT_BTN } from '../../kit/tokens'
@@ -91,6 +92,9 @@ function CamperPopoutContents({
   sessionCmId: number
   scenarioId: string | null
 }) {
+  const panel = (
+    <LazyCamperDetailsPanel embedded camperId={camperId} onClose={() => window.close()} />
+  )
   return (
     <div className="bg-card flex h-screen flex-col">
       <BunkRequestProvider sessionCmId={sessionCmId} scenarioId={scenarioId}>
@@ -108,7 +112,12 @@ function CamperPopoutContents({
           )}
         >
           <Suspense fallback={null}>
-            <LazyCamperDetailsPanel embedded camperId={camperId} onClose={() => window.close()} />
+            {/* CampMinder's own cabins have no friend groups. */}
+            {scenarioId === null ? (
+              panel
+            ) : (
+              <LockGroupProvider named={{ sessionCmId, scenarioId }}>{panel}</LockGroupProvider>
+            )}
           </Suspense>
         </ErrorBoundary>
       </BunkRequestProvider>

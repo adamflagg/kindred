@@ -413,6 +413,47 @@ describe('BunkPlanReport (PDF) — Families to contact page', () => {
   }, 30000)
 })
 
+describe('BunkPlanReport (PDF) — as the Check Bunking window says it', () => {
+  const report = (statistics: Record<string, unknown>, more: { unread?: string[] } = {}) =>
+    pagesOf(
+      <BunkPlanReport
+        sessionName="Session 3"
+        year={2026}
+        plannerName="Test Staff"
+        statistics={makeStats(statistics)}
+        impossibilityReport={NO_IMPOSSIBLE}
+        {...more}
+      />
+    )
+
+  it('counts a camper listed for two reasons as one family, and asks for one call', async () => {
+    const emma = { requester_cm_id: '1', requester_name: 'Emma Johnson', requester_grade: 6 }
+    const liam = { target_cm_id: '2', target_name: 'Liam Garcia' }
+    const pages = await report({
+      priority_unsuccessfuls: [{ ...emma, ...liam, raw_text: '', session_cm_id: '1000001' }],
+      unsatisfied_material_parent_detail: [
+        {
+          ...emma,
+          ...liam,
+          request_type: 'bunk_with',
+          requester_bunk_name: 'Pine 3',
+          target_bunk_name: 'Oak 2',
+        },
+      ],
+    })
+    const page = pages.find((text) => stripSpaces(text).includes('FAMILIESTOCONTACT'))!
+    expect(page.match(/Emma Johnson/g)).toHaveLength(2)
+    expect(stripSpaces(page)).toContain('FAMILIESTOCONTACT(1)')
+    expect(page).not.toMatch(/Each row needs/)
+    expect(page.replace(/\s+/g, ' ')).toContain('Each family needs one follow-up call')
+  }, 30000)
+
+  it('prints on the first page what could not be read', async () => {
+    const line = "Couldn't load last year's cabins, so nobody is checked for moving down."
+    expect((await report({}, { unread: [line] }))[0]).toContain(line)
+  }, 30000)
+})
+
 describe('BunkPlanReport (PDF) — Families to contact: sub-rows always visible', () => {
   it('renders all sub-rows beneath each camper without session-label prefixes', async () => {
     // Emma Johnson is enrolled in two sessions — should appear once with both

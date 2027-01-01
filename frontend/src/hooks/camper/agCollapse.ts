@@ -2,9 +2,10 @@
  * Pure AG collapse/relabel helpers for current-year enrollment lists.
  *
  * AG is a sub-track of a main session, never shown as its own attendance:
- *  - collapseAgEnrollments drops an AG row when its parent main is also enrolled
- *    that year (mirrors the server journey's prior-year collapse,
- *    `api/services/camper_journey_service.py`).
+ *  - collapseAgEnrollments keeps one row of an AG session and its parent main:
+ *    the main one (mirrors the server journey's prior-year collapse,
+ *    `api/services/camper_journey_service.py`), unless the camper is enrolled
+ *    only in the AG one. Cancelling the main session is how they move to it.
  *  - buildAgParentPairs lists the (year, parent cm_id) lookups needed to relabel
  *    surviving AG-only rows to their parent main.
  *
@@ -20,13 +21,25 @@ export interface AgCollapsibleEnrollment {
   sessionType: string
   sessionCmId: number
   parentId: number
+  /** None counts as enrolled, as in `filterEnrollmentsByStatus`. */
+  attendeeStatus?: string
 }
 
 export function collapseAgEnrollments<T extends AgCollapsibleEnrollment>(enrollments: T[]): T[] {
-  const enrolledCmIds = new Set(enrollments.map((e) => e.sessionCmId))
-  return enrollments.filter(
-    (e) => !(e.sessionType === 'ag' && e.parentId > 0 && enrolledCmIds.has(e.parentId))
+  const enrolled = enrollments.filter((e) => !e.attendeeStatus || e.attendeeStatus === 'enrolled')
+  const cmIds = new Set(enrollments.map((e) => e.sessionCmId))
+  const enrolledCmIds = new Set(enrolled.map((e) => e.sessionCmId))
+  // The main sessions whose place the AG one takes.
+  const leftForAg = new Set(
+    enrolled
+      .filter((e) => e.sessionType === 'ag' && e.parentId > 0 && !enrolledCmIds.has(e.parentId))
+      .map((e) => e.parentId)
   )
+  return enrollments.filter((e) => {
+    if (leftForAg.has(e.sessionCmId)) return false
+    if (e.sessionType !== 'ag' || e.parentId <= 0 || !cmIds.has(e.parentId)) return true
+    return leftForAg.has(e.parentId) && enrolled.includes(e)
+  })
 }
 
 export function buildAgParentPairs<T extends AgCollapsibleEnrollment>(

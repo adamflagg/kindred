@@ -30,6 +30,7 @@ import { sessionNameToUrl } from '../utils/sessionUtils'
 import toast from '../kit/toast'
 import { Modal } from '../kit/Modal'
 import { nothingToScore } from '../utils/nothingToScore'
+import { checkUnreadLines, type CheckUnread } from '../utils/checkUnread'
 import { placedByAreaRows } from '../utils/placedByArea'
 import { TrackBar } from '../kit/charts/Bars'
 import { LazyPdfExportButton } from './PdfExport/LazyPdfExportButton'
@@ -49,6 +50,7 @@ import { BunkRequestProvider } from '../providers/BunkRequestProvider'
 import { useAuth } from '../contexts/AuthContext'
 import { getLogoPath } from '../config/branding'
 import { EmptyPanel, ErrorPanel, StateLine } from '../kit/States'
+import { FailedLine } from '../kit/QueryGuard'
 import type { ChipTone } from '../kit/chipLooks'
 import { Chip } from '../kit/Chip'
 import { ListCard } from '../kit/CardSurface'
@@ -70,7 +72,7 @@ import {
   KIT_WARN_LINE,
 } from '../kit/tokens'
 
-export interface ValidationResults {
+export interface ValidationResults extends CheckUnread {
   statistics: ValidationStatistics
   issues: PostCheckIssue[]
   validated_at: string
@@ -118,6 +120,8 @@ interface PostValidationResultsModalProps {
    * screen aren't mistaken for the refreshed result. #1607 / #1608.
    */
   isRefreshing?: boolean | undefined
+  /** Runs the check again: "Try again" beside what could not be read for it. */
+  onRecheck?: (() => void) | undefined
 }
 
 /**
@@ -136,6 +140,8 @@ export interface PostCheckContentsProps {
   year: number
   /** See PostValidationResultsModalProps.isRefreshing. */
   isRefreshing?: boolean | undefined
+  /** See PostValidationResultsModalProps.onRecheck. */
+  onRecheck?: (() => void) | undefined
   /**
    * When true, hides the "Close" button in the footer action area.
    * Used by the popout route where there's no modal to dismiss.
@@ -174,6 +180,12 @@ export function parseIssueMessage(issue: PostCheckIssue): ParsedIssue {
   if (issue.type === 'missing_birthdate' && issue.details) {
     const d = issue.details as { person_name: string; bunk_name: string | null }
     return { primary: d.person_name, secondary: d.bunk_name ?? 'not in a cabin' }
+  }
+
+  // Placed campers who have cancelled since (ISSUE_TYPE_NOTES says what became of their places)
+  if (issue.type === 'stale_assignments' && issue.details) {
+    const { count } = issue.details as { count: number }
+    return { primary: `${count} ${count === 1 ? 'camper' : 'campers'} no longer enrolled` }
   }
 
   // Handle capacity exceeded
@@ -343,6 +355,7 @@ export function getIssueTypeLabel(type: string): string {
     conflicting_request: 'Conflicting Requests',
     level_regression: 'Level Regression',
     missing_birthdate: 'No Birthdate',
+    stale_assignments: 'No longer enrolled',
     age_flow_inversion: 'Age Flow Issues',
     isolation_risk: 'Isolation Risk',
     no_requests_satisfied: 'No Requests Met',
@@ -355,6 +368,7 @@ export function getIssueTypeLabel(type: string): string {
 // One line under a group's heading, for a type whose rows can't say what to do about it
 const ISSUE_TYPE_NOTES: Record<string, string> = {
   missing_birthdate: 'Add it in CampMinder. Until then, the age checks leave them out.',
+  stale_assignments: 'Their places in the cabins are still saved, but left out of the counts.',
 }
 
 /** Only a season whose request file was never uploaded has no request at all (owner, 2026-12-27, question 274). */
@@ -670,6 +684,7 @@ export function PostCheckContents({
   sessionName,
   year,
   isRefreshing = false,
+  onRecheck,
   hideCloseButton = false,
   onClose,
 }: PostCheckContentsProps) {
@@ -743,6 +758,10 @@ export function PostCheckContents({
   const noRequests = statistics.request_score === 'no_requests'
   const noScore = nothingToScore(statistics)
   const PARENT_SATISFACTION_TARGET = 0.85
+  // With a check left out, nothing here may praise the plan as a whole.
+  const unread = checkUnreadLines(results)
+  const allRead = unread.length === 0
+  const NOT_ALL_CHECKED = 'Not everything could be checked'
 
   // Residual issues: neither bunk-level nor suppressed (surfaced in dedicated sections).
   const otherIssues = useMemo(
@@ -936,7 +955,9 @@ export function PostCheckContents({
         : null,
       cabinCount > 0 ? `${cabinCount} ${cabinCount === 1 ? 'cabin' : 'cabins'} to review` : null,
     ].filter(Boolean) as string[]
-    const sublabel = sublabelParts.join(' · ') || (noRequests ? '' : 'Nothing to review')
+    const sublabel =
+      sublabelParts.join(' · ') ||
+      (noRequests ? '' : allRead ? 'Nothing to review' : NOT_ALL_CHECKED)
 
     const everyonePlaced = withoutCabin === 0
     // When no request counts the server's rate is 0, which is no sign of a bad plan: only the cabins count then (owner,
@@ -968,7 +989,7 @@ export function PostCheckContents({
     if (met >= PARENT_SATISFACTION_TARGET && everyonePlaced) {
       return {
         label: 'Excellent!',
-        sublabel: 'Bunking looks great',
+        sublabel: allRead ? 'Bunking looks great' : NOT_ALL_CHECKED,
         icon: Sparkles,
         tone: 'ok' as const,
       }
@@ -990,6 +1011,7 @@ export function PostCheckContents({
   }
 
   const status = getOverallStatus()
+  const praised = status.tone === 'ok' && allRead
   const titleId = useId()
 
   return (
@@ -1030,6 +1052,11 @@ export function PostCheckContents({
 
         {/* Scrollable body — everything between header and footer */}
         <div className="flex-1 overflow-y-auto">
+          {unread.map((line) => (
+            <FailedLine key={line} className="px-5 pt-3" onRetry={onRecheck}>
+              {line}
+            </FailedLine>
+          ))}
           {/* Satisfaction Ring + Quick Stats */}
           <div className="border-border/50 flex items-center gap-6 border-b px-5 py-5">
             {/* Ring */}
@@ -1286,7 +1313,11 @@ export function PostCheckContents({
             <EmptyPanel
               frame={false}
               icon={Sparkles}
-              title="No issues detected. All bunking assignments look great!"
+              title={
+                allRead
+                  ? 'No issues detected. All bunking assignments look great!'
+                  : 'No issues in what could be checked.'
+              }
             />
           )}
 
@@ -1378,12 +1409,13 @@ export function PostCheckContents({
               statistics={statistics}
               issues={results.issues}
               checkedAt={results.validated_at}
+              unread={unread}
               {...(getLogoPath('large') ? { logoUrl: getLogoPath('large')! } : {})}
             />
           </div>
           {!hideCloseButton && onClose && (
-            <button onClick={onClose} className={status.tone === 'ok' ? KIT_BTN : KIT_BTN2}>
-              {status.tone === 'ok' ? 'Looks Great!' : 'Close'}
+            <button onClick={onClose} className={praised ? KIT_BTN : KIT_BTN2}>
+              {praised ? 'Looks Great!' : 'Close'}
             </button>
           )}
         </div>
@@ -1448,6 +1480,7 @@ export default function PostValidationResultsModal({
   sessionName,
   year,
   isRefreshing = false,
+  onRecheck,
 }: PostValidationResultsModalProps) {
   return (
     <Modal
@@ -1468,6 +1501,7 @@ export default function PostValidationResultsModal({
         sessionName={sessionName ?? String(sessionCmId)}
         year={year ?? new Date().getFullYear()}
         isRefreshing={isRefreshing}
+        onRecheck={onRecheck}
         onClose={onClose}
       />
     </Modal>

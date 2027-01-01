@@ -340,3 +340,29 @@ describe('SolverProgressModal skipped campers', () => {
     expect(screen.queryByText(/where they were/)).not.toBeInTheDocument()
   })
 })
+
+describe("SolverProgressModal last year's cabins", () => {
+  const open = (last_year_unread?: boolean) =>
+    render(
+      <SolverProgressModal
+        state={{
+          isOpen: true,
+          phase: 'completed',
+          elapsedSeconds: 30,
+          timeLimit: 60,
+          stats: { satisfied_request_count: 42, total_requests: 50, last_year_unread },
+        }}
+        onClose={() => {}}
+      />
+    )
+
+  it('says the run went without them when they could not be read', () => {
+    open(true)
+    expect(screen.getByText("Couldn't load last year's cabins")).toBeInTheDocument()
+  })
+
+  it.each([false, undefined])('says nothing when they were read (%s)', (unread) => {
+    open(unread)
+    expect(screen.queryByText(/last year's cabins/)).toBeNull()
+  })
+})

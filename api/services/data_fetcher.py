@@ -178,7 +178,7 @@ async def fetch_historical_bunking(
     current_year: int,
     pb_client: PocketBase | None = None,
     lineages: SessionLineages | None = None,
-) -> list[HistoricalBunkingRecord]:
+) -> list[HistoricalBunkingRecord] | None:
     """Fetch last season's bunk assignments for the same session.
 
     Used by the level_progression constraint to ensure returning campers
@@ -199,6 +199,7 @@ async def fetch_historical_bunking(
 
     Returns:
         List of HistoricalBunkingRecord with person_cm_id and bunk_name; `year` is the prior session's own year.
+        None when they could not be read: the run goes on without them, and its result says so.
     """
     client = pb_client or pb
 
@@ -271,8 +272,7 @@ async def fetch_historical_bunking(
 
     except ClientResponseError as e:
         logger.warning(f"Failed to fetch historical bunking for session {session_cm_id}: {e}")
-        # Return empty list on error - historical data is optional
-        return []
+        return None
 
 
 async def fetch_lock_groups(

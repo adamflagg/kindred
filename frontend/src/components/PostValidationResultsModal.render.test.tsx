@@ -2465,3 +2465,67 @@ describe('PostValidationResultsModal — family rows red-before-amber (Fix 4)', 
     expect(allText.indexOf('Zoe Adams')).toBeLessThan(allText.indexOf('Amy Brooks'))
   })
 })
+
+describe('Check Bunking — a read behind it that failed', () => {
+  const LAST_YEAR = /Couldn't load last year's cabins/
+  const IMPOSSIBLE = /Couldn't check which requests are impossible/
+  const PRAISE = /looks? great/i
+  // The best plan there is: every request met and nothing to look at.
+  const open = (unread: object, onRecheck = vi.fn()) => {
+    const results = makeResults({ material_parent_request_satisfaction_rate: 1 })
+    render(
+      <PostValidationResultsModal
+        sessionCmId={1000001}
+        isOpen
+        onClose={() => {}}
+        results={{ ...results, ...unread }}
+        onRecheck={onRecheck}
+      />
+    )
+    return onRecheck
+  }
+
+  it.each([
+    ["last year's cabins", { last_year_unread: true }, LAST_YEAR, IMPOSSIBLE],
+    ['the impossible requests', { impossible_unread: true }, IMPOSSIBLE, LAST_YEAR],
+  ])('says so for %s, praises nothing, and can try again', async (_, unread, line, other) => {
+    const onRecheck = open(unread)
+    expect(screen.getByText(line)).toBeInTheDocument()
+    expect(screen.queryByText(other)).toBeNull()
+    expect(screen.queryByText(PRAISE)).toBeNull()
+    expect(screen.queryByText(/Nothing to review/)).toBeNull()
+    expect(screen.getByText('No issues in what could be checked.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(onRecheck).toHaveBeenCalledOnce()
+  })
+
+  it('says nothing of the kind when both were read, and praises the plan as before', () => {
+    open({ last_year_unread: false, impossible_unread: false })
+    expect(screen.queryByText(LAST_YEAR)).toBeNull()
+    expect(screen.queryByText(IMPOSSIBLE)).toBeNull()
+    expect(screen.getAllByText(PRAISE).length).toBeGreaterThan(0)
+  })
+
+  it('explains campers who are no longer enrolled, under their own heading', async () => {
+    const results = makeResults()
+    const message =
+      '3 assigned campers are no longer enrolled and were excluded from capacity counts'
+    render(
+      <PostValidationResultsModal
+        sessionCmId={1000001}
+        isOpen
+        onClose={() => {}}
+        results={{
+          ...results,
+          issues: [{ type: 'stale_assignments', severity: 'info', message, details: { count: 3 } }],
+        }}
+      />
+    )
+    if (!screen.queryByText('3 campers no longer enrolled'))
+      await userEvent.click(screen.getByRole('button', { name: /No longer enrolled/ }))
+    expect(screen.getByText('3 campers no longer enrolled')).toBeInTheDocument()
+    expect(screen.getByText(/left out of the counts/)).toBeInTheDocument()
+  })
+})

@@ -341,6 +341,26 @@ async def test_a_prior_session_filed_in_another_year_is_read_from_that_year_and_
 
 
 @pytest.mark.asyncio
+async def test_a_failed_read_of_another_year_leaves_no_half_read_history() -> None:
+    # The result says that nobody was checked for moving down a cabin level, so no row may reach that check.
+    resolver = SessionLineages(
+        [LineageRow(2024, 9100020, "TWR:retreat"), LineageRow(2026, SESSION, "TWR:retreat", lineage_season=2025)],
+        [session(2024, 9100020, "teen"), session(2026, SESSION, "teen")],
+    )
+    last_year = [HistoricalBunkingRecord(person_cm_id=5001, bunk_name="G-5", year=2025, session_cm_id=SESSION)]
+
+    async def by_year(_client: Any, _campers: Any, year: int) -> list[HistoricalBunkingRecord]:
+        if year == 2024:
+            raise RuntimeError("read timed out")
+        return last_year
+
+    validate = await _run(AsyncMock(return_value=resolver), AsyncMock(side_effect=by_year))
+
+    assert not validate.call_args.kwargs["historical_bunking"]
+    assert validate.return_value.last_year_unread is True
+
+
+@pytest.mark.asyncio
 async def test_last_years_parts_reach_the_validator_in_the_resolvers_order() -> None:
     # A camper in both parts of last year's program is compared with the later part, as the solver's read does
     # (`fetch_historical_bunking`), whatever order PocketBase returns the rows in.
@@ -382,3 +402,47 @@ async def test_a_row_from_another_year_reaches_only_campers_whose_session_it_is_
         validate = await _run(AsyncMock(return_value=resolver), AsyncMock(side_effect=by_year))
 
     assert validate.call_args.kwargs["historical_bunking"] in (None, [])
+
+
+async def _check(history: AsyncMock, solver_read: AsyncMock) -> dict[str, Any]:
+    """Check Bunking's own answer, with the real validator."""
+    with (
+        patch("api.routers.validation.pb", FakePB()),
+        patch("api.routers.validation.build_session_context", AsyncMock(return_value=_ctx())),
+        patch("api.routers.validation.fetch_session_data_v2", solver_read),
+        patch("api.routers.validation.prepare_direct_solver_input", MagicMock()),
+        patch("api.routers.validation.ConfigLoader", MagicMock()),
+        patch(
+            "api.routers.validation.validate_impossibility",
+            MagicMock(return_value=SimpleNamespace(flat=[], mp_campers_entirely_impossible=[])),
+        ),
+        patch("api.routers.validation.load_session_lineages", AsyncMock(return_value=SessionLineages([], []))),
+        patch("api.routers.validation.fetch_prior_year_bunking", history),
+    ):
+        return await validate_bunking(ValidateBunkingRequest(session_cm_id=SESSION, year=YEAR), user=MagicMock())
+
+
+READS = AsyncMock(return_value=[])
+SOLVER_READS = AsyncMock(return_value=([], [], [], [], []))
+FAILS = AsyncMock(side_effect=RuntimeError("read timed out"))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("history", "solver_read", "unread"),
+    [
+        (READS, SOLVER_READS, (False, False)),
+        (FAILS, SOLVER_READS, (True, False)),
+        (READS, FAILS, (False, True)),
+    ],
+    ids=["both read", "last year's cabins failed", "the impossible requests failed"],
+)
+async def test_check_bunking_says_which_read_failed_and_still_answers(
+    history: AsyncMock, solver_read: AsyncMock, unread: tuple[bool, bool]
+) -> None:
+    result = await _check(history, solver_read)
+
+    assert (result["last_year_unread"], result["impossible_unread"]) == unread
+    assert result["statistics"]["total_campers"] is not None
+    # Not an issue of the plan: the counts and the worst-first order are made from those.
+    assert not [issue for issue in result["issues"] if "unread" in issue["type"]]

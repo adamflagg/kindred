@@ -270,6 +270,7 @@ export interface ValidationStatistics {
   unsatisfied_material_parent_detail?: Array<{
     requester_cm_id: string
     requester_name: string
+    requester_grade?: number | null
     /** "bunk_with" | "not_bunk_with" | "age_preference" — added Stream D Phase 3. */
     request_type?: string
     target_cm_id: string

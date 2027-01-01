@@ -45,6 +45,7 @@ async def snapshot_session_input(
         year=year,
         historical_bunking=historical_bunking,
     )
+    solver_input.last_year_unread = historical_bunking is None
 
     if scenario and friend_groups:
         lock_groups = await fetch_lock_groups(scenario=scenario, session_cm_id=session_cm_id, year=year, pb_client=pb)

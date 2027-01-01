@@ -8,7 +8,7 @@ import type {
 import { friendlyReasonLabel } from '../impossibility/reasonHints'
 import { CabinRosterPages } from './CabinRosterPages'
 import type { CabinRosters } from './cabinRosters'
-import { buildFamilyRows, cohortLabel } from './familyRows'
+import { buildFamilyRows, cohortLabel, countFamilies } from './familyRows'
 import { leaveOutKeepAparts } from './keepAparts'
 import { nothingToScore } from '../../utils/nothingToScore'
 import { placedByAreaRows } from '../../utils/placedByArea'
@@ -30,6 +30,8 @@ interface Props {
   issues?: PostCheckIssue[]
   /** When Check Bunking ran: the pages before the rosters are its findings. */
   checkedAt?: string
+  /** A line for each thing that check could not read (checkUnreadLines). */
+  unread?: string[]
   rosters?: CabinRosters
 }
 
@@ -110,7 +112,7 @@ const styles = StyleSheet.create({
   cellWide: { flex: 2, fontSize: 8 },
   subtitle: { fontSize: 8, color: STONE_600, marginBottom: 6 },
   emptyNote: { fontSize: 8, color: STONE_600, fontStyle: 'italic', marginTop: 4 },
-  keepApartLine: { fontSize: 8, color: STONE_600, marginTop: 6, marginBottom: 6 },
+  noteLine: { fontSize: 8, color: STONE_600, marginTop: 6, marginBottom: 6 },
   metaLine: { fontSize: 8, color: STONE_600, marginTop: 6 },
   footer: {
     position: 'absolute',
@@ -202,7 +204,7 @@ function camperCell(
 /** Printed wherever leaving the keep-aparts out would otherwise read as "nothing here". */
 function KeepApartLine() {
   return (
-    <Text style={styles.keepApartLine}>
+    <Text style={styles.noteLine}>
       Some keep-apart requests need a look. They are left off this PDF: Check Bunking lists them.
     </Text>
   )
@@ -214,6 +216,7 @@ export function BunkPlanReport({
   plannerName,
   logoUrl,
   issues,
+  unread = [],
   checkedAt,
   rosters,
   ...checked
@@ -277,6 +280,11 @@ export function BunkPlanReport({
           </View>
         </View>
 
+        {unread.map((line) => (
+          <Text key={line} style={styles.noteLine}>
+            {line}
+          </Text>
+        ))}
         {leftOut && <KeepApartLine />}
 
         {/* Coverage — MSP only */}
@@ -372,10 +380,12 @@ export function BunkPlanReport({
         if (familyRows.length === 0) return null
         return (
           <Page size="LETTER" style={styles.page}>
-            <Text style={styles.sectionTitle}>Families to contact ({familyRows.length})</Text>
+            <Text style={styles.sectionTitle}>
+              Families to contact ({countFamilies(familyRows)})
+            </Text>
             <Text style={styles.subtitle}>
-              Sorted by grade then name. Each row needs a follow-up call. Sub-rows show per-session
-              detail.
+              Sorted by grade then name. Each family needs one follow-up call, also when it is
+              listed twice. Sub-rows show per-session detail.
             </Text>
             {leftOut && <KeepApartLine />}
             {familyRows.map((row) => (

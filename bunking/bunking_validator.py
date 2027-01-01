@@ -111,6 +111,19 @@ class PriorityUnsuccessful(TypedDict):
     requester_grade: int | None
 
 
+class UnmetFamilyRequest(TypedDict):
+    """Detail record for a material parent request of a camper who got none of theirs."""
+
+    requester_cm_id: str
+    requester_name: str
+    requester_grade: int | None
+    request_type: str
+    target_cm_id: str
+    target_name: str
+    requester_bunk_name: str
+    target_bunk_name: str
+
+
 class ValidationSeverity(StrEnum):
     ERROR = "error"
     WARNING = "warning"
@@ -183,15 +196,15 @@ class ValidationStatistics(BaseModel):
     # Persons with ≥1 unmet material parent request — used by the Check Bunking
     # modal drill-down (#1105). Each entry is {cm_id, name}.
     unsatisfied_material_parent_persons: list[dict[str, Any]] = Field(default_factory=list)
-    # One entry per unsatisfied MP request with requester_cm_id, requester_name,
+    # One entry per unsatisfied MP request with requester_cm_id, requester_name, requester_grade,
     # request_type, target_cm_id, target_name, requester_bunk_name, target_bunk_name. Emitted on
     # the validation payload (typed in solver.ts). The post-check modal drill-down
     # this once fed was removed in Group 65 (de-duped against "Families to contact");
     # the field is retained for the API contract / future consumers.
-    unsatisfied_material_parent_detail: list[dict[str, str]] = Field(
+    unsatisfied_material_parent_detail: list[UnmetFamilyRequest] = Field(
         default_factory=list,
         description=(
-            "One entry per unsatisfied MP request. Keys: requester_cm_id, requester_name, "
+            "One entry per unsatisfied MP request. Keys: requester_cm_id, requester_name, requester_grade, "
             "request_type, target_cm_id, target_name, requester_bunk_name, target_bunk_name. "
             "For age_preference requests (no target person), target_cm_id is '' and target_name "
             "holds the preference label (e.g. 'older'/'younger'); target_bunk_name is 'n/a'. "
@@ -278,6 +291,8 @@ class ValidationResult(BaseModel):
     validated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     session_id: str
     scenario: str | None = None  # PocketBase ID of saved_scenario
+    last_year_unread: bool = False  # Last year's cabins could not be read: no level_regression issue could be found
+    impossible_unread: bool = False  # Which requests are impossible could not be read: the unmet counts hold them too
 
 
 class BunkingValidator:
@@ -1001,7 +1016,7 @@ class BunkingValidator:
         # #1520: gate on impossibility — entirely-impossible campers (empty _gated(reqs)) are
         # excluded from this cohort; they belong under "Got nothing" (mp_campers_entirely_impossible).
         # For partially-impossible campers, only emit entries for their POSSIBLE unmet requests.
-        unsatisfied_material_parent_detail: list[dict[str, str]] = []
+        unsatisfied_material_parent_detail: list[UnmetFamilyRequest] = []
         for pid, reqs in material_parent_by_person.items():
             if not _gated(reqs) or satisfied_material_parent_by_person.get(pid):
                 # Entirely-impossible camper (no possible requests) OR has ≥1 satisfied MP
@@ -1016,6 +1031,7 @@ class BunkingValidator:
                 # `unsatisfied_material_parent_persons` block above so the modal's
                 # count stays accurate when one variant has data the other lacks.
                 requester = person_by_id.get(pid)
+                requester_grade = int(requester.grade) if requester and requester.grade is not None else None
                 requester_asgn = assignments_by_person.get(pid)
                 bunks_map = bunk_by_id or {}
                 requester_bunk = bunks_map.get(requester_asgn.bunk_cm_id) if requester_asgn else None
@@ -1031,6 +1047,7 @@ class BunkingValidator:
                             {
                                 "requester_cm_id": str(req.requester_person_cm_id),
                                 "requester_name": requester.name if requester else f"Person {pid}",
+                                "requester_grade": requester_grade,
                                 "request_type": str(req.request_type),
                                 "target_cm_id": "",
                                 "target_name": str(pref),
@@ -1047,6 +1064,7 @@ class BunkingValidator:
                     {
                         "requester_cm_id": str(req.requester_person_cm_id),
                         "requester_name": requester.name if requester else f"Person {pid}",
+                        "requester_grade": requester_grade,
                         "request_type": str(req.request_type),
                         "target_cm_id": str(req.requested_person_cm_id),
                         "target_name": (target.name if target else f"Person {req.requested_person_cm_id}"),

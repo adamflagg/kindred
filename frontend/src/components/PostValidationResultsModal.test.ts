@@ -43,6 +43,20 @@ describe('parseIssueMessage', () => {
     expect(parsed.primary).toBe('Short message here')
   })
 
+  it.each([
+    [3, '3 campers no longer enrolled'],
+    [1, '1 camper no longer enrolled'],
+  ])('says in full that %s placed campers are no longer enrolled', (count, words) => {
+    const issue = {
+      type: 'stale_assignments',
+      severity: 'info',
+      message: `${count} assigned campers are no longer enrolled and were excluded from capacity counts`,
+      details: { count },
+    }
+    expect(parseIssueMessage(issue)).toEqual({ primary: words })
+    expect(getIssueTypeLabel(issue.type)).toBe('No longer enrolled')
+  })
+
   it('truncates long fallback messages at 40 chars', () => {
     const issue = {
       type: 'unknown_type',

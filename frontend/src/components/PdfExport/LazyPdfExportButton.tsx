@@ -27,6 +27,8 @@ interface LazyPdfExportButtonProps {
   issues?: PostCheckIssue[]
   /** When Check Bunking ran. */
   checkedAt?: string
+  /** A line for each thing that check could not read (checkUnreadLines). */
+  unread?: string[]
   /** Optional branded logo URL (e.g. /local/assets/camp-logo.png) for the PDF cover. */
   logoUrl?: string
 }

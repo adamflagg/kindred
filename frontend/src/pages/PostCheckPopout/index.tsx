@@ -277,6 +277,7 @@ function PostCheckPopoutContents({
         scenarioId={scenarioId}
         impossibilityReport={preCheckQuery.data?.impossibility_report}
         preCheckError={preCheckQuery.isError}
+        onRecheck={() => void postCheckQuery.refetch()}
         hideCloseButton
       />
     </div>

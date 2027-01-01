@@ -285,6 +285,7 @@ export default function SessionView() {
           total_constraints: result.stats?.total_constraints,
           assignments_changed: result.stats?.assignments_changed,
           new_assignments: result.stats?.new_assignments,
+          last_year_unread: result.stats?.last_year_unread,
           request_validation: result.stats?.request_validation,
           skipped_campers: result.skipped,
           staff_keep_aparts_broken: nameBrokenKeepAparts(

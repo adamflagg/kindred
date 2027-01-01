@@ -1,5 +1,5 @@
 /** The camper panel on a scenario: the cabin it names and the marks it gives are both the scenario's. */
-import type { ComponentProps, ReactElement } from 'react'
+import type { ComponentProps, ReactElement, ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
@@ -158,6 +158,7 @@ vi.mock('../hooks/useApiWithAuth', () => ({
   }),
 }))
 vi.mock('../contexts/LockGroupContext', () => ({
+  LockGroupProvider: ({ children }: { children: ReactNode }) => children,
   useLockGroupContext: () => ({
     isActionBarVisible: false,
     getCamperLockState: () => 'none',
@@ -336,6 +337,31 @@ describe("CampMinder's board, for a camper in two sessions", () => {
     await strip()
     await waitFor(() => expect(world.asked).toHaveLength(1))
     expect(screen.queryByText(ALERT)).toBeNull()
+  })
+})
+
+describe('the green strip of a camper who cancelled the main session for its all-gender one', () => {
+  beforeEach(() => {
+    enrol(AG_2)
+    world.enrolled.push(cancelled(SESSION_2))
+  })
+
+  it("names their session and the all-gender cabin, on CampMinder's board", async () => {
+    world.live = { s1020: 'Bunk Birch' }
+    openPanel({ openedFromSessionCmId: SESSION_2.cm_id })
+    expect((await strip()).getByText('Session 2')).toBeInTheDocument()
+    expect((await strip()).getByText('Bunk Birch')).toBeInTheDocument()
+    expect((await strip()).queryByText('C')).toBeNull()
+  })
+
+  it('does on a scenario too, beside another session they are in', async () => {
+    enrol(AG_2, SESSION_3)
+    world.enrolled.push(cancelled(SESSION_2))
+    world.scenarioRows = [placed(AG_2, 'Bunk Birch')]
+    world.openScenario = { id: 'plan1', session_cm_id: SESSION_2.cm_id }
+    openPanel({ openedFromSessionCmId: SESSION_2.cm_id })
+    const both = /Session 3\s+Bunk Elm.*Session 2\s+Bunk Birch/
+    await waitFor(() => expect(screen.getByTestId('quick-stats-bar')).toHaveTextContent(both))
   })
 })
 

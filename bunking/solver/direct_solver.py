@@ -862,6 +862,15 @@ class DirectBunkingSolver:
         logger.info(f"Assigned {len(assignments)} campers to {bunk.name}")
         return self._output_without_cp_sat(assignments)
 
+    def _counted_requests(self, satisfied_requests: dict[int, list[str]]) -> tuple[int, int]:
+        """How many requests the full board has and how many of them are met, for the figures staff see.
+
+        Immaterial requests (socialize_with) still ran through the solver but are left out of both (#1539).
+        """
+        counted = {r.id for r in self._full_input.requests if is_counted_request(r)}
+        met = sum(1 for req_ids in satisfied_requests.values() for req_id in req_ids if req_id in counted)
+        return len(counted), met
+
     def _output_without_cp_sat(self, assignments: list[DirectBunkAssignment]) -> DirectSolverOutput:
         """The finished board when no model had to be solved: these campers plus the locked cabins as they were."""
         # Merge frozen locked rosters back in (#1609): the working set may be a
@@ -881,6 +890,7 @@ class DirectBunkingSolver:
 
         # Log results
         logger.info(f"Satisfied {len(satisfied_requests)} campers' requests")
+        num_requests, satisfied_count = self._counted_requests(satisfied_requests)
 
         # Single-bunk runs bypass CP-SAT, but the frontend impact-analysis
         # table renders every key from `_build_stats_dict`. Emit the full
@@ -905,8 +915,8 @@ class DirectBunkingSolver:
             # separately by over_capacity above and the CP-SAT proto fields.
             "total_persons": len(self._full_input.persons),
             "total_bunks": len(self._full_input.bunks),
-            "total_requests": len(self._full_input.requests),
-            "satisfied_request_count": sum(len(v) for v in satisfied_requests.values()),
+            "total_requests": num_requests,
+            "satisfied_request_count": satisfied_count,
             # CP-SAT-only fields are None, not absent — keeps frontend
             # `stats?.foo` lookups consistent (always null, never undefined).
             "walltime_seconds": None,
@@ -1380,18 +1390,7 @@ class DirectBunkingSolver:
             session_id = self._full_input.requests[0].session_cm_id
             log_file_path = self.constraint_logger.save_to_file(session_id)
 
-        # Material-only counts for user-facing stats (Group 65 #1539).
-        # Immaterial requests (socialize_with) still ran through the solver but
-        # are excluded from the reported aggregates.
-        # Score against the full request board so locked-cabin satisfactions count.
-        material_requests = [r for r in self._full_input.requests if is_counted_request(r)]
-        request_by_id = {r.id: r for r in self._full_input.requests}
-        satisfied_material_count = sum(
-            1
-            for req_ids in satisfied_requests.values()
-            for req_id in req_ids
-            if is_counted_request(request_by_id[req_id])
-        )
+        num_requests, satisfied_count = self._counted_requests(satisfied_requests)
 
         # Create output
         stats = _build_stats_dict(
@@ -1404,8 +1403,8 @@ class DirectBunkingSolver:
             # model size is captured by the model_proto fields inside _build_stats_dict.
             num_persons=len(self._full_input.persons),
             num_bunks=len(self._full_input.bunks),
-            num_requests=len(material_requests),
-            satisfied_count=satisfied_material_count,
+            num_requests=num_requests,
+            satisfied_count=satisfied_count,
             soft_constraint_violations=self.soft_constraint_violations,
             requests_by_person=self._full_input.requests_by_person,
             objective_trajectory=callback.objective_trajectory,
