@@ -153,7 +153,6 @@ export interface BunkGraphNodeInput {
   community?: number | null
   first_year?: boolean
   last_year_session?: string | null
-  last_year_session_type?: string | null
   last_year_bunk?: string | null
   /** Current bunk name — populated for cross-scope ghost nodes so the label can
    *  show which bunk an out-of-bunk camper is actually assigned to. */

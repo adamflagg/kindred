@@ -2913,7 +2913,7 @@ export type CancellationSessionBreakdown = {
   /**
    * Session Type
    *
-   * Its session_type, by which the page prints the name
+   * Its session_type
    */
   session_type: string
   /**
@@ -4847,7 +4847,7 @@ export type DrilldownAttendee = {
   /**
    * Session Type
    *
-   * Its session_type, by which the page prints the name
+   * Its session_type
    */
   session_type: string
   /**
@@ -4921,7 +4921,7 @@ export type DrilldownSession = {
   /**
    * Session Type
    *
-   * Its session_type, by which the page prints the name
+   * Its session_type
    */
   session_type: string
   /**
@@ -17977,7 +17977,7 @@ export type RetentionByPriorSession = {
   /**
    * Session Type
    *
-   * Its session_type, by which the page prints the name
+   * Its session_type
    */
   session_type: string
   /**
@@ -18065,7 +18065,7 @@ export type RetentionBySession = {
   /**
    * Session Type
    *
-   * Its session_type, by which the page prints the name
+   * Its session_type
    */
   session_type: string
   /**
@@ -21291,10 +21291,6 @@ export type SocialGraphNode = {
    */
   last_year_session?: string | null
   /**
-   * Last Year Session Type
-   */
-  last_year_session_type?: string | null
-  /**
    * Last Year Bunk
    */
   last_year_bunk?: string | null
@@ -24464,7 +24460,7 @@ export type WaitlistEnrolledSessionCount = {
   /**
    * Session Type
    *
-   * Its session_type, by which the page prints the name
+   * Its session_type
    */
   session_type: string
   /**
@@ -24625,7 +24621,7 @@ export type WaitlistSessionBreakdown = {
   /**
    * Session Type
    *
-   * Its session_type, by which the page prints the name
+   * Its session_type
    */
   session_type: string
   /**
