@@ -2284,6 +2284,9 @@ class RequestOrchestrator:
                 logger.error(f"Failed to save bunk request: {e}")
                 outcome = CreateOutcome.FAILED
 
+            if outcome is not CreateOutcome.FAILED:
+                self._settle_form_age(bunk_request)
+
             if outcome is CreateOutcome.CREATED:
                 saved_requests.append(bunk_request)
                 self._track_request_stats(bunk_request)
@@ -2297,6 +2300,23 @@ class RequestOrchestrator:
             logger.info(f"Skipped {self._stats['requests_skipped_existing']} request(s) that already exist")
 
         return saved_requests
+
+    def _settle_form_age(self, saved: BunkRequest) -> None:
+        """After an older or younger from the form or the dropdown is saved, see whether the two still agree."""
+        answers = (SourceField.BUNK_REQUEST_FORM, SourceField.SOCIALIZE_WITH)
+        if saved.request_type != RequestType.AGE_PREFERENCE or saved.source_field not in answers:
+            return
+        requester = saved.requester_cm_id
+        try:
+            status = self.request_repository.settle_form_age(requester, saved.year, saved.session_cm_id)
+        except Exception as e:
+            # Both could be resolved against each other, so the answer waits for the next run.
+            logger.error(f"Could not compare the form's and the dropdown's age preference of {requester}: {e}")
+            if source_id := self._source_request_ids.get((requester, saved.source_field)):
+                self._failed_source_request_ids.add(source_id)
+            return
+        if status and saved.source_field == SourceField.BUNK_REQUEST_FORM:
+            saved.status = status  # the run counts and shows it as it was left
 
     def _hold_back_failed_ai_calls(self, ai_parse_results: list[ParseResult]) -> None:
         """Hold back each answer whose AI call failed (rejected, or still failing after the retries).

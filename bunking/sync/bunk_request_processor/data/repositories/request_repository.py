@@ -207,6 +207,73 @@ class RequestRepository:
             deleted += 1
         return deleted
 
+    def settle_form_age(self, requester_cm_id: int, year: int, session_cm_id: int) -> RequestStatus | None:
+        """Compare the older or younger the form's text asks for with the dropdown's, on the requests as stored.
+
+        When they disagree the form's request waits for staff, and when they agree one that waited is resolved again.
+        The deduplicator does the first for two answers read in one run. A request staff worked on is never changed.
+        Raises when a request cannot be read or saved.
+
+        Returns:
+            The form request's new status, or None when it stays as it is
+        """
+        requests = self.pb.collection("bunk_requests")
+        form_field, dropdown_field = SourceField.BUNK_REQUEST_FORM, SourceField.SOCIALIZE_WITH
+        rows: list[Any] = requests.get_full_list(
+            query_params={
+                "filter": f"requester_id = {int(requester_cm_id)} && year = {int(year)}"
+                f" && session_id = {int(session_cm_id)} && request_type = '{pb_escape(RequestType.AGE_PREFERENCE.value)}'"
+                f" && (source_field = '{pb_escape(form_field)}' || source_field = '{pb_escape(dropdown_field)}')"
+            }
+        )
+        by_field = {row.source_field: row for row in rows}
+        form, dropdown = by_field.get(form_field), by_field.get(dropdown_field)
+        if form is None or dropdown is None or self._is_staff_work(form):
+            return None
+        if dropdown.merged_into or dropdown.status == RequestStatus.DECLINED.value:
+            return None
+        if not dropdown.age_preference_target:
+            return None
+
+        changes: dict[str, Any] = {}
+        agree = form.age_preference_target == dropdown.age_preference_target
+        if not agree:
+            # An older dropdown answer merged into this request is not what the family says any more.
+            metadata = self._metadata(form)
+            sources = metadata.get("merged_sources") or []
+            left = [source for source in sources if source.get("source_field") != dropdown_field]
+            if len(left) < len(sources):
+                changes["metadata"] = {**metadata, "merged_sources": left}
+        was, now = RequestStatus.RESOLVED, RequestStatus.PENDING
+        if agree:
+            was, now = now, was
+        if form.age_preference_target and form.status == was.value:
+            changes["status"] = now.value
+        if changes:
+            requests.update(form.id, changes)
+        return now if "status" in changes else None
+
+    def _is_staff_work(self, row: Any) -> bool:
+        """Whether staff edited, made or merged the request by hand (isStaffWork in
+        pocketbase/sync/reconcile_request_lifecycle.go)."""
+        return bool(
+            row.staff_touched
+            or row.merged_into
+            or SourceField.MANUAL in (self._string_list(row.source_fields) or [])
+            or self._metadata(row).get("merged_from")
+        )
+
+    @staticmethod
+    def _metadata(row: Any) -> dict[str, Any]:
+        """The metadata column of a stored row: PocketBase hands it back decoded, older rows as text."""
+        value = getattr(row, "metadata", None)
+        if isinstance(value, str) and value:
+            try:
+                value = json.loads(value)
+            except json.JSONDecodeError:
+                logger.warning(f"Error parsing metadata for request {row.id}")
+        return value if isinstance(value, dict) else {}
+
     def _map_to_db(self, request: BunkRequest) -> dict[str, Any]:
         """Map BunkRequest model to database format
 
@@ -398,16 +465,6 @@ class RequestRepository:
         - requester_id (not requester_person_id)
         - requestee_id (not requested_person_id)
         """
-        # Parse metadata - handle both JSON string and dict (PocketBase varies by version)
-        metadata: dict[str, Any] = {}
-        if hasattr(db_record, "metadata") and db_record.metadata:
-            if isinstance(db_record.metadata, dict):
-                metadata = db_record.metadata
-            elif isinstance(db_record.metadata, str):
-                try:
-                    metadata = json.loads(db_record.metadata)
-                except json.JSONDecodeError:
-                    logger.warning(f"Error parsing metadata for request {db_record.id}")
 
         # Get field values with fallback for attribute access
         def get_field(record: Any, name: str, default: Any = None) -> Any:
@@ -429,7 +486,7 @@ class RequestRepository:
             csv_position=get_field(db_record, "csv_position"),
             year=get_field(db_record, "year"),
             status=RequestStatus(get_field(db_record, "status")),
-            metadata=metadata,
+            metadata=self._metadata(db_record),
             id=get_field(db_record, "id"),  # PocketBase record ID for updates
             source_fields=self._string_list(get_field(db_record, "source_fields")),
             merged_into=get_field(db_record, "merged_into") or None,

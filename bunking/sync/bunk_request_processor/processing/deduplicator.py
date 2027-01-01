@@ -51,35 +51,26 @@ def _resolve_source(req: BunkRequest) -> str:
         return "family"
 
 
-def _is_conflicting_age_preference_pair(group_requests: list[BunkRequest]) -> bool:
-    """Return True when the group is exactly two AGE_PREFERENCE requests — one from
-    SourceField.BUNK_REQUEST_FORM and one from SourceField.SOCIALIZE_WITH — and their
-    age_preference metadata values are both present but differ.
+def _split_disagreeing_age_answers(age_requests: list[BunkRequest]) -> list[list[BunkRequest]]:
+    """One camper's age requests as [the form's side, the dropdown's side], each led by that answer's own request.
 
-    This is the Stage 3a conflict case: prose-derived age direction contradicts the
-    boolean dropdown direction, so both rows must survive for staff review instead of
-    being silently merged.
+    Only when the form's text asks for older and the dropdown for younger, or the other way round; otherwise one
+    list, as given. What else asks (a staff note) goes with the answer it agrees with, or else with the form's.
     """
-    if len(group_requests) != 2:
-        return False
-    fields = {r.source_field for r in group_requests}
-    if fields != {SourceField.BUNK_REQUEST_FORM, SourceField.SOCIALIZE_WITH}:
-        return False
-    targets = [r.metadata.get("age_preference") for r in group_requests]
-    # Both must be non-None strings and they must differ
-    if targets[0] is None or targets[1] is None:
-        return False
-    return bool(targets[0] != targets[1])
-
-
-def _split_age_pref_pair(
-    group_requests: list[BunkRequest],
-) -> tuple[BunkRequest, BunkRequest]:
-    """Return (bunk_with_row, socialize_with_row) from a two-element group known to
-    contain exactly one BUNK_WITH and one SOCIALIZE_WITH AGE_PREFERENCE request."""
-    bunk_with_req = next(r for r in group_requests if r.source_field == SourceField.BUNK_REQUEST_FORM)
-    socialize_with_req = next(r for r in group_requests if r.source_field == SourceField.SOCIALIZE_WITH)
-    return bunk_with_req, socialize_with_req
+    form = next((r for r in age_requests if r.source_field == SourceField.BUNK_REQUEST_FORM), None)
+    dropdown = next((r for r in age_requests if r.source_field == SourceField.SOCIALIZE_WITH), None)
+    if form is None or dropdown is None:
+        return [age_requests]
+    asked = dropdown.metadata.get("age_preference")
+    if not asked or form.metadata.get("age_preference") in (None, asked):
+        return [age_requests]
+    form_side, dropdown_side = [form], [dropdown]
+    for request in age_requests:
+        if request is form or request is dropdown:
+            continue
+        agrees = request.source_field != form.source_field and request.metadata.get("age_preference") == asked
+        (dropdown_side if agrees else form_side).append(request)
+    return [form_side, dropdown_side]
 
 
 @dataclass
@@ -187,20 +178,6 @@ class Deduplicator:
                 # No duplicates in batch
                 kept_requests.append(group_requests[0])
             else:
-                # Stage 3a: conflict-target detection for parent age_preference pairs.
-                # When a bunk_with-parsed AGE_PREFERENCE and a socialize_with AGE_PREFERENCE
-                # exist for the same person but carry different targets (e.g., prose="older"
-                # vs boolean="younger"), the bunk_with-derived row is demoted to pending for
-                # staff review. Both rows survive — no merge.
-                if _is_conflicting_age_preference_pair(group_requests):
-                    bunk_with_req, socialize_with_req = _split_age_pref_pair(group_requests)
-                    bunk_with_pending = copy.replace(bunk_with_req, status=RequestStatus.PENDING)
-                    kept_requests.append(bunk_with_pending)
-                    kept_requests.append(socialize_with_req)
-                    # No entry in duplicate_groups: these are not merged duplicates,
-                    # they are kept as distinct records for staff review.
-                    continue
-
                 # Tiebreak: SOURCE_FIELD_PRIORITY (materiality rank), then confidence.
                 # bunk_with > not_bunk_with > bunking_notes/internal_notes (tied) >
                 # socialize_with. Within rank, higher confidence wins.
@@ -213,16 +190,23 @@ class Deduplicator:
                     reverse=True,
                 )
 
-                primary = sorted_requests[0]
-                duplicates = sorted_requests[1:]
+                # A form text and a dropdown that disagree on older or younger both stay, and the form's
+                # request waits for staff. RequestRepository.settle_form_age is the same rule for answers
+                # read in different runs.
+                sides = [sorted_requests]
+                if key[2] == RequestType.AGE_PREFERENCE:
+                    sides = _split_disagreeing_age_answers(sorted_requests)
+                if len(sides) > 1:
+                    sides[0][0] = copy.replace(sides[0][0], status=RequestStatus.PENDING)
 
-                # Merge metadata from duplicates
-                self._merge_metadata(primary, duplicates)
-
-                kept_requests.append(primary)
-                duplicate_groups.append(DuplicateGroup(primary=primary, duplicates=duplicates, duplicate_key=key))
-
-                total_duplicates += len(duplicates)
+                for primary, *duplicates in sides:
+                    kept_requests.append(primary)
+                    if duplicates:
+                        self._merge_metadata(primary, duplicates)
+                        duplicate_groups.append(
+                            DuplicateGroup(primary=primary, duplicates=duplicates, duplicate_key=key)
+                        )
+                        total_duplicates += len(duplicates)
 
         # Compile statistics
         statistics = {
