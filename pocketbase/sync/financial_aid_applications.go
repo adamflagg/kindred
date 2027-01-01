@@ -325,6 +325,16 @@ func (s *FinancialAidApplicationsSync) Sync(ctx context.Context) error {
 	s.Stats.Created = created
 	s.Stats.Updated = updated
 	s.Stats.Errors = errs
+	// The writes stop quietly when the run is cancelled or out of time. Nothing below may run on
+	// rows that are not all written: not the sweep, the ask history or the intake rebuild.
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		if !s.DryRun && (created > 0 || updated > 0) {
+			if cpErr := s.forceWALCheckpoint(); cpErr != nil {
+				slog.Warn("WAL checkpoint failed", "error", cpErr)
+			}
+		}
+		return fmt.Errorf("writing financial aid applications interrupted: %w", ctxErr)
+	}
 	s.SyncSuccessful = true
 	if s.closedSeason {
 		logClosedSeasonUpdatesLeft(serviceNameFinancialAidApplications, year, s.Stats.WouldUpdate)

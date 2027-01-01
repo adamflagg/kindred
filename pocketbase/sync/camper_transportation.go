@@ -266,6 +266,11 @@ func (s *CamperTransportationSync) Sync(ctx context.Context) error {
 	if orphanErr != nil {
 		return wrapOrphanSweepError(orphanErr)
 	}
+	// The writes stop quietly when the run is cancelled or out of time, and a closed season or an
+	// empty table never reaches the sweep's own check.
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("writing camper transportation rows interrupted: %w", err)
+	}
 
 	slog.Info("Camper transportation extraction completed",
 		"year", year,
