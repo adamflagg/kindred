@@ -278,6 +278,13 @@ class ResolutionPipeline:
             strategy_attempts: list[dict[str, Any]] = []
 
             for strategy in self.strategies:
+                if (
+                    strategy.name == "phonetic_match"
+                    and (best_result.metadata or {}).get("ambiguity_reason") == "multiple_nickname_matches"
+                ):
+                    # "Alex" is short for both children. This step knows fewer short names, or hears one of the two
+                    # better, and would take her for the only one.
+                    continue
                 try:
                     result = strategy.resolve(
                         name=name,

@@ -2,6 +2,7 @@
 
 Tests the deduplication of bunk requests based on source priority."""
 
+import copy
 import sys
 from pathlib import Path
 
@@ -60,6 +61,22 @@ class TestDeduplicator:
         assert result.statistics["total_requests"] == 1
         assert result.statistics["unique_requests"] == 1
         assert result.statistics["duplicates_removed"] == 0
+
+    def test_an_old_note_with_the_full_name_does_not_settle_a_first_name_alone(self, deduplicator, base_request):
+        """The note was declined for its age: what the form says now still waits."""
+        waits = {"status": RequestStatus.PENDING, "disposition_reason": "first_name_grades_apart"}
+        form = copy.replace(base_request, **waits, metadata={"first_name_not_enough": "first_name_grades_apart"})
+        note = copy.replace(
+            base_request,
+            source_field="bunking_notes",
+            status=RequestStatus.DECLINED,
+            disposition_reason="stale_dated_note",
+            metadata={},
+        )
+
+        (kept,) = deduplicator.deduplicate_batch([note, form]).kept_requests
+
+        assert (kept.status, kept.disposition_reason) == (RequestStatus.PENDING, "first_name_grades_apart")
 
     def test_cross_source_bunk_with_requests_are_deduplicated(self, deduplicator, base_request):
         """Test that bunk_with requests from different sources ARE deduplicated.

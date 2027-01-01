@@ -54,12 +54,12 @@ class _Summer(_Camp):
         self.sessions[cm_id].session_type = "ag"
         self.tables["camp_sessions"][f"s{cm_id}"]["session_type"] = "ag"
 
-    def says(self, text: str, who: Any = None) -> None:
-        """An answer on the request form, Pilar's or another child's."""
+    def says(self, text: str, who: Any = None, field: str = FORM) -> None:
+        """An answer on the request form (or in a staff note), Pilar's or another child's."""
         who = who or self.pilar
-        self.answer(FORM, text)
-        row = self.tables["original_bunk_requests"].pop(FORM)
-        row.update(id=f"form {who.id}", requester=who.id, expand={"requester": who})
+        self.answer(field, text)
+        row = self.tables["original_bunk_requests"].pop(field)
+        row.update(id=f"{field} {who.id}", requester=who.id, expand={"requester": who})
         self.tables["original_bunk_requests"][row["id"]] = row
 
     def pilars(self) -> list[tuple[int, str, str]]:
@@ -221,6 +221,42 @@ async def test_the_ais_pick_says_why_it_waits() -> None:
 
     with patch.object(BatchProcessor, "batch_disambiguate", picks):
         await _run(camp)
+
+    assert camp.pilars() == [(QUIANA, "pending", GRADES_APART)]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("form", "note", "reason"),
+    [
+        ("Quiana", "Quiana Voss", "exact_match"),
+        ("Quiana Voss", "Quiana", "exact_match"),
+        ("not Quiana", "not Quiana Voss", "auto_resolved"),
+        ("not Quiana Voss", "not Quiana", "auto_resolved"),
+    ],
+)
+async def test_a_staff_note_or_the_form_with_her_full_name_settles_it(form: str, note: str, reason: str) -> None:
+    """The form and the note become one request, and one of them says which Quiana."""
+    camp = _Summer()
+    _two_children_of_that_name(camp, grade=8)
+    camp.says(form)
+    camp.says(note, field="bunking_notes")
+
+    await _run(camp)
+
+    assert camp.pilars() == [(QUIANA, "resolved", reason)]
+    (row,) = camp.requests().values()
+    assert "first_name_not_enough" not in row["metadata"]
+
+
+@pytest.mark.asyncio
+async def test_her_first_name_twice_still_waits() -> None:
+    camp = _Summer()
+    _two_children_of_that_name(camp, grade=8)
+    camp.says("Quiana")
+    camp.says("Quiana", field="bunking_notes")
+
+    await _run(camp)
 
     assert camp.pilars() == [(QUIANA, "pending", GRADES_APART)]
 

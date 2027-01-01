@@ -211,6 +211,17 @@ class TestMergeEndpointSuccess:
         metadata = store.row(second)["metadata"]
         assert (metadata["original_text"], metadata["note"]) == ("second", "added")
 
+    @pytest.mark.parametrize("note", ["before_session_move", "first_name_not_enough"])
+    def test_a_note_about_one_request_alone_is_not_copied(
+        self, store: FakeRequestStore, client: TestClient, note: str
+    ) -> None:
+        """After a split the nightly job would read it as the kept request's own."""
+        picked = store.request("picked", "bunk_request_form", metadata={"text": "x"})
+        other = store.request("other", "bunking_notes", requestee_id=OTHER_TARGET, metadata={note: "y"})
+
+        assert merge(client, picked, other).status_code == 200
+        assert note not in store.row(picked)["metadata"]
+
     def test_a_request_listed_twice_is_merged_once(
         self, store: FakeRequestStore, client: TestClient, form: str, note: str
     ) -> None:

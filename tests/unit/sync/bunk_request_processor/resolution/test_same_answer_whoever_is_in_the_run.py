@@ -250,6 +250,18 @@ class TestANicknameThatFitsTwo:
 
         assert _answer(camp.ask("Maggie Umber")) == (None, {FRIEND, NAMESAKE}, 0.5)
 
+    @pytest.mark.parametrize(
+        ("written", "one", "other"),
+        [("Alex Umber", "Alexander", "Alexis"), ("Abbey Umber", "Abby", "Abigail")],
+        ids=["the sound-alike step knows one of the two", "one of the two sounds alike"],
+    )
+    def test_the_sound_alike_step_does_not_settle_it(self, written: str, one: str, other: str) -> None:
+        camp = _Camp()
+        camp.add(NAMESAKE, f"{one} Umber", HIS)
+        camp.add(FRIEND, f"{other} Umber", HIS)
+
+        assert _answer(camp.ask(written)) == (None, {FRIEND, NAMESAKE}, 0.5)
+
     def test_the_one_in_his_session_wins(self) -> None:
         camp = _Camp()
         camp.add(NAMESAKE, "Madeline Umber", OTHER)
