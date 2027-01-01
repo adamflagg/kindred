@@ -281,11 +281,17 @@ func (s *QuestRegistrationsSync) Sync(ctx context.Context) error {
 	if orphanErr != nil {
 		return wrapOrphanSweepError(orphanErr)
 	}
+	// The writes stop quietly when the run is cancelled or out of time, and a closed season or an
+	// empty table never reaches the sweep's own check.
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("writing Quest registrations interrupted: %w", err)
+	}
 
 	slog.Info("Quest registrations extraction completed",
 		"year", year,
 		"created", s.Stats.Created,
 		"updated", s.Stats.Updated,
+		"skipped", s.Stats.Skipped,
 		"deleted", s.Stats.Deleted,
 		"errors", s.Stats.Errors,
 	)
@@ -1018,7 +1024,7 @@ func (s *QuestRegistrationsSync) loadExistingRecords(ctx context.Context, year i
 	return result, nil
 }
 
-// upsertRecords creates or updates Quest registration records
+// upsertRecords creates Quest registration records and updates the stored ones that differ.
 func (s *QuestRegistrationsSync) upsertRecords(
 	ctx context.Context,
 	records map[string]*questRegistrationRecord,
@@ -1122,16 +1128,16 @@ func (s *QuestRegistrationsSync) upsertRecords(
 		record.Set("bus_alt_pickup", rec.busAltPickup)
 		record.Set("bus_alt_phone", rec.busAltPhone)
 
-		// A closed season leaves a stored row as it is (closed_season_create_only.go). This job has
-		// no comparison of its own -- an open run rewrites every stored row and counts it updated --
-		// so the fields set above are compared with what was loaded: a row that already matches is
-		// skipped, and only one that differs is an update left out. Nothing below runs for it.
+		// The fields set above are compared with what was loaded: a row that already matches is
+		// skipped, never rewritten.
+		if exists && !recordDiffersFromStored(record) {
+			s.Stats.Skipped++
+			continue
+		}
+		// A closed season leaves a stored row as it is (closed_season_create_only.go): one that
+		// differs is counted as an update left out. Nothing below runs for it.
 		if exists && s.closedSeasonRun {
-			if recordDiffersFromStored(record) {
-				s.Stats.WouldUpdate++
-			} else {
-				s.Stats.Skipped++
-			}
+			s.Stats.WouldUpdate++
 			continue
 		}
 		if s.DryRun { // only a closed season's dry run gets here: it counts, it never writes
