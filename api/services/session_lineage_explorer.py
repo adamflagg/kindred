@@ -23,6 +23,7 @@ from api.schemas.session_lineages import (
     SessionLineageExplorerResponse,
 )
 from api.services.financial_aid_program_labels import BMITZVAH_FALLBACK, FAMILY_WORDS
+from api.utils.cancelled import is_cancelled
 from bunking.session_lineage import (
     FOLD_TYPES,
     ROLE_DUPLICATE,
@@ -79,8 +80,17 @@ class _Explorer:
             ref: linked_to(self.lineages, ref, has_row=ref in self.rows, is_holder=self.is_holder) for ref in self.live
         }
         self.season = {ref: lineage.position for ref in self.live if (lineage := self.lineages.lineage_of(*ref))}
-        self.shown = [ref for ref in self.live if self.season[ref] >= EXPLORER_FIRST_SEASON]
+        # A cancelled session is hidden. Its link stays, and a later session's is shown running on over it.
+        self.cancelled = {ref for ref, session in self.live.items() if is_cancelled(session)}
+        self.shown = [
+            ref for ref in self.live if self.season[ref] >= EXPLORER_FIRST_SEASON and ref not in self.cancelled
+        ]
         self.newest = max((self.season[ref] for ref in self.shown), default=EXPLORER_FIRST_SEASON)
+
+    def came_from(self, ref: Ref) -> tuple[Ref, ...]:
+        """What the page shows a session linked to: past a cancelled one, whatever that one was linked to."""
+        found = ([other] if other not in self.cancelled else self.came_from(other) for other in self.links[ref])
+        return tuple(dict.fromkeys(chain.from_iterable(found)))
 
     def is_holder(self, ref: Ref) -> bool:
         return ref[1] in self.holders[ref[0]]
@@ -124,6 +134,9 @@ class _Explorer:
         name, row, before = str(self.live[ref].name), self.rows.get(ref), self.last_season(ref)
         if row is not None:
             return "renamed" if row.reviewed_name and row.reviewed_name != name else None
+        # Past a cancelled one, as the link shown is (`came_from`), while the history is its id's own.
+        while before is not None and (hidden := _ref(before)) in self.cancelled:
+            before = self.last_season(hidden) if self.by_id(hidden) else None
         if before is None:
             return None
         if str(before.name) != name:
@@ -132,9 +145,11 @@ class _Explorer:
         return "inherited_offset" if last_row is not None and last_row.lineage_season else None
 
     def not_same(self, ref: Ref) -> str | None:
-        """The session a "new" one would be linked to by its id if nobody had said otherwise."""
+        """The session a "new" one would be linked to by its id if nobody had said otherwise. None when it is hidden."""
         before = self.last_season(ref)
-        if before is None or self.is_holder(_ref(before)) or self.season[_ref(before)] != self.season[ref] - 1:
+        if before is None or _ref(before) in self.cancelled or self.is_holder(_ref(before)):
+            return None
+        if self.season[_ref(before)] != self.season[ref] - 1:
             return None
         return str(before.name)
 
@@ -165,7 +180,9 @@ class _Explorer:
         """The session it is filed under, when that one is beside it: the same season and tab."""
         session = self.live[ref]
         parent = _parent(session)
-        if parent == ref or parent not in self.live or self.season[parent] != self.season[ref]:
+        if parent == ref or parent not in self.live or parent in self.cancelled:
+            return None
+        if self.season[parent] != self.season[ref]:
             return None
         return parent if _TAB_OF[self.live[parent].session_type] == _TAB_OF[session.session_type] else None
 
@@ -205,6 +222,8 @@ class _Explorer:
             if self.is_holder(ref):
                 continue
             for other in map(_ref, self.lineages.same_session_in(*ref, self.season[ref])):
+                if other in self.cancelled:
+                    continue
                 into, from_ = frame_of[ref], frame_of[other]
                 if into == from_ or self.is_holder(other):
                     continue
@@ -249,7 +268,7 @@ def _nights(session: Any) -> int | None:
 def _riders(sessions: Iterable[Any]) -> dict[Ref, list[ExplorerRider]]:
     riders: dict[Ref, list[ExplorerRider]] = {}
     for s in sorted(sessions, key=lambda s: (str(s.name), session_order(s))):
-        if s.session_type in FOLD_TYPES and not _is_retired(s):
+        if s.session_type in FOLD_TYPES and not _is_retired(s) and not is_cancelled(s):
             riders.setdefault(_parent(s), []).append(ExplorerRider(name=str(s.name), session_type=s.session_type))
     return riders
 
@@ -259,7 +278,9 @@ def _untracked(sessions: Iterable[Any], seasons: Iterable[int], parents: Collect
     counts: dict[int, dict[str, int]] = {season: {} for season in seasons}
     for s in sessions:
         type_ = str(s.session_type or "")
-        if type_ in SCOPE_TYPES or _is_retired(s) or (type_ in FOLD_TYPES and _parent(s) in parents):
+        if type_ in SCOPE_TYPES or _is_retired(s) or is_cancelled(s):
+            continue
+        if type_ in FOLD_TYPES and _parent(s) in parents:
             continue
         if (of := counts.get(int(s.year))) is not None:
             of[type_] = of.get(type_, 0) + 1
@@ -283,7 +304,7 @@ def explorer_payload(rows: Sequence[StoredRow], sessions: Sequence[Any]) -> Sess
             continue
         state = page.state(ref)
         linked = state == "linked"
-        links = page.links[ref] if linked else ()
+        links = page.came_from(ref) if linked else ()
         by_id = linked and page.by_id(ref)
         served.append(
             ExplorerSession(

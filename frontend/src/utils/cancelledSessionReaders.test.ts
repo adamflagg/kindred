@@ -15,7 +15,6 @@ const WORK_LEFT: Record<string, Record<string, string>> = {
   'lane 3: Analytics': {
     'hooks/useMetricsSessions.ts': 'the session picker',
     'hooks/useSeasonHasRows.ts': 'does the season have anything to show',
-    'hooks/useSeasonIndex.ts': "a picked session's match in another season",
   },
   'lane 4: boards, lists, camper pages': {
     // Summer
@@ -39,14 +38,6 @@ const WORK_LEFT: Record<string, Record<string, string>> = {
     // Requests
     'components/admin/ProcessRequestOptions.tsx': 'the session picker',
     'components/debug/ParseAnalysisTab.tsx': 'the session picker',
-    // Campers, a camper's page, the family panel
-    'components/AllCampersView.tsx': 'the session picker and the list',
-    'components/CamperDetailsPanel.tsx': "a camper's sessions",
-    'hooks/camper/fetchCamperJourney.ts': "the sessions of a camper's past years",
-    'hooks/camper/useCamperEnrollment.ts': "a camper's sessions",
-    'hooks/camper/useScenarioCabins.ts': "a camper's cabin in each plan, by session",
-    'hooks/camper/useSiblings.ts': "a sibling's sessions",
-    'providers/camperHistoryRead.ts': "a camper's past cabins, by session",
   },
   'lane 5: Camperships': {
     'hooks/camperships/useAidSessionCatalog.ts': 'the session pickers and Rules',
@@ -55,6 +46,10 @@ const WORK_LEFT: Record<string, Record<string, string>> = {
 }
 
 const READS_ON_PURPOSE: Record<string, string> = {
+  'hooks/camper/fetchCamperJourney.ts':
+    'names the main session of an all-gender one already let through; the two carry the same mark',
+  'hooks/useSeasonIndex.ts':
+    'a part that ran is matched through its cancelled main session; sessionForSeason.ts opens none',
   'components/SessionNamesGate.tsx':
     'the names of every session, for Manage > Registration and the Audit Log too',
 }

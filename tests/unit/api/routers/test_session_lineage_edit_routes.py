@@ -34,7 +34,7 @@ class Database:
         self.conn.execute("PRAGMA journal_mode=WAL")  # as PocketBase keeps it; the API's connection is read-only
         self.conn.executescript(
             """CREATE TABLE camp_sessions (year NUMERIC, cm_id NUMERIC, name TEXT, session_type TEXT, start_date TEXT,
-                   end_date TEXT, parent_id NUMERIC, retired_at TEXT);
+                   end_date TEXT, parent_id NUMERIC, retired_at TEXT, cancelled_at TEXT);
                CREATE TABLE session_lineages (year NUMERIC, session_cm_id NUMERIC, lineage_key TEXT, role TEXT,
                    lineage_season NUMERIC DEFAULT 0, note TEXT DEFAULT '', reviewed_name TEXT DEFAULT '', updated TEXT);"""
         )
@@ -42,7 +42,7 @@ class Database:
     def session(self, year: int, cm_id: int, name: str, type_: str = "main", start: str = "06-20") -> None:
         dates = (f"{year}-{start} 00:00:00.000Z", f"{year}-{start[:3]}28 00:00:00.000Z")
         self.conn.execute(
-            "INSERT INTO camp_sessions VALUES (?, ?, ?, ?, ?, ?, 0, '')", (year, cm_id, name, type_, *dates)
+            "INSERT INTO camp_sessions VALUES (?, ?, ?, ?, ?, ?, 0, '', '')", (year, cm_id, name, type_, *dates)
         )
         self.conn.commit()
 

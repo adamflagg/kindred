@@ -27,6 +27,7 @@ import type {
   CampSessionsResponse,
 } from '../../types/pocketbase-types'
 import { sortEnrolledFirst } from '../../utils/enrollmentSort'
+import { RUNNING_FILTER } from '../../utils/cancelled'
 import { queryKeys } from '../../utils/queryKeys'
 import { earliestSessionStart } from '../../utils/displayAge'
 import { fetchParentMainSessions } from './fetchCamperJourney'
@@ -121,7 +122,7 @@ export function useSiblings(
             viewer === 'adult'
               ? buildCamperJourneySessionTypeFilter()
               : buildKidProgramSessionTypeFilter()
-          const enrollmentFilter = `person_id = ${siblingPerson.cm_id} && year = ${currentYear} && status_id = 2 && retired_at = "" && (${sessionTypeFilter})`
+          const enrollmentFilter = `person_id = ${siblingPerson.cm_id} && year = ${currentYear} && status_id = 2 && retired_at = "" && (${sessionTypeFilter}) && session.${RUNNING_FILTER}`
 
           const attendees = await pb
             .collection('attendees')

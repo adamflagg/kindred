@@ -1,4 +1,4 @@
-// Capture proof for family `chip` (03b, commit A): the Adult / Family, LIVE and CANCELLED chips on
+// Capture proof for family `chip` (03b, commit A): the Adult / Family and LIVE chips on
 // the weekend lander. Mocks follow pages/WeekendSessionList.test.tsx.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
@@ -27,14 +27,7 @@ const COUNTS = {
   units_family_available: 79,
 }
 
-function weekend(over: {
-  id: number
-  name: string
-  type: string
-  start: string
-  end: string
-  status?: string
-}) {
+function weekend(over: { id: number; name: string; type: string; start: string; end: string }) {
   return {
     session: {
       session_id: `sess_${String(over.id)}`,
@@ -43,7 +36,6 @@ function weekend(over: {
       session_type: over.type,
       start_date: over.start,
       end_date: over.end,
-      ...(over.status ? { status: over.status } : {}),
     },
     counts: COUNTS,
   }
@@ -92,22 +84,5 @@ describe('chip capture 03b: weekend session list', () => {
       ],
     }
     expectFixture('chip', 'weekend-session-list-live', renderList())
-  })
-
-  it('pages/WeekendSessionList.tsx:256 family cancelled', () => {
-    summaryQuery.data = {
-      year: 2026,
-      weekends: [
-        weekend({
-          id: 1000004,
-          name: 'Family Camp 4',
-          type: 'family',
-          start: '2026-08-07 07:00:00.000Z',
-          end: '2026-08-10 07:00:00.000Z',
-          status: 'cancelled',
-        }),
-      ],
-    }
-    expectFixture('chip', 'weekend-session-list-cancelled', renderList())
   })
 })

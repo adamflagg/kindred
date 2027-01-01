@@ -98,6 +98,7 @@ import { KIT_GLYPH_BTN_ON_GREEN } from '../kit/tokens'
 import { LoadError, FailedLine } from '../kit/QueryGuard'
 import { useRetryFailedReads } from '../hooks/useRetryFailedReads'
 import { EmptyPanel, LoadingBlock, StateLine } from '../kit/States'
+import { RUNNING_FILTER } from '../utils/cancelled'
 import { NOT_MERGED_AWAY } from '../utils/bunkRequestFilters'
 import { calledFullName, calledName } from '../utils/nickname'
 
@@ -347,7 +348,7 @@ export default function CamperDetailsPanel({
 
       const sessionTypeFilter = buildSummerSessionTypeFilter()
       const attendees = await pb.collection('attendees').getFullList<AttendeesResponse>({
-        filter: `person_id = ${personId} && year = ${currentYear} && retired_at = "" && (${sessionTypeFilter})`,
+        filter: `person_id = ${personId} && year = ${currentYear} && retired_at = "" && (${sessionTypeFilter}) && session.${RUNNING_FILTER}`,
         expand: 'session',
       })
 

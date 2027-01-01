@@ -321,6 +321,7 @@ describe('CamperDetailsPanel', () => {
       await waitFor(() => expect(mockGetFullListAttendees).toHaveBeenCalled())
       const arg = mockGetFullListAttendees.mock.calls[0]?.[0] as { filter?: string }
       expect(arg.filter).toContain('&& retired_at = ""')
+      expect(arg.filter).toContain('&& session.cancelled_at = ""')
     })
 
     it('shows loading spinner while fetching camper data', async () => {

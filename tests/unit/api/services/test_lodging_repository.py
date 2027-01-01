@@ -2753,56 +2753,58 @@ class TestCachedByYearSingleFlight:
         assert lock_before is not lock_after, "invalidate_all must drop stale per-key locks"
 
 
-class TestFetchSessionStatuses:
-    """The staff-owned cancelled flag (kindred#2092).
-
-    CampMinder's Sessions API exposes no status or registration-availability
-    concept, so nothing syncs this. It is keyed on (session_cm_id, year) --
-    CampMinder reuses session ids across years -- and read as a MAP so the
-    caller never has to scan a list per weekend.
-    """
+class TestACancelledWeekendIsLeftOut:
+    """Camp never ran it, so it is on no list, nobody was at it, and its link finds nothing (api/utils/cancelled.py)."""
 
     @pytest.mark.asyncio
-    async def test_reads_the_whole_season_keyed_by_campminder_id(self, repo: LodgingRepository, pb: MagicMock) -> None:
-        pb.collection.return_value.get_full_list.return_value = [
-            _record(session_cm_id=1000001, year=2026, status="cancelled"),
-            _record(session_cm_id=1000002, year=2026, status="active"),
-        ]
-
-        statuses = await repo.fetch_session_statuses(2026)
-
-        pb.collection.assert_called_with("lodging_session_status")
-        assert _last_query(pb)["filter"] == "year = 2026"
-        assert statuses == {1000001: "cancelled", 1000002: "active"}
+    @pytest.mark.parametrize(
+        ("read", "args"), [("fetch_weekend_sessions", (2026,)), ("fetch_session", (2026, 1000001))]
+    )
+    async def test_it_is_not_among_the_weekends(
+        self, repo: LodgingRepository, pb: MagicMock, read: str, args: tuple[int, ...]
+    ) -> None:
+        await getattr(repo, read)(*args)
+        assert _last_query(pb)["filter"].endswith(" && cancelled_at = ''")
 
     @pytest.mark.asyncio
-    async def test_a_season_with_no_rows_is_an_empty_map_not_an_error(
+    @pytest.mark.parametrize(
+        ("read", "args"),
+        [
+            ("fetch_person_teen_assignments", (3200001,)),
+            ("fetch_person_journey_attendees", (3200001, 2026)),
+            ("fetch_person_journey_assignments", (3200001, 2026)),
+            ("fetch_prior_household_cm_ids", (2026,)),
+            ("fetch_family_enrolled_household_cm_ids", (2025,)),
+            ("fetch_family_enrolled_attendees", (2025,)),
+            ("fetch_prior_adult_person_cm_ids", (2026,)),
+            ("fetch_prior_adult_reg_person_cm_ids", (2026,)),
+            ("_fetch_weekend_touched_household_ids", (2026,)),
+            ("_household_touched_weekend_session", (2026, "hh_1")),
+        ],
+    )
+    async def test_its_sign_ups_are_nobodys(
+        self, repo: LodgingRepository, pb: MagicMock, read: str, args: tuple[Any, ...]
+    ) -> None:
+        await getattr(repo, read)(*args)
+        assert _last_query(pb)["filter"].endswith(" && session.cancelled_at = ''")
+
+    @pytest.mark.asyncio
+    async def test_the_household_journey_reads_it_to_know_its_cabin_is_no_stay(
         self, repo: LodgingRepository, pb: MagicMock
     ) -> None:
-        """ABSENCE OF A ROW MEANS ACTIVE, so an untouched season reads empty.
-
-        The migration seeds nothing on purpose; if this raised or returned a
-        sentinel, every weekend in every season before staff first used the
-        panel would have to be special-cased by the caller.
-        """
-        pb.collection.return_value.get_full_list.return_value = []
-
-        assert await repo.fetch_session_statuses(2026) == {}
+        pb.collection.return_value.get_full_list.return_value = [_record(id="person_1")]
+        await repo.fetch_household_family_attendees(2100001)
+        assert "cancelled_at" not in _last_query(pb)["filter"]
 
     @pytest.mark.asyncio
-    async def test_is_not_cached(self, repo: LodgingRepository, pb: MagicMock) -> None:
-        """Written from the browser, exactly like lodging_units (kindred#1963).
-
-        A cache hit here would keep showing a weekend as running for the TTL
-        after staff cancelled it, to buy back a read of at most a dozen rows.
-        """
-        pb.collection.return_value.get_full_list.return_value = [
-            _record(session_cm_id=1, year=2026, status="cancelled")
-        ]
-        await repo.fetch_session_statuses(2026)
-
-        pb.collection.return_value.get_full_list.return_value = []
-        assert await repo.fetch_session_statuses(2026) == {}
+    @pytest.mark.parametrize(
+        ("read", "arg"), [("fetch_person_adult_attendees", 3200001), ("fetch_adult_weekend_attendees", 2025)]
+    )
+    async def test_a_guests_cabins_read_it_to_know_which_cabin_was_typed_for_it(
+        self, repo: LodgingRepository, pb: MagicMock, read: str, arg: int
+    ) -> None:
+        await getattr(repo, read)(arg)
+        assert "cancelled_at" not in _last_query(pb)["filter"]
 
 
 class TestFetchRequestTextValues:

@@ -367,10 +367,11 @@ class MetricsSQLRepository:
         ]
 
     async def fetch_explorer_sessions(self) -> list[Any]:
-        """Every `camp_sessions` row, any type and season, retired ones included (the session lineage explorer and the
-        edit planner). Only here, not in MetricsRepository: those endpoints never read through PocketBase's client."""
+        """Every `camp_sessions` row, any type and season, retired and cancelled ones included (the session lineage
+        explorer, which hides the cancelled, and the edit planner). Only here, not in MetricsRepository: those endpoints
+        never read through PocketBase's client."""
         rows = self._query(
-            """SELECT year, cm_id, name, session_type, start_date, end_date, parent_id, retired_at
+            """SELECT year, cm_id, name, session_type, start_date, end_date, parent_id, retired_at, cancelled_at
                FROM camp_sessions ORDER BY year, cm_id"""
         )
         return [
@@ -383,6 +384,7 @@ class MetricsSQLRepository:
                 end_date=r["end_date"],
                 parent_id=int(r["parent_id"] or 0) or None,
                 retired_at=r["retired_at"] or "",
+                cancelled_at=r["cancelled_at"] or "",
             )
             for r in rows
         ]

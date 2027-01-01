@@ -376,9 +376,12 @@ describe('useCamperEnrollment', () => {
     expect(attendeeFilter).toContain('session.session_type = "tli"')
     // NG-02: a retired attendee row reads as deleted, and the filter's || list stays parenthesised.
     expect(attendeeFilter).toContain('&& retired_at = ""')
+    // A session camp cancelled is not one of theirs, nor is a cabin in it.
+    expect(attendeeFilter).toContain('&& session.cancelled_at = ""')
     // The assignment fetch stays summer-only (no teen types).
     const assignmentFilter = String(mockAssignmentsGetFullList.mock.calls[0]?.[0]?.filter ?? '')
     expect(assignmentFilter).not.toContain('"scit"')
+    expect(assignmentFilter).toContain('&& session.cancelled_at = ""')
   })
 
   // ==========================================================================

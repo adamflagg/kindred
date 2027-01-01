@@ -56,7 +56,6 @@ from api.schemas.lodging import (
     UnitBeds,
     WeekendRosterResponse,
     WeekendSessionListResponse,
-    WeekendSessionStatus,
     WeekendSessionSummary,
     WeekendSummaryEntry,
     WeekendSummaryResponse,
@@ -103,6 +102,7 @@ from api.services.person_housing_rules import (
 )
 from api.services.session_lineage_loader import load_session_lineages
 from api.utils.age import is_past_season
+from api.utils.cancelled import is_cancelled
 from api.utils.location_label import person_location
 from bunking.households.family_name import (
     distinct_nickname,
@@ -2469,8 +2469,7 @@ class LodgingRosterService:
         """The season's weekends without CampMinder's empty second copies. Both weekend lists start here.
 
         A copy is a session marked so in the lineage table (`fetch_holder_cm_ids`). It stays listed when anyone signed
-        up for it, a cabin row names it, or staff marked it cancelled: a cancelled weekend is never hidden
-        (kindred#2092). If any of these reads fails, every weekend is listed.
+        up for it or a cabin row names it. If any of these reads fails, every weekend is listed.
         """
         async with asyncio.TaskGroup() as tg:
             sessions_task = tg.create_task(self.repository.fetch_weekend_sessions(year))
@@ -2481,12 +2480,10 @@ class LodgingRosterService:
             return sessions
         try:
             in_use = await self.repository.fetch_weekends_in_use(year, marked)
-            statuses = await self.repository.fetch_session_statuses(year)
         except Exception as exc:
             logger.warning(f"Reading what the marked weekends of {year} hold failed, listing them all: {exc}")
             return sessions
-        empty = {cm_id for cm_id in marked - in_use if self._weekend_status(statuses.get(cm_id, "")) != "cancelled"}
-        return [session for session in sessions if _i(session, "cm_id") not in empty]
+        return [session for session in sessions if _i(session, "cm_id") not in marked - in_use]
 
     async def _fetch_holders_or_none(self, year: int) -> frozenset[int]:
         try:
@@ -2498,18 +2495,15 @@ class LodgingRosterService:
     async def list_sessions(self, year: int) -> WeekendSessionListResponse:
         async with asyncio.TaskGroup() as tg:
             rows_task = tg.create_task(self._fetch_listed_weekends(year))
-            # Never degraded to {}: no row means active, so a failed read would show a cancelled weekend as running.
-            statuses_task = tg.create_task(self.repository.fetch_session_statuses(year))
-            # Year-scoped like the status map above, and read once per COVERING
-            # JOB rather than per weekend: each is one filtered slice of
-            # `sync_runs` that answers every weekend that job dates.
+            # Year-scoped, and read once per COVERING JOB rather than per
+            # weekend: each is one filtered slice of `sync_runs` that answers
+            # every weekend that job dates.
             sync_ends_task = tg.create_task(self._fetch_sync_ends_or_silent(year))
 
-        statuses = statuses_task.result()
         sync_ends = sync_ends_task.result()
         return WeekendSessionListResponse(
             year=year,
-            sessions=[self._session_summary(row, statuses, sync_ends) for row in rows_task.result()],
+            sessions=[self._session_summary(row, sync_ends) for row in rows_task.result()],
         )
 
     @staticmethod
@@ -2551,38 +2545,19 @@ class LodgingRosterService:
                 return ended
         return ""
 
-    @staticmethod
-    def _weekend_status(raw: str) -> WeekendSessionStatus:
-        """One stored value -> the vocabulary this layer publishes.
-
-        TOTAL BY DESIGN, and it falls back to "active". The select is
-        widenable on purpose (owner, 2026-08-07: two values now so a third is
-        a value addition, not a type migration), so a value added to the
-        column before this layer knows it must not be rendered as a
-        cancellation -- telling staff a running weekend is cancelled is the
-        one error here that empties a board somebody is working.
-        """
-        return "cancelled" if raw == "cancelled" else "active"
-
     @classmethod
     def _session_summary(
         cls,
         row: Any,
-        statuses: Mapping[int, str],
         sync_ends: Mapping[str, Sequence[tuple[str, str]]] | None = None,
     ) -> WeekendSessionSummary:
         """One weekend's identity. Shared so the lander and the session list
         can never describe the same weekend differently.
 
-        `statuses` is the season's staff-owned status map keyed by CampMinder
-        id (kindred#2092). A weekend with no entry is ACTIVE -- the migration
-        seeds nothing, so absence of a row is the normal state and not a gap
-        to warn about.
-
         `sync_ends` is the year's housing-sync history per session type, newest
         first (kindred#2617, kindred#2760). It defaults to EMPTY rather than being required: no
         history is the honest shape when the read failed or nothing has run,
-        and it renders as silence. A failed `statuses` read has no such shape.
+        and it renders as silence.
         """
         session_cm_id = _i(row, "cm_id")
         session_type = _s(row, "session_type")
@@ -2594,7 +2569,6 @@ class LodgingRosterService:
             start_date=_s(row, "start_date"),
             end_date=_s(row, "end_date"),
             sort_order=_i(row, "sort_order"),
-            status=cls._weekend_status(statuses.get(session_cm_id, "")),
             male_only=_i(row, "gender_id") == 1,
             retired_at=_s(row, "retired_at"),
             housing_synced_at=cls._housing_synced_at(session_type, session_cm_id, sync_ends or {}),
@@ -3071,14 +3045,7 @@ class LodgingRosterService:
             adults_task = tg.create_task(self.repository.fetch_family_camp_adults(year))
             registrations_task = tg.create_task(self.repository.fetch_family_camp_registrations(year))
             aliases_task = tg.create_task(self.repository.count_open_unresolved_aliases(year))
-            # Season-scoped like the six above, and read HERE rather than per
-            # weekend for the same reason: it is one small table for the whole
-            # year, and the lander must badge from the same map `/sessions`
-            # reads or the two pages would disagree about a weekend.
-            #
-            # A failed read fails the lander, as on `/sessions`.
-            statuses_task = tg.create_task(self.repository.fetch_session_statuses(year))
-            # Season-scoped for the same reason, and wrapped: the lander must
+            # Season-scoped like the six above, and wrapped: the lander must
             # date a weekend exactly as `/sessions` does -- it links straight
             # to the page whose nav renders this, so two answers one click
             # apart would contradict each other -- and a freshness read must
@@ -3091,7 +3058,6 @@ class LodgingRosterService:
         adults_by_household = adults_task.result()
         registrations = registrations_task.result()
         unresolved_aliases = aliases_task.result()
-        statuses = statuses_task.result()
         sync_ends = sync_ends_task.result()
 
         async def _entry(session: Any) -> WeekendSummaryEntry:
@@ -3239,7 +3205,7 @@ class LodgingRosterService:
                 unit_index=unit_index,
             )
             return WeekendSummaryEntry(
-                session=self._session_summary(session, statuses, sync_ends),
+                session=self._session_summary(session, sync_ends),
                 counts=self._build_counts(unit_summaries, parties, unresolved_aliases, unit_index, free_spots_by_unit),
             )
 
@@ -3394,6 +3360,10 @@ class LodgingRosterService:
             if _i(attendee, "status_id") != ACTIVE_ENROLLED_STATUS_ID:
                 continue
             session = expand.get("session")
+            # A weekend camp cancelled is like a cancellation: nobody attended
+            # it, and the cabin typed before it is no stay either.
+            if is_cancelled(session):
+                continue
             identity = _child_identity(person)
             start = _as_date(_s(session, "start_date")) if session is not None else None
             if identity and start is not None:

@@ -28,6 +28,8 @@ interface Row {
   /** The season it belongs to, when CampMinder files it under another. */
   position?: number
   retired?: boolean
+  /** Camp never ran it: the index has it with its mark, and no page lists it. */
+  cancelled?: boolean
 }
 
 const ROWS: Row[] = [
@@ -101,6 +103,7 @@ function named(row: Row): NamedSession {
     session_type: row.type ?? 'main',
     parent_id: row.parent ?? 0,
     retired_at: row.retired ? '2027-02-01 10:00:00.000Z' : '',
+    cancelled_at: row.cancelled ? '2027-02-01 10:00:00.000Z' : '',
   }
 }
 
@@ -123,7 +126,7 @@ function indexOf(rows: readonly Row[]): SeasonIndexState {
 }
 
 const listOf = (rows: readonly Row[], year: number) =>
-  rows.filter((r) => r.year === year).map(named)
+  rows.filter((r) => r.year === year && !r.cancelled).map(named)
 
 /** What opens: the session's name, or the status with what it says. */
 function opens(
@@ -273,6 +276,12 @@ describe('changing the season (a flip)', () => {
     expect(opens('3a', 2027, { rows: [...noParent, gone], from })).toBe('Session 3a')
   })
 
+  it("opens a cancelled parent's session of another season for a part that ran", () => {
+    const rows = ROWS.map((r) => (r.year === 2026 && r.id === 1004 ? { ...r, cancelled: true } : r))
+    const from = { year: 2026, name: 'Session 3a' }
+    expect(opens('3a', 2027, { rows, from })).toBe('Session 3')
+  })
+
   it('names a session whose lineage runs that season only under another year', () => {
     const rows: Row[] = [
       { year: 2022, id: 2020, name: 'Winter Weekend', type: 'family', key: 'WINTER' },
@@ -359,6 +368,12 @@ describe('opening an address (a link)', () => {
   it('L4: with nothing here, it names the session and its season', () => {
     const rows = ROWS.filter((r) => !(r.year === 2027 && r.name === 'Session 3'))
     expect(opens('3a', 2027, { rows })).toBe('none: Session 3a 2026')
+  })
+
+  it('an address only a cancelled session was at is unknown', () => {
+    const rows = [...ROWS, { year: 2025, id: 1031, name: 'Session 9', cancelled: true }]
+    expect(opens('9', 2025, { rows })).toBe('unknown')
+    expect(opens('1031', 2026, { rows })).toBe('unknown')
   })
 
   it('a name no season ever used is unknown', () => {

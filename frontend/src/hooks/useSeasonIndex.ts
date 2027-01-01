@@ -3,7 +3,9 @@
  *
  * Two reads: the lineage map every season pairing uses, which carries no names, and the names, types
  * and parents, straight from `camp_sessions` as the board's own session list is read. An all-gender
- * cabin has no lineage, so only the second read knows it. Retired sessions are left out of both.
+ * cabin has no lineage, so only the second read knows it. Retired sessions are left out of both. A
+ * cancelled one comes with its mark: `sessionForSeason.ts` opens none, but a part of it that ran is
+ * matched through it.
  *
  * Inherits the queryClient defaults, as `useSessionLineages` does and for its reason.
  */
@@ -29,7 +31,7 @@ export function useSeasonIndex(): SeasonIndexRead {
     queryFn: (): Promise<NamedSession[]> =>
       pb.collection<NamedSession>('camp_sessions').getFullList({
         filter: 'retired_at = ""',
-        fields: 'year,cm_id,name,session_type,parent_id',
+        fields: 'year,cm_id,name,session_type,parent_id,cancelled_at',
         sort: 'year,cm_id',
       }),
     enabled: !isAuthLoading,

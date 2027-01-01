@@ -32,7 +32,7 @@ FILTERS = frozenset({"is_cancelled", "RUNNING_FILTER", "RUNNING_SIGN_UPS_FILTER"
 
 LANE_3_ANALYTICS = {
     "api/services/metrics_repository.py": "fetch_sessions and every sign-up read; fetch_lineage_sessions stays whole",
-    "api/services/metrics_sql_repository.py": "the same reads in SQL, and fetch_explorer_sessions (Session Lineage, lane 4)",
+    "api/services/metrics_sql_repository.py": "the same reads in SQL; fetch_explorer_sessions stays whole (Session Lineage hides them itself)",
 }
 
 LANE_4_BOARDS_AND_LISTS = {
@@ -63,8 +63,6 @@ LANE_4_BOARDS_AND_LISTS = {
     "bunking/sync/bunk_request_processor/social/social_graph.py": "friends of friends, and last year's cabins",
     # Weekends, the camper and family pages, Jotform, Geo Data
     "api/services/geo_service.py": "the people counted on Geo Data and on Analytics > Geographic",
-    "api/services/jotform_repository.py": "the Jotform weekends and their guests",
-    "api/services/lodging_repository.py": "the weekends, their guests, past weekends and the camper journey",
 }
 
 LANE_5_CAMPERSHIPS = {

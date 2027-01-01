@@ -217,7 +217,6 @@ def _repo(**overrides: Any) -> MagicMock:
         # The staff-owned cancelled flag (kindred#2092), keyed by CampMinder
         # session id. EMPTY is the honest default: the migration seeds
         # nothing, so absence of a row means active.
-        "fetch_session_statuses": {},
         # Successful runs of the housing-freshness job for the year, newest
         # first (kindred#2617). EMPTY is the honest default: a deployment with
         # no recorded run must show no timestamp, and every test that does not
@@ -449,6 +448,13 @@ class TestSessionLookup:
             await service.build_roster(2026, 9999999)
 
     @pytest.mark.asyncio
+    async def test_a_listed_weekend_says_nothing_about_being_cancelled(self) -> None:
+        """It would always say no: a cancelled weekend is on no list (api/utils/cancelled.py)."""
+        service = LodgingRosterService(_repo(fetch_weekend_sessions=[FAMILY_SESSION]))
+        listed = (await service.list_sessions(2026)).sessions[0]
+        assert "status" not in listed.model_dump()
+
+    @pytest.mark.asyncio
     async def test_list_sessions_maps_both_weekend_types(self) -> None:
         service = LodgingRosterService(_repo(fetch_weekend_sessions=[FAMILY_SESSION, ADULT_SESSION]))
 
@@ -488,120 +494,18 @@ class TestMaleOnlyWeekend:
         assert [s.male_only for s in result.sessions] == [False, False]
 
 
-class TestWeekendCancellation:
-    """kindred#2092: a cancelled weekend is STAFF-OWNED data.
-
-    CampMinder's Sessions API carries no status field, and neither derived
-    rule the issue tried survived measurement -- "attendee rows exist but none
-    are enrolled" fires on one owner-confirmed cancelled weekend and not on
-    another, because a weekend cancelled before anyone registered is
-    byte-identical to one that has not opened yet. So the flag is read from a
-    table nothing syncs, and every weekend without a row is ACTIVE.
-
-    BADGE, DO NOT HIDE: a cancelled weekend still holds lodging rows the sync
-    deliberately cannot clean up (1500000124), and deep links to it must keep
-    resolving, so it stays in both payloads.
-    """
-
+class TestAWeekendsSyncTime:
     @pytest.mark.asyncio
-    async def test_a_weekend_with_no_status_row_is_active(self) -> None:
-        service = LodgingRosterService(_repo(fetch_weekend_sessions=[FAMILY_SESSION, ADULT_SESSION]))
-
-        result = await service.list_sessions(2026)
-
-        assert [s.status for s in result.sessions] == ["active", "active"]
-
-    @pytest.mark.asyncio
-    async def test_a_cancelled_weekend_is_reported_cancelled_and_still_listed(self) -> None:
-        service = LodgingRosterService(
-            _repo(
-                fetch_weekend_sessions=[FAMILY_SESSION, ADULT_SESSION],
-                fetch_session_statuses={1000002: "cancelled"},
-            )
-        )
-
-        result = await service.list_sessions(2026)
-
-        assert [s.session_cm_id for s in result.sessions] == [1000001, 1000002]
-        assert [s.status for s in result.sessions] == ["active", "cancelled"]
-
-    @pytest.mark.asyncio
-    async def test_an_unrecognised_stored_value_reads_as_active(self) -> None:
-        """The select is widenable by decision (owner, 2026-08-07).
-
-        Two values today, more later. A value this layer does not know must
-        not be rendered as a cancellation -- saying a running weekend is
-        cancelled is the one error that empties a board staff are working.
-        """
-        service = LodgingRosterService(
-            _repo(
-                fetch_weekend_sessions=[FAMILY_SESSION],
-                fetch_session_statuses={1000001: "closed_for_registration"},
-            )
-        )
-
-        result = await service.list_sessions(2026)
-
-        assert [s.status for s in result.sessions] == ["active"]
-
-    @pytest.mark.asyncio
-    async def test_a_status_row_for_another_weekend_does_not_leak(self) -> None:
-        service = LodgingRosterService(
-            _repo(
-                fetch_weekend_sessions=[FAMILY_SESSION],
-                fetch_session_statuses={9999999: "cancelled"},
-            )
-        )
-
-        result = await service.list_sessions(2026)
-
-        assert [s.status for s in result.sessions] == ["active"]
-
-    @pytest.mark.asyncio
-    async def test_the_lander_summary_reports_the_same_status(self) -> None:
-        """The lander reads `/summary`, not `/sessions`.
-
-        Both build their identity block through `_session_summary`, so wiring
-        only one of them is exactly the half-fix that would leave the badge
-        invisible on the page it was asked for.
-        """
-        service = LodgingRosterService(
-            _repo(
-                fetch_weekend_sessions=[FAMILY_SESSION, ADULT_SESSION],
-                fetch_session_statuses={1000001: "cancelled"},
-            )
-        )
-
-        summary = await service.build_summary(2026)
-
-        assert [e.session.status for e in summary.weekends] == ["cancelled", "active"]
-
-    @pytest.mark.asyncio
-    @pytest.mark.parametrize("page", ["list_sessions", "build_summary"])
-    async def test_a_failed_status_read_is_no_list_of_running_weekends(self, page: str) -> None:
-        """No row means active, so an empty answer for a read that failed showed a cancelled weekend as running."""
-        repo = _repo(fetch_weekend_sessions=[FAMILY_SESSION, ADULT_SESSION])
-        repo.fetch_session_statuses = AsyncMock(side_effect=RuntimeError("down"))
-
-        with pytest.raises(ExceptionGroup) as raised:
-            await getattr(LodgingRosterService(repo), page)(2026)
-
-        assert [str(error) for error in raised.value.exceptions] == ["down"]
-
-    @pytest.mark.asyncio
-    async def test_a_failed_sync_time_leaves_only_the_time_blank(self) -> None:
+    async def test_a_failed_read_leaves_only_the_time_blank(self) -> None:
         """It is no fact about the weekend, so it never takes the page with it."""
-        repo = _repo(
-            fetch_weekend_sessions=[FAMILY_SESSION],
-            fetch_session_statuses={FAMILY_SESSION.cm_id: "cancelled"},
-        )
+        repo = _repo(fetch_weekend_sessions=[FAMILY_SESSION])
         repo.fetch_session_scoped_sync_ends = AsyncMock(side_effect=RuntimeError("down"))
         service = LodgingRosterService(repo)
 
         listed = (await service.list_sessions(2026)).sessions[0]
         landed = (await service.build_summary(2026)).weekends[0].session
 
-        assert [(w.status, w.housing_synced_at) for w in (listed, landed)] == [("cancelled", "")] * 2
+        assert [(w.session_cm_id, w.housing_synced_at) for w in (listed, landed)] == [(FAMILY_SESSION.cm_id, "")] * 2
 
 
 class TestEmptyCopiesOfAWeekend:
@@ -635,18 +539,6 @@ class TestEmptyCopiesOfAWeekend:
         assert await self._listed(repo) == ([FAMILY_SESSION.cm_id], [FAMILY_SESSION.cm_id])
         # Only the marked weekends are asked about, not the season's other marked sessions.
         repo.fetch_weekends_in_use.assert_awaited_with(2026, {FAMILY_SESSION.cm_id, ADULT_SESSION.cm_id})
-
-    @pytest.mark.asyncio
-    async def test_a_cancelled_weekend_stays_marked_or_not(self) -> None:
-        """Cancelled is staff's own word for a weekend (kindred#2092): the lists show it, greyed."""
-        cancelled = {FAMILY_SESSION.cm_id: "cancelled", ADULT_SESSION.cm_id: "cancelled"}
-        repo = _repo(
-            fetch_weekend_sessions=[FAMILY_SESSION, ADULT_SESSION],
-            fetch_holder_cm_ids=frozenset({FAMILY_SESSION.cm_id}),
-            fetch_session_statuses=cancelled,
-        )
-        both = [FAMILY_SESSION.cm_id, ADULT_SESSION.cm_id]
-        assert await self._listed(repo) == (both, both)
 
     @pytest.mark.asyncio
     async def test_a_season_without_copies_reads_nothing_more(self) -> None:
@@ -8131,6 +8023,24 @@ class TestHouseholdJourney:
         journey = await LodgingRosterService(repo).build_household_journey(2000001)
 
         assert journey.years == []
+
+    @pytest.mark.asyncio
+    async def test_a_year_whose_weekend_camp_cancelled_does_not_render(self) -> None:
+        """Nobody attended, and its cabin is the stale string of a cancellation, not a paper registration."""
+        weekend = _rec(
+            cm_id=1000001, name="Family Camp 1", start_date="2024-09-04", cancelled_at="2024-08-01 12:00:00Z"
+        )
+        row = self._family_row(2024, session=weekend)
+        repo = _journey_repo(
+            fetch_household_family_attendees=[row],
+            fetch_household_registration_cabins={2024: "Cedar Lodge"},
+            cabins_by_year={2024: {2000001: "Cedar Lodge"}},
+        )
+        assert (await LodgingRosterService(repo).build_household_journey(2000001)).years == []
+
+        weekend.cancelled_at = ""
+        years = (await LodgingRosterService(repo).build_household_journey(2000001)).years
+        assert [(year.year, year.housing) for year in years] == [(2024, "placed")]
 
     @pytest.mark.asyncio
     async def test_a_registration_with_no_cabin_and_no_child_does_not_render(self) -> None:

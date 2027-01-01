@@ -515,6 +515,25 @@ describe('allCampersUtils', () => {
       expect(result[0]?.name).toBe('Session 2')
     })
 
+    it('keeps a teen program that only a cancelled session puts inside the summer', () => {
+      const main = (name: string, start_date: string, end_date: string, cancelled_at = '') =>
+        createMockSession({ name, session_type: 'main', start_date, end_date, cancelled_at })
+      const sessions = [
+        main('Session 3', '2025-07-01', '2025-07-18'),
+        main('Session 4', '2025-07-20', '2025-08-10', '2025-05-01 12:00:00.000Z'),
+        createMockSession({
+          name: 'TLI: Rising 11th',
+          session_type: 'tli',
+          start_date: '2025-08-01',
+          end_date: '2025-08-12',
+        }),
+      ]
+      expect(getDropdownSessions(sessions).map((s: Session) => s.name)).toEqual([
+        'Session 3',
+        'TLI: Rising 11th',
+      ])
+    })
+
     it('should EXCLUDE legacy "teen" session_type (not in TEEN_PROGRAM_TYPES)', () => {
       // session_type 'teen' is not the same as 'scit' or 'tli'
       const sessions = [

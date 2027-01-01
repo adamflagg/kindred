@@ -18,6 +18,8 @@ from bunking.session_lineage_edits import Action, EditRefused, EditRequest, plan
 from tests.unit.test_session_lineage_edits import after, r
 from tests.unit.test_session_lineage_edits import s as plain
 
+CANCELLED = "2026-05-01 12:00:00.000Z"
+
 
 def s(year: int, cm_id: int, name: str, type: str = "main", start: str = "06-20", **extra: Any) -> Any:
     session = plain(year, cm_id, name, type, start)
@@ -555,6 +557,77 @@ def test_a_rider_with_no_parent_on_the_page_is_counted_as_untracked() -> None:
 def test_retired_sessions_are_not_served() -> None:
     sessions = [s(2026, 9100001, "Session A"), s(2027, 9100001, "Session A", retired_at="2026-12-01")]
     assert list(by_id([r(2027, 9100001, "ID:9100001")], sessions)) == ["2026:9100001"]
+
+
+def test_a_cancelled_session_is_hidden_and_the_link_runs_on_over_it() -> None:
+    sessions = [
+        s(2024, 9100001, "Session A"),
+        s(2025, 9100001, "Session A", cancelled_at=CANCELLED),
+        s(2025, 9100011, "Session A cabin", "ag", parent_id=9100001, cancelled_at=CANCELLED),
+        s(2026, 9100001, "Session A"),
+        s(2025, 9100002, "Session B", cancelled_at=CANCELLED),
+        s(2026, 9100002, "Session B"),
+        s(2025, 9100012, "School weekend", "school", cancelled_at=CANCELLED),
+    ]
+    payload = explorer_payload([], sessions)
+    found = {session.id: session for session in payload.sessions}
+    assert list(found) == ["2024:9100001", "2026:9100001", "2026:9100002"]
+    a, b = found["2026:9100001"], found["2026:9100002"]
+    assert (a.state, a.prev, a.gap) == ("linked", ["2024:9100001"], True)
+    # Nothing came before the cancelled one: still linked, so nobody is asked to link it.
+    assert (b.state, b.prev, b.gap) == ("linked", [], False)
+    assert payload.untracked == {2022: {}, 2023: {}, 2024: {}, 2025: {}, 2026: {}}
+    # Not marked, each is shown and linked as ever.
+    for session in sessions:
+        session.cancelled_at = ""
+    back = by_id([], sessions)
+    assert back["2026:9100001"].prev == ["2025:9100001"]
+    assert back["2026:9100002"].prev == ["2025:9100002"]
+
+
+def test_a_hidden_session_is_neither_a_rename_to_check_nor_named_on_a_card() -> None:
+    sessions = [
+        s(2024, 9100001, "Session A"),
+        s(2025, 9100001, "Session A online", cancelled_at=CANCELLED),
+        s(2026, 9100001, "Session A"),
+        s(2024, 9100002, "Session B"),
+        s(2025, 9100002, "Session B online", cancelled_at=CANCELLED),
+        s(2026, 9100002, "Session B online"),
+        s(2025, 9100003, "Session C online", cancelled_at=CANCELLED),
+        s(2026, 9100003, "Session C"),
+        s(2025, 9100004, "Session D online", cancelled_at=CANCELLED),
+        s(2026, 9100004, "Session D"),
+    ]
+    rows = [r(2026, 9100004, "SUM:session-d")]
+    found = by_id(rows, sessions)
+    # Compared with the session the card shows it linked to, and with none when there is none.
+    assert {key: session.check for key, session in found.items() if session.season == 2026} == {
+        "2026:9100001": None,
+        "2026:9100002": "renamed",
+        "2026:9100003": None,
+        "2026:9100004": None,
+    }
+    assert (found["2026:9100004"].state, found["2026:9100004"].not_same) == ("new", None)
+    for session in sessions:
+        session.cancelled_at = ""
+    back = by_id(rows, sessions)
+    assert [back[f"2026:910000{n}"].check for n in (1, 2, 3)] == ["renamed", None, "renamed"]
+    assert back["2026:9100004"].not_same == "Session D online"
+
+
+@pytest.mark.parametrize(("key", "prev"), [("SUM:session-y", []), ("ID:9100009", ["2024:9100009"])])
+def test_a_rename_is_not_looked_for_past_a_cancelled_session_that_did_not_follow_its_id(
+    key: str, prev: list[str]
+) -> None:
+    """Staff said the cancelled one was new, or continued another session: the id's older name is not this history's."""
+    sessions = [
+        s(2024, 9100001, "Session X"),
+        s(2024, 9100009, "Session Y"),
+        s(2025, 9100001, "Session Y", cancelled_at=CANCELLED),
+        s(2026, 9100001, "Session Y"),
+    ]
+    found = by_id([r(2025, 9100001, key)], sessions)["2026:9100001"]
+    assert (found.state, found.prev, found.check) == ("linked", prev, None)
 
 
 def test_a_tab_with_no_session_in_any_season_is_left_out() -> None:

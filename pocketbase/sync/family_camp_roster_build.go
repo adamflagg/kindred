@@ -208,11 +208,11 @@ func buildRosterBlocks(households []rosterHousehold, on time.Time) []HouseholdBl
 }
 
 // findRosterSession resolves (cm_id, year) to a camp_sessions record and refuses
-// anything that is not a Family Camp weekend.
+// anything that is not a Family Camp weekend. A cancelled weekend is not found.
 func findRosterSession(app core.App, year, sessionCMID int) (*core.Record, error) {
 	// Spaces around every operator: PocketBase's filter parser silently returns
 	// wrong results without them.
-	filter := fmt.Sprintf("cm_id = %d && year = %d", sessionCMID, year)
+	filter := RunningSessionsFilter(fmt.Sprintf("cm_id = %d && year = %d", sessionCMID, year))
 	records, err := app.FindRecordsByFilter("camp_sessions", filter, "", 1, 0)
 	if err != nil {
 		return nil, fmt.Errorf("finding session %d for %d: %w", sessionCMID, year, err)

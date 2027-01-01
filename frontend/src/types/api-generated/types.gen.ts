@@ -25087,10 +25087,6 @@ export type WeekendSessionSummary = {
    */
   sort_order?: number
   /**
-   * Status
-   */
-  status?: 'active' | 'cancelled'
-  /**
    * Male Only
    */
   male_only?: boolean

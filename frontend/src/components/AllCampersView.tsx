@@ -61,6 +61,7 @@ import { EmptyPanel, LoadingBlock } from '../kit/States'
 import { LoadError, FailedLine } from '../kit/QueryGuard'
 import { PageBandFrame } from '../kit/PageBand'
 import { Card } from '../kit/CardSurface'
+import { RUNNING_FILTER, runningOnly } from '../utils/cancelled'
 import { ToolbarRow, ToolbarText } from '../kit/ToolbarParts'
 import { ToolbarSearch } from '../kit/ToolbarSearch'
 import { KIT_GLYPH_BTN, KIT_GLYPH_BTN_ON_GREEN, KIT_LINK_CELL } from '../kit/tokens'
@@ -141,7 +142,7 @@ export default function AllCampersView() {
 
   // Fetch all valid sessions (summer camp types + teen programs for window-gated teen picker)
   const {
-    data: allSessions = [],
+    data: seasonSessions,
     isPending: sessionsPending,
     error: sessionsError,
     isLoadingError: sessionsFailed,
@@ -163,6 +164,9 @@ export default function AllCampersView() {
     },
   })
 
+  // The cancelled ones only bound the summer (`getDropdownSessions`); nothing else here knows them.
+  const allSessions = useMemo(() => runningOnly(seasonSessions ?? []), [seasonSessions])
+
   // Fetch all campers (summer camp types + teen programs; off-season teen
   // sessions are filtered out downstream via the window-gated dropdownSessions)
   const {
@@ -179,7 +183,7 @@ export default function AllCampersView() {
         ...TEEN_PROGRAM_TYPES,
       ])
       const yearFilter = `year = ${currentYear}`
-      const filter = formatFilter(`${sessionTypeFilter} && ${yearFilter}`)
+      const filter = formatFilter(`${sessionTypeFilter} && ${yearFilter} && ${RUNNING_FILTER}`)
 
       const validSessions = await pb.collection<Session>('camp_sessions').getFullList({
         filter,
@@ -264,7 +268,10 @@ export default function AllCampersView() {
     setBunkPick({ year: currentYear, id, name: allBunks.find((b) => b.id === id)?.name ?? '' })
   }
 
-  const dropdownSessions = useMemo(() => getDropdownSessions(allSessions), [allSessions])
+  const dropdownSessions = useMemo(
+    () => getDropdownSessions(seasonSessions ?? []),
+    [seasonSessions]
+  )
   const {
     value: filterSession,
     setValue: setFilterSession,

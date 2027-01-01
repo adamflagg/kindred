@@ -33,7 +33,8 @@ func newExportSchemaApp(t *testing.T) core.App {
 }
 
 // addExportCollections saves every collection the export configs name: the year ones with the
-// year field SyncYearData filters on, the global ones with no fields.
+// year field SyncYearData filters on, the global ones with no fields. A session has its name and its mark, and a
+// sign-up and a cabin assignment the session they are for.
 func addExportCollections(t *testing.T, app core.App) {
 	t.Helper()
 	for _, cfg := range append(GetReadableYearExports(), GetReadableGlobalExports()...) {
@@ -44,6 +45,23 @@ func addExportCollections(t *testing.T, app core.App) {
 		if err := app.Save(col); err != nil {
 			t.Fatalf("save %s: %v", cfg.Collection, err)
 		}
+	}
+	addCancelledAt(t, app)
+	find := func(name string) *core.Collection {
+		t.Helper()
+		col, err := app.FindCollectionByNameOrId(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return col
+	}
+	sessions := find("camp_sessions")
+	sessions.Fields.Add(&core.TextField{Name: "name"})
+	saveCollection(t, app, sessions)
+	for _, name := range []string{"attendees", "bunk_assignments"} {
+		col := find(name)
+		col.Fields.Add(&core.RelationField{Name: "session", CollectionId: sessions.Id, MaxSelect: 1})
+		saveCollection(t, app, col)
 	}
 }
 

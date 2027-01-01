@@ -1666,6 +1666,8 @@ class LodgingWriteService:
         """
         if not scenario:
             raise ValueError("push preview requires a scenario -- the live board cannot push onto itself")
+        # A weekend with no session, or a cancelled one, answers as the roster does.
+        await self._resolve_session_pb_id(year, session_cm_id)
         units = await self.repository.fetch_units(year)
         units_by_id = {str(getattr(u, "id", "") or ""): u for u in units}
         capacity_by_unit_id = self._capacity_by_unit_id(units)
