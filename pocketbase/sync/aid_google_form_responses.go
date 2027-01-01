@@ -331,6 +331,12 @@ func (s *AidGoogleFormResponsesSync) pull(
 	return nil
 }
 
+// massVanish is the mass-vanish guard, for this pull and Jotform's (jotform_submissions.go): of live
+// stored rows, missing are not among the returned ones. True: too many at once to be deletions.
+func massVanish(live, missing, returned int) bool {
+	return missing > 0 && (returned == 0 || live >= aidFormVanishGuardMin && (live-missing)*2 < live)
+}
+
 // planRows builds every row's parsed state and applies the mass-vanish guard.
 func (s *AidGoogleFormResponsesSync) planRows(
 	p *aidFormPull, responses []google.FormResponse, existing []*core.Record,
@@ -366,7 +372,7 @@ func (s *AidGoogleFormResponsesSync) planRows(
 			missing = append(missing, &aidFormRow{responseID: rec.GetString("response_id"), rec: rec})
 		}
 	}
-	if len(missing) > 0 && (len(responses) == 0 || live >= aidFormVanishGuardMin && (live-len(missing))*2 < live) {
+	if massVanish(live, len(missing), len(responses)) {
 		p.refused = fmt.Sprintf("refused: %d of %d responses missing", len(missing), live)
 		slog.Warn("Adult aid form pull: deletes refused by the mass-vanish guard",
 			"missing", len(missing), "live", live, "returned", len(responses))
