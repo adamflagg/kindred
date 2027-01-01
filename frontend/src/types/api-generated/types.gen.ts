@@ -18427,7 +18427,7 @@ export type RetentionMetricsResponse = {
   /**
    * Prior Unavailable Reason
    *
-   * Set with prior_basis 'unavailable': why the comparison cannot be worked out. 'registration_dates_unreadable': the compare year's dates could not be read; 'season_dates_unreadable' / 'no_registration_anchor': the season being viewed has dates that could not be read, or none set, so there is no day to compare at (MG-8)
+   * Set with prior_basis 'unavailable': why the comparison cannot be worked out. 'registration_dates_unreadable': the compare year's dates could not be read; 'season_dates_unreadable' / 'no_registration_anchor': the season being viewed has dates that could not be read, or none set, so there is no day to compare at (MG-8). Without same_point_of, only 'season_dates_unreadable': why season_live is not known
    */
   prior_unavailable_reason?:
     'registration_dates_unreadable' | 'season_dates_unreadable' | 'no_registration_anchor' | null

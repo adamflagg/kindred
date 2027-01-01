@@ -2,7 +2,7 @@
  * Registration › Overview with a session picked that is one part of a split, or that continues a merge: every
  * figure on the page counts every part together, as Analytics › Today does, and the page says which sessions.
  */
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import RegistrationOverview from './RegistrationOverview'
 import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegistrationData'
@@ -161,6 +161,34 @@ describe('RegistrationOverview with one part of a split picked', () => {
     expect(cells('Total placements').slice(-2)).toEqual(['50', '0'])
     expect(enrolledCard()).toHaveTextContent('In selected session')
     expect(listed()?.countedTogether).toBeUndefined()
+  })
+})
+
+describe('RegistrationOverview when the split and merged sessions could not be read', () => {
+  const words = /Which sessions split, merged or were added since 2025 could not be loaded/
+  const fails = (comparison: object | null) => {
+    const refetch = vi.fn()
+    show(null, metrics(2026, 84, PARTS), comparison, undefined, 2025)
+    vi.mocked(useOverviewPairs).mockReturnValue({
+      data: undefined,
+      error: new Error('timed out'),
+      refetch,
+    } as unknown as ReturnType<typeof useOverviewPairs>)
+    cleanup()
+    render(<RegistrationOverview />)
+    return refetch
+  }
+
+  it('keeps the page, says so over Session Details and asks again', () => {
+    const refetch = fails(THREE)
+    expect(enrolledCard()).toHaveTextContent('84')
+    fireEvent.click(within(screen.getByText(words)).getByRole('button', { name: 'Try again' }))
+    expect(refetch).toHaveBeenCalledOnce()
+  })
+
+  it('is silent with nothing to compare', () => {
+    fails(null)
+    expect(screen.queryByText(words)).toBeNull()
   })
 })
 

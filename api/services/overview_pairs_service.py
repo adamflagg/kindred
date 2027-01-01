@@ -31,6 +31,7 @@ from api.services.season_pairing import (
     with_ag,
 )
 from api.services.session_lineage_loader import load_session_lineages
+from bunking.config.errors import DatabaseUnavailableError
 
 if TYPE_CHECKING:
     from api.services.metrics_repository import MetricsRepository
@@ -44,6 +45,9 @@ async def overview_pairs(
     if prior_year == year:
         return none
     live = await read_live_same_point(repo, year, today)
+    if live.unavailable == "season_dates_unreadable":
+        # Not "no pairs", which the browser and the server would keep: the read failed, so it is asked again
+        raise DatabaseUnavailableError(f"The {year} registration dates could not be read")
     if live.unavailable is not None:
         return none
     cutoff: date | None = None

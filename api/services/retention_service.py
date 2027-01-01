@@ -129,6 +129,8 @@ class RetentionService:
         if with_season_live and same_point_of is None:
             season = await read_live_same_point(self.repo, compare_year, today)
             season_live = None if season.unavailable is not None else not season.over
+            if season.unavailable == "season_dates_unreadable":
+                prior_unavailable_reason = season.unavailable  # the server never keeps such an answer
         if same_point_of is not None:
             prior_basis = "final"
             live = await read_live_same_point(self.repo, same_point_of, today)

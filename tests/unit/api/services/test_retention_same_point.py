@@ -305,6 +305,20 @@ class TestRetentionSamePoint:
         result = await service.calculate_retention(PRIOR, CURRENT, today=today, with_season_live=True)
 
         assert result.season_live is live
+        assert result.prior_unavailable_reason is None
+
+    @pytest.mark.asyncio
+    async def test_a_seasons_own_read_says_when_its_dates_could_not_be_read(self) -> None:
+        """So the server does not keep the answer that cannot say whether the season is open."""
+        repo = _repo(BASE_ROWS + PRIOR_ROWS)
+        repo.fetch_registration_dates.side_effect = RuntimeError("config unavailable")
+
+        result = await RetentionService(repo).calculate_retention(
+            PRIOR, CURRENT, today=date(2026, 3, 2), with_season_live=True
+        )
+
+        assert (result.season_live, result.prior_basis) == (None, None)
+        assert result.prior_unavailable_reason == "season_dates_unreadable"
 
     @pytest.mark.asyncio
     async def test_a_comparison_read_does_not_speak_for_its_season(self) -> None:

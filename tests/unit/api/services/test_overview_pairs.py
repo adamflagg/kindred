@@ -12,6 +12,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from api.services.overview_pairs_service import overview_pairs
+from bunking.config.errors import DatabaseUnavailableError
 from bunking.session_lineage import LineageRow
 from tests.unit.api.conftest import create_mock_attendee, create_mock_session, wire_session_lineages
 from tests.unit.api.services.test_today_service import (
@@ -173,6 +174,14 @@ class TestLeftAlone:
     async def test_no_registration_dates_means_no_pairing(self) -> None:
         result = await _pairs(reg_dates={})
         assert (result.pairs, result.prior_basis) == ([], None)
+
+    @pytest.mark.asyncio
+    async def test_unreadable_registration_dates_fail_the_read(self) -> None:
+        """No pairs would be an answer to keep: the browser and the server would hold it as "nothing is linked"."""
+        repo = _repo_for_fill([], REG_DATES)
+        repo.fetch_registration_dates = AsyncMock(side_effect=RuntimeError("config unavailable"))
+        with pytest.raises(DatabaseUnavailableError):
+            await overview_pairs(repo, 2027, 2026, today=LIVE)
 
 
 # 2026's Session 2 holds two embedded sessions within its dates (one inside, one sharing its end) and Session 3 one.
