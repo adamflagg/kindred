@@ -33,6 +33,10 @@ const SESSIONS = [
   session(2026, 3001, 'TLI: Rising 11th', 'tli'),
   session(2027, 1012, 'Session 2 New'),
   session(2027, 1003, 'Session 3'),
+  // CampMinder gave Session 8's id to another session the next year
+  session(2026, 1008, 'Session 8', 'embedded'),
+  session(2027, 1008, 'Session 9', 'embedded'),
+  session(2027, 1018, 'Session 8 New', 'embedded'),
 ]
 const PEOPLE = [
   [1, 'Emma', 'Johnson', 1002],
@@ -43,6 +47,7 @@ const PEOPLE = [
   [5, 'Quiana', 'Voss', 2001],
   [6, 'Samuel', 'Johnson', 3001],
   [7, 'Riley', 'Sam', 1012],
+  [8, 'Zoe', 'Abrams', 1018],
 ] as const
 const LOADED = seasonIndex(
   lineageMap([
@@ -52,15 +57,26 @@ const LOADED = seasonIndex(
     { year: 2027, cm_id: 1003 },
     { year: 2026, cm_id: 1004 },
     { year: 2026, cm_id: 1006 },
+    { year: 2026, cm_id: 1008, key: 'EIGHT', type: 'embedded' },
+    { year: 2027, cm_id: 1008, key: 'NINE', type: 'embedded' },
+    { year: 2027, cm_id: 1018, key: 'EIGHT', type: 'embedded' },
   ]),
   SESSIONS
 )
 
-const state = vi.hoisted((): { year: number; index: unknown; csv: string; reads: number } => ({
+interface State {
+  year: number
+  index: unknown
+  csv: string
+  reads: number
+  sessionsFail: boolean
+}
+const state = vi.hoisted((): State => ({
   year: 2026,
   index: 'loading',
   csv: '',
   reads: 0,
+  sessionsFail: false,
 }))
 vi.mock('../hooks/useSeasonIndex', () => ({
   useSeasonIndex: () => ({ index: state.index as SeasonIndexState, error: null, retry: vi.fn() }),
@@ -71,6 +87,7 @@ vi.mock('../lib/pocketbase', () => ({
     collection: () => ({
       getFullList: ({ filter }: { filter: string }) => {
         state.reads += 1
+        if (state.sessionsFail) return Promise.reject(new Error('offline'))
         return Promise.resolve(
           SESSIONS.filter(
             (s) =>
@@ -162,6 +179,7 @@ beforeEach(() => {
   state.year = 2026
   state.index = LOADED
   state.csv = ''
+  state.sessionsFail = false
   window.history.replaceState({}, '', '/campers')
 })
 
@@ -172,10 +190,11 @@ describe('AllCampersView, several sessions at once', () => {
     fireEvent.click(button())
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
       '✓All Summer',
-      '✓At Camp3',
+      '✓At Camp4',
       '✓Session 2',
       '✓Session 3',
       '✓Session 4',
+      '✓Session 8',
       '✓Quests1',
       '✓Quest: Pacific Crest',
       '✓Teens1',
@@ -258,10 +277,56 @@ describe('AllCampersView, several sessions at once', () => {
     flip(2027)
     await shows(['Riley Sam'])
     expect(button()).toHaveAccessibleName('Session: Session 2 New')
+    // The address says what the page shows, so a shared link opens the same
+    await waitFor(() => expect(address()).toBe('?session=1012'))
     flip(2026)
     await shows(['Emma Johnson', 'Olivia Chen', 'Pilar Birdsong'])
     expect(button()).toHaveAccessibleName('Session: Session 2, Session 4')
+    await waitFor(() => expect(address()).toBe('?session=1002,1004'))
   })
+
+  it('follows a session of a link whose id is another session the next year', async () => {
+    window.history.replaceState({}, '', '/campers?session=1008')
+    const view = render(<AllCampersView />, { wrapper: createWrapper() })
+    await waitFor(() => expect(button()).toHaveAccessibleName('Session: Session 8'))
+    await screen.findByText('No campers found')
+    state.year = 2027
+    view.rerender(<AllCampersView />)
+    await shows(['Zoe Abrams'])
+    expect(button()).toHaveAccessibleName('Session: Session 8 New')
+    await waitFor(() => expect(address()).toBe('?session=1018'))
+    // Picking that other session by hand is a new pick, not the one the link had
+    fireEvent.click(button())
+    click('Session 8 New')
+    click('Session 9')
+    await waitFor(() => expect(button()).toHaveAccessibleName('Session: Session 9'))
+    await waitFor(() => expect(address()).toBe('?session=1008'))
+  })
+
+  it('keeps the link while the season is not known yet', async () => {
+    state.year = 0
+    window.history.replaceState({}, '', '/campers?session=1004')
+    const view = render(<AllCampersView />, { wrapper: createWrapper() })
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    expect(address()).toBe('?session=1004')
+    state.year = 2026
+    view.rerender(<AllCampersView />)
+    await shows(['Olivia Chen'])
+  })
+
+  it.each(['the sessions', "the other seasons' sessions"])(
+    'keeps the link when %s cannot be read',
+    async (what) => {
+      state.sessionsFail = what === 'the sessions'
+      state.index = 'failed'
+      const search = state.sessionsFail ? '?session=1004' : '?session=1012'
+      window.history.replaceState({}, '', `/campers${search}`)
+      render(<AllCampersView />, { wrapper: createWrapper() })
+      await waitFor(() => expect(screen.queryByText('Loading campers...')).toBeNull())
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(address()).toBe(search)
+    }
+  )
 
   it('keeps the row of a retired session in the open list once it is unticked', async () => {
     await open('?session=1007,1003')

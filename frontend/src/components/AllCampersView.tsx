@@ -272,7 +272,7 @@ export default function AllCampersView() {
     pick: sessionPick,
     setPick: setSessionPick,
     waitingFor,
-  } = useSessionFilter(currentYear, dropdownSessions, sessionsPending)
+  } = useSessionFilter(currentYear, dropdownSessions, seasonSessions === undefined)
   const sessionRelationships = useMemo(
     () => getSessionRelationshipsForCamperView(allSessions),
     [allSessions]
