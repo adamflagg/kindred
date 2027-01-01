@@ -35,6 +35,7 @@ class ResolutionPipeline:
         self.cache = None
         self.spread_filter: SpreadFilter | None = None
         self._person_sessions: dict[int, list[int]] | None = None
+        self._enrolled_sessions: dict[int, list[int]] | None = None
         self._sessions_over: Collection[int] = ()
 
     def add_strategy(self, strategy: ResolutionStrategy) -> None:
@@ -49,15 +50,23 @@ class ResolutionPipeline:
         """Set spread filter for age/grade validation"""
         self.spread_filter = spread_filter
 
-    def set_person_sessions(self, person_sessions: dict[int, list[int]], sessions_over: Collection[int] = ()) -> None:
+    def set_person_sessions(
+        self,
+        person_sessions: dict[int, list[int]],
+        sessions_over: Collection[int] = (),
+        enrolled_sessions: dict[int, list[int]] | None = None,
+    ) -> None:
         """Set pre-loaded person-to-session mappings from orchestrator.
 
         When set, batch_resolve() uses these instead of calling
         bulk_get_sessions_for_persons(), avoiding per-chunk DB round-trips.
         An empty dict is treated as "not set" so the fallback path still runs.
         `sessions_over` is the sessions that have ended: no request is filed under one any more.
+        `enrolled_sessions` is the whole season, for a run of only some sessions: `person_sessions` then holds only
+        those, and a child of another session must not read as not enrolled.
         """
         self._person_sessions = person_sessions
+        self._enrolled_sessions = enrolled_sessions or person_sessions
         self._sessions_over = sessions_over
 
     def batch_resolve(self, requests: list[tuple[str, int, int | None, int | None]]) -> list[ResolutionResult]:
@@ -184,10 +193,10 @@ class ResolutionPipeline:
         # otherwise fall back to bulk_get_sessions_for_persons (for tests, CLI tools).
         # Empty dict is falsy, so a season with no enrollments falls through to the DB path.
         # (A failed orchestrator load raises, so it never gets here.)
-        if self._person_sessions:
+        if self._enrolled_sessions:
             # Every enrolled child, not only this run's: the strategies look through the whole season, and a child
             # without a session here reads as not enrolled.
-            for person_id, sessions in self._person_sessions.items():
+            for person_id, sessions in self._enrolled_sessions.items():
                 if sessions:
                     session_id = sessions[0]  # Primary bunking session
                     for year in years:

@@ -5,13 +5,16 @@ Everything here runs the real pipeline with its four real strategies over made-u
 
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 
 from bunking.sync.bunk_request_processor.core.models import Person
 from bunking.sync.bunk_request_processor.data.cache.temporal_name_cache import TemporalNameCache
+from bunking.sync.bunk_request_processor.data.data_access_context import DataAccessContext
 from bunking.sync.bunk_request_processor.data.repositories import AttendeeRepository, PersonRepository
 from bunking.sync.bunk_request_processor.name_resolution.filters.spread_filter import SpreadFilter
+from bunking.sync.bunk_request_processor.orchestrator.orchestrator import RequestOrchestrator
 from bunking.sync.bunk_request_processor.resolution.interfaces import ResolutionResult
 from bunking.sync.bunk_request_processor.resolution.resolution_pipeline import ResolutionPipeline
 from bunking.sync.bunk_request_processor.resolution.strategies import (
@@ -42,6 +45,7 @@ class _Camp:
         self.sessions: dict[int, list[int]] = {}
         # What PocketBase would say about anyone the run does not know: a cancelled place is still a session there.
         self.in_the_database: dict[int, int] = {}
+        self.run_of: int | None = None  # a run of only this session
         self.add(TARIQ, "Tariq Castellanos", *(his_sessions or (HIS,)))
 
     def add(self, cm_id: int, name: str, *sessions: int, grade: int = 6, **details: Any) -> None:
@@ -70,7 +74,12 @@ class _Camp:
         for strategy in (ExactMatchStrategy, FuzzyMatchStrategy, PhoneticMatchStrategy, SchoolDisambiguationStrategy):
             pipeline.add_strategy(strategy(persons, attendees))
         pipeline.set_spread_filter(SpreadFilter(grade_spread=2, age_spread_months=24))
-        pipeline.set_person_sessions(self.sessions)
+        in_the_run = {
+            who: kept
+            for who, all_of_hers in self.sessions.items()
+            if (kept := [s for s in all_of_hers if s == self.run_of])
+        }
+        pipeline.set_person_sessions(in_the_run if self.run_of else self.sessions, enrolled_sessions=self.sessions)
         return pipeline.batch_resolve([(n, who, s, YEAR) for n, who, s in [(name, TARIQ, HIS), *also_in_the_run]])[0]
 
 
@@ -137,6 +146,40 @@ class TestTheRunDoesNotDecide:
 
         assert alone.method == "phonetic_match"
         assert _answer(alone) == _answer(full) == (FRIEND, set(), 0.65)
+
+    @pytest.mark.parametrize("written", ["Koko Chooku", "Maggie Umber", "Margaret Umber"])
+    def test_a_child_of_another_session_is_as_sure_in_a_run_of_one_session(self, written: str) -> None:
+        camp = _Camp()
+        camp.add(FRIEND, "Keiko Chukwu", OTHER)
+        camp.add(NAMESAKE, "Margaret Umber", OTHER)
+
+        everyone = camp.ask(written)
+        camp.run_of = HIS
+
+        assert _who(everyone) is not None
+        assert _answer(camp.ask(written)) == _answer(everyone)
+
+    def test_a_run_of_one_session_still_knows_every_session(self) -> None:
+        rows = {
+            "camp_sessions": [SimpleNamespace(cm_id=s, session_type="main") for s in (HIS, OTHER)],
+            "attendees": [
+                SimpleNamespace(expand={"person": SimpleNamespace(cm_id=who), "session": SimpleNamespace(cm_id=s)})
+                for who, s in ((TARIQ, HIS), (FRIEND, OTHER))
+            ],
+        }
+        empty = SimpleNamespace(items=[], total_items=0)
+        pb = Mock(
+            collection=lambda table: Mock(
+                get_full_list=Mock(return_value=rows.get(table, [])), get_list=Mock(return_value=empty)
+            )
+        )
+        context = Mock(spec=DataAccessContext, pb_client=pb)
+        config = {"provider": "openai", "api_key": "test-key", "model": "gpt-6-luna"}
+
+        run = RequestOrchestrator(year=YEAR, session_cm_ids=[HIS], ai_config=config, data_context=context)
+
+        assert run.resolution_pipeline._person_sessions == {TARIQ: [HIS]}
+        assert run.resolution_pipeline._enrolled_sessions == {TARIQ: [HIS], FRIEND: [OTHER]}
 
 
 class TestEverySessionOfAChildCounts:
@@ -272,6 +315,15 @@ class TestAFirstNameAndInitial:
         camp.add(FRIEND, "Margaret Umber", HIS, preferred_name="Maggie")
 
         assert _answer(camp.ask(written)) == (FRIEND, set(), 0.8)
+
+    @pytest.mark.parametrize("written", ["Fiona L", "Fiona L."])
+    def test_an_initial_that_fits_two_is_not_settled_by_sound(self, written: str) -> None:
+        """A bare "L" sounds like "Lee", and not like "Lindqvist"."""
+        camp = _Camp()
+        camp.add(FRIEND, "Fiona Lindqvist", HIS)
+        camp.add(NAMESAKE, "Fiona Lee", HIS)
+
+        assert _answer(camp.ask(written)) == (None, {FRIEND, NAMESAKE}, 0.5)
 
     def test_a_longer_ending_keeps_its_full_stop(self) -> None:
         camp = _Camp()

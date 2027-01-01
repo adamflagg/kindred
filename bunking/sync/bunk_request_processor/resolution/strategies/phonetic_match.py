@@ -493,6 +493,10 @@ class PhoneticMatchStrategy(BaseMatchStrategy):
             # No last name — phonetic matching requires both first and last
             return ResolutionResult(confidence=0.0, method=self.name, metadata={"reason": "no_phonetic_match"})
 
+        if len(parsed.last) == 1:
+            # An initial has no sound of its own: "L" has the code of "Lee", so a Lee won over a Lindqvist.
+            return ResolutionResult(confidence=0.0, method=self.name, metadata={"reason": "last_name_is_an_initial"})
+
         # Use all_persons as fallback pool when candidates not provided (single-name targets
         # may pass all_persons but no filtered candidates).  If neither is provided, fetch
         # from the repository once and share across all helpers.

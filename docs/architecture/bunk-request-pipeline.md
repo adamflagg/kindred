@@ -417,7 +417,7 @@ D. AI CANDIDATE RESOLUTION (if AI provided candidate list)
 
 If no fast path resolved the name, try strategies in order. First confident match wins.
 
-**A name gives the same answer whoever else is in the run.** Every strategy reads a child's sessions from the map of the season's enrolled campers (`_person_sessions`), all of them and not only the first. A child who is not in the map is not enrolled; the strategies don't ask the database about her.
+**A name gives the same answer whoever else is in the run.** Every strategy reads a child's sessions from the map of the season's enrolled campers (`_enrolled_sessions`), all of them and not only the first, also in a run of only some sessions. A child who is not in the map is not enrolled; the strategies don't ask the database about her.
 
 **Before the strategies:**
 
@@ -462,6 +462,8 @@ Three algorithms:
 3. **Nickname groups** (bidirectional group membership): confidence ~0.75
 
 Session adjustments: same session +0.05, different session -0.20, not enrolled -0.05.
+
+A last name of one letter ("Noah D") is skipped here: an initial has no sound of its own, and its code is that of any short last name.
 
 #### Strategy 4: School Disambiguation (`resolution/strategies/school_disambiguation.py`)
 

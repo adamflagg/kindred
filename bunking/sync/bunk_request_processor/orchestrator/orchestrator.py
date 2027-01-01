@@ -653,7 +653,9 @@ class RequestOrchestrator:
 
         # Load person-session mapping and pass to resolution pipeline
         self._load_person_sessions()
-        self.resolution_pipeline.set_person_sessions(self._person_sessions, self._sessions_over)
+        self.resolution_pipeline.set_person_sessions(
+            self._person_sessions, self._sessions_over, self._enrolled_sessions
+        )
         self.conflict_detector.set_enrolled_sessions(self._enrolled_sessions)
 
         logger.info(
