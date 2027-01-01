@@ -849,3 +849,89 @@ describe('a season with no units yet (#3511)', () => {
     )
   })
 })
+
+describe('another season picked in the header', () => {
+  const NEXT = [
+    { id: 'n1', name: 'Cabin A', code: 'cabin-a', area: 'area_1' },
+    { id: 'n3', name: 'Cabin B', code: 'cabin-b', area: 'area_1' },
+  ]
+  const tick = (name: string) => fireEvent.click(screen.getByRole('checkbox', { name }))
+  const bar = () => screen.queryByRole('button', { name: /Confirm \d+ selected/ })
+
+  /** The panel on 2026, and the way to another season, which waits for that one's cabins. */
+  async function open2026() {
+    listLodgingUnits.mockImplementation((year: number) =>
+      Promise.resolve((year === 2026 ? UNITS : NEXT).map((u) => fixtureUnit(u)))
+    )
+    const page = (currentYear: number) => (
+      <QueryClientProvider client={client}>
+        <CurrentYearContext.Provider value={{ ...YEAR_CONTEXT, currentYear }}>
+          <LodgingUnitsPanel />
+        </CurrentYearContext.Provider>
+      </QueryClientProvider>
+    )
+    const { rerender } = render(page(2026))
+    await screen.findByText('North Lodge')
+    return async (year: number) => {
+      rerender(page(year))
+      await screen.findByText('Cabin A')
+      await waitFor(() =>
+        expect(screen.queryAllByText('North Lodge')).toHaveLength(year === 2026 ? 1 : 0)
+      )
+    }
+  }
+
+  /** A confirm on its way: it answers when `finish` is called. */
+  function holdConfirm() {
+    let finish = (_count: number) => {}
+    confirmLodgingUnits.mockImplementationOnce(
+      () =>
+        new Promise<number>((resolve) => {
+          finish = resolve
+        })
+    )
+    return (count: number) => act(async () => finish(count))
+  }
+
+  it('unticks the cabins of the season left, so Confirm only ever covers what is on screen', async () => {
+    const show = await open2026()
+    tick('Select Cabin A')
+    tick('Select Cabin B')
+    expect(bar()).toHaveTextContent('Confirm 2 selected')
+
+    await show(2027)
+    expect(bar()).not.toBeInTheDocument()
+
+    tick('Select Cabin B')
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm 1 selected' }))
+    expect(confirmLodgingUnits.mock.calls).toEqual([[['n3']]])
+  })
+
+  it('a confirm that ends then leaves the ticks made there', async () => {
+    const finish = holdConfirm()
+    const show = await open2026()
+    tick('Select Cabin A')
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm 1 selected' }))
+
+    await show(2027)
+    tick('Select Cabin B')
+    await finish(1)
+
+    expect(bar()).toHaveTextContent('Confirm 1 selected')
+  })
+
+  it('a confirm that ends leaves a cabin opened since open, with what was typed', async () => {
+    const finish = holdConfirm()
+    const show = await open2026()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm Cabin A' }))
+
+    await show(2027)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Cabin B' }))
+    fireEvent.change(await screen.findByDisplayValue('Cabin B'), { target: { value: 'Cabin Bee' } })
+    await finish(1)
+    // Long enough for a closing dialog to be gone.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)))
+
+    expect(screen.getByDisplayValue('Cabin Bee')).toBeInTheDocument()
+  })
+})

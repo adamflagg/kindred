@@ -165,9 +165,8 @@ export function useRetainedDialog<T>(options?: UseRetainedDialogOptions): Retain
 
   // Both bail out by identity when there is nothing to change. React compares
   // with Object.is, so returning `s` unchanged skips the re-render entirely --
-  // and a no-op close is not hypothetical: LodgingUnitsPanel.refresh() calls
-  // close() on every save, including saves made while the editor is already
-  // shut. The hand-rolled `setEditorOpen(false)` this replaced bailed out for
+  // and a no-op close is not hypothetical: a save that ends after staff shut
+  // the editor calls close() too. The hand-rolled `setEditorOpen(false)` this replaced bailed out for
   // free because it set a boolean to the value it already held; an object
   // spread does not, so the bail-out has to be written.
   const close = useCallback(() => {
