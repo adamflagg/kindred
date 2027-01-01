@@ -17,6 +17,7 @@ from api.services.financial_aid_grants_register import Placement, RegisterRow
 from api.services.financial_aid_intake_types import UNKNOWN_EQUITY
 from api.services.financial_aid_march_file import march_shares
 from api.services.financial_aid_to_place import placement_outcome, reclaw
+from api.services.season_facts_rules import SeasonFactsRules
 from bunking.financial_aid.decisions.budget import committed_money
 from bunking.financial_aid.decisions.holds import MANUAL_HOLD
 from tests.unit.api.services.decisions_fakes import (
@@ -30,6 +31,7 @@ from tests.unit.api.services.decisions_fakes import (
     seed_request,
 )
 from tests.unit.api.services.financial_aid_fakes import YEAR, intake_rules
+from tests.unit.api.services.season_facts_fakes import FakeFacts, prices_of
 from tests.unit.api.services.test_financial_aid_decisions_service import EMMA, _event, _posted, _service
 from tests.unit.api.services.test_financial_aid_holds_service import _hold
 from tests.unit.bunking.financial_aid.fixtures import with_lever
@@ -236,6 +238,19 @@ async def test_money_campminder_took_back_stops_counting(ticked: bool) -> None:
 
 
 @pytest.mark.asyncio
+async def test_an_unconfirmed_duplicate_keeps_its_posted_money_there_too() -> None:
+    """Owner, 2026-10-02: staff still resolve the pair in Requests > Duplicates, whatever its session did."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA, status="duplicate_pending")
+    seed_line(store, 9001, "1500", posted=T0, reversed_at=JUN1)
+    _posted(store, EMMA, 1, "1500")
+    season = await _season(store)
+    assert _committed(season) == Decimal(1500)
+    (again,) = reclaw(season, season.ledger, [EMMA])
+    assert not again.rounds[0].clawed_back
+
+
+@pytest.mark.asyncio
 async def test_a_posting_marked_by_hand_that_campminder_never_showed_stands() -> None:
     store = FakeDecisionsStore()
     seed_request(store, EMMA)
@@ -260,6 +275,26 @@ async def test_a_past_date_counts_what_campminder_held_then() -> None:
     then = await service.past_season(YEAR, date(2027, 5, 1))
     later = await service.past_season(YEAR, date(2027, 6, 5))
     assert (_committed(then), _committed(later)) == (Decimal(1500), Decimal(0))
+
+
+@pytest.mark.asyncio
+async def test_a_date_before_the_mark_reads_as_it_did_then() -> None:
+    """The mark counts from the day staff made it: a May date still shows the offer that was open in May."""
+
+    async def no_grants(year: int) -> list[RegisterRow]:
+        return []
+
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    store.requests[EMMA] = replace(store.requests[EMMA], equity=UNKNOWN_EQUITY)
+    log_seeded(store, SEEDED)
+    facts = FakeFacts(prices={YEAR: prices_of(intake_rules())}, cancelled={YEAR: {SESSION_2: JUN1}})
+    rules = SeasonFactsRules(_rules(marked=False), facts)
+    service = FinancialAidDecisionsService(store, rules, no_grants, clock=lambda: JUL1)
+    then = await service.past_season(YEAR, date(2027, 5, 1))
+    later = await service.past_season(YEAR, date(2027, 6, 5))
+    assert [s.priced[EMMA].rounds[0].status for s in (then, later)] == ["needs_offer", "held"]
+    assert (await service.season(YEAR)).priced[EMMA].rounds[0].status == "held"
 
 
 @pytest.mark.asyncio

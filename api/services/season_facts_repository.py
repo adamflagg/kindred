@@ -14,14 +14,14 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Final
 
 from api.constants.collections import SESSION_LINEAGES
 from api.services.financial_aid_decisions_repository import FinancialAidDecisionsRepository
 from api.services.pb_read import pb_read_all
-from api.utils.cancelled import cancelled_cm_ids
+from api.utils.cancelled import cancelled_marks
 from api.utils.pb_filters import pb_escape
 from api.utils.session_metrics import SUMMER_TEEN_TYPES, get_summer_window, is_summer_teen_session
 from bunking.financial_aid.decisions.rounds import fold_rounds, only_a_match
@@ -181,7 +181,7 @@ class SeasonFactsRepository:
             year=year,
             application_deadline=_deadline(year, rows),
             prices={p.cm_id: p for p in prices},
-            cancelled=cancelled_cm_ids(sessions),
+            cancelled={cm_id: datetime.fromisoformat(at) for cm_id, at in cancelled_marks(sessions).items()},
         )
 
     async def _paired_adult_regs(self, year: int, refs: Sequence[SessionRef]) -> dict[int, int]:

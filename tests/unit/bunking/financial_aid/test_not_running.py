@@ -251,8 +251,9 @@ def _match_due(priced: PricedRequest) -> Decimal:
         ("3399", "0", "0", "needs_offer"),  # short of the match, so a later round's money
         ("3400", "0", "400", "held"),  # the match's own money
         ("3401", "0", "400", "needs_offer"),
-        ("3100", "100", "400", "needs_offer"),  # some of it on the match's own line: it waits for a person
-        ("3001", "1", "400", "needs_offer"),
+        ("3100", "100", "400", "held"),  # some of it on the match's own line: it waits for a person, no later round's
+        ("3001", "1", "400", "held"),
+        ("3150", "100", "400", "needs_offer"),  # and regular aid beside it, which is a later round's
         ("3000", "400", "400", "held"),  # all of it there, the regular part short
     ],
 )
@@ -298,6 +299,12 @@ def test_a_converted_match_lock_is_money_already_counted() -> None:
     assert _statuses(_with_money("400", "0", rounds={1: lock})) == ["held"]
     more = _with_money("500", "500", rounds={1: replace(lock, match=Decimal(600))})
     assert (_statuses(more), _committed(more)) == (["held"], Decimal(500))
+
+
+def test_a_converted_match_lock_is_no_money_for_a_later_round() -> None:
+    lock = RoundState(round=1, match=Decimal(400), match_in_lock=Decimal(400), match_fund="riverbend_match")
+    priced = _with_money("400", "400", rounds={1: lock, 2: RoundState(round=2, ask=Decimal(300))})
+    assert (_statuses(priced), _committed(priced)) == (["held", "held"], Decimal(400))
 
 
 def test_a_match_that_is_all_of_round_1_is_the_whole_round() -> None:

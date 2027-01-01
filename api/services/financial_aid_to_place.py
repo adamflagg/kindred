@@ -67,6 +67,7 @@ from bunking.financial_aid.payer import NOT_AID, UNDECIDED, Side
 if TYPE_CHECKING:  # annotations only: the repository imports this module, and must not import the service
     from api.services.financial_aid_decisions_service import Season
     from api.services.financial_aid_rules_service import RulesVersion
+    from bunking.financial_aid.rules import AidRules
 
 # Go's posting flag for a description naming a program the camper isn't in (pocketbase/sync/aid_flags.go).
 MISMATCH_FLAG: Final = "implied_program_mismatch"
@@ -884,6 +885,12 @@ def _grant_moments(
     return moments
 
 
+def _prices_alike(then: AidRules, now: AidRules) -> bool:
+    """The same rules, whatever was marked cancelled between: a mark prices nothing, on its own session or another."""
+    off = now.cost.not_running_session_cm_ids
+    return then.model_copy(update={"cost": then.cost.model_copy(update={"not_running_session_cm_ids": off})}) == now
+
+
 def changed_since(season: Season, tick: LedgerTick, since: SinceInputs) -> tuple[ChangedReason, ...]:
     """Why Kindred can't be sure `tick.amount` is what the round was decided at on tick.posted_on (D16b,
     owner ruling 2026-10-01): every input that prices the request recorded or changed after the end of that
@@ -919,7 +926,7 @@ def changed_since(season: Season, tick: LedgerTick, since: SinceInputs) -> tuple
         then = since.rules_at.get(tick.posted_on)
         if then is None or rules_now is None:
             texts["rules"] = f"{_TEXT['rules']} (no approved rules priced it that day)"
-        elif then.version != rules_now.version or then.document != rules_now.document:
+        elif then.version != rules_now.version or not _prices_alike(then.document, rules_now.document):
             texts["rules"] = f"{_TEXT['rules']} (version {then.version} then, {rules_now.version} now)"
 
     for row in since.records.log:

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from collections.abc import Collection
 from dataclasses import replace
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
@@ -72,7 +73,7 @@ async def test_the_mark_reaches_pricing_and_every_session_lookup() -> None:
         SimpleNamespace(id="b", cm_id=1000104, name="Starter Camp 1", session_type="main", cancelled_at=""),
     ]
     pb = RecordingPb({"camp_sessions": sessions})
-    assert (await SeasonFactsRepository(pb).fetch(YEAR)).cancelled == {1000101}
+    assert (await SeasonFactsRepository(pb).fetch(YEAR)).cancelled == {1000101: datetime(2027, 2, 1, 20, tzinfo=UTC)}
     rows = await FinancialAidIntakeRepository(pb).fetch_sessions(YEAR)
     assert {r.cm_id: r.cancelled for r in rows} == {1000101: True, 1000104: False}
 

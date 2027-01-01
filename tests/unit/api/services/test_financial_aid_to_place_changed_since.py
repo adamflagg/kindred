@@ -63,6 +63,7 @@ from tests.unit.api.services.decisions_fakes import (
 )
 from tests.unit.api.services.financial_aid_fakes import YEAR, intake_rules
 from tests.unit.api.services.to_place_fakes import EMMA, MAR8, FakeToPlaceStore, one_line, to_place_service
+from tests.unit.bunking.financial_aid.fixtures import with_lever
 
 POSTED = date(2027, 3, 8)
 CUT = as_of_instant(POSTED)  # the end of Mar 8, camp time
@@ -588,6 +589,15 @@ async def test_rules_whose_document_changed_refuse() -> None:
     edited = rules.model_copy(update={"equity": rules.equity.model_copy(update={"max_shift": 1})})
     season = await _season(rules=approved(edited))
     assert _codes(changed_since(season, TICK, _since(rules_at=approved()))) == ["rules"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("session", [1000101, 1000104])
+async def test_a_session_cancelled_since_is_no_change_of_the_rules(session: int) -> None:
+    """The mark prices nothing: a family's placed money ticks as the day before, on its own session or any other."""
+    marked = with_lever(intake_rules(), "cost.not_running_session_cm_ids", [session])
+    season = await _season(rules=approved(marked))
+    assert changed_since(season, TICK, _since(rules_at=approved())) == ()
 
 
 @pytest.mark.asyncio

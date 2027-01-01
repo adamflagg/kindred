@@ -25,9 +25,9 @@ RUNNING_SIGN_UPS_FILTER: Final = f"session.{RUNNING_FILTER}"
 _WEEKEND_TYPES: Final = frozenset({"family", "adult", "family_adult"})
 
 
-def cancelled_cm_ids(sessions: Iterable[Any]) -> frozenset[int]:
-    """The CampMinder ids of the cancelled sessions among `sessions`, for a read that needs them by name."""
-    return frozenset(int(s.cm_id) for s in sessions if is_cancelled(s))
+def cancelled_marks(sessions: Iterable[Any]) -> dict[int, str]:
+    """The cancelled sessions among `sessions` by CampMinder id, with when each was marked, as stored."""
+    return {int(s.cm_id): s.cancelled_at for s in sessions if is_cancelled(s)}
 
 
 def is_cancelled(session: Any) -> bool:

@@ -11,8 +11,8 @@ them, so figures stored with it can say which fees they were priced at.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
-from datetime import date
+from dataclasses import dataclass, field, replace
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -35,8 +35,14 @@ class SeasonFacts:
     application_deadline: date | None
     # Every camp_sessions row of the season by cm_id, retired ones included. Empty: no session is priced.
     prices: Mapping[int, SessionPrice] = field(default_factory=dict)
-    # The sessions Manage > Registration marked cancelled (camp_sessions.cancelled_at), their AG and Adult Reg ones too.
-    cancelled: frozenset[int] = frozenset()
+    # The sessions Manage > Registration marked cancelled (camp_sessions.cancelled_at), their AG and Adult Reg ones too, and
+    # when.
+    cancelled: Mapping[int, datetime] = field(default_factory=dict)
+
+    def as_of(self, at: datetime) -> SeasonFacts:
+        """The facts a past instant is priced with: a session marked cancelled after it still ran then. The deadline
+        and the prices keep no history, so they are today's."""
+        return replace(self, cancelled={cm_id: marked for cm_id, marked in self.cancelled.items() if marked <= at})
 
 
 def season_fact_fields(facts: SeasonFacts) -> dict[SectionName, dict[str, Any]]:

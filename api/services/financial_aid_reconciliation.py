@@ -706,7 +706,10 @@ def clawback_eligible(status: str, *, cancelled: bool) -> bool:
 
 def session_cancelled(request: RequestRecord, sessions: Mapping[int, SessionRow], rules: AidRules | None) -> bool:
     """The request's session (or an AG session's parent) was cancelled, as pricing reads it. CampMinder taking its
-    money back is then a refund, with no repost to wait for, so the clawback reads it as on a cancelled request."""
+    money back is then a refund, with no repost to wait for, so the clawback reads it as on a cancelled request. Never an
+    unconfirmed duplicate's: staff still resolve the pair, and its money stays Posted meanwhile (`clawback_eligible`)."""
+    if request.status == STATUS_DUPLICATE_PENDING:
+        return False
     session = sessions.get(request.session_cm_id)
     parent = session.parent_cm_id if session is not None and session.session_type == "ag" else 0
     return rules is not None and session_not_running(rules, request.session_cm_id, parent or None)

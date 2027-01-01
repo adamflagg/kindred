@@ -439,9 +439,12 @@ def _hold_money_stands(
                 left -= view.late_match_due  # the match recorded since is that money's own tick (ledger_walk)
             elif item.match_lines <= 0:
                 view = owed_no_late_match(view)
+            else:
+                left -= item.match_lines  # part of the match is there: it waits for a person, and is no later round's
             out.append(view)
             continue
         if not only_hold or left <= view.match_posted:  # no more than a converted Round 1's match lock (N10)
+            left -= view.match_posted
             out.append(view)
             continue
         standing = running(view.round)

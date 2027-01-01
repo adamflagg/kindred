@@ -63,6 +63,16 @@ async def test_approved_as_of_each_reads_the_deadline_from_the_season_facts_once
     assert facts.calls == [YEAR]  # one read of the facts, however many instants
 
 
+async def test_a_session_cancelled_later_still_ran_at_an_earlier_instant() -> None:
+    """The mark has a date, as the rules' own list had through its versions; the prices and the deadline have none."""
+    rules = SeasonFactsRules(_rules(), FakeFacts(cancelled={YEAR: {1000101: LATE}}))
+    both, _ = await rules.approved_as_of_each(YEAR, PRICING_SECTIONS, [EARLY, LATE])
+    one = [await rules.approved_as_of(YEAR, PRICING_SECTIONS, at) for at in (EARLY, LATE)]
+    now = await rules.latest_approved(YEAR, PRICING_SECTIONS)
+    found = [v.document.cost.not_running_session_cm_ids for v in (both[EARLY], both[LATE], *one, now) if v is not None]
+    assert found == [[], [1000101], [], [1000101], [1000101]]
+
+
 async def test_the_locks_pass_through_untouched() -> None:
     inner = _rules()
     wrapped = SeasonFactsRules(inner, FakeFacts({YEAR: FACT}))
