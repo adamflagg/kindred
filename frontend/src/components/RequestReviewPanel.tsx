@@ -48,7 +48,9 @@ import { saveRefusedWords } from '../utils/requestRepeats'
 import { useOverlayEscape } from '../hooks/useOverlayEscape'
 import { KIT_BTN, KIT_BTN2, KIT_BTN_DANGER } from '../kit/tokens'
 
-const LOOK = TABLE_LOOK.requestGrid
+const LOOK = TABLE_LOOK.list
+/** A sort button over its whole heading cell (`relative`), padding and all. */
+const HEAD_BTN = 'hover:text-foreground after:absolute after:inset-0'
 
 interface RequestReviewPanelProps {
   sessionId: number
@@ -695,8 +697,8 @@ export default function RequestReviewPanel({
     return false
   }, [])
 
-  // Simple scroll container ref
-  const scrollContainerRef = useRef<HTMLDivElement>(null)
+  /** The heads stand outside the box the rows scroll in, so they are moved along with it. */
+  const headRef = useRef<HTMLDivElement>(null)
 
   const requesterNameOf = useCallback(
     (requesterId: number) => {
@@ -1194,89 +1196,95 @@ export default function RequestReviewPanel({
         {/* Request List */}
         <div className="overflow-hidden">
           {/* Table Header - Desktop only */}
-          <div className={LOOK.head}>
-            <div className={LOOK.columns}>
-              <div className={LOOK.headCheck}>
-                <Checkbox
-                  checked={
-                    selectedRequests.size === sortedRequests.length && sortedRequests.length > 0
-                  }
-                  onChange={toggleAllSelection}
-                />
-              </div>
-              <SortableColumnHeader
-                as="div"
-                label="Requester"
-                direction={sortDirectionFor('requester')}
-                onSort={() => handleSort('requester')}
-                buttonClassName={LOOK.headButton}
-                indicator={
-                  sortBy === 'requester' ? (
-                    sortOrder === 'asc' ? (
-                      <ChevronUp className="text-primary h-3 w-3" />
-                    ) : (
-                      <ChevronDown className="text-primary h-3 w-3" />
-                    )
-                  ) : null
+          <div ref={headRef} className="request-table-grid sticky top-0 z-10">
+            <div className={`${LOOK.th} flex items-center`}>
+              <Checkbox
+                checked={
+                  selectedRequests.size === sortedRequests.length && sortedRequests.length > 0
                 }
+                onChange={toggleAllSelection}
               />
-              <SortableColumnHeader
-                as="div"
-                label="Request"
-                direction={sortDirectionFor('request')}
-                onSort={() => handleSort('request')}
-                buttonClassName={LOOK.headButton}
-                indicator={
-                  sortBy === 'request' ? (
-                    sortOrder === 'asc' ? (
-                      <ChevronUp className="text-primary h-3 w-3" />
-                    ) : (
-                      <ChevronDown className="text-primary h-3 w-3" />
-                    )
-                  ) : null
-                }
-              />
-              <div className={LOOK.headLeft}>Type</div>
-              <SortableColumnHeader
-                as="div"
-                label="Confidence"
-                direction={sortDirectionFor('confidence')}
-                onSort={() => handleSort('confidence')}
-                buttonClassName={LOOK.headButtonMid}
-                indicator={
-                  sortBy === 'confidence' ? (
-                    sortOrder === 'asc' ? (
-                      <ChevronUp className="text-primary h-3 w-3" />
-                    ) : (
-                      <ChevronDown className="text-primary h-3 w-3" />
-                    )
-                  ) : null
-                }
-              />
-              <SortableColumnHeader
-                as="div"
-                label="Status"
-                direction={sortDirectionFor('status')}
-                onSort={() => handleSort('status')}
-                buttonClassName={LOOK.headButtonMid}
-                indicator={
-                  sortBy === 'status' ? (
-                    sortOrder === 'asc' ? (
-                      <ChevronUp className="text-primary h-3 w-3" />
-                    ) : (
-                      <ChevronDown className="text-primary h-3 w-3" />
-                    )
-                  ) : null
-                }
-              />
-              <div className={LOOK.headEnd}>Actions</div>
             </div>
+            <SortableColumnHeader
+              as="div"
+              label="Requester"
+              direction={sortDirectionFor('requester')}
+              onSort={() => handleSort('requester')}
+              className={`${LOOK.th} relative`}
+              buttonClassName={HEAD_BTN}
+              indicator={
+                sortBy === 'requester' ? (
+                  sortOrder === 'asc' ? (
+                    <ChevronUp className="text-primary h-3 w-3" />
+                  ) : (
+                    <ChevronDown className="text-primary h-3 w-3" />
+                  )
+                ) : null
+              }
+            />
+            <SortableColumnHeader
+              as="div"
+              label="Request"
+              direction={sortDirectionFor('request')}
+              onSort={() => handleSort('request')}
+              className={`${LOOK.th} relative`}
+              buttonClassName={HEAD_BTN}
+              indicator={
+                sortBy === 'request' ? (
+                  sortOrder === 'asc' ? (
+                    <ChevronUp className="text-primary h-3 w-3" />
+                  ) : (
+                    <ChevronDown className="text-primary h-3 w-3" />
+                  )
+                ) : null
+              }
+            />
+            <div className={LOOK.th}>Type</div>
+            <SortableColumnHeader
+              as="div"
+              label="Confidence"
+              direction={sortDirectionFor('confidence')}
+              onSort={() => handleSort('confidence')}
+              className={`${LOOK.thMid} relative`}
+              buttonClassName={`${HEAD_BTN} justify-center`}
+              indicator={
+                sortBy === 'confidence' ? (
+                  sortOrder === 'asc' ? (
+                    <ChevronUp className="text-primary h-3 w-3" />
+                  ) : (
+                    <ChevronDown className="text-primary h-3 w-3" />
+                  )
+                ) : null
+              }
+            />
+            <SortableColumnHeader
+              as="div"
+              label="Status"
+              direction={sortDirectionFor('status')}
+              onSort={() => handleSort('status')}
+              className={`${LOOK.thMid} relative`}
+              buttonClassName={`${HEAD_BTN} justify-center`}
+              indicator={
+                sortBy === 'status' ? (
+                  sortOrder === 'asc' ? (
+                    <ChevronUp className="text-primary h-3 w-3" />
+                  ) : (
+                    <ChevronDown className="text-primary h-3 w-3" />
+                  )
+                ) : null
+              }
+            />
+            <div className={LOOK.thNum}>Actions</div>
+            <div className={LOOK.th} />
           </div>
 
           {/* Table Body */}
           <div
-            ref={scrollContainerRef}
             className="relative overflow-auto"
+            onScroll={(e) => {
+              if (headRef.current)
+                headRef.current.style.transform = `translateX(${String(-e.currentTarget.scrollLeft)}px)`
+            }}
             style={{
               height: '600px',
               overscrollBehaviorY: 'contain',
@@ -1296,7 +1304,7 @@ export default function RequestReviewPanel({
             ) : (
               <>
                 {/* Desktop Table Layout */}
-                <div className="min-w-[1064px] pb-[200px]">
+                <div className="min-w-[1148px] pb-[200px]">
                   {sortedRequests.map((request) => {
                     const requester = personMap.get(request.requester_id)
                     const requestee =
@@ -1311,16 +1319,7 @@ export default function RequestReviewPanel({
                     )
 
                     return (
-                      <div
-                        key={request.id}
-                        data-request-row-id={request.id}
-                        className={clsx(
-                          LOOK.row,
-                          selectedRequests.has(request.id)
-                            ? 'bg-primary/5 hover:bg-primary/10'
-                            : 'hover:bg-muted/50'
-                        )}
-                      >
+                      <div key={request.id} data-request-row-id={request.id}>
                         <RequestRowDesktop
                           request={request}
                           requester={requester}
@@ -1340,7 +1339,10 @@ export default function RequestReviewPanel({
                           onExpandRow={() => toggleRowExpansion(request.id, request)}
                         />
                         {isExpanded && (
-                          <div className={LOOK.detail} data-testid="request-row-expanded-content">
+                          <div
+                            className="bg-parchment-50/50 dark:bg-forest-950/20 border-border border-b px-4 py-4"
+                            data-testid="request-row-expanded-content"
+                          >
                             {/* Round both columns: the camper's other requests join its line, and it joins the page's. */}
                             <Busy
                               busy={false}

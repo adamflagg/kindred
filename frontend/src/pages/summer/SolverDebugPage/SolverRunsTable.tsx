@@ -14,7 +14,7 @@ import { pickStat } from './pickStat'
 import type { SolverRun } from '../../../hooks/useSolverRuns'
 import { KIT_GLYPH_BTN, KIT_LINK_SM, KIT_QUIET_LINK_SM } from '../../../kit/tokens'
 
-const LOOK = TABLE_LOOK.grid
+const LOOK = TABLE_LOOK.figures
 
 /** A pinned run's row, tinted to go with its dot: A blue, B orange (the comparison above uses the same two). */
 const PINNED_ROW = {

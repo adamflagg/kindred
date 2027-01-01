@@ -14,6 +14,7 @@ import type { ReactElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { KIT_LINK_SM, KIT_LINK_SM_DANGER } from '../../../kit/tokens'
+import { AIRY_LIST_SHAPE, litRows, shapeOfTable, unlevelRows } from '../../../test/tableShape'
 import { queryKeys } from '../../../utils/queryKeys'
 import { WeekendStatusPanel } from './WeekendStatusPanel'
 
@@ -84,6 +85,13 @@ describe('WeekendStatusPanel', () => {
 
     const names = screen.getAllByRole('rowheader').map((cell) => cell.textContent)
     expect(names).toEqual(['Family Camp 1', "Women's Weekend"])
+  })
+
+  it('is a list with air: grey heads, no line between columns, no row that lights up', () => {
+    renderPanel(<WeekendStatusPanel />)
+    expect(shapeOfTable(screen.getByRole('table'))).toEqual(AIRY_LIST_SHAPE)
+    expect(litRows(screen.getAllByRole('row'))).toEqual([])
+    expect(unlevelRows(screen.getByRole('table'))).toEqual([])
   })
 
   it('renders the action column header with no sr-only "Action" text (kindred#2348)', () => {

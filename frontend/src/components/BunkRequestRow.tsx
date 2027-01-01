@@ -92,7 +92,7 @@ function typeDot(requestType: string) {
 
 // What became of a request that isn't approved, and why. A reason left over from
 // before staff decided ("Matched" on a declined row) is not shown. Where one line stands
-// for several requests that came out differently, it counts each outcome, uncut.
+// for several requests that came out differently, it counts each outcome. Never cut: a long one wraps.
 function StatusNote({ asked }: { asked: BunkRequestsResponse[] }) {
   const outcomes = [
     ...Map.groupBy(asked, (r) => `${r.status}:${reasonInStatus(r) ?? ''}`).values(),
@@ -105,9 +105,7 @@ function StatusNote({ asked }: { asked: BunkRequestsResponse[] }) {
   const [only] = outcomes
   if (!only || (outcomes.length === 1 && only.status === 'resolved')) return null
   return (
-    <span
-      className={clsx('text-muted-foreground', outcomes.length === 1 && 'truncate', 'text-[11px]')}
-    >
+    <span className="text-muted-foreground text-[11px]">
       ·{' '}
       {outcomes.length === 1
         ? `${sentenceCase(only.status)}${only.reason ? ` · ${only.reason}` : ''}`

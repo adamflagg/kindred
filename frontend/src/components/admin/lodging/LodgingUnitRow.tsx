@@ -31,7 +31,7 @@ import { AMENITY_FLAGS } from './unitAmenities'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { Chip } from '../../../kit/Chip'
 
-const LOOK = TABLE_LOOK.lodging
+const LOOK = TABLE_LOOK.figures
 
 /** Indent per tree depth, in pixels. Inline, not a Tailwind class — depth is unbounded, so no fixed set of classes covers it. */
 const INDENT_STEP_PX = 20
@@ -70,28 +70,26 @@ export function LodgingUnitRow({
 
   return (
     <tr
-      className={`${LOOK.unitRow} ${
-        // forest-700, not forest-950: the scale stops at 900, so a `forest-950`
-        // class generates nothing and the row keeps its light tint in the dark.
-        isSelected ? 'bg-forest-50/70 dark:bg-forest-700/40' : 'hover:bg-muted/30'
-      }`}
+      className={`${LOOK.rowMid} ${isSelected ? LOOK.rowPicked : ''}`}
       data-to-measure={isToMeasure ? '' : undefined}
     >
-      <td className={LOOK.tdCheck}>
+      <td className={LOOK.td}>
         <Checkbox
           aria-label={`Select ${unit.name}`}
           checked={isSelected}
           onChange={onToggleSelect}
         />
       </td>
-      <td
-        className={LOOK.tdLabel}
-        data-testid="unit-name"
-        style={depth > 0 ? { paddingLeft: `${depth * INDENT_STEP_PX}px` } : undefined}
-      >
-        {unit.name}
+      <td className={`${LOOK.tdWrap} font-medium`}>
+        <span
+          className="block"
+          data-testid="unit-name"
+          style={depth > 0 ? { paddingLeft: `${depth * INDENT_STEP_PX}px` } : undefined}
+        >
+          {unit.name}
+        </span>
       </td>
-      <td className={LOOK.tdNum}>
+      <td className={LOOK.tdWrap}>
         {/* 0 means UNKNOWN — PocketBase stores unset numbers as 0. */}
         {unit.sleeps > 0 ? unit.sleeps : <span className="text-muted-foreground">—</span>}
         {bedCount > 0 && (
@@ -100,14 +98,14 @@ export function LodgingUnitRow({
           </span>
         )}
       </td>
-      <td className={LOOK.td}>
+      <td className={LOOK.tdWrap}>
         {/* "Staff housing", not "Held for staff" (kindred#2078) — the same
             permanent role the Allocation select names, and deliberately not
             the board's per-weekend write-in. "Not set" is still open to
             guests until somebody sets it (`is_family_available`). */}
         {ALLOCATION_WORDS[unit.inventory_class]}
       </td>
-      <td className={LOOK.td}>
+      <td className={LOOK.tdWrap}>
         <div className="flex flex-wrap items-center gap-1.5">
           {unit.is_container && (
             <Chip shape="pill" tone="stone">
@@ -142,7 +140,7 @@ export function LodgingUnitRow({
           )}
         </div>
       </td>
-      <td className={LOOK.tdActions}>
+      <td className={LOOK.tdNum}>
         {!unit.is_confirmed && (
           <button
             type="button"

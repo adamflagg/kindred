@@ -3,6 +3,8 @@
  * where CampMinder enrols only the children) and a person party (adult
  * weekends, where individuals enrol directly).
  */
+import { KIT_BAND } from '../../kit/kitStyles'
+import { AIRY_LIST_SHAPE, shapeOfTable } from '../../test/tableShape'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -168,6 +170,25 @@ describe('HouseholdRosterTable', () => {
 
     const names = screen.getAllByText(/Family$/).map((n) => n.textContent)
     expect(names.indexOf('Waiting Family')).toBeLessThan(names.indexOf('Settled Family'))
+  })
+
+  it('is a list with air: grey heads, no line between columns, the green band over each section', () => {
+    render(
+      <HouseholdRosterTable
+        year={2026}
+        parties={[
+          party({ display_name: 'Settled Family', unit_name: 'Ridge A' }),
+          party({ display_name: 'Waiting Family', unit_name: '', household_cm_id: 2000002 }),
+        ]}
+      />,
+      { wrapper }
+    )
+    expect(shapeOfTable(screen.getByRole('table'))).toEqual(AIRY_LIST_SHAPE)
+    // The name cell brings its own padding, as its button fills it to the edge.
+    for (const name of screen.getAllByTestId('household-row-name'))
+      expect(name.closest('div')!.className).toMatch(/(^| )py-2( |$)/)
+    for (const words of ['Needs a cabin', 'Settled'])
+      expect(screen.getByText(words).closest('th')?.className).toContain(KIT_BAND)
   })
 
   it('carries attention level and count on the section header alone, with no per-row stripe', () => {

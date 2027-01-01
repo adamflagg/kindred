@@ -13,7 +13,7 @@ import { pickStat } from './pickStat'
 import type { SolverRun } from '../../../hooks/useSolverRuns'
 import { KIT_BTN2, KIT_CARD_HEADING } from '../../../kit/tokens'
 
-const LOOK = TABLE_LOOK.grid
+const LOOK = TABLE_LOOK.figures
 
 /** A row worth a second look; its cells are opaque, so the tint goes on them. */
 const HIGHLIGHT_ROW = '[&>td]:bg-yellow-50 dark:[&>td]:bg-yellow-950'

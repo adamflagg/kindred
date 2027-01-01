@@ -1,3 +1,5 @@
+import { KIT_BAND } from '../../../kit/kitStyles'
+import { LIST_SHAPE, shapeOfTable } from '../../../test/tableShape'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -83,10 +85,26 @@ describe('RolesMatrix', () => {
     expect(label.className).toMatch(/sticky/)
   })
 
+  it('is a list: grey heads, no line between columns, the green band over each area', () => {
+    renderMatrix()
+    expect(shapeOfTable(screen.getByRole('table'))).toEqual(LIST_SHAPE)
+    expect(
+      screen.getByText('Analytics', { selector: 'td span' }).closest('td')?.className
+    ).toContain(KIT_BAND)
+  })
+
   it('pins the permission column for horizontal scroll (R3)', () => {
     renderMatrix()
     expect(screen.getByTestId('matrix-pin-metrics.geo').className).toMatch(/sticky/)
     expect(screen.getByTestId('matrix-scroll').className).toMatch(/overflow-x-auto/)
+  })
+
+  // The pinned column covers what scrolls under it, so a long permission wraps rather than widening it.
+  it('wraps a long permission in the pinned column', () => {
+    renderMatrix()
+    const pin = screen.getByTestId('matrix-pin-metrics.geo')
+    expect(pin).toHaveClass('whitespace-normal')
+    expect(pin).not.toHaveClass('whitespace-nowrap')
   })
 
   it('a permission label jumps to the Permissions tab (R5)', async () => {

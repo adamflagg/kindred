@@ -71,10 +71,6 @@ const PINNED: ReadonlyArray<readonly [ButtonLook, string]> = [
   ],
   ['inkLink', 'text-foreground font-semibold underline-offset-2 hover:underline'],
   [
-    'mutedSoftUnitAreaGroup',
-    'hover:bg-muted/40 focus-visible:ring-forest-500 bg-muted/20 flex items-center gap-2 px-1 py-2 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none',
-  ],
-  [
     'holdersCount',
     'group text-primary hover:bg-primary/9 aria-expanded:bg-primary/14 inline-flex items-center gap-0.5 rounded-md py-px pr-1 pl-[5px] text-[12.5px] leading-[18px] font-semibold whitespace-nowrap tabular-nums',
   ],

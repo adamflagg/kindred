@@ -6,7 +6,7 @@ import { Checkbox } from '../../../kit/Checkbox'
 import { EditorActions, EditorForm } from '../../../kit/EditorLayout'
 import { LoadError } from '../../../kit/QueryGuard'
 import { LoadingBlock } from '../../../kit/States'
-import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { TABLE_LOOK, airy } from '../../../kit/tableLooks'
 import {
   KIT_AMBER_NOTE,
   KIT_BTN,
@@ -28,7 +28,7 @@ import {
   type useCopyFromLastYear,
 } from './useCopyFromLastYear'
 
-const LOOK = TABLE_LOOK.populate
+const LOOK = airy(TABLE_LOOK.list)
 
 const GROUP_WORDS: Record<CopyGroup, string> = {
   dates: 'Registration dates',
@@ -252,11 +252,11 @@ function EachValue({
         <Section title={GROUP_WORDS.dates} columns={['Date', String(year - 1), '', String(year)]}>
           {preview.registrationDates.map((d) => (
             <Row key={d.key} existing={d.existingValue !== null} name={d.label}>
-              <td className={LOOK.tdMuted}>{d.previousValue}</td>
-              <td className={LOOK.td}>
+              <td className={`${LOOK.tdWrap} text-muted-foreground`}>{d.previousValue}</td>
+              <td className={LOOK.tdWrap}>
                 <ArrowRight className="text-muted-foreground h-3 w-3" />
               </td>
-              <td className={LOOK.td}>{d.existingValue ?? d.newValue}</td>
+              <td className={LOOK.tdWrap}>{d.existingValue ?? d.newValue}</td>
             </Row>
           ))}
         </Section>
@@ -319,9 +319,9 @@ function Section({
       <h4 className={KIT_CARD_HEADING}>{title}</h4>
       <table className={LOOK.table}>
         <thead>
-          <tr className={LOOK.headRow}>
-            {[...columns, 'Status'].map((c, i) => (
-              <th key={c} className={i === 0 ? LOOK.thFirst : c === '' ? LOOK.thBare : LOOK.th}>
+          <tr>
+            {[...columns, 'Status'].map((c) => (
+              <th key={c} className={LOOK.th}>
                 {c}
               </th>
             ))}
@@ -343,10 +343,10 @@ function Row({
   readonly children: ReactNode
 }) {
   return (
-    <tr className={`${LOOK.row} ${existing ? 'opacity-50' : ''}`}>
-      <td className={LOOK.tdFirst}>{name}</td>
+    <tr className={`${LOOK.rowMid} ${existing ? 'opacity-50' : ''}`}>
+      <td className={`${LOOK.tdWrap} font-medium`}>{name}</td>
       {children}
-      <td className={LOOK.td}>
+      <td className={LOOK.tdWrap}>
         {existing ? (
           <span className="text-muted-foreground text-xs">already set</span>
         ) : (
@@ -381,7 +381,7 @@ function SessionRow({
         </>
       }
     >
-      <td className={LOOK.td}>
+      <td className={LOOK.tdWrap}>
         {alias ? (
           <span className="text-xs text-amber-600 dark:text-amber-400">
             <AlertTriangle className="mr-1 inline h-3 w-3" />
@@ -391,7 +391,7 @@ function SessionRow({
           <span className="text-forest-600 dark:text-forest-400 text-xs">exact</span>
         )}
       </td>
-      <td className={LOOK.tdNote}>{value}</td>
+      <td className={`${LOOK.tdWrap} text-muted-foreground text-xs`}>{value}</td>
     </Row>
   )
 }

@@ -611,6 +611,19 @@ describe('BunkRequestRow — what became of the request', () => {
     }
   )
 
+  it.each([
+    ['a friend', makeRequest({ requestee_id: 200 })],
+    ['an age preference', agePreference()],
+  ])('never cuts a long reason off, for %s', (_, request) => {
+    render(
+      <BunkRequestRow
+        request={{ ...request, status: 'pending', disposition_reason: 'enrollment_change' }}
+        targetPerson={makePerson()}
+      />
+    )
+    expect(screen.getByText('· Pending · Enrollment changed — review')).not.toHaveClass('truncate')
+  })
+
   it('adds nothing to an approved row', () => {
     const { container } = render(
       <BunkRequestRow

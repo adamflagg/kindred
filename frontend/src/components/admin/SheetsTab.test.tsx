@@ -1,3 +1,4 @@
+import { AIRY_FIGURES_SHAPE, litRows, shapeOfTable } from '../../test/tableShape'
 import { describe, it, expect, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -51,6 +52,14 @@ describe('SheetsTab', () => {
     getFullList.mockResolvedValue([globals])
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByRole('table')).toHaveTextContent('1,234')
+  })
+
+  it('is the sheet with air, and its rows light up: a click opens the workbook', async () => {
+    getFullList.mockResolvedValue([globals])
+    renderTab()
+    const table = await screen.findByRole('table')
+    expect(shapeOfTable(table)).toEqual(AIRY_FIGURES_SHAPE)
+    expect(litRows([...table.querySelectorAll('tbody tr')])).toHaveLength(1)
   })
 
   // The list refreshes every 30 seconds: one failed refresh must not take the loaded table away.

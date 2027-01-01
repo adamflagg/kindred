@@ -96,6 +96,42 @@ function look(
 
 export const entries: KitEntry[] = [
   look(
+    'figures',
+    ['table.list', 'table.data-table'],
+    "a table read down its columns: the kit grid's cells, a light line between columns, close rows",
+    [
+      'frontend/src/components/admin/lodging/LodgingUnitsPanel.tsx',
+      'frontend/src/components/admin/lodging/UnitsTableHeader.tsx',
+      'frontend/src/components/admin/lodging/UnitAreaGroup.tsx',
+      'frontend/src/components/admin/lodging/LodgingUnitRow.tsx',
+      'frontend/src/components/admin/SheetsTab.tsx',
+      'frontend/src/pages/summer/SolverDebugPage/SolverRunsTable.tsx',
+      'frontend/src/pages/summer/SolverDebugPage/PinnedComparisonPanel.tsx',
+      'frontend/src/components/SolverDebugImpossibilityModal.tsx',
+      'frontend/src/components/SolverDiagnosticsModal.tsx',
+      'frontend/src/components/pipeline-debug/NewTraceModal.tsx',
+      'frontend/src/components/pipeline-debug/PipelineBatchList.tsx',
+      'frontend/src/components/pipeline-debug/panels/DispositionDetail.tsx',
+    ],
+    'final'
+  ),
+  look(
+    'list',
+    ['table.figures', 'table.data-table'],
+    'a table read along its rows, names and words: `figures` without the lines; `airy` gives either 8px of air, on the pages he picked',
+    [
+      'frontend/src/components/admin/users/UsersTable.tsx',
+      'frontend/src/components/admin/users/RolesMatrix.tsx',
+      'frontend/src/components/admin/lodging/WeekendStatusPanel.tsx',
+      'frontend/src/components/admin/season/CopyPanel.tsx',
+      'frontend/src/components/RequestReviewPanel.tsx',
+      'frontend/src/components/RequestRowDesktop.tsx',
+      'frontend/src/components/weekend/HouseholdRosterTable.tsx',
+      'frontend/src/components/weekend/HouseholdRosterRow.tsx',
+    ],
+    'final'
+  ),
+  look(
     'report',
     ['table.report-tight', 'table.report-compact'],
     'Analytics report table with a hover row and a muted total; the ruled title bar above it in its card is the head bar',
@@ -173,80 +209,22 @@ export const entries: KitEntry[] = [
   ),
   look(
     'scenarioChanges',
-    ['table.sheets', 'table.analytics-report'],
+    ['table.list', 'table.analytics-report'],
     'uppercase tracked header, divided 34px rows, no box round it (look review 4, 2026-12-26)',
     ['frontend/src/pages/ScenarioComparisonPage.tsx']
   ),
   look(
-    'grid',
-    ['table.data-table', 'table.ruled'],
-    "the kit grid's cells for a table DataTable can't draw: group rows, pinned rows, virtual rows",
-    [
-      'frontend/src/pages/summer/SolverDebugPage/SolverRunsTable.tsx',
-      'frontend/src/pages/summer/SolverDebugPage/PinnedComparisonPanel.tsx',
-      'frontend/src/components/SolverDebugImpossibilityModal.tsx',
-      'frontend/src/components/SolverDiagnosticsModal.tsx',
-      'frontend/src/components/pipeline-debug/NewTraceModal.tsx',
-      'frontend/src/components/pipeline-debug/PipelineBatchList.tsx',
-      'frontend/src/components/pipeline-debug/panels/DispositionDetail.tsx',
-    ],
-    'final'
-  ),
-  look(
-    'requestGrid',
-    ['table.permissions-grid'],
-    'request review div grid under a forest head band',
-    [
-      'frontend/src/components/RequestReviewPanel.tsx',
-      'frontend/src/components/RequestRowDesktop.tsx',
-    ]
-  ),
-  look(
     'permissionsGrid',
-    ['table.users', 'table.request-grid'],
+    ['table.list'],
     'permissions div grid: small uppercase bold header over carded rows',
     ['frontend/src/components/admin/users/AccessMapParts.tsx']
   ),
-  look('roster', ['table.lodging'], 'weekend roster: uppercase header, forest group band', [
-    'frontend/src/components/weekend/HouseholdRosterTable.tsx',
-    'frontend/src/components/weekend/HouseholdRosterRow.tsx',
+  look('lodging', ['table.figures'], 'cabin aliases: uppercase header row, no side padding', [
+    'frontend/src/components/admin/lodging/LodgingAliasesPanel.tsx',
   ]),
-  look(
-    'lodging',
-    ['table.lodging-status', 'table.roster'],
-    'lodging admin header row, no side padding',
-    [
-      'frontend/src/components/admin/lodging/LodgingAliasesPanel.tsx',
-      'frontend/src/components/admin/lodging/LodgingUnitsPanel.tsx',
-      'frontend/src/components/admin/lodging/UnitsTableHeader.tsx',
-      'frontend/src/components/admin/lodging/UnitAreaGroup.tsx',
-      'frontend/src/components/admin/lodging/LodgingUnitRow.tsx',
-    ]
-  ),
-  look(
-    'lodgingStatus',
-    ['table.lodging', 'table.populate'],
-    'lodging header row, taller cells with a right gap',
-    ['frontend/src/components/admin/lodging/WeekendStatusPanel.tsx']
-  ),
-  look('sheets', ['table.audit'], 'Sheets workbooks: clickable rows on a soft head', [
-    'frontend/src/components/admin/SheetsTab.tsx',
-  ]),
-  look('audit', ['table.sheets'], 'audit log: fixed layout in a clipped card', [
+  look('audit', ['table.list'], 'audit log: fixed layout in a clipped card', [
     'frontend/src/components/admin/audit/AuditLogTab.tsx',
     'frontend/src/components/admin/audit/auditStyles.ts',
-  ]),
-  look(
-    'populate',
-    ['table.lodging-status'],
-    'Copy from last year detail tables, first column with a right gap',
-    ['frontend/src/components/admin/season/CopyPanel.tsx']
-  ),
-  look('users', ['table.roles-matrix', 'table.audit'], 'users table: small uppercase header', [
-    'frontend/src/components/admin/users/UsersTable.tsx',
-  ]),
-  look('rolesMatrix', ['table.users'], 'roles by permissions with a pinned shadowed first column', [
-    'frontend/src/components/admin/users/RolesMatrix.tsx',
   ]),
   look(
     'ruled',

@@ -10,17 +10,20 @@ export function FoldToggle({
   open,
   onToggle,
   title,
+  fillsCell = false,
   children,
 }: {
   readonly open: boolean
   readonly onToggle: () => void
   readonly title?: string | undefined
+  /** The whole band answers a click, not only its words. Its cell is `relative`. */
+  readonly fillsCell?: boolean
   readonly children: ReactNode
 }) {
   return (
     <button
       type="button"
-      className="cursor-pointer text-left"
+      className={`cursor-pointer text-left ${fillsCell ? 'after:absolute after:inset-0' : ''}`}
       aria-expanded={open}
       title={title}
       onClick={onToggle}

@@ -12,7 +12,7 @@ import { SortableColumnHeader } from '../../../kit/SortableColumnHeader'
 import { UNIT_SORT_COLUMNS, type UnitSort } from './unitSort'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 
-const LOOK = TABLE_LOOK.lodging
+const LOOK = TABLE_LOOK.figures
 
 export interface UnitsTableHeaderProps {
   sort: UnitSort
@@ -22,7 +22,7 @@ export interface UnitsTableHeaderProps {
 export function UnitsTableHeader({ sort, onToggleSort }: UnitsTableHeaderProps) {
   return (
     <thead>
-      <tr className={LOOK.headRow}>
+      <tr>
         <th className={LOOK.th} />
         {UNIT_SORT_COLUMNS.map((col) => (
           <SortableColumnHeader
@@ -32,7 +32,7 @@ export function UnitsTableHeader({ sort, onToggleSort }: UnitsTableHeaderProps) 
             onSort={() => {
               onToggleSort(col.field)
             }}
-            className="pr-3 pb-2"
+            className={LOOK.th}
             buttonClassName="hover:text-foreground focus-visible:ring-forest-500 select-none focus-visible:ring-2 focus-visible:outline-none"
           />
         ))}

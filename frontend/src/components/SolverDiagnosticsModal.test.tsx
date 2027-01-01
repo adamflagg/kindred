@@ -274,7 +274,7 @@ describe('SolverDiagnosticsModal, built from the kit', () => {
   it("draws the requests in the app's own grid, with how many beside the heading", () => {
     const dialog = open(diagnostics)
     const cell = within(dialog).getByRole('cell', { name: 'bunk_with' })
-    expect(cell).toHaveClass(...TABLE_LOOK.grid.td.split(' '))
+    expect(cell).toHaveClass(...TABLE_LOOK.figures.td.split(' '))
     const strip = within(dialog)
       .getByRole('heading', { name: 'Requests that can never be satisfied (1)' })
       .closest('[data-strip]')

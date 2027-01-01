@@ -86,7 +86,7 @@ function persistFilter(filter: BucketFilter): void {
 type SortColumn = 'reason' | 'name' | 'type'
 type SortDir = 'asc' | 'desc'
 
-const LOOK = TABLE_LOOK.grid
+const LOOK = TABLE_LOOK.figures
 
 interface Props {
   isOpen: boolean
