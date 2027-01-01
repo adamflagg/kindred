@@ -228,6 +228,8 @@ func RegisterHooks(app core.App) {
 	})
 	// A session's Max is never below its budget goal (session_max_guard.go)
 	registerSessionMaxGuard(app)
+	// A setting stays inside its range (setting_range_guard.go)
+	registerSettingRangeGuard(app)
 
 	// A token that signs nobody in is a 401, never a guest's empty list (dead_token.go).
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {

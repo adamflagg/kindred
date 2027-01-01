@@ -246,3 +246,57 @@ describe('SectionCard chip and "?" tip', () => {
     expect(container.querySelector('.bg-gradient-to-r')).toBeNull()
   })
 })
+
+describe('SectionCard number box', () => {
+  const box = (
+    value: number | string,
+    metadata: Record<string, unknown>,
+    editedValues: Record<string, string> = {}
+  ) =>
+    render(
+      <SectionCard
+        section={makeSection([
+          makeItem({
+            category: 'objective',
+            subcategory: '',
+            config_key: 'made_up_setting',
+            value: value as number,
+            metadata: { friendly_name: 'The setting', component_type: 'number', ...metadata },
+          }),
+        ])}
+        editedValues={editedValues}
+        onValueChange={() => {}}
+      />
+    )
+  const BOOST = { data_type: 'float', min_value: 1, max_value: 10 }
+  const PENALTY = { data_type: 'integer', min_value: 0, max_value: 10000 }
+
+  it.each([
+    ['50', BOOST, 'Must be a number from 1 to 10'],
+    ['0.9', BOOST, 'Must be a number from 1 to 10'],
+    ['', BOOST, 'Must be a number from 1 to 10'],
+    ['10001', PENALTY, 'Must be a whole number from 0 to 10,000'],
+    ['.5', PENALTY, 'Must be a whole number from 0 to 10,000'],
+  ])('says which numbers it takes when %j is typed', (typed, metadata, line) => {
+    box(2, metadata, { 'objective.made_up_setting': typed })
+    expect(screen.getByText(line)).toBeVisible()
+  })
+
+  it.each([
+    ['1', BOOST],
+    ['10', BOOST],
+    ['2.5', BOOST],
+    ['0', PENALTY],
+    ['10000', PENALTY],
+    ['900', {}],
+  ])('says nothing when %j is typed', (typed, metadata) => {
+    box(2, metadata, { 'objective.made_up_setting': typed })
+    expect(screen.getByDisplayValue(typed)).toBeInTheDocument()
+    expect(screen.queryByText(/^Must be/)).toBeNull()
+  })
+
+  it('says it too for a stored number outside the range', () => {
+    box(50, BOOST)
+    expect(screen.getByText('Must be a number from 1 to 10')).toBeVisible()
+  })
+})
