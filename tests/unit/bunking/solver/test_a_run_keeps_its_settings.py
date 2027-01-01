@@ -20,12 +20,13 @@ PENALTY = "constraint.cabin_minimum_occupancy.penalty"
 
 
 class _NotToBeAsked(ConfigLoader):
-    """Live settings that fail the test when a run reads one."""
+    """Live settings that fail on any read, and keep the key: the diagnosis swallows errors."""
 
     def __init__(self) -> None:
-        pass
+        self.asked: list[str] = []
 
     def get(self, key: str) -> Never:
+        self.asked.append(key)
         raise AssertionError(f"the run read {key} from the live settings")
 
 
@@ -63,8 +64,10 @@ def test_the_penalty_a_run_is_given_counts() -> None:
 @pytest.mark.parametrize(("campers", "solved"), [(17, True), (30, False)])
 def test_a_run_reads_no_setting_of_its_own(campers: int, solved: bool) -> None:
     """Start to finish: the solve, its fallbacks, and the diagnosis when 30 campers don't fit two cabins."""
-    with ConfigLoader.use(_NotToBeAsked()):
+    live = _NotToBeAsked()
+    with ConfigLoader.use(live):
         outcome = solve_and_diagnose(_board(campers), 10, None, _settings(5))
+    assert live.asked == []
     assert (outcome.result is not None) is solved
     assert (outcome.infeasibility_cause is None) is solved
 
