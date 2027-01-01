@@ -181,11 +181,13 @@ def _blank_problem(
     """A box left blank shows the next longer name. A page can't tell that from a name staff gave another session, as
     neither has a longer one to move to."""
     instead = names.short or boxes[cm_id].name
-    others = [n for other, n in after.items() if other != cm_id]
-    if not names.short and _same(instead) in {_same(n.short) for n in others}:
-        return f'with no short name it shows "{instead}", and that is another session\'s.'
-    if not names.tiny and _same(instead) in {_same(n.tiny) for n in others}:
-        return f'with no tiny name it shows "{instead}", and that is another session\'s tiny name.'
+    others = [(s, after[other]) for other, s in boxes.items() if other != cm_id]
+    short = [s for s, n in others if not names.short and _same(instead) == _same(n.short)]
+    if short:
+        return f'with no short name it shows "{instead}", and that is {_whose(short)} session\'s.'
+    tiny = [s for s, n in others if not names.tiny and _same(instead) == _same(n.tiny)]
+    if tiny:
+        return f'with no tiny name it shows "{instead}", and that is {_whose(tiny)} session\'s tiny name.'
     return None
 
 

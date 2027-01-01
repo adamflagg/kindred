@@ -13,7 +13,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { CurrentYearContext, type CurrentYearContextType } from './useCurrentYear'
 
+/** The open rows; `newestSeen` is when the newest one was seen, which may be a row that is not listed. */
 const listAmbiguousSessionIssues = vi.fn()
+let newestSeen = ''
 const confirmSessionAttribution = vi.fn()
 const fetchWeekendSessions = vi.fn()
 const fetchSessionAttributionCabinNames = vi.fn()
@@ -22,7 +24,10 @@ const toastSuccess = vi.fn()
 const toastError = vi.fn()
 
 vi.mock('../services/lodgingCrud', () => ({
-  listAmbiguousSessionIssues: (...args: unknown[]) => listAmbiguousSessionIssues(...args),
+  listAmbiguousSessionIssues: async (...args: unknown[]) => ({
+    rows: (await listAmbiguousSessionIssues(...args)) as unknown,
+    newestSeen,
+  }),
   confirmSessionAttribution: (...args: unknown[]) => confirmSessionAttribution(...args),
 }))
 
@@ -102,6 +107,7 @@ let client: QueryClient
 beforeEach(() => {
   vi.clearAllMocks()
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  newestSeen = ''
   listAmbiguousSessionIssues.mockResolvedValue([ROW_A])
   fetchSessionAttributionCabinNames.mockResolvedValue({
     year: 2026,
@@ -234,6 +240,18 @@ describe('useSessionAttributionQueue', () => {
     })
     expect(result.current.items.find((i) => i.id === 'q1')?.isStale).toBe(false)
     expect(result.current.items.find((i) => i.id === 'q9')?.isStale).toBe(true)
+  })
+
+  it('keeps a row outdated when the newer one is gone because its weekends were cancelled', async () => {
+    listAmbiguousSessionIssues.mockResolvedValue([ROW_STALE])
+    newestSeen = ROW_A.last_seen
+    const { result } = renderHook(() => useSessionAttributionQueue(), {
+      wrapper: wrapper(YEAR_CONTEXT),
+    })
+    await waitFor(() => {
+      expect(result.current.data).toBeDefined()
+    })
+    expect(result.current.items.map((i) => [i.id, i.isStale])).toEqual([['q9', true]])
   })
 
   // The module doc is explicit: "Only the primary queue query gates

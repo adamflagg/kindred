@@ -473,7 +473,7 @@ describe('listAmbiguousSessionIssues', () => {
   it('leaves a cancelled weekend out of a row, and the row keeps the one that runs', async () => {
     season([ROW], [1000101])
 
-    const rows = await listAmbiguousSessionIssues(2026)
+    const { rows } = await listAmbiguousSessionIssues(2026)
 
     expect(rows).toEqual([{ ...ROW, candidate_session_cm_ids: [1000102] }])
     expect(collection.mock.calls.map(([name]) => name)).toEqual([
@@ -489,17 +489,33 @@ describe('listAmbiguousSessionIssues', () => {
     const other = { ...ROW, id: 'a2', candidate_session_cm_ids: [1000102, 1000103] }
     season([ROW, other], [1000101, 1000102])
 
-    const rows = await listAmbiguousSessionIssues(2026)
+    const { rows } = await listAmbiguousSessionIssues(2026)
 
     expect(rows.map((row) => [row.id, row.candidate_session_cm_ids])).toEqual([['a2', [1000103]]])
   })
 
+  // The queue calls a row outdated when it is older than the newest one. A row that goes still tells when the last sync ran.
+  it('says when the newest open row was seen, one that goes included', async () => {
+    const older = {
+      ...ROW,
+      id: 'a2',
+      candidate_session_cm_ids: [1000103],
+      last_seen: '2026-11-02 10:00:00.000Z',
+    }
+    season([ROW, older], [1000101, 1000102])
+
+    const { rows, newestSeen } = await listAmbiguousSessionIssues(2026)
+
+    expect(rows.map((row) => row.id)).toEqual(['a2'])
+    expect(newestSeen).toBe(ROW.last_seen)
+  })
+
   it('brings the row back as it was once the weekends are unmarked', async () => {
     season([ROW], [1000101, 1000102])
-    expect(await listAmbiguousSessionIssues(2026)).toEqual([])
+    expect((await listAmbiguousSessionIssues(2026)).rows).toEqual([])
 
     season([ROW], [])
-    expect(await listAmbiguousSessionIssues(2026)).toEqual([ROW])
+    expect((await listAmbiguousSessionIssues(2026)).rows).toEqual([ROW])
   })
 
   it('keeps a weekend camp_sessions does not hold, and a row that names none', async () => {
@@ -507,7 +523,7 @@ describe('listAmbiguousSessionIssues', () => {
     getFullList.mockImplementation((options: { filter?: string }) =>
       Promise.resolve(options.filter?.includes('kind = "ambiguous_session"') ? [ROW, none] : [])
     )
-    expect(await listAmbiguousSessionIssues(2026)).toEqual([ROW, none])
+    expect((await listAmbiguousSessionIssues(2026)).rows).toEqual([ROW, none])
   })
 })
 

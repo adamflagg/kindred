@@ -443,6 +443,15 @@ function weekendsNamed(rows: readonly LodgingIngestIssueRecord[]): number[] {
   return [...new Set(rows.flatMap((row) => row.candidate_session_cm_ids))]
 }
 
+export interface AmbiguousSessionIssues {
+  rows: LodgingIngestIssueRecord[]
+  /**
+   * When the newest open row was last seen, one left out for its cancelled weekends included: a row older than that is
+   * outdated (`computeStaleQueueIds`). '' when no row says.
+   */
+  newestSeen: string
+}
+
 /**
  * The open cabin-weekend attribution queue.
  *
@@ -456,9 +465,7 @@ function weekendsNamed(rows: readonly LodgingIngestIssueRecord[]): number[] {
  * confirm would place the party where nobody sees it. A row left with one
  * weekend stays, because the sync still can't place it without staff's confirm.
  */
-export async function listAmbiguousSessionIssues(
-  year: number
-): Promise<LodgingIngestIssueRecord[]> {
+export async function listAmbiguousSessionIssues(year: number): Promise<AmbiguousSessionIssues> {
   const rows = await pb.collection(INGEST_ISSUES).getFullList<LodgingIngestIssueRecord>({
     filter: `year = ${year} && kind = "ambiguous_session" && is_resolved = false`,
     sort: '-last_seen,raw_value',
@@ -469,7 +476,10 @@ export async function listAmbiguousSessionIssues(
     weekendsNamed(rows),
     'cm_id,cancelled_at'
   )
-  return withoutCancelledWeekends(rows, sessions)
+  return {
+    rows: withoutCancelledWeekends(rows, sessions),
+    newestSeen: rows.reduce((newest, row) => (row.last_seen > newest ? row.last_seen : newest), ''),
+  }
 }
 
 /**

@@ -21,7 +21,8 @@ import type { LodgingIngestIssueRecord } from '../../types/lodging'
  * pass, i.e. strictly older, was not re-observed and so no longer describes
  * what CampMinder currently holds for that party. A tie at the freshest
  * `last_seen` is never flagged: it describes the pass that just ran, not one
- * a later pass superseded.
+ * a later pass superseded. `newestSeen` is the freshest `last_seen` of every
+ * open row, for a caller whose `rows` leave some of them out.
  *
  * `last_seen` is `required: false` on `lodging_ingest_issues` (migration
  * 1500000122); PocketBase's zero value for an unset date is `''`, which
@@ -31,10 +32,13 @@ import type { LodgingIngestIssueRecord } from '../../types/lodging'
  * it from both the board chip's count and the admin queue's default view,
  * which is worse than showing an unflagged row nobody can vouch for.
  */
-export function computeStaleQueueIds(rows: readonly LodgingIngestIssueRecord[]): Set<string> {
+export function computeStaleQueueIds(
+  rows: readonly LodgingIngestIssueRecord[],
+  newestSeen = ''
+): Set<string> {
   const stale = new Set<string>()
   if (rows.length === 0) return stale
-  let maxLastSeen = ''
+  let maxLastSeen = newestSeen
   for (const row of rows) {
     if (row.last_seen > maxLastSeen) maxLastSeen = row.last_seen
   }
