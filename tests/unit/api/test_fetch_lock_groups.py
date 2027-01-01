@@ -3,6 +3,8 @@
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
+from fastapi import HTTPException
+from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
 from api.services.data_fetcher import fetch_lock_groups
 
@@ -203,3 +205,20 @@ class TestFetchLockGroups:
         assert members.get_full_list.call_args.kwargs["query_params"]["filter"] == (
             '(group = "grp_1" || group = "grp_2") && attendee.status_id = 2 && attendee.retired_at = \'\''
         )
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("fails", ["locked_groups", "locked_group_members"])
+    async def test_a_failed_read_is_not_answered_with_no_groups(self, fails: str) -> None:
+        """ "No groups" lets the solver split every friend group, so only a read that worked may say it."""
+        groups, members = Mock(), Mock()
+        groups.get_full_list.return_value = [_mock_locked_group("grp_1", "scenario_123", "sess_pb_id", 2026)]
+        collections = {"locked_groups": groups, "locked_group_members": members}
+        collections[fails].get_full_list.side_effect = ClientResponseError("Response error", status=500)
+        mock_pb = Mock()
+        mock_pb.collection.side_effect = collections.__getitem__
+
+        with pytest.raises(HTTPException) as raised:
+            await fetch_lock_groups(scenario="scenario_123", session_cm_id=100, year=2026, pb_client=mock_pb)
+
+        assert raised.value.status_code == 502
+        assert raised.value.detail == "Could not read this scenario's friend groups. Try again."

@@ -2,7 +2,7 @@
 Solver Runner Service - Functions for running the bunking solver.
 
 This service handles running solver tasks in background.
-Main + AG sessions are automatically fetched together via get_related_session_ids.
+Main + AG sessions are automatically fetched together via read_related_session_ids.
 """
 
 import asyncio
@@ -11,6 +11,7 @@ import traceback
 from datetime import UTC, datetime
 from typing import Any
 
+from fastapi import HTTPException
 from pocketbase.errors import ClientResponseError
 
 from api.utils.pb_filters import pb_escape
@@ -184,9 +185,9 @@ async def run_solver_task_v2(
 
         minimal_details["session_attendee_count"] = len(solver_input.persons)
 
-        # Fetch lock groups if running in scenario mode (skip if frozen_input
-        # was passed — the sweep snapshotter is responsible for including them).
-        if scenario and frozen_input is None:
+        # Fetch lock groups if running in scenario mode and the run keeps them (skip if
+        # frozen_input was passed — the sweep snapshotter is responsible for including them).
+        if scenario and respect_locks and frozen_input is None:
             lock_groups = await fetch_lock_groups(
                 scenario=scenario,
                 session_cm_id=session_cm_id,
@@ -364,8 +365,10 @@ async def run_solver_task_v2(
 
     except Exception as e:
         logger.error(f"Solver run {run_id} failed: {e}", exc_info=True)
+        # Staff read this one: str() of an HTTPException puts the status code in front.
+        message = str(e.detail) if isinstance(e, HTTPException) else str(e)
         solver_runs[run_id]["status"] = "failed"
-        solver_runs[run_id]["error_message"] = str(e)
+        solver_runs[run_id]["error_message"] = message
         solver_runs[run_id]["completed_at"] = datetime.now(UTC)
 
         # Record failure in PocketBase. Persist `details` (with sweep_id /
@@ -387,7 +390,7 @@ async def run_solver_task_v2(
                 .get("started_at", datetime.now(UTC))
                 .strftime("%Y-%m-%d %H:%M:%S.000Z"),
                 "completed_at": solver_runs[run_id]["completed_at"].strftime("%Y-%m-%d %H:%M:%S.000Z"),
-                "error": json.dumps({"message": str(e)}),
+                "error": json.dumps({"message": message}),
                 "details": json.dumps(minimal_details),
                 # Stream C: actionable diagnosis if the orchestrator provided one
                 # (e.g., "Locked group G spans 36 months — split or override").

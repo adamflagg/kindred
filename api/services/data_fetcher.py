@@ -11,6 +11,7 @@ from collections import defaultdict
 from itertools import batched
 from typing import Any
 
+from fastapi import HTTPException
 from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
 from api.constants.filters import ACTIVE_ENROLLED_FILTER, NOT_MERGED_AWAY_FILTER
@@ -295,6 +296,9 @@ async def fetch_lock_groups(
 
     Returns:
         Dict mapping group PB ID to list of person CampMinder IDs
+
+    Raises:
+        HTTPException: If the groups could not be read
     """
     client = pb_client or pb
 
@@ -329,8 +333,12 @@ async def fetch_lock_groups(
         )
 
     except ClientResponseError as e:
-        logger.warning(f"Failed to fetch lock groups for scenario {scenario}: {e}")
-        return {}
+        # Never "no groups": a run would then split them all and still read as a normal run.
+        logger.error(f"Failed to fetch lock groups for scenario {scenario}: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=pb_error_to_http(e).status_code,
+            detail="Could not read this scenario's friend groups. Try again.",
+        ) from e
 
     # Build group_id -> list of person CM IDs
     result: dict[str, list[int]] = {}

@@ -25,8 +25,13 @@ async def snapshot_session_input(
     session_cm_id: int,
     year: int,
     scenario: str | None,
+    *,
+    friend_groups: bool = True,
 ) -> DirectSolverInput:
-    """Resolve a session into a complete DirectSolverInput suitable for in-process reuse."""
+    """Resolve a session into a complete DirectSolverInput suitable for in-process reuse.
+
+    ``friend_groups=False`` leaves the scenario's friend groups unread, for a caller that makes no use of them.
+    """
     attendees_data, bunks_data, requests_data, assignments_data, bunk_plans_data = await fetch_session_data_v2(
         session_cm_id, year, pb, scenario=scenario
     )
@@ -41,7 +46,7 @@ async def snapshot_session_input(
         historical_bunking=historical_bunking,
     )
 
-    if scenario:
+    if scenario and friend_groups:
         lock_groups = await fetch_lock_groups(scenario=scenario, session_cm_id=session_cm_id, year=year, pb_client=pb)
         solver_input.lock_groups_data = lock_groups
 

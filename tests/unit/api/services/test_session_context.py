@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from fastapi import HTTPException
+from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
 
 class TestBuildSessionContext:
@@ -202,6 +203,21 @@ class TestBuildSessionContext:
         # session_pb_id_filter uses 'session = "X"' format for PB relation fields
         assert 'session = "pb_session_123"' in ctx.session_pb_id_filter
         assert 'session = "pb_ag_456"' in ctx.session_pb_id_filter
+
+    @pytest.mark.asyncio
+    async def test_a_failed_read_of_the_all_gender_sessions_raises(self, mock_pb_client, mock_main_session):
+        """Going on with the main session alone would solve and show a board without its all-gender cabins."""
+        from api.services.session_context import build_session_context
+
+        def mock_get_full_list(query_params=None):
+            if 'session_type = "ag"' in query_params["filter"]:
+                raise ClientResponseError("Response error", status=500)
+            return [mock_main_session]
+
+        mock_pb_client.collection.return_value.get_full_list = mock_get_full_list
+
+        with pytest.raises(ClientResponseError):
+            await build_session_context(12345, 2025, mock_pb_client)
 
 
 class TestSessionContextDataclass:
