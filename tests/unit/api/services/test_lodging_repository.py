@@ -71,6 +71,73 @@ class TestFetchWeekendSessions:
         assert '"main"' not in filter_str
 
 
+class TestEmptyCopiesOfAWeekend:
+    """What the weekend lists read to leave CampMinder's empty second copies out."""
+
+    @staticmethod
+    def _tables(pb: MagicMock, **rows: list[Any]) -> dict[str, MagicMock]:
+        tables: dict[str, MagicMock] = {}
+
+        def collection(name: str) -> MagicMock:
+            if name not in tables:
+                tables[name] = MagicMock()
+                tables[name].get_full_list.return_value = rows.get(name, [])
+            return tables[name]
+
+        pb.collection.side_effect = collection
+        return tables
+
+    @pytest.mark.asyncio
+    async def test_the_marks_are_the_ones_forecast_and_registration_read(
+        self, repo: LodgingRepository, pb: MagicMock
+    ) -> None:
+        self._tables(
+            pb,
+            session_lineages=[
+                SimpleNamespace(year=2026, session_cm_id=1000001, role="duplicate"),
+                SimpleNamespace(year=2026, session_cm_id=1000002, role="member"),
+                SimpleNamespace(year=2025, session_cm_id=1000003, role="duplicate"),
+                SimpleNamespace(year=2025, session_cm_id=1000004, role="placeholder"),
+            ],
+            camp_sessions=[SimpleNamespace(year=year, cm_id=1000004, session_type="family") for year in (2025, 2026)],
+        )
+        # The placeholder carries into the next season; a duplicate marks its own season only.
+        assert await repo.fetch_holder_cm_ids(2026) == frozenset({1000001, 1000004})
+
+    @pytest.mark.asyncio
+    async def test_a_sign_up_of_any_status_counts_and_so_does_one_on_its_adult_reg(
+        self, repo: LodgingRepository, pb: MagicMock
+    ) -> None:
+        def sign_up(cm_id: int, parent_id: int = 0) -> Any:
+            return SimpleNamespace(expand={"session": SimpleNamespace(cm_id=cm_id, parent_id=parent_id)})
+
+        tables = self._tables(pb, attendees=[sign_up(1000001), sign_up(1000009, parent_id=1000002)])
+        assert await repo.fetch_weekends_in_use(2026, {1000001, 1000002, 1000003}) == frozenset({1000001, 1000002})
+        params = tables["attendees"].get_full_list.call_args[1]["query_params"]
+        assert "year = 2026" in params["filter"]
+        assert "session.cm_id = 1000003" in params["filter"]
+        assert "session.parent_id = 1000003" in params["filter"]
+        assert "status" not in params["filter"]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "table",
+        [
+            "lodging_assignments",
+            "lodging_assignments_draft",
+            "lodging_write_ins",
+            "lodging_write_ins_draft",
+            "lodging_slot_merges",
+            "lodging_availability",
+        ],
+    )
+    async def test_a_cabin_row_counts(self, repo: LodgingRepository, pb: MagicMock, table: str) -> None:
+        tables = self._tables(pb, **{table: [SimpleNamespace(session_cm_id=1000002)]})
+        assert await repo.fetch_weekends_in_use(2026, {1000001, 1000002}) == frozenset({1000002})
+        params = tables[table].get_full_list.call_args[1]["query_params"]
+        assert params["filter"] == "year = 2026 && (session_cm_id = 1000001 || session_cm_id = 1000002)"
+
+
 class TestFetchSession:
     @pytest.mark.asyncio
     async def test_filters_to_family_and_adult_types(self, repo: LodgingRepository, pb: MagicMock) -> None:

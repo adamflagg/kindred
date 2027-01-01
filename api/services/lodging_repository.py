@@ -164,6 +164,16 @@ AMBIGUOUS_SESSION_KIND = "ambiguous_session"
 # Same defect, same fix as the Go attribution reader in #1877.
 STABLE_SORT = "id"
 
+# Every table that says something about a cabin for one weekend, each keyed by `session_cm_id` and `year`.
+_CABIN_ROW_TABLES = (
+    LODGING_ASSIGNMENTS,
+    LODGING_ASSIGNMENTS_DRAFT,
+    LODGING_WRITE_INS,
+    LODGING_WRITE_INS_DRAFT,
+    LODGING_SLOT_MERGES,
+    LODGING_AVAILABILITY,
+)
+
 # Person ids per `fetch_household_family_attendees` attendee read. Each OR term
 # is `person = "<15-char id>" || `, 31 characters, so 100 of them plus the
 # session predicate is about 3,100 characters and 101 expressions -- inside
@@ -377,6 +387,43 @@ class LodgingRepository:
                 "sort": "sort_order,start_date",
             },
         )
+
+    async def fetch_holder_cm_ids(self, year: int) -> frozenset[int]:
+        """The season's sessions marked as an empty copy or a placeholder: the rule Forecast and Manage > Registration
+        read (`holder_ids`). Raises on a failed read; the weekend lists degrade."""
+        from api.services.season_facts_repository import SeasonFactsRepository  # noqa: PLC0415 - circular
+
+        return await SeasonFactsRepository(self.pb).fetch_holder_cm_ids(year)
+
+    async def fetch_weekends_in_use(self, year: int, session_cm_ids: Collection[int]) -> frozenset[int]:
+        """Which of these weekends hold anything: a sign-up of any status, its Adult Reg's included, or a row about
+        a cabin, in CampMinder's layer or in any scenario."""
+
+        def any_of(field: str) -> str:
+            return " || ".join(f"{field} = {int(cm_id)}" for cm_id in sorted(session_cm_ids))
+
+        async def signed_up() -> set[int]:
+            rows = await self._page(
+                ATTENDEES,
+                query_params={
+                    "filter": f"year = {int(year)} && ({any_of('session.cm_id')} || {any_of('session.parent_id')})"
+                    f" && {LIVE_FILTER}",
+                    "expand": "session",
+                    "sort": STABLE_SORT,
+                },
+            )
+            sessions = [row.expand["session"] for row in rows]
+            return {int(s.cm_id) for s in sessions} | {int(s.parent_id or 0) for s in sessions}
+
+        async def about_a_cabin(collection: str) -> set[int]:
+            rows = await self._page(
+                collection,
+                query_params={"filter": f"year = {int(year)} && ({any_of('session_cm_id')})", "sort": STABLE_SORT},
+            )
+            return {int(row.session_cm_id) for row in rows}
+
+        found = await asyncio.gather(signed_up(), *(about_a_cabin(name) for name in _CABIN_ROW_TABLES))
+        return frozenset(session_cm_ids) & frozenset().union(*found)
 
     async def fetch_session_lineage_rows(self) -> list[Any]:
         """Every `session_lineages` row, for `load_session_lineages` (session lineages PR7).

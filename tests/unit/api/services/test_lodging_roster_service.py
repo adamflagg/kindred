@@ -210,6 +210,10 @@ def _repo(**overrides: Any) -> MagicMock:
     repo = MagicMock()
     defaults: dict[str, Any] = {
         "fetch_weekend_sessions": [],
+        # CampMinder's empty second copies of a weekend, and which of them hold something after all. Most seasons
+        # have none.
+        "fetch_holder_cm_ids": frozenset(),
+        "fetch_weekends_in_use": frozenset(),
         # The staff-owned cancelled flag (kindred#2092), keyed by CampMinder
         # session id. EMPTY is the honest default: the migration seeds
         # nothing, so absence of a row means active.
@@ -600,6 +604,68 @@ class TestWeekendCancellation:
         summary = await service.build_summary(2026)
 
         assert [e.session.status for e in summary.weekends] == ["active", "active"]
+
+
+class TestEmptyCopiesOfAWeekend:
+    """CampMinder carried some weekends into the next season as empty copies. Both lists leave those out, by the marks
+    Forecast and Manage > Registration read (`holder_ids`)."""
+
+    @staticmethod
+    async def _listed(repo: MagicMock) -> tuple[list[int], list[int]]:
+        service = LodgingRosterService(repo)
+        sessions = (await service.list_sessions(2026)).sessions
+        weekends = (await service.build_summary(2026)).weekends
+        return [s.session_cm_id for s in sessions], [w.session.session_cm_id for w in weekends]
+
+    @pytest.mark.asyncio
+    async def test_a_marked_copy_is_on_neither_list(self) -> None:
+        repo = _repo(
+            fetch_weekend_sessions=[FAMILY_SESSION, ADULT_SESSION],
+            fetch_holder_cm_ids=frozenset({FAMILY_SESSION.cm_id}),
+        )
+        assert await self._listed(repo) == ([ADULT_SESSION.cm_id], [ADULT_SESSION.cm_id])
+        # Nothing is read for a weekend that is not on the page.
+        assert {c.args[1] for c in repo.fetch_availability.await_args_list} == {ADULT_SESSION.cm_id}
+
+    @pytest.mark.asyncio
+    async def test_a_marked_weekend_with_a_sign_up_or_a_cabin_row_stays(self) -> None:
+        repo = _repo(
+            fetch_weekend_sessions=[FAMILY_SESSION, ADULT_SESSION],
+            fetch_holder_cm_ids=frozenset({FAMILY_SESSION.cm_id, ADULT_SESSION.cm_id, 7}),
+            fetch_weekends_in_use=frozenset({FAMILY_SESSION.cm_id}),
+        )
+        assert await self._listed(repo) == ([FAMILY_SESSION.cm_id], [FAMILY_SESSION.cm_id])
+        # Only the marked weekends are asked about, not the season's other marked sessions.
+        repo.fetch_weekends_in_use.assert_awaited_with(2026, {FAMILY_SESSION.cm_id, ADULT_SESSION.cm_id})
+
+    @pytest.mark.asyncio
+    async def test_a_cancelled_weekend_stays_marked_or_not(self) -> None:
+        """Cancelled is staff's own word for a weekend (kindred#2092): the lists show it, greyed."""
+        cancelled = {FAMILY_SESSION.cm_id: "cancelled", ADULT_SESSION.cm_id: "cancelled"}
+        repo = _repo(
+            fetch_weekend_sessions=[FAMILY_SESSION, ADULT_SESSION],
+            fetch_holder_cm_ids=frozenset({FAMILY_SESSION.cm_id}),
+            fetch_session_statuses=cancelled,
+        )
+        both = [FAMILY_SESSION.cm_id, ADULT_SESSION.cm_id]
+        assert await self._listed(repo) == (both, both)
+
+    @pytest.mark.asyncio
+    async def test_a_season_without_copies_reads_nothing_more(self) -> None:
+        repo = _repo(fetch_weekend_sessions=[FAMILY_SESSION], fetch_holder_cm_ids=frozenset({7}))
+        assert await self._listed(repo) == ([FAMILY_SESSION.cm_id], [FAMILY_SESSION.cm_id])
+        repo.fetch_weekends_in_use.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("read", ["fetch_holder_cm_ids", "fetch_weekends_in_use", "fetch_session_statuses"])
+    async def test_a_failed_read_lists_every_weekend(self, read: str) -> None:
+        repo = _repo(
+            fetch_weekend_sessions=[FAMILY_SESSION, ADULT_SESSION],
+            fetch_holder_cm_ids=frozenset({FAMILY_SESSION.cm_id}),
+        )
+        setattr(repo, read, AsyncMock(side_effect=RuntimeError("collection not found")))
+        both = [FAMILY_SESSION.cm_id, ADULT_SESSION.cm_id]
+        assert await self._listed(repo) == (both, both)
 
 
 class TestWeekendHousingFreshness:

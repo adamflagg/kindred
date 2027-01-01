@@ -152,6 +152,9 @@ interface Target {
   index: SeasonIndex
 }
 
+/** CampMinder's empty second copy of a session, or one that only holds a place. */
+const isCopy = (role: string | undefined) => role === 'placeholder' || role === 'duplicate'
+
 const listed = (target: Target, cmId: number) => target.sessions.find((s) => s.cm_id === cmId)
 
 /** Every id that is `source`'s own lineage in the target season (F1, F2), listed by the page or not. */
@@ -161,7 +164,14 @@ function ownIds(source: NamedSession, { index, year }: Target): number[] {
     // and an id can be another session's in the viewed year: only one filed here can open here.
     const entry = (season: number, cmId: number) =>
       index.lineages.byRef.get(`${String(season)}:${String(cmId)}`)
-    const key = entry(source.year, source.cm_id)?.key
+    const own = entry(source.year, source.cm_id)
+    const key = own?.key
+    // A copy the page leaves out: the session of its lineage that ran that very season.
+    if (own && source.year === year && isCopy(own.role)) {
+      return (index.lineages.byKey.get(own.key) ?? [])
+        .filter((e) => e.year === year && !isCopy(e.role))
+        .map((e) => e.cm_id)
+    }
     return sameSessionIn(index.lineages, source.year, source.cm_id, year).filter(
       (cmId) => entry(year, cmId)?.key === key
     )
@@ -211,9 +221,12 @@ function flipTo(
   )
 }
 
-/** Nothing to open: named, unless the season does hold the session and this page only skips it. */
+/**
+ * Nothing to open: named, unless the season does hold the session and this page only skips it. The
+ * weekend list skips only an empty copy, so a weekend it leaves out did not run.
+ */
 function nothing(source: NamedSession, target: Target): SessionResolution {
-  return ownIds(source, target).length > 0
+  return !WEEKEND_TYPES.has(source.session_type) && ownIds(source, target).length > 0
     ? { status: 'unknown' }
     : { status: 'none', from: source }
 }
@@ -234,10 +247,7 @@ function sessionsAt(segment: string, book: AddressBook, { index, year }: Target)
   return [...bySeason.entries()]
     .sort(([a], [b]) => Math.abs(a - year) - Math.abs(b - year) || b - a)
     .flatMap(([, sessions]) => {
-      const real = sessions.filter((s) => {
-        const role = lineageOf(s)?.role
-        return role !== 'placeholder' && role !== 'duplicate'
-      })
+      const real = sessions.filter((s) => !isCopy(lineageOf(s)?.role))
       const kept = real.length > 0 ? real : sessions
       const lineages = new Set(kept.map((s) => lineageOf(s)?.key ?? `id ${String(s.cm_id)}`))
       return lineages.size === 1 ? kept : []

@@ -6,14 +6,18 @@ import { vi } from 'vitest'
 import { SeasonSetupCard } from '../components/admin/season/SeasonSetupCard'
 import { CurrentYearContext, type CurrentYearContextType } from '../hooks/useCurrentYear'
 
-/** The card for a year, over the mocks `seasonSetupBackend` holds. `showYear` switches the season in place. */
-export function renderSeasonSetup(year = 2026) {
+/**
+ * The card for a year, over the mocks `seasonSetupBackend` holds. `showYear` switches the season in place;
+ * `configuredYear` is the dashboard's own season, before which a season is past.
+ */
+export function renderSeasonSetup(year = 2026, configuredYear = 2026) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const context: Omit<CurrentYearContextType, 'currentYear'> = {
     setCurrentYear: vi.fn(),
     availableYears: [2027, 2026, 2025],
     isTransitioning: false,
     isYearReady: true,
+    configuredYear,
   }
   const tree = (currentYear: number) => (
     <QueryClientProvider client={client}>

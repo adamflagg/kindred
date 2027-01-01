@@ -27,7 +27,8 @@ function NoSessionThisSeason({
       title={noSessionLine(from, currentYear, program)}
       action={
         <div className="flex flex-wrap items-center justify-center gap-2">
-          {availableYears.includes(from.year) && (
+          {/* Same season: CampMinder's empty copy of a weekend, which the weekend list leaves out. */}
+          {from.year !== currentYear && availableYears.includes(from.year) && (
             <button
               type="button"
               className={KIT_BTN}

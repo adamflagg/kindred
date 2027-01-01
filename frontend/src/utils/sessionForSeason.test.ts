@@ -430,6 +430,63 @@ describe('weekends', () => {
     expect(opens('mw', 2024, { rows: WEEKENDS, book, from })).toBe("Men's Weekend")
   })
 
+  it("an empty copy's address opens the weekend that ran", () => {
+    const family = (
+      year: number,
+      id: number,
+      name: string,
+      key: string,
+      role?: Row['role']
+    ): Row => ({
+      year,
+      id,
+      name,
+      type: 'family',
+      key,
+      ...(role ? { role } : {}),
+    })
+    const rows: Row[] = [
+      family(2020, 1, 'Family Camp 1: Lake', 'FC1'),
+      family(2020, 7, 'Family Camp 7', 'FC7'),
+      family(2021, 1, 'Family Camp 1: Lake', 'FC1', 'placeholder'),
+      family(2021, 7, 'Family Camp 7', 'FC7', 'duplicate'),
+      family(2021, 5, 'Family Camp 5', 'FC5', 'duplicate'),
+      family(2021, 11, '2021 Family Camp 1: Forest', 'FC1'),
+      family(2021, 15, '2021 Family Camp 5', 'FC5'),
+      family(2022, 1, 'Family Camp 1: Lake', 'FC1'),
+      family(2022, 11, '2021 Family Camp 1: Forest', 'FC1', 'duplicate'),
+    ]
+    // The server's list leaves the copies out; the index of every season still has them.
+    const listed = (year: number) =>
+      listOf(
+        rows.filter((r) => !r.role),
+        year
+      )
+    const at = (segment: string, year: number) =>
+      opens(segment, year, { rows, book, listed: listed(year) })
+    expect(at('fc1', 2021)).toBe('2021 Family Camp 1: Forest')
+    expect(at('1', 2021)).toBe('2021 Family Camp 1: Forest')
+    // No other season has this id: its own lineage says which weekend it is a copy of.
+    expect(at('5', 2021)).toBe('2021 Family Camp 5')
+    expect(at('2fc1', 2022)).toBe('Family Camp 1: Lake')
+    expect(at('11', 2022)).toBe('Family Camp 1: Lake')
+    expect(at('fc7', 2021)).toBe('none: Family Camp 7 2021')
+  })
+
+  it('a weekend the list leaves out without a mark of its own is "no such session that season"', () => {
+    // A placeholder carries into the next season: the server leaves it out there, the map calls it a member.
+    const rows: Row[] = [
+      { year: 2024, id: 7, name: 'Family Camp 7', type: 'family', key: 'FC7' },
+      { year: 2025, id: 7, name: 'Family Camp 7', type: 'family', key: 'FC7', role: 'placeholder' },
+      { year: 2026, id: 7, name: 'Family Camp 7', type: 'family', key: 'FC7' },
+    ]
+    const at = (segment: string, from?: { year: number; name: string }) =>
+      opens(segment, 2026, { rows, book, listed: [], ...(from ? { from } : {}) })
+    expect(at('7')).toBe('none: Family Camp 7 2026')
+    expect(at('fc7')).toBe('none: Family Camp 7 2026')
+    expect(at('fc7', { year: 2024, name: 'Family Camp 7' })).toBe('none: Family Camp 7 2024')
+  })
+
   it('initials two weekends shared that season name neither', () => {
     const rows: Row[] = [
       { year: 2026, id: 1, name: "Women's Weekend", type: 'adult' },

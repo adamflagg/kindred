@@ -2500,9 +2500,40 @@ class LodgingRosterService:
         histories = await asyncio.gather(*(read(HOUSING_SYNC_SERVICE_BY_SESSION_TYPE[t]) for t in session_types))
         return dict(zip(session_types, histories, strict=True))
 
+    async def _fetch_listed_weekends(self, year: int) -> list[Any]:
+        """The season's weekends without CampMinder's empty second copies. Both weekend lists start here.
+
+        A copy is a session marked so in the lineage table (`fetch_holder_cm_ids`). It stays listed when anyone signed
+        up for it, a cabin row names it, or staff marked it cancelled: a cancelled weekend is never hidden
+        (kindred#2092). If any of these reads fails, every weekend is listed.
+        """
+        async with asyncio.TaskGroup() as tg:
+            sessions_task = tg.create_task(self.repository.fetch_weekend_sessions(year))
+            holders_task = tg.create_task(self._fetch_holders_or_none(year))
+        sessions: list[Any] = sessions_task.result()
+        marked = {_i(session, "cm_id") for session in sessions} & holders_task.result()
+        if not marked:
+            return sessions
+        try:
+            in_use = await self.repository.fetch_weekends_in_use(year, marked)
+            # Not the read that degrades to "all active": that would hide a cancelled weekend.
+            statuses = await self.repository.fetch_session_statuses(year)
+        except Exception as exc:
+            logger.warning(f"Reading what the marked weekends of {year} hold failed, listing them all: {exc}")
+            return sessions
+        empty = {cm_id for cm_id in marked - in_use if self._weekend_status(statuses.get(cm_id, "")) != "cancelled"}
+        return [session for session in sessions if _i(session, "cm_id") not in empty]
+
+    async def _fetch_holders_or_none(self, year: int) -> frozenset[int]:
+        try:
+            return await self.repository.fetch_holder_cm_ids(year)
+        except Exception as exc:
+            logger.warning(f"session_lineages read failed for year {year}, listing every weekend: {exc}")
+            return frozenset()
+
     async def list_sessions(self, year: int) -> WeekendSessionListResponse:
         async with asyncio.TaskGroup() as tg:
-            rows_task = tg.create_task(self.repository.fetch_weekend_sessions(year))
+            rows_task = tg.create_task(self._fetch_listed_weekends(year))
             statuses_task = tg.create_task(self._fetch_session_statuses_or_active(year))
             # Year-scoped like the status map above, and read once per COVERING
             # JOB rather than per weekend: each is one filtered slice of
@@ -3015,7 +3046,7 @@ class LodgingRosterService:
         return roster
 
     async def build_summary(self, year: int, scenario: str = "") -> WeekendSummaryResponse:
-        """Every weekend in the year with its counts, in one pass.
+        """Every listed weekend in the year with its counts, in one pass.
 
         `build_roster` makes SIXTEEN reads (fourteen concurrent tasks issuing
         fifteen reads -- `_housing_names` is one task making two -- plus
@@ -3066,7 +3097,7 @@ class LodgingRosterService:
         limit (`pb_read`) decides how many reads run at once, and a read
         waiting there holds no thread.
         """
-        sessions = await self.repository.fetch_weekend_sessions(year)
+        sessions = await self._fetch_listed_weekends(year)
         if not sessions:
             return WeekendSummaryResponse(year=year, weekends=[])
 
