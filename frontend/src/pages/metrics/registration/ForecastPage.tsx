@@ -24,8 +24,10 @@ import { listedSessionName } from '../../../utils/sessionName'
 import { LENGTH_SESSION_TYPES } from '../../../utils/sessionTypePredicates'
 import { buildForecastSections } from '../../../utils/forecastUtils'
 import { lengthsInWords, noProgramIn } from '../../../utils/noProgramIn'
+import { forecastNotLoaded } from '../../../utils/forecastNotLoaded'
+import { unreadWords } from '../../../utils/failedReads'
 import { formatLongDate } from '../../../kit/dates'
-import { Busy, LoadError } from '../../../kit/QueryGuard'
+import { Busy, FailedLine, LoadError } from '../../../kit/QueryGuard'
 import { useTableSort } from '../../../hooks/useTableSort'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
 import { useCsvFilename } from '../../../hooks/useCsvFilename'
@@ -147,7 +149,8 @@ export default function ForecastPage() {
 
   const { grand_total } = data
   // MG-8: a season whose registration dates can't be used has no comparison: the prior columns go.
-  // Forecast has no compare control, so it says nothing about it (no "No comparison" line).
+  // Forecast has no compare control, so it says nothing about a season with none set; dates that could not be read are a
+  // failed read, and the page says so (`forecastNotLoaded`).
   const showPrior = data.prior_basis !== 'unavailable'
   const read: ForecastRead = {
     year: currentYear,
@@ -229,6 +232,10 @@ export default function ForecastPage() {
           : []),
       ]
     : []
+  // A part that could not be read is blank below, and the line above the page says so; the sections under it say only
+  // what summer's line does not
+  const notLoaded = forecastNotLoaded(currentYear, data)
+  const programsNotLoaded = forecastNotLoaded(currentYear, shown)
   const csvColumns = {
     withSection: showSectionHeadings || withPrograms,
     showPrior,
@@ -241,9 +248,12 @@ export default function ForecastPage() {
     <Busy
       busy={isPlaceholderData || (allSummer && programs.isPlaceholderData)}
       what={String(currentYear)}
-      refreshFailed={error !== null || (shown !== null && programs.error !== null)}
+      refreshFailed={
+        error !== null || (shown !== null && programs.error !== null) || notLoaded !== undefined
+      }
+      failedWords={notLoaded && unreadWords(notLoaded, error !== null)}
       onRetry={() => {
-        if (error) void refetch()
+        if (error || notLoaded) void refetch()
         if (programs.error) void programs.refetch()
       }}
     >
@@ -366,6 +376,11 @@ export default function ForecastPage() {
             </ForecastFrame>
           )}
           <ForecastNotes testId="forecast-total-notes" notes={grandNotes} />
+          {programsNotLoaded && programsNotLoaded !== notLoaded && (
+            <FailedLine className="" onRetry={() => void programs.refetch()}>
+              {programsNotLoaded}
+            </FailedLine>
+          )}
           {shown && <ForecastPrograms data={shown} summerBasis={data.prior_basis} />}
           {allSummer && programs.isLoading && (
             <LoadingBlock>Loading weekend and Bay Area programs...</LoadingBlock>

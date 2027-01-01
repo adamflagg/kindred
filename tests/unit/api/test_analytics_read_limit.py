@@ -139,7 +139,7 @@ METRICS_READS: dict[str, Callable[[MetricsRepository], Awaitable[Any]]] = {
     "fetch_budget_config": lambda repo: repo.fetch_budget_config(YEAR),
     "fetch_session_prices": lambda repo: repo.fetch_session_prices(YEAR),
     "fetch_family_rates": lambda repo: repo.fetch_family_rates(YEAR),
-    "fetch_registration_dates": lambda repo: repo.fetch_registration_dates(YEAR, strict=True),
+    "fetch_registration_dates": lambda repo: repo.fetch_registration_dates(YEAR),
     "fetch_availability_config": lambda repo: repo.fetch_availability_config(YEAR),
 }
 ONE_ROW_READS: dict[str, Callable[[MetricsRepository], Awaitable[Any]]] = {

@@ -302,6 +302,22 @@ class TestRegistrationSameDayAllYear:
         assert result.as_of_date is None
 
     @pytest.mark.asyncio
+    async def test_the_compared_years_unreadable_dates_fail_the_read(self) -> None:
+        """It used to compare with the season's final as if it were the same day."""
+        repo = _repo(PRIOR_ATTENDEES)
+        dates = repo.fetch_registration_dates.side_effect
+
+        async def fails(year: int, *, strict: bool = False) -> dict[str, str]:
+            if year == PRIOR:
+                raise RuntimeError("config unavailable")
+            return dict(await dates(year))
+
+        repo.fetch_registration_dates.side_effect = fails
+
+        with pytest.raises(RuntimeError, match="config unavailable"):
+            await RegistrationService(repo).calculate_registration(PRIOR, same_point_of=CURRENT, today=date(2026, 3, 2))
+
+    @pytest.mark.asyncio
     async def test_unreadable_dates_say_unreadable_not_unset(self) -> None:
         """A failed read of the viewed season's dates is 'couldn't be read', not 'no dates set' (MG-8)."""
         repo = _repo(PRIOR_ATTENDEES)

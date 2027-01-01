@@ -34,7 +34,11 @@ import type { YearEnrollment } from '../../../types/metrics'
 import { formatSignedCount, formatSignedPercent } from '../../../utils/numberFormat'
 import { otherAnswersLast } from '../../../utils/otherAnswers'
 import { YearByYearTable } from '../../../components/metrics/YearByYearTable'
-import { lengthNotRunLine, samePointUnavailableLine } from '../../../utils/samePointUnavailable'
+import {
+  datesUnreadableLine,
+  lengthNotRunLine,
+  samePointUnavailableLine,
+} from '../../../utils/samePointUnavailable'
 import { trendChange } from './trendChange'
 import { yearNoteCount, type LiveCompare } from '../../../components/metrics/yearByYearRows'
 import { AT_CAMP_TYPES } from '../../../utils/sessionTypePredicates'
@@ -48,7 +52,8 @@ import {
 import { groupCounts } from '../../../components/metrics/genderNotes'
 import { genderGroupSegments } from '../../../components/metrics/genderColors'
 import { CHART_GREY, YEAR_PALETTE } from '../../../kit/charts/chartLook'
-import { Busy, LoadError } from '../../../kit/QueryGuard'
+import { Busy, FailedLine, LoadError } from '../../../kit/QueryGuard'
+import { andList } from '../../../utils/andList'
 import { EmptyPanel, LoadingBlock } from '../../../kit/States'
 import { Checkbox } from '@/kit/Checkbox'
 
@@ -288,7 +293,10 @@ export default function TrendsOverview() {
   const unavailableLine =
     samePointUnavailableLine(currentYear, retention) ??
     samePointUnavailableLine(currentYear, samePointData) ??
+    datesUnreadableLine(currentYear, retention?.prior_unavailable_reason, 'an earlier season') ??
     lengthLine
+  // Their Cancelled and Cancel % are dashes: not counted, rather than none
+  const cancellationsUnread = data.years.filter((y) => y.has_cancellation_data === false)
   // Until last year's same day is in, the live row has no change to show
   const samePointPending =
     samePointData === undefined && (trendsIsLastPick || retention?.prior_basis !== 'final')
@@ -363,6 +371,12 @@ export default function TrendsOverview() {
       failedWords={failed.words}
       onRetry={failed.retry}
     >
+      {cancellationsUnread.length > 0 && (
+        <FailedLine onRetry={() => void historyRead.refetch()}>
+          The cancellations of {andList(cancellationsUnread.map((y) => String(y.year)))} could not
+          be loaded.
+        </FailedLine>
+      )}
       <div className="space-y-6">
         {/* Summary Cards */}
         <div

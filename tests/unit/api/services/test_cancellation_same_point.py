@@ -271,9 +271,41 @@ class TestCancellationsUnavailable:
     """MG-8: dates that can't be used are no comparison, never a quiet final."""
 
     @pytest.mark.asyncio
-    async def test_unreadable_dates_say_unavailable(self) -> None:
+    async def test_the_compared_years_unreadable_dates_fail_the_read(self) -> None:
+        """It used to compare with the season's final as if it were the same day."""
+        repo = _repo()
+        dates = repo.fetch_registration_dates.side_effect
+
+        async def fails(year: int, *, strict: bool = False) -> dict[str, str]:
+            if year == PRIOR:
+                raise RuntimeError("config unavailable")
+            return dict(await dates(year))
+
+        repo.fetch_registration_dates.side_effect = fails
+
+        with pytest.raises(RuntimeError, match="config unavailable"):
+            await _same_day(repo)
+
+    @pytest.mark.asyncio
+    async def test_a_seasons_own_unreadable_dates_fail_the_read(self) -> None:
+        """Its rows by the day applied are read off them."""
         repo = _repo()
         repo.fetch_registration_dates.side_effect = RuntimeError("config unavailable")
+
+        with pytest.raises(RuntimeError, match="config unavailable"):
+            await CancellationService(repo).calculate_cancellations(PRIOR, session_types=TYPES)
+
+    @pytest.mark.asyncio
+    async def test_unreadable_dates_say_unavailable(self) -> None:
+        repo = _repo()
+        dates = repo.fetch_registration_dates.side_effect
+
+        async def fails(year: int) -> dict[str, str]:
+            if year == CURRENT:
+                raise RuntimeError("config unavailable")
+            return dict(await dates(year))
+
+        repo.fetch_registration_dates.side_effect = fails
 
         result = await CancellationService(repo).calculate_cancellations(
             PRIOR, session_types=TYPES, same_point_of=CURRENT, today=date(2026, 3, 2)

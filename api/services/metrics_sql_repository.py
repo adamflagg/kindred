@@ -15,7 +15,6 @@ from typing import Any
 
 from api.services.camp_calendar import REGISTRATION_PHASE_KEYS
 from api.utils.session_metrics import parse_teen_config_key
-from bunking.logging_config import get_logger
 from bunking.session_fees import (
     FeeSession,
     adult_reg_weekends,
@@ -39,9 +38,6 @@ from .metrics_repository import (
     family_rate,
 )
 from .metrics_sql_connection import get_connection
-
-logger = get_logger(__name__)
-
 
 # Stored blanks that must read as None (the drill-down's `??` fallbacks), and the json column.
 # Every attendees query skips a retired row (owner ruling NG-02 = D): the weekly all-seasons pass keeps a closed
@@ -559,11 +555,7 @@ class MetricsSQLRepository:
             "SELECT MIN(detected_at) AS first_seen FROM attendee_status_history"
             " WHERE detected_at IS NOT NULL AND detected_at != ''"
         )
-        try:
-            rows = self._query(sql) if year is None else self._query(sql + " AND year = ?", (year,))
-        except Exception as e:
-            logger.warning(f"Could not fetch status history start: {e}")
-            return None
+        rows = self._query(sql) if year is None else self._query(sql + " AND year = ?", (year,))
         value = rows[0]["first_seen"] if rows else None
         return str(value) if value else None
 
@@ -855,11 +847,8 @@ class MetricsSQLRepository:
     # 16. fetch_registration_dates
     # ------------------------------------------------------------------
 
-    async def fetch_registration_dates(self, year: int, *, strict: bool = False) -> dict[str, str]:
-        """Fetch registration phase dates from config table.
-
-        A failed read always raises here, so ``strict`` (the PocketBase repository's switch) changes nothing.
-        """
+    async def fetch_registration_dates(self, year: int) -> dict[str, str]:
+        """Fetch registration phase dates from config table."""
         rows = self._query(
             """SELECT config_key, value FROM config
                WHERE category = 'registration' AND subcategory = ?""",

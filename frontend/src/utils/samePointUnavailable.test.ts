@@ -3,7 +3,11 @@
  * in one line, in Retention's words, instead of quietly comparing with last year's final.
  */
 import { describe, it, expect } from 'vitest'
-import { lengthNotRunLine, samePointUnavailableLine } from './samePointUnavailable'
+import {
+  lengthNotRunLine,
+  samePointUnavailableLine,
+  datesUnreadableLine,
+} from './samePointUnavailable'
 
 describe('samePointUnavailableLine', () => {
   it("says the season's dates could not be read", () => {
@@ -103,5 +107,21 @@ describe('lengthNotRunLine', () => {
       lengthNotRunLine('2-week', { primary: { year: 2027 }, compare: { year: 2026 } })
     ).toBeNull()
     expect(lengthNotRunLine('2-week', { primary: { year: 2027 } })).toBeNull()
+  })
+})
+
+describe('datesUnreadableLine', () => {
+  it("names the season whose dates could not be read: this one's or the one it is compared with", () => {
+    expect(datesUnreadableLine(2027, 'season_dates_unreadable', '2026')).toBe(
+      "No comparison: 2027's registration dates couldn't be read."
+    )
+    expect(datesUnreadableLine(2027, 'registration_dates_unreadable', '2026')).toBe(
+      "No comparison: 2026's registration dates couldn't be read."
+    )
+  })
+
+  it('is silent when no dates are set, or nothing is missing', () => {
+    expect(datesUnreadableLine(2027, 'no_registration_anchor', '2026')).toBeNull()
+    expect(datesUnreadableLine(2027, null, '2026')).toBeNull()
   })
 })

@@ -417,8 +417,9 @@ export interface RetentionTrendYear {
 export interface RetentionTrendsResponse {
   years: RetentionTrendYear[]
   prior_basis?: 'same_point' | 'final' | 'unavailable' | null
-  /** Set with prior_basis 'unavailable' (MG-8): the season's dates could not be read, or none are set. */
-  prior_unavailable_reason?: 'season_dates_unreadable' | 'no_registration_anchor' | null
+  /** Set with prior_basis 'unavailable' (MG-8): this season's or an earlier one's dates could not be read, or none are set. */
+  prior_unavailable_reason?:
+    'registration_dates_unreadable' | 'season_dates_unreadable' | 'no_registration_anchor' | null
   day_offset?: number | null
   as_of_date?: string | null
   enrollment_by_year?: YearEnrollment[]

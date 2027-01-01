@@ -296,6 +296,52 @@ describe('Today › hero (enrolled campers)', () => {
     expect(within(hero()).getByTestId('hero-figure')).toHaveTextContent('880')
   })
 
+  it("says when this season's registration dates could not be read, and asks again", () => {
+    withHero({
+      prior: reg(2026, {
+        prior_basis: 'unavailable',
+        prior_unavailable_reason: 'season_dates_unreadable',
+      }),
+    })
+    renderPage()
+    expect(hero()).toHaveTextContent("No comparison: 2027's registration dates couldn't be read.")
+    expect(within(hero()).getByTestId('hero-figure')).toHaveTextContent('880')
+    expect(within(hero()).getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['season_dates_unreadable', "No comparison: 2027's registration dates couldn't be read."],
+    ['registration_dates_unreadable', "No comparison: 2026's registration dates couldn't be read."],
+  ] as const)(
+    'Session fill keeps its rows and says why they have no comparison: %s',
+    (reason, words) => {
+      const refetch = vi.fn()
+      vi.mocked(useTodaySessions).mockReturnValue(
+        q(
+          { ...SESSIONS, prior_basis: null, prior_unavailable_reason: reason },
+          { refetch }
+        ) as unknown as ReturnType<typeof useTodaySessions>
+      )
+      renderPage()
+      expect(fill()).toHaveTextContent(words)
+      expect(within(fill()).getAllByRole('table').length).toBeGreaterThan(0)
+      fireEvent.click(within(fill()).getByRole('button', { name: 'Try again' }))
+      expect(refetch).toHaveBeenCalledOnce()
+    }
+  )
+
+  it('says nothing more when no registration dates are set', () => {
+    vi.mocked(useTodaySessions).mockReturnValue(
+      q({
+        ...SESSIONS,
+        prior_basis: null,
+        prior_unavailable_reason: 'no_registration_anchor',
+      }) as unknown as ReturnType<typeof useTodaySessions>
+    )
+    renderPage()
+    expect(fill()).not.toHaveTextContent('No comparison:')
+  })
+
   it('compares with the same day last year, red when behind', () => {
     renderPage()
     const change = within(hero()).getByTestId('hero-change')

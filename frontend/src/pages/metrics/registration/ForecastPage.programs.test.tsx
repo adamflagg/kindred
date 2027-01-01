@@ -2,7 +2,7 @@
  * Forecast's Weekend and Bay Area sections (kindred#3696, owner's mock of 2026-12-22): below the summer tables, never in
  * a summer number, with an "All programs" row after them. Both of the mock's states: goals entered, and none yet.
  */
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
@@ -727,5 +727,27 @@ describe('the file', () => {
     show({ viewMode: 'sessions' })
     await screen.findByText('Summer total')
     expect((await csv())[0]).not.toContain('Infants')
+  })
+})
+
+describe('a part that could not be read', () => {
+  const words = '2026 could not be loaded, so nothing is compared with it.'
+
+  it('is said over these sections, and asked for again', async () => {
+    serve({ ...PROGRAMS, not_loaded: ['prior'] })
+    show()
+    const line = await screen.findByText(new RegExp(words))
+    expect(await table('Family Camp 1')).toBeInTheDocument()
+
+    serve(PROGRAMS)
+    fireEvent.click(within(line).getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(screen.queryByText(new RegExp(words))).toBeNull())
+  })
+
+  it('is said once when summer above says the same', async () => {
+    serve({ ...PROGRAMS, not_loaded: ['prior'] }, { ...SUMMER, not_loaded: ['prior'] })
+    show()
+    await table('Family Camp 1')
+    expect(screen.getAllByText(new RegExp(words))).toHaveLength(1)
   })
 })

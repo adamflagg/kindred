@@ -22,6 +22,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, Any, Final
 
 from api.schemas.forecast import (
+    ForecastPart,
     ForecastProgramSection,
     ForecastProgramsResponse,
     ForecastResponse,
@@ -35,8 +36,8 @@ from api.services.camp_calendar import REGISTRATION_TIERS, get_camp_today
 from api.services.day_enrolled import by_day_enrolled, enrolled_on
 from api.services.family_camp_people import SeasonFamilies, WeekendPeople, families_of, weekend_people
 from api.services.forecast_service import BAY_AREA_TYPES as _BAY_AREA
+from api.services.forecast_service import EARLIER_SEASONS, ReadDay, first_day, read_day
 from api.services.forecast_service import WEEKEND_TYPES as _WEEKEND
-from api.services.forecast_service import ReadDay, first_day, read_day
 from api.services.metrics_repository import FamilyRate
 from api.services.reconstruction import parse_date_only, people_once
 from api.services.same_point import read_same_day_point, registration_anchor
@@ -367,7 +368,9 @@ class ForecastProgramsService:
         today = today or get_camp_today()
         point = await read_same_day_point(self.repository, year, today)
         reason = point if isinstance(point, str) else None
-        lineages = await self._load_lineages()
+        # The row of every program holds summer's figures, so what summer could not read is missing there too
+        unread: set[ForecastPart] = {part for part in summer.not_loaded if part != "maxes"}
+        lineages = await self._load_lineages(unread)
         season = await self._read_season(year, lineages)
 
         past: ReadDay | None = None
@@ -384,7 +387,7 @@ class ForecastProgramsService:
             self.repository.fetch_budget_config(year),
             self.repository.fetch_session_prices(year),
             self.repository.fetch_family_rates(year),
-            *(self._read_prior(year - back, lineages, read) for back in (1, 2)),
+            *(self._read_prior(year, back, lineages, read, unread) for back in (1, 2)),
         )
         rows = [
             (program, row)
@@ -411,6 +414,7 @@ class ForecastProgramsService:
             all_programs=_everyone(summer, [(weekend, weekend_ran), (bay_area, bay_area_ran)]),
             as_of_date=_iso(as_of) if past else None,
             prior_unavailable_reason=reason,
+            not_loaded=sorted(unread),
         )
 
     # -- the reads ---------------------------------------------------------------------------------------------------
@@ -490,21 +494,26 @@ class ForecastProgramsService:
             {pid: _names_of(p) for pid, p in persons.items()},
         )
 
-    async def _read_prior(self, year: int, lineages: SessionLineages | None, read: _Read) -> _Season | None:
-        """None when nothing can be compared with it; a failed read is logged and reads the same, as in summer."""
+    async def _read_prior(
+        self, year: int, back: int, lineages: SessionLineages | None, read: _Read, unread: set[ForecastPart]
+    ) -> _Season | None:
+        """The season ``back`` years before ``year``. None when nothing can be compared with it; a failed read is logged
+        and named in ``unread``, as in summer."""
         if read.offset is None or lineages is None:
             return None
         try:
-            return await self._read_season(year, lineages)
+            return await self._read_season(year - back, lineages)
         except Exception:
-            logger.warning("Failed to read %d for the comparison, continuing without it", year, exc_info=True)
+            logger.warning("Failed to read %d for the comparison, continuing without it", year - back, exc_info=True)
+            unread.add(EARLIER_SEASONS[back])
             return None
 
-    async def _load_lineages(self) -> SessionLineages | None:
+    async def _load_lineages(self, unread: set[ForecastPart]) -> SessionLineages | None:
         try:
             return await load_session_lineages(self.repository)
         except Exception:
             logger.warning("Failed to load session lineages, continuing without comparison", exc_info=True)
+            unread.add("pairing")
             return None
 
     # -- this year ---------------------------------------------------------------------------------------------------

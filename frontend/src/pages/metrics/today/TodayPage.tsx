@@ -38,6 +38,7 @@ import { useTodayRecent, useTodaySessions } from '../../../hooks/useToday'
 import { useVelocity } from '../../../hooks/useVelocity'
 import { readFailure } from '../../../utils/failedReads'
 import { formatCount } from '../../../utils/numberFormat'
+import { datesUnreadableLine } from '../../../utils/samePointUnavailable'
 import { DELTA_INK, type DeltaKind } from '../../../utils/deltaTokens'
 import { formatShortDate } from '../../../kit/dates'
 import type { RegistrationMetrics } from '../../../types/metrics'
@@ -465,6 +466,8 @@ export default function TodayPage() {
       : `Summer ${String(year)}`
   const priorityLabel = priorityDate ? formatShortDate(priorityDate) : null
   const busyWhat = String(year)
+  const datesUnread = (answer: { prior_unavailable_reason?: string | null } | undefined) =>
+    datesUnreadableLine(year, answer?.prior_unavailable_reason, String(priorYear))
   const retryHero = () => {
     void primary.refetch()
     void comparison?.refetch()
@@ -497,6 +500,7 @@ export default function TodayPage() {
           }}
           onRetry={retryHero}
           busyWhat={busyWhat}
+          notRead={datesUnread(comparison?.data)}
         >
           {(current) => (
             <Hero
@@ -535,6 +539,7 @@ export default function TodayPage() {
             query={sessions}
             onRetry={() => void sessions.refetch()}
             busyWhat={busyWhat}
+            notRead={datesUnread(sessions.data)}
           >
             {(data) => {
               const basisOfFill = fillBasisOf(askedFill, data)

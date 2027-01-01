@@ -230,6 +230,46 @@ describe('TrendsOverview — no-coverage years render em-dash, not fabricated ze
     expect(cells.at(-1)).toBe('—')
   })
 
+  it('says whose cancellations could not be loaded, and asks for them again', () => {
+    const refetch = vi.fn()
+    vi.mocked(useHistoricalTrends).mockReturnValue({
+      data: {
+        years: [2024, 2025, 2026].map((year) => ({
+          ...mockHistoricalYear,
+          year,
+          has_cancellation_data: year === 2026,
+        })),
+      },
+      isLoading: false,
+      error: null,
+      refetch,
+    } as unknown as ReturnType<typeof useHistoricalTrends>)
+
+    renderWithClient()
+
+    const line = screen.getByText(/The cancellations of 2024 and 2025 could not be loaded\./)
+    fireEvent.click(within(line).getByRole('button', { name: 'Try again' }))
+    expect(refetch).toHaveBeenCalledOnce()
+  })
+
+  it("says so when an earlier season's registration dates could not be read", () => {
+    vi.mocked(useRetentionTrends).mockReturnValue({
+      data: {
+        ...mockRetentionTrends.data,
+        prior_basis: 'unavailable',
+        prior_unavailable_reason: 'registration_dates_unreadable',
+      },
+      isLoading: false,
+      error: null,
+    } as unknown as ReturnType<typeof useRetentionTrends>)
+
+    renderWithClient()
+
+    expect(
+      screen.getByText("No comparison: an earlier season's registration dates couldn't be read.")
+    ).toBeInTheDocument()
+  })
+
   it('renders the real numbers when has_cancellation_data is true', () => {
     vi.mocked(useHistoricalTrends).mockReturnValue({
       data: {

@@ -49,7 +49,6 @@ from api.utils.session_metrics import (
     teen_config_key,
 )
 from bunking.gender_identity import NOT_GIVEN, identity_sort_key
-from bunking.logging_config import get_logger
 
 from .breakdown_calculator import calculate_percentage, compute_registration_breakdown
 from .day_enrolled import enrolled_on, fetch_by_day_enrolled
@@ -80,8 +79,6 @@ from .session_lineage_loader import load_session_lineages
 
 if TYPE_CHECKING:
     from .metrics_repository import MetricsRepository
-
-logger = get_logger(__name__)
 
 
 def _in_identity_order(counts: Counter[str]) -> dict[str, int]:
@@ -346,12 +343,8 @@ class RegistrationService:
         )
 
     async def _fetch_anchor(self, year: int) -> date | None:
-        """This year's registration anchor; None (read as it stands) when unset or unreadable."""
-        try:
-            return registration_anchor(await self.repo.fetch_registration_dates(year))
-        except Exception:
-            logger.warning("Failed to read the %d registration dates, reading it as it stands", year, exc_info=True)
-            return None
+        """This year's registration anchor; None (read as it stands) when unset."""
+        return registration_anchor(await self.repo.fetch_registration_dates(year))
 
     def _get_person_ids(self, attendees: list[Any]) -> set[int]:
         """Extract unique person IDs from attendees.

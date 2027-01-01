@@ -152,6 +152,28 @@ describe('ForecastPage', () => {
     mockUseMetricsSession.mockReturnValue(defaultMetricsSession())
   })
 
+  it('keeps the page and says in one line what could not be read, until Try again brings it', async () => {
+    setupMockFetch(mockResponse([session()], {}, { not_loaded: ['prior'] }))
+    renderWithProviders(<ForecastPage />)
+
+    const line = await screen.findByText(
+      /2025 could not be loaded, so nothing is compared with it\./
+    )
+    expect(screen.getByRole('heading', { name: 'Enrollment Forecast' })).toBeInTheDocument()
+
+    setupMockFetch(mockResponse([session()]))
+    fireEvent.click(within(line).getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(screen.queryByText(/could not be loaded/)).toBeNull())
+  })
+
+  it('says nothing about a part when every read worked', async () => {
+    setupMockFetch(mockResponse([session()]))
+    renderWithProviders(<ForecastPage />)
+
+    await screen.findByRole('heading', { name: 'Enrollment Forecast' })
+    expect(screen.queryByText(/could not be loaded|couldn't be read/)).toBeNull()
+  })
+
   it('writes a revenue shortfall with the true minus sign (decision 43)', async () => {
     setupMockFetch(mockResponse([session({ revenue_delta: -100000 })]))
 
@@ -661,7 +683,7 @@ describe('ForecastPage like-with-like (#3209 rows 23, 24, 26)', () => {
     await waitFor(() => expect(screen.getByText('vs final')).toBeInTheDocument())
   })
 
-  it("drops the prior columns silently when the season's dates could not be read (MG-8)", async () => {
+  it("drops the prior columns when the season's dates could not be read, and says why (MG-8)", async () => {
     setupMockFetch(
       mockResponse(
         [session()],
@@ -670,9 +692,10 @@ describe('ForecastPage like-with-like (#3209 rows 23, 24, 26)', () => {
       )
     )
     renderWithProviders(<ForecastPage />)
-    // Forecast has no compare control, so it shows no "No comparison" line, only drops the columns
     await waitFor(() => expect(screen.getByText('Session 1')).toBeInTheDocument())
-    expect(screen.queryByText(/No comparison/)).not.toBeInTheDocument()
+    expect(
+      screen.getByText(/No comparison: 2026's registration dates couldn't be read\./)
+    ).toBeInTheDocument()
     expect(screen.queryByText('Prior Yr')).not.toBeInTheDocument()
     expect(screen.queryByText('vs final')).not.toBeInTheDocument()
     expect(screen.queryByText('vs same point')).not.toBeInTheDocument()

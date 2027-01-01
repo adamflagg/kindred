@@ -110,8 +110,11 @@ class TestPacePriorBasisUnavailable:
         _wire_fold_years(mock_repository)
         good = mock_repository.fetch_registration_dates.side_effect
 
-        async def flaky(year: int, *, strict: bool = False) -> dict[str, str]:
-            if strict and year == 2026:
+        asked: list[int] = []
+
+        async def flaky(year: int) -> dict[str, str]:
+            asked.append(year)
+            if asked.count(2026) == 2:  # the first read starts the curve, the second finds the day to compare at
                 raise RuntimeError("config unavailable")
             dates: dict[str, str] = await good(year)
             return dates

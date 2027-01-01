@@ -743,8 +743,14 @@ class RetentionTrendsResponse(BaseModel):
             "dates could not be read or are not set (see prior_unavailable_reason): no comparison"
         ),
     )
-    prior_unavailable_reason: Literal["season_dates_unreadable", "no_registration_anchor"] | None = Field(
-        default=None, description="Set with prior_basis 'unavailable': why the comparison cannot be worked out"
+    prior_unavailable_reason: (
+        Literal["registration_dates_unreadable", "season_dates_unreadable", "no_registration_anchor"] | None
+    ) = Field(
+        default=None,
+        description=(
+            "Set with prior_basis 'unavailable': why the comparison cannot be worked out. 'season_dates_unreadable' is "
+            "the newest season's dates, 'registration_dates_unreadable' those of a season it is compared with"
+        ),
     )
     day_offset: int | None = Field(
         default=None,

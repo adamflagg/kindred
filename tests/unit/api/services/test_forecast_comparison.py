@@ -794,6 +794,7 @@ class TestByProgramLength:
         assert result.lengths is not None
         three = next(r for r in result.lengths.rows if r.length == "3-week")
         assert (three.max, three.prior_max) == ((None, 40) if broken == 2027 else (16, None))
+        assert result.not_loaded == ["maxes"]
 
     @pytest.mark.asyncio
     async def test_maxes_add_up_with_the_cabins(self) -> None:
@@ -1102,6 +1103,35 @@ class TestLengthPicked:
         assert result.section_totals["camp"].prior_year_count is None
         assert result.lengths is not None
         assert result.lengths.rows[0].prior_year_count == 9
+        assert result.not_loaded == ["pairing"]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("read", "broken", "part"),
+        [
+            ("fetch_sessions", 2026, "prior"),
+            ("fetch_registration_dates", 2026, "prior"),
+            ("fetch_sessions", 2025, "two_year"),
+            ("fetch_registration_dates", 2025, "two_year"),
+        ],
+    )
+    async def test_an_earlier_season_that_cannot_be_read_is_named(self, read: str, broken: int, part: str) -> None:
+        repo = whole_summer().repo()
+        works = getattr(repo, read).side_effect
+
+        async def fails(year: int, *args: Any, **kwargs: Any) -> Any:
+            if year == broken:
+                raise RuntimeError("no table")
+            return await works(year, *args, **kwargs)
+
+        setattr(repo, read, AsyncMock(side_effect=fails))
+        result = await ForecastService(repo).calculate_forecast(year=2027, session_types=CAMP, today=TODAY)
+        assert result.not_loaded == [part]
+        assert result.grand_total.enrolled > 0
+
+    @pytest.mark.asyncio
+    async def test_nothing_is_named_when_every_read_worked(self) -> None:
+        assert (await whole_summer().forecast()).not_loaded == []
 
 
 # ---------------------------------------------------------------------------

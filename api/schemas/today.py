@@ -218,9 +218,14 @@ class TodaySessionsResponse(BaseModel):
             "last year's final). None: no comparison, see prior_unavailable_reason"
         ),
     )
-    prior_unavailable_reason: Literal["no_registration_anchor"] | None = Field(
+    prior_unavailable_reason: (
+        Literal["registration_dates_unreadable", "season_dates_unreadable", "no_registration_anchor"] | None
+    ) = Field(
         None,
-        description="Why there is no comparison: this season or last has no registration anchor to read a day from",
+        description=(
+            "Why there is no comparison: this season or last has no registration anchor to read a day from, or this "
+            "season's ('season_dates_unreadable') or last's ('registration_dates_unreadable') could not be read"
+        ),
     )
     day_offset: int | None = Field(None, description="This season's registration day (0 = the priority date)")
     as_of_date: str | None = Field(None, description="The day last year was read at (YYYY-MM-DD)")

@@ -12,6 +12,24 @@ interface Basis {
 }
 
 /**
+ * The line when registration dates could not be read: `season`'s own, or those of what it is compared with (`compared`,
+ * "2026"). Null for every other reason, no dates set included.
+ */
+export function datesUnreadableLine(
+  season: number,
+  reason: string | null | undefined,
+  compared: string
+): string | null {
+  const whose =
+    reason === 'season_dates_unreadable'
+      ? String(season)
+      : reason === 'registration_dates_unreadable'
+        ? compared
+        : null
+  return whose && `No comparison: ${whose}'s registration dates couldn't be read.`
+}
+
+/**
  * The line for `season`'s missing comparison, or null when the response is a real comparison or is
  * unavailable for a reason another page words itself (a waitlist that can't be rebuilt, Retention's
  * compare-year dates).
@@ -23,7 +41,7 @@ export function samePointUnavailableLine(
   if (comparison?.prior_basis !== 'unavailable') return null
   switch (comparison.prior_unavailable_reason) {
     case 'season_dates_unreadable':
-      return `No comparison: ${String(season)}'s registration dates couldn't be read.`
+      return datesUnreadableLine(season, comparison.prior_unavailable_reason, '')
     case 'no_registration_anchor':
       return `No comparison: ${String(season)} has no registration dates set.`
     default:

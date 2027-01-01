@@ -28,7 +28,7 @@ Routers should be thin. If a router accumulates logic, extract to `bunking/` and
 
 **Never use `raise HTTPException(status_code=500, detail=str(e))`** — that leaks internals to clients. Let the global handler catch it.
 
-**A new router says `APIRouter(..., route_class=PocketBaseRoute)`** (`api/utils/pb_error.py`): PocketBase being down then answers 502 instead of 500, and the browser tries a read again only on 502, 503 and 504. `financial_aid` and `internal` are left out on purpose; `tests/unit/api/routers/test_failed_read_answers_502.py` says why and fails for a router that forgets.
+**A new router says `APIRouter(..., route_class=PocketBaseRoute)`** (`api/utils/pb_error.py`): PocketBase being down, or Analytics' SQLite read of its file failing, then answers 502 instead of 500, and the browser tries a read again only on 502, 503 and 504. `financial_aid` and `internal` are left out on purpose; `tests/unit/api/routers/test_failed_read_answers_502.py` says why and fails for a router that forgets.
 
 ## Routing
 

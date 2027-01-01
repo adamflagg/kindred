@@ -12,7 +12,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from api.services.same_point import SamePoint, read_live_same_point, same_day_point, season_end
+from api.services.same_point import SamePoint, read_live_same_point, read_same_day_point, season_end
 
 
 async def _live_point(repo: Any, year: int, today: date | None = None) -> Any:
@@ -163,11 +163,9 @@ class TestSeasonEndsWhenTheLastSessionStarts:
         assert await _live_point(repo, 2026, today=date(2026, 8, 26)) is None
 
     @pytest.mark.asyncio
-    async def test_unreadable_sessions_fall_back(self) -> None:
-        repo = _repo_with_sessions(RuntimeError("sessions unavailable"))
-
-        assert await _live_point(repo, 2026, today=date(2026, 8, 25)) is not None
-        assert await _live_point(repo, 2026, today=date(2026, 8, 26)) is None
+    async def test_unreadable_sessions_are_no_guess_at_the_seasons_end(self) -> None:
+        with pytest.raises(RuntimeError):
+            await _live_point(_repo_with_sessions(RuntimeError("sessions unavailable")), 2026, today=date(2026, 8, 25))
 
 
 class TestSeasonEnd:
@@ -185,18 +183,22 @@ class TestSameDayPoint:
 
     @pytest.mark.asyncio
     async def test_reads_the_same_day_after_the_season(self) -> None:
-        point = await same_day_point(_repo_with_sessions(SESSIONS_2026), 2026, today=date(2026, 10, 25))
+        point = await read_same_day_point(_repo_with_sessions(SESSIONS_2026), 2026, today=date(2026, 10, 25))
 
-        assert point is not None
+        assert isinstance(point, SamePoint)
         assert point.day_offset == (date(2026, 10, 25) - date(2025, 11, 12)).days
 
     @pytest.mark.asyncio
     async def test_no_anchor_has_no_same_day(self) -> None:
-        assert await same_day_point(_repo({}), 2027, today=date(2026, 10, 25)) is None
+        found = await read_same_day_point(_repo({}), 2027, today=date(2026, 10, 25))
+
+        assert found == "no_registration_anchor"
 
     @pytest.mark.asyncio
     async def test_unreadable_dates_have_no_same_day(self) -> None:
-        assert await same_day_point(_repo(RuntimeError("config unavailable")), 2026, today=date(2026, 3, 2)) is None
+        found = await read_same_day_point(_repo(RuntimeError("config unavailable")), 2026, today=date(2026, 3, 2))
+
+        assert found == "season_dates_unreadable"
 
 
 class TestOverVersusUnavailable:
@@ -253,19 +255,3 @@ class TestOverVersusUnavailable:
         read = await read_live_same_point(repo, 2026, today=date(2026, 3, 2))
 
         assert read.unavailable == "no_registration_anchor"
-
-    @pytest.mark.asyncio
-    async def test_the_read_asks_for_strict_so_a_failed_pocketbase_read_is_not_taken_for_unset(self) -> None:
-        """The PocketBase repository answers {} to a failed read unless strict; {} would read as 'unset'."""
-        repo = AsyncMock()
-
-        async def fetch(year: int, *, strict: bool = False) -> dict[str, str]:
-            if strict:
-                raise RuntimeError("PocketBase is down")
-            return {}
-
-        repo.fetch_registration_dates.side_effect = fetch
-
-        read = await read_live_same_point(repo, 2026, today=date(2026, 3, 2))
-
-        assert read.unavailable == "season_dates_unreadable"
