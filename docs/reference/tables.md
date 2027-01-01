@@ -248,7 +248,7 @@ Session definitions with dates and type information.
 | `price` | number | Session price (Kindred-owned, 1500000281). PocketBase stores a blank number as 0, so a stored 0 = no price; a price is > 0. Not touched by the CampMinder sync. Ignored on a session whose fee is another's: an AG session (its parent's) and a `family_adult` one with a Family Camp weekend (the weekend's `family_rate_standard`); see `bunking/session_fees.py` |
 | `family_rate_standard` | number | Family Camp rate, standard attendee (Kindred-owned, same rules as `price`) |
 | `family_rate_infant` | number | Family Camp rate, infant (Kindred-owned, same rules as `price`) |
-| `short_name` | text | What most pages call the session, at most 28 characters (Kindred-owned, 1500000300; not touched by the CampMinder sync). Blank up to 2027 = the old naming rule's name; from 2028 = `name`. A `family_adult` session has none: it reads as its weekend plus "Adults". See `bunking/session_names.py` |
+| `short_name` | text | What most pages call the session, at most 28 characters (Kindred-owned, 1500000300; not touched by the CampMinder sync). Blank = `name`. A `family_adult` session has none: it reads as its weekend plus "Adults". See `bunking/session_names.py` |
 | `tiny_name` | text | The name for a cell with no room, at most 12 characters (Kindred-owned, same rules as `short_name`). Blank = the short one |
 | `names_given_for` | text | The CampMinder `name` the two were given for. Blank = nobody named the session; different from `name` = CampMinder renamed it since |
 

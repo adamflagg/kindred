@@ -51,6 +51,9 @@ import {
   toPlaceCount,
   toPlaceCsvName,
 } from './toPlaceModel'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 // A withheld round's sentence in the server's frame (financial_aid_to_place.py `withheld_why`, owner
 // 10-03). The reason fragment ("income corrected Apr 20") is the fixture's own; the server words it

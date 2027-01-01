@@ -47,6 +47,9 @@ import {
   standingNote,
   standingWords,
 } from './registerModel'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 const NEEDS = needsCamperIds(GRANTS.needs_camper)
 
@@ -331,8 +334,7 @@ describe('one-line cells (money-grants.html; ★16, ★18, ruling 15)', () => {
     expect(sessionWords(GARCIA_HOUSEHOLD, 2027)).toEqual({ short: '', full: '' })
   })
 
-  it("passes the row's session_type, so a name only the type can shorten is shortened", () => {
-    // The type is what tells a weekend's adult program apart; by name alone it reads whole.
+  it('reads by the name staff gave the session, and whole where they gave none', () => {
     const adult = grantRow({
       transaction_cm_id: 2,
       person_cm_id: 0,
@@ -344,8 +346,6 @@ describe('one-line cells (money-grants.html; ★16, ★18, ruling 15)', () => {
       short: "Women's Weekend",
       full: "Women's Weekend: Spring",
     })
-    expect(sessionWords({ ...adult, session_type: '' }, 2027).short).toBe("Women's Weekend: Spring")
-    // Teen and Quest names are their own short form: the type is passed and they read whole.
     const teen = grantRow({
       transaction_cm_id: 3,
       session_name: 'Teen Leadership Institute (TLI) 1',

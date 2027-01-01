@@ -6,6 +6,9 @@ import { CELL_BG, DETAIL_ROW, HIGHLIGHT_EDGE, ROW_HIGHLIGHT, TD } from '../../..
 import { line, REGISTRAR_TODAY } from './todayFixtures'
 import { rankLines, REGISTRAR_ORDER } from './todayModel'
 import { TodayTodos } from './TodayTodos'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 const VIEW = { year: 2027, asOf: { kind: 'live' } } as const
 const { top, rest } = rankLines(REGISTRAR_TODAY.casework ?? [], REGISTRAR_ORDER)

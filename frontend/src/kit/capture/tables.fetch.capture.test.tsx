@@ -10,6 +10,9 @@ import { sectionTotals } from '../../test/forecastTotals'
 import { expectFixture } from './fixture'
 import { tablesOf } from './tablesOf'
 import { CAPTURE_WAIT } from './wait'
+import { storeSessionNames } from '../../test/sessionNames'
+
+storeSessionNames()
 
 const mockFetch = vi.fn()
 globalThis.fetch = mockFetch

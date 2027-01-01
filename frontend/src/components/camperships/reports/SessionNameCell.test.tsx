@@ -8,6 +8,9 @@ import { act, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { SessionNameCell } from './SessionNameCell'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 let room = 1000
 let observed: (() => void) | null = null
@@ -101,12 +104,6 @@ describe('SessionNameCell', () => {
     const cell = screen.getByText('Family Camp 3').closest('span[title]') as HTMLElement
     expect(cell).toHaveAttribute('title', `${full} · household requests: each app is a household`)
     expect(cell.querySelector('svg')).not.toBeNull()
-  })
-
-  it('shortens a family name ending in a named weekend to that weekend when it does not fit (final mock NAMED_WEEKENDS)', () => {
-    room = 140
-    render(<SessionNameCell name="Sprouts Winter Family Camp" sessionType="family" year={2027} />)
-    expect(screen.getByText('Winter Family Camp')).toBeInTheDocument()
   })
 
   it('draws no house for a session that is not Family Camp', () => {

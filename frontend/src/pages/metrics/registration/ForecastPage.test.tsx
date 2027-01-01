@@ -5,6 +5,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { SessionForecast, ForecastResponse, WeekOption } from '../../../types/forecast'
 import { NO_PROGRAMS } from '../../../test/forecastPrograms'
 import { sectionTotals } from '../../../test/forecastTotals'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 // Mock fetch for API call
 const mockFetch = vi.fn()

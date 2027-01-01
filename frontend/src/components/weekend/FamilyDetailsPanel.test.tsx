@@ -22,6 +22,9 @@ import { SubjectNotesSection } from '../notes/SubjectNotesSection'
 import { acquireOverlayToken, isTopOverlay, releaseOverlayToken } from '../../kit/modalStack'
 import { FamilyDetailsPanel } from './FamilyDetailsPanel'
 import { partyAttention } from './rosterAttention'
+import { storeSessionNames } from '../../test/sessionNames'
+
+storeSessionNames()
 
 const isAdmin = { value: true }
 

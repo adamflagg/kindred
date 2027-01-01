@@ -163,13 +163,7 @@ function priorNotes(
   const nameOf = programNamer(section.rows, year)
   const renamed = compared.flatMap((r) => {
     // Hebrew is one row of every class, so its classes' names are no other name for it
-    const names = [
-      ...new Set(
-        (r.prior_names ?? []).map((n) =>
-          programName({ name: n, program_type: r.program_type }, year - 1)
-        )
-      ),
-    ]
+    const names = [...new Set((r.prior_names ?? []).map((n) => programName({ name: n }, year - 1)))]
     return r.program_type === 'hebrew' || names.includes(programName(r, year))
       ? []
       : [`${nameOf(r)} is beside ${listed(names)}.`]

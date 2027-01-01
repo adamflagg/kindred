@@ -1,19 +1,17 @@
 import { describe, expect, it } from 'vitest'
 
+import { storeSessionNames } from '../test/sessionNames'
 import { maxGap, maxWaits, placesLeft } from './sessionMax'
 
 describe('maxGap: why a session shows no Max', () => {
   it('says Max not set, and names nothing when nothing is set', () => {
     expect(maxGap()).toBe('Max not set')
-    expect(maxGap(maxWaits({ session_name: 'Session 2', max_missing: null }, 2027))).toBe(
-      'Max not set'
-    )
+    expect(maxGap(maxWaits({ max_missing: null }, 2027))).toBe('Max not set')
   })
 
   it('names what waits for one when the others have theirs', () => {
+    storeSessionNames()
     const row = {
-      session_name: 'Session 2',
-      session_type: 'main',
       max_missing: ['Session 2', 'All-Gender Cabin-Session 2 (7th & 8th grades)'],
     }
     expect(maxGap(maxWaits(row, 2027))).toBe('Max not set for Session 2, AG 2 (7-8)')

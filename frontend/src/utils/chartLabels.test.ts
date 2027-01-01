@@ -3,7 +3,7 @@
  * their angled, 80px-capped axis and shorten the text instead. These pin the
  * rule the approved mock states on its page.
  */
-import { describe, it, expect } from 'vitest'
+import { beforeAll, describe, it, expect } from 'vitest'
 import { CONGREGATION_COORDS } from '../data/congregationGeo'
 import { AXIS_LABEL_MAX_PX } from '../kit/charts/chartUtils'
 import {
@@ -14,6 +14,7 @@ import {
   synagogueAxisNames,
   synagogueChartName,
 } from './chartLabels'
+import { storeSessionNames } from '../test/sessionNames'
 import { namesApart } from './namesApart'
 
 describe('schoolChartName', () => {
@@ -120,30 +121,40 @@ describe('axis names that would read the same', () => {
 })
 
 describe('sessionAxisNames (OD-51 = A)', () => {
-  const axisName = (name: string, sessionType: string) =>
-    sessionAxisNames(2027)({ name, sessionType })[0]
+  beforeAll(() =>
+    storeSessionNames({
+      'Session B (All-Gender Cabins)': ['AG B'],
+      'Taste of Cam': ['Taste of Cam', 'Taste'],
+      'Taste of Camp': ['Taste of Camp', 'Taste'],
+      'Taste of Camp 2': ['Taste of Camp 2', 'Taste 2'],
+      'Mountain Week 5': ['Mountain Week 5', '5'],
+      'Rock and River Quest': ['Rock and River Quest', 'Rock & River'],
+      'Counselor In-Training': ['Counselor In-Training', 'CIT'],
+    })
+  )
+  const axisName = (name: string) => sessionAxisNames(2027)({ name })[0]
 
   it('states a 12-character budget for the 80px axis label', () => {
     expect(AXIS_LABEL_CHAR_BUDGET).toBe(12)
   })
 
   it.each([
-    ['Session 2', 'main', 'Session 2'],
-    ['All-Gender Cabin-Session 2 (7th & 8th grades)', 'ag', 'AG 2 (7-8)'],
-    ['Session B (All-Gender Cabins)', 'ag', 'AG B'],
-  ])('keeps the short form of %s, which fits', (name, type, short) => {
-    expect(axisName(name, type)).toBe(short)
+    ['Session 2', 'Session 2'],
+    ['All-Gender Cabin-Session 2 (7th & 8th grades)', 'AG 2 (7-8)'],
+    ['Session B (All-Gender Cabins)', 'AG B'],
+  ])('keeps the short form of %s, which fits', (name, short) => {
+    expect(axisName(name)).toBe(short)
   })
 
   it('keeps a short form of exactly the budget, and shortens one a character longer', () => {
     // "Taste of Cam" is 12 chars; "Taste of Camp" is 13 and measures 81px against the 80px cap.
-    expect(axisName('Taste of Cam', 'embedded')).toBe('Taste of Cam')
-    expect(axisName('Taste of Camp', 'embedded')).toBe('Taste')
+    expect(axisName('Taste of Cam')).toBe('Taste of Cam')
+    expect(axisName('Taste of Camp')).toBe('Taste')
   })
 
   it('does not write a bare number where tiny is only a digit', () => {
-    // A name of no known program reads by its number alone, which would sit beside "Session 5".
-    expect(axisName('Mountain Week 5', 'main')).toBe('Mountain Week 5')
+    // It would sit beside "Session 5".
+    expect(axisName('Mountain Week 5')).toBe('Mountain Week 5')
   })
 
   it('states the axis cap the budget was measured against', () => {
@@ -151,27 +162,24 @@ describe('sessionAxisNames (OD-51 = A)', () => {
   })
 
   it.each([
-    ['Taste of Camp 2', 'embedded', 'Taste 2'],
-    ['Taste of Camp', 'embedded', 'Taste'],
-    ['Rock and River Quest', 'quest', 'Rock & River'],
-    // Owner, 2026-12-23 (#2790): these read "Counselor", "Specialist" and "Teen" while the chart gave no type.
-    ['Counselor In-Training', 'scit', 'CIT'],
-    ['Specialist In-Training', 'scit', 'SIT'],
-    ['Teen Leadership Institute', 'tli', 'TLI'],
-  ])('writes %s (%s) as the tiny form %s, since its short form would clip', (name, type, tiny) => {
-    expect(axisName(name, type)).toBe(tiny)
+    ['Taste of Camp 2', 'Taste 2'],
+    ['Taste of Camp', 'Taste'],
+    ['Rock and River Quest', 'Rock & River'],
+    ['Counselor In-Training', 'CIT'],
+    ['Teen Leadership Institute', 'TLI'],
+  ])('writes %s as the tiny form %s, since its short form would clip', (name, tiny) => {
+    expect(axisName(name)).toBe(tiny)
   })
 
   it('climbs tiny, short, full', () => {
-    expect(sessionAxisNames(2027)({ name: 'Taste of Camp 2', sessionType: 'embedded' })).toEqual([
+    expect(sessionAxisNames(2027)({ name: 'Taste of Camp 2' })).toEqual([
       'Taste 2',
       'Taste of Camp 2',
       'Taste of Camp 2',
     ])
   })
 
-  it('leaves a name whose tiny form is no shorter alone', () => {
-    // An unmapped quest has no tiny abbreviation: tiny reads as the identity whole.
-    expect(axisName('Unmapped Test Quest', 'quest')).toBe('Unmapped Test Quest')
+  it('leaves a name with no tiny form alone', () => {
+    expect(axisName('Unmapped Test Quest')).toBe('Unmapped Test Quest')
   })
 })

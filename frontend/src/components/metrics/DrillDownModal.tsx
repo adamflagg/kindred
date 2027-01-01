@@ -57,19 +57,15 @@ const NOBODY: DrilldownAttendee[] = []
 /** Get display session name: comma-joined if multi-session, fallback to single session_name. */
 function getSessionDisplay(a: DrilldownAttendee, year: number): string {
   if (a.sessions && a.sessions.length > 0) {
-    return a.sessions
-      .map((s) => sessionName(s.session_name, s.session_type, 'short', year))
-      .join(', ')
+    return a.sessions.map((s) => sessionName(s.session_name, 'short', year)).join(', ')
   }
-  return sessionName(a.session_name, a.session_type, 'short', year)
+  return sessionName(a.session_name, 'short', year)
 }
 
 /** Get enrolled sessions display: comma-joined or "—" if empty. */
 function getEnrolledDisplay(a: DrilldownAttendee, year: number): string {
   if (a.enrolled_sessions && a.enrolled_sessions.length > 0) {
-    return a.enrolled_sessions
-      .map((s) => sessionName(s.session_name, s.session_type, 'short', year))
-      .join(', ')
+    return a.enrolled_sessions.map((s) => sessionName(s.session_name, 'short', year)).join(', ')
   }
   return '—'
 }

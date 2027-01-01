@@ -57,6 +57,9 @@ import {
   noAidFormWords,
   SEGMENTS,
 } from './intakeModel'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 const names = sessionIndex(SESSIONS, 2027)
 const programs = { summer: 'At Camp', twr: 'Teen Programs', tbm: 'TBM', family_camp: 'Family Camp' }
@@ -97,23 +100,24 @@ describe('segments (owner Q3-A: the server decides Needs a look)', () => {
 
 // Ruling 98: a session reads here as on every other page, so the clash is the season's, not this list's.
 describe('sessionIndex over the season', () => {
-  const FIFTHS = {
+  // Two Adult Reg sessions of one weekend both read by its name, so each is a step longer.
+  const ADULTS = {
     session_cm_id: 9300201,
-    name: 'All-Gender Cabin-Session 2 (5th & 6th grades)',
-    session_type: 'ag',
-    program_key: 'summer',
+    name: 'Adult Reg: Family Weekend 1',
+    session_type: 'family_adult',
+    program_key: 'family_camp',
   }
-  const TWO_NIGHTS = {
+  const WOMENS = {
     session_cm_id: 9300202,
-    name: "Women's Weekend (2 nights)",
+    name: "Women's Weekend",
     session_type: 'adult',
     program_key: 'adult_weekend',
   }
-  const list = [FIFTHS, TWO_NIGHTS]
+  const list = [ADULTS, WOMENS]
   const season = [
     ...list,
-    { name: 'All-Gender Cabin-Session 2 (7th & 8th grades)', session_type: 'ag' },
-    { name: "Women's Weekend (3 nights)", session_type: 'adult' },
+    { name: 'Adult Reg: Family Weekend 1 (new)', session_type: 'family_adult' },
+    { name: 'Session 2', session_type: 'main' },
   ]
   const words = (index: ReturnType<typeof sessionIndex>) =>
     list.map(({ session_cm_id: id }) => [
@@ -124,20 +128,21 @@ describe('sessionIndex over the season', () => {
 
   it('takes the longer name when only the season holds the session it clashes with', () => {
     expect(words(sessionIndex(list, 2027, season))).toEqual([
-      ['AG 2 (5-6)', 'AG 2 (5-6)', 'AG 2 (5-6)'],
-      ["Women's Weekend (2 nights)", "Women's Weekend (2 nights)", "Women's Weekend (2 nights)"],
+      [ADULTS.name, ADULTS.name, ADULTS.name],
+      ['WW', "Women's Weekend", "Women's Weekend"],
     ])
   })
 
   it('names from its own list until the season is read', () => {
+    const adults = 'Family Weekend 1 Adults'
     expect(words(sessionIndex(list, 2027))).toEqual([
-      ['AG 2', 'AG 2 (5-6)', 'AG 2 (5-6)'],
+      [adults, adults, adults],
       ['WW', "Women's Weekend", "Women's Weekend"],
     ])
   })
 
   it('still names a session the season read leaves out', () => {
-    expect(tinyName(9300201, sessionIndex(list, 2027, season.slice(2)))).toBe('AG 2 (5-6)')
+    expect(tinyName(9300202, sessionIndex(list, 2027, season.slice(2)))).toBe('WW')
   })
 
   it('keeps both in-training sessions the one SCIT', () => {

@@ -60,6 +60,9 @@ import {
   withFilter,
 } from './historyModel'
 import { changeWords, SECTION_TITLES } from './rules/rulesModel'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 const parse = (search: string, rules = true) =>
   parseHistoryFilters(new URLSearchParams(search), rules)

@@ -11,7 +11,7 @@ import { SessionNamesGate } from './SessionNamesGate'
 const { getFullList } = vi.hoisted(() => ({ getFullList: vi.fn() }))
 vi.mock('../lib/pocketbase', () => ({ pb: { collection: () => ({ getFullList }) } }))
 
-const Page = () => <p>{sessionName('Session 2', 'main', 'short', 2028)}</p>
+const Page = () => <p>{sessionName('Session 2', 'short', 2028)}</p>
 
 const open = () =>
   render(

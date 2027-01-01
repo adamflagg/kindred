@@ -17,6 +17,9 @@ import { DELTA_INK } from '../../../utils/deltaTokens'
 import { setSessionNames } from '../../../utils/sessionNameBook'
 import type { RegistrationMetrics } from '../../../types/metrics'
 import type { ApiRecentSignups, ApiTodaySessions } from '../../../types/api-types'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 const setFilter = vi.fn()
 
@@ -313,7 +316,7 @@ describe('Today › hero (enrolled campers)', () => {
     const given = (cm_id: number, name: string, short_name: string) => ({
       ...{ year: 2027, cm_id, name, session_type: 'main', parent_id: 0, short_name, tiny_name: '' },
     })
-    afterEach(() => setSessionNames([]))
+    afterEach(() => storeSessionNames())
 
     it('is called by it in the title and in Session fill', () => {
       setSessionNames([given(1000200, 'Session 2', 'Second Session')])

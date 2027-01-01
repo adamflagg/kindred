@@ -5925,7 +5925,7 @@ export type ForecastResponse = {
   /**
    * Session Types
    *
-   * Each session's session_type by its name, for this season and each one it is compared with. The answer lists sessions by name alone in places, and the page prints a name by its type
+   * Each session's session_type by its name, for this season and each one it is compared with. The answer lists sessions by name alone in places, and this tells a session from any other line
    */
   session_types?: {
     [key: string]: string
@@ -16608,7 +16608,7 @@ export type RecentSignupsResponse = {
   /**
    * Session Types
    *
-   * Each session's session_type by its name: a line lists its sessions by name alone, and the page prints a name by its type
+   * Each session's session_type by its name: a line lists its sessions by name alone, and this tells a session from any other line
    */
   session_types?: {
     [key: string]: string
@@ -23271,7 +23271,7 @@ export type TodaySessionsResponse = {
   /**
    * Session Types
    *
-   * Each session's session_type by its name, for this season and each one it is compared with. The answer lists sessions by name alone in places, and the page prints a name by its type
+   * Each session's session_type by its name, for this season and each one it is compared with. The answer lists sessions by name alone in places, and this tells a session from any other line
    */
   session_types?: {
     [key: string]: string

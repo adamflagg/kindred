@@ -494,12 +494,7 @@ export default function WeekendRosterPage() {
                 : resolving
                   ? 'Loading weekends…'
                   : missing?.status === 'none'
-                    ? sessionName(
-                        missing.from.name,
-                        missing.from.session_type,
-                        'short',
-                        missing.from.year
-                      )
+                    ? sessionName(missing.from.name, 'short', missing.from.year)
                     : missing?.status === 'failed'
                       ? 'Weekend not loaded'
                       : 'Weekend not found'

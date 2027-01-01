@@ -17,6 +17,9 @@ import {
   suggestionShort,
 } from './placeModel'
 import { aidSessionNamer } from '../sessions/sessionShort'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 const [GARCIA] = GRANTS.needs_camper
 

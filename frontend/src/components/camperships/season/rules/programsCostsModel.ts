@@ -545,11 +545,11 @@ export interface CardNames {
 /** A row's words: the Camperships short name, or a weekend's stable name and this year's apart. */
 export function cardNames(row: Pick<CardRow, 'session' | 'shortName'>): CardNames {
   const { name, type, year } = row.session
-  const full = sessionName(name, type, 'full', year)
+  const full = sessionName(name, 'full', year)
   // An Adult Reg session with a row of its own matches no weekend: its CampMinder name is the one to look for there.
   // One in-training session on its own row keeps its name too: "SCIT" is the two together (owner 2026-10-10).
   if (type === 'family_adult' || type === 'scit') return { name: full, yearName: '', full }
-  const short = row.shortName ?? sessionName(name, type, 'short', year)
+  const short = row.shortName ?? sessionName(name, 'short', year)
   const yearName = WEEKEND_TYPES.has(type) && short !== name ? splitWeekendName(name).qualifier : ''
   return { name: short, yearName, full }
 }

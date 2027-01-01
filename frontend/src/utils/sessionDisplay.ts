@@ -12,13 +12,6 @@ import { sessionName } from './sessionName'
 /**
  * The camper header chip — `sessionName(…, 'short')` of a session record.
  *
- * AG reads "AG 2 (7-8)", an adult weekend drops its qualifier ("Women's
- * Weekend"), and everything else prints whole: real summer names are already
- * concise, and Starter Camp's trailing digit is meaningful.
- *
- * A record is taken at its word: with no `session_type` it passes `''`, which
- * reads as a camp session, whatever the name says.
- *
  * @returns Short name, or null if no session/name to display.
  */
 export function getSessionShortName(
@@ -32,7 +25,7 @@ export function getSessionShortName(
 ): string | null {
   if (!session) return null
   const { name } = session
-  if (name) return sessionName(name, session.session_type ?? '', 'short', session.year)
+  if (name) return sessionName(name, 'short', session.year)
   // Missing-name fallbacks, per program, exactly as they have always read.
   if (isAgSession(session)) return 'AG'
   if (isQuestSession(session)) return name ?? 'Quest'
@@ -57,11 +50,11 @@ export function getFormattedSessionName(
   if (isAgSession(session) && session.parent_id && allSessions) {
     const parentSession = allSessions.find((s) => s.cm_id === session.parent_id)
     if (parentSession?.name) {
-      return sessionName(parentSession.name, parentSession.session_type, 'full', parentSession.year)
+      return sessionName(parentSession.name, 'full', parentSession.year)
     }
   }
 
-  return sessionName(session.name, session.session_type, 'full', session.year)
+  return sessionName(session.name, 'full', session.year)
 }
 
 /**
@@ -89,14 +82,10 @@ export function getSessionDisplayName(
 
   // For quest sessions, return the name as-is (they don't follow "Session N" pattern)
   if (isQuestSession(session)) {
-    return session.name
-      ? sessionName(session.name, session.session_type, 'full', session.year)
-      : 'Quest'
+    return session.name ? sessionName(session.name, 'full', session.year) : 'Quest'
   }
 
-  return session.name
-    ? sessionName(session.name, session.session_type, 'full', session.year)
-    : 'Unknown Session'
+  return session.name ? sessionName(session.name, 'full', session.year) : 'Unknown Session'
 }
 
 /**

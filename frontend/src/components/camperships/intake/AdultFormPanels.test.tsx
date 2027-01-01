@@ -23,6 +23,9 @@ import {
 import { sessionIndex } from './intakeModel'
 import type { FormResponseOut } from './intakeTypes'
 import { KIT_ROW_BTN_QUIET } from '../../../kit/tokens'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 const names = sessionIndex(ADULT_SESSIONS, 2027)
 const panels = () => [...document.querySelectorAll<HTMLElement>('[data-adult-form-panels] > div')]

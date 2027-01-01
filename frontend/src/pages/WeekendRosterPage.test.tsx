@@ -20,6 +20,9 @@ import { standInAppHeader } from '../test/appHeader'
 import { lineageMap } from '../test/lineageFixtures'
 import { seasonIndex, type SeasonIndexState } from '../utils/sessionForSeason'
 import { stubWindowReportError } from '../test/test-helpers'
+import { storeSessionNames } from '../test/sessionNames'
+
+storeSessionNames()
 
 const sessionsQuery = {
   data: undefined as unknown,

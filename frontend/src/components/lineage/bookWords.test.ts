@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { session, unlinked } from '../../test/explorerSession'
 import { captionOf, dueWords, edgeWords, riderWords, untrackedWords, yearTitle } from './bookWords'
 import { PAYLOAD } from './testPayload'
+import { storeSessionNames } from '../../test/sessionNames'
+
+storeSessionNames()
 
 const SEASONS = PAYLOAD.seasons
 

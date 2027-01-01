@@ -5,6 +5,7 @@ import {
   getParentSessionId,
   getSessionShortName,
 } from './sessionDisplay'
+import { setSessionNames } from './sessionNameBook'
 import type { Session } from '../types/app-types'
 
 describe('sessionDisplay utilities', () => {
@@ -202,25 +203,6 @@ describe('sessionDisplay utilities', () => {
       expect(getSessionShortName(s({ session_type: 'quest' }))).toBe('Quest')
     })
 
-    it('should shorten AG session names', () => {
-      expect(
-        getSessionShortName(
-          s({ session_type: 'ag', name: 'All-Gender Cabin-Session 2 (7th & 8th grades)' })
-        )
-      ).toBe('AG 2 (7-8)')
-      expect(
-        getSessionShortName(
-          s({ session_type: 'ag', name: 'All-Gender Cabin-Session 4 (4th - 6th grades)' })
-        )
-      ).toBe('AG 4 (4-6)')
-    })
-
-    it('should shorten AG sessions without grade ranges', () => {
-      expect(
-        getSessionShortName(s({ session_type: 'ag', name: 'All-Gender Cabin-Session 2' }))
-      ).toBe('AG 2')
-    })
-
     it('should fallback to "AG" for AG session without name', () => {
       expect(getSessionShortName(s({ session_type: 'ag' }))).toBe('AG')
     })
@@ -248,7 +230,6 @@ describe('sessionDisplay utilities', () => {
     })
 
     it('should return raw name even when it contains digits and parens', () => {
-      // Real-world AG names are shortened, but other types keep their raw text.
       expect(
         getSessionShortName(s({ session_type: 'main', name: 'Session 2 (Grades 4-6) June 1-14' }))
       ).toBe('Session 2 (Grades 4-6) June 1-14')
@@ -285,26 +266,92 @@ describe('sessionDisplay utilities', () => {
         'Starter Camp 2'
       )
     })
+  })
+})
 
-    it('should shorten adult-weekend names via adultWeekendTitle (owner ruling 2026-09-22)', () => {
-      // The record's hero chip previously fell through to the raw name for
-      // adult sessions, so a past-year camper's hero still showed the
-      // CampMinder qualifier the journey/siblings already strip.
-      expect(
-        getSessionShortName(s({ session_type: 'adult', name: "Women's Weekend (3 nights)" }))
-      ).toBe("Women's Weekend")
+/** Each adapter's name, and what it reads as with none (#2763). */
+describe('#2763 record-adapter pins', () => {
+  const s = (partial: Record<string, unknown>) => partial as Session
+
+  describe('getSessionShortName — CamperDetail.tsx (x2), CamperDetailsPanel.tsx (header chip, enrollment chips)', () => {
+    it("is the short name staff gave it, else CampMinder's", () => {
+      const name = 'All-Gender Cabin-Session 2 (7th & 8th grades)'
+      expect(getSessionShortName({ year: 2027, session_type: 'ag', name })).toBe(name)
+      setSessionNames([
+        {
+          year: 2027,
+          cm_id: 201,
+          name,
+          session_type: 'ag',
+          parent_id: 200,
+          short_name: 'AG 2 (7-8)',
+          tiny_name: '',
+        },
+      ])
+      expect(getSessionShortName({ year: 2027, session_type: 'ag', name })).toBe('AG 2 (7-8)')
+      setSessionNames([])
     })
 
-    it('should leave summer/AG/family names unaffected by the adult-weekend rule', () => {
-      expect(getSessionShortName(s({ session_type: 'main', name: 'Session 2' }))).toBe('Session 2')
-      expect(
-        getSessionShortName(
-          s({ session_type: 'ag', name: 'All-Gender Cabin-Session 2 (7th & 8th grades)' })
-        )
-      ).toBe('AG 2 (7-8)')
-      expect(getSessionShortName(s({ session_type: 'family', name: 'Family Camp 1' }))).toBe(
-        'Family Camp 1'
-      )
+    it('keeps each missing-name fallback', () => {
+      expect(getSessionShortName(undefined)).toBe(null)
+      expect(getSessionShortName({ year: 2027, session_type: 'ag' })).toBe('AG')
+      expect(getSessionShortName({ year: 2027, session_type: 'ag', name: '' })).toBe('AG')
+      expect(getSessionShortName({ year: 2027, session_type: 'quest' })).toBe('Quest')
+      expect(getSessionShortName({ year: 2027, session_type: 'quest', name: '' })).toBe('')
+      expect(getSessionShortName({ year: 2027, session_type: 'adult' })).toBe(null)
+      expect(getSessionShortName({ year: 2027, session_type: 'adult', name: '' })).toBe(null)
+      expect(getSessionShortName({ year: 2027, session_type: 'main' })).toBe(null)
+      expect(getSessionShortName({ year: 2027, session_type: 'main', name: '' })).toBe('')
     })
+  })
+
+  const all: Session[] = [
+    s({ name: 'Session 2', session_type: 'main', cm_id: 200 }),
+    s({ name: 'Teen Adventure Quests', session_type: 'quest', cm_id: 500 }),
+    s({ name: 'Family Camp 1: Memorial Day Weekend', session_type: 'family', cm_id: 900 }),
+    s({
+      name: 'All-Gender Cabin-Session 2 (7th & 8th grades)',
+      session_type: 'ag',
+      parent_id: 200,
+      cm_id: 201,
+    }),
+    s({
+      name: 'All-Gender Cabin-Session 9 (7th & 8th grades)',
+      session_type: 'ag',
+      parent_id: 999,
+      cm_id: 901,
+    }),
+    s({ name: '', session_type: 'main', cm_id: 300 }),
+    s({ name: 'All-Gender Cabin-Session 3', session_type: 'ag', parent_id: 300, cm_id: 301 }),
+    s({ name: '', session_type: 'quest', cm_id: 501 }),
+  ]
+  const byId = (cmId: number) => all.find((x) => x.cm_id === cmId)
+
+  it('getFormattedSessionName — SessionList.tsx, SessionHeader.tsx (x2)', () => {
+    expect(getFormattedSessionName(byId(200), all)).toBe('Session 2')
+    expect(getFormattedSessionName(byId(500), all)).toBe('Teen Adventure Quests')
+    expect(getFormattedSessionName(byId(900), all)).toBe('Family Camp 1: Memorial Day Weekend')
+    expect(getFormattedSessionName(byId(201), all)).toBe('Session 2')
+    expect(getFormattedSessionName(byId(201))).toBe('All-Gender Cabin-Session 2 (7th & 8th grades)')
+    expect(getFormattedSessionName(byId(901), all)).toBe(
+      'All-Gender Cabin-Session 9 (7th & 8th grades)'
+    )
+    expect(getFormattedSessionName(byId(301), all)).toBe('All-Gender Cabin-Session 3')
+    expect(getFormattedSessionName(byId(501), all)).toBe('Unknown Session')
+    expect(getFormattedSessionName(undefined, all)).toBe('Unknown Session')
+  })
+
+  it('getSessionDisplayName — AllCampersView.tsx (x5)', () => {
+    expect(getSessionDisplayName(byId(200), all)).toBe('Session 2')
+    expect(getSessionDisplayName(byId(500), all)).toBe('Teen Adventure Quests')
+    expect(getSessionDisplayName(byId(900), all)).toBe('Family Camp 1: Memorial Day Weekend')
+    expect(getSessionDisplayName(byId(201), all)).toBe('Session 2')
+    expect(getSessionDisplayName(byId(201))).toBe('All-Gender Cabin-Session 2 (7th & 8th grades)')
+    expect(getSessionDisplayName(byId(901), all)).toBe(
+      'All-Gender Cabin-Session 9 (7th & 8th grades)'
+    )
+    expect(getSessionDisplayName(byId(301), all)).toBe('Unknown Session')
+    expect(getSessionDisplayName(byId(501), all)).toBe('Quest')
+    expect(getSessionDisplayName(undefined, all)).toBe('Unknown Session')
   })
 })

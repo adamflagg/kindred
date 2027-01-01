@@ -62,6 +62,9 @@ import {
 import { sessionIndex } from './intakeModel'
 import { became, FC2, ROWS_2027, SESSIONS } from './intakeFixtures'
 import type { FormChangeOut, FormIntakeRowOut, LinkRequestOut } from './intakeTypes'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 // One season has one Family Camp 2: the adult form's own
 const names = sessionIndex(

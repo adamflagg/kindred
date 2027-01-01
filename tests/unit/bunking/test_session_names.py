@@ -1,10 +1,8 @@
-"""What a season's sessions are called: checked when staff type, carried into a new season, filled once up to 2027."""
+"""What a season's sessions are called: checked when staff type, and carried into a new season."""
 
 from __future__ import annotations
 
-import json
 from dataclasses import replace
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -17,7 +15,6 @@ from bunking.session_names import (
     SessionNamesError,
     carried_names,
     checked_names,
-    filled_names,
     session_boxes,
 )
 
@@ -96,12 +93,6 @@ def test_a_box_left_blank_is_refused_when_what_shows_instead_is_taken() -> None:
     assert str(refused.value) == 'Session 2: with no short name it shows "Session 2", and that is another session\'s.'
     # The other session can be renamed in the same save
     assert checked_names(named, {1: Names("", ""), 2: Names("Third", "S3")}, set())
-    # Up to 2027 two sessions may share the rule's tiny name: neither is stored, so a page that lists both tells them apart
-    cabins = [
-        session(4, "All-Gender Cabin-Session 2 (7th & 8th grades)", "ag", 2027, short_name="AG 2 (7-8)"),
-        session(5, "All-Gender Cabin-Session 2 (5th & 6th grades)", "ag", 2027),
-    ]
-    assert checked_names(cabins, {5: Names("AG 2 (5-6)", "")}, set())
 
 
 def test_a_name_only_a_hidden_session_has_is_free() -> None:
@@ -120,12 +111,13 @@ def test_a_session_with_no_box_takes_no_name(cm_id: int) -> None:
         checked_names(SEASON, {cm_id: Names("Anything", "")}, HOLDERS)
 
 
-def test_up_to_2027_the_name_the_rule_shows_is_taken_too() -> None:
-    season = [replace(s, year=2027) for s in SEASON]
-    with pytest.raises(SessionNamesError, match='already "Family Camp 5"'):
-        checked_names(season, {2: Names("Family Camp 5", "")}, HOLDERS)
-    with pytest.raises(SessionNamesError, match='tiny name is already "FC5"'):
-        checked_names(season, {2: Names("Session 3", "FC5")}, HOLDERS)
+@pytest.mark.parametrize("year", [2022, 2027])
+def test_staff_name_a_past_seasons_sessions_as_any_other(year: int) -> None:
+    season = [replace(s, year=year) for s in SEASON]
+    # A weekend nobody named shows CampMinder's whole name, so nothing shorter is taken
+    assert checked_names(season, {2: Names("Family Camp 5", "FC5")}, HOLDERS) == {2: Names("Family Camp 5", "FC5")}
+    with pytest.raises(SessionNamesError, match='already "Session 2"'):
+        checked_names(season, {2: Names("Session 2", "")}, HOLDERS)
 
 
 # -- a new season --------------------------------------------------------------------------------------------------------
@@ -207,74 +199,6 @@ def test_no_name_is_carried_to_a_session_with_no_box() -> None:
     assert carried([adults, session(20, "Adult Reg: Weekend", "family_adult")]) == {}
 
 
-# -- the one-time fill ---------------------------------------------------------------------------------------------------
-
-FILL = json.loads((Path(__file__).resolve().parents[3] / "tests/fixtures/session_name_fill.json").read_text())
-
-
-def fill_season(year: str) -> tuple[list[NamedSession], set[int], set[int]]:
-    rows = FILL["seasons"][year]
-    sessions = [
-        session(r["cm_id"], r["name"], r["session_type"], int(year), parent_id=r.get("parent_id", 0)) for r in rows
-    ]
-    return sessions, {r["cm_id"] for r in rows if r.get("signed_up", True)}, set()
-
-
-@pytest.mark.parametrize("year", FILL["seasons"])
-def test_the_fill_stores_the_names_the_pages_show(year: str) -> None:
-    """The frontend runs the same made-up seasons and checks that every page reads as before."""
-    sessions, signed_up, holders = fill_season(year)
-    got = {r.session.cm_id: [r.names.short, r.names.tiny] for r in filled_names(sessions, signed_up, holders)}
-    want = {r["cm_id"]: [r["short"], r["tiny"]] for r in FILL["seasons"][year] if "short" in r}
-    assert got == want
-
-
-def test_a_second_fill_changes_nothing_and_a_typed_name_is_never_written_over() -> None:
-    sessions, signed_up, holders = fill_season("2027")
-    first = {r.session.cm_id: r for r in filled_names(sessions, signed_up, holders)}
-    after = [
-        replace(s, short_name=r.names.short, tiny_name=r.names.tiny, names_given_for=s.name)
-        if (r := first.get(s.cm_id)) and r.names != Names("", "")
-        else s
-        for s in sessions
-    ]
-    assert [r for r in filled_names(after, signed_up, holders) if r.names != Names("", "")] == []
-    typed = [
-        replace(s, short_name="AG 2 (7-8)", names_given_for=s.name) if s.name == "Session 3" else s for s in sessions
-    ]
-    again = {r.session.name: r for r in filled_names(typed, signed_up, holders)}
-    assert "Session 3" not in again
-    clash = again["All-Gender Cabin-Session 2 (7th & 8th grades)"]
-    assert clash.names.short == ""
-    assert 'another session is already "AG 2 (7-8)"' in clash.note
-
-
-def test_a_name_two_sessions_print_is_left_to_the_rule() -> None:
-    """A page that lists one of them alone prints the shared name today, and must go on doing so."""
-    sessions = [
-        session(1, "Women's Weekend (3 nights)", "adult", 2026),
-        session(2, "Women's Weekend (2 nights)", "adult", 2026),
-        session(3, "All-Gender Cabin-Session 2 (7th & 8th grades)", "ag", 2026),
-        session(4, "All-Gender Cabin-Session 2 (5th & 6th grades)", "ag", 2026),
-    ]
-    got = {f.session.cm_id: (f.names, f.note) for f in filled_names(sessions, {1, 2, 3, 4}, set())}
-    assert got[1] == (Names("", ""), 'no name: another session is already "Women\'s Weekend".')
-    assert got[2][0] == Names("", "")
-    assert got[3] == (Names("AG 2 (7-8)", ""), 'no tiny name: another session\'s tiny name is already "AG 2".')
-    assert got[4][0] == Names("AG 2 (5-6)", "")
-
-
-def test_a_holder_gets_no_name_and_does_not_block_one() -> None:
-    sessions = [session(1, "Session 2", year=2026), session(2, "Session 2 ", year=2026)]
-    got = filled_names(sessions, {1}, {2})
-    assert [(r.session.cm_id, r.names) for r in got] == [(1, Names("Session 2", "S2"))]
-
-
-def test_a_season_after_2027_is_never_filled() -> None:
-    with pytest.raises(ValueError, match="2027"):
-        filled_names([session(1, "Session 2")], {1}, set())
-
-
 # -- the boxes on Manage > Registration ----------------------------------------------------------------------------------
 
 
@@ -301,35 +225,20 @@ def test_a_box_says_what_campminder_called_the_session_when_it_was_named() -> No
     }
 
 
-def test_up_to_2027_a_box_nobody_filled_holds_the_name_pages_show() -> None:
-    long = "Overseas Program: Leaders of Tomorrow"
+@pytest.mark.parametrize("year", [2022, 2027])
+def test_a_past_seasons_box_holds_what_is_stored_and_a_cleared_name_stays_cleared(year: int) -> None:
+    weekend = "Family Camp 5: Grandparents Weekend"
     assert boxes_of(
-        session(1, "Family Camp 5: Grandparents Weekend", "family", 2027),
-        session(2, "Session 2", year=2027, short_name="Two", names_given_for="Session 2"),
-        session(3, long, "other", 2027),
-        session(
-            4, "Session 3", year=2027, names_given_for="Session 3"
-        ),  # staff cleared it: the old rule names it again
+        session(1, weekend, "family", year),
+        session(2, "Session 2", year=year, short_name="Two", names_given_for="Session 2"),
+        session(3, "Session 3", year=year, names_given_for="Session 3"),
+        session(4, weekend, "family", year, tiny_name="Five", names_given_for=weekend),
     ) == {
-        1: (Names("Family Camp 5", "FC5"), ""),
+        1: (Names("", ""), ""),
         2: (Names("Two", ""), ""),
         3: (Names("", ""), ""),
-        4: (Names("Session 3", "S3"), ""),
+        4: (Names("", "Five"), ""),
     }
-
-
-def test_up_to_2027_a_short_name_cleared_beside_a_tiny_one_is_the_old_rules_again() -> None:
-    weekend = "Family Camp 5: Grandparents Weekend"
-    cleared = session(1, weekend, "family", 2027, tiny_name="Five", names_given_for=weekend)
-    assert boxes_of(cleared) == {1: (Names("Family Camp 5", "Five"), "")}
-    assert boxes_of(replace(cleared, year=2028)) == {1: (Names("", "Five"), "")}
-
-
-def test_two_sessions_that_print_one_short_name_up_to_2027_are_both_blank() -> None:
-    assert boxes_of(
-        session(1, "Family Camp 2: Grandparents Weekend", "family", 2021),
-        session(2, "2021 Family Camp 2", "family", 2021),
-    ) == {1: (Names("", ""), ""), 2: (Names("", ""), "")}
 
 
 def test_the_boxes_stand_in_date_order() -> None:

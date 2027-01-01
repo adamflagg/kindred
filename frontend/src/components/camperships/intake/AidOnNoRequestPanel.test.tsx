@@ -12,6 +12,9 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { SeasonStatusContext } from '../season/seasonStatus'
 import { AidOnNoRequestPanel } from './AidOnNoRequestPanel'
 import { LUCAS, OKAFOR_HH, aidOnNoRequestRead, formsRead } from './intakeFixtures'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 // The season's sessions (useAidSessionRecords).
 let campSessions: unknown[] = []

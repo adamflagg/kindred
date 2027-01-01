@@ -3453,8 +3453,8 @@ class LodgingRosterService:
                 if session_cm_id not in year_sessions:
                     year_sessions[session_cm_id] = HouseholdJourneySession(
                         session_cm_id=session_cm_id,
-                        # VERBATIM. The client abbreviates it for the panel
-                        # (`weekendLabel`); the wire carries what CampMinder
+                        # VERBATIM. The client prints the name staff gave it
+                        # (`sessionName`); the wire carries what CampMinder
                         # calls the weekend.
                         name=_s(session, "name"),
                         start_date=_s(session, "start_date"),

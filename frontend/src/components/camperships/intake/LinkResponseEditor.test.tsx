@@ -23,6 +23,9 @@ import {
 } from './adultFormFixtures'
 import { sessionIndex } from './intakeModel'
 import { LinkResponseEditor } from './LinkResponseEditor'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 const names = sessionIndex(ADULT_SESSIONS, 2027)
 const NOBODY: LinkCandidatesOut = {

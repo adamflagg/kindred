@@ -17,8 +17,7 @@ import {
 } from './forecastRows'
 
 type Short = ReturnType<ForecastRead['short']>
-const rowName = (r: SessionForecast, year: number) =>
-  sessionName(r.session_name, r.session_type, 'short', year)
+const rowName = (r: SessionForecast, year: number) => sessionName(r.session_name, 'short', year)
 
 const counted = (parts: ReadonlyArray<Pick<ApiTodayPriorPart, 'name' | 'prior'>>, short: Short) => (
   <Joined

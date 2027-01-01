@@ -62,9 +62,19 @@ def relabel_db(db_path: str) -> None:
             for desc_col in _DESCRIPTION_COLUMNS:
                 if desc_col in cols:
                     conn.execute(f"UPDATE [{table}] SET [{desc_col}] = '' WHERE [{desc_col}] != ''")
+        if "short_name" in _columns(conn, "camp_sessions"):
+            name_sessions(conn)
         conn.commit()
     finally:
         conn.close()
+
+
+def name_sessions(conn: sqlite3.Connection) -> None:
+    """Give every relabelled session the names staff would: "Session 2" and "S2". One with none prints its CampMinder
+    name on every page."""
+    conn.execute(
+        "UPDATE camp_sessions SET short_name = name, names_given_for = name, tiny_name = replace(name, 'Session ', 'S')"
+    )
 
 
 def _text_columns(conn: sqlite3.Connection, table: str) -> list[str]:

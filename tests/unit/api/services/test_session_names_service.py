@@ -1,4 +1,4 @@
-"""The session names a person saves, a new season starts with, and the one-time fill stores."""
+"""The session names a person saves, and a new season starts with."""
 
 from __future__ import annotations
 
@@ -23,10 +23,10 @@ def row(year: int, cm_id: int, name: str, session_type: str = "main", **more: An
 
 
 class FakePB:
-    """camp_sessions, session_lineages and attendees in memory; every write is recorded."""
+    """camp_sessions and session_lineages in memory; every write is recorded."""
 
-    def __init__(self, sessions: list[dict[str, Any]], lineages: list[dict[str, Any]], attendees: list[Any]) -> None:
-        self.tables = {"camp_sessions": sessions, "session_lineages": lineages, "attendees": attendees}
+    def __init__(self, sessions: list[dict[str, Any]], lineages: list[dict[str, Any]]) -> None:
+        self.tables = {"camp_sessions": sessions, "session_lineages": lineages}
         self.sent: list[tuple[str, Any]] = []
         self.updated: list[tuple[str, dict[str, Any]]] = []
 
@@ -62,7 +62,6 @@ def pb() -> FakePB:
             row(2028, 9100009, "Holder"),
         ],
         [lineage(2028, 9100009, "MAIN:holder", "placeholder")],
-        [],
     )
 
 
@@ -113,52 +112,37 @@ async def test_a_new_season_takes_last_seasons_names_once(pb: FakePB) -> None:
     assert len(pb.updated) == 1
 
 
-async def test_a_season_the_rule_still_names_takes_nothing(pb: FakePB) -> None:
+async def test_a_session_campminder_adds_to_2027_takes_last_seasons_names(pb: FakePB) -> None:
+    """One nobody named, and one staff cleared: that one stays cleared."""
     pb.tables["camp_sessions"] = [
-        row(2026, 9100002, "Session 2", short_name="Two", names_given_for="Session 2"),
-        row(2027, 9100002, "Session 2"),
+        *(row(2026, c, f"Session {c}", short_name=f"Short {c}", names_given_for=f"Session {c}") for c in (2, 3)),
+        row(2027, 2, "Session 2"),
+        row(2027, 3, "Session 3", names_given_for="Session 3"),
     ]
-    assert await service(pb).carry(2027) == 0
+    assert await service(pb).carry(2027) == 1
+    assert pb.updated == [("s20272", {"short_name": "Short 2", "tiny_name": "", "names_given_for": "Session 2"})]
+
+
+async def test_a_season_before_2027_takes_nothing(pb: FakePB) -> None:
+    """A past season synced again keeps the names staff left it with."""
+    pb.tables["camp_sessions"] = [
+        row(2025, 2, "Session 2", short_name="Two", names_given_for="Session 2"),
+        row(2026, 2, "Session 2"),
+    ]
+    assert await service(pb).carry(2026) == 0
     assert pb.updated == []
 
 
-async def test_the_fill_lists_every_season_and_writes_only_when_told(pb: FakePB) -> None:
+async def test_staff_type_change_and_clear_the_names_of_2022(pb: FakePB) -> None:
     pb.tables["camp_sessions"] = [
-        row(2026, 9100002, "Session 2"),
-        row(2027, 9100002, "Session 2", short_name="Typed", names_given_for="Session 2"),
-        row(2027, 9100004, "Family Camp 1: Memorial Day Weekend", "family"),
-        row(2027, 9100005, "Overseas Program: Leaders of Tomorrow", "other"),
-        row(2028, 9100002, "Session 2"),
+        row(2022, 2, "Session 2", short_name="Session 2", tiny_name="S2", names_given_for="Session 2"),
+        row(2022, 3, "Women's Weekend (3 nights)", "adult"),
     ]
-    pb.tables["attendees"] = [{"id": "a1", "session": "s20269100002", "year": 2026}]
-    names = service(pb)
-
-    listed = await names.fill()
-    assert [(f.session.year, f.session.cm_id, f.names) for f in listed] == [
-        (2026, 9100002, Names("Session 2", "S2")),
-        (2027, 9100004, Names("Family Camp 1", "FC1")),
-        (2027, 9100005, Names("", "")),
+    editor = Editor(email="emma.johnson@example.com", ip="")
+    for cm_id, names in ((3, Names("Women's Weekend", "WW")), (2, Names("Second", "Two")), (2, Names("", ""))):
+        await service(pb).save(2022, {cm_id: names}, editor)
+    assert [(r["body"]["year"], r["body"]["names"]) for _, r in pb.sent] == [
+        (2022, [{"cm_id": 3, "short_name": "Women's Weekend", "tiny_name": "WW"}]),
+        (2022, [{"cm_id": 2, "short_name": "Second", "tiny_name": "Two"}]),
+        (2022, [{"cm_id": 2, "short_name": "", "tiny_name": ""}]),
     ]
-    assert pb.updated == []
-
-    await names.fill(write=True)
-    family = {
-        "short_name": "Family Camp 1",
-        "tiny_name": "FC1",
-        "names_given_for": "Family Camp 1: Memorial Day Weekend",
-    }
-    assert pb.updated == [
-        ("s20269100002", {"short_name": "Session 2", "tiny_name": "S2", "names_given_for": "Session 2"}),
-        ("s20279100004", family),
-    ]
-    await names.fill(write=True)
-    assert len(pb.updated) == 2
-
-
-async def test_the_fill_leaves_an_unused_copy_of_a_weekend_out(pb: FakePB) -> None:
-    pb.tables["camp_sessions"] = [
-        row(2021, 1, "Family Camp 2: Grandparents Weekend", "family"),
-        row(2021, 2, "2021 Family Camp 2", "family"),
-    ]
-    pb.tables["attendees"] = [{"id": "a1", "session": "s20212", "year": 2021}]
-    assert [f.names for f in await service(pb).fill()] == [Names("", ""), Names("Family Camp 2", "FC2")]

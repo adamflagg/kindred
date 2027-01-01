@@ -31,20 +31,18 @@ export const AXIS_LABEL_CHAR_BUDGET = 12
 
 /**
  * A session of `year`: its axis names, shortest first (`namesApart` climbs them): the `tiny` form when the `short` one would clip
- * and `tiny` is a real shortening ("Taste 2"), then `short`, then the full name. A name `tiny` does not shorten (an
- * unmapped quest reads whole), or shortens to a bare number that would sit beside "Session 5", starts at `short`.
+ * and `tiny` is a real shortening ("Taste 2"), then `short`, then the full name. One with no tiny name, or a tiny name
+ * that is a bare number and would sit beside "Session 5", starts at `short`.
  */
 export const sessionAxisNames =
   (year: number) =>
-  ({ name, sessionType = '' }: SessionBar): string[] => {
-    const short = sessionName(name, sessionType, 'short', year)
-    const tiny = sessionName(name, sessionType, 'tiny', year)
+  ({ name }: Pick<RetentionRateBarItem, 'name'>): string[] => {
+    const short = sessionName(name, 'short', year)
+    const tiny = sessionName(name, 'tiny', year)
     const useTiny =
       short.length > AXIS_LABEL_CHAR_BUDGET && tiny.length < short.length && !/^\d+$/.test(tiny)
     return [...(useTiny ? [tiny] : []), short, name]
   }
-
-type SessionBar = Pick<RetentionRateBarItem, 'name' | 'sessionType'>
 
 /**
  * A school's chart name: drop a trailing " School" (also one just before an

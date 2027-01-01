@@ -1,10 +1,10 @@
 /**
  * A session's name, in one of THREE forms (owner, 2026-12-23, kindred#2790).
  *
- *   sessionName(name, sessionType, form, year)
+ *   sessionName(name, form, year)
  *
- * THE ONE ENTRY POINT for printing a session's name. Every call says which form it wants, what type the session is and
- * which season it belongs to.
+ * THE ONE ENTRY POINT for printing a session's name. Every call says which form it wants and which season the session
+ * belongs to.
  *
  * | form    | what it is                                                   | for example                             |
  * |---------|--------------------------------------------------------------|-----------------------------------------|
@@ -13,8 +13,8 @@
  * | `tiny`  | the tiny one, for a cell with no room, else the short one    | "S2", "AG 2", "FC1"                     |
  *
  * The names staff give stand on the session's own record (`camp_sessions.short_name`, `tiny_name`), and
- * `SessionNamesGate` reads every season's before a page draws. Up to 2027 the old rule (`sessionNameRule.ts`) names a
- * session that has none. `bunking/session_name.py` makes the same choice for what the server prints.
+ * `SessionNamesGate` reads every season's before a page draws. No name is made up for a session that has none, in any
+ * season. `bunking/session_name.py` makes the same choice for what the server prints.
  *
  * Two sessions of one season that would print the same both use the next longer form: `seasonSessionNames`. A page that
  * lists several sessions of a season goes through it. A name staff gave never moves: no other session has it.
@@ -25,40 +25,23 @@
 
 import { namesApart } from './namesApart'
 import { storedNames } from './sessionNameBook'
-import { LAST_RULE_SEASON, ruleName } from './sessionNameRule'
 
 /** Every form, longest first. A closed set: add one only with an owner ruling. */
 export const SESSION_NAME_FORMS = ['full', 'short', 'tiny'] as const
 
 export type SessionNameForm = (typeof SESSION_NAME_FORMS)[number]
 
-/** The name staff gave the session in this form, or '' where it has none to print. */
-function ownName(name: string, sessionType: string, form: 'short' | 'tiny', year: number): string {
-  const { short, tiny } = storedNames(year, name)
-  if (form === 'short' || tiny) return form === 'short' ? short : tiny
-  // The one-time fill leaves out a tiny name two sessions share ("AG 2"). A short name that is still the rule's says
-  // nobody typed one here, so the rule's tiny name goes on too.
-  return year <= LAST_RULE_SEASON && short === ruleName(name, sessionType, 'short') ? '' : short
-}
-
 /**
  * A session's name in one form.
  *
  * @param name The session's name as CampMinder stores it. An empty one stays empty.
- * @param sessionType Its `session_type`. A row whose read carries none has to be given one, not guessed from the name.
  * @param form Which of the three; see the table at the top of this file.
  * @param year The season the session belongs to, which is not always the one the page shows.
  */
-export function sessionName(
-  name: string,
-  sessionType: string,
-  form: SessionNameForm,
-  year: number
-): string {
+export function sessionName(name: string, form: SessionNameForm, year: number): string {
   if (!name || form === 'full') return name
-  const own = ownName(name, sessionType, form, year)
-  if (own) return own
-  return year <= LAST_RULE_SEASON ? ruleName(name, sessionType, form) : name
+  const { short, tiny } = storedNames(year, name)
+  return (form === 'tiny' && tiny) || short || name
 }
 
 /**
@@ -72,9 +55,7 @@ export function detailSessionName(name: string, year: number): string {
 
 /**
  * What Analytics calls the session its picker holds, a camp session or a quest: in the picker, the line under each page
- * title, the print header, every sentence that repeats the pick, and Session Flow's boxes. It is the short name staff
- * typed for the session's own season, else CampMinder's. A stored name the old rule makes too was put there by the
- * one-time fill, not typed.
+ * title, the print header, every sentence that repeats the pick, and Session Flow's boxes: its short form.
  */
 export function pickedSessionName({
   name,
@@ -83,10 +64,7 @@ export function pickedSessionName({
   readonly name: string
   readonly year?: number | undefined
 }): string {
-  if (year === undefined) return name
-  const { short, type } = storedNames(year, name)
-  const typed = year > LAST_RULE_SEASON || short !== ruleName(name, type, 'short')
-  return short && typed ? short : name
+  return year === undefined ? name : sessionName(name, 'short', year)
 }
 
 /** What the clash rule reads: any session's name and type. */
@@ -103,24 +81,16 @@ export const namedRow = (row: {
 
 /**
  * A session's names from `form` up, shortest first: what `namesApart` climbs. It ends at one staff gave, which no other
- * session has. An Adult Reg session's goes on: it is its weekend's, and a second one of that weekend has it too. A step
- * shorter than the first is no longer name and is left out: the all-gender cabin of Taste of Camp is "Taste", but only
- * "AG" in the short form.
+ * session has. An Adult Reg session's goes on: it is its weekend's, and a second one of that weekend has it too.
  */
 export function sessionNameLadder(
   { name, session_type }: TypedSessionName,
   form: SessionNameForm,
   year: number
 ): string[] {
-  const names: string[] = []
-  for (const f of SESSION_NAME_FORMS.slice(0, SESSION_NAME_FORMS.indexOf(form) + 1).toReversed()) {
-    const next = sessionName(name, session_type, f, year)
-    if (f !== 'full' && next.length < (names[0]?.length ?? 0)) continue
-    names.push(next)
-    if (f !== 'full' && session_type !== 'family_adult' && ownName(name, session_type, f, year))
-      break
-  }
-  return names
+  const { short, tiny } = form === 'full' ? { short: '', tiny: '' } : storedNames(year, name)
+  const given = [form === 'tiny' ? tiny : '', short].filter(Boolean)
+  return given.length > 0 && session_type !== 'family_adult' ? given.slice(0, 1) : [...given, name]
 }
 
 /**
@@ -156,7 +126,7 @@ export const seasonNamer = (
 ): SessionNamer => namerBy(season, (s) => sessionNameLadder(s, form, year))
 
 /**
- * The short form of a session that a read lists by its name alone, by the types the same read gives (`session_types`).
+ * The short form of a session that a read lists by its name alone. `types` is what the same read gives (`session_types`).
  * A line that is no session ("in more than one") has no type, and stays as it is.
  */
 export function listedSessionName(
@@ -165,5 +135,5 @@ export function listedSessionName(
   year: number
 ): string {
   const type = types[name]
-  return type === undefined ? name : sessionName(name, type, 'short', year)
+  return type === undefined ? name : sessionName(name, 'short', year)
 }

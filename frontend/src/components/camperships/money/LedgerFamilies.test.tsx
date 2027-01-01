@@ -9,6 +9,9 @@ import type { AidView } from '../view/asOf'
 import { LedgerFamilies } from './LedgerFamilies'
 import { LEDGER, LEDGER_NOTE_ENTRIES, RULES_2027 } from './ledgerFixtures'
 import { SOURCES_2027 } from './registryFixtures'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 vi.mock('../../../lib/pocketbase', () => ({
   pb: { authStore: { token: 'test-jwt', clear: vi.fn() } },

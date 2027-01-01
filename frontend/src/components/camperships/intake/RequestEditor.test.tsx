@@ -13,6 +13,9 @@ import { RequestEditor } from './RequestEditor'
 import { became, intakeRow, SESSIONS, S2, TWR } from './intakeFixtures'
 import type { FormIntakeRowOut } from './intakeTypes'
 import { sessionIndex } from './intakeModel'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 vi.mock('../../../lib/pocketbase', () => ({
   pb: { authStore: { token: 'test-jwt', clear: vi.fn() } },

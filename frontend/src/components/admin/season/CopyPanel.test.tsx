@@ -21,6 +21,9 @@ import {
   type FactsPrice,
 } from '../../../test/seasonSetupBackend'
 import { queryKeys } from '../../../utils/queryKeys'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 vi.mock(
   '../../../lib/pocketbase',

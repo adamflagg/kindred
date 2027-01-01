@@ -342,7 +342,7 @@ A season older than the prior season N−1 of the configured season N is closed 
 
 ## 14. Sessions and programs
 
-**The session vocabulary has three forms and is owned by `utils/sessionName.ts`** (ruled in #2790; there is no fourth, and every call gives the session's type):
+**The session vocabulary has three forms and is owned by `utils/sessionName.ts`** (ruled in #2790; there is no fourth):
 
 | Form | Example | Use |
 |------|---------|-----|
@@ -350,7 +350,7 @@ A season older than the prior season N−1 of the configured season N is closed 
 | Short | Session 2, AG 2 (7-8), Family Camp 2 (no subtitle) | Other one-line cells (`aidSessionName`: tiny for Family Camp, short for the rest) |
 | Full | As that year's `camp_sessions` record stores it | Every cell's title, and household headings |
 
-- **The short and tiny names are stored per season** (`camp_sessions.short_name`, `tiny_name`), so every call also gives the season the session belongs to: last year's on a comparison takes last year's year. A session without one reads by the old rule up to 2027 (`utils/sessionNameRule.ts`) and as CampMinder has it from 2028.
+- **The short and tiny names are stored per season** (`camp_sessions.short_name`, `tiny_name`), so every call also gives the season the session belongs to: last year's on a comparison takes last year's year. One without a tiny name shows its short name, and one without a short name shows CampMinder's, in every season. Code never makes a name up: staff type them in Manage > Registration.
 - **Two sessions of one season that would print the same both use the next longer form**, tiny then short then full; a name staff gave stays (`utils/namesApart.ts`; `seasonNamer`, and `aidTinyNamer` in Camperships). Never write that check again on a page.
 - **Statistics › Session rows** show the full name when it fits on one line, and the short form otherwise (`aidCellShortName`, `reports/SessionNameCell.tsx`).
 - **Counselor and Specialist In-Training show as one "SCIT"** in Camperships only (`SCIT`, `components/camperships/sessions/sessionShort.ts`). The app-wide vocabulary is untouched.

@@ -21,6 +21,9 @@ import {
   undecidedWords,
   type PastEntry,
 } from './pastSeasonsModel'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 const NAMES = { summer: 'At Camp', family_camp: 'Family Camp', bmitzvah: 'TBM' }
 

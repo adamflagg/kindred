@@ -250,7 +250,7 @@ function CamperCard({
 
   // Format historical data for display
   const historyDisplay = lastYearHistory
-    ? `${sessionName(lastYearHistory.sessionName, lastYearHistory.sessionType, 'tiny', lastYearHistory.year)} ${lastYearHistory.bunkName}`
+    ? `${sessionName(lastYearHistory.sessionName, 'tiny', lastYearHistory.year)} ${lastYearHistory.bunkName}`
     : ''
 
   const age = ageText(

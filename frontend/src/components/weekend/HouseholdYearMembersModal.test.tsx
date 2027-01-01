@@ -24,6 +24,9 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import type { HouseholdJourneyRow } from '../../types/lodging'
 import { hasOpenModal } from '../../kit/modalStack'
 import { HouseholdYearMembersModal } from './HouseholdYearMembersModal'
+import { storeSessionNames } from '../../test/sessionNames'
+
+storeSessionNames()
 
 function _row(overrides: Partial<HouseholdJourneyRow> = {}): HouseholdJourneyRow {
   return {
@@ -392,7 +395,7 @@ describe('the weekend tabs', () => {
     expect(tabs.map((tab) => tab.textContent)).toEqual(['All', 'FC1', 'FC4'])
   })
 
-  it('writes two weekends out longer when both tabs would read the same', () => {
+  it('writes out a weekend nobody named beside one staff did', () => {
     open(
       _twoWeekendRow({
         sessions: [
@@ -403,11 +406,7 @@ describe('the weekend tabs', () => {
     )
 
     const tabs = within(screen.getByTestId('year-members-weekend-tabs')).getAllByRole('button')
-    expect(tabs.map((tab) => tab.textContent)).toEqual([
-      'All',
-      '2021 Family Camp 6',
-      'Family Camp 6',
-    ])
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['All', '2021 Family Camp 6', 'FC6'])
   })
 
   it('opens on All, showing the whole year rather than one weekend of it', () => {

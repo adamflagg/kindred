@@ -211,7 +211,7 @@ class ForecastResponse(BaseModel):
         default_factory=dict,
         description=(
             "Each session's session_type by its name, for this season and each one it is compared with. The answer lists "
-            "sessions by name alone in places, and the page prints a name by its type"
+            "sessions by name alone in places, and this tells a session from any other line"
         ),
     )
     sessions: list[SessionForecast] = Field(description="Per-session forecast data")

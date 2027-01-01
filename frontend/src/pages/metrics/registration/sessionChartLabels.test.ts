@@ -10,6 +10,9 @@ import { sessionName } from '../../../utils/sessionName'
 import { SESSION_LABEL_WIDTH, calculateBarSizing } from '../../../kit/charts/chartUtils'
 import { cancelSessionChartHeight, transformCancelSessionData } from './CancellationAnalysis'
 import { transformWaitlistSessionData, waitlistSessionChartHeight } from './WaitlistAnalysis'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 /** Every row of an n-row chart fits in the height chosen for it, for n = 1..40. */
 function expectEveryRowFits(heightFor: (rows: number) => number) {
@@ -44,21 +47,19 @@ const LONGEST_REAL_LABELS: Array<[string, string, number]> = [
 const HEADROOM_PX = 8
 
 describe('session label width (no label is cut)', () => {
-  it.each(LONGEST_REAL_LABELS)('fits %s whole', (raw, type, px) => {
+  it.each(LONGEST_REAL_LABELS)('fits %s whole', (raw, _type, px) => {
     // The short form never cuts a name itself, so the column has to fit it whole.
-    expect(sessionName(raw, type, 'short', 2027)).not.toMatch(/(\.\.\.|…)$/)
+    expect(sessionName(raw, 'short', 2027)).not.toMatch(/(\.\.\.|…)$/)
     expect(SESSION_LABEL_WIDTH).toBeGreaterThanOrEqual(px + HEADROOM_PX)
   })
 
   it('the short form of the longest real names is the full name (nothing to measure but it)', () => {
-    expect(sessionName('Teen Leadership Institute', 'tli', 'short', 2027)).toBe(
+    expect(sessionName('Teen Leadership Institute', 'short', 2027)).toBe(
       'Teen Leadership Institute'
     )
-    expect(sessionName('Northwest Trail Quest', 'quest', 'short', 2027)).toBe(
-      'Northwest Trail Quest'
-    )
-    expect(sessionName('Trail Sisters Quest', 'quest', 'short', 2027)).toBe('Trail Sisters Quest')
-    expect(sessionName('All-Gender Cabin-Session 3 (9th & 10th grades)', 'ag', 'short', 2027)).toBe(
+    expect(sessionName('Northwest Trail Quest', 'short', 2027)).toBe('Northwest Trail Quest')
+    expect(sessionName('Trail Sisters Quest', 'short', 2027)).toBe('Trail Sisters Quest')
+    expect(sessionName('All-Gender Cabin-Session 3 (9th & 10th grades)', 'short', 2027)).toBe(
       'AG 3 (9-10)'
     )
   })
@@ -90,7 +91,7 @@ describe('Cancellations by Session', () => {
       types
     )
     const ag = data[sorted.findIndex((s) => s.session_name === AG_RAW)]
-    expect(ag?.name).toBe(sessionName(AG_RAW, 'ag', 'short', 2027))
+    expect(ag?.name).toBe(sessionName(AG_RAW, 'short', 2027))
     expect(ag?.name).not.toBe(AG_RAW)
   })
 
@@ -103,14 +104,7 @@ describe('Cancellations by Session', () => {
     )
     expect(data).toHaveLength(sorted.length)
     data.forEach((d, i) => {
-      expect(d.name).toBe(
-        sessionName(
-          sorted[i]?.session_name ?? '',
-          types[sorted[i]?.session_name as keyof typeof types],
-          'short',
-          2027
-        )
-      )
+      expect(d.name).toBe(sessionName(sorted[i]?.session_name ?? '', 'short', 2027))
     })
   })
 
@@ -137,9 +131,9 @@ describe('Waitlist by Session', () => {
       dates,
       types
     )
-    expect(data[0]?.name).toBe(sessionName(AG_RAW, 'ag', 'short', 2027))
+    expect(data[0]?.name).toBe(sessionName(AG_RAW, 'short', 2027))
     expect(segments.find((s) => s.key === 'session_1')?.label).toBe(
-      sessionName(AG_RAW, 'ag', 'short', 2027)
+      sessionName(AG_RAW, 'short', 2027)
     )
   })
 

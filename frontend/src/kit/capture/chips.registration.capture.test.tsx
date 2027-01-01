@@ -8,6 +8,9 @@ import type { ApiRecentSignups, ApiTodaySessions } from '../../types/api-types'
 import { expectFixture } from './fixture'
 import { normalisedHtml } from './renderSnapshot'
 import { CAPTURE_WAIT } from './wait'
+import { storeSessionNames } from '../../test/sessionNames'
+
+storeSessionNames()
 
 const mockFetch = vi.fn()
 globalThis.fetch = mockFetch

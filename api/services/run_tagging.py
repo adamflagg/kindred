@@ -44,7 +44,7 @@ async def _lookup_session_short_name(pb: Any, session_cm_id: int, year: int) -> 
         )
         return f"{session_cm_id}"
     short, tiny = (_text(getattr(record, field, "")) for field in ("short_name", "tiny_name"))
-    return shown_name(year, record.name, record.session_type, "tiny", short_name=short, tiny_name=tiny)
+    return shown_name(record.name, "tiny", short_name=short, tiny_name=tiny)
 
 
 def _text(value: Any) -> str:

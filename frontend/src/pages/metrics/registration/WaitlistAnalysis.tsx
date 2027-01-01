@@ -112,7 +112,7 @@ export function transformWaitlistSessionData(
       // The shared short form (board 6), not CampMinder's raw name.
       enrolledSessions.set(
         enrolled.session_cm_id,
-        sessionName(enrolled.session_name, enrolled.session_type, 'short', year)
+        sessionName(enrolled.session_name, 'short', year)
       )
     }
   }
@@ -127,7 +127,7 @@ export function transformWaitlistSessionData(
   ]
   const data: StackedBarDataItem[] = sorted.map((item) => {
     const point: StackedBarDataItem = {
-      name: sessionName(item.session_name, item.session_type, 'short', year),
+      name: sessionName(item.session_name, 'short', year),
       total: item.no_enrollment + item.has_enrollment,
       no_enrollment: item.no_enrollment,
     }

@@ -15,6 +15,9 @@ import { HouseholdYearMembersModal } from '../../components/weekend/HouseholdYea
 import type { HouseholdJourneyRow, LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
+import { storeSessionNames } from '../../test/sessionNames'
+
+storeSessionNames()
 
 vi.mock('../../hooks/usePermissions', () => ({
   usePermissions: () => ({

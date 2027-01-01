@@ -557,7 +557,7 @@ export default function SessionAvailability() {
 
   const sort = useTableSort<AvailField>('name')
   const shownName = (s: SessionAvailabilityData) =>
-    sessionName(s.session_name, s.session_type, 'short', currentYear)
+    sessionName(s.session_name, 'short', currentYear)
   const sortSessions = (list: SessionAvailabilityData[]) =>
     sort.apply(list, (session, field) =>
       field === 'name' ? shownName(session) : availSortValue(session, field)
@@ -757,7 +757,7 @@ export default function SessionAvailability() {
                               {ag_sessions.map((session) => (
                                 <tr key={session.session_cm_id}>
                                   <td className={LOOK.pinCell}>
-                                    {sessionName(session.session_name, 'ag', 'short', currentYear)}
+                                    {sessionName(session.session_name, 'short', currentYear)}
                                   </td>
                                   <AGSessionRow session={session} {...waitlistHandlers} />
                                 </tr>

@@ -10,6 +10,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { ADULT_SESSIONS, CASEY, response, WW } from './adultFormFixtures'
 import { IgnoreResponseEditor } from './IgnoreResponseEditor'
 import { sessionIndex } from './intakeModel'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 function renderEditor(onIgnore = vi.fn(() => Promise.resolve()), onCancel = vi.fn()) {
   render(

@@ -19,6 +19,9 @@ import {
 } from './todayModel'
 import { setSessionNames } from '../../../utils/sessionNameBook'
 import { foldName, foldedLine } from '../../../components/metrics/foldedLine'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 function row(over: Partial<ApiTodaySessionRow>): ApiTodaySessionRow {
   return {
@@ -164,7 +167,7 @@ describe('scopeRows', () => {
       'Starter Camp',
       'Second Session',
     ])
-    setSessionNames([])
+    storeSessionNames()
   })
 
   it('one session splits into its cabin groups, whose goal and Max are set per session', () => {
@@ -660,7 +663,7 @@ describe('a split', () => {
     )
     const types = { 'Session 3 North': 'main', 'Session 3 South': 'main' }
     const rows = scopeRows([NORTH, SOUTH], false, types, 2027)
-    setSessionNames([])
+    storeSessionNames()
     expect(rows.map((r) => [r.name, r.splitWith])).toEqual([
       ['Three N', ['Three S']],
       ['Three S', ['Three N']],

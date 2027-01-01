@@ -11,6 +11,12 @@ import { render, screen } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import RetentionOverview from './RetentionOverview'
 import type { RetentionMetrics, RetentionRateBarItem } from '../../../types/metrics'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames({
+  'Taste of Camp 2': ['Taste of Camp 2', 'Taste 2'],
+  'Counselor In-Training': ['Counselor In-Training', 'CIT'],
+})
 
 // Minimal mock data that satisfies all fields RetentionOverview reads.
 const mockData: RetentionMetrics = {
@@ -112,12 +118,12 @@ vi.mock('../../../components/metrics/BreakdownChart', () => ({
 // Each chart's props, by title, so a test can read what the page hands a chart.
 const retentionChartProps = new Map<
   string,
-  { axisNames?: (bar: Pick<RetentionRateBarItem, 'name' | 'sessionType'>) => string[] }
+  { axisNames?: (bar: Pick<RetentionRateBarItem, 'name'>) => string[] }
 >()
 vi.mock('../../../components/metrics/CssVerticalRetentionBarChart', () => ({
   CssVerticalRetentionBarChart: (props: {
     title: string
-    axisNames?: (bar: Pick<RetentionRateBarItem, 'name' | 'sessionType'>) => string[]
+    axisNames?: (bar: Pick<RetentionRateBarItem, 'name'>) => string[]
   }) => {
     retentionChartProps.set(props.title, props)
     return <div>{props.title}</div>
@@ -447,7 +453,7 @@ describe('RetentionOverview chart labels (P-20 option B, shorter names)', () => 
     (title) => {
       render(<RetentionOverview />)
       const names = retentionChartProps.get(title)?.axisNames
-      const cabin = { name: 'All-Gender Cabin-Session 2 (7th & 8th grades)', sessionType: 'ag' }
+      const cabin = { name: 'All-Gender Cabin-Session 2 (7th & 8th grades)' }
       expect(names?.(cabin)[0]).toBe('AG 2 (7-8)')
     }
   )
@@ -457,9 +463,8 @@ describe('RetentionOverview chart labels (P-20 option B, shorter names)', () => 
     (title) => {
       render(<RetentionOverview />)
       const names = retentionChartProps.get(title)?.axisNames
-      expect(names?.({ name: 'Taste of Camp 2', sessionType: 'embedded' })[0]).toBe('Taste 2')
-      // By its type, not its first word, which read "Counselor" (#2790)
-      expect(names?.({ name: 'Counselor In-Training', sessionType: 'scit' })[0]).toBe('CIT')
+      expect(names?.({ name: 'Taste of Camp 2' })[0]).toBe('Taste 2')
+      expect(names?.({ name: 'Counselor In-Training' })[0]).toBe('CIT')
     }
   )
 

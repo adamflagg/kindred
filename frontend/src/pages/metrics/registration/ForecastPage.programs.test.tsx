@@ -11,6 +11,9 @@ import type { ApiForecastPrograms, ApiProgramForecast } from '../../../types/api
 import type { ForecastResponse, SessionForecast } from '../../../types/forecast'
 import { sectionTotals } from '../../../test/forecastTotals'
 import { pickWeek } from '../../../test/forecastWeekMenu'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 const mockFetch = vi.fn()
 
@@ -361,8 +364,8 @@ describe('the two sections', () => {
   // #2790: two of a season that would print the same print in full, on the row, in the notes and in the file
   const THREE = program({
     ...WOMENS,
-    name: "Women's Weekend (3 nights)",
-    prior_names: ["Women's Weekend (3 nights)"],
+    name: "Women's Weekend (4 nights)",
+    prior_names: ["Women's Weekend (4 nights)"],
   })
   const TWO = program({
     ...WOMENS,
@@ -371,7 +374,7 @@ describe('the two sections', () => {
     session_cm_ids: [3011],
   })
 
-  it('gives two programs that would read the same their full names', async () => {
+  it('gives two programs nobody named their full names', async () => {
     serve(
       withWeekend([program({}), THREE, TWO], {
         not_offered: {
@@ -386,29 +389,29 @@ describe('the two sections', () => {
       })
     )
     show()
-    expect(await screen.findByText("Women's Weekend (3 nights)")).toBeInTheDocument()
+    expect(await screen.findByText("Women's Weekend (4 nights)")).toBeInTheDocument()
     expect(screen.getByText("Women's Weekend (2 nights)")).toBeInTheDocument()
     expect(screen.getByText('Family Camp 1')).toBeInTheDocument()
     const said = notes('weekend')
-    expect(said).toContain("Own opening day: Women's Weekend (3 nights) Dec 1, 2026")
+    expect(said).toContain("Own opening day: Women's Weekend (4 nights) Dec 1, 2026")
     expect(said).toContain(
-      '2026: Quiet Weekend ($50 fee) (4), Quiet Weekend ($90 fee) (5). 2025: Quiet Weekend (3).'
+      '2026: Quiet Weekend ($50 fee) (4), Quiet Weekend ($90 fee) (5). 2025: Quiet Weekend ($50 fee) (3).'
     )
-    // The same program under the same short name is no other name for it
+    // The same program under the same name is no other name for it
     expect(said).not.toContain('is beside')
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Download CSV' }))
     const file = String(downloads.csv.mock.calls[0]?.[0])
-    expect(file).toContain("Weekend Programs,Women's Weekend (3 nights),")
+    expect(file).toContain("Weekend Programs,Women's Weekend (4 nights),")
     expect(file).toContain("Weekend Programs,Women's Weekend (2 nights),")
   })
 
   it('does not say a theme twice beside a full name', async () => {
-    const other = { name: 'Family Camp 1: Autumn Weekend', session_cm_ids: [3009] }
+    const other = { name: 'Family Camp 1: Winter Weekend', session_cm_ids: [3009] }
     serve(withWeekend([program({}), program(other)]))
     show()
-    expect(cells(await rowOf('Family Camp 1: Autumn Weekend'))[0]).toBe(
-      'Family Camp 1: Autumn Weekend45 children, 55 adults'
+    expect(cells(await rowOf('Family Camp 1: Winter Weekend'))[0]).toBe(
+      'Family Camp 1: Winter Weekend45 children, 55 adults'
     )
   })
 
