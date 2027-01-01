@@ -417,6 +417,13 @@ D. AI CANDIDATE RESOLUTION (if AI provided candidate list)
 
 If no fast path resolved the name, try strategies in order. First confident match wins.
 
+**A name gives the same answer whoever else is in the run.** Every strategy reads a child's sessions from the map of the season's enrolled campers (`_person_sessions`), all of them and not only the first. A child who is not in the map is not enrolled; the strategies don't ask the database about her.
+
+**Before the strategies:**
+
+- A full stop after a single last letter is taken off: "Noah D." is read as "Noah D", a first name and an initial. Longer endings ("Jr.") keep theirs.
+- The grade and age filter narrows the children a name fits. If it would leave nobody of a name written in full, the children of that name in the requester's session come back. Those in another session stay out, so a namesake in the requester's own session still wins.
+
 #### Strategy 1: Exact Match (`resolution/strategies/exact_match.py`)
 
 - First+Last name DB lookup (case-insensitive)
@@ -438,7 +445,7 @@ If no fast path resolved the name, try strategies in order. First confident matc
 
 Five-step cascade:
 
-1. **Nickname variations** (Bob→Robert, Kate→Katherine): confidence ~0.85. Sources: built-in groups, camp overrides (`config/nicknames_override.json`), `nicknames` PyPI library.
+1. **Nickname variations** (Bob→Robert, Kate→Katherine): confidence ~0.85. All long forms are looked up before anyone is chosen: if several children fit, the only one in the requester's session wins, otherwise the name is ambiguous. Sources: built-in groups, camp overrides (`config/nicknames_override.json`), `nicknames` PyPI library.
 2. **Jaro-Winkler first name similarity** (Charlie→Charlotte, Zoey→Zoe): confidence ~0.85. Threshold configurable via PB config `jaro_winkler_threshold` (default 0.85). Also checks `preferred_name`. Falls back to full `all_persons` pool when candidates are empty, catching last-name misspellings (Jonhson→Johnson). Full-pool matches tagged `match_type: "jaro_winkler_full_pool"`.
 3. **Spelling variations** (Alexis↔Alexus, Stephine↔Stephanie): confidence ~0.85
 4. **Normalized search** (substring matching in full/preferred names): confidence ~0.80

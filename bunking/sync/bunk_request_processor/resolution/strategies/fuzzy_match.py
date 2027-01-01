@@ -23,6 +23,7 @@ from .base_match_strategy import (
     GATE_DEMOTION_CONFIDENCE,
     BaseMatchStrategy,
     _is_exact_or_close_first_name,
+    session_to_compare,
 )
 
 # Confidence values used by FuzzyMatchStrategy. Were previously seeded as
@@ -139,12 +140,16 @@ class FuzzyMatchStrategy(BaseMatchStrategy):
         candidates: list[Person] | None = None,
         attendee_info: dict[int, dict[str, Any]] | None = None,
     ) -> ResolutionResult:
-        """Try matching nicknames to full names."""
+        """Try matching nicknames to full names.
+
+        A short name can stand for several long ones ("Maggie": Madeline, Margaret), so every form is looked up before
+        anyone is chosen. Of several children who fit, the only one in the requester's session is meant.
+        """
         first_name = name_parts[0]
         last_name = name_parts[-1]
-        variations = find_nickname_variations(first_name)
+        found: dict[int, tuple[Person, str]] = {}  # cm_id -> the child, and the long form that led there
 
-        for variant in variations:
+        for variant in find_nickname_variations(first_name):
             # Get matches - either from pre-loaded candidates or DB
             # Treat empty list same as None to fall back to DB queries
             if candidates:
@@ -156,32 +161,37 @@ class FuzzyMatchStrategy(BaseMatchStrategy):
             else:
                 matches = self.person_repo.find_by_name(variant.title(), last_name.title(), year=year)
 
-            matches = self._filter_self_references(matches, requester_cm_id)
+            for person in self._filter_self_references(matches, requester_cm_id):
+                found.setdefault(person.cm_id, (person, variant))
 
-            if matches:
-                if len(matches) == 1:
-                    confidence = self._calculate_confidence(
-                        matches[0], requester_cm_id, session_cm_id, year, attendee_info, is_nickname=True
-                    )
-                    return ResolutionResult(
-                        person=matches[0],
-                        confidence=confidence,
-                        method=self.name,
-                        metadata={"sub_method": "nickname", "variant": variant},
-                    )
-                else:
-                    return ResolutionResult(
-                        candidates=matches,
-                        confidence=0.5,
-                        method=self.name,
-                        metadata={
-                            "ambiguity_reason": "multiple_nickname_matches",
-                            "match_count": len(matches),
-                            "variant": variant,
-                        },
-                    )
+        if not found:
+            return ResolutionResult(confidence=0.0, method=self.name)
 
-        return ResolutionResult(confidence=0.0, method=self.name)
+        people = [person for person, _ in found.values()]
+        if len(people) > 1:
+            in_session = self._disambiguate_with_session(people, requester_cm_id, session_cm_id, year, attendee_info)
+            if in_session.person is None:
+                return ResolutionResult(
+                    candidates=people,
+                    confidence=0.5,
+                    method=self.name,
+                    metadata={
+                        "ambiguity_reason": "multiple_nickname_matches",
+                        "match_count": len(people),
+                        "variants": sorted({variant for _, variant in found.values()}),
+                    },
+                )
+            people = [in_session.person]
+
+        person, variant = found[people[0].cm_id]
+        return ResolutionResult(
+            person=person,
+            confidence=self._calculate_confidence(
+                person, requester_cm_id, session_cm_id, year, attendee_info, is_nickname=True
+            ),
+            method=self.name,
+            metadata={"sub_method": "nickname", "variant": variant},
+        )
 
     def _try_normalized_search(
         self,
@@ -234,7 +244,7 @@ class FuzzyMatchStrategy(BaseMatchStrategy):
                 full_name_lower = f"{c.first_name} {c.last_name}".lower()
                 if name_lower in full_name_lower:
                     matches.append(c)
-                elif hasattr(c, "preferred_name") and c.preferred_name and name_lower in c.preferred_name.lower():
+                elif c.preferred_name and name_lower in f"{c.preferred_name} {c.last_name}".lower():
                     matches.append(c)
                     match_type = "preferred_name"
         else:
@@ -453,19 +463,11 @@ class FuzzyMatchStrategy(BaseMatchStrategy):
         if not session_cm_id or not year:
             return ResolutionResult(confidence=0.0, method=self.name)
 
-        same_session = []
-        for person in candidates:
-            if attendee_info is not None:
-                # Use pre-loaded attendee info
-                person_info = attendee_info.get(person.cm_id, {})
-                person_session = person_info.get("session_cm_id")
-            else:
-                # Query from repo
-                sessions_map = self.attendee_repo.bulk_get_sessions_for_persons([person.cm_id], year)
-                person_session = sessions_map.get(person.cm_id)
-
-            if person_session == session_cm_id:
-                same_session.append(person)
+        same_session = [
+            p
+            for p in candidates
+            if session_to_compare(p.cm_id, session_cm_id, year, attendee_info, self.attendee_repo) == session_cm_id
+        ]
 
         if len(same_session) == 1:
             return ResolutionResult(
@@ -568,15 +570,7 @@ class FuzzyMatchStrategy(BaseMatchStrategy):
 
         # Verify session
         if year and session_cm_id:
-            if attendee_info is not None:
-                # Use pre-loaded attendee info
-                person_info = attendee_info.get(person.cm_id, {})
-                person_session = person_info.get("session_cm_id")
-            else:
-                # Query from repo
-                sessions_map = self.attendee_repo.bulk_get_sessions_for_persons([person.cm_id], year)
-                person_session = sessions_map.get(person.cm_id)
-
+            person_session = session_to_compare(person.cm_id, session_cm_id, year, attendee_info, self.attendee_repo)
             confidence = self._apply_session_adjustment_simple(base_confidence, person_session, session_cm_id)
         else:
             confidence = base_confidence + DEFAULT_NOT_ENROLLED_PENALTY

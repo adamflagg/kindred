@@ -3,6 +3,7 @@
 Manages the flow of resolution attempts through multiple strategies,
 handling caching, fallbacks, and ambiguous results."""
 
+import re
 from collections.abc import Collection
 from typing import Any
 
@@ -13,6 +14,9 @@ from ..name_resolution.filters.spread_filter import SpreadFilter
 from .interfaces import ResolutionResult, ResolutionStrategy
 
 logger = get_logger(__name__)
+
+# "Noah D." is "Noah D": a first name and an initial. A longer ending ("Jr.") keeps its full stop.
+_FULL_STOP_AFTER_INITIAL_RE = re.compile(r"(\s[^\W\d_])\.\s*$")
 
 
 class ResolutionPipeline:
@@ -68,6 +72,9 @@ class ResolutionPipeline:
         Returns:
             List of ResolutionResult in the same order as the input requests
         """
+        requests = [
+            (_FULL_STOP_AFTER_INITIAL_RE.sub(r"\1", name), who, session, year) for name, who, session, year in requests
+        ]
         results = self._resolve_batch(requests)
         again = [
             (i, (name, requester, other, year))
@@ -116,6 +123,7 @@ class ResolutionPipeline:
         logger.debug(f"Pre-loaded {len(all_persons_for_phonetic)} persons (year={batch_year}) for phonetic matching")
 
         all_candidates = {}
+        named_in_full: set[str] = set()
         for name in unique_names:
             # Parse name into first/last
             name_parts = name.strip().split()
@@ -138,6 +146,7 @@ class ResolutionPipeline:
                     )
                 else:
                     # Normal full name lookup - filter by year to avoid historical duplicates
+                    named_in_full.add(name.strip())
                     last_name = " ".join(name_parts[1:])
                     candidates = self.person_repo.find_by_name(first_name, last_name, year=batch_year)
                 all_candidates[name.strip()] = candidates
@@ -176,18 +185,17 @@ class ResolutionPipeline:
         # Empty dict is falsy, so a season with no enrollments falls through to the DB path.
         # (A failed orchestrator load raises, so it never gets here.)
         if self._person_sessions:
-            # Use pre-loaded session data from orchestrator (handles any scale)
-            for person_id in all_person_ids:
-                sessions = self._person_sessions.get(person_id)
+            # Every enrolled child, not only this run's: the strategies look through the whole season, and a child
+            # without a session here reads as not enrolled.
+            for person_id, sessions in self._person_sessions.items():
                 if sessions:
                     session_id = sessions[0]  # Primary bunking session
                     for year in years:
                         attendee_info_by_person_year[(person_id, year)] = session_id
-                    if person_id not in attendee_info:
-                        attendee_info[person_id] = {
-                            "session_cm_id": session_id,
-                            "session_cm_ids": list(sessions),
-                        }
+                    attendee_info[person_id] = {
+                        "session_cm_id": session_id,
+                        "session_cm_ids": list(sessions),
+                    }
         else:
             # Fallback for non-orchestrator callers (tests, CLI tools).
             # Cache session lookups to avoid duplicate bulk_get_sessions_for_persons calls.
@@ -239,7 +247,17 @@ class ResolutionPipeline:
                 if requester_person:
                     # Filter candidates by age/grade spread
                     original_count = len(candidates)
-                    candidates = self.spread_filter.filter_candidates(requester_person, candidates)
+                    right_age = self.spread_filter.filter_candidates(requester_person, candidates)
+                    if not right_age and name.strip() in named_in_full:
+                        # The filter chooses between children; it does not overrule a full name. Without this the
+                        # nickname step, which has no such filter, took a namesake just as far off. A child of another
+                        # session stays out, or she would win over a namesake in the requester's own.
+                        right_age = [
+                            c
+                            for c in candidates
+                            if session_cm_id in attendee_info.get(c.cm_id, {}).get("session_cm_ids", ())
+                        ]
+                    candidates = right_age
                     logger.debug(f"After spread filter: {len(candidates)} candidates (was {original_count})")
 
             # Try each strategy with the pre-loaded data

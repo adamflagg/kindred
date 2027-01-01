@@ -17,7 +17,7 @@ from ...data.repositories import AttendeeRepository, PersonRepository
 from ...shared import parse_name
 from ...shared.nickname_groups import find_nickname_variations, get_nickname_groups
 from ..interfaces import ResolutionResult
-from .base_match_strategy import BaseMatchStrategy
+from .base_match_strategy import BaseMatchStrategy, session_to_compare
 
 # Confidence values used by PhoneticMatchStrategy. Were previously seeded as
 # `ai.confidence_scoring.resolution.phonetic.*` PB rows + read through the
@@ -420,7 +420,7 @@ class PhoneticMatchStrategy(BaseMatchStrategy):
             same_session_matches = [
                 m
                 for m in matches
-                if m.cm_id in attendee_info and attendee_info[m.cm_id].get("session_cm_id") == session_cm_id
+                if session_to_compare(m.cm_id, session_cm_id, year, attendee_info, self.attendee_repo) == session_cm_id
             ]
         else:
             match_cm_ids = [m.cm_id for m in matches]
@@ -463,12 +463,7 @@ class PhoneticMatchStrategy(BaseMatchStrategy):
             base_confidence = DEFAULT_CONFIDENCE
 
         if year and session_cm_id:
-            person_session: int | None
-            if attendee_info is not None and person.cm_id in attendee_info:
-                person_session = attendee_info[person.cm_id].get("session_cm_id")
-            else:
-                sessions_map = self.attendee_repo.bulk_get_sessions_for_persons([person.cm_id], year)
-                person_session = sessions_map.get(person.cm_id)
+            person_session = session_to_compare(person.cm_id, session_cm_id, year, attendee_info, self.attendee_repo)
             return self._apply_session_adjustment_simple(base_confidence, person_session, session_cm_id)
 
         return base_confidence + DEFAULT_NOT_ENROLLED_PENALTY
