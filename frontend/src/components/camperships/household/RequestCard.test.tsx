@@ -92,8 +92,11 @@ describe('RequestCard (§6.3 item 4; D50; decision-panel.html)', () => {
     // The state pill and the tick's label.
     expect(within(panel).getAllByText('Posted')).toHaveLength(2)
     expect(within(panel).getByText('locked Mar 9 · Test User')).toBeInTheDocument()
-    // D6: the mock's forest boxes, the date muted beside the label.
-    expect(within(panel).getByTestId('tick-Posted-1')).toHaveTextContent('✓Posted Mar 9')
+    // The app's one check box, to read only; the date muted beside the label.
+    const posted = within(panel).getByTestId('tick-Posted-1')
+    expect(posted).toHaveTextContent('Posted Mar 9')
+    expect(posted.querySelector('input')).toBeChecked()
+    expect(within(panel).getByTestId('tick-Accepted-1').querySelector('input')).not.toBeChecked()
     expect(within(panel).getByTestId('tick-Accepted-1')).toHaveTextContent(/^Accepted$/)
   })
 

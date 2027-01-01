@@ -645,7 +645,6 @@ export default function BunkSocialGraphModal({
                   <Checkbox
                     checked={showCrossScopeEdges}
                     onChange={(e) => setShowCrossScopeEdges(e.target.checked)}
-                    look="rounded"
                     aria-label="Show requests to campers outside this bunk"
                   />
                   <span className="text-muted-foreground whitespace-nowrap">Show other bunks</span>

@@ -167,7 +167,7 @@ describe('VersionMenuRow', () => {
       expect(a).toHaveAttribute('target', '_blank')
       expect(a).toHaveAttribute('rel', 'noopener noreferrer')
     }
-    expect(container.querySelector('.bg-border.my-2.h-px')).not.toBeNull()
+    expect(container.querySelector('.bg-border.h-px')).not.toBeNull()
     expect(screen.queryByText(/Kindred/)).toBeNull()
   })
 
@@ -179,7 +179,7 @@ describe('VersionMenuRow', () => {
     expect(tag).toHaveClass('flex-1')
     expect(compare).not.toHaveClass('flex-1')
     // The hover background is on the row, so the tag link must span it.
-    expect(tag.parentElement).toHaveClass('hover:bg-muted/50')
+    expect(tag.parentElement).toHaveClass('hover:bg-muted')
     expect(tag.parentElement).toContainElement(compare)
   })
 

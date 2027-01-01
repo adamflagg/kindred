@@ -67,7 +67,6 @@ export function SandboxEquityCard({ binding }: { binding: SandboxBinding }) {
                   <td className={GRID.tdMid}>
                     <Checkbox
                       aria-label={`${row.label} enabled`}
-                      look="kitCheck"
                       changed={binding.was(key) !== null}
                       checked={row.enabled}
                       disabled={!binding.canEdit}

@@ -28,7 +28,7 @@ export function ChoiceRow({
           : 'border-border hover:border-forest-300 dark:hover:border-forest-700'
       }`}
     >
-      <Radio look="accent" name={name} checked={checked} className="mt-[3px]" onChange={onPick} />
+      <Radio name={name} checked={checked} className="mt-[3px]" onChange={onPick} />
       <span>
         <span className="text-foreground flex items-center gap-1.5 font-bold">
           {title}

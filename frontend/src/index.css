@@ -664,17 +664,6 @@
     @apply tracking-wider uppercase;
   }
 
-  /* Lodge-styled checkbox */
-  .checkbox-lodge {
-    @apply h-4 w-4 rounded;
-    @apply border-bark-300 dark:border-bark-600 border-2;
-    @apply bg-parchment-100 dark:bg-bark-900;
-    @apply checked:bg-forest-600 checked:border-forest-600;
-    @apply focus:ring-forest-500/20 focus:ring-2;
-    @apply transition-colors duration-150;
-    @apply cursor-pointer;
-  }
-
   /* Listbox (Headless UI styled dropdowns) */
   .listbox-button {
     @apply flex w-full items-center justify-between gap-2;

@@ -61,7 +61,7 @@ import { pb } from '../lib/pocketbase'
 import { StaffGuideMenuItem } from '../help/StaffGuideMenuItem'
 import { VersionMenuRow } from '../components/VersionInfo'
 import { MenuPanel } from '../kit/MenuPanel'
-import { menuDividerClass, menuItemClass } from '../kit/menuStyles'
+import { MENU_DIVIDER, menuItemClass } from '../kit/menuStyles'
 import { MANAGE_TABS, canSeeTab } from '../config/manageTabs'
 import { SUMMER_SETUP_ACCESS, SUMMER_SETUP_PATH } from '../config/summerSetup'
 import { WEEKEND_SETUP_ACCESS, WEEKEND_SETUP_PATH } from '../config/weekendSetup'
@@ -399,14 +399,14 @@ export const AppLayout = () => {
                         </button>
                       )
                     })}
-                    <div className={menuDividerClass('nav')} />
+                    <div className={MENU_DIVIDER} />
                     <button
                       onClick={() => {
                         clearProgram()
                         setIsProgramMenuOpen(false)
                         void navigate(keepSeason('/', location.search))
                       }}
-                      className={menuItemClass('account-muted')}
+                      className={menuItemClass('muted')}
                     >
                       <ChevronDown className="h-4 w-4 rotate-90" />
                       Switch Programs
@@ -521,7 +521,7 @@ export const AppLayout = () => {
                       <Link
                         to={keepSeason('/user', location.search)}
                         onClick={() => setIsUserMenuOpen(false)}
-                        className={menuItemClass('account')}
+                        className={menuItemClass('item')}
                       >
                         <Settings className={NAV_MENU_ICON} />
                         My Account
@@ -530,7 +530,7 @@ export const AppLayout = () => {
                         to={keepSeason('/users', location.search)}
                         onClick={() => setIsUserMenuOpen(false)}
                         className={menuItemClass(
-                          'account',
+                          'item',
                           isActiveRoute('/users') ? 'bg-muted/50' : undefined
                         )}
                       >
@@ -542,7 +542,7 @@ export const AppLayout = () => {
                           to={keepSeason('/manage', location.search)}
                           onClick={() => setIsUserMenuOpen(false)}
                           className={menuItemClass(
-                            'account',
+                            'item',
                             isActiveRoute('/manage') ? 'bg-muted/50' : undefined
                           )}
                         >
@@ -556,16 +556,16 @@ export const AppLayout = () => {
                             setIsUserMenuOpen(false)
                             setIsViewAsOpen(true)
                           }}
-                          className={menuItemClass('account')}
+                          className={menuItemClass('item')}
                         >
                           <Eye className={NAV_MENU_ICON} />
                           View as…
                         </button>
                       )}
 
-                      <div className={menuDividerClass('nav')} />
+                      <div className={MENU_DIVIDER} />
 
-                      <button onClick={handleLogout} className={menuItemClass('account-danger')}>
+                      <button onClick={handleLogout} className={menuItemClass('danger')}>
                         <LogOut className="h-4 w-4" />
                         Sign Out
                       </button>
@@ -589,7 +589,7 @@ export const AppLayout = () => {
                         setIsHelpMenuOpen(false)
                         setIsFeedbackOpen(true)
                       }}
-                      className={menuItemClass('account')}
+                      className={menuItemClass('item')}
                     >
                       <MessageSquareWarning className={NAV_MENU_ICON} />
                       Report a Problem
@@ -601,7 +601,7 @@ export const AppLayout = () => {
                           setIsHelpMenuOpen(false)
                           replay()
                         }}
-                        className={menuItemClass('account')}
+                        className={menuItemClass('item')}
                       >
                         <HelpCircle className={NAV_MENU_ICON} />
                         Tour This Page

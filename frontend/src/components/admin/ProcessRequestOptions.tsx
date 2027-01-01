@@ -179,7 +179,6 @@ export default function ProcessRequestOptions({
               {SOURCE_FIELD_OPTIONS.map((opt) => (
                 <label key={opt.value} className="flex cursor-pointer items-center gap-2">
                   <Checkbox
-                    look="process"
                     checked={sourceFields.includes(opt.value)}
                     onChange={() => handleSourceFieldToggle(opt.value)}
                     disabled={isProcessing}
@@ -215,7 +214,6 @@ export default function ProcessRequestOptions({
           <div className="space-y-2">
             <label className="group flex cursor-pointer items-center gap-3">
               <Checkbox
-                look="process"
                 checked={forceReprocess}
                 onChange={(e) => setForceReprocess(e.target.checked)}
                 disabled={isProcessing}
@@ -261,7 +259,6 @@ export default function ProcessRequestOptions({
               (matching the per-field checkboxes above). */}
           <label className="group flex cursor-pointer items-center gap-3">
             <Checkbox
-              look="process"
               checked={collectTraces}
               onChange={(e) => setCollectTraces(e.target.checked)}
               disabled={isProcessing}
@@ -285,7 +282,6 @@ export default function ProcessRequestOptions({
             <div className="flex gap-6">
               <label className="group flex cursor-pointer items-center gap-2">
                 <Checkbox
-                  look="process"
                   checked={debug}
                   onChange={(e) => {
                     setDebug(e.target.checked)
@@ -297,7 +293,6 @@ export default function ProcessRequestOptions({
               </label>
               <label className="group flex cursor-pointer items-center gap-2">
                 <Checkbox
-                  look="process"
                   checked={trace}
                   onChange={(e) => {
                     setTrace(e.target.checked)

@@ -1,58 +1,43 @@
 import { createRef } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { Checkbox, ColorSwatchRadio, Radio, type CheckboxLook, type RadioLook } from './Checkbox'
+import { Checkbox, ColorSwatchRadio, Radio } from './Checkbox'
 
-const CHECKBOX_STRINGS: Record<Exclude<CheckboxLook, 'native'>, string> = {
-  accent: 'accent-primary',
-  accentSm: 'accent-primary h-3.5 w-3.5 rounded',
-  accentMd: 'accent-primary h-4 w-4 rounded',
-  accent13: 'accent-primary h-[13px] w-[13px]',
-  kitCheck:
-    'accent-primary size-[13px] cursor-pointer align-middle disabled:cursor-not-allowed disabled:opacity-50',
-  rounded: 'rounded',
-  roundedLocked: 'rounded cursor-not-allowed',
-  roundedGray: 'rounded border-gray-300',
-  graphTree: 'text-primary focus:ring-ring h-4 w-4 rounded',
-  graphLeaf: 'text-primary h-3.5 w-3.5 rounded',
-  geoLayer: 'text-primary focus:ring-primary h-4 w-4 rounded border-gray-300',
-  amber: 'rounded border-amber-400 text-amber-600 focus:ring-amber-500',
-  process:
-    'border-border text-primary focus:ring-primary/30 h-4 w-4 rounded focus:ring-offset-0 disabled:opacity-50',
-  lodge: 'checkbox-lodge',
-}
+/** The owner's pick of 2026-12-31: the browser's own box in camp green, 14px, dark in dark mode. */
+const BOX = [
+  'accent-primary',
+  'size-3.5',
+  'flex-none',
+  'cursor-pointer',
+  'disabled:cursor-not-allowed',
+  '[color-scheme:light]',
+  'dark:[color-scheme:dark]',
+]
 
 describe('Checkbox', () => {
-  it.each(Object.entries(CHECKBOX_STRINGS))(
-    'draws look %s with exactly its class string',
-    (look, cls) => {
-      render(<Checkbox look={look as CheckboxLook} readOnly />)
-      expect(screen.getByRole('checkbox').className).toBe(cls)
-    }
-  )
-
-  it('native draws no class attribute', () => {
-    render(<Checkbox look="native" readOnly />)
-    expect(screen.getByRole('checkbox').hasAttribute('class')).toBe(false)
-  })
-
-  it('defaults to native', () => {
+  it("is the browser's own box in camp green, and paints nothing over it", () => {
     render(<Checkbox readOnly />)
-    expect(screen.getByRole('checkbox').hasAttribute('class')).toBe(false)
+    const box = screen.getByRole('checkbox')
+    expect(box).toHaveClass(...BOX)
+    expect(box.className).not.toMatch(/appearance-|\bborder|rounded|\bbg-|ring/)
   })
 
-  it('appends placement className after the look', () => {
-    render(<Checkbox look="accent" className="m-0" readOnly />)
-    expect(screen.getByRole('checkbox').className).toBe('accent-primary m-0')
+  it('draws the same box for the two Analytics files that still name a look', () => {
+    render(<Checkbox readOnly />)
+    render(<Checkbox look="accentSm" readOnly />)
+    render(<Checkbox look="accentMd" readOnly />)
+    const [one, sm, md] = screen.getAllByRole('checkbox').map((box) => box.className)
+    expect(sm).toBe(one)
+    expect(md).toBe(one)
   })
 
-  it('placement alone on native yields just the placement', () => {
+  it('appends the placement after the box', () => {
     render(<Checkbox className="mt-0.5" readOnly />)
-    expect(screen.getByRole('checkbox').className).toBe('mt-0.5')
+    expect(screen.getByRole('checkbox').className).toMatch(/ mt-0\.5$/)
   })
 
   it('changed adds the amber outline', () => {
-    render(<Checkbox look="kitCheck" changed readOnly />)
+    render(<Checkbox changed readOnly />)
     const cls = screen.getByRole('checkbox').className
     expect(cls).toContain('outline-amber-500')
     expect(cls).toContain('dark:outline-amber-400')
@@ -77,22 +62,19 @@ describe('Checkbox', () => {
 })
 
 describe('Radio', () => {
-  const RADIO_STRINGS: Record<RadioLook, string | null> = {
-    native: null,
-    scenario: 'text-primary focus:ring-primary h-4 w-4 focus:ring-2',
-    hidden: 'sr-only',
-    accent: 'accent-primary',
-  }
-  it.each(Object.entries(RADIO_STRINGS))('draws look %s', (look, cls) => {
-    render(<Radio look={look as RadioLook} readOnly />)
-    const r = screen.getByRole('radio')
-    if (cls === null) expect(r.hasAttribute('class')).toBe(false)
-    else expect(r.className).toBe(cls)
+  it('is the same box as a check box', () => {
+    render(<Radio readOnly />)
+    expect(screen.getByRole('radio')).toHaveClass(...BOX)
   })
 
-  it('appends placement className', () => {
-    render(<Radio look="accent" className="m-0 align-[-1px]" readOnly />)
-    expect(screen.getByRole('radio').className).toBe('accent-primary m-0 align-[-1px]')
+  it('hidden keeps it off the screen for a label that draws the choice itself', () => {
+    render(<Radio look="hidden" readOnly />)
+    expect(screen.getByRole('radio').className).toBe('sr-only')
+  })
+
+  it('appends the placement', () => {
+    render(<Radio className="mt-[3px]" readOnly />)
+    expect(screen.getByRole('radio').className).toMatch(/ mt-\[3px\]$/)
   })
 })
 

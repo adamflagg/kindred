@@ -211,8 +211,6 @@ export function LinkResponseEditor({
         render: (c) => (
           <Radio
             aria-label={`Link to ${c.camper_name ?? ''}`}
-            look="accent"
-            className="m-0 align-[-1px]"
             checked={c.person_cm_id === pick}
             onChange={() => setChosen(c)}
           />

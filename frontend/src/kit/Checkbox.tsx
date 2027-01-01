@@ -1,58 +1,11 @@
 import type { InputHTMLAttributes, ReactNode, Ref } from 'react'
 
 /**
- * Native checkbox and radio boxes. PROVISIONAL (kit capture 09a): every look is today's class string,
- * copied exactly (including missing `dark:` partners); C2 merges near-duplicates. A look holds the
- * box's FACE (its own size included); `className` is PLACEMENT ONLY (margins, `align-*`), appended
- * after the look.
+ * The app's one check box and radio (owner, 2026-12-31): the browser's own box in camp green, 14px, dark in dark
+ * mode. `className` is PLACEMENT ONLY (margins), appended after it.
  */
-
-export type CheckboxLook =
-  | 'native'
-  | 'accent'
-  | 'accentSm'
-  | 'accentMd'
-  | 'accent13'
-  | 'kitCheck'
-  | 'rounded'
-  | 'roundedLocked'
-  | 'roundedGray'
-  | 'graphTree'
-  | 'graphLeaf'
-  | 'geoLayer'
-  | 'amber'
-  | 'process'
-  | 'lodge'
-
-export type RadioLook = 'native' | 'scenario' | 'hidden' | 'accent'
-
-/** `native` has no entry: it renders no class attribute at all. */
-const CHECKBOX_LOOKS: Readonly<Record<Exclude<CheckboxLook, 'native'>, string>> = {
-  accent: 'accent-primary',
-  accentSm: 'accent-primary h-3.5 w-3.5 rounded',
-  accentMd: 'accent-primary h-4 w-4 rounded',
-  accent13: 'accent-primary h-[13px] w-[13px]',
-  kitCheck:
-    'accent-primary size-[13px] cursor-pointer align-middle disabled:cursor-not-allowed disabled:opacity-50',
-  rounded: 'rounded',
-  roundedLocked: 'rounded cursor-not-allowed',
-  roundedGray: 'rounded border-gray-300',
-  graphTree: 'text-primary focus:ring-ring h-4 w-4 rounded',
-  graphLeaf: 'text-primary h-3.5 w-3.5 rounded',
-  geoLayer: 'text-primary focus:ring-primary h-4 w-4 rounded border-gray-300',
-  amber: 'rounded border-amber-400 text-amber-600 focus:ring-amber-500',
-  process:
-    'border-border text-primary focus:ring-primary/30 h-4 w-4 rounded focus:ring-offset-0 disabled:opacity-50',
-  // `.checkbox-lodge` stays in index.css (a plain class word here, so the CSS order is unchanged).
-  lodge: 'checkbox-lodge',
-}
-
-const RADIO_LOOKS: Readonly<Record<Exclude<RadioLook, 'native'>, string>> = {
-  scenario: 'text-primary focus:ring-primary h-4 w-4 focus:ring-2',
-  // KEPT (kindred#2379): `sr-only` hides the browser radio on purpose; the label around it is the control.
-  hidden: 'sr-only',
-  accent: 'accent-primary',
-}
+const BOX =
+  'accent-primary size-3.5 flex-none cursor-pointer align-middle [color-scheme:light] disabled:cursor-not-allowed dark:[color-scheme:dark]'
 
 /** Compare's changed box. */
 const CHANGED = 'outline-2 outline-offset-1 outline-amber-500 dark:outline-amber-400'
@@ -74,33 +27,43 @@ type BoxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & {
 
 /** `className` is PLACEMENT ONLY. `changed` appends the amber outline. */
 export function Checkbox({
-  look = 'native',
+  look: _look,
   changed,
   className,
   ref,
   ...rest
-}: BoxProps & { readonly look?: CheckboxLook; readonly changed?: boolean }): ReactNode {
+}: BoxProps & {
+  /** @deprecated Draws nothing. Three Analytics files still name one; it goes when they stop. */
+  readonly look?: 'accentSm' | 'accentMd'
+  readonly changed?: boolean
+}): ReactNode {
   return (
     <input
       type="checkbox"
       {...rest}
-      className={classes(look !== 'native' && CHECKBOX_LOOKS[look], className, changed && CHANGED)}
+      className={classes(BOX, className, changed && CHANGED)}
       ref={ref}
     />
   )
 }
 
 export function Radio({
-  look = 'native',
+  look,
   className,
   ref,
   ...rest
-}: BoxProps & { readonly look?: RadioLook }): ReactNode {
+}: BoxProps & {
+  /**
+   * `hidden` takes the browser's radio off the screen where the label around it draws the choice.
+   * KEPT (kindred#2379): it is the control, not text for a screen reader.
+   */
+  readonly look?: 'hidden'
+}): ReactNode {
   return (
     <input
       type="radio"
       {...rest}
-      className={classes(look !== 'native' && RADIO_LOOKS[look], className)}
+      className={classes(look === 'hidden' ? 'sr-only' : BOX, className)}
       ref={ref}
     />
   )

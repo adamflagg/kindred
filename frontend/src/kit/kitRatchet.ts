@@ -113,7 +113,7 @@ export type ExemptMap = Readonly<Record<string, Readonly<Partial<Record<SourceMe
 
 /** INDEX 2026-12-17: replacement primitives (their raw part is the kit's replacement); family plans add here; no total cap. */
 export const KIT_EXEMPT_REPLACEMENT: ExemptMap = {
-  'kit/DataTable.tsx': { rawTable: 2, nativeCheck: 2 },
+  'kit/DataTable.tsx': { rawTable: 2 },
   // the kit's table for rows under bands with cells that run over columns, which DataTable cannot draw
   'kit/BandTable.tsx': { rawTable: 1 },
   // the seasons beside a season chart: its key and picker as much as a table, redrawn as the pointer moves
@@ -134,10 +134,8 @@ export const KIT_EXEMPT_REPLACEMENT: ExemptMap = {
   'kit/States.tsx': { rawSpinner: 1, rawCard: 2 },
   'kit/toast.ts': { toastImport: 1 },
   'kit/Toaster.tsx': { toastImport: 1 },
-  // nativeCheck: the kit's own boxes (Checkbox and Radio, TickCheck, EditorCheck; DataTable's row selects above).
+  // nativeCheck: the kit's one check box and radio, which every other piece draws with.
   'kit/Checkbox.tsx': { nativeCheck: 2 },
-  'kit/Tick.tsx': { nativeCheck: 1 },
-  'kit/EditorLayout.tsx': { nativeCheck: 1 },
   // DefRef's own kit mark only: its captured looks' <sup> is a separate tag and stays counted.
   'kit/DefinitionNotes.tsx': { rawSup: 1 },
   // The designed date formats' own two Intl.DateTimeFormat calls, and campDayOfEastern's; the captured looks (kit/dateFormats.ts) stay counted.

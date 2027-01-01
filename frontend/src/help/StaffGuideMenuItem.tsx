@@ -15,7 +15,7 @@ export function StaffGuideMenuItem({ onNavigate }: { onNavigate: () => void }) {
       target="_blank"
       rel="noopener noreferrer"
       onClick={onNavigate}
-      className={menuItemClass('account')}
+      className={menuItemClass('item')}
     >
       <BookOpen className={NAV_MENU_ICON} />
       Staff Guide

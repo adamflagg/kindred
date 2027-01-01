@@ -33,7 +33,7 @@ import { recordViewAsSwitch } from '../auth/viewAsAudit'
 import { Chip } from '../kit/Chip'
 import { StateLine } from '../kit/States'
 import { MenuPanel } from '../kit/MenuPanel'
-import { menuDividerClass, menuItemClass } from '../kit/menuStyles'
+import { MENU_DIVIDER, menuItemClass } from '../kit/menuStyles'
 import { KIT_BTN } from '../kit/tokens'
 
 function switchTo(persona: ViewAsPersona | null) {
@@ -147,10 +147,10 @@ export function ViewAsSwitcher({ open, onOpenChange }: ViewAsSwitcherProps) {
               data-testid="view-as-menu"
               variant={label === null ? 'view-as-low' : 'view-as'}
             >
-              <p className={menuItemClass('view-as-heading')}>View as</p>
+              <p className={menuItemClass('heading')}>View as</p>
               <button
                 onClick={() => switchTo(null)}
-                className={menuItemClass('view-as')}
+                className={menuItemClass('item')}
                 title={
                   viewAs === null ? 'Your real access' : 'Exit preview — back to your real access'
                 }
@@ -165,8 +165,8 @@ export function ViewAsSwitcher({ open, onOpenChange }: ViewAsSwitcherProps) {
                 )}
               </button>
 
-              <div className={menuDividerClass('view-as-fixed')} />
-              <p className={menuItemClass('view-as-heading')}>Roles</p>
+              <div className={MENU_DIVIDER} />
+              <p className={menuItemClass('heading')}>Roles</p>
               <div data-testid="view-as-roles" className="min-h-10 flex-1 overflow-y-auto">
                 {/* No role and Custom below stay usable whether or not roles loaded. */}
                 {rolesLoading && (
@@ -190,7 +190,7 @@ export function ViewAsSwitcher({ open, onOpenChange }: ViewAsSwitcherProps) {
                         permissions: [...role.permissions].sort(byName),
                       })
                     }
-                    className={menuItemClass('view-as')}
+                    className={menuItemClass('item')}
                     title={
                       role.permissions.length === 0
                         ? 'No permissions'
@@ -206,10 +206,10 @@ export function ViewAsSwitcher({ open, onOpenChange }: ViewAsSwitcherProps) {
               </div>
 
               <div className="flex-shrink-0">
-                <div className={menuDividerClass('view-as')} />
+                <div className={MENU_DIVIDER} />
                 <button
                   onClick={() => switchTo({ label: 'No role', source: 'none', permissions: [] })}
-                  className={menuItemClass('view-as')}
+                  className={menuItemClass('item')}
                   title="What a new staff member sees before anyone grants them access"
                 >
                   <NavMenuCheck on={viewAs?.source === 'none'} />
@@ -217,7 +217,7 @@ export function ViewAsSwitcher({ open, onOpenChange }: ViewAsSwitcherProps) {
                 </button>
                 <button
                   onClick={() => setIsCustomOpen(!isCustomOpen)}
-                  className={menuItemClass('view-as')}
+                  className={menuItemClass('item')}
                   title="Any combination of permissions"
                 >
                   <NavMenuCheck on={viewAs?.source === 'custom'} />

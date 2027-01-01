@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import { Checkbox } from './Checkbox'
 import {
   KIT_CARD_HEADING,
   KIT_CUT,
@@ -171,10 +172,8 @@ export function EditorCheck({
         <label
           className={`${KIT_FIELD_CHECK} ${off ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
         >
-          <input
+          <Checkbox
             id={id}
-            type="checkbox"
-            className="accent-primary flex-none"
             checked={checked}
             disabled={off}
             onChange={(event) => onChange(event.target.checked)}

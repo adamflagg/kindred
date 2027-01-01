@@ -323,7 +323,6 @@ function SplitRequestForm({
                       checked={isSelected}
                       onChange={() => toggleSource(link.original_request_id)}
                       disabled={isPrimary}
-                      look={isPrimary ? 'roundedLocked' : 'rounded'}
                       className="mt-1"
                     />
                     <div className="flex-1">

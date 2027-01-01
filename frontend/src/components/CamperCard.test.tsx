@@ -16,7 +16,7 @@
  * Fictional data throughout.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react'
 
 import CamperCard from './CamperCard'
 import { acquireOverlayToken, hasOpenModal, releaseOverlayToken } from '../kit/modalStack'
@@ -138,14 +138,16 @@ describe('CamperCard — context-menu overlay token (kindred#2237)', () => {
     const page = vi
       .spyOn(document.documentElement, 'getBoundingClientRect')
       .mockReturnValue(new DOMRect(0, 0, 790, 3000))
+    const menuWidth = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(200)
     render(<CamperCard camper={mockCamper({ person_cm_id: 9003 })} isDraftMode />)
     fireEvent.contextMenu(document.querySelector('[data-camper-card]') as HTMLElement, {
       clientX: 780,
       clientY: 100,
     })
     const item = await screen.findByText('View Details')
-    // 790 - 200
-    expect(item.closest<HTMLElement>('[data-context-menu]')?.style.left).toBe('590px')
+    // 790 - 200 - 8
+    expect(item.closest<HTMLElement>('[data-context-menu]')?.style.left).toBe('582px')
+    menuWidth.mockRestore()
     page.mockRestore()
   })
 
@@ -162,17 +164,20 @@ describe('CamperCard: the right-click menu stays on the page', () => {
   let list = { width: 288, height: 120 }
 
   const isMenu = (el: Element) => el.matches('[data-context-menu]')
-  const isList = (el: Element) => el.matches('[data-context-menu] .card-lodge')
+  const isList = (el: Element) => el.matches('[data-context-menu] .absolute:not([data-row-gap])')
   const px = (value: string) => Number.parseFloat(value)
 
   beforeEach(() => {
     list = { width: 288, height: 120 }
+    MENU.width = 180
     lockGroups.list = [{ id: 'g1', name: 'Emma and Liam', color: '#22c55e' }]
     vi.stubGlobal('innerHeight', 500)
     const size = (side: 'width' | 'height') =>
       function (this: HTMLElement) {
         if (isList(this)) return list[side]
         if (!isMenu(this)) return 0
+        // Near the right edge its words wrap into what is left there.
+        if (side === 'width') return Math.min(MENU.width, 990 - (px(this.style.left) || 0))
         return side === 'height' && !this.querySelector('div.relative')
           ? MENU.height - ROW.height
           : MENU[side]
@@ -227,6 +232,30 @@ describe('CamperCard: the right-click menu stays on the page', () => {
   it('low in the window it moves up by its own height, so its last item shows', async () => {
     // 500 - 210 - 8
     expect((await menuAt(300, 460)).style.top).toBe('282px')
+  })
+
+  it('near the right edge it moves left by its own width, however wide its words make it', async () => {
+    // 990 - 180 - 8
+    expect((await menuAt(980, 100)).style.left).toBe('802px')
+    cleanup()
+    MENU.width = 230
+    expect((await menuAt(980, 100)).style.left).toBe('752px')
+  })
+
+  it('moves left again when a longer row arrives while it is open', async () => {
+    const card = () => <CamperCard camper={mockCamper({ person_cm_id: 9004 })} isDraftMode />
+    const { rerender } = render(card())
+    fireEvent.contextMenu(document.querySelector('[data-camper-card]') as HTMLElement, {
+      clientX: 980,
+      clientY: 100,
+    })
+    const menu = (await screen.findByText('View Details')).closest<HTMLElement>(
+      '[data-context-menu]'
+    )
+    expect(menu?.style.left).toBe('802px')
+    MENU.width = 230
+    rerender(card())
+    expect(menu?.style.left).toBe('752px')
   })
 
   it('moves up again when the groups arrive while it is open and add their row', async () => {

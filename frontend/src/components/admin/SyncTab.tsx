@@ -676,7 +676,6 @@ export function SyncTab() {
             {syncMode === 'full' && (syncService === 'all' || syncService === 'persons') && (
               <label className="hover:text-foreground flex cursor-pointer items-center gap-1.5 transition-colors">
                 <Checkbox
-                  look="roundedGray"
                   checked={includeCustomValues}
                   onChange={(e) => setIncludeCustomValues(e.target.checked)}
                   disabled={unifiedSync.isPending}
@@ -693,7 +692,6 @@ export function SyncTab() {
             {/* Debug - always available */}
             <label className="hover:text-foreground flex cursor-pointer items-center gap-1.5 transition-colors">
               <Checkbox
-                look="roundedGray"
                 checked={syncDebug}
                 onChange={(e) => setSyncDebug(e.target.checked)}
                 disabled={unifiedSync.isPending || runPhaseSync.isPending}

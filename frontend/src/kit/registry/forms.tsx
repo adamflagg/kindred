@@ -1,6 +1,6 @@
 import { createElement } from 'react'
 import { Search } from 'lucide-react'
-import { Checkbox, ColorSwatchRadio, Radio, type CheckboxLook, type RadioLook } from '../Checkbox'
+import { Checkbox, ColorSwatchRadio, Radio } from '../Checkbox'
 import { KIT_CAPTION_LOOKS, KIT_FORM_SECTION, type CaptionLook } from '../captionLooks'
 import { KIT_FIELD_LOOKS, KIT_FIELD_MARKS, type FieldLook, type FieldMark } from '../fieldLooks'
 import { RangeField } from '../RangeField'
@@ -17,11 +17,10 @@ import type { KitFamily } from './families'
 import type { KitEntry } from './types'
 
 // Forms families (C1). Checkbox family first (09a); field and editor follow in 09b and 09c.
-// Every entry is provisional but the one field and its label (#3799). Specimens pass no className and use fictional words.
+// Every entry is provisional but the one field and its label (#3799), and the one box and radio. Specimens pass no className and use fictional words.
 
 const C = 'frontend/src/components/'
 const CAMP = `${C}camperships/`
-const PG = 'frontend/src/pages/'
 const noop = () => undefined
 
 function kebab(name: string): string {
@@ -50,146 +49,6 @@ function make(
     specimen,
   }
 }
-
-const BOXES: ReadonlyArray<readonly [CheckboxLook, readonly string[], readonly string[], string]> =
-  [
-    [
-      'native',
-      [
-        `${PG}summer/SolverDebugPage/SolverFiltersBar.tsx`,
-        `${CAMP}money/FundersTab.tsx`,
-        `${CAMP}reports/StatisticsTab.tsx`,
-        `${CAMP}reports/YearOverYear.tsx`,
-        `${CAMP}season/HistoryFilters.tsx`,
-        `${CAMP}season/rules/ApproveForm.tsx`,
-        `${CAMP}season/rules/ProgramsCostsEditor.tsx`,
-        `${CAMP}season/rules/RuleControl.tsx`,
-        `${CAMP}requests/GridFiltersBar.tsx`,
-        `${C}admin/lodging/AliasUnitPicker.tsx`,
-        `${C}admin/lodging/LodgingUnitRow.tsx`,
-        `${C}admin/lodging/UnitMapPositionField.tsx`,
-        `${C}admin/lodging/LodgingUnitForm.tsx`,
-        `${C}admin/lodging/UnitAmenityFieldset.tsx`,
-        `${C}admin/lodging/JotformFormCard.tsx`,
-        `${C}weekend/LodgingMap.tsx`,
-      ],
-      ['checkbox.rounded'],
-      'browser default box, no class',
-    ],
-    [
-      'accent',
-      [
-        `${C}ViewAsPermissionPicker.tsx`,
-        `${C}admin/users/UserDrawer.tsx`,
-        `${C}admin/users/RoleDrawer.tsx`,
-      ],
-      ['checkbox.editor-check', 'checkbox.accent13'],
-      'accent only; EditorCheck/DataTable boxes add flex-none / align-[-2px]',
-    ],
-    [
-      'accentSm',
-      [
-        `${PG}metrics/trends/TrendsOverview.tsx`,
-        `${C}metrics/MetricsTypeTabs.tsx`,
-        `${C}OptimizeBunksButton.tsx`,
-        `${C}admin/season/CopyPanel.tsx`,
-      ],
-      ['checkbox.accent-md', 'checkbox.graph-leaf'],
-      '14px rounded accent',
-    ],
-    [
-      'accentMd',
-      [`${C}velocity/VelocitySeasons.tsx`],
-      ['checkbox.accent-sm', 'checkbox.process'],
-      '16px rounded accent',
-    ],
-    [
-      'accent13',
-      [
-        `${CAMP}season/scenarios/CompareTable.tsx`,
-        `${CAMP}season/scenarios/MakeRulesDraftDialog.tsx`,
-      ],
-      ['checkbox.kit-check'],
-      '13px, no cursor/disabled rules',
-    ],
-    [
-      'kitCheck',
-      [`${CAMP}season/scenarios/SandboxEquityCard.tsx`],
-      ['checkbox.accent13'],
-      'the .cf-ck check; `changed` adds the amber outline',
-    ],
-    [
-      'rounded',
-      [
-        `${C}BunkSocialGraphModal.tsx`,
-        `${C}RequestRowDesktop.tsx`,
-        `${C}RequestReviewPanel.tsx`,
-        `${C}graph/GraphDisplayMenu.tsx`,
-        `${C}SplitRequestModal.tsx`,
-      ],
-      ['checkbox.rounded-gray', 'checkbox.native'],
-      'plain rounded box',
-    ],
-    ['roundedLocked', [`${C}SplitRequestModal.tsx`], ['checkbox.rounded'], 'primary link in Split'],
-    [
-      'roundedGray',
-      [`${C}admin/SyncTab.tsx`],
-      ['checkbox.geo-layer'],
-      'light border, no dark partner',
-    ],
-    [
-      'graphTree',
-      [`${C}graph/filter/GraphFilterTree.tsx`],
-      ['checkbox.geo-layer'],
-      'focus:ring-ring',
-    ],
-    [
-      'graphLeaf',
-      [`${C}graph/filter/GraphFilterTree.tsx`],
-      ['checkbox.accent-sm'],
-      'text-primary, 14px',
-    ],
-    [
-      'geoLayer',
-      [`${C}metrics/geo/GeoLayerToggles.tsx`],
-      ['checkbox.graph-tree', 'checkbox.process'],
-      'gray border',
-    ],
-    ['amber', [`${C}pipeline-debug/NewTraceModal.tsx`], ['checkbox.rounded'], 'debug amber'],
-    [
-      'process',
-      [`${C}admin/ProcessRequestOptions.tsx`],
-      ['checkbox.geo-layer'],
-      'ring /30, offset 0',
-    ],
-    [
-      'lodge',
-      [
-        `${C}admin/geo/GeoManagementPage.tsx`,
-        `${C}admin/geo/MergeDialog.tsx`,
-        `${C}admin/geo/ResolveDialog.tsx`,
-      ],
-      ['checkbox.process'],
-      '.checkbox-lodge (index.css)',
-    ],
-  ]
-
-const RADIOS: ReadonlyArray<readonly [RadioLook, readonly string[], readonly string[], string]> = [
-  [
-    'native',
-    ['frontend/src/kit/SwapDialog.tsx', `${CAMP}money/PlaceEditor.tsx`],
-    ['checkbox.native'],
-    'browser default radio',
-  ],
-  ['scenario', [`${C}NewScenarioModal.tsx`], ['checkbox.geo-layer'], 'text-primary ring-2 radio'],
-  [
-    'hidden',
-    [`${C}MergeRequestsModal.tsx`],
-    ['checkbox.swatch-md'],
-    'sr-only on purpose (kindred#2379)',
-  ],
-  ['accent', [`${CAMP}intake/LinkResponseEditor.tsx`], ['checkbox.accent'], 'accent-primary radio'],
-]
 
 const TEXTAREAS: ReadonlySet<FieldLook> = new Set(['notePlan', 'noteSaved'])
 
@@ -309,36 +168,33 @@ const CAPTIONS: ReadonlyArray<
 ]
 
 export const entries: KitEntry[] = [
-  ...BOXES.map(([look, origin, nearest, note]) =>
-    make(
-      'checkbox',
-      `checkbox.${kebab(look)}`,
-      'Checkbox',
-      look,
-      [...origin],
-      [...nearest],
-      note,
-      () => (
-        <label>
-          <Checkbox look={look} defaultChecked /> Show empty rooms
-        </label>
-      )
+  settled(
+    'checkbox',
+    'checkbox.box',
+    'Checkbox',
+    ['checkbox.radio'],
+    "the browser's own box in camp green, 14px, dark in dark mode; `changed` adds the amber outline",
+    () => (
+      <label>
+        <Checkbox defaultChecked /> Show empty rooms
+      </label>
     )
   ),
-  ...RADIOS.map(([look, origin, nearest, note]) =>
-    make(
-      'checkbox',
-      `checkbox.radio-${kebab(look)}`,
-      'Radio',
-      look,
-      [...origin],
-      [...nearest],
-      note,
-      () => (
-        <label>
-          <Radio look={look} name="forms-specimen" defaultChecked /> Oak Valley
-        </label>
-      )
+  settled('checkbox', 'checkbox.radio', 'Radio', ['checkbox.box'], 'the same box, pick one', () => (
+    <label>
+      <Radio name="forms-specimen" defaultChecked /> Oak Valley
+    </label>
+  )),
+  settled(
+    'checkbox',
+    'checkbox.radio-hidden',
+    'Radio',
+    ['checkbox.swatch-md'],
+    'off the screen, for a label that draws the choice itself (kindred#2379)',
+    () => (
+      <label>
+        <Radio look="hidden" name="forms-specimen-hidden" defaultChecked /> Oak Valley
+      </label>
     )
   ),
   make(
@@ -379,26 +235,22 @@ export const entries: KitEntry[] = [
       />
     )
   ),
-  make(
+  settled(
     'checkbox',
     'checkbox.tick',
     'TickCheck',
-    undefined,
-    [`${CAMP}household/RoundActions.tsx`],
-    ['checkbox.tick-mark', 'checkbox.kit-check'],
-    'forest 14px box + check overlay',
+    ['checkbox.tick-mark', 'checkbox.box'],
+    'a check box on a small line, with an aside',
     () => (
       <TickCheck label="Called family" aside="Jun 15" checked disabled={false} onChange={noop} />
     )
   ),
-  make(
+  settled(
     'checkbox',
     'checkbox.tick-mark',
     'TickMark',
-    undefined,
-    [`${CAMP}household/DecisionPanel.tsx`],
     ['checkbox.tick'],
-    'read-only, no input',
+    'the same line to read only',
     () => <TickMark on label="Called family" aside="Jun 15" testId="forms-tick-mark" />
   ),
   make(

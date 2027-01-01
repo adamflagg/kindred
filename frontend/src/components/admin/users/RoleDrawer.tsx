@@ -364,7 +364,7 @@ function DrawerBody({
           key={p.code}
           className={`hover:bg-muted flex items-start gap-2 rounded-lg px-2 py-1.5 text-xs ${on ? 'bg-primary/6' : ''}`}
         >
-          <Checkbox look="accent" checked={on} onChange={() => toggle(p.code)} className="mt-0.5" />
+          <Checkbox checked={on} onChange={() => toggle(p.code)} className="mt-0.5" />
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-1.5">
               <span className="text-sm font-semibold">{p.short}</span>

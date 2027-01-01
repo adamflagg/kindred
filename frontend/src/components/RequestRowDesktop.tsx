@@ -163,7 +163,7 @@ function RequestRowDesktop({
   return (
     <div className={LOOK.columns}>
       <div className={LOOK.cell}>
-        <Checkbox checked={isSelected} onChange={handleToggleSelection} look="rounded" />
+        <Checkbox checked={isSelected} onChange={handleToggleSelection} />
         {/* The row's own click-to-expand affordance (a real, native button — see
             kindred#2094/#2095 house style) rather than a click handler on the
             surrounding row div. Living in the "checkbox+expand" column matches

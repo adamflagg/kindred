@@ -23,7 +23,7 @@ export const PROGRAM_BUTTONS: ProgramButtonConfig[] = [
     dropdownLabel: 'Summer Bunking',
     triggerColorClass: 'text-amber-400',
     activeClass: 'bg-primary/10 text-primary',
-    inactiveClass: 'hover:bg-muted/50 text-foreground',
+    inactiveClass: 'hover:bg-muted text-foreground',
   },
   {
     program: 'weekend',
@@ -32,7 +32,7 @@ export const PROGRAM_BUTTONS: ProgramButtonConfig[] = [
     dropdownLabel: 'Weekend Housing',
     triggerColorClass: 'text-amber-400',
     activeClass: 'bg-accent/10 dark:text-accent text-amber-600',
-    inactiveClass: 'hover:bg-muted/50 text-foreground',
+    inactiveClass: 'hover:bg-muted text-foreground',
   },
   {
     program: 'analytics',
@@ -41,7 +41,7 @@ export const PROGRAM_BUTTONS: ProgramButtonConfig[] = [
     dropdownLabel: 'Camp Analytics',
     triggerColorClass: 'text-sky-400',
     activeClass: 'bg-sky-500/10 text-sky-600 dark:text-sky-400',
-    inactiveClass: 'hover:bg-muted/50 text-foreground',
+    inactiveClass: 'hover:bg-muted text-foreground',
   },
   {
     program: 'aid',
@@ -50,6 +50,6 @@ export const PROGRAM_BUTTONS: ProgramButtonConfig[] = [
     dropdownLabel: 'Camperships',
     triggerColorClass: 'text-berry-300',
     activeClass: 'bg-berry-600/10 text-berry-600 dark:text-berry-300',
-    inactiveClass: 'hover:bg-muted/50 text-foreground',
+    inactiveClass: 'hover:bg-muted text-foreground',
   },
 ]

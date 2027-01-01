@@ -432,7 +432,7 @@ describe('Help Menu', () => {
     const row = screen.getByTestId('version-menu-row')
     const tour = screen.getByText('Tour This Page')
     expect(tour.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(row.closest('.card-lodge')).toHaveClass('w-64')
+    expect(row.closest('.absolute')).toHaveClass('w-64')
     fireEvent.click(row)
     expect(screen.queryByText('Report a Problem')).toBeNull()
   })

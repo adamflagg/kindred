@@ -126,7 +126,6 @@ export function GeoManagementPage() {
         </div>
         <label className="text-muted-foreground ml-auto flex items-center gap-2 text-sm">
           <Checkbox
-            look="lodge"
             checked={activeOnly}
             onChange={(e) => setActiveOnly(e.target.checked)}
             aria-label="Active enrollees only"

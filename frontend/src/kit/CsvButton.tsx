@@ -2,6 +2,8 @@ import { ChevronDown, Copy, Download } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { DefRef } from './DefinitionNotes'
+import { MenuRow } from './MenuRow'
+import { MENU_CARD, MENU_DIVIDER } from './menuStyles'
 import { acquireOverlayToken, isTopOverlay, releaseOverlayToken } from './modalStack'
 import { KIT_BTN_CSV, KIT_BTN_CSV_ON_WHITE, KIT_GLYPH_BTN } from './tokens'
 
@@ -108,22 +110,16 @@ export function CsvButton({
         <div
           data-testid="csv-menu"
           onClick={() => setOpen(false)}
-          className="border-border bg-card text-card-foreground absolute top-full right-0 z-50 mt-1 min-w-72 rounded-[10px] border p-1 shadow-lg"
+          className={`${MENU_CARD} absolute top-full right-0 z-50 mt-1 min-w-72 whitespace-nowrap`}
         >
-          <button
-            type="button"
+          <MenuRow
+            button
+            icon={Download}
+            label={label}
+            detail="This list, as filtered"
             onClick={onDownload}
-            className="hover:bg-muted block w-full rounded-md px-2.5 py-1 text-left"
-          >
-            <span className="flex items-center gap-2 text-[12.5px] leading-[18px] font-semibold">
-              <Download className={ICON} />
-              {label}
-            </span>
-            <span className="text-muted-foreground mt-0.5 ml-[22px] block text-xs">
-              This list, as filtered
-            </span>
-          </button>
-          <hr className="border-border mx-1.5 my-1" />
+          />
+          <hr className={`${MENU_DIVIDER} border-0`} />
           {menu}
         </div>
       )}

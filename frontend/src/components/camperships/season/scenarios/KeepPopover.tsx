@@ -39,7 +39,6 @@ export function KeepPopover({
       align="right"
       width={520}
       testId="keep-popover"
-      editor
     >
       <EditorForm
         actions={

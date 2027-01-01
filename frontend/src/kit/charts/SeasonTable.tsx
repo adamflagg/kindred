@@ -57,9 +57,7 @@ function SeasonRowLine({ row }: { readonly row: SeasonTableRow }) {
           className={`flex items-center gap-1.5 whitespace-nowrap ${pick ? 'cursor-pointer' : ''}`}
         >
           <span className="flex w-4 flex-none" data-app-chrome>
-            {pick && (
-              <Checkbox look="accentMd" checked onChange={pick.onRemove} aria-label={pick.label} />
-            )}
+            {pick && <Checkbox checked onChange={pick.onRemove} aria-label={pick.label} />}
           </span>
           <span className="flex w-3.5 flex-none">
             <Key row={row} />
@@ -127,7 +125,6 @@ export function SeasonTable({
                   className={`flex items-center gap-1.5 ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
                 >
                   <Checkbox
-                    look="accentMd"
                     checked={false}
                     disabled={disabled}
                     onChange={() => add.onAdd(label)}

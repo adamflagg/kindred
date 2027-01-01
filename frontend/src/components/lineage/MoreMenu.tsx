@@ -6,6 +6,7 @@ import { CalendarArrowUp, Copy, Eraser, SquareDashed, type LucideIcon } from 'lu
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { MenuRow } from '../../kit/MenuRow'
+import { MENU_DIVIDER } from '../../kit/menuStyles'
 import { acquireOverlayToken, isTopOverlay, releaseOverlayToken } from '../../kit/modalStack'
 import type { OverlayToken } from '../../kit/modalStack'
 import { PopoverCard } from '../../kit/PopoverCard'
@@ -107,10 +108,8 @@ function Menu({
         {`, ${session.year}`}
       </p>
       {moreItems(session).map((item) => (
-        <div
-          key={item.kind}
-          className={item.kind === 'winter' ? 'border-border mt-1 border-t pt-1' : undefined}
-        >
+        <div key={item.kind}>
+          {item.kind === 'winter' && <div className={MENU_DIVIDER} />}
           <MenuRow
             icon={ICON[item.kind]}
             label={item.label}

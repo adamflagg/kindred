@@ -122,7 +122,7 @@ function DownloadMenu({ onSelect }: { onSelect: (mode: 'fit' | 'viewport') => vo
             type="button"
             role="menuitem"
             onClick={() => pick('fit')}
-            className={menuItemClass('graph-export')}
+            className={menuItemClass('item')}
           >
             Fit to graph
           </button>
@@ -130,7 +130,7 @@ function DownloadMenu({ onSelect }: { onSelect: (mode: 'fit' | 'viewport') => vo
             type="button"
             role="menuitem"
             onClick={() => pick('viewport')}
-            className={menuItemClass('graph-export')}
+            className={menuItemClass('item')}
           >
             Current view
           </button>

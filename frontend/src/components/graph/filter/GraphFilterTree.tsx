@@ -221,7 +221,6 @@ export default function GraphFilterTree({
                       aria-label={`Select ${group.name}`}
                       checked={isUnitSelected}
                       onChange={() => onUnitToggle(group.name)}
-                      look="graphTree"
                     />
                     <span className="text-foreground flex-1 font-medium">{group.name}</span>
                     {isUnitSelected ? (
@@ -270,7 +269,6 @@ export default function GraphFilterTree({
                               checked={isIncluded || isBunkSelected}
                               disabled={isIncluded}
                               onChange={() => onBunkToggle(bunk)}
-                              look="graphLeaf"
                             />
                             <span
                               className={clsx(

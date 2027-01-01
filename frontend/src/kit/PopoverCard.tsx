@@ -7,8 +7,11 @@ import type {
   Ref,
 } from 'react'
 
+import { MENU_CARD, MENU_FRAME } from './menuStyles'
+
 /**
- * Popover cards (capture C1, provisional): the frame of a floating card whose position the caller computes.
+ * The frame of a floating card whose position the caller computes. `holders`, `context-menu` and `optimize-menu` are
+ * menus, so they are the kit's one menu card; the rest are provisional (capture C1).
  * Look only: it never portals, never positions and owns no outside-click or Escape logic. Callers keep
  * `createPortal` and pass their computed `style`.
  */
@@ -17,17 +20,16 @@ export type PopoverCardVariant =
 
 const CARD: Readonly<Record<Exclude<PopoverCardVariant, 'optimize-menu'>, string>> = {
   note: 'animate-scale-in fixed z-[80]',
-  holders: 'bg-card border-border fixed z-50 rounded-[10px] border p-1.5 shadow-lg',
+  holders: `${MENU_CARD} fixed z-50`,
   'friend-group':
     'border-border/60 bg-popover pointer-events-none fixed z-[100] min-w-[200px] rounded-lg border p-3 shadow-lg',
   map: 'bg-card shadow-lodge-sm max-w-[15rem] rounded-xl border-2 p-2',
-  'context-menu': 'card-lodge shadow-lodge-lg animate-scale-in fixed z-[9999] p-1',
+  'context-menu': `${MENU_CARD} animate-scale-in fixed z-[9999]`,
 }
 
 const OPTIMIZE_OUTER =
   'animate-in fade-in slide-in-from-top-2 fixed z-[9999] flex flex-col duration-200'
-const OPTIMIZE_CARD =
-  'bg-card border-border overflow-x-hidden overflow-y-auto rounded-xl border-2 shadow-lg shadow-black/10 dark:shadow-black/30'
+const OPTIMIZE_CARD = `${MENU_FRAME} overflow-x-hidden overflow-y-auto`
 
 export interface PopoverCardProps {
   variant: PopoverCardVariant

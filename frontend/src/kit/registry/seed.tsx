@@ -791,7 +791,7 @@ export const entries: KitEntry[] = [
     'popover',
     'MenuRow',
     'a menu row with a line that explains it; a tick when it is already so',
-    ['popover.item-context'],
+    ['popover.item-item'],
     () => (
       <>
         <MenuRow icon={Copy} label="Mark duplicate" detail="A second copy." onClick={noop} />

@@ -1196,7 +1196,6 @@ export default function RequestReviewPanel({
                     selectedRequests.size === sortedRequests.length && sortedRequests.length > 0
                   }
                   onChange={toggleAllSelection}
-                  look="rounded"
                 />
               </div>
               <SortableColumnHeader
