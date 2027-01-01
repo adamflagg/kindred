@@ -4,11 +4,12 @@ import "github.com/pocketbase/pocketbase/core"
 
 // Is a session cancelled? Staff mark it in camp_sessions.cancelled_at (migration 1500000306); empty means it runs.
 // CampMinder has no such field, so the sync never writes it (TestTheSyncNeverWritesTheCancelledMark). An all-gender
-// session and an Adult Registration carry the date of the session they belong to, so no reader has to look that up.
+// session and an Adult Registration carry the date of the session they belong to, so no reader has to look that up; one
+// CampMinder adds later takes it from a hook (lodging/session_cancelled.go).
 //
 // A cancelled session and its people are left out everywhere but Manage > Registration. What keeps reading it is on a
-// list with the reason: cancelled_session_readers_test.go. The same answer in Python is api/utils/cancelled.py, and in
-// the screens frontend/src/utils/cancelled.ts.
+// list with the reason: main_cancelled_session_readers_test.go. The same answer in Python is api/utils/cancelled.py,
+// and in the screens frontend/src/utils/cancelled.ts.
 
 // CancelledAtField is the mark on camp_sessions.
 const CancelledAtField = "cancelled_at"

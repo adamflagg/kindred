@@ -143,3 +143,58 @@ func TestTheMarkIsUndoneWithTheStatusItCameFrom(t *testing.T) {
 		t.Errorf("marked = %v after the undo, want none", got)
 	}
 }
+
+// CampMinder may add an all-gender session or an Adult Registration after its main session was marked, or move one to
+// another. It takes the answer of the session it belongs to when the sync stores that.
+func TestASessionStoredAfterTheMarkTakesItsMainSessionsAnswer(t *testing.T) {
+	t.Parallel()
+	app := testapp.FromTemplate(t, "buildCancelledSchema", buildCancelledSchema)
+	t.Cleanup(app.Cleanup)
+	wireHooks(app)
+	weekend := cancelWeekend(t, app, 1003).GetString("updated")
+	main := cancelWeekend(t, app, 1006).GetString("updated")
+	expect := func(step string, want map[int]string) {
+		t.Helper()
+		if got := marked(t, app); !maps.Equal(got, want) {
+			t.Errorf("%s: marked = %v, want %v", step, got, want)
+		}
+	}
+	want := map[int]string{20261003: weekend, 20261006: main, 20261007: main}
+	expect("before", want)
+
+	late := saveCancelledRow(t, app, "camp_sessions",
+		map[string]any{"cm_id": 1010, "year": 2026, "session_type": "family_adult", "parent_id": 1003})
+	want[20261010] = weekend
+	saveCancelledRow(t, app, "camp_sessions",
+		map[string]any{"cm_id": 1011, "year": 2026, "session_type": "ag", "parent_id": 1006})
+	want[20261011] = main
+	// Not an embedded session, which is its own, and not the same ids in another season.
+	saveCancelledRow(t, app, "camp_sessions",
+		map[string]any{"cm_id": 1012, "year": 2026, "session_type": "embedded", "parent_id": 1006})
+	saveCancelledRow(t, app, "camp_sessions",
+		map[string]any{"cm_id": 1010, "year": 2027, "session_type": "family_adult", "parent_id": 1003})
+	expect("added late", want)
+
+	move := func(parent int) {
+		t.Helper()
+		late.Set("parent_id", parent)
+		if err := app.Save(late); err != nil {
+			t.Fatal(err)
+		}
+	}
+	move(1001)
+	delete(want, 20261010)
+	expect("moved to a weekend that runs", want)
+	move(1003)
+	want[20261010] = weekend
+	expect("moved back", want)
+	move(9999)
+	expect("moved to one that is not stored: it keeps its own", want)
+
+	late.Set("cancelled_at", "")
+	if err := app.Save(late); err != nil {
+		t.Fatal(err)
+	}
+	delete(want, 20261010)
+	expect("a write that moves nothing is left as it is", want)
+}

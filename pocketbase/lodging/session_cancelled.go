@@ -1,6 +1,8 @@
 package lodging
 
 import (
+	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/pocketbase/dbx"
@@ -8,9 +10,19 @@ import (
 )
 
 const (
+	collectionSessions      = "camp_sessions"
 	collectionSessionStatus = "lodging_session_status"
 	statusCancelled         = "cancelled"
 )
+
+// wireCancelledMark binds what keeps camp_sessions.cancelled_at right: markSession and takeMainSessionsMark.
+func wireCancelledMark(app core.App) {
+	app.OnRecordCreate(collectionSessionStatus).BindFunc(markSession)
+	app.OnRecordUpdate(collectionSessionStatus).BindFunc(markSession)
+	app.OnRecordDelete(collectionSessionStatus).BindFunc(markSession)
+	app.OnRecordCreate(collectionSessions).BindFunc(takeMainSessionsMark)
+	app.OnRecordUpdate(collectionSessions).BindFunc(takeMainSessionsMark)
+}
 
 // markSession runs after a write of lodging_session_status, in its transaction, and sets camp_sessions.cancelled_at
 // (migration 1500000306) to what the row says now. Weekend > Setup's Cancel and Reinstate write only the row, and
@@ -43,4 +55,26 @@ func setSessionCancelled(app core.App, cmID, year int, at string) error {
 		return fmt.Errorf("marking session %d of %d: %w", cmID, year, err)
 	}
 	return nil
+}
+
+// takeMainSessionsMark gives an all-gender session or an Adult Registration its main session's answer when it is first
+// stored or moves to another main session: CampMinder may add one after staff marked the weekend, and the sync knows
+// nothing of the mark. Any other write is left as it is, and so is a session whose main one is not stored.
+func takeMainSessionsMark(e *core.RecordEvent) error {
+	r := e.Record
+	kind, parent := r.GetString("session_type"), r.GetInt("parent_id")
+	moved := e.Type == core.ModelEventTypeCreate || r.Original().GetInt("parent_id") != parent ||
+		r.Original().GetString("session_type") != kind
+	if !moved || parent == 0 || (kind != "ag" && kind != "family_adult") {
+		return e.Next() //nolint:wrapcheck // standard PocketBase hook pattern
+	}
+	main, err := e.App.FindFirstRecordByFilter(collectionSessions, "cm_id = {:cm} && year = {:season}",
+		dbx.Params{"cm": parent, "season": r.GetInt("year")})
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("reading the main session of %d: %w", r.GetInt("cm_id"), err)
+	}
+	if err == nil {
+		r.Set("cancelled_at", main.GetString("cancelled_at"))
+	}
+	return e.Next() //nolint:wrapcheck // standard PocketBase hook pattern
 }
