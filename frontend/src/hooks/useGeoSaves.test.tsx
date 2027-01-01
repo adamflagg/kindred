@@ -192,6 +192,65 @@ describe('a save pressed without a connection', () => {
   )
 })
 
+describe('a save still running when staff leave its list and come back', () => {
+  const HERE: readonly [string, number] = ['school', 2026]
+  const RUNNING: Array<[string, (place: readonly [string, number]) => [boolean, () => void]]> = [
+    [
+      'auto-fill',
+      function useSave(place) {
+        const { isPending, mutate } = useBatchResolveCoords(...place)
+        return [isPending, () => mutate(undefined)]
+      },
+    ],
+    [
+      'a merge',
+      function useSave(place) {
+        const { isPending, mutate } = useMergeCanonical(...place)
+        return [isPending, () => mutate({ canonicalName: 'Oakwod', target: 'Oakwood Academy' })]
+      },
+    ],
+    [
+      'an approval',
+      function useSave(place) {
+        const { isPending, mutate } = useApproveSuggested(...place)
+        return [isPending, () => mutate({ canonicalName: 'Oakwood Academy' })]
+      },
+    ],
+    [
+      'a rejection',
+      function useSave(place) {
+        const { isPending, mutate } = useRejectSuggested(...place)
+        return [isPending, () => mutate({ canonicalName: 'Oakwood Academy' })]
+      },
+    ],
+  ]
+
+  it.each(RUNNING)('%s keeps its button off there, and only there', async (_what, useSave) => {
+    let answer: (response: Response) => void = () => undefined
+    fetchWithAuth.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve
+      })
+    )
+    const client = new QueryClient()
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    )
+    const { result, rerender } = renderHook(useSave, {
+      wrapper,
+      initialProps: HERE,
+    })
+    act(() => result.current[1]())
+    await waitFor(() => expect(result.current[0]).toBe(true))
+    rerender(['city', 2026])
+    expect(result.current[0]).toBe(false)
+    rerender(HERE)
+    expect(result.current[0]).toBe(true)
+    await act(async () => answer(Response.json({ resolved: 0, not_placed: [], no_answer: [] })))
+    await waitFor(() => expect(result.current[0]).toBe(false))
+  })
+})
+
 describe('a save the server refuses for good', () => {
   const ALL = {
     ...SAVES,

@@ -20,6 +20,15 @@ vi.mock('../kit/toast', () => {
   return { default: toast, toast }
 })
 
+/** The open merge window's own "it is saved", which can come after staff opened another session. */
+const merge = vi.hoisted(() => ({ done: () => {} }))
+vi.mock('./MergeRequestsModal', () => ({
+  default: ({ onMergeComplete }: { onMergeComplete: () => void }) => {
+    merge.done = onMergeComplete
+    return null
+  },
+}))
+
 const HERE = 1000002
 const THERE = 1000003
 const PEOPLE = [
@@ -155,4 +164,35 @@ it('a Reject pressed without a connection still passes over a request staff alre
 
   await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Requests updated'))
   expect(update.mock.calls.map(([id]) => id as string).toSorted()).toEqual(['here', 'set-aside'])
+})
+
+it('a second bulk action started before the first ends leaves both to undo', async () => {
+  const show = open([request('here', HERE, 610)])
+  await press(/approve/i, 'Approve')
+  await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
+  const finishFirst = finish
+  await goAndTick(show)
+  fireEvent.click(within(bar()).getByRole('button', { name: /reject/i }))
+  fireEvent.click(
+    within(await screen.findByRole('dialog')).getByRole('button', { name: 'Decline' })
+  )
+  await waitFor(() => expect(update).toHaveBeenCalledTimes(2))
+  await act(async () => {
+    finishFirst()
+    finish()
+  })
+
+  expect(await screen.findByRole('button', { name: 'Undo (2)' })).toBeInTheDocument()
+})
+
+it('a merge that ends later keeps what is ticked in the session opened since', async () => {
+  const pair = [request('one', HERE, 610), request('two', HERE, 610, { requestee_id: 612 })]
+  const show = open(pair)
+  await screen.findAllByText(/Pilar/)
+  tickAll()
+  fireEvent.click(within(bar()).getByRole('button', { name: /merge/i }))
+  await goAndTick(show)
+  act(() => merge.done())
+
+  expect(within(bar()).getByText('1 selected')).toBeInTheDocument()
 })

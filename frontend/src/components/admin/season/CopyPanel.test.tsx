@@ -275,6 +275,26 @@ describe('the Copy panel', () => {
     )
   })
 
+  it('Limited at refused is named itself, not as grades', async () => {
+    backend.config = [
+      ...GRADES,
+      configRow('session_availability', 2025, 'limited_threshold', 85, 'thr'),
+    ]
+    const works = create.getMockImplementation()
+    create.mockImplementation((payload: { config_key: string }) =>
+      payload.config_key === 'limited_threshold'
+        ? Promise.reject(new Error('Not allowed.'))
+        : (works?.(payload) as unknown)
+    )
+    const { user } = await open()
+    await user.click(await copyButton())
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'Season 2026: Limited at not copied: Not allowed. Copied: grades.'
+      )
+    )
+  })
+
   it('a value already set is left alone and said so', async () => {
     backend.config.push(configRow('registration', 2026, 'priority_reg_date', '2025-11-09'))
     const { user } = await open()

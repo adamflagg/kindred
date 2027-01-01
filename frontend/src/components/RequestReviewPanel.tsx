@@ -195,8 +195,8 @@ export default function RequestReviewPanel({
   // kindred#2538: always-mounted, and this one genuinely needs the retained
   // SNAPSHOT rather than just an open flag. The old gate was
   // `showMergeModal && mergeEligibility.canMerge`, and `canMerge` is derived
-  // from `selectedRequests` -- so the success path's `setSelectedRequests(new
-  // Set())` flipped the gate false and yanked the dialog out mid-fade. The
+  // from `selectedRequests` -- so the success path unticking the merged
+  // requests flipped the gate false and yanked the dialog out mid-fade. The
   // snapshot holds the pair being merged through the close.
   const mergeDialog = useRetainedDialog<{
     requests: BunkRequestsResponse[]
@@ -734,6 +734,9 @@ export default function RequestReviewPanel({
     },
   })
 
+  const untick = (done: ReadonlySet<string>) =>
+    setSelectedRequests((ticked) => new Set([...ticked].filter((id) => !done.has(id))))
+
   const bulkUpdateMutation = useMutation({
     mutationFn: async ({
       ids,
@@ -772,7 +775,7 @@ export default function RequestReviewPanel({
       invalidateRequestQueries(queryClient)
       // Only what is done is unticked, so what failed or was left out stays, and another session's ticks are not touched.
       const done = new Set(ids.filter((id) => !failed.includes(id)))
-      setSelectedRequests((ticked) => new Set([...ticked].filter((id) => !done.has(id))))
+      untick(done)
       if (failed.length === 0) {
         toast.success('Requests updated')
         return
@@ -855,24 +858,23 @@ export default function RequestReviewPanel({
       const updates: Partial<BunkRequestsResponse> =
         action === 'approve' ? { status: 'resolved' } : { status: 'declined' }
       const labelVerb = action === 'approve' ? 'approval' : 'decline'
-      bulkUpdateMutation.mutate(
-        { ids, updates, requests, nameOf: requesterNameOf },
-        {
-          onSuccess: ({ saved }) => {
-            // Only what this action changed. A row that failed, or already had the status, has nothing to undo.
-            const undo = priors.filter((r) => saved.includes(r.id))
-            if (undo.length === 0) return
-            undoStack.push({
-              id: `bulk-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-              label: `Reverted ${labelVerb} of ${undo.length} request${undo.length === 1 ? '' : 's'}`,
-              inverse: async () => {
-                const { failed } = await saveEachRequest(undo, undoStatus)
-                invalidateRequestQueries(queryClient)
-                if (failed.length > 0) throw new Error(`${failed.length} requests not reverted`)
-              },
-            })
-          },
-        }
+      // `mutateAsync`, not `mutate`'s callbacks: those run only for the latest press, and an earlier one is undone too.
+      bulkUpdateMutation.mutateAsync({ ids, updates, requests, nameOf: requesterNameOf }).then(
+        ({ saved }) => {
+          // Only what this action changed. A row that failed, or already had the status, has nothing to undo.
+          const undo = priors.filter((r) => saved.includes(r.id))
+          if (undo.length === 0) return
+          undoStack.push({
+            id: `bulk-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            label: `Reverted ${labelVerb} of ${undo.length} request${undo.length === 1 ? '' : 's'}`,
+            inverse: async () => {
+              const { failed } = await saveEachRequest(undo, undoStatus)
+              invalidateRequestQueries(queryClient)
+              if (failed.length > 0) throw new Error(`${failed.length} requests not reverted`)
+            },
+          })
+        },
+        () => undefined // Said by the app's own handler for a failed save.
       )
     },
     [requests, requesterNameOf, bulkUpdateMutation, undoStack, queryClient]
@@ -1647,7 +1649,8 @@ export default function RequestReviewPanel({
             offer={mergeDialog.data.offer}
             onMergeComplete={() => {
               mergeDialog.close()
-              setSelectedRequests(new Set())
+              // Only the merged ones: staff may have opened another session since.
+              untick(new Set(mergeDialog.data?.requests.map((r) => r.id)))
               toast.success('Requests merged successfully')
             }}
           />

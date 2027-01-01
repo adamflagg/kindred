@@ -5,7 +5,7 @@
  */
 
 import { useEffect } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useIsMutating, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from '../kit/toast'
 import { formatCount } from '../utils/numberFormat'
 import { queryKeys, userDataOptions, syncDataOptions } from '../utils/queryKeys'
@@ -168,8 +168,11 @@ export function useGeoSave<TData, TInput>({
 }: GeoSave<TData, TInput>) {
   const queryClient = useQueryClient()
   const { fetchWithAuth } = useApiWithAuth()
-  return useMutation({
-    ...(board && { mutationKey: ['geo-save', ...board] }),
+  const mutationKey = ['geo-save', ...(board ?? [])]
+  // From the cache, not the mutation: see `useUnitMerge`.
+  const saving = useIsMutating({ mutationKey })
+  const mutation = useMutation({
+    ...(board && { mutationKey }),
     mutationFn: (input: TInput) => save(input, fetchWithAuth),
     onSuccess: (data, input) => {
       done?.(data, input)
@@ -183,6 +186,7 @@ export function useGeoSave<TData, TInput>({
       void queryClient.invalidateQueries({ queryKey: queryKeys.geoPrefix() })
     },
   })
+  return { ...mutation, isPending: board ? saving > 0 : mutation.isPending }
 }
 
 export function useCreateOverride() {

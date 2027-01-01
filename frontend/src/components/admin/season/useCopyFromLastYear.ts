@@ -316,7 +316,7 @@ export function useCopyFromLastYear(year: number, open: boolean) {
         )
       if (groups.has('grades') && from.threshold?.existingValue === null)
         await write(
-          figures,
+          'limited at',
           writeRow('session_availability', 'limited_threshold', null, from.threshold.newValue)
         )
       const { goals: refused } = leftOutPairs(from, groups)
