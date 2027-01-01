@@ -204,8 +204,8 @@ class TestPermissionInfo:
             # Round 3 approval on a household page, reclassify in To place, every funder in Funders.
             "financial_aid.rules": ("appeals", "funder", "counts as"),
             "financial_aid.grantors": ("no menu leads there",),
-            # SeasonSetupCard.tsx.
-            "registration.manage": ("aid deadline", "grades", "places", "goals", "fees"),
+            # SeasonSetupCard.tsx, and its cancellation mode (CancellationMode.tsx).
+            "registration.manage": ("aid deadline", "grades", "places", "goals", "fees", "mark a session cancelled"),
             # A family's own sentence, "Other answers" to everybody else (other_answers.py, family_answers.go).
             "metrics.geo": ("a family wrote about itself", "Synagogue"),
         }

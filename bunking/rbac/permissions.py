@@ -61,7 +61,7 @@ PERMISSION_DESCRIPTIONS: dict[str, str] = {
     ),
     Permission.REGISTRATION_MANAGE: (
         "Set a season's registration dates and aid deadline, each session's short name, grades, places, goals and fees, "
-        "and link sessions across seasons."
+        "mark a session cancelled, and link sessions across seasons."
     ),
     Permission.SHEETS_EXPORT: "Run the Google Sheets exports and see how they went.",
     Permission.STAFF_HIRING: (

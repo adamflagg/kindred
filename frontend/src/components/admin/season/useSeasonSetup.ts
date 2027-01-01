@@ -2,7 +2,11 @@
 import { useMemo } from 'react'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
-import { useAdminSessions, type AdminSessionWithSection } from '../../../hooks/useAdminSessions'
+import {
+  useAdminSessions,
+  useCancelledAdminSessions,
+  type AdminSessionWithSection,
+} from '../../../hooks/useAdminSessions'
 import { useRegistrationDates } from '../../../hooks/useRegistrationDates'
 import {
   useSeasonFacts,
@@ -97,6 +101,7 @@ export function useSeasonSetup(year: number) {
     [facts]
   )
   const sessionsRead = useAdminSessions(year, holders)
+  const cancelled = useCancelledAdminSessions(year, holders).data // the same read, so no state of its own
   const datesRead = useRegistrationDates(year)
   const season = `category = "session_availability" && subcategory = "${String(year)}"`
   const gradesRead = useConfigRows(
@@ -125,8 +130,25 @@ export function useSeasonSetup(year: number) {
   // Nothing is listed before every read is in: the facts say which sessions to hide, so listing first would show
   // sessions that then disappear.
   const loaded = useMemo(() => {
-    if (!sessions || !facts || !dates || !grades || !threshold || !goals || !givenNames) return null
-    const rows: SetupRow[] = buildRows(sessions.map(toSetupSession), grades, goals, facts, year)
+    if (
+      !sessions ||
+      !cancelled ||
+      !facts ||
+      !dates ||
+      !grades ||
+      !threshold ||
+      !goals ||
+      !givenNames
+    )
+      return null
+    const rows: SetupRow[] = buildRows(
+      sessions.map(toSetupSession),
+      grades,
+      goals,
+      facts,
+      year,
+      cancelled.map(toSetupSession)
+    )
     const stored: StoredSeason = {
       records: [...dates, ...threshold],
       deadline: facts.application_deadline,
@@ -139,7 +161,7 @@ export function useSeasonSetup(year: number) {
     }))
     return { rows, names, stored, locked: facts.locked, grades, threshold, goals }
     // The rows' own names come from every page's store of them, which a save fills again before `givenNames` changes.
-  }, [sessions, facts, dates, grades, threshold, goals, givenNames, year])
+  }, [sessions, cancelled, facts, dates, grades, threshold, goals, givenNames, year])
 
   const reads = [
     factsRead,
