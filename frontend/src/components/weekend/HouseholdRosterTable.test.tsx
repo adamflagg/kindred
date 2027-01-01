@@ -186,7 +186,7 @@ describe('HouseholdRosterTable', () => {
     expect(shapeOfTable(screen.getByRole('table'))).toEqual(AIRY_LIST_SHAPE)
     // The name cell brings its own padding, as its button fills it to the edge.
     for (const name of screen.getAllByTestId('household-row-name'))
-      expect(name.closest('td')!.querySelector(':scope div')!.className).toMatch(/(^| )py-2( |$)/)
+      expect(name.closest('div')!.className).toMatch(/(^| )py-2( |$)/)
     for (const words of ['Needs a cabin', 'Settled'])
       expect(screen.getByText(words).closest('th')?.className).toContain(KIT_BAND)
   })
