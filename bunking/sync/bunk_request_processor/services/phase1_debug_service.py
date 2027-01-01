@@ -100,7 +100,11 @@ class Phase1DebugService:
 
         if force_reparse:
             for orig_id in to_parse_ids:
-                self.debug_repo.delete_by_original_request(orig_id)
+                try:
+                    self.debug_repo.delete_by_original_request(orig_id)
+                except Exception as e:
+                    # Go on: the results deleted before this one are only replaced if the parse runs
+                    logger.warning(f"Failed to delete the old debug result of {orig_id}: {e}")
 
         # Convert to ParseRequest format
         parse_requests: list[ParseRequest] = []

@@ -26,11 +26,13 @@ class SessionRepository:
         self.pb = pb_client
         self.cache = cache
 
-    def find_by_cm_id(self, cm_id: int) -> dict[str, Any] | None:
+    def find_by_cm_id(self, cm_id: int, *, raise_on_error: bool = False) -> dict[str, Any] | None:
         """Find a session by its CampMinder ID.
 
         Args:
             cm_id: The CampMinder session ID
+            raise_on_error: Re-raise a failed read instead of returning None, for a caller that must
+                tell "no such session" from "could not read it"
 
         Returns:
             Session data dict or None if not found
@@ -53,6 +55,8 @@ class SessionRepository:
             return None
         except Exception as e:
             logger.error(f"Error finding session {cm_id}: {e}")
+            if raise_on_error:
+                raise
             return None
 
     def get_valid_bunking_session_ids(self, year: int, *, raise_on_error: bool = False) -> set[int]:

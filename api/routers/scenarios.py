@@ -376,6 +376,8 @@ async def evaluate_score(
             "age_grade_flow_score": breakdown.age_grade_flow_score,
             "grade_flow_details": breakdown.grade_flow_details,
             "age_spread_bonus": breakdown.age_spread_bonus,
+            # Nobody is charged for a step down from last year when last year's cabins could not be read.
+            "last_year_unread": solver_input.last_year_unread,
         }
 
     except HTTPException:

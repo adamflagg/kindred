@@ -209,11 +209,12 @@ async def list_parse_analysis(
 
     # Convert session CM ID to PocketBase ID if provided
     session_id: str | None = None
-    if session_cm_id:
+    if session_cm_id is not None:
         session_repo = get_session_repository()
-        session = session_repo.find_by_cm_id(session_cm_id)
-        if session:
-            session_id = session["id"]
+        session = session_repo.find_by_cm_id(session_cm_id, raise_on_error=True)
+        if not session:
+            return ParseAnalysisListResponse(items=[], total=0)
+        session_id = session["id"]
 
     items, total = debug_repo.list_with_originals(
         limit=limit,
@@ -361,11 +362,13 @@ async def clear_parse_analysis(
     if session_cm_id is not None or source_field is not None:
         # Convert session CM ID to PocketBase ID if provided
         session_id: str | None = None
-        if session_cm_id:
+        if session_cm_id is not None:
             session_repo = get_session_repository()
-            session = session_repo.find_by_cm_id(session_cm_id)
-            if session:
-                session_id = session["id"]
+            session = session_repo.find_by_cm_id(session_cm_id, raise_on_error=True)
+            if not session:
+                # Never on with no session: an empty filter clears every saved result.
+                return ClearAnalysisResponse(deleted_count=0)
+            session_id = session["id"]
 
         deleted_count = debug_repo.clear_by_filter(
             session_id=session_id,

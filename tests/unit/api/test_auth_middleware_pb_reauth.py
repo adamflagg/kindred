@@ -18,6 +18,7 @@ import httpx
 import pytest
 
 from bunking.auth_middleware import AuthMiddleware, AuthUser
+from bunking.jwt_auth import TokenCheckUnavailableError
 
 EMAIL = "riley@example.com"
 AUTH_PATH = "/api/collections/_superusers/auth-with-password"
@@ -118,7 +119,7 @@ async def test_second_denial_does_not_loop(production_middleware: AuthMiddleware
     _seed_token(production_middleware)
     user = _user()
 
-    with _install(fake):
+    with _install(fake), pytest.raises(TokenCheckUnavailableError):
         await production_middleware._populate_user_permissions(user)
 
     assert user.permissions == set()

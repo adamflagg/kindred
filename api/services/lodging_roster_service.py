@@ -2422,9 +2422,8 @@ class LodgingRosterService:
     async def _lineages_or_none(self) -> SessionLineages | None:
         """The session lineage resolver, or None when it cannot be read.
 
-        Same degrade as `_fetch_session_statuses_or_active`: this sits in a TaskGroup with reads the board cannot do
-        without, so a raise (a PocketBase that has not applied the lineage migration yet) would cancel them all over
-        one cabin pick. None keeps today's bare-id preference.
+        It sits in a TaskGroup with reads the board cannot do without, so a raise (a PocketBase that has not applied
+        the lineage migration yet) would cancel them all over one cabin pick. None keeps today's bare-id preference.
         """
         try:
             return await load_session_lineages(self.repository)
@@ -2432,44 +2431,19 @@ class LodgingRosterService:
             logger.warning(f"session_lineages read failed, last year's cabin keeps the bare-id preference: {exc}")
             return None
 
-    async def _fetch_session_statuses_or_active(self, year: int) -> Mapping[int, str]:
-        """`fetch_session_statuses`, degraded to {} on a failed read.
-
-        kindred#2092 finding 2. This method's caller runs the read INSIDE a
-        TaskGroup alongside reads that must not fail -- `asyncio.TaskGroup`
-        cancels every sibling task the moment any one of them raises, so an
-        unwrapped failure here would 500 the whole endpoint (`/sessions` or
-        `/summary`) over a status badge. The realistic trigger is ordinary:
-        the API container starting against a PocketBase that has not yet
-        applied migration 1500000142, so the collection does not exist yet.
-
-        {} is not a made-up fallback -- it is the SAME value an empty,
-        untouched `lodging_session_status` table produces, and this layer's
-        own design is that absence of a row means active. Degrading a failed
-        read to {} keeps that design holding end to end instead of adding a
-        second "unknown" state nothing downstream understands.
-        """
-        try:
-            return await self.repository.fetch_session_statuses(year)
-        except Exception as exc:
-            logger.warning(
-                f"lodging_session_status read failed for year {year}, treating every weekend as active: {exc}"
-            )
-            return {}
-
     async def _fetch_sync_ends_or_silent(self, year: int) -> dict[str, list[tuple[str, str]]]:
         """The year's housing-sync history per session type, or nothing (kindred#2617).
 
         One read per COVERING JOB (`HOUSING_SYNC_SERVICE_BY_SESSION_TYPE`),
         never per weekend, keyed by the session type that job dates.
 
-        Same degrade as `_fetch_session_statuses_or_active` beside it, and for
-        the same structural reason: it sits in a TaskGroup with the reads the
-        weekend surfaces cannot do without, so a raise here cancels its
-        siblings and 500s both the lander and the session list. A freshness
-        timestamp is worth exactly nothing next to that -- losing it degrades
-        to the silence the surfaces already render honestly, which is the
-        state they were in before this shipped.
+        It sits in a TaskGroup with the reads the weekend surfaces cannot do
+        without, so a raise here cancels its siblings and fails both the lander
+        and the session list. A freshness timestamp is worth exactly nothing
+        next to that -- losing it degrades to the silence the surfaces already
+        render honestly, which is the state they were in before this shipped.
+        The weekend's status beside it is not read this way: it is a fact about
+        the weekend, and its silence would read as "active".
 
         NOT for a not-yet-applied 1500000175, which was the obvious guess and
         is wrong: PocketBase does not reject an unknown name in `fields=`, it
@@ -2514,7 +2488,6 @@ class LodgingRosterService:
             return sessions
         try:
             in_use = await self.repository.fetch_weekends_in_use(year, marked)
-            # Not the read that degrades to "all active": that would hide a cancelled weekend.
             statuses = await self.repository.fetch_session_statuses(year)
         except Exception as exc:
             logger.warning(f"Reading what the marked weekends of {year} hold failed, listing them all: {exc}")
@@ -2532,7 +2505,8 @@ class LodgingRosterService:
     async def list_sessions(self, year: int) -> WeekendSessionListResponse:
         async with asyncio.TaskGroup() as tg:
             rows_task = tg.create_task(self._fetch_listed_weekends(year))
-            statuses_task = tg.create_task(self._fetch_session_statuses_or_active(year))
+            # Never degraded to {}: no row means active, so a failed read would show a cancelled weekend as running.
+            statuses_task = tg.create_task(self.repository.fetch_session_statuses(year))
             # Year-scoped like the status map above, and read once per COVERING
             # JOB rather than per weekend: each is one filtered slice of
             # `sync_runs` that answers every weekend that job dates.
@@ -2613,9 +2587,9 @@ class LodgingRosterService:
         to warn about.
 
         `sync_ends` is the year's housing-sync history per session type, newest
-        first (kindred#2617, kindred#2760). It defaults to EMPTY rather than being required for the
-        same reason `statuses` degrades to {}: no history is the honest shape
-        when the read failed or nothing has run, and it renders as silence.
+        first (kindred#2617, kindred#2760). It defaults to EMPTY rather than being required: no
+        history is the honest shape when the read failed or nothing has run,
+        and it renders as silence. A failed `statuses` read has no such shape.
         """
         session_cm_id = _i(row, "cm_id")
         session_type = _s(row, "session_type")
@@ -3109,17 +3083,13 @@ class LodgingRosterService:
             # year, and the lander must badge from the same map `/sessions`
             # reads or the two pages would disagree about a weekend.
             #
-            # Wrapped, not the raw repository call: this TaskGroup has six
-            # OTHER reads in it, and this is the one PocketBase collection
-            # that can legitimately not exist yet (a fresh migration). See
-            # `_fetch_session_statuses_or_active` for why a failed read here
-            # must not cancel the other six and 500 the lander.
-            statuses_task = tg.create_task(self._fetch_session_statuses_or_active(year))
-            # Season-scoped for the same reason, and wrapped for the same
-            # reason: the lander must date a weekend exactly as `/sessions`
-            # does -- it links straight to the page whose nav renders this, so
-            # two answers one click apart would contradict each other -- and a
-            # freshness read must never cancel the six beside it.
+            # A failed read fails the lander, as on `/sessions`.
+            statuses_task = tg.create_task(self.repository.fetch_session_statuses(year))
+            # Season-scoped for the same reason, and wrapped: the lander must
+            # date a weekend exactly as `/sessions` does -- it links straight
+            # to the page whose nav renders this, so two answers one click
+            # apart would contradict each other -- and a freshness read must
+            # never cancel the six beside it.
             sync_ends_task = tg.create_task(self._fetch_sync_ends_or_silent(year))
 
         units = units_task.result()

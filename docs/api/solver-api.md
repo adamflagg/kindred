@@ -375,6 +375,7 @@ It reads what a solver run reads and counts what the solver counts:
 - `age_grade_flow_score` and `age_spread_bonus`: the bonuses.
 - `soft_penalty_score`, split by rule in `penalties`: `under_occupancy` (all-gender cabins excepted), `grade_ratio`, `edge_age_overflow`, `level_regression`.
 - `total_score`: requests plus bonuses minus penalties.
+- `last_year_unread`: last year's cabins could not be read, so `level_regression` is 0 whoever moved down. Don't compare such a score with another.
 
 It equals a run's `objective_value` when the run placed everyone within its rules on the same data and settings. It differs from it in these cases:
 

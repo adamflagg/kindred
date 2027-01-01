@@ -1,5 +1,6 @@
 """TDD tests for sweep input snapshotting."""
 
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -90,3 +91,19 @@ async def test_a_score_does_not_read_friend_groups() -> None:
         await evaluate_score(session_id=2, year=2026, scenario_id="scen_abc", user=MagicMock())
 
     assert evaluate.call_args.args[0].lock_groups_data == {}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("last_year", "unread"), [(None, True), ([], False)])
+async def test_a_score_says_whether_last_years_cabins_were_read(last_year: list[Any] | None, unread: bool) -> None:
+    """Without them nobody is charged for moving down a cabin level, so the score is too high to compare with another."""
+    module = "api.services.sweep_input_snapshot"
+    with (
+        patch(f"{module}.fetch_session_data_v2", AsyncMock(return_value=([], [], [], [], []))),
+        patch(f"{module}.fetch_historical_bunking", AsyncMock(return_value=last_year)),
+        patch("api.routers.scenarios.current_settings"),
+        patch("api.routers.scenarios.evaluate_solver_input"),
+    ):
+        score = await evaluate_score(session_id=2, year=2026, scenario_id=None, user=MagicMock())
+
+    assert score["last_year_unread"] is unread

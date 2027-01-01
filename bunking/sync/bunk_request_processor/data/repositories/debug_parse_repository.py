@@ -10,6 +10,8 @@ import re
 from itertools import batched
 from typing import TYPE_CHECKING, Any
 
+from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
+
 from api.utils.pb_filters import pb_escape
 from bunking.logging_config import get_logger
 from bunking.sync.bunk_request_processor.services.staff_note_parser import (
@@ -60,7 +62,10 @@ def _normalize_content_for_matching(content: str, field_type: str | None) -> str
 
 
 class DebugParseRepository:
-    """Repository for debug parse results."""
+    """Repository for debug parse results.
+
+    A read that fails raises: an empty answer means that nothing is saved. The two bulk clears answer -1 instead.
+    """
 
     COLLECTION_NAME = "debug_parse_results"
 
@@ -118,23 +123,19 @@ class DebugParseRepository:
         Returns:
             Dictionary with debug result data, or None if not found
         """
-        try:
-            result = self.pb.collection(self.COLLECTION_NAME).get_list(
-                per_page=1,
-                query_params={
-                    "filter": f'original_request = "{pb_escape(original_request_id)}"',
-                    "sort": "-created",
-                },
-            )
+        result = self.pb.collection(self.COLLECTION_NAME).get_list(
+            per_page=1,
+            query_params={
+                "filter": f'original_request = "{pb_escape(original_request_id)}"',
+                "sort": "-created",
+            },
+        )
 
-            if not result.items:
-                return None
-
-            record = result.items[0]
-            return self._format_record(record)
-        except Exception as e:
-            logger.warning(f"Failed to get debug parse result: {e}")
+        if not result.items:
             return None
+
+        record = result.items[0]
+        return self._format_record(record)
 
     def get_by_id(self, record_id: str) -> dict[str, Any] | None:
         """Get a debug result by its ID.
@@ -152,10 +153,11 @@ class DebugParseRepository:
                     "expand": "original_request,original_request.requester",
                 },
             )
-            return self._format_record_with_expand(record)
-        except Exception as e:
-            logger.warning(f"Failed to get debug parse result by ID: {e}")
-            return None
+        except ClientResponseError as e:
+            if e.status == 404:
+                return None
+            raise
+        return self._format_record_with_expand(record)
 
     def list_with_originals(
         self,
@@ -175,34 +177,30 @@ class DebugParseRepository:
         Returns:
             Tuple of (list of results, total count)
         """
-        try:
-            # Build filter
-            filters = []
-            if session_id:
-                filters.append(f'session = "{pb_escape(session_id)}"')
-            if source_field:
-                filters.append(f'original_request.field = "{pb_escape(source_field)}"')
+        # Build filter
+        filters = []
+        if session_id:
+            filters.append(f'session = "{pb_escape(session_id)}"')
+        if source_field:
+            filters.append(f'original_request.field = "{pb_escape(source_field)}"')
 
-            filter_str = " && ".join(filters) if filters else ""
+        filter_str = " && ".join(filters) if filters else ""
 
-            # Calculate page number from offset
-            page = (offset // limit) + 1 if limit > 0 else 1
+        # Calculate page number from offset
+        page = (offset // limit) + 1 if limit > 0 else 1
 
-            result = self.pb.collection(self.COLLECTION_NAME).get_list(
-                page=page,
-                per_page=limit,
-                query_params={
-                    "filter": filter_str,
-                    "sort": "-created",
-                    "expand": "original_request,original_request.requester",
-                },
-            )
+        result = self.pb.collection(self.COLLECTION_NAME).get_list(
+            page=page,
+            per_page=limit,
+            query_params={
+                "filter": filter_str,
+                "sort": "-created",
+                "expand": "original_request,original_request.requester",
+            },
+        )
 
-            items = [self._format_record_with_expand(record) for record in result.items]
-            return items, result.total_items
-        except Exception as e:
-            logger.warning(f"Failed to list debug parse results: {e}")
-            return [], 0
+        items = [self._format_record_with_expand(record) for record in result.items]
+        return items, result.total_items
 
     def delete_by_original_request(self, original_request_id: str) -> bool:
         """Delete debug results for an original request.
@@ -211,26 +209,27 @@ class DebugParseRepository:
             original_request_id: ID of the original_bunk_requests record
 
         Returns:
-            True if deleted, False otherwise
+            True if deleted, False if there was none
         """
-        try:
-            result = self.pb.collection(self.COLLECTION_NAME).get_list(
-                per_page=100,
-                query_params={
-                    "filter": f'original_request = "{pb_escape(original_request_id)}"',
-                },
-            )
+        result = self.pb.collection(self.COLLECTION_NAME).get_list(
+            per_page=100,
+            query_params={
+                "filter": f'original_request = "{pb_escape(original_request_id)}"',
+            },
+        )
 
-            if not result.items:
-                return False
-
-            for record in result.items:
-                self.pb.collection(self.COLLECTION_NAME).delete(record.id)
-
-            return True
-        except Exception as e:
-            logger.warning(f"Failed to delete debug parse result: {e}")
+        if not result.items:
             return False
+
+        for record in result.items:
+            try:
+                self.pb.collection(self.COLLECTION_NAME).delete(record.id)
+            except ClientResponseError as e:
+                # 404: somebody else deleted it since the read
+                if e.status != 404:
+                    raise
+
+        return True
 
     def clear_all(self) -> int:
         """Delete all debug results.
@@ -319,79 +318,79 @@ class DebugParseRepository:
         Returns:
             Dictionary with parsed_intents from production, or None if not found
         """
+        # First, load the original request to get requester cm_id and content
         try:
-            # First, load the original request to get requester cm_id and content
             orig_result = self.pb.collection("original_bunk_requests").get_one(
                 original_request_id,
                 query_params={"expand": "requester"},
             )
-
-            if not orig_result:
+        except ClientResponseError as e:
+            if e.status == 404:
                 return None
+            raise
 
-            # Get requester cm_id from expanded relation
-            requester = None
-            if hasattr(orig_result, "expand") and orig_result.expand:
-                requester = orig_result.expand.get("requester")
-
-            if not requester:
-                return None
-
-            requester_cm_id = getattr(requester, "cm_id", None)
-            original_text = getattr(orig_result, "content", None)
-            field_type = getattr(orig_result, "field", None)
-
-            if not requester_cm_id or not original_text:
-                return None
-
-            # Normalize content to match how it appears in bunk_requests.original_text
-            # (staff stripping for bunking_notes, whitespace normalization for all)
-            text_to_match = _normalize_content_for_matching(original_text, field_type)
-
-            # Query bunk_requests directly by requester_id and original_text
-            filter_str = f'requester_id = {requester_cm_id} && original_text = "{pb_escape(text_to_match)}"'
-
-            bunk_results = self.pb.collection("bunk_requests").get_list(
-                per_page=100,
-                query_params={
-                    "filter": filter_str,
-                },
-            )
-
-            if not bunk_results.items:
-                return None
-
-            # Build parsed_intents from bunk_request records
-            all_intents: list[dict[str, Any]] = []
-
-            for br in bunk_results.items:
-                # Extract data from main fields and metadata
-                metadata = getattr(br, "metadata", {}) or {}
-
-                intent: dict[str, Any] = {
-                    "request_type": getattr(br, "request_type", "unknown"),
-                    "target_name": metadata.get("target_name") or getattr(br, "target_name", None),
-                    "keywords_found": metadata.get("keywords_found", []) or getattr(br, "keywords_found", []),
-                    "parse_notes": metadata.get("parse_notes", "") or getattr(br, "parse_notes", ""),
-                    "reasoning": getattr(br, "ai_p1_reasoning", "") or "",
-                    "list_position": getattr(br, "csv_position", 0),
-                    "needs_clarification": getattr(br, "requires_manual_review", False),
-                    "temporal_info": None,
-                }
-                all_intents.append(intent)
-
-            if not all_intents:
-                return None
-
-            return {
-                "source": "production",
-                "parsed_intents": all_intents,
-                "is_valid": True,
-            }
-
-        except Exception as e:
-            logger.warning(f"Failed to get production fallback: {e}")
+        if not orig_result:
             return None
+
+        # Get requester cm_id from expanded relation
+        requester = None
+        if hasattr(orig_result, "expand") and orig_result.expand:
+            requester = orig_result.expand.get("requester")
+
+        if not requester:
+            return None
+
+        requester_cm_id = getattr(requester, "cm_id", None)
+        original_text = getattr(orig_result, "content", None)
+        field_type = getattr(orig_result, "field", None)
+
+        if not requester_cm_id or not original_text:
+            return None
+
+        # Normalize content to match how it appears in bunk_requests.original_text
+        # (staff stripping for bunking_notes, whitespace normalization for all)
+        text_to_match = _normalize_content_for_matching(original_text, field_type)
+
+        # Query bunk_requests directly by requester_id and original_text
+        filter_str = f'requester_id = {requester_cm_id} && original_text = "{pb_escape(text_to_match)}"'
+
+        bunk_results = self.pb.collection("bunk_requests").get_list(
+            per_page=100,
+            query_params={
+                "filter": filter_str,
+            },
+        )
+
+        if not bunk_results.items:
+            return None
+
+        # Build parsed_intents from bunk_request records
+        all_intents: list[dict[str, Any]] = []
+
+        for br in bunk_results.items:
+            # Extract data from main fields and metadata
+            metadata = getattr(br, "metadata", {}) or {}
+
+            intent: dict[str, Any] = {
+                "request_type": getattr(br, "request_type", "unknown"),
+                "target_name": metadata.get("target_name") or getattr(br, "target_name", None),
+                "keywords_found": metadata.get("keywords_found", []) or getattr(br, "keywords_found", []),
+                "parse_notes": metadata.get("parse_notes", "") or getattr(br, "parse_notes", ""),
+                "reasoning": getattr(br, "ai_p1_reasoning", "") or "",
+                "list_position": getattr(br, "csv_position", 0),
+                "needs_clarification": getattr(br, "requires_manual_review", False),
+                "temporal_info": None,
+            }
+            all_intents.append(intent)
+
+        if not all_intents:
+            return None
+
+        return {
+            "source": "production",
+            "parsed_intents": all_intents,
+            "is_valid": True,
+        }
 
     def check_parse_status_batch(self, original_request_ids: list[str]) -> dict[str, tuple[bool, bool]]:
         """Check parse status for multiple original requests in batch.
@@ -408,75 +407,71 @@ class DebugParseRepository:
         # Initialize result with all False
         result: dict[str, tuple[bool, bool]] = dict.fromkeys(original_request_ids, (False, False))
 
-        try:
-            # Collect debug IDs from batched queries
-            debug_ids: set[str] = set()
-            for batch_ids in batched(original_request_ids, BATCH_SIZE, strict=False):
-                id_conditions = [f'original_request = "{pb_escape(rid)}"' for rid in batch_ids]
-                filter_str = "(" + " || ".join(id_conditions) + ")"
+        # Collect debug IDs from batched queries
+        debug_ids: set[str] = set()
+        for batch_ids in batched(original_request_ids, BATCH_SIZE, strict=False):
+            id_conditions = [f'original_request = "{pb_escape(rid)}"' for rid in batch_ids]
+            filter_str = "(" + " || ".join(id_conditions) + ")"
 
-                debug_results = self.pb.collection(self.COLLECTION_NAME).get_full_list(
-                    query_params={"filter": filter_str, "fields": "original_request"}
+            debug_results = self.pb.collection(self.COLLECTION_NAME).get_full_list(
+                query_params={"filter": filter_str, "fields": "original_request"}
+            )
+            debug_ids.update(r.original_request for r in debug_results)  # type: ignore[attr-defined]
+
+        # For production: load original requests in batches to get (cm_id, content) pairs
+        orig_lookup: dict[str, tuple[int, str]] = {}
+        for batch_ids in batched(original_request_ids, BATCH_SIZE, strict=False):
+            orig_filter = "(" + " || ".join(f'id = "{pb_escape(rid)}"' for rid in batch_ids) + ")"
+            orig_results = self.pb.collection("original_bunk_requests").get_full_list(
+                query_params={"filter": orig_filter, "expand": "requester"}
+            )
+
+            # Build lookup: original_request_id -> (cm_id, content_to_match)
+            for orig in orig_results:
+                requester = None
+                if hasattr(orig, "expand") and orig.expand:
+                    requester = orig.expand.get("requester")
+                if requester:
+                    cm_id = getattr(requester, "cm_id", None)
+                    content = getattr(orig, "content", None)
+                    field_type = getattr(orig, "field", None)
+                    if cm_id and content:
+                        # Normalize content to match bunk_requests.original_text
+                        content_to_match = _normalize_content_for_matching(content, field_type)
+                        orig_lookup[orig.id] = (cm_id, content_to_match)
+
+        # Get unique requester cm_ids to batch query bunk_requests
+        cm_ids = list({v[0] for v in orig_lookup.values()})
+        prod_pairs: set[tuple[int, str]] = set()
+
+        if cm_ids:
+            # Batch the cm_id queries too
+            for batch_cm_ids in batched(cm_ids, BATCH_SIZE, strict=False):
+                cm_id_filter = " || ".join(f"requester_id = {cm_id}" for cm_id in batch_cm_ids)
+                bunk_results = self.pb.collection("bunk_requests").get_full_list(
+                    query_params={
+                        "filter": f"({cm_id_filter})",
+                        "fields": "requester_id,original_text",
+                    }
                 )
-                debug_ids.update(r.original_request for r in debug_results)  # type: ignore[attr-defined]
 
-            # For production: load original requests in batches to get (cm_id, content) pairs
-            orig_lookup: dict[str, tuple[int, str]] = {}
-            for batch_ids in batched(original_request_ids, BATCH_SIZE, strict=False):
-                orig_filter = "(" + " || ".join(f'id = "{pb_escape(rid)}"' for rid in batch_ids) + ")"
-                orig_results = self.pb.collection("original_bunk_requests").get_full_list(
-                    query_params={"filter": orig_filter, "expand": "requester"}
-                )
+                # Build set of (cm_id, original_text) pairs that exist in bunk_requests
+                for br in bunk_results:
+                    cm_id = getattr(br, "requester_id", None)
+                    text = getattr(br, "original_text", None)
+                    if cm_id and text:
+                        prod_pairs.add((cm_id, text))
 
-                # Build lookup: original_request_id -> (cm_id, content_to_match)
-                for orig in orig_results:
-                    requester = None
-                    if hasattr(orig, "expand") and orig.expand:
-                        requester = orig.expand.get("requester")
-                    if requester:
-                        cm_id = getattr(requester, "cm_id", None)
-                        content = getattr(orig, "content", None)
-                        field_type = getattr(orig, "field", None)
-                        if cm_id and content:
-                            # Normalize content to match bunk_requests.original_text
-                            content_to_match = _normalize_content_for_matching(content, field_type)
-                            orig_lookup[orig.id] = (cm_id, content_to_match)
+        # Check each original request against the production pairs
+        for rid, (cm_id, content) in orig_lookup.items():
+            has_prod = (cm_id, content) in prod_pairs
+            has_debug = rid in debug_ids
+            result[rid] = (has_debug, has_prod)
 
-            # Get unique requester cm_ids to batch query bunk_requests
-            cm_ids = list({v[0] for v in orig_lookup.values()})
-            prod_pairs: set[tuple[int, str]] = set()
-
-            if cm_ids:
-                # Batch the cm_id queries too
-                for batch_cm_ids in batched(cm_ids, BATCH_SIZE, strict=False):
-                    cm_id_filter = " || ".join(f"requester_id = {cm_id}" for cm_id in batch_cm_ids)
-                    bunk_results = self.pb.collection("bunk_requests").get_full_list(
-                        query_params={
-                            "filter": f"({cm_id_filter})",
-                            "fields": "requester_id,original_text",
-                        }
-                    )
-
-                    # Build set of (cm_id, original_text) pairs that exist in bunk_requests
-                    for br in bunk_results:
-                        cm_id = getattr(br, "requester_id", None)
-                        text = getattr(br, "original_text", None)
-                        if cm_id and text:
-                            prod_pairs.add((cm_id, text))
-
-            # Check each original request against the production pairs
-            for rid, (cm_id, content) in orig_lookup.items():
-                has_prod = (cm_id, content) in prod_pairs
-                has_debug = rid in debug_ids
-                result[rid] = (has_debug, has_prod)
-
-            # Update debug status for requests not in orig_lookup
-            for rid in original_request_ids:
-                if rid not in orig_lookup:
-                    result[rid] = (rid in debug_ids, False)
-
-        except Exception as e:
-            logger.warning(f"Failed to check parse status batch: {e}")
+        # Update debug status for requests not in orig_lookup
+        for rid in original_request_ids:
+            if rid not in orig_lookup:
+                result[rid] = (rid in debug_ids, False)
 
         return result
 
@@ -502,161 +497,147 @@ class DebugParseRepository:
 
         result: dict[str, dict[str, Any]] = {}
 
-        try:
-            # Query 1: Load all original requests with expanded requester (batched)
-            orig_data: dict[str, dict[str, Any]] = {}
-            orig_lookup: dict[str, tuple[int, str]] = {}  # id -> (cm_id, content)
+        # Query 1: Load all original requests with expanded requester (batched)
+        orig_data: dict[str, dict[str, Any]] = {}
+        orig_lookup: dict[str, tuple[int, str]] = {}  # id -> (cm_id, content)
 
-            for batch_ids in batched(original_request_ids, BATCH_SIZE, strict=False):
-                orig_filter = "(" + " || ".join(f'id = "{pb_escape(rid)}"' for rid in batch_ids) + ")"
-                orig_results = self.pb.collection("original_bunk_requests").get_full_list(
-                    query_params={"filter": orig_filter, "expand": "requester"}
+        for batch_ids in batched(original_request_ids, BATCH_SIZE, strict=False):
+            orig_filter = "(" + " || ".join(f'id = "{pb_escape(rid)}"' for rid in batch_ids) + ")"
+            orig_results = self.pb.collection("original_bunk_requests").get_full_list(
+                query_params={"filter": orig_filter, "expand": "requester"}
+            )
+
+            for orig in orig_results:
+                requester = None
+                if hasattr(orig, "expand") and orig.expand:
+                    requester = orig.expand.get("requester")
+
+                requester_cm_id = getattr(requester, "cm_id", None) if requester else None
+                first_name = (
+                    getattr(requester, "preferred_name", None) or getattr(requester, "first_name", "")
+                    if requester
+                    else ""
+                )
+                last_name = getattr(requester, "last_name", "") if requester else ""
+                requester_name = f"{first_name} {last_name}".strip()
+
+                content = getattr(orig, "content", "")
+                field = getattr(orig, "field", "")
+
+                orig_data[orig.id] = {
+                    "original_request_id": orig.id,
+                    "requester_name": requester_name,
+                    "requester_cm_id": requester_cm_id,
+                    "source_field": field,
+                    "original_text": content,
+                }
+
+                if requester_cm_id and content:
+                    # Normalize content to match bunk_requests.original_text
+                    content_to_match = _normalize_content_for_matching(content, field)
+                    orig_lookup[orig.id] = (requester_cm_id, content_to_match)
+
+        # Query 2: Load all debug results (batched)
+        debug_by_orig: dict[str, Any] = {}
+        for batch_ids in batched(original_request_ids, BATCH_SIZE, strict=False):
+            debug_filter = "(" + " || ".join(f'original_request = "{pb_escape(rid)}"' for rid in batch_ids) + ")"
+            debug_results = self.pb.collection(self.COLLECTION_NAME).get_full_list(
+                query_params={"filter": debug_filter}
+            )
+
+            for dr in debug_results:
+                orig_id = getattr(dr, "original_request", None)
+                if orig_id:
+                    debug_by_orig[orig_id] = dr
+
+        # Query 3: Load bunk_requests for production fallback (batched)
+        cm_ids = list({v[0] for v in orig_lookup.values()})
+        prod_by_pair: dict[tuple[int, str], list[Any]] = {}
+
+        if cm_ids:
+            for batch_cm_ids in batched(cm_ids, BATCH_SIZE, strict=False):
+                cm_id_filter = " || ".join(f"requester_id = {cm_id}" for cm_id in batch_cm_ids)
+                bunk_results = self.pb.collection("bunk_requests").get_full_list(
+                    query_params={"filter": f"({cm_id_filter})"}
                 )
 
-                for orig in orig_results:
-                    requester = None
-                    if hasattr(orig, "expand") and orig.expand:
-                        requester = orig.expand.get("requester")
+                # Group bunk_requests by (cm_id, original_text)
+                for br in bunk_results:
+                    cm_id = getattr(br, "requester_id", None)
+                    text = getattr(br, "original_text", None)
+                    if cm_id and text:
+                        key = (cm_id, text)
+                        if key not in prod_by_pair:
+                            prod_by_pair[key] = []
+                        prod_by_pair[key].append(br)
 
-                    requester_cm_id = getattr(requester, "cm_id", None) if requester else None
-                    first_name = (
-                        getattr(requester, "preferred_name", None) or getattr(requester, "first_name", "")
-                        if requester
-                        else ""
-                    )
-                    last_name = getattr(requester, "last_name", "") if requester else ""
-                    requester_name = f"{first_name} {last_name}".strip()
+        # Build results for each original request
+        for rid in original_request_ids:
+            base = orig_data.get(
+                rid,
+                {
+                    "original_request_id": rid,
+                    "requester_name": "",
+                    "requester_cm_id": None,
+                    "source_field": "",
+                    "original_text": "",
+                },
+            )
 
-                    content = getattr(orig, "content", "")
-                    field = getattr(orig, "field", "")
+            # Check for debug result first
+            if rid in debug_by_orig:
+                dr = debug_by_orig[rid]
+                result[rid] = {
+                    **base,
+                    "source": "debug",
+                    "id": dr.id,
+                    "parsed_intents": getattr(dr, "parsed_intents", []) or [],
+                    "is_valid": getattr(dr, "is_valid", True),
+                    "error_message": getattr(dr, "error_message", None),
+                    "token_count": getattr(dr, "token_count", None),
+                    "processing_time_ms": getattr(dr, "processing_time_ms", None),
+                    "prompt_version": getattr(dr, "prompt_version", None),
+                    "created": getattr(dr, "created", None),
+                }
+                continue
 
-                    orig_data[orig.id] = {
-                        "original_request_id": orig.id,
-                        "requester_name": requester_name,
-                        "requester_cm_id": requester_cm_id,
-                        "source_field": field,
-                        "original_text": content,
-                    }
+            # Check for production fallback
+            if rid in orig_lookup:
+                cm_id, content = orig_lookup[rid]
+                prod_records = prod_by_pair.get((cm_id, content), [])
 
-                    if requester_cm_id and content:
-                        # Normalize content to match bunk_requests.original_text
-                        content_to_match = _normalize_content_for_matching(content, field)
-                        orig_lookup[orig.id] = (requester_cm_id, content_to_match)
+                if prod_records:
+                    # Build parsed_intents from production bunk_request records
+                    intents = []
+                    for br in prod_records:
+                        metadata = getattr(br, "metadata", {}) or {}
+                        intent = {
+                            "request_type": getattr(br, "request_type", "unknown"),
+                            "target_name": metadata.get("target_name") or getattr(br, "target_name", None),
+                            "keywords_found": metadata.get("keywords_found", []),
+                            "parse_notes": metadata.get("parse_notes", ""),
+                            "reasoning": getattr(br, "ai_p1_reasoning", "") or "",
+                            "list_position": getattr(br, "csv_position", 0),
+                            "needs_clarification": getattr(br, "requires_manual_review", False),
+                            "temporal_info": None,
+                        }
+                        intents.append(intent)
 
-            # Query 2: Load all debug results (batched)
-            debug_by_orig: dict[str, Any] = {}
-            for batch_ids in batched(original_request_ids, BATCH_SIZE, strict=False):
-                debug_filter = "(" + " || ".join(f'original_request = "{pb_escape(rid)}"' for rid in batch_ids) + ")"
-                debug_results = self.pb.collection(self.COLLECTION_NAME).get_full_list(
-                    query_params={"filter": debug_filter}
-                )
-
-                for dr in debug_results:
-                    orig_id = getattr(dr, "original_request", None)
-                    if orig_id:
-                        debug_by_orig[orig_id] = dr
-
-            # Query 3: Load bunk_requests for production fallback (batched)
-            cm_ids = list({v[0] for v in orig_lookup.values()})
-            prod_by_pair: dict[tuple[int, str], list[Any]] = {}
-
-            if cm_ids:
-                for batch_cm_ids in batched(cm_ids, BATCH_SIZE, strict=False):
-                    cm_id_filter = " || ".join(f"requester_id = {cm_id}" for cm_id in batch_cm_ids)
-                    bunk_results = self.pb.collection("bunk_requests").get_full_list(
-                        query_params={"filter": f"({cm_id_filter})"}
-                    )
-
-                    # Group bunk_requests by (cm_id, original_text)
-                    for br in bunk_results:
-                        cm_id = getattr(br, "requester_id", None)
-                        text = getattr(br, "original_text", None)
-                        if cm_id and text:
-                            key = (cm_id, text)
-                            if key not in prod_by_pair:
-                                prod_by_pair[key] = []
-                            prod_by_pair[key].append(br)
-
-            # Build results for each original request
-            for rid in original_request_ids:
-                base = orig_data.get(
-                    rid,
-                    {
-                        "original_request_id": rid,
-                        "requester_name": "",
-                        "requester_cm_id": None,
-                        "source_field": "",
-                        "original_text": "",
-                    },
-                )
-
-                # Check for debug result first
-                if rid in debug_by_orig:
-                    dr = debug_by_orig[rid]
                     result[rid] = {
                         **base,
-                        "source": "debug",
-                        "id": dr.id,
-                        "parsed_intents": getattr(dr, "parsed_intents", []) or [],
-                        "is_valid": getattr(dr, "is_valid", True),
-                        "error_message": getattr(dr, "error_message", None),
-                        "token_count": getattr(dr, "token_count", None),
-                        "processing_time_ms": getattr(dr, "processing_time_ms", None),
-                        "prompt_version": getattr(dr, "prompt_version", None),
-                        "created": getattr(dr, "created", None),
+                        "source": "production",
+                        "parsed_intents": intents,
+                        "is_valid": True,
                     }
                     continue
 
-                # Check for production fallback
-                if rid in orig_lookup:
-                    cm_id, content = orig_lookup[rid]
-                    prod_records = prod_by_pair.get((cm_id, content), [])
-
-                    if prod_records:
-                        # Build parsed_intents from production bunk_request records
-                        intents = []
-                        for br in prod_records:
-                            metadata = getattr(br, "metadata", {}) or {}
-                            intent = {
-                                "request_type": getattr(br, "request_type", "unknown"),
-                                "target_name": metadata.get("target_name") or getattr(br, "target_name", None),
-                                "keywords_found": metadata.get("keywords_found", []),
-                                "parse_notes": metadata.get("parse_notes", ""),
-                                "reasoning": getattr(br, "ai_p1_reasoning", "") or "",
-                                "list_position": getattr(br, "csv_position", 0),
-                                "needs_clarification": getattr(br, "requires_manual_review", False),
-                                "temporal_info": None,
-                            }
-                            intents.append(intent)
-
-                        result[rid] = {
-                            **base,
-                            "source": "production",
-                            "parsed_intents": intents,
-                            "is_valid": True,
-                        }
-                        continue
-
-                # Neither debug nor production
-                result[rid] = {
-                    **base,
-                    "source": "none",
-                    "parsed_intents": [],
-                    "is_valid": True,
-                }
-
-        except Exception as e:
-            logger.warning(f"Failed to get results batch: {e}")
-            # Return empty results for all on error
-            for rid in original_request_ids:
-                if rid not in result:
-                    result[rid] = {
-                        "original_request_id": rid,
-                        "source": "none",
-                        "parsed_intents": [],
-                        "is_valid": False,
-                        "error_message": str(e),
-                    }
+            # Neither debug nor production
+            result[rid] = {
+                **base,
+                "source": "none",
+                "parsed_intents": [],
+                "is_valid": True,
+            }
 
         return result
 
@@ -687,161 +668,143 @@ class DebugParseRepository:
 
         result: dict[str, dict[str, Any]] = {}
 
-        try:
-            # Query 1: Load all original requests with expanded requester (batched)
-            orig_data: dict[str, dict[str, Any]] = {}
-            orig_lookup: dict[str, tuple[int, str]] = {}  # id -> (cm_id, content)
+        # Query 1: Load all original requests with expanded requester (batched)
+        orig_data: dict[str, dict[str, Any]] = {}
+        orig_lookup: dict[str, tuple[int, str]] = {}  # id -> (cm_id, content)
 
-            for batch_ids in batched(original_request_ids, BATCH_SIZE, strict=False):
-                orig_filter = "(" + " || ".join(f'id = "{pb_escape(rid)}"' for rid in batch_ids) + ")"
-                orig_results = self.pb.collection("original_bunk_requests").get_full_list(
-                    query_params={"filter": orig_filter, "expand": "requester"}
+        for batch_ids in batched(original_request_ids, BATCH_SIZE, strict=False):
+            orig_filter = "(" + " || ".join(f'id = "{pb_escape(rid)}"' for rid in batch_ids) + ")"
+            orig_results = self.pb.collection("original_bunk_requests").get_full_list(
+                query_params={"filter": orig_filter, "expand": "requester"}
+            )
+
+            for orig in orig_results:
+                requester = None
+                if hasattr(orig, "expand") and orig.expand:
+                    requester = orig.expand.get("requester")
+
+                requester_cm_id = getattr(requester, "cm_id", None) if requester else None
+                first_name = (
+                    getattr(requester, "preferred_name", None) or getattr(requester, "first_name", "")
+                    if requester
+                    else ""
                 )
+                last_name = getattr(requester, "last_name", "") if requester else ""
+                requester_name = f"{first_name} {last_name}".strip()
 
-                for orig in orig_results:
-                    requester = None
-                    if hasattr(orig, "expand") and orig.expand:
-                        requester = orig.expand.get("requester")
+                content = getattr(orig, "content", "")
+                field = getattr(orig, "field", "")
 
-                    requester_cm_id = getattr(requester, "cm_id", None) if requester else None
-                    first_name = (
-                        getattr(requester, "preferred_name", None) or getattr(requester, "first_name", "")
-                        if requester
-                        else ""
-                    )
-                    last_name = getattr(requester, "last_name", "") if requester else ""
-                    requester_name = f"{first_name} {last_name}".strip()
-
-                    content = getattr(orig, "content", "")
-                    field = getattr(orig, "field", "")
-
-                    orig_data[orig.id] = {
-                        "original_request_id": orig.id,
-                        "requester_name": requester_name,
-                        "requester_cm_id": requester_cm_id,
-                        "source_field": field,
-                        "original_text": content,
-                    }
-
-                    if requester_cm_id and content:
-                        # Normalize content to match bunk_requests.original_text
-                        content_to_match = _normalize_content_for_matching(content, field)
-                        orig_lookup[orig.id] = (requester_cm_id, content_to_match)
-
-            # Query 2: Load all debug results (batched)
-            debug_by_orig: dict[str, Any] = {}
-            for batch_ids in batched(original_request_ids, BATCH_SIZE, strict=False):
-                debug_filter = "(" + " || ".join(f'original_request = "{pb_escape(rid)}"' for rid in batch_ids) + ")"
-                debug_results = self.pb.collection(self.COLLECTION_NAME).get_full_list(
-                    query_params={"filter": debug_filter}
-                )
-
-                for dr in debug_results:
-                    orig_id = getattr(dr, "original_request", None)
-                    if orig_id:
-                        debug_by_orig[orig_id] = dr
-
-            # Query 3: Load bunk_requests for production results (batched)
-            cm_ids = list({v[0] for v in orig_lookup.values()})
-            prod_by_pair: dict[tuple[int, str], list[Any]] = {}
-
-            if cm_ids:
-                for batch_cm_ids in batched(cm_ids, BATCH_SIZE, strict=False):
-                    cm_id_filter = " || ".join(f"requester_id = {cm_id}" for cm_id in batch_cm_ids)
-                    bunk_results = self.pb.collection("bunk_requests").get_full_list(
-                        query_params={"filter": f"({cm_id_filter})"}
-                    )
-
-                    # Group bunk_requests by (cm_id, original_text)
-                    for br in bunk_results:
-                        cm_id = getattr(br, "requester_id", None)
-                        text = getattr(br, "original_text", None)
-                        if cm_id and text:
-                            key = (cm_id, text)
-                            if key not in prod_by_pair:
-                                prod_by_pair[key] = []
-                            prod_by_pair[key].append(br)
-
-            # Build results for each original request
-            for rid in original_request_ids:
-                base = orig_data.get(
-                    rid,
-                    {
-                        "original_request_id": rid,
-                        "requester_name": None,
-                        "requester_cm_id": None,
-                        "source_field": None,
-                        "original_text": None,
-                    },
-                )
-
-                # Check for debug result
-                debug_result_data: dict[str, Any] | None = None
-                if rid in debug_by_orig:
-                    dr = debug_by_orig[rid]
-                    debug_result_data = {
-                        "id": dr.id,
-                        "parsed_intents": getattr(dr, "parsed_intents", []) or [],
-                        "is_valid": getattr(dr, "is_valid", True),
-                        "error_message": getattr(dr, "error_message", None),
-                        "token_count": getattr(dr, "token_count", None),
-                        "processing_time_ms": getattr(dr, "processing_time_ms", None),
-                        "prompt_version": getattr(dr, "prompt_version", None),
-                        "created": str(getattr(dr, "created", None)) if hasattr(dr, "created") else None,
-                    }
-
-                # Check for production result
-                prod_result_data: dict[str, Any] | None = None
-                if rid in orig_lookup:
-                    cm_id, content = orig_lookup[rid]
-                    prod_records = prod_by_pair.get((cm_id, content), [])
-
-                    if prod_records:
-                        # Build parsed_intents from production bunk_request records
-                        intents = []
-                        for br in prod_records:
-                            metadata = getattr(br, "metadata", {}) or {}
-                            intent = {
-                                "request_type": getattr(br, "request_type", "unknown"),
-                                "target_name": metadata.get("target_name") or getattr(br, "target_name", None),
-                                "keywords_found": metadata.get("keywords_found", []),
-                                "parse_notes": metadata.get("parse_notes", ""),
-                                "reasoning": getattr(br, "ai_p1_reasoning", "") or "",
-                                "list_position": getattr(br, "csv_position", 0),
-                                "needs_clarification": getattr(br, "requires_manual_review", False),
-                                "temporal_info": None,
-                            }
-                            intents.append(intent)
-
-                        prod_result_data = {
-                            "parsed_intents": intents,
-                            "is_valid": True,
-                        }
-
-                result[rid] = {
-                    **base,
-                    "has_debug": debug_result_data is not None,
-                    "has_production": prod_result_data is not None,
-                    "debug_result": debug_result_data,
-                    "production_result": prod_result_data,
+                orig_data[orig.id] = {
+                    "original_request_id": orig.id,
+                    "requester_name": requester_name,
+                    "requester_cm_id": requester_cm_id,
+                    "source_field": field,
+                    "original_text": content,
                 }
 
-        except Exception as e:
-            logger.warning(f"Failed to get results batch dual: {e}")
-            # Return empty results for all on error
-            for rid in original_request_ids:
-                if rid not in result:
-                    result[rid] = {
-                        "original_request_id": rid,
-                        "requester_name": None,
-                        "requester_cm_id": None,
-                        "source_field": None,
-                        "original_text": None,
-                        "has_debug": False,
-                        "has_production": False,
-                        "debug_result": None,
-                        "production_result": None,
+                if requester_cm_id and content:
+                    # Normalize content to match bunk_requests.original_text
+                    content_to_match = _normalize_content_for_matching(content, field)
+                    orig_lookup[orig.id] = (requester_cm_id, content_to_match)
+
+        # Query 2: Load all debug results (batched)
+        debug_by_orig: dict[str, Any] = {}
+        for batch_ids in batched(original_request_ids, BATCH_SIZE, strict=False):
+            debug_filter = "(" + " || ".join(f'original_request = "{pb_escape(rid)}"' for rid in batch_ids) + ")"
+            debug_results = self.pb.collection(self.COLLECTION_NAME).get_full_list(
+                query_params={"filter": debug_filter}
+            )
+
+            for dr in debug_results:
+                orig_id = getattr(dr, "original_request", None)
+                if orig_id:
+                    debug_by_orig[orig_id] = dr
+
+        # Query 3: Load bunk_requests for production results (batched)
+        cm_ids = list({v[0] for v in orig_lookup.values()})
+        prod_by_pair: dict[tuple[int, str], list[Any]] = {}
+
+        if cm_ids:
+            for batch_cm_ids in batched(cm_ids, BATCH_SIZE, strict=False):
+                cm_id_filter = " || ".join(f"requester_id = {cm_id}" for cm_id in batch_cm_ids)
+                bunk_results = self.pb.collection("bunk_requests").get_full_list(
+                    query_params={"filter": f"({cm_id_filter})"}
+                )
+
+                # Group bunk_requests by (cm_id, original_text)
+                for br in bunk_results:
+                    cm_id = getattr(br, "requester_id", None)
+                    text = getattr(br, "original_text", None)
+                    if cm_id and text:
+                        key = (cm_id, text)
+                        if key not in prod_by_pair:
+                            prod_by_pair[key] = []
+                        prod_by_pair[key].append(br)
+
+        # Build results for each original request
+        for rid in original_request_ids:
+            base = orig_data.get(
+                rid,
+                {
+                    "original_request_id": rid,
+                    "requester_name": None,
+                    "requester_cm_id": None,
+                    "source_field": None,
+                    "original_text": None,
+                },
+            )
+
+            # Check for debug result
+            debug_result_data: dict[str, Any] | None = None
+            if rid in debug_by_orig:
+                dr = debug_by_orig[rid]
+                debug_result_data = {
+                    "id": dr.id,
+                    "parsed_intents": getattr(dr, "parsed_intents", []) or [],
+                    "is_valid": getattr(dr, "is_valid", True),
+                    "error_message": getattr(dr, "error_message", None),
+                    "token_count": getattr(dr, "token_count", None),
+                    "processing_time_ms": getattr(dr, "processing_time_ms", None),
+                    "prompt_version": getattr(dr, "prompt_version", None),
+                    "created": str(getattr(dr, "created", None)) if hasattr(dr, "created") else None,
+                }
+
+            # Check for production result
+            prod_result_data: dict[str, Any] | None = None
+            if rid in orig_lookup:
+                cm_id, content = orig_lookup[rid]
+                prod_records = prod_by_pair.get((cm_id, content), [])
+
+                if prod_records:
+                    # Build parsed_intents from production bunk_request records
+                    intents = []
+                    for br in prod_records:
+                        metadata = getattr(br, "metadata", {}) or {}
+                        intent = {
+                            "request_type": getattr(br, "request_type", "unknown"),
+                            "target_name": metadata.get("target_name") or getattr(br, "target_name", None),
+                            "keywords_found": metadata.get("keywords_found", []),
+                            "parse_notes": metadata.get("parse_notes", ""),
+                            "reasoning": getattr(br, "ai_p1_reasoning", "") or "",
+                            "list_position": getattr(br, "csv_position", 0),
+                            "needs_clarification": getattr(br, "requires_manual_review", False),
+                            "temporal_info": None,
+                        }
+                        intents.append(intent)
+
+                    prod_result_data = {
+                        "parsed_intents": intents,
+                        "is_valid": True,
                     }
+
+            result[rid] = {
+                **base,
+                "has_debug": debug_result_data is not None,
+                "has_production": prod_result_data is not None,
+                "debug_result": debug_result_data,
+                "production_result": prod_result_data,
+            }
 
         return result
 

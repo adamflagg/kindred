@@ -174,3 +174,100 @@ describe('pollSolverStatus diagnostics (#1638)', () => {
     expect(run.diagnostics?.impossibilityReport?.total_impossible).toBe(0)
   })
 })
+
+describe('a poll that got no answer about the run', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const answered = (status: number) =>
+    ({ ok: false, status, text: () => Promise.resolve('{"detail":"x"}') }) as Response
+
+  const polls = () =>
+    vi.fn<(url: string, options?: RequestInit) => Promise<Response>>(async () =>
+      completedResponse()
+    )
+
+  it.each([
+    ['502', () => Promise.resolve(answered(502))],
+    ['503', () => Promise.resolve(answered(503))],
+    ['504', () => Promise.resolve(answered(504))],
+    ['a dropped connection', () => Promise.reject(new TypeError('Failed to fetch'))],
+  ])('asks again after %s, and the run is not given up', async (_name, miss) => {
+    const fetchWithAuth = polls()
+      .mockImplementationOnce(miss)
+      .mockImplementationOnce(miss)
+      .mockResolvedValueOnce(pendingResponse())
+      .mockImplementationOnce(miss)
+
+    const run = solverService.pollSolverStatus('run-1', fetchWithAuth, 60)
+    run.catch(() => undefined)
+    await advancePolls(5)
+
+    expect((await run).status).toBe('completed')
+    expect(fetchWithAuth).toHaveBeenCalledTimes(5)
+  })
+
+  it.each([403, 404, 500])('stops at once at a %i, with its status', async (status) => {
+    const fetchWithAuth = polls().mockResolvedValue(answered(status))
+
+    await expect(solverService.pollSolverStatus('run-1', fetchWithAuth, 60)).rejects.toMatchObject({
+      status,
+    })
+    expect(fetchWithAuth).toHaveBeenCalledTimes(1)
+  })
+
+  it('says what went wrong when the server stays away for the whole wait', async () => {
+    const fetchWithAuth = polls().mockResolvedValue(answered(502))
+
+    const run = solverService.pollSolverStatus('run-1', fetchWithAuth, 1)
+    const rejection = expect(run).rejects.toMatchObject({ status: 502 })
+    await advancePolls(1 + POLL_BUFFER_SECONDS + 1)
+    await rejection
+
+    expect(fetchWithAuth).toHaveBeenCalledTimes(1 + POLL_BUFFER_SECONDS)
+  })
+
+  it('gives up by the clock when each failure is slow to come', async () => {
+    const slowMs = 5000
+    const fetchWithAuth = polls().mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, slowMs))
+      return answered(503)
+    })
+
+    const run = solverService.pollSolverStatus('run-1', fetchWithAuth, 60)
+    const ended = vi.fn()
+    run.catch(ended)
+    await vi.advanceTimersByTimeAsync((60 + POLL_BUFFER_SECONDS) * 1000 + slowMs + POLL_INTERVAL_MS)
+
+    expect(ended).toHaveBeenCalledWith(expect.objectContaining({ status: 503 }))
+  })
+
+  it('never starts a second run', async () => {
+    const fetchWithAuth = polls()
+      .mockResolvedValueOnce(jsonResponse({ run_id: 'run-1' }))
+      .mockResolvedValueOnce(answered(502))
+
+    const run = solverService.runSolver(TEST_SESSION_ID, 2026, null, fetchWithAuth, 60)
+    run.catch(() => undefined)
+    await advancePolls(3)
+
+    expect((await run).status).toBe('completed')
+    expect(
+      fetchWithAuth.mock.calls.filter(([, options]) => options?.method === 'POST')
+    ).toHaveLength(1)
+  })
+
+  it('does not send the run again when starting it failed', async () => {
+    const fetchWithAuth = polls().mockResolvedValue(answered(502))
+
+    await expect(
+      solverService.runSolver(TEST_SESSION_ID, 2026, null, fetchWithAuth, 60)
+    ).rejects.toThrow('Solver API error')
+    expect(fetchWithAuth).toHaveBeenCalledTimes(1)
+  })
+})

@@ -593,58 +593,18 @@ class TestDebugParseRepositoryGetProductionFallback:
         assert result["parsed_intents"][0]["request_type"] == "bunk_with"
         assert result["parsed_intents"][0]["target_name"] == "Emma Johnson"
 
-    def test_get_production_fallback_returns_none_when_no_sources(
+    def test_get_production_fallback_returns_none_when_the_run_saved_no_request(
         self, repository: DebugParseRepository, mock_pb_client: tuple[Mock, Mock]
     ) -> None:
-        """Test that get_production_fallback returns None when no bunk_request_sources exist."""
         mock_client, _ = mock_pb_client
+        original = Mock(content="I want to bunk with Emma", field="bunk_with", expand={"requester": Mock(cm_id=123456)})
+        tables = {
+            "original_bunk_requests": Mock(get_one=Mock(return_value=original)),
+            "bunk_requests": Mock(get_list=Mock(return_value=Mock(items=[]))),
+        }
+        mock_client.collection.side_effect = lambda name: tables[name]
 
-        # No sources found
-        mock_sources_result = Mock()
-        mock_sources_result.items = []
-        mock_sources_result.total_items = 0
-
-        def collection_side_effect(name: str) -> Mock:
-            mock_col = Mock()
-            if name == "bunk_request_sources":
-                mock_col.get_list.return_value = mock_sources_result
-            return mock_col
-
-        mock_client.collection.side_effect = collection_side_effect
-
-        result = repository.get_production_fallback("orig_req_nonexistent")
-
-        assert result is None
-
-    def test_get_production_fallback_returns_none_when_no_ai_reasoning(
-        self, repository: DebugParseRepository, mock_pb_client: tuple[Mock, Mock]
-    ) -> None:
-        """Test that get_production_fallback returns None when bunk_request has no ai_p1_reasoning."""
-        mock_client, _ = mock_pb_client
-
-        # bunk_request without ai_p1_reasoning
-        mock_bunk_request = Mock()
-        mock_bunk_request.id = "br_123"
-        mock_bunk_request.ai_p1_reasoning = None
-
-        mock_source = Mock()
-        mock_source.id = "src_456"
-        mock_source.expand = {"bunk_request": mock_bunk_request}
-
-        mock_sources_result = Mock()
-        mock_sources_result.items = [mock_source]
-
-        def collection_side_effect(name: str) -> Mock:
-            mock_col = Mock()
-            if name == "bunk_request_sources":
-                mock_col.get_list.return_value = mock_sources_result
-            return mock_col
-
-        mock_client.collection.side_effect = collection_side_effect
-
-        result = repository.get_production_fallback("orig_req_789")
-
-        assert result is None
+        assert repository.get_production_fallback("orig_req_789") is None
 
     def test_get_production_fallback_aggregates_multiple_bunk_requests(
         self, repository: DebugParseRepository, mock_pb_client: tuple[Mock, Mock]
@@ -704,23 +664,15 @@ class TestDebugParseRepositoryGetProductionFallback:
         assert "Emma" in target_names
         assert "Mia" in target_names
 
-    def test_get_production_fallback_handles_db_error(
+    def test_get_production_fallback_raises_on_a_failed_read(
         self, repository: DebugParseRepository, mock_pb_client: tuple[Mock, Mock]
     ) -> None:
-        """Test that get_production_fallback returns None on database error."""
+        """None means that the run saved nothing for this request, which a failed read does not know."""
         mock_client, _ = mock_pb_client
+        mock_client.collection.return_value.get_one.side_effect = Exception("DB connection failed")
 
-        def collection_side_effect(name: str) -> Mock:
-            mock_col = Mock()
-            if name == "bunk_request_sources":
-                mock_col.get_list.side_effect = Exception("DB connection failed")
-            return mock_col
-
-        mock_client.collection.side_effect = collection_side_effect
-
-        result = repository.get_production_fallback("orig_req_789")
-
-        assert result is None
+        with pytest.raises(Exception, match="DB connection failed"):
+            repository.get_production_fallback("orig_req_789")
 
 
 class TestDebugParseRepositoryAiP1ReasoningBugs:

@@ -227,7 +227,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
         admin_password = os.getenv("POCKETBASE_ADMIN_PASSWORD", "")
 
         if not admin_password:
-            logger.debug("No POCKETBASE_ADMIN_PASSWORD set, skipping PB permission fetch")
+            logger.error("POCKETBASE_ADMIN_PASSWORD is not set, so nobody's permissions can be read")
             return None
 
         token: str | None = None
@@ -300,8 +300,11 @@ class AuthMiddleware(BaseHTTPMiddleware):
         This record is the only source of access. A PocketBase-token user is found by the
         email of the record PocketBase authenticated. An OIDC-token user is found through the
         oidc external-auth link for the token's sub, never by the token's email claim, which
-        is only an assertion. When no record is found or the lookup fails, the user keeps
-        what they were built with: no permissions and is_admin False.
+        is only an assertion. When no record is found, the user keeps what they were built
+        with: no permissions and is_admin False.
+
+        Raises TokenCheckUnavailableError when the record could not be read, which says nothing
+        about what the user may do. Nothing of a failed lookup is cached.
         """
         try:
             # Check permissions cache first (expires after 60s). OIDC users get their own key
@@ -321,7 +324,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
 
             admin_token = await self._get_pb_admin_token()
             if not admin_token:
-                return
+                raise TokenCheckUnavailableError("no superuser token to read permissions with")
 
             pb_url = os.getenv("POCKETBASE_URL", "http://127.0.0.1:8090")
 
@@ -382,31 +385,32 @@ class AuthMiddleware(BaseHTTPMiddleware):
                         self._expire_pb_admin_token(admin_token)
                         admin_token = await self._get_pb_admin_token()
                     if not admin_token:
-                        return
+                        raise TokenCheckUnavailableError("no superuser token to read permissions with")
                     status, record = await lookup(admin_token)
-                if status == 200:
-                    if record:
-                        cached_perms = record.get("cached_permissions") or []
-                        if isinstance(cached_perms, list):
-                            user.permissions = set(cached_perms)
-                        # Sync is_admin from PB record (authoritative, set by Go OIDC hook)
-                        user.is_admin = bool(record.get("is_admin"))
-                        # Routers record user.email as the actor on writes. For an OIDC user
-                        # that must be the bound record's email, not the token's email claim.
-                        if user.oidc_subject is not None and record.get("email"):
-                            user.email = record["email"]
+                if status != 200:
+                    raise TokenCheckUnavailableError(f"PB user lookup answered {status}")
+                if record:
+                    cached_perms = record.get("cached_permissions") or []
+                    if isinstance(cached_perms, list):
+                        user.permissions = set(cached_perms)
+                    # Sync is_admin from PB record (authoritative, set by Go OIDC hook)
+                    user.is_admin = bool(record.get("is_admin"))
+                    # Routers record user.email as the actor on writes. For an OIDC user
+                    # that must be the bound record's email, not the token's email claim.
+                    if user.oidc_subject is not None and record.get("email"):
+                        user.email = record["email"]
 
-                        # Cache the result for 60 seconds
-                        self._permissions_cache[cache_key] = {
-                            "permissions": list(user.permissions),
-                            "is_admin": user.is_admin,
-                            "email": user.email,
-                            "expires": time.time() + 60,
-                        }
-                else:
-                    logger.debug(f"PB user lookup returned {status}")
-        except Exception:
-            logger.debug("Could not fetch PB permissions, using empty set", exc_info=True)
+                    # Cache the result for 60 seconds
+                    self._permissions_cache[cache_key] = {
+                        "permissions": list(user.permissions),
+                        "is_admin": user.is_admin,
+                        "email": user.email,
+                        "expires": time.time() + 60,
+                    }
+        except TokenCheckUnavailableError:
+            raise
+        except Exception as e:
+            raise TokenCheckUnavailableError(f"PB user lookup failed: {type(e).__name__}") from e
 
     async def _extract_user_from_jwt(self, request: Request) -> AuthUser | None:
         """Extract user information from JWT token.
@@ -638,21 +642,22 @@ class AuthMiddleware(BaseHTTPMiddleware):
             logger.debug(f"Production mode: extracting user from JWT for {request.url.path}")
             try:
                 user = await self._extract_user_from_jwt(request)
+                if user:
+                    await self._populate_user_permissions(user)
             except TokenCheckUnavailableError as e:
                 logger.warning(f"Could not check the session for {request.url.path}: {e}")
-                # 503, never 401: on a 401 the frontend drops the token and goes to sign in.
+                # 503, never 401: on a 401 the frontend drops the token and goes to sign in. Never
+                # 403 either: it would tell staff they may not see a page that is theirs.
                 # Returned, not raised, for the same reason as the 401 below.
                 return JSONResponse(
                     status_code=503,
                     content={"detail": "Could not check your sign-in just now. Please try again in a moment."},
                 )
 
-        # Populate permissions from PocketBase (production mode only)
         # In bypass mode, is_admin=True already grants full access
         if user and self.auth_mode == "production":
-            await self._populate_user_permissions(user)
             # Admin "view as" persona (bunking/rbac/view_as.py). After the
-            # populate, so the 60 s cache above only ever holds real access.
+            # permissions are read, so the 60 s cache above only ever holds real access.
             decision = decide_view_as(user.is_admin, user.permissions, request.headers.get(VIEW_AS_HEADER))
             if decision.applied:
                 user.is_admin = decision.is_admin

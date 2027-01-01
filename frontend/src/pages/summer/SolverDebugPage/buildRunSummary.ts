@@ -36,6 +36,7 @@ export interface RunSummary {
   churn?: Record<string, string | number>
   search?: Record<string, string | number>
   model?: Record<string, string | number>
+  last_year_unread?: true
   solution_strategy?: string
   constraint_type_breakdown?: Record<string, number>
   soft_constraints_by_module?: Record<string, number>
@@ -93,6 +94,7 @@ export function buildRunSummary(run: SolverRun): RunSummary {
     }
   }
 
+  if (stats.last_year_unread) summary.last_year_unread = true
   if (stats.solution_info) summary.solution_strategy = stats.solution_info
   if (stats.constraint_type_breakdown) {
     summary.constraint_type_breakdown = stats.constraint_type_breakdown
