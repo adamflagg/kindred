@@ -406,7 +406,7 @@ export const METRIC_REGISTRY: Record<string, MetricMeta> = {
   new_assignments: {
     key: 'new_assignments',
     label: 'New assignments',
-    description: 'Number of campers receiving a placement this run (existing or new).',
+    description: 'Number of campers who had no cabin before this run and got one.',
     interpretation: 'context',
     format: 'integer',
     group: 'churn',

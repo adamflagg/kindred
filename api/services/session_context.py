@@ -24,7 +24,7 @@ from bunking.logging_config import get_logger
 from pocketbase import PocketBase
 
 from .id_cache import IDLookupCache
-from .session_utils import get_related_session_ids
+from .session_utils import read_related_session_ids
 
 logger = get_logger(__name__)
 
@@ -99,7 +99,7 @@ async def build_session_context(
     session = sessions[0]
 
     # Get related session IDs (includes AG sessions for main sessions)
-    related_ids = await get_related_session_ids(session_cm_id, year, pb_client)
+    related_ids = await read_related_session_ids(session_cm_id, year, pb_client)
 
     # Get PocketBase record IDs for related sessions (needed for relation filtering)
     related_sessions = await asyncio.to_thread(

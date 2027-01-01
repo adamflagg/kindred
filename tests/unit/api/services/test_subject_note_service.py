@@ -453,7 +453,7 @@ class TestCopyPlanNotes:
 # ---------------------------------------------------------------------------
 
 # A summer main session's family includes its AG child; every other session
-# (AG itself, a weekend) is a family of one -- get_related_session_ids' rule.
+# (AG itself, a weekend) is a family of one -- read_related_session_ids' rule.
 _FAMILIES = {MAIN: [MAIN, AG], AG: [AG], FC5: [FC5], FC6: [FC6]}
 
 

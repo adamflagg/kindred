@@ -114,7 +114,7 @@ async def _seed_weekend_scenario(request: CreateScenarioRequest, ctx: SessionCon
     Weekend-scoped, deliberately (`PlacementCopyRequest`'s own docstring): a
     scenario is worked one weekend at a time. `ctx.related_session_ids` for a
     family/adult `session_type` is always exactly `[ctx.session_cm_id]` --
-    `get_related_session_ids` only expands AG children for `session_type ==
+    `read_related_session_ids` only expands AG children for `session_type ==
     "main"` -- so this coincides with summer's own session-family scoping for
     every session this branch runs on.
 
@@ -355,7 +355,7 @@ async def evaluate_score(
     - Penalties (under-occupancy, grade ratio, age range of the edge cabins, step down from last year)
     """
     try:
-        solver_input = await snapshot_session_input(pb, session_id, year, scenario_id)
+        solver_input = await snapshot_session_input(pb, session_id, year, scenario_id, friend_groups=False)
         config = await asyncio.to_thread(current_settings)
         breakdown = await asyncio.to_thread(evaluate_solver_input, solver_input, config)
 
@@ -646,9 +646,7 @@ async def clear_scenario(
             )
         else:
             # The board writes an all-gender camper's row under their own session, so the main session's
-            # relation alone leaves those cabins full. Asked for in the filter, not through
-            # `get_related_session_ids`: that one answers "none" when its read fails, and this clear would
-            # then report success over cabins it never looked in.
+            # relation alone leaves those cabins full.
             sessions = f'session = "{pb_escape(session_pb_id)}"'
             if scenario_session_cm_id is not None:
                 sessions += f' || (session.session_type = "ag" && session.parent_id = {scenario_session_cm_id})'

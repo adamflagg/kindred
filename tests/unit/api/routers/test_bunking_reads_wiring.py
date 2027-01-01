@@ -93,5 +93,6 @@ async def test_the_score_is_worked_out_on_what_the_solver_is_given(scenario_id: 
     ):
         await evaluate_score(session_id=SESSION, year=YEAR, scenario_id=scenario_id, user=MagicMock())
 
-    snapshot.assert_awaited_once_with(pb, SESSION, YEAR, scenario_id)
+    # All of it but the friend groups, which the score has no term for.
+    snapshot.assert_awaited_once_with(pb, SESSION, YEAR, scenario_id, friend_groups=False)
     evaluate.assert_called_once_with("solver input", "settings")

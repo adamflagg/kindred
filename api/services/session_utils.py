@@ -9,8 +9,6 @@ import asyncio
 from bunking.logging_config import get_logger
 from pocketbase import PocketBase
 
-from ..dependencies import pb
-
 logger = get_logger(__name__)
 
 
@@ -71,12 +69,3 @@ async def read_related_session_ids(session_cm_id: int, year: int, pb_client: Poc
     logger.debug(f"Session {session_cm_id} ({session_name}) year {year} has related AG sessions: {related_ids}")
 
     return related_ids
-
-
-async def get_related_session_ids(session_cm_id: int, year: int, pb_client: PocketBase | None = None) -> list[int]:
-    """``read_related_session_ids``, but a failed read is logged and answered with the session alone."""
-    try:
-        return await read_related_session_ids(session_cm_id, year, pb_client or pb)
-    except Exception as e:
-        logger.error(f"Error finding related sessions for {session_cm_id}: {e}", exc_info=True)
-        return [session_cm_id]

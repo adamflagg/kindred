@@ -14,7 +14,7 @@ request as impossible.
 CRITICAL SCOPING NOTE: production solves are never AG-only. A main session and
 its related AG session are fetched together into ONE DirectSolverInput
 (api/services/solver_runner.py: "Main + AG sessions are automatically fetched
-together via get_related_session_ids"), so ``ctx.bunks`` mixes non-AG and AG
+together via read_related_session_ids"), so ``ctx.bunks`` mixes non-AG and AG
 bunks. The skip must therefore be scoped per requester's own session — a
 whole-solve ``is_ag_session(ctx.bunks)`` check would never fire in the
 combined topology. The fixtures here use the combined main+AG shape for

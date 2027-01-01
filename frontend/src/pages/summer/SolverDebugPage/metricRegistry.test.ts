@@ -98,6 +98,12 @@ describe('getMetric', () => {
     expect(getMetric('walltime_seconds').label).toBe('Wall time')
   })
 
+  it('says that new assignments are only the campers who had no cabin', () => {
+    expect(getMetric('new_assignments').description).toBe(
+      'Number of campers who had no cabin before this run and got one.'
+    )
+  })
+
   it('returns a generic fallback for unknown keys instead of throwing', () => {
     expect(() => getMetric('not_a_real_metric')).not.toThrow()
     const fallback = getMetric('not_a_real_metric')

@@ -1,8 +1,10 @@
 """Tests for lock group integration in solver_runner."""
 
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
 import api.services.solver_runner as sr_module
 from api.services.solve_executor import SolveOutcome
@@ -132,3 +134,66 @@ class TestSolverRunnerLockGroups:
             )
 
             mock_lock_groups.assert_not_called()
+
+
+class TestFriendGroupsThatCannotBeRead:
+    """The read of the friend groups fails in PocketBase; everything else about the run works."""
+
+    async def _run(self, *, respect_locks: bool) -> tuple[dict[str, Any], MagicMock, MagicMock]:
+        runs: dict[str, dict[str, Any]] = {"test_run": {"status": "pending"}}
+        friend_groups = MagicMock()
+        friend_groups.get_full_list.side_effect = ClientResponseError("Response error", status=500)
+        others = MagicMock()
+        pb = MagicMock()
+        pb.collection.side_effect = lambda name: friend_groups if name == "locked_groups" else others
+        result = MagicMock(assignments=[], stats={}, satisfied_requests={}, overflow_used=0, break_glass_used=False)
+        with (
+            patch.object(sr_module, "fetch_session_data_v2", AsyncMock(return_value=([], [], [], [], []))),
+            patch.object(sr_module, "fetch_historical_bunking", AsyncMock(return_value=[])),
+            patch("api.services.data_fetcher.build_session_context", AsyncMock()),
+            patch.object(sr_module, "authenticate_task_pb", AsyncMock()),
+            patch.object(sr_module, "create_task_pb_client", return_value=pb),
+            patch.object(sr_module, "current_settings"),
+            patch.object(sr_module, "get_settings", return_value=MagicMock(solver_subprocess=False)),
+            patch.object(sr_module, "solve_and_diagnose", return_value=SolveOutcome(result=result)) as solve,
+            patch.object(sr_module, "solver_runs", runs),
+        ):
+            await sr_module.run_solver_task_v2(
+                run_id="test_run",
+                session_cm_id=100,
+                year=2026,
+                time_limit=60,
+                scenario="scenario_123",
+                respect_locks=respect_locks,
+            )
+        return runs["test_run"], solve, friend_groups
+
+    @pytest.mark.asyncio
+    async def test_a_run_that_keeps_friend_groups_fails_and_says_why(self) -> None:
+        run, solve, _ = await self._run(respect_locks=True)
+
+        assert run["status"] == "failed"
+        assert run["error_message"] == "Could not read this scenario's friend groups. Try again."
+        solve.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_a_run_that_may_split_them_does_not_read_them(self) -> None:
+        run, _, friend_groups = await self._run(respect_locks=False)
+
+        assert run["status"] == "completed"
+        friend_groups.get_full_list.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_a_failed_sign_in_does_not_show_staff_the_raw_database_error() -> None:
+    runs: dict[str, dict[str, Any]] = {"test_run": {"status": "pending"}}
+    refused = ClientResponseError("Response error", url="http://127.0.0.1:8090/api/private", status=500)
+    with (
+        patch.object(sr_module, "authenticate_task_pb", AsyncMock(side_effect=refused)),
+        patch.object(sr_module, "create_task_pb_client", return_value=MagicMock()),
+        patch.object(sr_module, "solver_runs", runs),
+    ):
+        await sr_module.run_solver_task_v2(run_id="test_run", session_cm_id=100, year=2026, time_limit=60)
+
+    assert runs["test_run"]["status"] == "failed"
+    assert runs["test_run"]["error_message"] == "Upstream service error"

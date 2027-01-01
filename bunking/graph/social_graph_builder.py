@@ -358,7 +358,7 @@ class SocialGraphBuilder:
                 ``bunk_assignments`` collection is used. This mirrors
                 ``OptimizedSocialGraphBuilder.build_social_network``.
             related_session_cm_ids: The sessions one board shows together
-                (``get_related_session_ids``). A main session's board opens
+                (``read_related_session_ids``). A main session's board opens
                 its all-gender cabins too, and their campers and requests are
                 filed under the all-gender session. Read all of them, so the
                 graph and the board's dots (``/api/satisfaction``) agree.

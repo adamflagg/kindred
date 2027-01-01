@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from api.routers.scenarios import evaluate_score
 from api.services.sweep_input_snapshot import snapshot_session_input
 
 
@@ -73,3 +74,19 @@ async def test_propagates_underlying_failure() -> None:
     ):
         with pytest.raises(ValueError, match="session not found"):
             await snapshot_session_input(pb, session_cm_id=99, year=2026, scenario=None)
+
+
+@pytest.mark.asyncio
+async def test_a_score_does_not_read_friend_groups() -> None:
+    """The score has no term for friend groups, so a read of them that fails must not cost staff the score."""
+    module = "api.services.sweep_input_snapshot"
+    with (
+        patch(f"{module}.fetch_session_data_v2", AsyncMock(return_value=([], [], [], [], []))),
+        patch(f"{module}.fetch_historical_bunking", AsyncMock(return_value=[])),
+        patch(f"{module}.fetch_lock_groups", AsyncMock(side_effect=AssertionError("read"))),
+        patch("api.routers.scenarios.current_settings"),
+        patch("api.routers.scenarios.evaluate_solver_input") as evaluate,
+    ):
+        await evaluate_score(session_id=2, year=2026, scenario_id="scen_abc", user=MagicMock())
+
+    assert evaluate.call_args.args[0].lock_groups_data == {}
