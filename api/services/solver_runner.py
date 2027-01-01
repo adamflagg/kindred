@@ -14,13 +14,14 @@ from typing import Any
 from pocketbase.errors import ClientResponseError
 
 from api.utils.pb_filters import pb_escape
-from bunking.config import ConfigLoader, snapshot_config
+from bunking.config import ConfigLoader, current_settings, snapshot_config
 from bunking.logging_config import get_logger
 from pocketbase import PocketBase
 
 from ..constants.collections import CAMP_SESSIONS, SOLVER_RUNS
 from ..dependencies import authenticate_task_pb, create_task_pb_client, prune_solver_runs, solver_runs
 from ..settings import get_settings
+from .config_snapshot import record_settings
 from .data_fetcher import (
     fetch_historical_bunking,
     fetch_lock_groups,
@@ -215,13 +216,9 @@ async def run_solver_task_v2(
             f"Running direct solver with {len(solver_input.persons)} persons and {len(solver_input.requests)} requests"
         )
 
-        # Initialize ConfigLoader for solver
-        logger.info("Initializing ConfigLoader for solver")
-        if frozen_config is not None:
-            config_service = frozen_config
-        else:
-            ConfigLoader.forget_kept_values()
-            config_service = ConfigLoader.get_instance()
+        # One copy for the whole run, and the record is of that copy: a setting saved while it solves is for the next.
+        config_service = frozen_config or await asyncio.to_thread(current_settings)
+        minimal_details["config_snapshot"] = record_settings(config_service)
 
         # Run solver (main + AG sessions are automatically fetched together).
         # The compute block (solve + failure diagnostics) lives in
@@ -231,7 +228,7 @@ async def run_solver_task_v2(
         # back to the legacy in-thread path — still off the event loop, which
         # must stay responsive for status polls / health checks.
         if settings.solver_subprocess:
-            config_values = await asyncio.to_thread(snapshot_config, config_service)
+            config_values = snapshot_config(config_service)
             logger.info(f"Running solver in subprocess ({len(config_values)} config keys snapshotted)")
             outcome = await run_solve_in_subprocess(solver_input, time_limit, debug_constraints, config_values)
         else:
@@ -322,6 +319,7 @@ async def run_solver_task_v2(
                 session_attendee_count=len(solver_input.persons),
                 sweep_id=sweep_id,
                 sweep_label=sweep_label,
+                config_snapshot=minimal_details["config_snapshot"],
             )
         except Exception as tag_error:
             logger.warning(f"Run tagging failed: {tag_error}")

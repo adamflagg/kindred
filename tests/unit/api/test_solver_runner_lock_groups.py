@@ -31,7 +31,7 @@ class TestSolverRunnerLockGroups:
             patch.object(sr_module, "fetch_historical_bunking", new_callable=AsyncMock) as mock_hist,
             patch.object(sr_module, "prepare_direct_solver_input") as mock_prepare,
             patch.object(sr_module, "fetch_lock_groups", new_callable=AsyncMock) as mock_lock_groups,
-            patch.object(sr_module, "ConfigLoader") as mock_config_cls,
+            patch.object(sr_module, "current_settings") as mock_settings_copy,
             patch.object(sr_module, "solve_and_diagnose") as mock_solver_cls,
             patch.object(sr_module, "create_task_pb_client") as mock_pb_cls,
             patch.object(sr_module, "get_settings") as mock_settings,
@@ -47,7 +47,7 @@ class TestSolverRunnerLockGroups:
             mock_pb_cls.return_value = mock_pb_instance
 
             mock_config = MagicMock()
-            mock_config_cls.get_instance.return_value = mock_config
+            mock_settings_copy.return_value = mock_config
 
             mock_result = MagicMock()
             mock_result.assignments = []
@@ -92,7 +92,7 @@ class TestSolverRunnerLockGroups:
             patch.object(sr_module, "fetch_historical_bunking", new_callable=AsyncMock) as mock_hist,
             patch.object(sr_module, "prepare_direct_solver_input") as mock_prepare,
             patch.object(sr_module, "fetch_lock_groups", new_callable=AsyncMock) as mock_lock_groups,
-            patch.object(sr_module, "ConfigLoader") as mock_config_cls,
+            patch.object(sr_module, "current_settings") as mock_settings_copy,
             patch.object(sr_module, "solve_and_diagnose") as mock_solver_cls,
             patch.object(sr_module, "create_task_pb_client") as mock_pb_cls,
             patch.object(sr_module, "get_settings") as mock_settings,
@@ -107,7 +107,7 @@ class TestSolverRunnerLockGroups:
             mock_pb_cls.return_value = mock_pb_instance
 
             mock_config = MagicMock()
-            mock_config_cls.get_instance.return_value = mock_config
+            mock_settings_copy.return_value = mock_config
 
             mock_result = MagicMock()
             mock_result.assignments = []

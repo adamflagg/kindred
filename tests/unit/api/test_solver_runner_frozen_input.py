@@ -42,7 +42,7 @@ def _patch_solver_pipeline():
         "fetch_historical_bunking": patch.object(sr_module, "fetch_historical_bunking", new_callable=AsyncMock),
         "prepare_direct_solver_input": patch.object(sr_module, "prepare_direct_solver_input"),
         "fetch_lock_groups": patch.object(sr_module, "fetch_lock_groups", new_callable=AsyncMock),
-        "ConfigLoader": patch.object(sr_module, "ConfigLoader"),
+        "current_settings": patch.object(sr_module, "current_settings"),
         "solve_and_diagnose": patch.object(sr_module, "solve_and_diagnose"),
         "PocketBase": patch.object(sr_module, "create_task_pb_client"),
         "get_settings": patch.object(sr_module, "get_settings"),
@@ -63,13 +63,13 @@ async def test_frozen_input_not_mutated_when_respect_locks_false() -> None:
         patches["fetch_historical_bunking"],
         patches["prepare_direct_solver_input"],
         patches["fetch_lock_groups"],
-        patches["ConfigLoader"] as cfg,
+        patches["current_settings"] as cfg,
         patches["solve_and_diagnose"] as solver_cls,
         patches["PocketBase"] as pb_cls,
         patches["get_settings"] as settings,
         patch.object(sr_module, "solver_runs", mock_runs),
     ):
-        cfg.get_instance.return_value = MagicMock()
+        cfg.return_value = MagicMock()
         mock_pb = MagicMock()
         mock_pb.collection.return_value.auth_with_password.return_value = {}
         mock_pb.collection.return_value.create.return_value = MagicMock(id="pb_rec")

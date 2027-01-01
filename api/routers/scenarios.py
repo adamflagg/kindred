@@ -23,7 +23,7 @@ from api.services.subject_note_service import SubjectNoteService
 from api.services.summer_assignment_service import SummerAssignmentService
 from api.services.summer_scenario_write_service import SummerScenarioWriteService
 from bunking.auth_middleware import AuthUser
-from bunking.config import ConfigLoader
+from bunking.config import current_settings
 from bunking.logging_config import get_logger
 from bunking.models import (
     ClearScenarioRequest,
@@ -356,8 +356,8 @@ async def evaluate_score(
     """
     try:
         solver_input = await snapshot_session_input(pb, session_id, year, scenario_id)
-        ConfigLoader.forget_kept_values()
-        breakdown = await asyncio.to_thread(evaluate_solver_input, solver_input)
+        config = await asyncio.to_thread(current_settings)
+        breakdown = await asyncio.to_thread(evaluate_solver_input, solver_input, config)
 
         return {
             "scenario_id": scenario_id,

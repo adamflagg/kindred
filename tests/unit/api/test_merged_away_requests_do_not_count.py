@@ -143,10 +143,11 @@ def test_check_bunking_does_not_count_it(pb: MagicMock, monkeypatch: pytest.Monk
 def test_the_score_does_not_count_it(pb: MagicMock, monkeypatch: pytest.MonkeyPatch) -> None:
     scored: list[int] = []
 
-    def evaluate(solver_input: DirectSolverInput) -> MagicMock:
+    def evaluate(solver_input: DirectSolverInput, _: object) -> MagicMock:
         scored.extend(r.requested_person_cm_id or 0 for r in solver_input.requests)
         return MagicMock()
 
+    monkeypatch.setattr(scenarios, "current_settings", MagicMock())
     monkeypatch.setattr(scenarios, "evaluate_solver_input", evaluate)
 
     asyncio.run(scenarios.evaluate_score(SESSION_CM_ID, YEAR, scenario_id=None, user=MagicMock()))

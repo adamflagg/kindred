@@ -34,7 +34,7 @@ class TestSolverRunnerPocketBaseSave:
             "fetch_historical_bunking": patch.object(sr_module, "fetch_historical_bunking", new_callable=AsyncMock),
             "prepare_direct_solver_input": patch.object(sr_module, "prepare_direct_solver_input"),
             "fetch_lock_groups": patch.object(sr_module, "fetch_lock_groups", new_callable=AsyncMock),
-            "ConfigLoader": patch.object(sr_module, "ConfigLoader"),
+            "current_settings": patch.object(sr_module, "current_settings"),
             "solve_and_diagnose": patch.object(sr_module, "solve_and_diagnose"),
             "PocketBase": patch.object(sr_module, "create_task_pb_client"),
             "get_settings": patch.object(sr_module, "get_settings"),
@@ -54,7 +54,7 @@ class TestSolverRunnerPocketBaseSave:
         mocks["PocketBase"].return_value = mock_pb_instance
 
         mock_config = MagicMock()
-        mocks["ConfigLoader"].get_instance.return_value = mock_config
+        mocks["current_settings"].return_value = mock_config
 
         if solver_succeeds:
             mock_result = MagicMock()
@@ -85,7 +85,7 @@ class TestSolverRunnerPocketBaseSave:
             patches["fetch_historical_bunking"] as m2,
             patches["prepare_direct_solver_input"] as m3,
             patches["fetch_lock_groups"] as m4,
-            patches["ConfigLoader"] as m5,
+            patches["current_settings"] as m5,
             patches["solve_and_diagnose"] as m6,
             patches["PocketBase"] as m7,
             patches["get_settings"] as m8,
@@ -96,7 +96,7 @@ class TestSolverRunnerPocketBaseSave:
                 "fetch_historical_bunking": m2,
                 "prepare_direct_solver_input": m3,
                 "fetch_lock_groups": m4,
-                "ConfigLoader": m5,
+                "current_settings": m5,
                 "solve_and_diagnose": m6,
                 "PocketBase": m7,
                 "get_settings": m8,
@@ -128,7 +128,7 @@ class TestSolverRunnerPocketBaseSave:
             patches["fetch_historical_bunking"] as m2,
             patches["prepare_direct_solver_input"] as m3,
             patches["fetch_lock_groups"] as m4,
-            patches["ConfigLoader"] as m5,
+            patches["current_settings"] as m5,
             patches["solve_and_diagnose"] as m6,
             patches["PocketBase"] as m7,
             patches["get_settings"] as m8,
@@ -139,7 +139,7 @@ class TestSolverRunnerPocketBaseSave:
                 "fetch_historical_bunking": m2,
                 "prepare_direct_solver_input": m3,
                 "fetch_lock_groups": m4,
-                "ConfigLoader": m5,
+                "current_settings": m5,
                 "solve_and_diagnose": m6,
                 "PocketBase": m7,
                 "get_settings": m8,
@@ -174,7 +174,7 @@ class TestSolverRunnerPocketBaseSave:
             patches["fetch_historical_bunking"] as m2,
             patches["prepare_direct_solver_input"] as m3,
             patches["fetch_lock_groups"] as m4,
-            patches["ConfigLoader"] as m5,
+            patches["current_settings"] as m5,
             patches["solve_and_diagnose"] as m6,
             patches["PocketBase"] as m7,
             patches["get_settings"] as m8,
@@ -185,7 +185,7 @@ class TestSolverRunnerPocketBaseSave:
                 "fetch_historical_bunking": m2,
                 "prepare_direct_solver_input": m3,
                 "fetch_lock_groups": m4,
-                "ConfigLoader": m5,
+                "current_settings": m5,
                 "solve_and_diagnose": m6,
                 "PocketBase": m7,
                 "get_settings": m8,
@@ -215,7 +215,7 @@ class TestSolverRunnerPocketBaseSave:
             patches["fetch_historical_bunking"] as m2,
             patches["prepare_direct_solver_input"] as m3,
             patches["fetch_lock_groups"] as m4,
-            patches["ConfigLoader"] as m5,
+            patches["current_settings"] as m5,
             patches["solve_and_diagnose"] as m6,
             patches["PocketBase"] as m7,
             patches["get_settings"] as m8,
@@ -226,7 +226,7 @@ class TestSolverRunnerPocketBaseSave:
                 "fetch_historical_bunking": m2,
                 "prepare_direct_solver_input": m3,
                 "fetch_lock_groups": m4,
-                "ConfigLoader": m5,
+                "current_settings": m5,
                 "solve_and_diagnose": m6,
                 "PocketBase": m7,
                 "get_settings": m8,
@@ -259,7 +259,7 @@ class TestSolverRunnerPocketBaseSave:
             patches["fetch_historical_bunking"] as m2,
             patches["prepare_direct_solver_input"] as m3,
             patches["fetch_lock_groups"] as m4,
-            patches["ConfigLoader"] as m5,
+            patches["current_settings"] as m5,
             patches["solve_and_diagnose"] as m6,
             patches["PocketBase"] as m7,
             patches["get_settings"] as m8,
@@ -270,7 +270,7 @@ class TestSolverRunnerPocketBaseSave:
                 "fetch_historical_bunking": m2,
                 "prepare_direct_solver_input": m3,
                 "fetch_lock_groups": m4,
-                "ConfigLoader": m5,
+                "current_settings": m5,
                 "solve_and_diagnose": m6,
                 "PocketBase": m7,
                 "get_settings": m8,
@@ -301,7 +301,7 @@ class TestSolverRunnerPocketBaseSave:
             patches["fetch_historical_bunking"] as m2,
             patches["prepare_direct_solver_input"] as m3,
             patches["fetch_lock_groups"] as m4,
-            patches["ConfigLoader"] as m5,
+            patches["current_settings"] as m5,
             patches["solve_and_diagnose"] as m6,
             patches["PocketBase"] as m7,
             patches["get_settings"] as m8,
@@ -312,7 +312,7 @@ class TestSolverRunnerPocketBaseSave:
                 "fetch_historical_bunking": m2,
                 "prepare_direct_solver_input": m3,
                 "fetch_lock_groups": m4,
-                "ConfigLoader": m5,
+                "current_settings": m5,
                 "solve_and_diagnose": m6,
                 "PocketBase": m7,
                 "get_settings": m8,
@@ -346,7 +346,7 @@ class TestSolverRunnerPocketBaseSave:
             patches["fetch_historical_bunking"] as m2,
             patches["prepare_direct_solver_input"] as m3,
             patches["fetch_lock_groups"] as m4,
-            patches["ConfigLoader"] as m5,
+            patches["current_settings"] as m5,
             patches["solve_and_diagnose"] as m6,
             patches["PocketBase"] as m7,
             patches["get_settings"] as m8,
@@ -357,7 +357,7 @@ class TestSolverRunnerPocketBaseSave:
                 "fetch_historical_bunking": m2,
                 "prepare_direct_solver_input": m3,
                 "fetch_lock_groups": m4,
-                "ConfigLoader": m5,
+                "current_settings": m5,
                 "solve_and_diagnose": m6,
                 "PocketBase": m7,
                 "get_settings": m8,
@@ -390,7 +390,7 @@ class TestSolverRunnerPocketBaseSave:
             patches["fetch_historical_bunking"] as m2,
             patches["prepare_direct_solver_input"] as m3,
             patches["fetch_lock_groups"] as m4,
-            patches["ConfigLoader"] as m5,
+            patches["current_settings"] as m5,
             patches["solve_and_diagnose"] as m6,
             patches["PocketBase"] as m7,
             patches["get_settings"] as m8,
@@ -401,7 +401,7 @@ class TestSolverRunnerPocketBaseSave:
                 "fetch_historical_bunking": m2,
                 "prepare_direct_solver_input": m3,
                 "fetch_lock_groups": m4,
-                "ConfigLoader": m5,
+                "current_settings": m5,
                 "solve_and_diagnose": m6,
                 "PocketBase": m7,
                 "get_settings": m8,
@@ -430,7 +430,7 @@ class TestSolverRunnerPocketBaseSave:
             patches["fetch_historical_bunking"] as m2,
             patches["prepare_direct_solver_input"] as m3,
             patches["fetch_lock_groups"] as m4,
-            patches["ConfigLoader"] as m5,
+            patches["current_settings"] as m5,
             patches["solve_and_diagnose"] as m6,
             patches["PocketBase"] as m7,
             patches["get_settings"] as m8,
@@ -441,7 +441,7 @@ class TestSolverRunnerPocketBaseSave:
                 "fetch_historical_bunking": m2,
                 "prepare_direct_solver_input": m3,
                 "fetch_lock_groups": m4,
-                "ConfigLoader": m5,
+                "current_settings": m5,
                 "solve_and_diagnose": m6,
                 "PocketBase": m7,
                 "get_settings": m8,
@@ -470,7 +470,7 @@ class TestSolverRunnerPocketBaseSave:
             patches["fetch_historical_bunking"] as m2,
             patches["prepare_direct_solver_input"] as m3,
             patches["fetch_lock_groups"] as m4,
-            patches["ConfigLoader"] as m5,
+            patches["current_settings"] as m5,
             patches["solve_and_diagnose"] as m6,
             patches["PocketBase"] as m7,
             patches["get_settings"] as m8,
@@ -481,7 +481,7 @@ class TestSolverRunnerPocketBaseSave:
                 "fetch_historical_bunking": m2,
                 "prepare_direct_solver_input": m3,
                 "fetch_lock_groups": m4,
-                "ConfigLoader": m5,
+                "current_settings": m5,
                 "solve_and_diagnose": m6,
                 "PocketBase": m7,
                 "get_settings": m8,
@@ -510,7 +510,7 @@ class TestSolverRunnerPocketBaseSave:
             patches["fetch_historical_bunking"] as m2,
             patches["prepare_direct_solver_input"] as m3,
             patches["fetch_lock_groups"] as m4,
-            patches["ConfigLoader"] as m5,
+            patches["current_settings"] as m5,
             patches["solve_and_diagnose"] as m6,
             patches["PocketBase"] as m7,
             patches["get_settings"] as m8,
@@ -521,7 +521,7 @@ class TestSolverRunnerPocketBaseSave:
                 "fetch_historical_bunking": m2,
                 "prepare_direct_solver_input": m3,
                 "fetch_lock_groups": m4,
-                "ConfigLoader": m5,
+                "current_settings": m5,
                 "solve_and_diagnose": m6,
                 "PocketBase": m7,
                 "get_settings": m8,
@@ -550,7 +550,7 @@ class TestSolverRunnerPocketBaseSave:
             patches["fetch_historical_bunking"] as m2,
             patches["prepare_direct_solver_input"] as m3,
             patches["fetch_lock_groups"] as m4,
-            patches["ConfigLoader"] as m5,
+            patches["current_settings"] as m5,
             patches["solve_and_diagnose"] as m6,
             patches["PocketBase"] as m7,
             patches["get_settings"] as m8,
@@ -561,7 +561,7 @@ class TestSolverRunnerPocketBaseSave:
                 "fetch_historical_bunking": m2,
                 "prepare_direct_solver_input": m3,
                 "fetch_lock_groups": m4,
-                "ConfigLoader": m5,
+                "current_settings": m5,
                 "solve_and_diagnose": m6,
                 "PocketBase": m7,
                 "get_settings": m8,
@@ -600,7 +600,7 @@ class TestSolverRunnerPocketBaseSave:
             patches["fetch_historical_bunking"] as m2,
             patches["prepare_direct_solver_input"] as m3,
             patches["fetch_lock_groups"] as m4,
-            patches["ConfigLoader"] as m5,
+            patches["current_settings"] as m5,
             patches["solve_and_diagnose"] as m6,
             patches["PocketBase"] as m7,
             patches["get_settings"] as m8,
@@ -611,7 +611,7 @@ class TestSolverRunnerPocketBaseSave:
                 "fetch_historical_bunking": m2,
                 "prepare_direct_solver_input": m3,
                 "fetch_lock_groups": m4,
-                "ConfigLoader": m5,
+                "current_settings": m5,
                 "solve_and_diagnose": m6,
                 "PocketBase": m7,
                 "get_settings": m8,
@@ -645,7 +645,7 @@ class TestSolverRunnerPocketBaseSave:
             patches["fetch_historical_bunking"] as m2,
             patches["prepare_direct_solver_input"] as m3,
             patches["fetch_lock_groups"] as m4,
-            patches["ConfigLoader"] as m5,
+            patches["current_settings"] as m5,
             patches["solve_and_diagnose"] as m6,
             patches["PocketBase"] as m7,
             patches["get_settings"] as m8,
@@ -656,7 +656,7 @@ class TestSolverRunnerPocketBaseSave:
                 "fetch_historical_bunking": m2,
                 "prepare_direct_solver_input": m3,
                 "fetch_lock_groups": m4,
-                "ConfigLoader": m5,
+                "current_settings": m5,
                 "solve_and_diagnose": m6,
                 "PocketBase": m7,
                 "get_settings": m8,
@@ -700,7 +700,7 @@ class TestFailedRunPersistsDetails:
             "fetch_historical_bunking": patch.object(sr_module, "fetch_historical_bunking", new_callable=AsyncMock),
             "prepare_direct_solver_input": patch.object(sr_module, "prepare_direct_solver_input"),
             "fetch_lock_groups": patch.object(sr_module, "fetch_lock_groups", new_callable=AsyncMock),
-            "ConfigLoader": patch.object(sr_module, "ConfigLoader"),
+            "current_settings": patch.object(sr_module, "current_settings"),
             "solve_and_diagnose": patch.object(sr_module, "solve_and_diagnose"),
             "PocketBase": patch.object(sr_module, "create_task_pb_client"),
             "get_settings": patch.object(sr_module, "get_settings"),
@@ -721,7 +721,7 @@ class TestFailedRunPersistsDetails:
             patches["fetch_historical_bunking"] as m2,
             patches["prepare_direct_solver_input"] as m3,
             patches["fetch_lock_groups"],
-            patches["ConfigLoader"] as m5,
+            patches["current_settings"] as m5,
             patches["solve_and_diagnose"] as m6,
             patches["PocketBase"] as m7,
             patches["get_settings"] as m8,
@@ -734,7 +734,7 @@ class TestFailedRunPersistsDetails:
             mock_pb_instance.collection.return_value.auth_with_password.return_value = {}
             mock_pb_instance.collection.return_value.create.return_value = MagicMock(id="pb_record")
             m7.return_value = mock_pb_instance
-            m5.get_instance.return_value = MagicMock()
+            m5.return_value = MagicMock()
             # Stream C: solve_and_diagnose surfaces the orchestrator's diagnosis
             # as the outcome's infeasibility_cause (result=None → failure path).
             m6.return_value = SolveOutcome(result=None, infeasibility_cause=diagnosis)
@@ -768,7 +768,7 @@ class TestFailedRunPersistsDetails:
             patches["fetch_historical_bunking"] as m2,
             patches["prepare_direct_solver_input"] as m3,
             patches["fetch_lock_groups"],
-            patches["ConfigLoader"] as m5,
+            patches["current_settings"] as m5,
             patches["solve_and_diagnose"] as m6,
             patches["PocketBase"] as m7,
             patches["get_settings"] as m8,
@@ -784,7 +784,7 @@ class TestFailedRunPersistsDetails:
             # Sweep children have a pre-created row found by run_id filter and updated in place
             mock_pb_instance.collection.return_value.get_first_list_item.return_value = MagicMock(id="pre_created_id")
             m7.return_value = mock_pb_instance
-            m5.get_instance.return_value = MagicMock()
+            m5.return_value = MagicMock()
             m6.side_effect = ValueError("simulated solver failure")
             m8.return_value = MagicMock(
                 pocketbase_admin_email="x", pocketbase_admin_password="x", solver_subprocess=False
@@ -829,7 +829,7 @@ class TestFailedRunPersistsDetails:
             patches["fetch_historical_bunking"] as m2,
             patches["prepare_direct_solver_input"] as m3,
             patches["fetch_lock_groups"],
-            patches["ConfigLoader"] as m5,
+            patches["current_settings"] as m5,
             patches["solve_and_diagnose"] as m6,
             patches["PocketBase"] as m7,
             patches["get_settings"] as m8,
@@ -843,7 +843,7 @@ class TestFailedRunPersistsDetails:
             mock_pb_instance.collection.return_value.auth_with_password.return_value = {}
             mock_pb_instance.collection.return_value.create.return_value = MagicMock(id="pb_record")
             m7.return_value = mock_pb_instance
-            m5.get_instance.return_value = MagicMock()
+            m5.return_value = MagicMock()
             mock_result = MagicMock()
             mock_result.assignments = []
             mock_result.stats = {"status": "OPTIMAL"}
@@ -894,7 +894,7 @@ class TestFailedRunPersistsDetails:
             patches["fetch_historical_bunking"] as m2,
             patches["prepare_direct_solver_input"] as m3,
             patches["fetch_lock_groups"],
-            patches["ConfigLoader"] as m5,
+            patches["current_settings"] as m5,
             patches["solve_and_diagnose"] as m6,
             patches["PocketBase"] as m7,
             patches["get_settings"] as m8,
@@ -912,7 +912,7 @@ class TestFailedRunPersistsDetails:
             # Sweep children have a pre-created row found by run_id filter and updated in place
             mock_pb_instance.collection.return_value.get_first_list_item.return_value = MagicMock(id="pre_created_id")
             m7.return_value = mock_pb_instance
-            m5.get_instance.return_value = MagicMock()
+            m5.return_value = MagicMock()
             m6.side_effect = ValueError("simulated solver failure")
             m8.return_value = MagicMock(
                 pocketbase_admin_email="x", pocketbase_admin_password="x", solver_subprocess=False
@@ -958,7 +958,7 @@ class TestFailedRunPersistsDetails:
             patches["fetch_historical_bunking"] as m2,
             patches["prepare_direct_solver_input"] as m3,
             patches["fetch_lock_groups"],
-            patches["ConfigLoader"] as m5,
+            patches["current_settings"] as m5,
             patches["solve_and_diagnose"] as m6,
             patches["PocketBase"] as m7,
             patches["get_settings"] as m8,
@@ -972,7 +972,7 @@ class TestFailedRunPersistsDetails:
             mock_pb_instance.collection.return_value.auth_with_password.return_value = {}
             mock_pb_instance.collection.return_value.create.return_value = MagicMock(id="pb_record")
             m7.return_value = mock_pb_instance
-            m5.get_instance.return_value = MagicMock()
+            m5.return_value = MagicMock()
             m6.side_effect = ValueError("boom")
             m8.return_value = MagicMock(
                 pocketbase_admin_email="x", pocketbase_admin_password="x", solver_subprocess=False
@@ -1011,7 +1011,7 @@ class TestFailedRunPersistsDetails:
             patches["fetch_historical_bunking"] as m2,
             patches["prepare_direct_solver_input"] as m3,
             patches["fetch_lock_groups"],
-            patches["ConfigLoader"] as m5,
+            patches["current_settings"] as m5,
             patches["solve_and_diagnose"] as m6,
             patches["PocketBase"] as m7,
             patches["get_settings"] as m8,
@@ -1024,7 +1024,7 @@ class TestFailedRunPersistsDetails:
             mock_pb_instance.collection.return_value.auth_with_password.return_value = {}
             mock_pb_instance.collection.return_value.create.return_value = MagicMock(id="pb_record")
             m7.return_value = mock_pb_instance
-            m5.get_instance.return_value = MagicMock()
+            m5.return_value = MagicMock()
             m6.side_effect = ValueError("boom")
             m8.return_value = MagicMock(
                 pocketbase_admin_email="x", pocketbase_admin_password="x", solver_subprocess=False
