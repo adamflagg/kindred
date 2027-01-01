@@ -7,7 +7,6 @@
  * roll-forward — is edited on this screen, behind the same `bunking.manage`
  * gate. The lander badges the flag and never sets it.
  */
-import { LIST_SHAPE, litRows, shapeOfTable } from '../../../test/tableShape'
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -15,6 +14,7 @@ import type { ReactElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { KIT_LINK_SM, KIT_LINK_SM_DANGER } from '../../../kit/tokens'
+import { LIST_SHAPE, litRows, shapeOfTable, unlevelRows } from '../../../test/tableShape'
 import { queryKeys } from '../../../utils/queryKeys'
 import { WeekendStatusPanel } from './WeekendStatusPanel'
 
@@ -91,6 +91,7 @@ describe('WeekendStatusPanel', () => {
     renderPanel(<WeekendStatusPanel />)
     expect(shapeOfTable(screen.getByRole('table'))).toEqual(LIST_SHAPE)
     expect(litRows(screen.getAllByRole('row'))).toEqual([])
+    expect(unlevelRows(screen.getByRole('table'))).toEqual([])
   })
 
   it('renders the action column header with no sr-only "Action" text (kindred#2348)', () => {

@@ -1,6 +1,6 @@
 /** Units list: sortable, grouped by area, confirm in one click, never delete. */
 import { KIT_BAND } from '../../../kit/kitStyles'
-import { FIGURES_SHAPE, litRows, shapeOfTable } from '../../../test/tableShape'
+import { FIGURES_SHAPE, litRows, shapeOfTable, unlevelRows } from '../../../test/tableShape'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -169,6 +169,11 @@ describe('LodgingUnitsPanel drawn as the sheet', () => {
   it('heads each area with the one green band', async () => {
     await renderPanel()
     expect(screen.getByText('North Zone').closest('td')?.className).toContain(KIT_BAND)
+  })
+
+  it('stands the tick box, the words and the icons of a cabin on one line', async () => {
+    await renderPanel()
+    expect(unlevelRows(screen.getByRole('table'))).toEqual([])
   })
 
   it('lights no row: a click on a cabin opens nothing', async () => {

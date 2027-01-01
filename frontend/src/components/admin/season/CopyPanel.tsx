@@ -343,7 +343,7 @@ function Row({
   readonly children: ReactNode
 }) {
   return (
-    <tr className={existing ? 'opacity-50' : undefined}>
+    <tr className={`${LOOK.rowMid} ${existing ? 'opacity-50' : ''}`}>
       <td className={`${LOOK.tdWrap} font-medium`}>{name}</td>
       {children}
       <td className={LOOK.tdWrap}>

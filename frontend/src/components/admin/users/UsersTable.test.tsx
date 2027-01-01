@@ -242,6 +242,12 @@ describe('UsersTable', () => {
     expect(shapeOfTable(screen.getByRole('table'))).toEqual(AIRY_LIST_SHAPE)
   })
 
+  it('writes its heads as every list does, not in capitals', () => {
+    renderTable()
+    for (const button of screen.getByRole('table').querySelectorAll('thead button'))
+      expect(button.className).not.toMatch(/uppercase/)
+  })
+
   it('lights only the rows a click opens', () => {
     mockHasPermission.mockImplementation((perm: string) => perm === 'users.manage')
     renderTable()

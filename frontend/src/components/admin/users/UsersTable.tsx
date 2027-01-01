@@ -195,8 +195,6 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
                       }
                       onSort={() => url.toggleSort(key)}
                       className={LOOK.th}
-                      // Browsers reset a button's text-transform, so the header's caps are set again here.
-                      buttonClassName="uppercase"
                       {...(sortKey !== key && {
                         indicator: <span className="opacity-40">↕</span>,
                       })}

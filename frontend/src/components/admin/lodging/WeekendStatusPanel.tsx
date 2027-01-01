@@ -143,7 +143,7 @@ export function WeekendStatusPanel() {
                       write.isPending &&
                       write.variables.session.session_cm_id === session.session_cm_id
                     return (
-                      <tr key={session.session_cm_id}>
+                      <tr key={session.session_cm_id} className={LOOK.rowMid}>
                         <th scope="row" className={`${LOOK.tdWrap} text-left font-medium`}>
                           {session.name}
                         </th>

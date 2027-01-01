@@ -70,7 +70,7 @@ export function LodgingUnitRow({
 
   return (
     <tr
-      className={isSelected ? LOOK.rowPicked : undefined}
+      className={`${LOOK.rowMid} ${isSelected ? LOOK.rowPicked : ''}`}
       data-to-measure={isToMeasure ? '' : undefined}
     >
       <td className={LOOK.td}>

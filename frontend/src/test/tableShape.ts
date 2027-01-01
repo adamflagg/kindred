@@ -32,5 +32,11 @@ export const LIST_SHAPE = { lines: 'none', greyHeads: 'all', close: 'all', airy:
 export const AIRY_LIST_SHAPE = { lines: 'none', greyHeads: 'all', close: 'none', airy: 'all' }
 export const FIGURES_SHAPE = { lines: 'all', greyHeads: 'all', close: 'all', airy: 'none' }
 
+/** The body rows, bands apart, whose cells don't stand at the middle: a tick box, an icon and a word then sit askew. */
+export const unlevelRows = (table: Element) =>
+  [...table.querySelectorAll('tbody tr')].filter(
+    (r) => !r.innerHTML.includes(KIT_BAND) && !r.className.includes('[&>*]:align-middle')
+  )
+
 /** The rows that answer the pointer: only those a click opens may (owner, 2026-12-31). */
 export const litRows = (rows: readonly Element[]) => rows.filter((r) => /hover/.test(r.className))

@@ -1,5 +1,5 @@
 /** "Copy from last year…" on the season card (carried over from PopulateFromPreviousYear). */
-import { LIST_SHAPE, shapeOfTable } from '../../../test/tableShape'
+import { LIST_SHAPE, shapeOfTable, unlevelRows } from '../../../test/tableShape'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import toast from 'react-hot-toast'
@@ -148,7 +148,10 @@ it('draws each value in a list: grey heads, no line between columns', async () =
   await openDetails()
   const tables = await screen.findAllByRole('table')
   expect(tables.length).toBeGreaterThan(1)
-  for (const table of tables) expect(shapeOfTable(table)).toEqual(LIST_SHAPE)
+  for (const table of tables) {
+    expect(shapeOfTable(table)).toEqual(LIST_SHAPE)
+    expect(unlevelRows(table)).toEqual([])
+  }
 })
 
 describe('the Copy button', () => {
