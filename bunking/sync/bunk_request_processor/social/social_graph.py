@@ -22,6 +22,9 @@ from ..resolution.interfaces import ResolutionResult
 
 logger = get_logger(__name__)
 
+# How many candidates for one name go on to the AI. Rank first, then cut.
+MAX_CANDIDATES = 10
+
 
 class RelationshipType(Enum):
     """Types of relationships in the social graph"""
@@ -432,6 +435,8 @@ class SocialGraph:
     ) -> ResolutionResult:
         """Enhance an ambiguous resolution using social graph analysis.
 
+        Every candidate is ranked, the children of this session in front, and then the first ten are kept.
+
         Args:
             resolution: The ambiguous resolution result
             requester_cm_id: The person making the request
@@ -455,7 +460,7 @@ class SocialGraph:
         # Analyze each candidate
         enhanced_candidates = []
 
-        for candidate in resolution.candidates[:10]:  # Top 10 — cross-session candidates now included
+        for candidate in resolution.candidates:  # cross-session candidates included (#866)
             social_signals = self.get_social_signals(requester_cm_id, candidate.cm_id, session_cm_id)
 
             # Create enhanced person with social metadata
@@ -481,11 +486,12 @@ class SocialGraph:
         requester_gender = graph.nodes[requester_cm_id].get("gender") if requester_cm_id in graph.nodes else None
         is_ag = self.session_types.get(session_cm_id) == "ag"
 
-        def _sort_key(p: Person) -> tuple[int, int, int, float]:
+        def _sort_key(p: Person) -> tuple[bool, int, int, int, float]:
             gender_penalty = 0
             if requester_gender and not is_ag and p.gender:
                 gender_penalty = 0 if p.gender == requester_gender else 1
             return (
+                p.cm_id not in graph,
                 gender_penalty,
                 p.metadata.get("social_distance", 999),
                 -p.metadata.get("mutual_connections", 0),
@@ -495,7 +501,7 @@ class SocialGraph:
         enhanced_candidates.sort(key=_sort_key)
 
         # Update resolution with enhanced candidates
-        resolution.candidates = enhanced_candidates
+        resolution.candidates = enhanced_candidates[:MAX_CANDIDATES]
 
         # Add enhancement metadata
         if not resolution.metadata:
@@ -756,7 +762,7 @@ class SocialGraph:
         Returns:
             Tuple of:
             - auto_result: (resolved_cm_id, confidence, method) if auto-resolved, else None
-            - ranked_candidates: All candidates sorted by social score (highest first)
+            - ranked_candidates: All candidates, this session's first, then by social score (highest first)
         """
         # Check if enabled
         if not config.get("enabled", True):
@@ -815,10 +821,11 @@ class SocialGraph:
             return ((best_candidate.cm_id, confidence, "social_graph_auto"), sorted_candidates)
 
         # Can't auto-resolve - needs AI disambiguation
-        # But still return ranked candidates so Phase 3 gets TOP 5 by relevance
+        # But still return ranked candidates so Phase 3 gets them by relevance, this session's in front
         logger.debug(
             f"Smart resolution skipped for '{name}': "
             f"score={best_score:.1f}, diff={score_diff:.1f}, conf={confidence:.2f} "
             f"(needs: diff>={threshold}, score>={min_connections}, conf>={min_confidence})"
         )
-        return (None, sorted_candidates)
+        graph = self.graphs.get(session_cm_id) or ()
+        return (None, sorted(sorted_candidates, key=lambda c: c.cm_id not in graph))

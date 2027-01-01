@@ -657,6 +657,7 @@ class RequestOrchestrator:
         self.resolution_pipeline.set_person_sessions(
             self._person_sessions, self._sessions_over, self._enrolled_sessions
         )
+        self.phase2_service.set_person_sessions(self._person_sessions)
         self.conflict_detector.set_enrolled_sessions(self._enrolled_sessions)
         self.request_builder.all_gender_sessions = self._all_gender_sessions
 

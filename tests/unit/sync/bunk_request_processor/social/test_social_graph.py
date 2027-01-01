@@ -1356,6 +1356,71 @@ class TestEnhanceResolution:
         assert result.candidates is not None
         assert len(result.candidates) == 2
 
+    @staticmethod
+    def _graph_of_a_girl(*in_her_session: Person) -> SocialGraph:
+        """Requester 100, a girl, and the children who share session 1000 with her."""
+        sg = SocialGraph(pb=Mock(), year=2026, session_cm_ids=[1000])
+        sg._initialized = True
+        sg.session_types = {1000: "main"}
+        graph = nx.Graph()
+        graph.add_node(100, gender="F")
+        for child in in_her_session:
+            graph.add_node(child.cm_id, gender=child.gender)
+        sg.graphs[1000] = graph
+        return sg
+
+    @pytest.mark.asyncio
+    async def test_the_child_of_this_session_survives_the_cut_to_ten(self):
+        """All the children of a common first name are ranked before ten are kept, this session's in front."""
+        others = [Person(cm_id=i, first_name="Marlowe", last_name=f"Voss{i}", gender="F") for i in range(1, 14)]
+        here = Person(cm_id=14, first_name="Marlowe", last_name="Vukovic", gender="F")
+        sg = self._graph_of_a_girl(here)
+
+        result = await sg.enhance_resolution(
+            resolution=ResolutionResult(candidates=[*others, here], confidence=0.5, method="exact_match"),
+            requester_cm_id=100,
+            session_cm_id=1000,
+        )
+
+        assert result.candidates is not None
+        # Children of other sessions stay, lower (#866), in the order they came
+        assert [c.cm_id for c in result.candidates] == [14, *range(1, 10)]
+
+    @pytest.mark.asyncio
+    async def test_session_goes_before_gender(self):
+        """A boy of this session is likelier meant than a girl who is not here."""
+        elsewhere = Person(cm_id=1, first_name="Marlowe", last_name="Voss", gender="F")
+        here = Person(cm_id=2, first_name="Marlowe", last_name="Vukovic", gender="M")
+        sg = self._graph_of_a_girl(here)
+
+        result = await sg.enhance_resolution(
+            resolution=ResolutionResult(candidates=[elsewhere, here], confidence=0.5, method="exact_match"),
+            requester_cm_id=100,
+            session_cm_id=1000,
+        )
+
+        assert result.candidates is not None
+        assert [c.cm_id for c in result.candidates] == [2, 1]
+
+    def test_the_list_for_the_ai_keeps_this_session_in_front(self):
+        """smart_resolve_candidates sorts again by score, where a girl elsewhere outscores a boy of this session."""
+        elsewhere = Person(cm_id=1, first_name="Marlowe", last_name="Voss", gender="F")
+        here = Person(cm_id=2, first_name="Marlowe", last_name="Vukovic", gender="M")
+        sg = self._graph_of_a_girl(here)
+
+        auto, ranked = sg.smart_resolve_candidates(
+            name="Marlowe",
+            candidates=[here, elsewhere],
+            requester_cm_id=100,
+            session_cm_id=1000,
+            config={},
+            mutual_request_cm_ids=set(),
+            requester_gender="F",
+        )
+
+        assert auto is None
+        assert [c.cm_id for c in ranked] == [2, 1]
+
 
 class TestGenderAwareScoring:
     """Tests for gender-aware social score adjustments in smart_resolve_candidates."""

@@ -327,6 +327,25 @@ class TestCandidateCapAndFiltering:
         assert result.candidates is not None
         assert len(result.candidates) == 10
 
+    def test_children_of_the_requesters_session_survive_the_cut(self):
+        """The list is ranked before it is cut: this session's children first, the others after them (#866)."""
+        repo = Mock()
+        repo.find_by_first_name.return_value = [_person(600 + i, "Marlowe", f"Voss{i}") for i in range(15)]
+        svc = _service(person_repo=repo)
+        svc.set_person_sessions({612: [1000009, 1000002], 614: [1000002], 601: [1000009]})
+        case = _make_case(["Marlowe"])  # filed in session 1000002
+
+        with patch(
+            "bunking.sync.bunk_request_processor.services.phase2_resolution_service.find_nickname_variations",
+            return_value=[],
+        ):
+            svc._generate_disambiguation_candidates([case])
+
+        result = case.resolution_results[0]
+        assert result is not None
+        assert result.candidates is not None
+        assert [c.cm_id for c in result.candidates] == [612, 614, *range(600, 608)]
+
     def test_skips_already_resolved(self):
         """Already-resolved results should not be overwritten."""
         repo = Mock()

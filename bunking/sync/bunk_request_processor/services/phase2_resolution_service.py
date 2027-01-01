@@ -11,6 +11,7 @@ from ..resolution.resolution_pipeline import ResolutionPipeline
 from ..shared.constants import NOTES_FIELDS
 from ..shared.name_utils import normalize_name, parse_name
 from ..shared.nickname_groups import find_nickname_variations, names_match_via_nicknames
+from ..social.social_graph import MAX_CANDIDATES
 
 logger = get_logger(__name__)
 
@@ -101,6 +102,7 @@ class Phase2ResolutionService:
         self.attendee_repository = attendee_repository
         self.person_repository = person_repository
         self.is_enrolled = is_enrolled
+        self._person_sessions: dict[int, list[int]] = {}
 
         self._stats = {
             "total_processed": 0,
@@ -117,6 +119,10 @@ class Phase2ResolutionService:
             "ai_hallucinations_detected": 0,
             "smart_resolved": 0,
         }
+
+    def set_person_sessions(self, person_sessions: dict[int, list[int]]) -> None:
+        """Set the camper-to-sessions map, which puts the requester's session first in a list of candidates."""
+        self._person_sessions = person_sessions
 
     async def batch_resolve(self, parse_results: list[ParseResult]) -> list[tuple[ParseResult, list[ResolutionResult]]]:
         """Resolve names using all local strategies.
@@ -439,7 +445,7 @@ class Phase2ResolutionService:
         3. Family/household — extract last-name tokens, search by last name
 
         Candidates are searched across all attendees for the year (no session
-        filter) and capped at 10.
+        filter), ranked with the requester's session in front, and capped at 10.
         """
         if not self.person_repository:
             return
@@ -516,8 +522,10 @@ class Phase2ResolutionService:
                 if not candidates:
                     continue
 
-                # Cap at 10 candidates
-                candidates = candidates[:10]
+                # Rank, then cap: the children of other sessions stay, lower (#866)
+                session = parse_request.session_cm_id
+                candidates.sort(key=lambda p: session not in self._person_sessions.get(p.cm_id, []))
+                candidates = candidates[:MAX_CANDIDATES]
 
                 # Replace the unresolved result with an ambiguous result
                 case.resolution_results[idx] = ResolutionResult(
