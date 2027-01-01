@@ -130,14 +130,6 @@ _GATE_VALUES: frozenset[str] = frozenset({"no_share", "maybe_mutual", "yes_share
 _ELIGIBILITY_VALUES: frozenset[str] = frozenset({"open", "named", "declined"})
 _ELIGIBILITY_SOURCE_VALUES: frozenset[str] = frozenset({"form", "registration"})
 
-# kindred#1920: `build_summary` opens a `TaskGroup` per weekend and each one
-# opens four `to_thread` reads of its own, so an uncapped year is 4x its
-# weekend count in concurrent reads against one executor -- 48 for 2026's 12
-# weekends, 72 for 2024's 18. The default `to_thread` pool is
-# `min(32, cpu+4)`, so 8 concurrent weekends (32 reads) keeps the fan-out
-# from ever queuing behind itself.
-SUMMARY_ENTRY_CONCURRENCY = 8
-
 # The sync job whose last successful run dates ONE weekend's housing answers
 # (kindred#2617).
 #
@@ -3070,10 +3062,9 @@ class LodgingRosterService:
         family weekend adds a SIXTH, its paired Adult Reg attendees (OD-52), as
         `build_roster` does. The two
         "one source" reads are the scenario-aware pair -- the live table or the
-        scenario's draft, never both. A `Semaphore` below
-        bounds how many weekends' worth of those run at once -- kindred#1920,
-        which also records why a per-weekend cap was chosen over collapsing
-        the placement read to one call for the whole year.
+        scenario's draft, never both. All weekends start together: the shared
+        limit (`pb_read`) decides how many reads run at once, and a read
+        waiting there holds no thread.
         """
         sessions = await self.repository.fetch_weekend_sessions(year)
         if not sessions:
@@ -3113,11 +3104,6 @@ class LodgingRosterService:
         statuses = statuses_task.result()
         sync_ends = sync_ends_task.result()
 
-        # Bounds how many weekends' four-read TaskGroups run at once. Per-year
-        # (one instance per `build_summary` call), not module-level -- see
-        # SUMMARY_ENTRY_CONCURRENCY.
-        entry_gate = asyncio.Semaphore(SUMMARY_ENTRY_CONCURRENCY)
-
         async def _entry(session: Any) -> WeekendSummaryEntry:
             # Both ids, read off THIS weekend's record -- see build_roster's
             # own note. `_entry` runs once per weekend, so a session id hoisted
@@ -3125,7 +3111,7 @@ class LodgingRosterService:
             # one's placements.
             session_pb_id = _s(session, "id")
             entry_cm_id = _i(session, "cm_id")
-            async with entry_gate, asyncio.TaskGroup() as inner:
+            async with asyncio.TaskGroup() as inner:
                 availability_task = inner.create_task(self.repository.fetch_availability(year, entry_cm_id))
                 # Exactly as build_roster reads it, SCENARIO AND ALL, and
                 # separately, because this is a DIFFERENT TaskGroup -- wiring

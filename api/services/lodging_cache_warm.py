@@ -18,7 +18,9 @@ Three changes, each here:
    `api/constants/sync_job_writes.py`. An unknown sync, or no sync named at
    all, still clears -- the fail-safe is the old behaviour.
 2. `warm_lodging_year` -- after every clear, re-read everything a weekend page
-   would, in the background, so the next click finds it cached.
+   would, in the background, so the next click finds it cached. It reads in the
+   background lane of the shared limit (`pb_read.py`): slots stay free for
+   staff, and warms that overlap share the lane.
 3. `refresh_lodging_cache_forever` -- on startup, and then every backstop
    interval (six hours, LODGING_CACHE_BACKSTOP_SECONDS): clear and warm. An
    expiry is a clear like any other, so it is followed by a warm too.
@@ -47,6 +49,7 @@ from api.services.camp_calendar import primary_season_year
 from api.services.jotform_repository import JOTFORM_QUEUE_READ_TABLES
 from api.services.lodging_cache import CACHED_TABLES_ATTR
 from api.services.lodging_repository import LodgingRepository
+from api.services.pb_read import PB_BACKGROUND_READS, background_reads, pb_read
 from api.services.person_housing_rules import LIVE_HOUSING_FROM_YEAR
 from api.services.warm_settle import SettleDeadline
 from bunking.logging_config import get_logger
@@ -112,7 +115,7 @@ async def current_season_year(pb: PocketBase) -> int:
     fallback, and the Oct 15 season rule the last resort.
     """
     try:
-        status = await asyncio.to_thread(pb.send, "/api/custom/sync/status", {"method": "GET"})
+        status = await pb_read(pb.send, "/api/custom/sync/status", {"method": "GET"})
         year = int((status or {}).get("_configured_year") or 0)
         if year:
             return year
@@ -135,7 +138,7 @@ async def synced_season_years(pb: PocketBase) -> list[int]:
     PocketBase that does not send it yet gets `[primary, primary - 1]`.
     """
     try:
-        status = await asyncio.to_thread(pb.send, "/api/custom/sync/status", {"method": "GET"})
+        status = await pb_read(pb.send, "/api/custom/sync/status", {"method": "GET"})
         years = [int(y) for y in (status or {}).get("_synced_years") or [] if int(y)]
         if years:
             return years
@@ -180,15 +183,6 @@ def _year_reads(repo: LodgingRepository, year: int) -> list[Awaitable[Any]]:
     return reads
 
 
-# At most this many warm reads at a time (kindred#3197 fix 5). Gathering them
-# all at once measured 6-9 concurrent PocketBase requests on the 12-08 bench,
-# against a target of 5 on the 2-vCPU production box, and a staff click that
-# landed mid-warm queued behind the whole batch. Three costs the warm about a
-# second of wall time and no CPU. Local to the warm on purpose: putting every
-# lodging read behind the shared `pb_read` gate is kindred#3175's decision.
-WARM_CONCURRENCY = 3
-
-
 async def warm_lodging_year(year: int, *, pb: PocketBase | None = None) -> None:
     """Fill the year cache for `year`'s landing and weekend boards.
 
@@ -200,23 +194,21 @@ async def warm_lodging_year(year: int, *, pb: PocketBase | None = None) -> None:
     if pb is None:
         pb = default_pb
     try:
-        # Gated twice. Per PocketBase page, because several warm reads page
-        # more than one collection at once inside themselves -- that gate is
-        # the cap. And per read, so a read takes its single-flight key lock
-        # only once it may run: gated only per page, every read took its key
-        # lock at once and then queued on the page gate holding it, and a
-        # board click mid-warm coalesced onto all of them and waited for the
-        # whole capped warm. Now a read the warm has not reached holds no
-        # lock, and the click reads it itself. Two semaphores, never one: a
-        # read holding a read slot awaits page slots.
-        repo = LodgingRepository(pb, read_gate=asyncio.Semaphore(WARM_CONCURRENCY))
-        read_slots = asyncio.Semaphore(WARM_CONCURRENCY)
+        repo = LodgingRepository(pb)
+        with background_reads():
+            waiting = iter(_year_reads(repo, year))
+            results: list[Any] = []
 
-        async def _one_read(read: Awaitable[Any]) -> Any:
-            async with read_slots:
-                return await read
+            # As many readers as the background lane has slots, each starting its next read only when its last is
+            # done. This is not a second limit: `pb_read` is what holds the load down, also for the reads that page
+            # several collections at once. It is about the single-flight key lock, which a read takes as it starts.
+            # Started all at once, every read would hold its lock while it queued for the lane, and a board click
+            # mid-warm would wait for the whole warm. A read not started yet holds no lock: the click reads it itself.
+            async def _reader() -> None:
+                for read in waiting:
+                    results.extend(await asyncio.gather(read, return_exceptions=True))
 
-        results = await asyncio.gather(*(_one_read(r) for r in _year_reads(repo, year)), return_exceptions=True)
+            await asyncio.gather(*(_reader() for _ in range(PB_BACKGROUND_READS)))
     except Exception as exc:  # see docstring
         logger.warning(f"Lodging cache warm for {year} failed: {exc}")
         return
