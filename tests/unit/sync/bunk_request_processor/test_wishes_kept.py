@@ -207,5 +207,6 @@ def test_a_refused_near_match_still_shows_which_strategies_ran() -> None:
     service._resolve_batch([case])
 
     [result] = case.resolution_results
+    assert result is not None
     assert (result.person, result.method) == (None, "staff_filtered")
     assert result.metadata == {"filtered_name": "Quiana Voss", "pipeline_strategies_tried": tried}
