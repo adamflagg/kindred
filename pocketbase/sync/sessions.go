@@ -930,7 +930,8 @@ func (s *SessionsSync) isAGSession(session sessionInfo, allSessions []sessionInf
 // request or posting, a bunk assignment or plan, a bunk request, a lodging row, a scenario -- is
 // RETIRED: retired_at is stamped and the row and every link kept. A session nothing references is
 // a season-setup draft and is deleted, as before. Only live rows are read, so a retired session
-// keeps its first date. The write path un-retires a session CampMinder sends again.
+// keeps its first date. The write path un-retires a session CampMinder sends again. A session staff
+// marked cancelled is neither: it stays live (sessionFate).
 func (s *SessionsSync) sweepOrphans(filter string) error {
 	return s.RetireOrphans(
 		"camp_sessions",
@@ -944,7 +945,7 @@ func (s *SessionsSync) sweepOrphans(filter string) error {
 		},
 		"session",
 		filter,
-		func(record *core.Record) bool { return sessionReferenced(s.App, record) },
+		func(record *core.Record) orphanFate { return sessionFate(s.App, record) },
 	)
 }
 

@@ -15,6 +15,7 @@ import (
 func TestManagementAllowlist(t *testing.T) {
 	t.Parallel()
 	want := []string{
+		"camp_sessions",
 		"config",
 		"lodging_areas",
 		"lodging_ingest_issues",

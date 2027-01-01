@@ -40,6 +40,8 @@ func targetLabel(
 			record.GetString("config_key")), nil
 	case "lodging_units", "lodging_areas":
 		return firstNonEmpty(record.GetString("name"), record.GetString("code")), nil
+	case "camp_sessions":
+		return record.GetString("name"), nil
 	case "lodging_unit_aliases":
 		return record.GetString("alias_string"), nil
 	case "lodging_ingest_issues":

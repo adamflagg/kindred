@@ -97,7 +97,22 @@ var sessionRelationReferencesIgnored = map[string]bool{
 	"enrollment_snapshots.session": true,
 }
 
-// sessionReferenced is the sessions sweep's retireIf: true when anything still references the
+// sessionFate is what a live season's sweep does with a session CampMinder stopped returning. One staff
+// marked cancelled is kept as it is: CampMinder dropping it is what a cancelled session looks like, and
+// the mark is what staff can take off again.
+func sessionFate(app core.App, session *core.Record) orphanFate {
+	if SessionIsCancelled(session) {
+		slog.Info("Dropped session is marked cancelled: kept",
+			"session_cm_id", session.GetInt("cm_id"), "year", session.GetInt("year"))
+		return orphanKeep
+	}
+	if sessionReferenced(app, session) {
+		return orphanRetire
+	}
+	return orphanDelete
+}
+
+// sessionReferenced decides between retire and delete: true when anything still references the
 // session. A failed check retires rather than deletes -- a retire loses nothing, a delete cannot be
 // taken back.
 func sessionReferenced(app core.App, session *core.Record) bool {
@@ -119,7 +134,10 @@ func sessionReferenced(app core.App, session *core.Record) bool {
 // findSessionReference returns "collection.field" of the first reference to session it finds, or ""
 // when nothing references it.
 func findSessionReference(app core.App, session *core.Record) (string, error) {
-	// The price first: it reads the record already in hand, so a priced orphan skips every query below.
+	// The mark and the price first: they read the record already in hand, so such an orphan skips every query below.
+	if SessionIsCancelled(session) {
+		return "camp_sessions.cancelled_at", nil
+	}
 	if sessionIsPriced(session) {
 		return "camp_sessions.price", nil
 	}
