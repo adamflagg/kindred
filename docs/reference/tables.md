@@ -822,7 +822,7 @@ Stores Phase 1 AI parsing results for debugging and prompt iteration.
 | Field | Type | Description |
 |-------|------|-------------|
 | `original_request` | relation | Link to original_bunk_requests |
-| `session` | relation | Link to camp_sessions |
+| `session` | relation | Never filled: a session's results are found through the camper |
 | `parsed_intents` | json | Parsed intent data |
 | `ai_raw_response` | json | Raw AI response |
 | `token_count` | number | Tokens used |

@@ -163,7 +163,7 @@ class DebugParseRepository:
         self,
         limit: int = 50,
         offset: int = 0,
-        session_id: str | None = None,
+        original_request_ids: list[str] | None = None,
         source_field: str | None = None,
     ) -> tuple[list[dict[str, Any]], int]:
         """List debug results with expanded original request data.
@@ -171,20 +171,24 @@ class DebugParseRepository:
         Args:
             limit: Maximum number of results
             offset: Offset for pagination
-            session_id: Optional session PocketBase ID to filter by
+            original_request_ids: Only the results of these original_bunk_requests (none of them: no results)
             source_field: Optional source field to filter by
 
         Returns:
             Tuple of (list of results, total count)
         """
-        # Build filter
-        filters = []
-        if session_id:
-            filters.append(f'session = "{pb_escape(session_id)}"')
-        if source_field:
-            filters.append(f'original_request.field = "{pb_escape(source_field)}"')
-
-        filter_str = " && ".join(filters) if filters else ""
+        filters = self._filters(original_request_ids, source_field)
+        if original_request_ids is not None:
+            # Several questions, so the order and the page are made here
+            found = [
+                self._format_record_with_expand(record)
+                for filter_str in filters
+                for record in self.pb.collection(self.COLLECTION_NAME).get_full_list(
+                    query_params={"filter": filter_str, "expand": "original_request,original_request.requester"}
+                )
+            ]
+            found.sort(key=lambda item: item["created"] or "", reverse=True)
+            return found[offset : offset + limit], len(found)
 
         # Calculate page number from offset
         page = (offset // limit) + 1 if limit > 0 else 1
@@ -193,7 +197,7 @@ class DebugParseRepository:
             page=page,
             per_page=limit,
             query_params={
-                "filter": filter_str,
+                "filter": filters[0],
                 "sort": "-created",
                 "expand": "original_request,original_request.requester",
             },
@@ -201,6 +205,18 @@ class DebugParseRepository:
 
         items = [self._format_record_with_expand(record) for record in result.items]
         return items, result.total_items
+
+    @staticmethod
+    def _filters(original_request_ids: list[str] | None, source_field: str | None) -> list[str]:
+        """The filters that together find these results: one per BATCH_SIZE answers, none for no answers."""
+        field = f'original_request.field = "{pb_escape(source_field)}"' if source_field else ""
+        if original_request_ids is None:
+            return [field]
+        filters = []
+        for batch_ids in batched(original_request_ids, BATCH_SIZE, strict=False):
+            answers = "(" + " || ".join(f'original_request = "{pb_escape(rid)}"' for rid in batch_ids) + ")"
+            filters.append(f"{answers} && {field}" if field else answers)
+        return filters
 
     def delete_by_original_request(self, original_request_id: str) -> bool:
         """Delete debug results for an original request.
@@ -810,32 +826,27 @@ class DebugParseRepository:
 
     def clear_by_filter(
         self,
-        session_id: str | None = None,
+        original_request_ids: list[str] | None = None,
         source_field: str | None = None,
     ) -> int:
         """Delete debug results matching the given filters.
 
         Args:
-            session_id: Optional PocketBase session ID to filter by
+            original_request_ids: Only the results of these original_bunk_requests (none of them: no results)
             source_field: Optional source field to filter by
 
         Returns:
             Number of records deleted, or -1 on error
         """
         try:
-            # Build filter
-            filters = []
-            if session_id:
-                filters.append(f'session = "{pb_escape(session_id)}"')
-            if source_field:
-                filters.append(f'original_request.field = "{pb_escape(source_field)}"')
-
-            filter_str = " && ".join(filters) if filters else ""
-
-            # Get matching records
-            result = self.pb.collection(self.COLLECTION_NAME).get_full_list(
-                query_params={"filter": filter_str} if filter_str else {}
-            )
+            # All are read before the first is deleted
+            result = [
+                record
+                for filter_str in self._filters(original_request_ids, source_field)
+                for record in self.pb.collection(self.COLLECTION_NAME).get_full_list(
+                    query_params={"filter": filter_str} if filter_str else {}
+                )
+            ]
 
             if not result:
                 return 0

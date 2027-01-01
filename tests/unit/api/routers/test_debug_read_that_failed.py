@@ -108,6 +108,7 @@ def client(pocketbase: FakePocketBase) -> Iterator[TestClient]:
 
 
 LIST = ("GET", "/api/debug/parse-analysis", None)
+OF_SESSION = ("GET", f"/api/debug/parse-analysis?session_cm_id={SESSION}", None)
 ONE = ("GET", f"/api/debug/parse-analysis/{PARSED_ID}", None)
 BY_REQUEST = ("GET", f"/api/debug/parse-result/{ORIGINAL_ID}", None)
 MANY = ("POST", "/api/debug/parse-results-batch", [ORIGINAL_ID])
@@ -119,7 +120,7 @@ CLEAR_ONE = ("DELETE", f"/api/debug/parse-analysis/by-original/{ORIGINAL_ID}", N
 
 READ_BY = [
     (LIST, PARSED),
-    (("GET", f"/api/debug/parse-analysis?session_cm_id={SESSION}", None), SESSIONS),
+    *((OF_SESSION, table) for table in (SESSIONS, "attendees", ORIGINALS, PARSED)),
     (ONE, PARSED),
     *((BY_REQUEST, table) for table in (ORIGINALS, PARSED, REQUESTS)),
     *((MANY, table) for table in (ORIGINALS, PARSED, REQUESTS)),

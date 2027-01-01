@@ -193,7 +193,10 @@ export interface DualSourceParseResult {
   production_result: ParseResultData | null
 }
 
+/** CampMinder reuses session IDs, so what is filtered always says its season too. */
 export interface ScopedClearFilters {
+  year: number
+  requester_name?: string | undefined
   session_cm_ids?: number[] | undefined
   source_field?: SourceFieldType | undefined
 }
@@ -291,12 +294,14 @@ export const debugService = {
     filters?: ScopedClearFilters
   ): Promise<ClearAnalysisResponse> {
     const params = new URLSearchParams()
+    if (filters) params.set('year', String(filters.year))
     if (filters?.session_cm_ids) {
       filters.session_cm_ids.forEach((cmId) => {
         params.append('session_cm_id', String(cmId))
       })
     }
     if (filters?.source_field) params.set('source_field', filters.source_field)
+    if (filters?.requester_name) params.set('requester_name', filters.requester_name)
 
     const url = `${API_BASE}/parse-analysis${params.toString() ? `?${params}` : ''}`
     const response = await fetchWithAuth(url, {
