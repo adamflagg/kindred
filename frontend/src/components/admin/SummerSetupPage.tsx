@@ -85,7 +85,12 @@ export function SummerSetupPage() {
       for (const [key, value] of Object.entries(editedValues)) {
         await updateConfig.mutateAsync({ key, value })
       }
-      setEditedValues({})
+      // What was typed while the save ran was not sent, so it stays.
+      setEditedValues((now) =>
+        Object.fromEntries(
+          Object.entries(now).filter(([key, value]) => value !== editedValues[key])
+        )
+      )
       toast.success(`Saved ${Object.keys(editedValues).length} changes`)
     } catch (error) {
       toast.error(`Failed to save: ${error instanceof Error ? error.message : 'Unknown error'}`)

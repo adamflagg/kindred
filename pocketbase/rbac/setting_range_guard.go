@@ -19,10 +19,11 @@ type settingRange struct {
 	Type string   `json:"data_type"`
 }
 
-// registerSettingRangeGuard refuses a setting's value outside its own range. Summer > Setup
-// saves straight to PocketBase, and with such a value stored every Optimize fails and FastAPI
-// does not start (bunking/config/loader.py). The page refuses it first
-// (frontend/src/utils/settingRange.ts); this holds for PocketBase's own admin screen too.
+// registerSettingRangeGuard refuses a setting's value outside the range its row names. Summer >
+// Setup saves straight to PocketBase, and a stored value the API can't work with fails every
+// Optimize and keeps FastAPI from starting (bunking/config/loader.py). The row's range can be
+// narrower than the API's own (CONFIG_SCHEMA): the row's is the one kept. The page refuses the
+// value first (frontend/src/utils/settingRange.ts); this holds for PocketBase's own admin screen too.
 func registerSettingRangeGuard(app core.App) {
 	app.OnRecordCreateRequest("config").BindFunc(guardSettingRange)
 	app.OnRecordUpdateRequest("config").BindFunc(guardSettingRange)

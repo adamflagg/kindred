@@ -277,6 +277,9 @@ describe('SectionCard number box', () => {
     ['', BOOST, 'Must be a number from 1 to 10'],
     ['10001', PENALTY, 'Must be a whole number from 0 to 10,000'],
     ['.5', PENALTY, 'Must be a whole number from 0 to 10,000'],
+    // Whole, but the server keeps these as text the API can't read
+    ['05.0', PENALTY, 'Must be a whole number from 0 to 10,000'],
+    ['.5e1', PENALTY, 'Must be a whole number from 0 to 10,000'],
   ])('says which numbers it takes when %j is typed', (typed, metadata, line) => {
     box(2, metadata, { 'objective.made_up_setting': typed })
     expect(screen.getByText(line)).toBeVisible()

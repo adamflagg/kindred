@@ -277,7 +277,9 @@ describe('SummerSetupPage', () => {
       })
       save()
       await waitFor(() => {
-        expect(said).toHaveBeenCalledTimes(1)
+        expect(said).toHaveBeenCalledWith(
+          'Nothing saved. Second Setting: Must be a number from 1 to 10'
+        )
       })
       expect(mutateAsync).not.toHaveBeenCalled()
     })
@@ -291,6 +293,25 @@ describe('SummerSetupPage', () => {
         expect(mutateAsync.mock.calls).toEqual([[{ key: 'objective.second', value: '10' }]])
       })
       expect(said).not.toHaveBeenCalled()
+    })
+
+    it('keeps a number typed while the save runs', async () => {
+      const { mutateAsync } = openTwo()
+      let finish = () => {}
+      mutateAsync.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finish = resolve
+        })
+      )
+      type('2', '5')
+      save()
+      type('3', '7')
+      finish()
+      await waitFor(() => {
+        expect(screen.queryByDisplayValue('5')).toBeNull()
+      })
+      expect(screen.getByDisplayValue('7')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /^Save/ })).toHaveTextContent('Save 1')
     })
   })
 })
