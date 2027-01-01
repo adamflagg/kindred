@@ -18,7 +18,6 @@ from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 from bunking.auth_middleware import get_current_user
 from bunking.rbac.permissions import ALL_PERMISSIONS
 from tests.unit.api.routers.test_scenario_assignment_moves import (
-    AG8,
     DRAFT,
     EMMA,
     G9,
@@ -36,7 +35,6 @@ from tests.unit.api.routers.test_scenario_assignment_moves import (
 )
 
 RUN = "11111111-2222-4333-8444-555555555555"
-CABINS = {G9: "G-9", G10: "G-10", AG8: "AG-8"}
 NAMES = {
     EMMA: ("Pilar", "Birdsong"),
     OLIVIA: ("Quiana", "Voss"),
@@ -62,8 +60,6 @@ class SolverPocketBase(FakePocketBase):
     def __init__(self) -> None:
         super().__init__()
         self.failing_reads: set[str] = set()
-        for row in self.tables["bunks"].values():
-            row["name"] = CABINS[row["cm_id"]]
         for row in self.tables["persons"].values():
             row["first_name"], row["last_name"] = NAMES[row["cm_id"]]
         self.tables["attendees"] = {

@@ -51,7 +51,7 @@
  *
  * ⚠️ A DELIBERATE divergence from summer, stated here because the root
  * CLAUDE.md requires one to be justified where it happens:
- * `session/useCamperMovement.ts` fires `toast.success('Camper moved
+ * `components/BunkingBoardByArea.tsx` fires `toast.success('Camper moved
  * successfully')`. Summer's move changes a value in a dense table where
  * nothing else marks the write; this board draws or removes a whole card.
  * Errors still toast on both surfaces.

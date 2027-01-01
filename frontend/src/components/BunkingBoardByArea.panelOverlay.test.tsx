@@ -128,7 +128,7 @@ const makeBaseProps = () => ({
   ] as unknown as Camper[],
   selectedArea: 'all' as const,
   onAreaChange: vi.fn(),
-  onCamperMove: vi.fn(async () => {}),
+  onCamperMove: vi.fn(async () => true),
   onCampersMove: vi.fn(async () => {}),
 })
 

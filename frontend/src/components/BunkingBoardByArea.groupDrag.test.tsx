@@ -131,12 +131,16 @@ describe('BunkingBoardByArea — dragging a lock group', () => {
     )
   })
 
-  it('shows one error toast, saying nobody was moved, when the group fails', async () => {
-    onCampersMove.mockRejectedValue(new BatchMoveError('conflict', 409))
+  it('shows one error toast, saying nobody was moved and why, when the group fails', async () => {
+    onCampersMove.mockRejectedValue(
+      new BatchMoveError('Someone else changed this at the same time.', 409)
+    )
     await drag('1:1000001', 'bunk-g10')
 
     await waitFor(() => expect(error).toHaveBeenCalledTimes(1))
-    expect(error).toHaveBeenCalledWith('Group move failed — nobody was moved')
+    expect(error).toHaveBeenCalledWith(
+      'Group move failed — nobody was moved. Someone else changed this at the same time.'
+    )
     expect(success).not.toHaveBeenCalled()
   })
 
