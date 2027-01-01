@@ -19,6 +19,7 @@ import {
   create,
   factsPrice,
   fetchWithAuth,
+  MARKED_AT,
   pricePuts,
   putPaths,
   refusePut,
@@ -425,6 +426,47 @@ describe('one box for all the B*Mitzvah sessions', () => {
       ])
     )
   })
+})
+
+describe('a shared fee whose first session is marked cancelled', () => {
+  it.each([
+    ['B\\*Mitzvah', 'bmitzvah'],
+    ['SCIT', 'scit'],
+    ['TLI', 'tli'],
+  ])(
+    '%s: Save writes it to that session too, and the card shows nothing of it',
+    async (label, type) => {
+      backend.sessions = [
+        ...SESSIONS.filter((s) => s.session_type !== 'bmitzvah'),
+        {
+          ...session(8001, 'Marked One', type, '2027-06-15', '2027-07-03'),
+          cancelled_at: MARKED_AT,
+        },
+        session(8002, 'Running One', type, '2027-06-16', '2027-07-03'),
+      ]
+      facts([factsPrice(8001, 900), factsPrice(8002, 950)])
+      const user = userEvent.setup()
+      renderSeasonSetup(2027)
+      const fee = await findBox(`${label} Fee`)
+      expect(fee).toHaveValue('950')
+      expect(screen.queryByText('fees differ')).toBeNull()
+      expect(screen.queryByText(/one fee for all/)).toBeNull()
+      expect(noSaveButton()).toBe(true)
+
+      await user.clear(fee)
+      await user.type(fee, '1000')
+      await user.click(saveButton())
+      await waitFor(() =>
+        expect(sent()).toEqual([
+          [
+            [8002, 1000],
+            [8001, 1000],
+          ],
+        ])
+      )
+      expect(document.body.textContent).not.toContain('Marked One')
+    }
+  )
 })
 
 describe('a shared box whose first session has no fee', () => {

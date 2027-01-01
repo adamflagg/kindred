@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import toast from 'react-hot-toast'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { box, findBox, renderSeasonSetup } from '../../../test/renderSeasonSetup'
+import { box, findBox, renderSeasonSetup, retype } from '../../../test/renderSeasonSetup'
 import {
   MARKED_AT,
   backend,
@@ -265,6 +265,26 @@ describe('Save', () => {
     expect(await findBox('Session 3 Goal')).toHaveValue('180')
     expect(box('Session 3 Fee')).toHaveValue('4,000')
     expect(document.querySelector('[data-row=session_2003]')).not.toBeNull()
+  })
+
+  it('a session whose mark comes off holds the fee its program got meanwhile', async () => {
+    const marked = { cancelled_at: MARKED_AT }
+    backend.sessions = backend.sessions.map((s) => (s['cm_id'] === 7001 ? { ...s, ...marked } : s))
+    backend.facts[2027]?.prices.push(factsPrice(7001, 900), factsPrice(7002, 900))
+    const user = userEvent.setup()
+    renderSeasonSetup(2027, 2027)
+    await findBox('B\\*Mitzvah Fee')
+    await retype(user, 'B\\*Mitzvah Fee', '1000')
+    await user.click(button('Save'))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1))
+
+    await user.click(button('Cancelled sessions…'))
+    await waitFor(() => expect(tick('B\\*Mitzvah Year 1')).toBeChecked())
+    await user.click(tick('B\\*Mitzvah Year 1'))
+    await user.click(button('Save'))
+    expect(await screen.findByText('one fee for all 2 sessions')).toBeInTheDocument()
+    expect(box('B\\*Mitzvah Fee')).toHaveValue('1,000')
+    expect(screen.queryByText('fees differ')).toBeNull()
   })
 
   it('leaves no read in this browser as it was: lists, figures, weekends and aid', async () => {

@@ -6,14 +6,20 @@ import {
   useSeasonFacts,
   useSetSessionPrices,
   type SeasonFacts,
+  type SessionPriceChange,
 } from '../../../hooks/useSeasonFacts'
 import { useSessionLineages } from '../../../hooks/useSessionLineages'
 import { pb } from '../../../lib/pocketbase'
-import { runningOnly } from '../../../utils/cancelled'
+import { isCancelled, runningOnly } from '../../../utils/cancelled'
 import { queryKeys, userDataOptions } from '../../../utils/queryKeys'
 import { liveOnly } from '../../../utils/retired'
 import type { SessionLineageMap } from '../../../utils/sessionLineage'
-import { SUMMER_CAMP_TYPES } from '../../../utils/sessionTypePredicates'
+import {
+  SUMMER_CAMP_TYPES,
+  getSummerWindow,
+  registrationSection,
+} from '../../../utils/sessionTypePredicates'
+import { sortSessionsByDate } from '../../../utils/sessionUtils'
 import {
   buildPreview,
   figureWrites,
@@ -23,7 +29,7 @@ import {
   type PopulatePreview,
   type SessionData,
 } from '../populateUtils'
-import { FEE_FIELDS, adultRegWeekends, setupNames } from './seasonSetupModel'
+import { FEE_FIELDS, adultRegWeekends, buildRows, setupNames } from './seasonSetupModel'
 import { refreshConfigReads } from './useSeasonSetup'
 
 export const COPY_GROUPS = ['dates', 'grades', 'caps', 'goals', 'fees'] as const
@@ -38,6 +44,8 @@ export interface CopyOutcome {
 }
 
 interface CopySession extends SessionData {
+  start_date: string
+  end_date: string
   retired_at?: string | null
   cancelled_at?: string | null
 }
@@ -158,6 +166,32 @@ function previewOf(
   )
 }
 
+/**
+ * What the copied fees add for this year's sessions marked cancelled: one that shares the card's box with a session
+ * just given a fee takes what the box then shows, as Save writes it (`SetupRow.cancelledCmIds`).
+ */
+function cancelledFees(
+  year: number,
+  sessions: readonly CopySession[],
+  facts: SeasonFacts,
+  copied: readonly SessionPriceChange[]
+): SessionPriceChange[] {
+  const copiedFee = new Map(copied.map((p) => [p.cm_id, p.price]))
+  const holders = new Set(facts.prices.filter((p) => p.placeholder).map((p) => p.cm_id))
+  const window = getSummerWindow([...sessions])
+  const season = sortSessionsByDate(liveOnly(sessions).filter((s) => !holders.has(s.cm_id))).map(
+    (s) => ({ ...s, section: registrationSection(s, window), parent_id: s.parent_id ?? null })
+  )
+  const marked = season.filter((s) => isCancelled(s.cancelled_at))
+  return buildRows(runningOnly(season), [], [], facts, year, marked).flatMap((row) => {
+    if (!row.priceCmIds.some((id) => copiedFee.has(id))) return []
+    const now = row.priceCmIds.map((id, i) => row.memberPrices[i] ?? copiedFee.get(id) ?? null)
+    const price = now.find((p) => p !== null) ?? null
+    const rates = { family_rate_standard: null, family_rate_infant: null }
+    return row.cancelledCmIds.map((cm_id) => ({ cm_id, price, ...rates }))
+  })
+}
+
 export function useCopyFromLastYear(year: number, open: boolean) {
   const lastYear = year - 1
   const queryClient = useQueryClient()
@@ -231,7 +265,7 @@ export function useCopyFromLastYear(year: number, open: boolean) {
    * This year's values as they are at this moment. The panel may have been open a while, and a value someone else has
    * set since must stay: Copy fills blanks only. A failed read rejects before anything is written.
    */
-  const readAgain = async (): Promise<PopulatePreview | null> => {
+  const readAgain = async (): Promise<{ from: PopulatePreview; current: SeasonReads } | null> => {
     if (!last || !now || !lineages) return null
     // By key, never the hooks' own `refetch`: that answers with the season on screen when it lands, and staff can
     // switch seasons meanwhile.
@@ -248,26 +282,23 @@ export function useCopyFromLastYear(year: number, open: boolean) {
       fresh<SeasonFacts>(queryKeys.seasonFacts(year)),
     ])
     if (!dates || !grades || !goals || !facts) return null
-    return previewOf(
-      year,
-      last,
-      {
-        sessions: now.sessions,
-        dates,
-        grades,
-        goals,
-        // A lock that arrived since is the server's to refuse, in its own words: dropping the fees here would be silent.
-        facts: { ...facts, locked: now.facts.locked },
-      },
-      lineages
-    )
+    const current: SeasonReads = {
+      sessions: now.sessions,
+      dates,
+      grades,
+      goals,
+      // A lock that arrived since is the server's to refuse, in its own words: dropping the fees here would be silent.
+      facts: { ...facts, locked: now.facts.locked },
+    }
+    return { from: previewOf(year, last, current, lineages), current }
   }
 
   /** Write the ticked groups' blanks, and stop at the first one refused. A failed check rejects: nothing was written. */
   const copy = async (groups: ReadonlySet<CopyGroup>): Promise<CopyOutcome> => {
     const outcome: CopyOutcome = { values: 0, saved: [], failed: null }
-    const from = await readAgain()
-    if (from === null) return outcome
+    const again = await readAgain()
+    if (again === null) return outcome
+    const { from, current } = again
     const config = pb.collection('config')
     const subcategory = String(year)
     const written = { any: false, part: '' }
@@ -338,7 +369,8 @@ export function useCopyFromLastYear(year: number, open: boolean) {
     // leaves the values above already saved and refreshed.
     const fees = groups.has('fees') ? from.priceItems.filter((p) => !p.existing) : []
     if (fees.length > 0 && outcome.failed === null) {
-      const prices = fees.map((p) => ({ cm_id: p.targetCmId, ...p.previous }))
+      const copied = fees.map((p) => ({ cm_id: p.targetCmId, ...p.previous }))
+      const prices = [...copied, ...cancelledFees(year, current.sessions, current.facts, copied)]
       await write('fees', setPrices.mutateAsync({ year, prices }), fees.length).catch(refuse)
     }
     return outcome

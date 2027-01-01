@@ -486,6 +486,74 @@ describe('priceWrites', () => {
   })
 })
 
+describe('priceWrites with a session marked cancelled', () => {
+  const MARKED = [
+    session(5003, 'Third Training', 'scit', 'teen', '2027-06-14', '2027-07-03'),
+    session(5004, 'Fall Training', 'scit', 'downTheMountain', '2027-10-01', '2027-10-03'),
+    session(1009, 'Session 9', 'main', 'summer', '2027-06-14', '2027-06-26'),
+    session(7009, 'B*Mitzvah Year 9', 'bmitzvah', 'downTheMountain', '2026-09-09', '2027-05-01'),
+  ]
+  const withMarked = (prices: Price[] = [], locked = false) =>
+    buildRows(SESSIONS, [], [], facts([PAIRED, ...prices], locked), 2027, MARKED)
+  const scit = (rows: SetupRow[], edits: SeasonEdits) =>
+    priceWrites(shownRows(rows, edits)).map((w) => [w.cm_id, w.price])
+
+  it('writes a shared fee to the marked ones in its own box, and to no other', () => {
+    const rows = withMarked([5001, 5002, 5003].map((id) => price(id, { price: 1500 })))
+    expect(scit(rows, type(rows, {}, 'type_scit', 'price', 1600))).toEqual([
+      [5001, 1600],
+      [5002, 1600],
+      [5003, 1600],
+    ])
+  })
+
+  it('clears it there too', () => {
+    const rows = withMarked([5001, 5002, 5003].map((id) => price(id, { price: 1500 })))
+    expect(scit(rows, type(rows, {}, 'type_scit', 'price', null))).toEqual([
+      [5001, null],
+      [5002, null],
+      [5003, null],
+    ])
+  })
+
+  it('changes nothing on the card: no row, no count, no difference, no Save for it alone', () => {
+    const prices = [
+      price(5001, { price: 1500 }),
+      price(5002, { price: 1500 }),
+      price(5003, { price: 900 }),
+    ]
+    const rows = withMarked(prices)
+    const same = rowsOf(prices)
+    const seen = (r: SetupRow) => ({ ...r, cancelledCmIds: [] })
+    expect(rows.map(seen)).toEqual(same.map(seen))
+    expect(scit(rows, {})).toEqual([])
+  })
+
+  it('goes along when Save gives one fee to sessions that differ', () => {
+    const rows = withMarked([price(5001, { price: 1500 }), price(5003, { price: 900 })])
+    expect(scit(rows, {})).toEqual([
+      [5002, 1500],
+      [5003, 1500],
+    ])
+  })
+
+  // The server refuses the whole PUT over a fee set before Round 1 posted, and over one that does not run.
+  it('leaves out one that the server would refuse', () => {
+    const locked = withMarked([price(5003, { price: 900 })], true)
+    expect(scit(locked, type(locked, {}, 'type_scit', 'price', 1600))).toEqual([
+      [5001, 1600],
+      [5002, 1600],
+    ])
+    const off = withMarked([price(5003, { not_running: true })])
+    expect(scit(off, type(off, {}, 'type_scit', 'price', 1600))).toEqual([
+      [5001, 1600],
+      [5002, 1600],
+    ])
+    const blank = withMarked([], true)
+    expect(scit(blank, type(blank, {}, 'type_scit', 'price', 1600))).toContainEqual([5003, 1600])
+  })
+})
+
 const STORED = { records: [] as ConfigRow[], deadline: null }
 
 describe('the season line (dates, deadline, limited at)', () => {

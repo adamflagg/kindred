@@ -974,6 +974,51 @@ describe("last year's fees, once ticked", () => {
     ])
   })
 
+  it('reach a session marked cancelled that shares its fee with one that runs', async () => {
+    const marked = (cm_id: number, type: string, extra: Record<string, unknown> = {}) =>
+      session(2026, cm_id, `Marked ${String(cm_id)}`, type, { cancelled_at: MARKED_AT, ...extra })
+    backend.sessions = [
+      ...SESSIONS,
+      ...bothYears(5001, 'Counselor Training', 'scit'),
+      ...bothYears(7001, 'B*Mitzvah Year 1', 'bmitzvah'),
+      ...bothYears(7002, 'B*Mitzvah Year 2', 'bmitzvah'),
+      ...bothYears(8001, 'Leadership', 'tli'),
+      marked(5002, 'scit'),
+      marked(5003, 'scit', { start_date: '2026-10-01', end_date: '2026-10-03' }), // its own fee
+      marked(7003, 'bmitzvah'),
+      marked(7004, 'bmitzvah'), // does not run
+      marked(8002, 'tli'), // nothing is copied to its program
+      marked(1009, 'main'),
+    ]
+    facts({
+      previous: [
+        ...LAST_FEES,
+        factsPrice(5001, 1500),
+        factsPrice(7001, 900),
+        factsPrice(7002, 900),
+        factsPrice(8001, 2000),
+      ],
+      current: [
+        factsPrice(5002, 1400),
+        factsPrice(7001, 950),
+        factsPrice(7004, null, { not_running: true }),
+        factsPrice(8001, 2100),
+      ],
+    })
+    await copyFees()
+    const sent = (pricePuts()[0] ?? []).toSorted((a, b) => Number(a.cm_id) - Number(b.cm_id))
+    expect(sent.map((p) => [p.cm_id, p.price])).toEqual([
+      [1001, 3400],
+      [1002, 6800],
+      [5001, 1500],
+      [5002, 1500],
+      [7002, 900],
+      // What the card's box shows: the first session's own fee, not the one copied beside it.
+      [7003, 950],
+    ])
+    expect(document.body.textContent).not.toContain('Marked')
+  })
+
   it("follow a renamed weekend's lineage, never a name", async () => {
     backend.sessions = [
       ...SESSIONS,

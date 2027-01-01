@@ -102,6 +102,11 @@ export interface SetupRow {
   priceCmIds: number[]
   /** What each of `priceCmIds` holds today, in the same order. */
   memberPrices: Array<number | null>
+  /**
+   * Sessions marked cancelled that share this row's fee. Save writes it to them too, so that one whose mark comes off
+   * does not bring an old fee back. The card says nothing of them.
+   */
+  cancelledCmIds: number[]
   /** How many sessions the row stands for. */
   sessions: number
   /** The sessions behind one box hold different fees: it shows the first, and a save writes it to all. */
@@ -255,7 +260,9 @@ export function buildRows(
   gradeRecords: readonly ConfigRow[],
   budgetRecords: readonly ConfigRow[],
   facts: SetupFacts,
-  year: number
+  year: number,
+  /** The season's sessions marked cancelled: none has a row. */
+  cancelled: readonly SetupSession[] = []
 ): SetupRow[] {
   const prices = new Map(facts.prices.map((p) => [p.cm_id, p]))
   const readOnlyOf = (cmId: number): ReadOnlyReason | null =>
@@ -287,6 +294,13 @@ export function buildRows(
     // The first fee found, so a fee that exists shows even when the first session has none; Save then gives it to the
     // sessions without one (Adam, 2026-12-23; in a locked season, owner, scan decision 3 on #3549).
     const price = memberPrices.find((p) => p !== null) ?? null
+    // One the server would refuse is left out, as it would refuse the whole save.
+    const takesTheFee = (id: number) =>
+      readOnlyOf(id) === null && !(facts.locked && holdsAFee(prices.get(id)))
+    const cancelledCmIds = cancelled
+      .filter((x) => x.session_type === s.session_type && isCollapsed(x))
+      .map((x) => x.cm_id)
+      .filter(takesTheFee)
     const key = `type_${s.session_type}`
     const name = TYPE_ROW_NAMES[s.session_type] ?? s.session_type.toUpperCase()
     return {
@@ -300,6 +314,7 @@ export function buildRows(
       stored: { ...figures(key), ...NO_FEES, price },
       priceCmIds: members,
       memberPrices,
+      cancelledCmIds,
       sessions: all.length,
       feesDiffer: memberPrices.some((p) => p !== price),
       readOnly: writable.length > 0 ? null : readOnlyOf(s.cm_id),
@@ -338,6 +353,7 @@ export function buildRows(
       stored: { ...figures(key), ...fees },
       priceCmIds: [s.cm_id],
       memberPrices: [fees.price],
+      cancelledCmIds: [],
       sessions: 1,
       feesDiffer: false,
       readOnly: readOnlyOf(s.cm_id),
@@ -374,6 +390,7 @@ export function buildRows(
       stored: { ...figures(key), ...NO_FEES },
       priceCmIds: [],
       memberPrices: [],
+      cancelledCmIds: [],
       sessions: all.length,
       feesDiffer: false,
       readOnly: off.includes(null) ? null : (off[0] ?? null),
@@ -632,6 +649,7 @@ export function foldNames(rows: readonly SetupRow[]): string {
  * typing, because the card marks it: sessions behind one box that hold different fees. It never writes a blank over a
  * stored fee, nor a stored fee the server would refuse (one with cents), which would refuse the whole PUT over something
  * nobody typed.
+ * A fee that is written goes to the cancelled sessions sharing it as well; they alone never make a Save.
  */
 export function priceWrites(shown: readonly ShownRow[]): SessionPriceChange[] {
   return shown.flatMap((row) => {
@@ -647,7 +665,8 @@ export function priceWrites(shown: readonly ShownRow[]): SessionPriceChange[] {
         row.feesDiffer && isWholeFee(price) && held !== price && !(row.feesLocked && held !== null)
       )
     })
-    return members.map((cm_id) => ({ cm_id, price, family_rate_standard, family_rate_infant }))
+    const all = members.length > 0 ? [...members, ...row.cancelledCmIds] : []
+    return all.map((cm_id) => ({ cm_id, price, family_rate_standard, family_rate_infant }))
   })
 }
 

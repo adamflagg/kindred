@@ -4,7 +4,7 @@ import { pb } from '../lib/pocketbase'
 import { sortSessionsByDate } from '../utils/sessionUtils'
 import { queryKeys, userDataOptions } from '../utils/queryKeys'
 import { useAuth } from '../contexts/AuthContext'
-import { runningOnly } from '../utils/cancelled'
+import { isCancelled } from '../utils/cancelled'
 import { liveOnly } from '../utils/retired'
 import {
   getSummerWindow,
@@ -36,6 +36,18 @@ export type AdminSessionWithSection = AdminSession & { section: RegistrationSect
  * The read is the year's whole `camp_sessions` and the shaping is a `select`, so the key stays one per year.
  */
 export function useAdminSessions(year: number, hidden?: ReadonlySet<number>) {
+  return useSeasonSessions(year, false, hidden)
+}
+
+/**
+ * The cancelled ones `useAdminSessions` leaves out, from the same read: a fee that one of them shares with sessions on
+ * the card is saved to it too. None is ever shown.
+ */
+export function useCancelledAdminSessions(year: number, hidden?: ReadonlySet<number>) {
+  return useSeasonSessions(year, true, hidden)
+}
+
+function useSeasonSessions(year: number, cancelled: boolean, hidden?: ReadonlySet<number>) {
   const { isLoading } = useAuth()
 
   const select = useCallback(
@@ -44,12 +56,14 @@ export function useAdminSessions(year: number, hidden?: ReadonlySet<number>) {
       // session CampMinder no longer returns hidden: the card offers sessions to configure (PERSON-RETIRE, OD-08 "the
       // mix"; utils/retired.ts).
       const summerWindow = getSummerWindow(all)
-      const listed = runningOnly(liveOnly(all)).filter((s) => !hidden?.has(s.cm_id))
+      const listed = liveOnly(all).filter(
+        (s) => isCancelled(s.cancelled_at) === cancelled && !hidden?.has(s.cm_id)
+      )
       return sortSessionsByDate(
         listed.map((s) => ({ ...s, section: registrationSection(s, summerWindow) }))
       )
     },
-    [hidden]
+    [cancelled, hidden]
   )
 
   return useQuery({
