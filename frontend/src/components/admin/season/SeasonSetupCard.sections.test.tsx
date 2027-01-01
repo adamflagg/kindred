@@ -87,9 +87,9 @@ const facts = (locked = false) => {
     prices: [
       factsPrice(1001, 3500),
       factsPrice(4001, null, RATES(440, 110)),
-      factsPrice(4002, null, RATES(420, 105)),
+      factsPrice(4002, null, { not_running: true }),
       factsPrice(4005, null, RATES(400, 100)),
-      factsPrice(2001, 3000),
+      factsPrice(2001, 3000, { not_running: true }),
       factsPrice(7003, null, { placeholder: true }),
       factsPrice(6001, 300),
       factsPrice(7001, 300),
@@ -172,11 +172,23 @@ describe('SeasonSetupCard lists every running session, by section', () => {
     expect(screen.queryByText('Cancelled')).toBeNull()
   })
 
-  it('an all-gender cabin takes a Max of 0', async () => {
+  it('shows a not-running session read-only, with its mark', async () => {
+    renderSeasonSetup()
+    await screen.findByText('Adult Weekend')
+    expect(rowOf('session_4002').getByText('Not running')).toBeInTheDocument()
+    expect(box('Family Weekend 2 Fee')).toBeDisabled()
+    expect(box('Family Weekend 2 Infant fee')).toBeDisabled()
+    expect(box('Family Weekend 1 Fee')).toBeEnabled()
+  })
+
+  it('a not-running all-gender cabin still takes a Max and a goal, so its 0 can be typed', async () => {
     // Owner, 2026-12-26: with none its session's Max stays "not set". A 0 is no places.
     const user = userEvent.setup()
     renderSeasonSetup()
     await screen.findByText('Adult Weekend')
+    expect(rowOf('session_2001').getByText('Not running')).toBeInTheDocument()
+    expect(gradePicker('AG 1 Min Grade')).toBeDisabled()
+    expect(box('AG 1 Goal')).toBeEnabled()
     await user.type(box('AG 1 Max'), '0')
     await user.click(saveButton())
     await waitFor(() =>
@@ -187,7 +199,7 @@ describe('SeasonSetupCard lists every running session, by section', () => {
     expect(pricePuts()).toEqual([])
   })
 
-  it('writes only the row that was edited', async () => {
+  it('never writes a read-only row on Save', async () => {
     const user = userEvent.setup()
     renderSeasonSetup()
     await findBox('Adult Weekend Fee')
@@ -271,6 +283,8 @@ describe('SeasonSetupCard lists every running session, by section', () => {
     expect(screen.queryByRole('textbox', { name: 'Hebrew School Goal' })).toBeNull()
     expect(screen.queryByRole('textbox', { name: 'Hebrew Fee' })).toBeNull()
     expect(screen.queryByRole('textbox', { name: 'Fall Teen Interns Goal' })).toBeNull()
+    // Read-only as its fee is
+    expect(box('Family Weekend 2 Goal')).toBeDisabled()
   })
 
   it('saves those goals as Forecast reads them, each with its own key and nothing else', async () => {

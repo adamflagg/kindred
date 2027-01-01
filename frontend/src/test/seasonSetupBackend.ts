@@ -14,6 +14,7 @@ export interface FactsPrice {
   price: number | null
   family_rate_standard: number | null
   family_rate_infant: number | null
+  not_running: boolean
   placeholder: boolean
   inherits_from: number | null
 }
@@ -32,6 +33,7 @@ export const factsPrice = (
   price,
   family_rate_standard: null,
   family_rate_infant: null,
+  not_running: false,
   placeholder: false,
   inherits_from: null,
   ...extra,

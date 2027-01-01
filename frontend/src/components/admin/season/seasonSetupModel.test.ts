@@ -107,6 +107,7 @@ const price = (cm_id: number, extra: Partial<Price> = {}): Price => ({
   price: null,
   family_rate_standard: null,
   family_rate_infant: null,
+  not_running: false,
   placeholder: false,
   inherits_from: null,
   ...extra,
@@ -274,11 +275,13 @@ describe('edits lie over the stored values', () => {
     expect(fee(again, edits, 'session_1002')[0]).toBe(4100)
   })
 
-  it('ignores an edit on a fee that has since been locked', () => {
+  it('ignores an edit on a fee that has since been locked, or a session no longer running', () => {
     const edits = type(rowsOf([price(6001, { price: 500 })]), {}, 'session_6001', 'price', 550)
     const locked = rowsOf([price(6001, { price: 500 })], true)
     expect(fee(locked, edits, 'session_6001')[0]).toBe(500)
     expect(changeCount(locked, edits, STORED)).toBe(0)
+    const off = rowsOf([price(6001, { price: 500, not_running: true })])
+    expect(changeCount(off, edits, STORED)).toBe(0)
   })
 })
 
@@ -417,10 +420,12 @@ describe('fees by length', () => {
     expect(changeCount(after, edits, STORED)).toBe(1)
   })
 
-  it('never fills an AG row, nor from a fee that is not valid', () => {
-    const rows = rowsOf()
+  it('never fills a read-only, locked or AG row, nor from a fee that is not valid', () => {
+    const rows = rowsOf([price(1003, { not_running: true }), price(3002, { not_running: true })])
     const camp = type(rows, {}, 'session_1002', 'price', 4000)
+    expect(fee(rows, camp, 'session_1003')).toEqual([null, undefined])
     expect(row(shownRows(rows, camp), 'session_2001').filledFrom).toEqual({})
+    expect(fee(rows, type(rows, {}, 'session_3001', 'price', 3900), 'session_3002')[0]).toBeNull()
     const open = rowsOf()
     expect(fee(open, type(open, {}, 'session_1002', 'price', 40.5), 'session_1003')[0]).toBeNull()
     expect(fee(open, type(open, {}, 'session_1002', 'price', -5), 'session_1003')[0]).toBeNull()
@@ -532,10 +537,15 @@ describe('priceWrites with a session marked cancelled', () => {
     ])
   })
 
-  // The server refuses the whole PUT over a fee set before Round 1 posted.
-  it('leaves out one whose fee is locked', () => {
+  // The server refuses the whole PUT over a fee set before Round 1 posted. One that does not run is never written.
+  it('leaves out one whose fee is locked, and one that does not run', () => {
     const locked = withMarked([price(5003, { price: 900 })], true)
     expect(scit(locked, type(locked, {}, 'type_scit', 'price', 1600))).toEqual([
+      [5001, 1600],
+      [5002, 1600],
+    ])
+    const off = withMarked([price(5003, { not_running: true })])
+    expect(scit(off, type(off, {}, 'type_scit', 'price', 1600))).toEqual([
       [5001, 1600],
       [5002, 1600],
     ])
@@ -753,17 +763,18 @@ describe('problems', () => {
     expect(after(saved(null, null), 'capacity_override', 0)).toBeNull()
   })
 
-  // Registration's own mark decides what runs (#4126): a list an older version of the aid rules still holds does not.
-  it('a session an older version of the aid rules called not running takes every edit and is written', () => {
-    const off = { not_running: true } as Partial<Price>
-    const rows = rowsOf([price(1002, off)])
-    const edits = (
-      ['min_grade', 'capacity_override', 'participant_goal', 'price'] as const
-    ).reduce<SeasonEdits>((all, field) => type(rows, all, 'session_1002', field, 4), {})
-    const shown = shownRows(rows, edits)
-    const { values } = row(shown, 'session_1002')
-    expect([values.min_grade, values.capacity_override, values.participant_goal]).toEqual([4, 4, 4])
-    expect(priceWrites(shown).map((w) => [w.cm_id, w.price])).toContainEqual([1002, 4])
+  it('a not-running row takes no edit, but an all-gender cabin takes its Max and goal', () => {
+    const off = { not_running: true }
+    const edited = (prices: Price[], key: string) => {
+      const rows = rowsOf(prices)
+      const edits = (
+        ['min_grade', 'capacity_override', 'participant_goal'] as const
+      ).reduce<SeasonEdits>((all, field) => type(rows, all, key, field, 4), {})
+      const { values } = row(shownRows(rows, edits), key)
+      return [values.min_grade, values.capacity_override, values.participant_goal]
+    }
+    expect(edited([price(1002, off)], 'session_1002')).toEqual([null, null, null])
+    expect(edited([price(2001, off)], 'session_2001')).toEqual([null, 4, 4])
   })
 
   it('a fee of 0 reads as blank', () => {

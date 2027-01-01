@@ -81,6 +81,9 @@ export interface ConfigRow {
 export type SetupFacts = Pick<SeasonFacts, 'application_deadline' | 'locked' | 'prices'>
 type FactsPrice = SetupFacts['prices'][number]
 
+/** Why a row is read-only and never saved: the approved aid rules list it as not running. */
+export type ReadOnlyReason = 'notRunning'
+
 export interface SetupRow {
   /** `session_<cm_id>`, or `type_<session type>` for a row standing for every session of its type. */
   key: string
@@ -108,6 +111,7 @@ export interface SetupRow {
   sessions: number
   /** The sessions behind one box hold different fees: it shows the first, and a save writes it to all. */
   feesDiffer: boolean
+  readOnly: ReadOnlyReason | null
   /** Round 1 has posted and the row already holds a fee. */
   feesLocked: boolean
   /**
@@ -261,6 +265,8 @@ export function buildRows(
   cancelled: readonly SetupSession[] = []
 ): SetupRow[] {
   const prices = new Map(facts.prices.map((p) => [p.cm_id, p]))
+  const readOnlyOf = (cmId: number): ReadOnlyReason | null =>
+    prices.get(cmId)?.not_running ? 'notRunning' : null
   const figures = (key: string) => {
     const grades = gradeRecords.find((r) => r.config_key === gradeKey(key))
     return {
@@ -280,13 +286,18 @@ export function buildRows(
   /** CIT and SIT share one price, and so do all the B*Mitzvah sessions (owner rulings): one box, written to them all. */
   const typeRow = (s: SetupSession): SetupRow => {
     const all = sessions.filter((x) => x.session_type === s.session_type && isCollapsed(x))
-    const members = all.map((x) => x.cm_id)
+    const ids = all.map((x) => x.cm_id)
+    // A read-only member is never written; the row is read-only only when all are.
+    const writable = ids.filter((id) => readOnlyOf(id) === null)
+    const members = writable.length > 0 ? writable : ids
     const memberPrices = members.map((id) => prices.get(id)?.price ?? null)
     // The first fee found, so a fee that exists shows even when the first session has none; Save then gives it to the
     // sessions without one (Adam, 2026-12-23; in a locked season, owner, scan decision 3 on #3549).
     const price = memberPrices.find((p) => p !== null) ?? null
-    // Left out: one whose set fee is locked (the server would refuse the whole save over it).
-    const takesTheFee = (id: number) => !(facts.locked && holdsAFee(prices.get(id)))
+    // Left out: one that does not run, as on the card, and one whose set fee is locked (the server would refuse the
+    // whole save over it).
+    const takesTheFee = (id: number) =>
+      readOnlyOf(id) === null && !(facts.locked && holdsAFee(prices.get(id)))
     const cancelledCmIds = cancelled
       .filter((x) => x.session_type === s.session_type && isCollapsed(x))
       .map((x) => x.cm_id)
@@ -307,6 +318,7 @@ export function buildRows(
       cancelledCmIds,
       sessions: all.length,
       feesDiffer: memberPrices.some((p) => p !== price),
+      readOnly: writable.length > 0 ? null : readOnlyOf(s.cm_id),
       feesLocked: facts.locked && memberPrices.some((p) => p !== null),
       feeFrom: null,
       length: null,
@@ -345,6 +357,7 @@ export function buildRows(
       cancelledCmIds: [],
       sessions: 1,
       feesDiffer: false,
+      readOnly: readOnlyOf(s.cm_id),
       feesLocked: facts.locked && holdsAFee(own),
       feeFrom:
         s.session_type === 'ag'
@@ -366,6 +379,7 @@ export function buildRows(
     name: string,
     all: readonly SetupSession[]
   ): SetupRow => {
+    const off = all.map((s) => readOnlyOf(s.cm_id))
     return {
       key,
       takesGoal: true,
@@ -380,6 +394,7 @@ export function buildRows(
       cancelledCmIds: [],
       sessions: all.length,
       feesDiffer: false,
+      readOnly: off.includes(null) ? null : (off[0] ?? null),
       feesLocked: false,
       feeFrom: null,
       length: null,
@@ -418,7 +433,17 @@ export function buildRows(
 /** An all-gender cabin's session: its fee is its parent's, and its Max and goal are added to its parent's. */
 export const isCabin = (row: Pick<SetupRow, 'feeFrom'>) => row.feeFrom !== null
 
-const takesAFee = (row: SetupRow) => !row.feesLocked && row.feeFrom === null
+/**
+ * A read-only row takes nothing, except that a not-running cabin takes its Max and goal: with no Max it keeps its whole
+ * session's "not set", and a 0 says it has no places (owner, 2026-12-26). The goal comes with it, because a Max can't be
+ * below one typed before the cabin stopped running.
+ */
+export const takesField = (row: Pick<SetupRow, 'readOnly' | 'feeFrom'>, field: RowField): boolean =>
+  row.readOnly === null ||
+  (isCabin(row) && (field === 'capacity_override' || field === 'participant_goal'))
+
+const takesAFee = (row: SetupRow) =>
+  row.readOnly === null && !row.feesLocked && row.feeFrom === null
 
 /**
  * Set one box. A fee typed on a row with a length also fills the blank boxes of the same section and length, and
@@ -562,7 +587,7 @@ function maxProblem(row: Pick<ShownRow, 'values' | 'stored' | 'feeFrom'>): strin
   return max < goal ? "Max can't be below the goal" : null
 }
 
-/** The rows with the edits laid over them. An edit on a fee since locked is ignored. */
+/** The rows with the edits laid over them. An edit on a row no longer running, or a fee since locked, is ignored. */
 export function shownRows(rows: readonly SetupRow[], edits: SeasonEdits): ShownRow[] {
   const byKey = new Map(rows.map((r) => [r.key, r]))
   const own = rows.map((row) => {
@@ -570,7 +595,7 @@ export function shownRows(rows: readonly SetupRow[], edits: SeasonEdits): ShownR
     const filledFrom: Partial<Record<FeeField, string>> = {}
     for (const field of ROW_FIELDS) {
       const cell = edits[cellKey(row.key, field)]
-      if (cell === undefined) continue
+      if (cell === undefined || !takesField(row, field)) continue
       if (isFeeField(field)) {
         if (!takesAFee(row)) continue
         // A stored fee that arrived under a filled or kept-blank box (a Copy, another person) wins.
@@ -630,7 +655,7 @@ export function foldNames(rows: readonly SetupRow[]): string {
 export function priceWrites(shown: readonly ShownRow[]): SessionPriceChange[] {
   return shown.flatMap((row) => {
     // An AG fee is its parent's: never written (the server refuses one).
-    if (row.feeFrom !== null) return []
+    if (row.readOnly !== null || row.feeFrom !== null) return []
     const { price, family_rate_standard, family_rate_infant } = row.values
     const edited = changedFee(row)
     const members = row.priceCmIds.filter((_, i) => {

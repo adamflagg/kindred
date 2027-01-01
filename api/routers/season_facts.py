@@ -23,6 +23,7 @@ from api.schemas.season_facts import (
     SessionNamesRow,
     SessionPricesIn,
 )
+from api.services.financial_aid_rules_service import AidRulesRepository, FinancialAidRulesService
 from api.services.season_cancellations_service import (
     CancellationError,
     SeasonCancellationsRepository,
@@ -33,6 +34,7 @@ from api.services.season_facts_service import (
     PriceValidationError,
     SeasonFactsService,
     SeasonLockedError,
+    approved_not_running,
 )
 from api.services.session_names_service import SessionNamesRepository, SessionNamesService
 from api.utils.pb_error import PocketBaseRoute
@@ -58,9 +60,13 @@ def _service(editor: Editor | None = None) -> SeasonFactsService:
     # `editor` is who a save is logged as; a read has none.
     # A price write clears the same caches the deadline's config hook does (None names no sync, so everything that
     # reads camp_sessions clears).
+    # Which sessions are not running reads the RAW approved cost rules (not season facts), so a
+    # registrar without the aid view permission still gets the rows.
+    rules = FinancialAidRulesService(AidRulesRepository(pb, read_only=True))
     return SeasonFactsService(
         SeasonFactsRepository(pb, editor),
         invalidate=lambda: invalidate_server_caches(None),
+        not_running=lambda year: approved_not_running(rules, year),
     )
 
 

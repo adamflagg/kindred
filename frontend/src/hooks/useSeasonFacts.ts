@@ -5,8 +5,9 @@
  * season's Round 1 posts. Three readers share one key: that page's card, Season › Rules (read-only, with a link back), and
  * nothing else reads it directly (Camperships reads it through the approved rules and the server's report defaults).
  *
- * The read inherits the app's cache defaults. What keeps it fresh is every writer: the two saves below and a round posted
- * or undone (the lock) all go through `invalidateAidMoneyQueries`. They refresh every season's read, since Copy from last year reads two. The server refuses
+ * The read inherits the app's cache defaults. What keeps it fresh is every writer: the two saves below, a round posted
+ * or undone (the lock) and an approval of the aid rules (the sessions not running) all go through
+ * `invalidateAidMoneyQueries`. They refresh every season's read, since Copy from last year reads two. The server refuses
  * a locked save either way.
  */
 
