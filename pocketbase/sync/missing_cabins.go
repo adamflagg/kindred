@@ -26,8 +26,8 @@ type missingCabins struct {
 // fewer than 9 in 10 of the enrolled campers have a cabin, and adds them up by season, newest first. It
 // reads every season, whatever the reason the cabins are missing: a season loaded once whose cabin job
 // failed shows on no other standing screen. Quest, SCIT, TLI, B*Mitzvah and the weekends stay out,
-// because CampMinder often really has no cabins for them. The rule starts from the sign-ups, so staff,
-// who have a cabin and no sign-up, are never counted.
+// because CampMinder often really has no cabins for them. So does a cancelled session. The rule starts
+// from the sign-ups, so staff, who have a cabin and no sign-up, are never counted.
 //
 // A session counts from the end of the first nightly after its first day, not from that morning: a
 // cabin given in CampMinder on the first day must not read as missing before Kindred has asked for it.
@@ -42,7 +42,7 @@ func seasonsMissingCabins(app core.App, now time.Time) ([]missingCabins, error) 
 			FROM camp_sessions s
 			JOIN attendees a ON a.session = s.id AND a.year = s.year
 			WHERE s.session_type IN ('` + sessionTypeMain + `', '` + sessionTypeEmbedded + `', 'ag')
-			  AND s.` + retiredAtField + ` = '' AND a.` + retiredAtField + ` = '' AND a.status_id = 2
+			  AND s.` + retiredAtField + ` = '' AND s.` + RunningFilter + ` AND a.` + retiredAtField + ` = '' AND a.status_id = 2
 			  AND s.start_date != '' AND substr(s.start_date, 1, 10) < {:day}
 		), short AS (
 			SELECT session FROM enrolled GROUP BY session HAVING SUM(placed) * 10 < COUNT(*) * 9

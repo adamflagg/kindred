@@ -49,7 +49,8 @@ func newRequestImportTestApp(t *testing.T) core.App {
 	attendees.Fields.Add(&core.TextField{Name: "status"})
 	attendees.Fields.Add(&core.RelationField{Name: "person", CollectionId: persons.Id, MaxSelect: 1})
 	sessions := core.NewBaseCollection("camp_sessions")
-	sessions.Fields.Add(&core.TextField{Name: "session_type"}, &core.DateField{Name: "end_date"})
+	sessions.Fields.Add(&core.TextField{Name: "session_type"}, &core.DateField{Name: "end_date"},
+		&core.DateField{Name: CancelledAtField})
 	if err := app.Save(sessions); err != nil {
 		t.Fatalf("save camp_sessions: %v", err)
 	}

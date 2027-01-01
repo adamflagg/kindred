@@ -35,7 +35,7 @@ from ..schemas import (
     SocialGraphResponse,
 )
 from ..services.camp_calendar import default_season_year
-from ..services.session_utils import read_related_session_ids
+from ..services.session_utils import read_related_session_ids, refuse_cancelled_session
 from ..settings import get_settings
 
 logger = get_logger(__name__)
@@ -142,6 +142,8 @@ async def get_session_social_graph(
             f"Building social graph for session {session_cm_id}, year {year}"
             f"{f', scenario {scenario_id}' if scenario_id else ''}"
         )
+
+        await refuse_cancelled_session(session_cm_id, year, pb)
 
         # Check cache first. The cache key is scoped by scenario_id so that
         # production and scenario graphs are cached independently and cannot
@@ -432,6 +434,8 @@ async def get_bunk_social_graph(
             f"Building bunk social graph for bunk {bunk_cm_id}, session {session_cm_id}, year {year}"
             f"{f', scenario {scenario_id}' if scenario_id else ''}"
         )
+
+        await refuse_cancelled_session(session_cm_id, year, pb)
 
         # Get bunk details first
         try:

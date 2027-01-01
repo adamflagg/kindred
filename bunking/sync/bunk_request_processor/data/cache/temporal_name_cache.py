@@ -11,6 +11,7 @@ This eliminates SQL queries for name resolution and fixes the apostrophe bug
 
 from typing import Any
 
+from api.utils.cancelled import RUNNING_SIGN_UPS_FILTER
 from api.utils.location_label import person_city_only
 from api.utils.retired import LIVE_FILTER
 from api.utils.session_metrics import get_person_from_expand, get_session_from_expand
@@ -157,7 +158,7 @@ class TemporalNameCache:
             # Load attendees for current year with session expanded
             attendees = self.pb.collection("attendees").get_full_list(
                 query_params={
-                    "filter": f"year = {self.year} && {LIVE_FILTER}",
+                    "filter": f"year = {self.year} && {LIVE_FILTER} && {RUNNING_SIGN_UPS_FILTER}",
                     "expand": "session",
                 }
             )
@@ -244,7 +245,7 @@ class TemporalNameCache:
             # one row, so the pick decides something real.
             assignments = self.pb.collection("bunk_assignments").get_full_list(
                 query_params={
-                    "filter": f"year >= {min_year} && year < {self.year}",
+                    "filter": f"year >= {min_year} && year < {self.year} && {RUNNING_SIGN_UPS_FILTER}",
                     "expand": "person,bunk,session",
                     "sort": "id",
                 }

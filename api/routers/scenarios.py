@@ -48,6 +48,7 @@ from ..constants.collections import (
 from ..dependencies import graph_cache, pb
 from ..services.session_context import SessionContext, build_session_context
 from ..services.sweep_input_snapshot import snapshot_session_input
+from ..utils.cancelled import is_cancelled
 from ..utils.pb_error import PocketBaseRoute, batch_error_to_http, pb_error_to_http
 from ..utils.pb_filters import pb_escape
 from ..utils.session_metrics import get_session_from_expand
@@ -92,6 +93,15 @@ def _expanded_session(scenario_record: Any) -> Any:
     the difference. `get_session_from_expand` reads the right place.
     """
     return get_session_from_expand(scenario_record)
+
+
+async def _plan_of_a_running_session(scenario_id: str) -> Any:
+    """The plan, its session expanded. One of a cancelled session is not found, like the session itself: nothing may
+    change or delete it while the mark is on, or taking the mark off would not bring it back."""
+    scenario = await asyncio.to_thread(pb.collection(SAVED_SCENARIOS).get_one, scenario_id, {"expand": "session"})
+    if is_cancelled(_expanded_session(scenario)):
+        raise HTTPException(status_code=404, detail=f"Scenario {scenario_id} was not found")
+    return scenario
 
 
 def _session_cm_id(scenario_record: Any) -> int:
@@ -407,6 +417,8 @@ async def update_scenario(
         if not update_data:
             raise HTTPException(status_code=400, detail="No fields to update")
 
+        await _plan_of_a_running_session(scenario_id)
+
         update_data["updated"] = datetime.now(UTC).isoformat()
 
         scenario = await asyncio.to_thread(
@@ -422,6 +434,8 @@ async def update_scenario(
             description=str(getattr(scenario, "description", "")),
         )
 
+    except HTTPException:
+        raise
     except ClientResponseError as e:
         raise pb_error_to_http(e)
     except Exception as e:
@@ -435,7 +449,7 @@ async def delete_scenario(
 ) -> dict[str, str]:
     """Delete a scenario and all its data."""
     try:
-        scenario = await asyncio.to_thread(pb.collection(SAVED_SCENARIOS).get_one, scenario_id)
+        scenario = await _plan_of_a_running_session(scenario_id)
         scenario_year = int(getattr(scenario, "year", 0)) or None
 
         # Delete all related draft assignments first
@@ -458,6 +472,8 @@ async def delete_scenario(
 
         return {"message": f"Scenario '{getattr(scenario, 'name', scenario_id)}' deleted successfully"}
 
+    except HTTPException:
+        raise
     except ClientResponseError as e:
         raise pb_error_to_http(e)
     except Exception as e:
@@ -588,7 +604,7 @@ async def clear_scenario(
         # Expand session so we have cm_id (for cache invalidation), the PB id
         # (to scope the delete filter) and session_type (for the program
         # branch) in one round trip.
-        scenario = await asyncio.to_thread(pb.collection(SAVED_SCENARIOS).get_one, scenario_id, {"expand": "session"})
+        scenario = await _plan_of_a_running_session(scenario_id)
         scenario_session = _expanded_session(scenario)
         if scenario_session is None:
             # `saved_scenarios.session` is `cascadeDelete: false` (kindred#1879

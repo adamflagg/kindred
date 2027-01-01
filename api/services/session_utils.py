@@ -6,10 +6,31 @@ This module provides session-related utility functions used across multiple rout
 
 import asyncio
 
+from fastapi import HTTPException
+
+from api.utils.cancelled import is_cancelled
 from bunking.logging_config import get_logger
 from pocketbase import PocketBase
 
 logger = get_logger(__name__)
+
+
+def session_not_found(session_cm_id: int, year: int) -> HTTPException:
+    """The answer for a session that does not exist. A cancelled one gets the same."""
+    return HTTPException(
+        status_code=404,
+        detail=f"Session with CampMinder ID {session_cm_id} not found for year {year}",
+    )
+
+
+async def refuse_cancelled_session(session_cm_id: int, year: int, pb_client: PocketBase) -> None:
+    """For a route that answers from memory before it reads anything: 404 when staff marked the session cancelled."""
+    sessions = await asyncio.to_thread(
+        pb_client.collection("camp_sessions").get_full_list,
+        query_params={"filter": f"cm_id = {session_cm_id} && year = {year}"},
+    )
+    if any(is_cancelled(session) for session in sessions):
+        raise session_not_found(session_cm_id, year)
 
 
 async def read_related_session_ids(session_cm_id: int, year: int, pb_client: PocketBase) -> list[int]:
@@ -57,6 +78,8 @@ async def read_related_session_ids(session_cm_id: int, year: int, pb_client: Poc
     )
 
     for session in ag_sessions:
+        if is_cancelled(session):
+            continue
         cm_id = getattr(session, "cm_id", None)
         if cm_id is None or cm_id <= 0:
             logger.warning(

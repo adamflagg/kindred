@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 from api.constants.collections import BUNK_ASSIGNMENTS, CAMP_SESSIONS, STAFF
 from api.schemas.metrics import BunkStaffCabin, BunkStaffMember, BunkStaffResponse
 from api.services.pb_read import pb_read_all
+from api.utils.cancelled import RUNNING_SIGN_UPS_FILTER
 from api.utils.pb_filters import pb_escape
 from bunking.households.family_name import called_full_name
 
@@ -61,7 +62,11 @@ async def bunk_staff(pb: PocketBase, year: int, *, with_status: bool) -> BunkSta
         named = " || ".join(f'person = "{pb_escape(pb_id)}"' for pb_id in some)
         for record in await rows(
             BUNK_ASSIGNMENTS,
-            {"filter": f"year = {year} && ({named})", "expand": "session,bunk", "fields": _ASSIGNMENT_FIELDS},
+            {
+                "filter": f"year = {year} && ({named}) && {RUNNING_SIGN_UPS_FILTER}",
+                "expand": "session,bunk",
+                "fields": _ASSIGNMENT_FIELDS,
+            },
         ):
             session, bunk = record.expand.get("session"), record.expand.get("bunk")
             if not session or not bunk or not bunk.name:

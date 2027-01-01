@@ -700,7 +700,8 @@ func letWaitingAgesGo(app core.App, key answerKey, year int) error {
 // time. An answer names no session and the processor may file its requests under any the camper is
 // enrolled in, so all of them have to be over. Only session types with bunk requests count
 // (VALID_BUNKING_SESSION_TYPES in Python): a fall weekend does not reopen the summer. A session with
-// no end date is not over.
+// no end date is not over. One that staff marked cancelled is not still to come either, and where it is all
+// a camper had, its dates count as before: the mark alone must not open their requests to a sweep.
 func campersWhoseSummerIsOver(app core.App, year int, now time.Time) (map[int]bool, error) {
 	var ids []int
 	err := app.DB().NewQuery(`
@@ -710,7 +711,10 @@ func campersWhoseSummerIsOver(app core.App, year int, now time.Time) (map[int]bo
 		WHERE a.year = {:year} AND a.status_id = 2 AND a.` + retiredAtField + ` = ''
 		  AND s.session_type IN ('` + sessionTypeMain + `', '` + sessionTypeEmbedded + `', 'ag')
 		GROUP BY a.person_id
-		HAVING MIN(s.end_date) != '' AND MAX(substr(s.end_date, 1, 10)) < {:today}`).
+		HAVING COUNT(CASE WHEN s.` + RunningFilter + ` AND (s.end_date = '' OR substr(s.end_date, 1, 10) >= {:today})
+		             THEN 1 END) = 0
+		   AND (COUNT(CASE WHEN s.` + RunningFilter + ` THEN 1 END) > 0
+		        OR (MIN(s.end_date) != '' AND MAX(substr(s.end_date, 1, 10)) < {:today}))`).
 		Bind(dbx.Params{"year": year, "today": now.In(campLocation()).Format("2006-01-02")}).Column(&ids)
 	if err != nil {
 		return nil, fmt.Errorf("reading whose summer is over: %w", err)

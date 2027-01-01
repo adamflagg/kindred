@@ -35,7 +35,15 @@ func IsValidSession(session string) bool {
 // For AG sessions, also includes the parent main session.
 // For embedded sessions, returns just the session itself.
 // Returns nil for "all" or empty session (caller handles the unfiltered case).
+//
+// This is the session somebody asked for, so a cancelled one is an error like one that does not exist.
 func (r *SessionResolver) ResolveSessionCMIDs(session string, year int) ([]int, error) {
+	return r.resolveSessionCMIDs(session, year, false)
+}
+
+// resolveSessionCMIDs is ResolveSessionCMIDs; cancelledToo is for the nightly pass, which goes on copying a cancelled
+// weekend's people so that taking the mark off brings back today's.
+func (r *SessionResolver) resolveSessionCMIDs(session string, year int, cancelledToo bool) ([]int, error) {
 	if session == "" || session == DefaultSession {
 		return nil, nil
 	}
@@ -51,7 +59,7 @@ func (r *SessionResolver) ResolveSessionCMIDs(session string, year int) ([]int, 
 	if err != nil {
 		return nil, fmt.Errorf("querying session cm_id=%d: %w", cmID, err)
 	}
-	if len(sessions) == 0 {
+	if len(sessions) == 0 || (!cancelledToo && SessionIsCancelled(sessions[0])) {
 		return nil, fmt.Errorf("session cm_id=%d not found for year %d", cmID, year)
 	}
 
@@ -120,7 +128,7 @@ func (r *SessionResolver) GetPersonIDsForSessionAnyStatus(session string, year i
 }
 
 func (r *SessionResolver) personIDsForSession(session string, year int, enrolledOnly bool) ([]int, error) {
-	cmIDs, err := r.ResolveSessionCMIDs(session, year)
+	cmIDs, err := r.resolveSessionCMIDs(session, year, !enrolledOnly)
 	if err != nil {
 		return nil, err
 	}
@@ -181,7 +189,7 @@ func (r *SessionResolver) GetHouseholdIDsForSessionAnyStatus(session string, yea
 }
 
 func (r *SessionResolver) householdIDsForSession(session string, year int, enrolledOnly bool) ([]int, error) {
-	cmIDs, err := r.ResolveSessionCMIDs(session, year)
+	cmIDs, err := r.resolveSessionCMIDs(session, year, !enrolledOnly)
 	if err != nil {
 		return nil, err
 	}

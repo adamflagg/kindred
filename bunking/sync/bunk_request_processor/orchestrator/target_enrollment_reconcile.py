@@ -24,6 +24,8 @@ today's enrollment of the camper it names:
     - one declined for it that no longer fits → pending, needs_review.
     What staff approved, rejected, merged or made by hand stays.
 
+A session staff marked cancelled is not one anybody is enrolled in, but the mark alone changes no row here.
+
 "The session" is the one the request is filed under. When the other camper is not in it but shares
 another with the requester, who can be in two, the request moves there first (owner ruling, 2026-12-23),
 unless that session has ended.
@@ -51,6 +53,7 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass, replace
 from typing import Any, Literal
 
+from api.utils.cancelled import is_cancelled
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
 from api.utils.session_metrics import get_person_from_expand
@@ -343,6 +346,8 @@ def run_target_reconcile_phase(pb_client: Any, year: int) -> dict[str, int]:
         return _no_changes(errors=1)
 
     active_sessions_by_cm_id: dict[int, set[int]] = {}
+    before_marks: dict[int, set[int]] = {}  # the same with the sessions staff marked cancelled
+    any_marked = False
     bunking_session_ids: set[int] = set()
     sessions_over: set[int] = set()
     all_gender_sessions: set[int] = set()
@@ -355,7 +360,11 @@ def run_target_reconcile_phase(pb_client: Any, year: int) -> dict[str, int]:
         session_cm_id = _attendee_session_cm_id(a)
         if not person_id or session_cm_id is None:
             continue
-        active_sessions_by_cm_id.setdefault(int(person_id), set()).add(session_cm_id)
+        before_marks.setdefault(int(person_id), set()).add(session_cm_id)
+        if is_cancelled(_session(a)):
+            any_marked = True
+        else:
+            active_sessions_by_cm_id.setdefault(int(person_id), set()).add(session_cm_id)
         if person := get_person_from_expand(a):
             genders[int(person_id)] = (
                 person.get("gender") if isinstance(person, dict) else getattr(person, "gender", None)
@@ -401,6 +410,25 @@ def run_target_reconcile_phase(pb_client: Any, year: int) -> dict[str, int]:
         genders=genders,
         all_gender_sessions=all_gender_sessions,
     )
+    if any_marked:
+        # Marking a session cancelled changes no stored request, or taking the mark off could not bring back what
+        # staff approved. So only what enrollment alone also changes is changed, and for the same reason: the two that
+        # say where the friend is not are alike here, as either comes back when the friend does.
+        def same_change(a: TargetReconcileAction) -> tuple[str, str, str]:
+            return a.bunk_request_id, a.action, "" if a.reason in _REOPEN_ELIGIBLE_REASONS else a.reason
+
+        changed_anyway = {
+            same_change(a)
+            for a in compute_target_reconcile_actions(
+                bunk_requests=br_dicts,
+                active_sessions_by_cm_id=before_marks,
+                bunking_session_ids=bunking_session_ids,
+                sessions_over=sessions_over,
+                genders=genders,
+                all_gender_sessions=all_gender_sessions,
+            )
+        }
+        actions = [a for a in actions if same_change(a) in changed_anyway]
     # A move says "not in the request's own session" off the same table a decline does.
     held = [a for a in actions if a.action == "decline" or a.session_id]
     if held and (hold := _decline_hold_reason(pb_client, year)):

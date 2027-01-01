@@ -3,6 +3,7 @@ package sync
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -203,5 +204,59 @@ func TestTheSyncNeverWritesTheCancelledMark(t *testing.T) {
 	}
 	if scanned < 50 {
 		t.Fatalf("scanned %d files, which is not the sync", scanned)
+	}
+}
+
+// A sync button cannot be asked to run for a cancelled session, while the nightly pass goes on copying its people:
+// taking the mark off must not bring back stale ones.
+func TestNoSyncButtonRunsForACancelledSession(t *testing.T) {
+	t.Parallel()
+	const year = 2026
+	app, weekend := scopeSessionFixture(t, year)
+	addCancelledAt(t, app)
+	resolver := NewSessionResolver(app)
+	asked := map[string]func(string, int) ([]int, error){
+		"session":                  resolver.ResolveSessionCMIDs,
+		"enrolled people":          resolver.GetPersonIDsForSession,
+		"enrolled households":      resolver.GetHouseholdIDsForSession,
+		"one weekend's people":     resolver.GetOneWeekendPersonIDsAnyStatus,
+		"one weekend's households": resolver.GetOneWeekendHouseholdIDsAnyStatus,
+	}
+	mark := func(on string) {
+		t.Helper()
+		row := findByCMID(t, app, "camp_sessions", weekend, year)
+		row.Set(CancelledAtField, on)
+		if err := app.Save(row); err != nil {
+			t.Fatal(err)
+		}
+	}
+	nightly := func() []int {
+		t.Helper()
+		ids, err := resolver.GetWeekendPersonIDsAnyStatus(year)
+		if err != nil {
+			t.Fatalf("the nightly pass: %v", err)
+		}
+		slices.Sort(ids)
+		return ids
+	}
+	before := nightly()
+
+	mark(markedAt)
+	_, missing := resolver.ResolveSessionCMIDs("9999", year)
+	want := strings.Replace(missing.Error(), "9999", fmt.Sprint(weekend), 1)
+	for what, ask := range asked {
+		if ids, err := ask(fmt.Sprint(weekend), year); err == nil || err.Error() != want {
+			t.Errorf("%s of a cancelled session: %v, %v; want the error %q", what, ids, err, want)
+		}
+	}
+	if got := nightly(); !slices.Equal(got, before) {
+		t.Errorf("the nightly pass reads %v with the mark, %v without", got, before)
+	}
+
+	mark("")
+	for what, ask := range asked {
+		if _, err := ask(fmt.Sprint(weekend), year); err != nil {
+			t.Errorf("%s after the mark is taken off: %v", what, err)
+		}
 	}
 }
