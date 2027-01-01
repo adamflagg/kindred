@@ -585,6 +585,36 @@ def test_a_cancelled_session_is_hidden_and_the_link_runs_on_over_it() -> None:
     assert back["2026:9100002"].prev == ["2025:9100002"]
 
 
+def test_a_hidden_session_is_neither_a_rename_to_check_nor_named_on_a_card() -> None:
+    sessions = [
+        s(2024, 9100001, "Session A"),
+        s(2025, 9100001, "Session A online", cancelled_at=CANCELLED),
+        s(2026, 9100001, "Session A"),
+        s(2024, 9100002, "Session B"),
+        s(2025, 9100002, "Session B online", cancelled_at=CANCELLED),
+        s(2026, 9100002, "Session B online"),
+        s(2025, 9100003, "Session C online", cancelled_at=CANCELLED),
+        s(2026, 9100003, "Session C"),
+        s(2025, 9100004, "Session D online", cancelled_at=CANCELLED),
+        s(2026, 9100004, "Session D"),
+    ]
+    rows = [r(2026, 9100004, "SUM:session-d")]
+    found = by_id(rows, sessions)
+    # Compared with the session the card shows it linked to, and with none when there is none.
+    assert {key: session.check for key, session in found.items() if session.season == 2026} == {
+        "2026:9100001": None,
+        "2026:9100002": "renamed",
+        "2026:9100003": None,
+        "2026:9100004": None,
+    }
+    assert (found["2026:9100004"].state, found["2026:9100004"].not_same) == ("new", None)
+    for session in sessions:
+        session.cancelled_at = ""
+    back = by_id(rows, sessions)
+    assert [back[f"2026:910000{n}"].check for n in (1, 2, 3)] == ["renamed", None, "renamed"]
+    assert back["2026:9100004"].not_same == "Session D online"
+
+
 def test_a_tab_with_no_session_in_any_season_is_left_out() -> None:
     sessions = [s(2024, 9100001, "Weekend 1", "adult"), s(2027, 9100002, "Session A", "embedded")]
     assert [tab.key for tab in explorer_payload([], sessions).tabs] == ["summer", "adult"]

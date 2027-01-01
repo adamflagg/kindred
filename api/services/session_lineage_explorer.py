@@ -134,6 +134,9 @@ class _Explorer:
         name, row, before = str(self.live[ref].name), self.rows.get(ref), self.last_season(ref)
         if row is not None:
             return "renamed" if row.reviewed_name and row.reviewed_name != name else None
+        # Past a cancelled one, as the link shown is (`came_from`).
+        while before is not None and _ref(before) in self.cancelled:
+            before = self.last_season(_ref(before))
         if before is None:
             return None
         if str(before.name) != name:
@@ -142,9 +145,11 @@ class _Explorer:
         return "inherited_offset" if last_row is not None and last_row.lineage_season else None
 
     def not_same(self, ref: Ref) -> str | None:
-        """The session a "new" one would be linked to by its id if nobody had said otherwise."""
+        """The session a "new" one would be linked to by its id if nobody had said otherwise. None when it is hidden."""
         before = self.last_season(ref)
-        if before is None or self.is_holder(_ref(before)) or self.season[_ref(before)] != self.season[ref] - 1:
+        if before is None or _ref(before) in self.cancelled or self.is_holder(_ref(before)):
+            return None
+        if self.season[_ref(before)] != self.season[ref] - 1:
             return None
         return str(before.name)
 
