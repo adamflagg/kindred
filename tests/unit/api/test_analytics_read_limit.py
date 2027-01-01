@@ -207,12 +207,21 @@ async def test_a_row_at_a_page_edge_comes_back_once() -> None:
 
 
 @pytest.mark.asyncio
-async def test_a_read_keeps_the_order_it_asked_for() -> None:
+async def test_a_read_keeps_the_order_it_asked_for_and_else_the_order_the_rows_were_stored_in() -> None:
+    """A page that shows one of somebody's sign-ups takes the first, so a change of order would change what it shows."""
     pb = PagingPocketBase()
     await pb_read_all(pb.collection("geo_overrides"), {"filter": "year = 2026", "sort": "updated"})
     await pb_read_all(pb.collection("geo_overrides"))
+    await pb_read_all(pb.collection("geo_overrides"), {"sort": "-created,-id"})
     asked = [(params.get("filter"), params["sort"]) for _, params in pb.asked]
-    assert asked == [("year = 2026", "updated,id"), (None, "id")]
+    assert asked == [("year = 2026", "updated,@rowid,id"), (None, "@rowid,id"), (None, "-created,-id")]
+
+
+@pytest.mark.asyncio
+async def test_a_cabins_staff_stay_in_the_order_of_their_ids() -> None:
+    pb = PagingPocketBase()
+    await bunk_staff(pb, YEAR, with_status=False)
+    assert {params["sort"] for _, params in pb.asked} == {"id"}
 
 
 @pytest.mark.asyncio

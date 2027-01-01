@@ -67,13 +67,19 @@ async def pb_read[**P, T](fn: Callable[P, T], /, *args: P.args, **kwargs: P.kwar
         return await asyncio.to_thread(fn, *args, **kwargs)
 
 
+# PocketBase pages with LIMIT and OFFSET. Rows the sort leaves tied can come back in another order for the next page, which
+# would drop a row at the page edge or return it twice, so every sort ends on something no two rows share. `@rowid`, the
+# order the rows were stored in, comes first: an unsorted read gives mostly that order, pages that show one of several
+# rows take the first, and on a big table SQLite reads it several times faster than the order of the random `id`s.
+_NO_TIES: Final = "@rowid,id"
+
+
 async def pb_read_all(collection: Any, query: dict[str, Any] | None = None) -> list[Any]:
     """Every row of `collection` (`pb.collection(NAME)`) that `query` asks for: through the limit, PB_PAGE_SIZE rows at
-    a time, in the order `query` sorts by and then by `id`.
-
-    PocketBase pages with LIMIT and OFFSET. Rows the sort leaves tied can come back in another order for the next page,
-    which would drop a row at the page edge or return it twice, so every sort ends on `id`."""
+    a time, in the order `query` sorts by, rows that tie (all of them, with no sort) in the order they were stored."""
     query = query or {}
-    sort = f"{query['sort']},id" if query.get("sort") else "id"
+    sort = query.get("sort", "")
+    if sort.split(",")[-1].lstrip("-") != "id":
+        sort = f"{sort},{_NO_TIES}".lstrip(",")
     rows: list[Any] = await pb_read(collection.get_full_list, batch=PB_PAGE_SIZE, query_params=query | {"sort": sort})
     return rows

@@ -125,4 +125,4 @@ class TestFetchDrilldownHouseholds:
         await MetricsRepository(pb).fetch_drilldown_households(YEAR)
 
         params = pb.collection.return_value.get_full_list.call_args.kwargs["query_params"]
-        assert params == {"filter": f"year = {YEAR}", "fields": "id,cm_id,billing_postal_code", "sort": "id"}
+        assert params == {"filter": f"year = {YEAR}", "fields": "id,cm_id,billing_postal_code", "sort": "@rowid,id"}

@@ -39,7 +39,7 @@ async def bunk_staff(pb: PocketBase, year: int, *, with_status: bool) -> BunkSta
     """`with_status` adds whether somebody resigned or was let go, which only an admin may read."""
 
     async def rows(collection: str, query: dict[str, str]) -> list[Any]:
-        return await pb_read_all(pb.collection(collection), query)
+        return await pb_read_all(pb.collection(collection), query | {"sort": "id"})
 
     members: dict[str, BunkStaffMember] = {}
     for record in await rows(
