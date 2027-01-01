@@ -16,6 +16,7 @@ import { Permission } from '../constants/permissions'
 import { personLocation } from '../utils/addressUtils'
 import { firstFilled } from '../utils/firstFilled'
 import { getSessionShortName } from '../utils/sessionDisplay'
+import { agParentCmId } from '../utils/sessionScenario'
 import { earliestSessionStart } from '../utils/displayAge'
 import { isSummerCampSession, isAdultOnlySessionType } from '../utils/sessionTypePredicates'
 import { useSessionSatisfaction } from '../hooks/useSessionSatisfaction'
@@ -156,6 +157,7 @@ function CamperDetailBody({
   const { data: satisfaction } = useSessionSatisfaction(camper.session_cm_id ?? 0, {
     enabled: camper.attendee_status === 'enrolled' && showBunkingUI,
     year: currentYear,
+    agParentCmId: agParentCmId(camper.expand?.session),
   })
   const camperSatisfaction = useMemo(
     () =>
@@ -243,6 +245,7 @@ function CamperDetailBody({
                 ? {
                     personCmId: camper.person_cm_id,
                     sessionCmId: camper.session_cm_id,
+                    agParentCmId: agParentCmId(camper.expand.session),
                     year: currentYear,
                     selfDisplayName:
                       camper.preferred_name?.trim() || camper.first_name || 'this camper',

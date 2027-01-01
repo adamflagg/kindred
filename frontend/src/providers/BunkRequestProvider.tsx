@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { pb } from '../lib/pocketbase'
 import { useAuth } from '../contexts/AuthContext'
 import { useYear } from '../hooks/useCurrentYear'
+import { useScenario } from '../hooks/useScenario'
 import { useSessionSatisfaction } from '../hooks/useSessionSatisfaction'
 import {
   BOARD_BUNK_REQUEST_FIELDS,
@@ -13,14 +14,27 @@ import { type CamperSatisfaction, emptyCamperSatisfaction } from '../types/satis
 import { queryKeys } from '../utils/queryKeys'
 import { NOT_MERGED_AWAY } from '../utils/bunkRequestFilters'
 import { readFailure } from '../utils/failedReads'
+import { scenarioIdForSession } from '../utils/sessionScenario'
 
 interface BunkRequestProviderProps {
   sessionCmId: number
+  /**
+   * The scenario to judge the marks on, null for CampMinder. Leave it out to follow the one open on this session's
+   * board; a window of its own has no board and names it.
+   */
+  scenarioId?: string | null
   children: ReactNode
 }
 
-export function BunkRequestProvider({ sessionCmId, children }: BunkRequestProviderProps) {
+export function BunkRequestProvider({
+  sessionCmId,
+  scenarioId: named,
+  children,
+}: BunkRequestProviderProps) {
   const currentYear = useYear()
+  const { currentScenario } = useScenario()
+  const scenarioId =
+    named === undefined ? scenarioIdForSession(currentScenario, sessionCmId) : named
   const { user, isLoading: isAuthLoading } = useAuth()
 
   // Fetch every live bunk request of the session, but only the columns the board
@@ -54,7 +68,7 @@ export function BunkRequestProvider({ sessionCmId, children }: BunkRequestProvid
     isFetched: satisfactionFetched,
     error: satisfactionError,
     refetch: refetchSatisfaction,
-  } = useSessionSatisfaction(sessionCmId)
+  } = useSessionSatisfaction(sessionCmId, { scenarioId })
 
   const satisfactionBehind = satisfactionFetching || satisfactionError !== null
   const marksFailed = readFailure({
@@ -91,6 +105,8 @@ export function BunkRequestProvider({ sessionCmId, children }: BunkRequestProvid
 
   const value = useMemo(
     () => ({
+      sessionCmId,
+      scenarioId,
       allRequests,
       hasRequests,
       getRequestsForCamper,
@@ -102,6 +118,8 @@ export function BunkRequestProvider({ sessionCmId, children }: BunkRequestProvid
       error: requestsError ?? satisfactionError,
     }),
     [
+      sessionCmId,
+      scenarioId,
       allRequests,
       hasRequests,
       getRequestsForCamper,

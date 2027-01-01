@@ -27,6 +27,8 @@ interface CamperCohortsSectionProps {
   selfDisplayName: string
   /** When true, shows a "(primary session)" note — for campers enrolled in multiple sessions. */
   hasMultipleEnrollments?: boolean
+  /** The scenario the cabins are read from, null for CampMinder. Left out: the one open on this session's board. */
+  scenarioId?: string | null
 }
 
 export function CamperCohortsSection({
@@ -35,6 +37,7 @@ export function CamperCohortsSection({
   year,
   selfDisplayName,
   hasMultipleEnrollments = false,
+  scenarioId,
 }: CamperCohortsSectionProps) {
   const { cohorts, isLoading } = useCamperCohorts(personCmId, sessionCmId, year)
   const { relations } = useCohortRequestRelations(personCmId, sessionCmId, year)
@@ -71,7 +74,9 @@ export function CamperCohortsSection({
     return [...ids]
   }, [cohorts])
 
-  const { bunkByPerson } = useCohortBunkAssignments(allCohortPersonIds, sessionCmId, year)
+  const { bunkByPerson } = useCohortBunkAssignments(allCohortPersonIds, sessionCmId, year, {
+    ...(scenarioId !== undefined && { scenarioId }),
+  })
 
   if (isLoading || !cohorts) return null
 

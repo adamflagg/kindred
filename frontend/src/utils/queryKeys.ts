@@ -142,6 +142,9 @@ export const queryKeys = {
   // Compare Scenarios (Tier 2 - user data): a scenario's cabins, and each side's scores.
   draftAssignments: (scenarioId: string, sessionCmId: number, year: number) =>
     ['draft-assignments', scenarioId, sessionCmId, year] as const,
+  /** One camper's cabins in a scenario (the camper panel). Under the same prefix: every move invalidates it. */
+  scenarioCabins: (scenarioId: string | null, personCmId: number | null, year: number) =>
+    ['draft-assignments', 'camper', scenarioId, personCmId, year] as const,
   draftAssignmentsPrefix: () => ['draft-assignments'] as const,
   scenarioValidation: (scenarioId: string, sessionCmId: number, year: number) =>
     ['scenario-validation', scenarioId, sessionCmId, year] as const,

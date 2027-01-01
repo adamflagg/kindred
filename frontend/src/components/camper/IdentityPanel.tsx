@@ -27,6 +27,8 @@ import { Card, PanelFold } from '../../kit/CardSurface'
 interface CohortContext {
   personCmId: number
   sessionCmId: number
+  /** For an all-gender session: its main session, whose scenario holds its cabins. */
+  agParentCmId?: number | undefined
   year: number
   selfDisplayName: string
 }
@@ -92,7 +94,11 @@ export function IdentityPanel({
     }
     return [...ids]
   }, [cohorts])
-  const { bunkByPerson } = useCohortBunkAssignments(allCohortPersonIds, sessionCmId, cohortYear)
+  const { bunkByPerson } = useCohortBunkAssignments(allCohortPersonIds, sessionCmId, cohortYear, {
+    agParentCmId: cohortContext?.agParentCmId,
+    // A scenario is of the season on screen, and CampMinder reuses session ids across seasons.
+    ...(cohortYear !== globalYear && { scenarioId: null }),
+  })
 
   const age = ageText(camper, viewingYear, ageSessionStart, formatAge)
 

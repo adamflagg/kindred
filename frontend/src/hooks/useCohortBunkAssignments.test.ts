@@ -23,7 +23,9 @@ vi.mock('../lib/pocketbase', () => ({
 
 // The hook reads ScenarioContext via useContext. We provide a controllable
 // mock so each test can flip between production and a specific scenario.
-const mockScenarioContext: { currentScenario: { id: string } | null } = {
+const mockScenarioContext: {
+  currentScenario: { id: string; session_cm_id: number } | null
+} = {
   currentScenario: null,
 }
 vi.mock('react', async () => {
@@ -95,7 +97,7 @@ describe('useCohortBunkAssignments', () => {
   })
 
   it('reads bunk_assignments_draft when a scenario is active', async () => {
-    mockScenarioContext.currentScenario = { id: 'scen-abc' }
+    mockScenarioContext.currentScenario = { id: 'scen-abc', session_cm_id: 201 }
     mockGetFullList.mockResolvedValue([
       makeAssignment({ personCmId: 2000003, bunkName: 'Bunk 12' }),
     ])
@@ -110,6 +112,27 @@ describe('useCohortBunkAssignments', () => {
     const callOpts = mockGetFullList.mock.calls[0]?.[0] as { filter: string } | undefined
     expect(callOpts?.filter).toContain('scenario = "scen-abc"')
     expect(result.current.bunkByPerson.get(2000003)).toBe('Bunk 12')
+  })
+
+  // The last board's scenario stays open on the camper page, and holds nobody of another session.
+  it.each([
+    ["CampMinder's cabins under another session's scenario", 301, undefined, 'bunk_assignments'],
+    [
+      "the parent session's scenario for an all-gender session",
+      301,
+      { agParentCmId: 301 },
+      'bunk_assignments_draft',
+    ],
+    ['the scenario the caller names', 301, { scenarioId: 'scen-own' }, 'bunk_assignments_draft'],
+    ["CampMinder's cabins where the caller says so", 201, { scenarioId: null }, 'bunk_assignments'],
+  ])('reads %s', async (_what, scenarioSession, options, collection) => {
+    mockScenarioContext.currentScenario = { id: 'scen-abc', session_cm_id: scenarioSession }
+    mockGetFullList.mockResolvedValue([])
+    const { result } = renderHook(() => useCohortBunkAssignments([2000003], 201, 2025, options), {
+      wrapper: createWrapper(),
+    })
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    expect(collectionSpy.mock.calls).toEqual([[collection]])
   })
 
   it('returns null for campers without an assignment row', async () => {

@@ -5,6 +5,7 @@
  * each camper. The source of truth follows the active scenario:
  *  - currentScenario === null → bunk_assignments  (production)
  *  - currentScenario set       → bunk_assignments_draft scoped by scenario
+ * A scenario of another session counts as none (`scenarioIdForSession`).
  *
  * The returned Map always contains an entry for every requested personCmId
  * (null when no assignment exists), so render-time logic can branch on the
@@ -15,6 +16,7 @@ import { useQuery } from '@tanstack/react-query'
 import { pb } from '../lib/pocketbase'
 import { ScenarioContext } from './useScenario'
 import { queryKeys, userDataOptions } from '../utils/queryKeys'
+import { scenarioIdForSession } from '../utils/sessionScenario'
 
 interface AssignmentExpand {
   expand?: {
@@ -31,14 +33,24 @@ export interface UseCohortBunkAssignmentsResult {
 export function useCohortBunkAssignments(
   personCmIds: number[],
   sessionCmId: number,
-  year: number
+  year: number,
+  {
+    agParentCmId,
+    scenarioId: named,
+  }: {
+    /** For an all-gender session: the main session whose scenario holds its cabins. */
+    agParentCmId?: number | undefined
+    /** The scenario to read, null for CampMinder, whatever is active. */
+    scenarioId?: string | null
+  } = {}
 ): UseCohortBunkAssignmentsResult {
   // Consume ScenarioContext directly (rather than the throwing useScenario
   // helper) so this hook degrades to production mode when rendered outside a
   // provider — matters for tests of the parent section, and for any future
   // consumer that lives outside the bunking-board tree.
   const scenarioCtx = useContext(ScenarioContext)
-  const scenarioId = scenarioCtx?.currentScenario?.id ?? null
+  const active = scenarioIdForSession(scenarioCtx?.currentScenario, sessionCmId, agParentCmId)
+  const scenarioId = named === undefined ? active : named
   const enabled = personCmIds.length > 0 && sessionCmId > 0
 
   const { data, isLoading } = useQuery({

@@ -29,6 +29,7 @@ import {
   isAdultSessionType,
   isAtCampSessionType,
   isQuestSessionType,
+  isAgChildOf,
 } from '../utils/sessionTypePredicates'
 import { currentYearCabin } from '../hooks/camper/teenCabinLabel'
 import type {
@@ -54,6 +55,7 @@ import { useOriginalBunkData } from '../hooks/camper/useOriginalBunkData'
 import { fetchParentMainSessions } from '../hooks/camper/fetchCamperJourney'
 import { useCamperJourney } from '../hooks/camper/useCamperJourney'
 import { useCamperJourneyWithCurrentYear } from '../hooks/camper/useCamperJourneyWithCurrentYear'
+import { useScenarioCabins } from '../hooks/camper/useScenarioCabins'
 import { useSiblings } from '../hooks/camper/useSiblings'
 import { EMPTY_JOURNEY_COUNTS, journeyCountLabel } from '../utils/journeyCountLabel'
 import { collapseAgEnrollments, buildAgParentPairs } from '../hooks/camper/agCollapse'
@@ -71,6 +73,7 @@ import {
   PersonPanelName,
 } from './camper/PersonPanelParts'
 import { useOverlayEscape } from '../hooks/useOverlayEscape'
+import { boardYearSessionsQuery } from '../hooks/session/boardYearSessions'
 import { useYear } from '../hooks/useCurrentYear'
 import { ageText, earliestSessionStart } from '../utils/displayAge'
 import { getAvatarColor, getInitial } from '../utils/avatarUtils'
@@ -89,6 +92,7 @@ import { useLockGroupContext } from '../contexts/LockGroupContext'
 import { buildCamperAlerts } from '../utils/camperAlertUtils'
 import { useBunkRequestContext } from '../hooks'
 import { queryKeys } from '../utils/queryKeys'
+import { agParentCmId, scenarioIdForSession } from '../utils/sessionScenario'
 import { KIT_GLYPH_BTN_ON_GREEN } from '../kit/tokens'
 import { LoadError, FailedLine } from '../kit/QueryGuard'
 import { useRetryFailedReads } from '../hooks/useRetryFailedReads'
@@ -158,10 +162,13 @@ interface CamperDetailsPanelProps {
    * provided, it overrides the PB-fetched live assignment for alert
    * computation — so a kid placed in a scenario but unassigned in prod still
    * shows the unsatisfied-requests row that fires on the bunking board.
-   * Omit from session-agnostic callers (graph modals, full-page camper view)
-   * to fall back to the live PB assignment.
+   * Omit where the caller does not know it (graph modals, Requests, Check
+   * Bunking): the panel then reads the cabin in the scenario its marks are
+   * judged on, or the live PB assignment without one.
    */
   assignedBunkCmId?: number | null
+  /** That cabin's name, for the quick-stats bar; null for none. Goes with `assignedBunkCmId`. */
+  assignedBunkName?: string | null
   /**
    * Active-view roster lookup. When provided alongside `assignedBunkCmId`,
    * the modal computes per-request satisfaction client-side from the active
@@ -273,6 +280,7 @@ export default function CamperDetailsPanel({
   requestClose = false,
   bunkCampers,
   assignedBunkCmId,
+  assignedBunkName,
   getBunkForPerson,
   openedFromSessionCmId,
   notesSlot,
@@ -500,9 +508,36 @@ export default function CamperDetailsPanel({
     adultCabinsByWeekend,
     familyCabinsByWeekend,
   ])
+  // ── The cabin on screen ──────────────────────────────────────────────────
+  // The marks are judged on one session's cabins, in a scenario or in CampMinder, and the cabin named above them has
+  // to be from the same place. The board passes it; for any other caller it is read from the scenario. Undefined: no
+  // scenario, so CampMinder's stands.
+  const {
+    getSatisfiedRequestInfo,
+    satisfactionBehind,
+    sessionCmId: marksSessionCmId,
+    scenarioId: marksScenarioId,
+  } = useBunkRequestContext()
+  // An all-gender enrollment is relabelled to its main session above, but keeps its own id beside its parent's. An
+  // embedded session has a parent too, and its own board. A Quest or teen row never shows a cabin.
+  const isOnBoard = (e: CurrentEnrollment): boolean =>
+    isAtCampSessionType(e.sessionType) &&
+    (e.sessionCmId === marksSessionCmId ||
+      (e.sessionType !== 'embedded' && e.parentId === marksSessionCmId))
+  const scenarioToRead = assignedBunkCmId === undefined ? (marksScenarioId ?? null) : null
+  const scenarioCabins = useScenarioCabins(journeyPersonCmId, currentYear, scenarioToRead)
+  // A camper of another session, opened from a request or the friend graph, is not in this scenario at all.
+  const readsScenario = scenarioToRead !== null && allEnrollments.some(isOnBoard)
+  const cabinUnread = readsScenario && scenarioCabins.isLoadingError
+  const scenarioCabin = scenarioCabins.data?.find((cabin) =>
+    allEnrollments.some((e) => isOnBoard(e) && e.sessionCmId === cabin.sessionCmId)
+  )
+  const cabinOnScreen = readsScenario ? (scenarioCabin?.bunkName ?? null) : assignedBunkName
   // Show enrolled sessions only; if none enrolled, show best non-enrolled as fallback
   const currentEnrollments = toDisplayList(
     filterEnrollmentsByStatus(allEnrollments, (e) => e.attendeeStatus)
+  ).map((e) =>
+    cabinOnScreen !== undefined && isOnBoard(e) ? { ...e, bunkName: cabinOnScreen } : e
   )
 
   // Board modal ONLY (owner ruling 2026-09-23): a multi-summer-session
@@ -641,7 +676,13 @@ export default function CamperDetailsPanel({
   } = useOriginalBunkData(camper?.person_cm_id, currentYear)
 
   const refreshFailed =
-    camperStale || personStale || requestsStale || siblingsStale || originalStale || journeyStale
+    camperStale ||
+    personStale ||
+    requestsStale ||
+    siblingsStale ||
+    originalStale ||
+    journeyStale ||
+    scenarioCabins.isRefetchError
   const retryFailedReads = useRetryFailedReads()
 
   // Trigger close - for embedded mode, call directly; for slide panel, start exit animation
@@ -738,7 +779,6 @@ export default function CamperDetailsPanel({
   // CamperCard calls — so the orange-triangle trigger on the board and the
   // yellow row in this sidebar are computed by one shared code path. Do NOT
   // reintroduce a parallel calculation here.
-  const { getSatisfiedRequestInfo, satisfactionBehind } = useBunkRequestContext()
   const lockState = getCamperLockState(camper?.person_cm_id ?? 0)
   const lockGroup = getCamperLockGroup(camper?.person_cm_id ?? 0)
   const lockGroupSize = lockGroup ? getGroupMembers(lockGroup.id).length : 0
@@ -775,11 +815,22 @@ export default function CamperDetailsPanel({
   // Falling through to `pbLookup` here would render persisted red "Requester
   // not assigned" pills during an active drag — see `evaluateRequest`'s
   // JSDoc on the 4-state SatisfactionStatus.
+  //
+  // A request filed for the camper's other session gets no mark: this board does not hold that session's cabins, and
+  // the server answers only for its own. Its all-gender sessions are on it. A session the read does not know is
+  // judged here, as before.
+  const { data: yearSessions } = useQuery({
+    ...boardYearSessionsQuery(currentYear),
+    enabled: hasClientView && bunkRequests.some((r) => r.session_id !== openedFromSessionCmId),
+  })
   const clientLookup = useMemo<((id: string) => SatisfactionEntry) | null>(() => {
     if (!hasClientView || !camper) return null
     const requesterBunkmates = effectiveBunkCampers.filter((c) => c.cmId !== camper.person_cm_id)
     const adapted = new Map<string, SatisfactionEntry>()
     for (const req of bunkRequests) {
+      const its = yearSessions?.find((s) => s.cm_id === req.session_id)
+      const board = { cm_id: openedFromSessionCmId ?? req.session_id }
+      if (its && its.cm_id !== board.cm_id && !isAgChildOf(its, board)) continue
       const targetBunkCmId =
         req.requestee_id && req.requestee_id > 0
           ? (getBunkForPerson?.(req.requestee_id) ?? null)
@@ -816,16 +867,21 @@ export default function CamperDetailsPanel({
     getBunkForPerson,
     pbLookup,
     satisfactionBehind,
+    yearSessions,
+    openedFromSessionCmId,
   ])
 
   const getRequestSatisfaction = clientLookup ?? pbLookup
 
   // Prefer scenario-aware assignment from the parent (e.g. BunkingBoardByArea
   // passes the active scenario's bunk), where null means unassigned in that
-  // scenario. Only a caller that passes nothing (graph modals, full-page camper
-  // view) falls back to the live PB assignment.
-  const effectiveAssignedBunkCmId =
-    assignedBunkCmId === undefined ? (camper?.assigned_bunk_cm_id ?? null) : assignedBunkCmId
+  // scenario, then the one read from the scenario. Without a scenario, a caller
+  // that passes nothing gets the live PB assignment.
+  const effectiveAssignedBunkCmId = readsScenario
+    ? (scenarioCabin?.bunkCmId ?? null)
+    : assignedBunkCmId === undefined
+      ? (camper?.assigned_bunk_cm_id ?? null)
+      : assignedBunkCmId
 
   // Compute satisfaction info once — both bucketByRequestId and camperAlerts consume it.
   const satInfo = useMemo(
@@ -854,7 +910,7 @@ export default function CamperDetailsPanel({
   )
 
   // Loading state
-  if (camperLoading) {
+  if (camperLoading || scenarioCabins.isLoading) {
     return embedded ? (
       <LoadingBlock />
     ) : (
@@ -942,6 +998,11 @@ export default function CamperDetailsPanel({
   const renderContent = () => (
     <div className={embedded ? 'space-y-3' : 'flex-1 space-y-4 overflow-auto'}>
       {refreshFailed && <FailedLine onRetry={retryFailedReads} className="px-4 pt-3" />}
+      {cabinUnread && (
+        <FailedLine onRetry={retryFailedReads} className="px-4 pt-3">
+          Couldn&apos;t load the scenario&apos;s cabin.
+        </FailedLine>
+      )}
       {/* Quick Stats Bar */}
       {hasQuickStats && (
         <PanelFactStrip testId="quick-stats-bar">
@@ -968,7 +1029,8 @@ export default function CamperDetailsPanel({
                     // Home icon, own <span> so it never merges with the
                     // session-name text node above.
                     <span> · {enrollment.questTripName}</span>
-                  ) : isAtCampSessionType(enrollment.sessionType) ? (
+                  ) : isAtCampSessionType(enrollment.sessionType) &&
+                    !(cabinUnread && isOnBoard(enrollment)) ? (
                     // I1 (review, kindred#2753): "(unassigned)" is a
                     // bunkable (main/embedded/ag) fallback only, the same
                     // rule `currentYearRows` applies above — a Quest
@@ -1038,6 +1100,11 @@ export default function CamperDetailsPanel({
             year={currentYear}
             selfDisplayName={camper.preferred_name?.trim() || camper.first_name || 'this camper'}
             hasMultipleEnrollments={currentEnrollments.length > 1}
+            scenarioId={scenarioIdForSession(
+              marksScenarioId ? { id: marksScenarioId, session_cm_id: marksSessionCmId } : null,
+              camper.session_cm_id,
+              agParentCmId(camper.expand?.session)
+            )}
           />
         )}
 

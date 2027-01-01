@@ -700,7 +700,11 @@ export function PostCheckContents({
   const handleCamperClick = useCallback(
     (cmId: string) => {
       if (isPopoutRoute) {
-        const url = keepSeason(`/camper/${cmId}/popout?session=${sessionCmId}`, location.search)
+        const scenario = scenarioId ? `&scenario=${scenarioId}` : ''
+        const url = keepSeason(
+          `/camper/${cmId}/popout?session=${sessionCmId}${scenario}`,
+          location.search
+        )
         // Match the slide-in panel width (w-[28rem] = 448px). Offset the new
         // window just to the right of THIS popout so it doesn't cover it
         // (best-effort; browsers may clamp position).
@@ -721,7 +725,7 @@ export function PostCheckContents({
         setSelectedCamperId(cmId)
       }
     },
-    [isPopoutRoute, sessionCmId, location.search, navigate]
+    [isPopoutRoute, sessionCmId, scenarioId, location.search, navigate]
   )
   // Need to compute these even when modal is closed since Modal might render conditionally
   const statistics = results.statistics
