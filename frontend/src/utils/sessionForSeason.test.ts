@@ -473,6 +473,20 @@ describe('weekends', () => {
     expect(at('fc7', 2021)).toBe('none: Family Camp 7 2021')
   })
 
+  it('a weekend the list leaves out without a mark of its own is "no such session that season"', () => {
+    // A placeholder carries into the next season: the server leaves it out there, the map calls it a member.
+    const rows: Row[] = [
+      { year: 2024, id: 7, name: 'Family Camp 7', type: 'family', key: 'FC7' },
+      { year: 2025, id: 7, name: 'Family Camp 7', type: 'family', key: 'FC7', role: 'placeholder' },
+      { year: 2026, id: 7, name: 'Family Camp 7', type: 'family', key: 'FC7' },
+    ]
+    const at = (segment: string, from?: { year: number; name: string }) =>
+      opens(segment, 2026, { rows, book, listed: [], ...(from ? { from } : {}) })
+    expect(at('7')).toBe('none: Family Camp 7 2026')
+    expect(at('fc7')).toBe('none: Family Camp 7 2026')
+    expect(at('fc7', { year: 2024, name: 'Family Camp 7' })).toBe('none: Family Camp 7 2024')
+  })
+
   it('initials two weekends shared that season name neither', () => {
     const rows: Row[] = [
       { year: 2026, id: 1, name: "Women's Weekend", type: 'adult' },

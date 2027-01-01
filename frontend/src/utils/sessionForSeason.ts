@@ -221,9 +221,12 @@ function flipTo(
   )
 }
 
-/** Nothing to open: named, unless the season does hold the session and this page only skips it. */
+/**
+ * Nothing to open: named, unless the season does hold the session and this page only skips it. The
+ * weekend list skips only an empty copy, so a weekend it leaves out did not run.
+ */
 function nothing(source: NamedSession, target: Target): SessionResolution {
-  return ownIds(source, target).length > 0
+  return !WEEKEND_TYPES.has(source.session_type) && ownIds(source, target).length > 0
     ? { status: 'unknown' }
     : { status: 'none', from: source }
 }

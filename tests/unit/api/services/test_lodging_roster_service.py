@@ -657,7 +657,7 @@ class TestEmptyCopiesOfAWeekend:
         repo.fetch_weekends_in_use.assert_not_awaited()
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize("read", ["fetch_holder_cm_ids", "fetch_weekends_in_use"])
+    @pytest.mark.parametrize("read", ["fetch_holder_cm_ids", "fetch_weekends_in_use", "fetch_session_statuses"])
     async def test_a_failed_read_lists_every_weekend(self, read: str) -> None:
         repo = _repo(
             fetch_weekend_sessions=[FAMILY_SESSION, ADULT_SESSION],

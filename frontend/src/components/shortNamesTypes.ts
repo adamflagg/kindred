@@ -4,6 +4,7 @@
  */
 export const flagsMissingNames = (year: number, configuredYear: number | undefined): boolean =>
   configuredYear !== undefined && configuredYear > 0 && year >= configuredYear
+
 /** What the weekend pages list by short name. An Adult Reg takes its weekend's, so it never lacks one of its own. */
 export const WEEKEND_NAMED: readonly string[] = ['family', 'adult']
 /** What the Analytics pages list by short name: a teen program reads as its program there, never as a session. */

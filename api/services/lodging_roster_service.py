@@ -2505,7 +2505,7 @@ class LodgingRosterService:
 
         A copy is a session marked so in the lineage table (`fetch_holder_cm_ids`). It stays listed when anyone signed
         up for it, a cabin row names it, or staff marked it cancelled: a cancelled weekend is never hidden
-        (kindred#2092). A failed read lists every weekend, as `_fetch_session_statuses_or_active` degrades.
+        (kindred#2092). If any of these reads fails, every weekend is listed.
         """
         async with asyncio.TaskGroup() as tg:
             sessions_task = tg.create_task(self.repository.fetch_weekend_sessions(year))
@@ -2516,10 +2516,11 @@ class LodgingRosterService:
             return sessions
         try:
             in_use = await self.repository.fetch_weekends_in_use(year, marked)
+            # Not the read that degrades to "all active": that would hide a cancelled weekend.
+            statuses = await self.repository.fetch_session_statuses(year)
         except Exception as exc:
             logger.warning(f"Reading what the marked weekends of {year} hold failed, listing them all: {exc}")
             return sessions
-        statuses = await self._fetch_session_statuses_or_active(year)
         empty = {cm_id for cm_id in marked - in_use if self._weekend_status(statuses.get(cm_id, "")) != "cancelled"}
         return [session for session in sessions if _i(session, "cm_id") not in empty]
 
