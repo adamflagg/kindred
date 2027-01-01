@@ -451,6 +451,8 @@ function HeldPickerMulti<V extends string | number>({
       <div
         ref={wrap}
         className={wrapOf(false, className)}
+        // A press too: the page must not change between it and its click
+        onPointerDownCapture={used}
         onKeyDownCapture={(e) => {
           used()
           if (e.key === 'Escape') dropped.current = true

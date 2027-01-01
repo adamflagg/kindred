@@ -239,6 +239,7 @@ describe('PickerMulti, held: the pause', () => {
 
   it.each([
     ['scrolling', () => fireEvent.scroll(row('Third').parentElement as HTMLElement)],
+    ['a button held down', () => fireEvent.pointerDown(row('First'))],
     ['typing', () => fireEvent.keyDown(screen.getByRole('listbox'), { key: 'S' })],
   ])('waits 3 seconds from %s in the list too', async (_what, use) => {
     const u = user()
