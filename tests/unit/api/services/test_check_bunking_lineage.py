@@ -341,6 +341,26 @@ async def test_a_prior_session_filed_in_another_year_is_read_from_that_year_and_
 
 
 @pytest.mark.asyncio
+async def test_a_failed_read_of_another_year_leaves_no_half_read_history() -> None:
+    # The result says that nobody was checked for moving down a cabin level, so no row may reach that check.
+    resolver = SessionLineages(
+        [LineageRow(2024, 9100020, "TWR:retreat"), LineageRow(2026, SESSION, "TWR:retreat", lineage_season=2025)],
+        [session(2024, 9100020, "teen"), session(2026, SESSION, "teen")],
+    )
+    last_year = [HistoricalBunkingRecord(person_cm_id=5001, bunk_name="G-5", year=2025, session_cm_id=SESSION)]
+
+    async def by_year(_client: Any, _campers: Any, year: int) -> list[HistoricalBunkingRecord]:
+        if year == 2024:
+            raise RuntimeError("read timed out")
+        return last_year
+
+    validate = await _run(AsyncMock(return_value=resolver), AsyncMock(side_effect=by_year))
+
+    assert not validate.call_args.kwargs["historical_bunking"]
+    assert validate.return_value.last_year_unread is True
+
+
+@pytest.mark.asyncio
 async def test_last_years_parts_reach_the_validator_in_the_resolvers_order() -> None:
     # A camper in both parts of last year's program is compared with the later part, as the solver's read does
     # (`fetch_historical_bunking`), whatever order PocketBase returns the rows in.

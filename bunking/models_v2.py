@@ -122,6 +122,8 @@ class DirectSolverInput(BaseModel):
     bunks: list[DirectBunk]
     existing_assignments: list[DirectBunkAssignment] = Field(default_factory=list)
     historical_bunking: list[HistoricalBunkingRecord] = Field(default_factory=list)
+    # True when last year's cabins could not be read. The solver does not use it; a run's result says it.
+    last_year_unread: bool = False
     lock_groups_data: dict[str, list[int]] = Field(default_factory=dict)
     # Partial cabin re-solve (#1609): bunk_cm_id -> occupant person_cm_ids to
     # freeze in place. Empty = normal full solve. Occupants are resolved in

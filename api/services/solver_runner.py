@@ -165,7 +165,6 @@ async def run_solver_task_v2(
         # so without a copy, the frozen snapshot would be corrupted for
         # subsequent sweep children. model_copy(deep=True) is microseconds
         # for the typical session size — far cheaper than re-fetching from PB.
-        last_year_unread = False
         if frozen_input is not None:
             logger.info(f"Reusing frozen solver input from sweep {sweep_id}")
             solver_input = frozen_input.model_copy(deep=True)
@@ -175,7 +174,6 @@ async def run_solver_task_v2(
                 session_cm_id, year, task_pb, scenario=scenario
             )
             historical_bunking = await fetch_historical_bunking(session_cm_id, year, task_pb)
-            last_year_unread = historical_bunking is None
             solver_input = prepare_direct_solver_input(
                 attendees_data,
                 bunks_data,
@@ -185,6 +183,7 @@ async def run_solver_task_v2(
                 year=year,
                 historical_bunking=historical_bunking,
             )
+            solver_input.last_year_unread = historical_bunking is None
 
         minimal_details["session_attendee_count"] = len(solver_input.persons)
 
@@ -290,7 +289,7 @@ async def run_solver_task_v2(
             **(result.stats or {}),
             "assignments_changed": assignments_changed,
             "new_assignments": new_assignments,
-            "last_year_unread": last_year_unread,
+            "last_year_unread": solver_input.last_year_unread,
         }
 
         results_data: dict[str, Any] = {

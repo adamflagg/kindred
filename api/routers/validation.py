@@ -474,7 +474,9 @@ async def validate_bunking(
             logger.info(f"Fetched {len(historical_bunking)} historical bunk assignments from {prior_year}")
         except Exception as e:
             logger.warning(f"Failed to fetch historical bunking data: {e}")
-            # Continue without historical data: level regression isn't checked, and the result says so
+            # Continue without historical data: level regression isn't checked, and the result says so. A half-read
+            # history (the prior year read, another year not) goes too.
+            historical_bunking = []
             last_year_unread = True
 
         # #1520: Compute the impossibility set so post-check rate metrics gate on
