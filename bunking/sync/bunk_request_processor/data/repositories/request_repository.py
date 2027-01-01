@@ -223,20 +223,18 @@ class RequestRepository:
             query_params={
                 "filter": f"requester_id = {int(requester_cm_id)} && year = {int(year)}"
                 f" && session_id = {int(session_cm_id)} && request_type = '{pb_escape(RequestType.AGE_PREFERENCE.value)}'"
-                f" && (source_field = '{pb_escape(form_field)}' || source_field = '{pb_escape(dropdown_field)}')"
             }
         )
         by_field = {row.source_field: row for row in rows}
-        form, dropdown = by_field.get(form_field), by_field.get(dropdown_field)
-        if form is None or dropdown is None or self._is_staff_work(form):
+        form = by_field.pop(form_field, None)
+        if form is None or self._is_staff_work(form):
             return None
-        if dropdown.merged_into or dropdown.status == RequestStatus.DECLINED.value:
-            return None
-        if not dropdown.age_preference_target:
+        dropdown_asks = self._dropdown_age(by_field)
+        if not dropdown_asks:
             return None
 
         changes: dict[str, Any] = {}
-        agree = form.age_preference_target == dropdown.age_preference_target
+        agree = form.age_preference_target == dropdown_asks
         if not agree:
             # An older dropdown answer merged into this request is not what the family says any more.
             metadata = self._metadata(form)
@@ -252,6 +250,22 @@ class RequestRepository:
         if changes:
             requests.update(form.id, changes)
         return now if "status" in changes else None
+
+    def _dropdown_age(self, by_field: dict[str, Any]) -> str | None:
+        """What the dropdown asks for, on its own request or else on the staff note's it was merged into."""
+        own = by_field.get(SourceField.SOCIALIZE_WITH)
+        live = [
+            row
+            for row in ([own] if own else by_field.values())
+            if not row.merged_into and row.status != RequestStatus.DECLINED.value
+        ]
+        if own:
+            return str(own.age_preference_target) if live else None
+        for row in live:
+            for source in self._metadata(row).get("merged_sources") or []:
+                if source.get("source_field") == SourceField.SOCIALIZE_WITH:
+                    return str(source.get("age_preference") or "")
+        return None
 
     def _is_staff_work(self, row: Any) -> bool:
         """Whether staff edited, made or merged the request by hand (isStaffWork in

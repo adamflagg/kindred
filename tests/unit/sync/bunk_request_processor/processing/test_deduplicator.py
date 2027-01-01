@@ -835,7 +835,7 @@ class TestAgePreferenceDeduplication:
         observation) outranks socialize_with (rank 1, immaterial parent), so
         the bunking_notes row's "older" value survives.
 
-        Note: the conflict-target demotion path (_is_conflicting_age_preference_pair)
+        Note: the conflict-target demotion path (_split_disagreeing_age_answers)
         only fires for BUNK_WITH vs SOCIALIZE_WITH source fields — this case uses
         bunking_notes vs socialize_with, so it falls through to the normal tiebreak.
         Confidence is still boosted to max via merge_metadata.

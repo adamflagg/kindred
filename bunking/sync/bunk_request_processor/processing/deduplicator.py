@@ -52,10 +52,11 @@ def _resolve_source(req: BunkRequest) -> str:
 
 
 def _split_disagreeing_age_answers(age_requests: list[BunkRequest]) -> list[list[BunkRequest]]:
-    """One camper's age requests as [the form's side, the dropdown's side], each led by that answer's own request.
+    """One camper's age requests as [the form's and what else asks, the dropdown's], the form's first.
 
     Only when the form's text asks for older and the dropdown for younger, or the other way round; otherwise one
-    list, as given. What else asks (a staff note) goes with the answer it agrees with, or else with the form's.
+    list, as given. A staff note always goes with the form's: kept with the dropdown's, it would be read again
+    beside a corrected dropdown and take that answer into its own request.
     """
     form = next((r for r in age_requests if r.source_field == SourceField.BUNK_REQUEST_FORM), None)
     dropdown = next((r for r in age_requests if r.source_field == SourceField.SOCIALIZE_WITH), None)
@@ -64,13 +65,7 @@ def _split_disagreeing_age_answers(age_requests: list[BunkRequest]) -> list[list
     asked = dropdown.metadata.get("age_preference")
     if not asked or form.metadata.get("age_preference") in (None, asked):
         return [age_requests]
-    form_side, dropdown_side = [form], [dropdown]
-    for request in age_requests:
-        if request is form or request is dropdown:
-            continue
-        agrees = request.source_field != form.source_field and request.metadata.get("age_preference") == asked
-        (dropdown_side if agrees else form_side).append(request)
-    return [form_side, dropdown_side]
+    return [[form, *(r for r in age_requests if r is not form and r is not dropdown)], [dropdown]]
 
 
 @dataclass
@@ -245,6 +240,7 @@ class Deduplicator:
                 # AI processing details
                 "confidence_score": req.confidence_score,
                 "original_text": req.metadata.get("original_text"),
+                "age_preference": req.metadata.get("age_preference"),
                 "ai_p1_reasoning": req.metadata.get("ai_p1_reasoning"),
                 "ai_p3_reasoning": req.metadata.get("ai_p3_reasoning"),
                 "parse_notes": req.metadata.get("parse_notes"),

@@ -2303,8 +2303,12 @@ class RequestOrchestrator:
 
     def _settle_form_age(self, saved: BunkRequest) -> None:
         """After an older or younger from the form or the dropdown is saved, see whether the two still agree."""
-        answers = (SourceField.BUNK_REQUEST_FORM, SourceField.SOCIALIZE_WITH)
-        if saved.request_type != RequestType.AGE_PREFERENCE or saved.source_field not in answers:
+        if saved.request_type != RequestType.AGE_PREFERENCE:
+            return
+        # The dropdown's answer can also be merged into a staff note's request.
+        answers = {saved.source_field, *(s["source_field"] for s in saved.metadata.get("merged_sources", []))}
+        field = next((f for f in (SourceField.BUNK_REQUEST_FORM, SourceField.SOCIALIZE_WITH) if f in answers), None)
+        if field is None:
             return
         requester = saved.requester_cm_id
         try:
@@ -2312,7 +2316,7 @@ class RequestOrchestrator:
         except Exception as e:
             # Both could be resolved against each other, so the answer waits for the next run.
             logger.error(f"Could not compare the form's and the dropdown's age preference of {requester}: {e}")
-            if source_id := self._source_request_ids.get((requester, saved.source_field)):
+            if source_id := self._source_request_ids.get((requester, field)):
                 self._failed_source_request_ids.add(source_id)
             return
         if status and saved.source_field == SourceField.BUNK_REQUEST_FORM:
