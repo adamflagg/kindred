@@ -410,13 +410,12 @@ def _tally_round(
             add("outside_budget", outside)
     elif view.status == "held":
         add("held", view.ask or ZERO)
-        if view.match_in_campminder > 0:
-            # A cancelled session's Round 1 whose match alone CampMinder holds: committed, on no list of offers to make.
-            there = view.match_in_campminder
-            inside, outside = (there, ZERO) if view.extra_outside else counted_part(view, there)
-            add("needs_offer", inside)
-            if outside:
-                add("outside_budget", outside)
+        # A cancelled session's Round 1 whose match alone CampMinder holds (0 on any other held round): committed, on no
+        # list of offers to make.
+        inside, outside = counted_part(view, view.match_in_campminder)
+        add("needs_offer", inside)
+        if outside:
+            add("outside_budget", outside)
 
 
 @dataclass

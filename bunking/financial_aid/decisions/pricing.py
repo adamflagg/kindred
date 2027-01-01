@@ -388,18 +388,19 @@ def price_request(item: RequestToPrice, rules: AidRules | None) -> PricedRequest
     )
     notes = tuple(i for i in issues if i.severity == "warn")
     stopped = bool(holds) or (result is None and not item.match_only)
+
+    def view(n: int, held: bool) -> RoundView:
+        return _view(n, states[n], item, decision, result, stopped=held, pool=pool, decision_key=decision_key)
+
     views = tuple(
-        _view(n, states[n], item, decision, result, stopped=stopped, pool=pool, decision_key=decision_key)
+        view(n, stopped)
         for n in ROUNDS
         if round_exists(states[n]) and (states[n].posted or item.live or held_match_lock(states[n]))
     )
     if any(hold.code == SESSION_NOT_RUNNING for hold in holds):
-        views = _hold_money_stands(
-            item,
-            views,
-            lambda n: _view(n, states[n], item, decision, result, stopped=False, pool=pool, decision_key=decision_key),
-            only_hold=all(hold.code == SESSION_NOT_RUNNING for hold in holds),
-        )
+        only_hold = all(hold.code == SESSION_NOT_RUNNING for hold in holds)
+        running = lambda n: view(n, False)  # noqa: E731  # pragma: no mutate  # None reads as False
+        views = _hold_money_stands(item, views, running, only_hold=only_hold)
     if not item.live:  # a cancelled or withdrawn request keeps its posted money but is owed no further offer
         views = tuple(owed_no_late_match(v) for v in views)
     return PricedRequest(
@@ -444,7 +445,7 @@ def _hold_money_stands(
             out.append(view)
             continue
         standing = running(view.round)
-        owed = (standing.decided if standing.pending is None else standing.pending) or ZERO
+        owed = standing.decided or ZERO
         if left < owed and left <= min(item.match_lines, view.match_recorded):
             # N11: all CampMinder holds is the match. It counts; the regular part is new aid, so it stays held.
             out.append(replace(view, match_in_campminder=left - view.match_posted))

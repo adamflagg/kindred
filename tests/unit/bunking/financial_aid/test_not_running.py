@@ -1,6 +1,7 @@
 """A session finance marks not running this season (spec §7): its live requests are on hold, unreleasable, and a
 posted round stands. Exercises the lever "cost.not_running_session_cm_ids". Fictional throughout."""
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
@@ -18,7 +19,7 @@ from bunking.financial_aid.decisions import (
     releasable,
     with_holds,
 )
-from bunking.financial_aid.decisions.budget import Count, committed_money, season_budget
+from bunking.financial_aid.decisions.budget import Count, committed_money, outside_part, season_budget
 from bunking.financial_aid.decisions.holds import HoldEvent
 from bunking.financial_aid.rules import AidRules
 from tests.unit.bunking.financial_aid.fixtures import app, fictional_rules, req, with_lever, with_levers
@@ -35,7 +36,8 @@ def test_a_request_on_a_not_running_session_is_on_hold() -> None:
     rules = with_lever(fictional_rules(), NOT_RUNNING, [1000102])
     result = calculate(app(), req(), rules)  # req() is session 1000102
     assert ("session_not_running", "hold") in _codes(result)
-    assert next(i for i in result.issues if i.code == "session_not_running").message == MESSAGE
+    issue = next(i for i in result.issues if i.code == "session_not_running")
+    assert (issue.message, issue.step) == (MESSAGE, "cost")
 
 
 def test_an_ag_request_whose_parent_is_not_running_is_on_hold_too() -> None:
@@ -204,6 +206,7 @@ def test_a_round_with_money_in_campminder_reads_as_if_the_session_ran(money: str
 @pytest.mark.parametrize("money", ["0", "-50"])
 def test_a_round_with_no_money_in_campminder_is_held(money: str) -> None:
     assert _statuses(_with_money(money)) == ["held"]
+    assert _statuses(_with_money(money, rounds={2: RoundState(round=2, ask=Decimal(300))})) == ["held", "held"]
 
 
 @pytest.mark.parametrize(
@@ -292,3 +295,30 @@ def test_a_converted_match_lock_is_money_already_counted() -> None:
     assert view is not None
     assert view.match_in_campminder == 0
     assert _statuses(open_) == ["needs_offer"]
+    assert _statuses(_with_money("400", "0", rounds={1: lock})) == ["held"]
+    more = _with_money("500", "500", rounds={1: replace(lock, match=Decimal(600))})
+    assert (_statuses(more), _committed(more)) == (["held"], Decimal(500))
+
+
+def test_a_match_that_is_all_of_round_1_is_the_whole_round() -> None:
+    """Nothing is left to offer, so the tick settles it as any round."""
+    rules = with_lever(MARKED_RULES, "awards.minimum", "0")
+    item = _item(in_campminder=ROUND_1, match_lines=ROUND_1, rounds={1: replace(MATCH, match=ROUND_1)})
+    priced = price_request(item, rules)
+    assert (_statuses(priced), _committed(priced)) == (["needs_offer"], ROUND_1)
+
+
+@pytest.mark.parametrize(
+    ("change", "inside", "below"),
+    [
+        ({"counts_toward_budget": False}, 0, 400),  # a type below the line takes its whole round there
+        ({"counts_toward_budget": False, "extra_outside": True}, 400, 0),  # a full-cost fund's: the match is the camp's
+    ],
+)
+def test_the_match_alone_follows_its_rounds_budget_treatment(change: dict[str, Any], inside: int, below: int) -> None:
+    priced = _with_money("400", "400", rounds={1: MATCH})
+    view = replace(priced.rounds[0], **change)
+    priced = replace(priced, rounds=(view,))
+    camp = next(p for p in season_budget([priced], MARKED_RULES, outside_grants={}).pools if p.pool == "camp_pool")
+    assert (camp.rounds[1].needs_offer, camp.below.outside_budget) == (Decimal(inside), Decimal(below))
+    assert outside_part(view) == below
