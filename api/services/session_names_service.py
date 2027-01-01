@@ -12,7 +12,7 @@ from collections.abc import Mapping
 from typing import Any, Final
 
 from api.constants.collections import ATTENDEES, CAMP_SESSIONS, SESSION_LINEAGES
-from api.services.pb_read import pb_read
+from api.services.pb_read import pb_read_all
 from api.services.season_facts_repository import Editor
 from bunking.logging_config import get_logger
 from bunking.session_lineage import SessionLineages, rows_from_records
@@ -42,16 +42,14 @@ class SessionNamesRepository:
 
     async def sessions(self) -> list[Any]:
         """Every session of every season: a holder is found, and a forerunner looked for, in earlier ones."""
-        rows: list[Any] = await pb_read(self.pb.collection(CAMP_SESSIONS).get_full_list)
-        return rows
+        return await pb_read_all(self.pb.collection(CAMP_SESSIONS))
 
     async def lineage_rows(self) -> list[Any]:
-        rows: list[Any] = await pb_read(self.pb.collection(SESSION_LINEAGES).get_full_list)
-        return rows
+        return await pb_read_all(self.pb.collection(SESSION_LINEAGES))
 
     async def signed_up(self) -> frozenset[str]:
         """The record ids of the sessions anybody ever signed up for, whatever became of it."""
-        rows = await pb_read(self.pb.collection(ATTENDEES).get_full_list, query_params={"fields": "id,session"})
+        rows = await pb_read_all(self.pb.collection(ATTENDEES), {"fields": "id,session"})
         return frozenset(str(r.session) for r in rows)
 
     async def save_as(self, editor: Editor, year: int, names: Mapping[int, Names]) -> None:

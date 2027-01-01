@@ -54,7 +54,8 @@ class FakePB:
         assert name == "bunk_assignments"
         return self
 
-    def get_full_list(self, query_params: dict[str, Any]) -> list[SimpleNamespace]:
+    def get_full_list(self, batch: int = 100, query_params: dict[str, Any] | None = None) -> list[Any]:
+        assert query_params is not None
         flt = query_params["filter"]
         self.filters.append(flt)
         wanted = {(int(c), int(y)) for c, y in PAIR.findall(flt)}
@@ -181,7 +182,7 @@ async def test_the_resolver_is_loaded_from_the_pocketbase_client_when_none_is_pa
             self.current = name
             return self
 
-        def get_full_list(self, query_params: dict[str, Any] | None = None) -> list[Any]:
+        def get_full_list(self, batch: int = 100, query_params: dict[str, Any] | None = None) -> list[Any]:
             if self.current == "session_lineages":
                 return [
                     SimpleNamespace(
@@ -203,8 +204,7 @@ async def test_the_resolver_is_loaded_from_the_pocketbase_client_when_none_is_pa
                 ]
             if self.current == "camp_sessions":
                 return [session(2025, 9100001), session(2026, 9100002)]
-            assert query_params is not None
-            return FakePB.get_full_list(self, query_params)
+            return FakePB.get_full_list(self, query_params=query_params)
 
     pb = LoadingPB([assignment(2025, 9100001, 5001, "G-3")])
 
@@ -247,11 +247,10 @@ class LineageReadFails(FakePB):
         self.current = name
         return self
 
-    def get_full_list(self, query_params: dict[str, Any] | None = None) -> list[Any]:
+    def get_full_list(self, batch: int = 100, query_params: dict[str, Any] | None = None) -> list[Any]:
         if self.current in ("session_lineages", "camp_sessions"):
             raise self.error
-        assert query_params is not None
-        return FakePB.get_full_list(self, query_params)
+        return FakePB.get_full_list(self, query_params=query_params)
 
 
 @pytest.mark.asyncio

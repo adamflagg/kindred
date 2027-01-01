@@ -12,7 +12,6 @@ one camper, so it says "Other answer".
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Callable, Iterable
 from typing import TYPE_CHECKING, Any
 
@@ -29,6 +28,7 @@ from api.schemas.metrics import (
 )
 from api.services.breakdown_calculator import calculate_percentage, safe_rate
 from api.services.geo_saved_names import saves_for
+from api.services.pb_read import pb_read_all
 from bunking.auth_middleware import AuthUser
 from bunking.geo_normalizer.family_answers import OTHER_ANSWERS, is_about_family
 from bunking.rbac.permissions import Permission
@@ -69,9 +69,9 @@ def settled_names(season: int, rows: Iterable[Any]) -> set[str]:
 async def synagogues_shown(pb: PocketBase, seasons: Iterable[int]) -> dict[int, ShownAs]:
     """For each season, what someone without the permission reads for a stored synagogue."""
     wanted = set(seasons)
-    rows: list[Any] = await asyncio.to_thread(
-        pb.collection(GEO_OVERRIDES).get_full_list,
-        query_params={
+    rows: list[Any] = await pb_read_all(
+        pb.collection(GEO_OVERRIDES),
+        {
             "filter": f'category = "congregation" && year <= {int(max(wanted) + 1)}',
             "sort": "updated",
         },

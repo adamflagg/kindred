@@ -21,7 +21,6 @@ Three things the screen needs that the table does not hold directly:
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Sequence
 from typing import Any
 
@@ -36,10 +35,10 @@ from api.services.admin_audit_log_lines import (
     stamp,
     to_entry,
 )
+from api.services.pb_read import pb_read, pb_read_all
 from api.utils.pb_filters import pb_escape
 
 ALL_FILTER_TYPES: tuple[str, ...] = ("access", "roles", "view_as", "settings", "pb_admin")
-PAGE_SIZE = 500
 
 
 def build_filter(*, types: Sequence[str], actor: str | None, sign_ins: bool) -> str:
@@ -77,11 +76,11 @@ class AdminAuditLogService:
             rows, total = await self._read_lines(found[(page - 1) * per_page : page * per_page]), len(found)
         else:
             query = {"filter": build_filter(types=types, actor=actor, sign_ins=sign_ins), "sort": "-created,-id"}
-            result = await asyncio.to_thread(self.pb.collection(ADMIN_AUDIT_LOG).get_list, page, per_page, query)
+            result = await pb_read(self.pb.collection(ADMIN_AUDIT_LOG).get_list, page, per_page, query)
             rows, total = result.items, result.total_items
         items = [to_entry(r) for r in rows]
         await self._attach_view_as_ends(items)
-        names = await asyncio.to_thread(read_names, self.pb, items)
+        names = await pb_read(read_names, self.pb, items)
         return AuditLogPage(items=[named(item, names) for item in items], page=page, per_page=per_page, total=total)
 
     async def _read_lines(self, ids: list[str]) -> list[Any]:
@@ -89,9 +88,7 @@ class AdminAuditLogService:
         if not ids:
             return []
         either = " || ".join(f"id = '{pb_escape(row_id)}'" for row_id in ids)
-        rows = await asyncio.to_thread(
-            self.pb.collection(ADMIN_AUDIT_LOG).get_full_list, batch=PAGE_SIZE, query_params={"filter": either}
-        )
+        rows = await pb_read_all(self.pb.collection(ADMIN_AUDIT_LOG), {"filter": either})
         return sorted(rows, key=lambda row: ids.index(row.id))
 
     async def _attach_view_as_ends(self, items: list[AuditLogEntry]) -> None:
@@ -99,10 +96,9 @@ class AdminAuditLogService:
         if not sessions:
             return
         either = " || ".join(f'session_id = "{pb_escape(s)}"' for s in sessions)
-        stops = await asyncio.to_thread(
-            self.pb.collection(ADMIN_AUDIT_LOG).get_full_list,
-            batch=PAGE_SIZE,
-            query_params={"filter": f"action = '{pb_escape(VIEW_AS_STOP)}' && ({either})", "sort": "created"},
+        stops = await pb_read_all(
+            self.pb.collection(ADMIN_AUDIT_LOG),
+            {"filter": f"action = '{pb_escape(VIEW_AS_STOP)}' && ({either})", "sort": "created"},
         )
         # Keyed by (session_id, actor_id): a stop from a different actor than the
         # start must not end it -- one admin cannot end another admin's preview
@@ -116,10 +112,9 @@ class AdminAuditLogService:
                 item.ended = ended.get((item.session_id, item.actor_id))
 
     async def list_actors(self) -> AuditLogActors:
-        rows = await asyncio.to_thread(
-            self.pb.collection(ADMIN_AUDIT_LOG).get_full_list,
-            batch=PAGE_SIZE,
-            query_params={"filter": 'actor_email != ""', "fields": "actor_email,actor_name", "sort": "-created"},
+        rows = await pb_read_all(
+            self.pb.collection(ADMIN_AUDIT_LOG),
+            {"filter": 'actor_email != ""', "fields": "actor_email,actor_name", "sort": "-created"},
         )
         names: dict[str, str] = {}
         for row in rows:  # newest first: the most recent non-empty name wins

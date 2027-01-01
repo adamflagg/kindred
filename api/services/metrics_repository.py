@@ -32,6 +32,7 @@ from api.constants.filters import ACTIVE_ENROLLED_FILTER
 from api.services.camp_calendar import REGISTRATION_PHASE_KEYS
 from api.services.geo_saved_names import saves_for
 from api.services.home_towns import HouseholdAddress, NamedTown, has_no_name_yet, name_towns, set_countries
+from api.services.pb_read import pb_read, pb_read_all
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER, live_filter
 from api.utils.session_metrics import parse_teen_config_key
@@ -231,10 +232,7 @@ class MetricsRepository:
             filter_str = f'year = {year} && status = "{pb_escape(status_filter)}"'
 
         expand = "person,session" if expand_person else "session"
-        return await asyncio.to_thread(
-            self.pb.collection(ATTENDEES).get_full_list,
-            query_params={"filter": live_filter(filter_str), "expand": expand},
-        )
+        return await pb_read_all(self.pb.collection(ATTENDEES), {"filter": live_filter(filter_str), "expand": expand})
 
     async def fetch_persons(self, year: int) -> dict[int, Any]:
         """Fetch all persons for a given year and return as dict by cm_id.
@@ -250,28 +248,25 @@ class MetricsRepository:
             Dictionary mapping cm_id (int) to person record.
         """
         persons, households = await asyncio.gather(
-            asyncio.to_thread(
-                self.pb.collection(PERSONS).get_full_list,
-                query_params={"filter": f"year = {year}", "fields": ",".join(PERSON_FIELDS)},
-            ),
-            asyncio.to_thread(
-                self.pb.collection(HOUSEHOLDS).get_full_list,
-                query_params={"filter": f"year = {year}", "fields": ",".join(("id", *_HOUSEHOLD_ADDRESS))},
+            pb_read_all(self.pb.collection(PERSONS), {"filter": f"year = {year}", "fields": ",".join(PERSON_FIELDS)}),
+            pb_read_all(
+                self.pb.collection(HOUSEHOLDS),
+                {"filter": f"year = {year}", "fields": ",".join(("id", *_HOUSEHOLD_ADDRESS))},
             ),
         )
         set_countries(persons, {h.id: HouseholdAddress(*_texts(h, _HOUSEHOLD_ADDRESS)) for h in households})
         if any(has_no_name_yet(p) for p in persons):
             towns, saves = await asyncio.gather(
-                asyncio.to_thread(
-                    self.pb.collection(NORMALIZED_MAPPINGS).get_full_list,
-                    query_params={
+                pb_read_all(
+                    self.pb.collection(NORMALIZED_MAPPINGS),
+                    {
                         "filter": f'year = {year} && category = "city"',
                         "fields": ",".join(_NAMED_TOWN),
                     },
                 ),
-                asyncio.to_thread(
-                    self.pb.collection(GEO_OVERRIDES).get_full_list,
-                    query_params={"filter": f'category = "city" && year <= {year + 1}', "sort": "updated"},
+                pb_read_all(
+                    self.pb.collection(GEO_OVERRIDES),
+                    {"filter": f'category = "city" && year <= {year + 1}', "sort": "updated"},
                 ),
             )
             name_towns(persons, [NamedTown(*_texts(t, _NAMED_TOWN)) for t in towns], saves_for(year, saves))
@@ -286,9 +281,8 @@ class MetricsRepository:
         the postal code is the CSV's Zip (decision 13). Names its three columns, so no
         hidden Camperships-only household column rides along.
         """
-        households = await asyncio.to_thread(
-            self.pb.collection(HOUSEHOLDS).get_full_list,
-            query_params={"filter": f"year = {int(year)}", "fields": "id,cm_id,billing_postal_code"},
+        households = await pb_read_all(
+            self.pb.collection(HOUSEHOLDS), {"filter": f"year = {int(year)}", "fields": "id,cm_id,billing_postal_code"}
         )
         return {
             str(h.id): DrilldownHousehold(
@@ -318,17 +312,14 @@ class MetricsRepository:
             type_filter = " || ".join(f'session_type = "{pb_escape(t)}"' for t in session_types)
             filter_str = f"({filter_str}) && ({type_filter})"
 
-        sessions = await asyncio.to_thread(
-            self.pb.collection(CAMP_SESSIONS).get_full_list,
-            query_params={"filter": filter_str},
-        )
+        sessions = await pb_read_all(self.pb.collection(CAMP_SESSIONS), {"filter": filter_str})
         # Ensure int keys for consistent lookup
         return {int(getattr(s, "cm_id", 0)): s for s in sessions}
 
     async def fetch_session_lineage_rows(self) -> list[Any]:
         """Every row of `session_lineages` (a blank `lineage_season` is 0 / '' here; `rows_from_records`
         reads them as None). Raises when the collection is missing, like any other read."""
-        return await asyncio.to_thread(self.pb.collection(SESSION_LINEAGES).get_full_list)
+        return await pb_read_all(self.pb.collection(SESSION_LINEAGES))
 
     async def fetch_lineage_sessions(self) -> list[Any]:
         """Every `camp_sessions` row of a lineage scope type, ALL seasons, for the session lineage resolver.
@@ -338,9 +329,8 @@ class MetricsRepository:
         the resolver reads; MetricsSQLRepository selects the same columns.
         """
         type_filter = " || ".join(f'session_type = "{pb_escape(t)}"' for t in sorted(SCOPE_TYPES))
-        return await asyncio.to_thread(
-            self.pb.collection(CAMP_SESSIONS).get_full_list,
-            query_params={"filter": type_filter, "fields": LINEAGE_SESSION_FIELDS},
+        return await pb_read_all(
+            self.pb.collection(CAMP_SESSIONS), {"filter": type_filter, "fields": LINEAGE_SESSION_FIELDS}
         )
 
     async def fetch_bunk_assignments(self, year: int) -> list[Any]:
@@ -355,9 +345,8 @@ class MetricsRepository:
         Returns:
             List of bunk_assignment records with person, session, bunk expansion.
         """
-        return await asyncio.to_thread(
-            self.pb.collection(BUNK_ASSIGNMENTS).get_full_list,
-            query_params={"filter": f"year = {year}", "expand": "person,session,bunk"},
+        return await pb_read_all(
+            self.pb.collection(BUNK_ASSIGNMENTS), {"filter": f"year = {year}", "expand": "person,session,bunk"}
         )
 
     async def fetch_summer_enrollment_history(
@@ -387,9 +376,8 @@ class MetricsRepository:
             person_filter = " || ".join(f"person_id = {int(pid)}" for pid in batch_ids)
             filter_str = f"({person_filter}) && status_id = 2 && year <= {max_year}"
 
-            batch_results = await asyncio.to_thread(
-                self.pb.collection(ATTENDEES).get_full_list,
-                query_params={"filter": live_filter(filter_str), "expand": "session"},
+            batch_results = await pb_read_all(
+                self.pb.collection(ATTENDEES), {"filter": live_filter(filter_str), "expand": "session"}
             )
             all_results.extend(batch_results)
 
@@ -426,9 +414,8 @@ class MetricsRepository:
         # Note: session_types filtering is handled at the service layer
         # by joining with sessions data, since attendees don't have session_type directly
 
-        return await asyncio.to_thread(
-            self.pb.collection(ATTENDEES).get_full_list,
-            query_params={"filter": live_filter(filter_str), "expand": "person,session"},
+        return await pb_read_all(
+            self.pb.collection(ATTENDEES), {"filter": live_filter(filter_str), "expand": "person,session"}
         )
 
     async def fetch_status_history(
@@ -456,9 +443,8 @@ class MetricsRepository:
                 filters.append(f"({new_status_filter})")
             filter_str = " && ".join(filters)
 
-            return await asyncio.to_thread(
-                self.pb.collection(ATTENDEE_STATUS_HISTORY).get_full_list,
-                query_params={"filter": filter_str, "expand": "session,person"},
+            return await pb_read_all(
+                self.pb.collection(ATTENDEE_STATUS_HISTORY), {"filter": filter_str, "expand": "session,person"}
             )
         except Exception as e:
             logger.warning(f"Could not fetch status history: {e}")
@@ -471,7 +457,7 @@ class MetricsRepository:
         """
         filter_str = "detected_at != ''" if year is None else f"detected_at != '' && year = {int(year)}"
         try:
-            page = await asyncio.to_thread(
+            page = await pb_read(
                 self.pb.collection(ATTENDEE_STATUS_HISTORY).get_list,
                 1,
                 1,
@@ -497,23 +483,20 @@ class MetricsRepository:
         """
         filter_str = f"year = {year} && (enrollment_date != '' || effective_date != '')"
         expand = "session,person" if expand_person else "session"
-        return await asyncio.to_thread(
-            self.pb.collection(ATTENDEES).get_full_list,
-            query_params={"filter": live_filter(filter_str), "expand": expand},
-        )
+        return await pb_read_all(self.pb.collection(ATTENDEES), {"filter": live_filter(filter_str), "expand": expand})
 
     async def fetch_application_times(self, year: int) -> dict[int, list[str]]:
         """When each camper's family saved the registration form (``APPLICATION_FORM_FIELDS``), by CampMinder id."""
-        defs = await asyncio.to_thread(
-            self.pb.collection(CUSTOM_FIELD_DEFS).get_full_list,
-            query_params={"filter": _questions_filter(APPLICATION_FORM_FIELDS), "fields": "id"},
+        defs = await pb_read_all(
+            self.pb.collection(CUSTOM_FIELD_DEFS),
+            {"filter": _questions_filter(APPLICATION_FORM_FIELDS), "fields": "id"},
         )
         if not defs:  # with no field to name, the filter below would match every custom value of the season
             return {}
         fields = " || ".join(f'field_definition = "{pb_escape(str(d.id))}"' for d in defs)
-        rows = await asyncio.to_thread(
-            self.pb.collection(PERSON_CUSTOM_VALUES).get_full_list,
-            query_params={
+        rows = await pb_read_all(
+            self.pb.collection(PERSON_CUSTOM_VALUES),
+            {
                 "filter": f"year = {year} && last_updated != '' && ({fields})",
                 "expand": "person",
                 "fields": "id,last_updated,expand.person.cm_id",
@@ -531,9 +514,9 @@ class MetricsRepository:
         (``applications.py``). One already sent in when first seen has no entry; one only seen cleared has that time."""
         # One cleared first can be sent in later, straight from none
         later = 'old_status = "none" && new_status != "incomplete"'
-        rows = await asyncio.to_thread(
-            self.pb.collection(ATTENDEE_STATUS_HISTORY).get_full_list,
-            query_params={
+        rows = await pb_read_all(
+            self.pb.collection(ATTENDEE_STATUS_HISTORY),
+            {
                 "filter": f"year = {year} && detected_at != '' && (old_status = \"incomplete\" || ({later}))",
                 "expand": "session",
                 "fields": "id,person_id,old_status,new_status,detected_at,expand.session.cm_id",
@@ -558,9 +541,9 @@ class MetricsRepository:
         unsent = {"incomplete", "none"}
         # Every change into or out of those two: enough to see any other status such a form ever had
         near = 'old_status = "incomplete" || old_status = "none" || new_status = "incomplete" || new_status = "none"'
-        rows = await asyncio.to_thread(
-            self.pb.collection(ATTENDEE_STATUS_HISTORY).get_full_list,
-            query_params={
+        rows = await pb_read_all(
+            self.pb.collection(ATTENDEE_STATUS_HISTORY),
+            {
                 "filter": f"year = {year} && ({near})",
                 "expand": "session",
                 "fields": "id,person_id,old_status,new_status,expand.session.cm_id",
@@ -582,9 +565,9 @@ class MetricsRepository:
 
     async def fetch_first_charges(self, year: int) -> dict[tuple[int, int], str]:
         """(person, session) CampMinder ids → when their first charge posted (``day_enrolled.py``)."""
-        rows = await asyncio.to_thread(
-            self.pb.collection(FINANCIAL_TRANSACTIONS).get_full_list,
-            query_params={
+        rows = await pb_read_all(
+            self.pb.collection(FINANCIAL_TRANSACTIONS),
+            {
                 "filter": (f"year = {year} && amount > 0 && person_cm_id > 0 && session_cm_id > 0 && post_date != ''"),
                 "fields": "id,person_cm_id,session_cm_id,post_date",
             },
@@ -606,16 +589,15 @@ class MetricsRepository:
         return await self._form_answers(year, ADDITIONAL_ADULTS_FIELD)
 
     async def _form_answers(self, year: int, field: str) -> dict[int, str]:
-        defs = await asyncio.to_thread(
-            self.pb.collection(CUSTOM_FIELD_DEFS).get_full_list,
-            query_params={"filter": _questions_filter((field,)), "fields": "id"},
+        defs = await pb_read_all(
+            self.pb.collection(CUSTOM_FIELD_DEFS), {"filter": _questions_filter((field,)), "fields": "id"}
         )
         if not defs:  # with no field to name, the filter below would match every custom value of the season
             return {}
         fields = " || ".join(f'field_definition = "{pb_escape(str(d.id))}"' for d in defs)
-        rows = await asyncio.to_thread(
-            self.pb.collection(PERSON_CUSTOM_VALUES).get_full_list,
-            query_params={
+        rows = await pb_read_all(
+            self.pb.collection(PERSON_CUSTOM_VALUES),
+            {
                 "filter": f"year = {year} && value != '' && ({fields})",
                 "expand": "person",
                 "fields": "id,value,expand.person.cm_id",
@@ -630,9 +612,9 @@ class MetricsRepository:
     async def fetch_family_camp_adult_names(self, year: int) -> dict[int, list[str]]:
         """Household CampMinder id → the names in its Family Camp adult slots, blank ones and placeholders included
         (``family_camp_people.py`` counts the real ones)."""
-        rows = await asyncio.to_thread(
-            self.pb.collection(FAMILY_CAMP_ADULTS).get_full_list,
-            query_params={
+        rows = await pb_read_all(
+            self.pb.collection(FAMILY_CAMP_ADULTS),
+            {
                 "filter": f"year = {year}",
                 "expand": "household",
                 "fields": "id,name,first_name,last_name,expand.household.cm_id",
@@ -649,9 +631,9 @@ class MetricsRepository:
 
     async def fetch_billed_infants(self, year: int) -> set[int]:
         """The CampMinder ids of everyone CampMinder billed a Family Camp infant's fee and has not reversed."""
-        rows = await asyncio.to_thread(
-            self.pb.collection(FINANCIAL_TRANSACTIONS).get_full_list,
-            query_params={
+        rows = await pb_read_all(
+            self.pb.collection(FINANCIAL_TRANSACTIONS),
+            {
                 "filter": (
                     f"year = {year} && amount > 0 && is_reversed = false && person_cm_id > 0"
                     ' && description ~ "%- Infant"'
@@ -672,9 +654,9 @@ class MetricsRepository:
         on ``camp_sessions``, see ``fetch_session_prices``) and is never handed on.
         """
         try:
-            records = await asyncio.to_thread(
-                self.pb.collection(CONFIG).get_full_list,
-                query_params={
+            records = await pb_read_all(
+                self.pb.collection(CONFIG),
+                {
                     "filter": f'category = "budget" && subcategory = "{pb_escape(str(year))}"',
                 },
             )
@@ -710,9 +692,9 @@ class MetricsRepository:
         as no prices (no revenue), as ``fetch_budget_config`` does, so the forecast still answers.
         """
         try:
-            records = await asyncio.to_thread(
-                self.pb.collection(CAMP_SESSIONS).get_full_list,
-                query_params={
+            records = await pb_read_all(
+                self.pb.collection(CAMP_SESSIONS),
+                {
                     "filter": f"year = {int(year)}",
                     "fields": "cm_id,price,family_rate_standard,session_type,parent_id,retired_at",
                 },
@@ -741,9 +723,9 @@ class MetricsRepository:
 
     async def fetch_family_rates(self, year: int) -> dict[int, FamilyRate]:
         """Each priced Family Camp weekend's two fees, keyed by cm_id."""
-        rows = await asyncio.to_thread(
-            self.pb.collection(CAMP_SESSIONS).get_full_list,
-            query_params={
+        rows = await pb_read_all(
+            self.pb.collection(CAMP_SESSIONS),
+            {
                 "filter": f'year = {year} && session_type = "family"',
                 "fields": "id,cm_id,family_rate_standard,family_rate_infant",
             },
@@ -763,9 +745,9 @@ class MetricsRepository:
         "none configured" from "could not be read" (Retention's comparison, PM-4) asks for strict.
         """
         try:
-            records = await asyncio.to_thread(
-                self.pb.collection(CONFIG).get_full_list,
-                query_params={
+            records = await pb_read_all(
+                self.pb.collection(CONFIG),
+                {
                     "filter": f'category = "registration" && subcategory = "{pb_escape(str(year))}"',
                 },
             )
@@ -780,9 +762,9 @@ class MetricsRepository:
     async def fetch_availability_config(self, year: int) -> list[Any]:
         """Fetch session_availability config records for a year."""
         try:
-            return await asyncio.to_thread(
-                self.pb.collection(CONFIG).get_full_list,
-                query_params={"filter": f'category = "session_availability" && subcategory = "{pb_escape(str(year))}"'},
+            return await pb_read_all(
+                self.pb.collection(CONFIG),
+                {"filter": f'category = "session_availability" && subcategory = "{pb_escape(str(year))}"'},
             )
         except Exception:
             logger.warning("Could not fetch session availability config")
@@ -800,7 +782,7 @@ class MetricsRepository:
         # 1. effective_date present and before anchor
         eff_filter = f'{base} && effective_date != "" && effective_date < "{pb_escape(anchor_date)}"'
         try:
-            records = await asyncio.to_thread(
+            records = await pb_read(
                 self.pb.collection(ATTENDEES).get_list,
                 1,
                 1,
@@ -815,7 +797,7 @@ class MetricsRepository:
             f'{base} && effective_date = "" && enrollment_date != "" && enrollment_date < "{pb_escape(anchor_date)}"'
         )
         try:
-            records = await asyncio.to_thread(
+            records = await pb_read(
                 self.pb.collection(ATTENDEES).get_list,
                 1,
                 1,

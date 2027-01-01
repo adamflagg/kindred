@@ -79,7 +79,7 @@ class FakePB:
         self.asked: list[tuple[str, dict[str, str]]] = []
 
     def collection(self, name: str) -> Any:
-        def get_full_list(*_args: Any, query_params: dict[str, str]) -> list[Any]:
+        def get_full_list(batch: int = 100, *, query_params: dict[str, str]) -> list[Any]:
             self.asked.append((name, query_params))
             rows = self.rows.get(name, [])
             if name == "bunk_assignments":

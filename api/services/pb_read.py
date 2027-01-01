@@ -17,7 +17,9 @@ import asyncio
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
-from typing import Final
+from typing import Any, Final
+
+from api.constants.paging import PB_PAGE_SIZE
 
 PB_READ_CONCURRENCY: Final = 4
 # Of those, how many a background rebuild of whole seasons may hold at once (background_reads), so the rest stay free
@@ -63,3 +65,15 @@ async def pb_read[**P, T](fn: Callable[P, T], /, *args: P.args, **kwargs: P.kwar
     # The lane is taken first, so a background read waiting its turn is not yet queued for the shared slots.
     async with background if _BACKGROUND.get() else nullcontext(), gate:
         return await asyncio.to_thread(fn, *args, **kwargs)
+
+
+async def pb_read_all(collection: Any, query: dict[str, Any] | None = None) -> list[Any]:
+    """Every row of `collection` (`pb.collection(NAME)`) that `query` asks for: through the limit, PB_PAGE_SIZE rows at
+    a time, in the order `query` sorts by and then by `id`.
+
+    PocketBase pages with LIMIT and OFFSET. Rows the sort leaves tied can come back in another order for the next page,
+    which would drop a row at the page edge or return it twice, so every sort ends on `id`."""
+    query = query or {}
+    sort = f"{query['sort']},id" if query.get("sort") else "id"
+    rows: list[Any] = await pb_read(collection.get_full_list, batch=PB_PAGE_SIZE, query_params=query | {"sort": sort})
+    return rows
