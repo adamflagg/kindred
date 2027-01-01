@@ -23,19 +23,13 @@ from api.schemas.financial_aid_surfaces import HouseholdMatchOut, HouseholdSearc
 from api.services.financial_aid_ledger_service import family_household_set, household_display_name, person_display_name
 from api.services.financial_aid_repository import FinancialAidRepository
 from api.services.lodging_repository import STABLE_SORT
-from api.utils.pb_filters import pb_escape
+from api.utils.pb_filters import named_filter, pb_escape, words_of
 from api.utils.retired import is_retired, live_filter
 
 MAX_MATCHES: Final = 25
-MAX_WORDS: Final = 4
-MAX_WORD_LENGTH: Final = 40
 MIN_WORD_LENGTH: Final = 2  # a one-letter word matches nearly everything
 HOUSEHOLD_FIELDS: Final = "cm_id,mailing_title,greeting"
 FILTER_LIMIT: Final = 3500  # PocketBase refuses a longer filter (financial_aid_repository)
-
-
-def words_of(query: str) -> list[str]:
-    return [word[:MAX_WORD_LENGTH] for word in query.split()][:MAX_WORDS]
 
 
 def _all_of(year: int, clauses: Sequence[str]) -> str:
@@ -47,13 +41,7 @@ def household_name_filter(year: int, words: Sequence[str]) -> str:
 
 
 def person_name_filter(year: int, words: Sequence[str]) -> str:
-    return _all_of(
-        year,
-        [
-            f"(first_name ~ '{pb_escape(w)}' || preferred_name ~ '{pb_escape(w)}' || last_name ~ '{pb_escape(w)}')"
-            for w in words
-        ],
-    )
+    return _all_of(year, [named_filter(w) for w in words])
 
 
 class HouseholdSearchStore(Protocol):
@@ -111,8 +99,7 @@ class HouseholdSearchService:
                 self._store.fetch_households(year, [cm_id]), self._store.fetch_persons(year, [cm_id])
             )
         else:
-            # A % is a wildcard to PocketBase: a word made of one would match nearly everything, so none is searched.
-            words = words_of(text.replace("%", ""))
+            words = words_of(text)
             if not words or max(len(w) for w in words) < MIN_WORD_LENGTH:
                 return set(), {}
             households, people = await asyncio.gather(

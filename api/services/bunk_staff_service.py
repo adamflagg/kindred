@@ -13,6 +13,7 @@ from api.constants.collections import BUNK_ASSIGNMENTS, CAMP_SESSIONS, STAFF
 from api.schemas.metrics import BunkStaffCabin, BunkStaffMember, BunkStaffResponse
 from api.services.pb_read import pb_read_all
 from api.utils.pb_filters import pb_escape
+from bunking.households.family_name import called_full_name
 
 if TYPE_CHECKING:
     from pocketbase import PocketBase
@@ -27,8 +28,7 @@ _BATCH = 50
 
 
 def _member(person: Any, status: str | None) -> BunkStaffMember | None:
-    first = person.preferred_name or person.first_name or ""
-    name = f"{first} {person.last_name or ''}".strip()
+    name = called_full_name(person.first_name, person.preferred_name, person.last_name)
     if not name:
         return None
     # A counselor CampMinder no longer returns keeps the row, marked (OD-08).

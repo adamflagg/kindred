@@ -16,6 +16,8 @@ import pytest
 
 from bunking.households.family_name import (
     adult_surname,
+    called_full_name,
+    called_name,
     distinct_surnames,
     family_label,
     family_surnames,
@@ -225,3 +227,25 @@ def test_household_display_name_falls_back_to_the_greeting_then_the_id() -> None
     )
     assert household_display_name(SimpleNamespace(mailing_title=None, greeting=""), JOHNSON) == "Household 2000001"
     assert household_display_name(None, JOHNSON) == "Household 2000001"
+
+
+@pytest.mark.parametrize(
+    ("first", "nickname", "last", "called"),
+    [
+        ("Theodore", "Teddy", "Winterbourne", "Teddy"),
+        ("Theodore", "Teddy Winterbourne", "Winterbourne", "Teddy"),
+        ("Theodore", '"Teddy"', "Winterbourne", "Teddy"),
+        ("Theodore", "theodore", "Winterbourne", "Theodore"),
+        (" Theodore ", "  ", "Winterbourne", "Theodore"),
+        ("Theodore", None, "Winterbourne", "Theodore"),
+        # Only the last name: staff would not know to call him Rook (owner, 2026-12-28).
+        ("Bruno", "Rook", "Rook", "Rook"),
+        (None, None, None, ""),
+    ],
+)
+def test_what_somebody_is_called_is_one_rule(
+    first: str | None, nickname: str | None, last: str | None, called: str
+) -> None:
+    """The twin of `calledName` and `calledFullName` in the frontend's utils/nickname.ts."""
+    assert called_name(first, nickname, last) == called
+    assert called_full_name(first, nickname, last) == f"{called} {last or ''}".strip()

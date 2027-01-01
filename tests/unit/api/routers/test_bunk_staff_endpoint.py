@@ -204,3 +204,11 @@ def test_a_long_staff_list_is_asked_for_in_parts() -> None:
         body = read(Permission.STAFF_HIRING)
     assert len(body["cabins"][0]["staff"]) == 120
     assert max(q["filter"].count("person = ") for name, q in pb.asked if name == "bunk_assignments") <= 50
+
+
+def test_a_counselors_last_name_typed_into_the_nickname_prints_once() -> None:
+    teddy = person(2000003, "Theodore", "Winterbourne", preferred="Teddy Winterbourne")
+    pb = FakePB(staff=[staff("p1", teddy)], camp_sessions=[MAIN], bunk_assignments=[assignment("p1", MAIN, "B-3")])
+    with patch.object(metrics, "pb", pb):
+        (cabin,) = read(Permission.STAFF_HIRING)["cabins"]
+    assert [member["name"] for member in cabin["staff"]] == ["Teddy Winterbourne"]

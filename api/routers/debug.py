@@ -12,6 +12,7 @@ from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
 from api.utils.pb_error import PocketBaseRoute
 from bunking.auth_middleware import AuthUser
+from bunking.households.family_name import called_full_name
 from bunking.logging_config import get_logger
 from bunking.pb_ids import PBRecordId
 from bunking.rbac.dependencies import require_admin
@@ -93,7 +94,7 @@ from ..schemas.pipeline_debug import (
 )
 from ..services.camp_calendar import default_season_year
 from ..utils.pb_error import pb_error_to_http
-from ..utils.pb_filters import pb_escape
+from ..utils.pb_filters import named_filter, pb_escape, words_of
 from ..utils.retired import LIVE_FILTER
 from ..utils.session_metrics import get_person_from_expand, get_session_from_expand
 
@@ -201,7 +202,7 @@ def _load_ai_answers(
 
 
 def _requester_name(answer: OriginalRequest) -> str:
-    return f"{answer.preferred_name or answer.first_name} {answer.last_name}".strip()
+    return called_full_name(answer.first_name, answer.preferred_name, answer.last_name)
 
 
 def _answers_in_view(
@@ -478,9 +479,9 @@ async def list_original_requests_by_camper(
     for record in records:
         expand = getattr(record, "expand", {})
         expanded = expand.get("requester") if isinstance(expand, dict) else None
-        first = (getattr(expanded, "preferred_name", None) or getattr(expanded, "first_name", "")) if expanded else ""
-        last = getattr(expanded, "last_name", "") if expanded else ""
-        requester_name = f"{first} {last}".strip()
+        requester_name = (
+            called_full_name(expanded.first_name, expanded.preferred_name, expanded.last_name) if expanded else ""
+        )
 
         items.append(
             OriginalRequestItem(
@@ -505,14 +506,17 @@ async def search_persons(
 ) -> PersonSearchResponse:
     """Search persons by name with autocomplete support.
 
-    Queries enrolled attendees for the given year with person name matching
-    via PocketBase relation-path filters. Returns up to 20 unique persons
+    Every word typed is somewhere in the first name, the nickname or the last
+    name of a camper enrolled in the given year. Returns up to 20 unique persons
     with their enrolled session CM IDs.
     """
+    words = words_of(q)
+    if not words:
+        return PersonSearchResponse(items=[], total=0)
+
     # Query attendees directly — enrollment is the source of truth
-    attendee_filter = (
-        f"year = {year} && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER}"
-        f' && (person.first_name ~ "{pb_escape(q)}" || person.last_name ~ "{pb_escape(q)}")'
+    attendee_filter = " && ".join(
+        [f"year = {year}", ACTIVE_ENROLLED_FILTER, LIVE_FILTER, *(named_filter(w, "person.") for w in words)]
     )
     # Cap at 200 rows — enough for 20 unique persons × multiple sessions,
     # while bounding network/memory for broad queries like q=a.
@@ -811,8 +815,7 @@ async def get_parse_result_with_fallback(
     orig = originals[0]
 
     # Build base response from original request (always populated)
-    first = orig.preferred_name or orig.first_name
-    requester_name = f"{first} {orig.last_name}".strip()
+    requester_name = _requester_name(orig)
 
     # Base data from original request (always populated)
     base_original_request_id = original_request_id
@@ -1589,8 +1592,8 @@ async def run_full_trace(
         # Convert OriginalRequest objects to ParseRequest format
         parse_requests: list[ParseRequest] = []
         for orig in original_records:
-            first = orig.preferred_name or orig.first_name
-            requester_name = f"{first} {orig.last_name}".strip()
+            # As in the nightly run, no nickname: the AI must be asked the same here
+            requester_name = f"{orig.first_name} {orig.last_name}".strip()
             session_cm_id = loader.get_session_for_person(orig.requester_cm_id) or 0
 
             parse_req = ParseRequest(

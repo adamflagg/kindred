@@ -320,10 +320,25 @@ class TestPhase1DebugServiceConvertToParseRequest:
         )
 
         assert parse_request is not None
-        assert parse_request.requester_name == "Li Garcia"  # Uses preferred_name
+        assert parse_request.requester_name == "Liam Garcia"  # as the nightly run sends it, no nickname
         assert parse_request.requester_cm_id == 12345
         assert parse_request.request_text == "With Emma"
         assert parse_request.field_name == SourceField.BUNK_REQUEST_FORM
+
+    @pytest.mark.parametrize("expanded", [True, False])
+    def test_convert_sends_the_name_the_nightly_run_sends(
+        self, debug_service: Phase1DebugService, expanded: bool
+    ) -> None:
+        names = {"first_name": "Theodore", "last_name": "Winterbourne", "preferred_name": "Teddy Winterbourne"}
+        original = Mock(content="With Emma", field="bunk_request_form", year=2025, expand=None, grade=5, **names)
+        original.requester_cm_id = 12345
+        if expanded:
+            original.expand = {"requester": Mock(cm_id=12345, grade=5, **names)}
+
+        parse_request = debug_service._convert_to_parse_request(original, session_cm_id=1000002, session_name="S")
+
+        assert parse_request is not None
+        assert parse_request.requester_name == "Theodore Winterbourne"
 
     def test_convert_uses_first_name_when_no_preferred(self, debug_service: Phase1DebugService) -> None:
         """Test that first_name is used when preferred_name is None."""

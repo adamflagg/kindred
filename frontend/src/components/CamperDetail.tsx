@@ -34,6 +34,7 @@ import type { EnhancedBunkRequest } from '../hooks/camper/useAllBunkRequests'
 import { emptyCamperSatisfaction, type SatisfactionEntry } from '../types/satisfaction'
 import { buildSatisfactionLookup } from '../utils/satisfactionLookup'
 import { queryKeys } from '../utils/queryKeys'
+import { calledName } from '../utils/nickname'
 import { isRetired } from '../utils/retired'
 import { RecordCardHead } from '../kit/RecordHero'
 import { RetiredMark } from '../kit/RetiredMark'
@@ -247,8 +248,7 @@ function CamperDetailBody({
                     sessionCmId: camper.session_cm_id,
                     agParentCmId: agParentCmId(camper.expand.session),
                     year: currentYear,
-                    selfDisplayName:
-                      camper.preferred_name?.trim() || camper.first_name || 'this camper',
+                    selfDisplayName: calledName(camper) || 'this camper',
                   }
                 : undefined
             }

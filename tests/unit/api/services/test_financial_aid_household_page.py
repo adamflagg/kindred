@@ -2682,3 +2682,23 @@ async def test_a_commitment_campminder_posted_keeps_its_history_lines() -> None:
     grants.read_out = grants.read_out.model_copy(update={"grants": [*grants.read_out.grants, row]})
     page = await _page_service(_family(), grants, history=_commitment_history()).read(YEAR, JOHNSON)
     assert "create" in [h.action for h in page.history if h.entity_id == COMMITMENT]
+
+
+@pytest.mark.asyncio
+async def test_an_adults_last_name_typed_into_the_nickname_prints_once() -> None:
+    """Both sources of a card's adults: CampMinder's two principals, and the household's own members."""
+
+    class _TwiceNamed(_AidAdults):
+        adults_by_household: ClassVar[dict[int, list[dict[str, Any]]]] = {
+            JOHNSON: [_adult(1000051, "Patricia", "Johnson", 1, preferred="Pat Johnson")]
+        }
+
+        async def fetch_household_members(self, year: int, household_ids: Collection[int]) -> list[Any]:
+            members = await super().fetch_household_members(year, household_ids)
+            twice = _member(1000025, GARCIA, "Theodore", "Winterbourne", preferred_name="Teddy Winterbourne", age=41.0)
+            return [*members, *([twice] if GARCIA in household_ids else [])]
+
+    page = await _page_service(_family(), ledger=_TwiceNamed()).read(YEAR, JOHNSON)
+    johnson, garcia = page.households[:2]
+    assert johnson.adults == ["Pat Johnson"]
+    assert "Teddy Winterbourne" in garcia.adults

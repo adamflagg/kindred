@@ -1,3 +1,4 @@
+import { formatGradeOrdinal } from '../../utils/gradeUtils'
 import { calledName } from '../../utils/nickname'
 import { formatCount } from '../../utils/numberFormat'
 import { CursorCard } from '../../kit/CursorCard'
@@ -10,13 +11,6 @@ interface WaitlistTooltipProps {
   genderLabel: string // "girls", "boys", or "" for AG
   persons: WaitlistedPerson[]
   gradeSuffix?: string | undefined // e.g. "(4th)" for grade cells, undefined for WL pill
-}
-
-function gradeLabel(grade: number | null | undefined): string {
-  if (grade == null) return ''
-  if (grade === 2) return '2nd'
-  if (grade === 3) return '3rd'
-  return `${grade}th`
 }
 
 function abbreviateName(person: WaitlistedPerson): string {
@@ -51,9 +45,10 @@ export function WaitlistTooltip({
                   <span className="text-muted-foreground font-semibold">#{person.position}</span>{' '}
                   {abbreviateName(person)}
                 </span>
-                {person.grade != null && (
+                {/* 0 is Kindergarten and "no grade" alike: nothing, as the other lists do. */}
+                {(person.grade ?? 0) > 0 && (
                   <span className="text-muted-foreground text-[10px]">
-                    {gradeLabel(person.grade)}
+                    {formatGradeOrdinal(person.grade)}
                   </span>
                 )}
               </div>

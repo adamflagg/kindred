@@ -18,6 +18,7 @@ from api.services.financial_aid_ledger_service import (
     live_at,
     money,
     normalize_aid_label,
+    person_display_name,
     program_bucket,
 )
 from tests.unit.api.services.decisions_fakes import FUND_A, FUND_B, OWN_AID, who_pays_tables
@@ -866,3 +867,8 @@ async def test_each_read_reads_the_who_pays_tables_once() -> None:
             repo.fetch_grantors.await_count,
             repo.fetch_fund_terms.await_count,
         ) == (1, 1, 1)
+
+
+def test_a_person_is_named_with_the_last_name_once() -> None:
+    teddy = SimpleNamespace(first_name="Theodore", preferred_name="Teddy Winterbourne", last_name="Winterbourne")
+    assert person_display_name(teddy) == "Teddy Winterbourne"
