@@ -27,8 +27,12 @@ export const RESOLVED_REASONS = new Set([
   'directional_preference',
 ])
 
+/** Why a match on a first name alone waits: the suggested camper is far off in grade, or of the other gender. */
+const FIRST_NAME_REASONS = new Set(['first_name_grades_apart', 'first_name_boy_and_girl'])
+
 export const PENDING_REASONS = new Set([
   'needs_review',
+  ...FIRST_NAME_REASONS,
   'target_waitlisted',
   'undirected_preference',
   'self_referential',
@@ -98,6 +102,9 @@ const DISPOSITION_DISPLAY_NAMES: Record<string, string> = {
   directional_preference: 'Age preference',
   // Pending
   needs_review: 'Needs review',
+  // What matters comes first: the Status column cuts a long line off
+  first_name_grades_apart: '2+ grades apart',
+  first_name_boy_and_girl: 'Boy and girl',
   target_waitlisted: 'Waitlisted',
   undirected_preference: 'Unclear age preference',
   self_referential: 'Self-reference — review',
@@ -137,8 +144,7 @@ export const formatReason = formatDispositionReason
  *   contradictory display ("Declined · Matched"). Symmetric with the pending
  *   branch below. The all-camper audit modal renders full history via its own
  *   code path, unaffected by this predicate (issue #1447).
- * - Pending rows: only for triage reasons (needs_review, target_waitlisted,
- *   undirected_preference, self_referential, enrollment_change). Other pending
+ * - Pending rows: only for triage reasons (PENDING_REASONS). Other pending
  *   rows stay chip-only.
  */
 export function shouldShowReasonInStatus(
@@ -157,7 +163,8 @@ export function shouldShowReasonInStatus(
  * The words that say why a request is waiting or declined, or null when there is nothing to say.
  *
  * Staff edits leave the stored reason as it was, so "Unclear age preference" is dropped once it is
- * no longer true: they picked older or younger, or the request is not an age preference any more.
+ * no longer true: they picked older or younger, or the request is not an age preference any more. So are
+ * the two about a first name alone, once the suggested camper is taken off the request.
  * The all-camper window keeps the stored reason, as `shouldShowReasonInStatus` explains.
  */
 export function reasonInStatus(request: {
@@ -165,6 +172,7 @@ export function reasonInStatus(request: {
   disposition_reason: string
   request_type: string
   age_preference_target?: string
+  requestee_id?: number
 }): string | null {
   const { status, disposition_reason: reason } = request
   if (!shouldShowReasonInStatus(status, reason)) return null
@@ -174,5 +182,6 @@ export function reasonInStatus(request: {
   ) {
     return null
   }
+  if (FIRST_NAME_REASONS.has(reason) && !((request.requestee_id ?? 0) > 0)) return null
   return formatReason(reason)
 }

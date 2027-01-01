@@ -11,6 +11,8 @@ see `docs/reference/solver-config-decisions.md`. GATE_DEMOTION_CONFIDENCE
 to PENDING regardless of the bunk_with/not_bunk_with thresholds — it's not a
 tunable knob."""
 
+from typing import Any
+
 import jellyfish
 
 from ...core.models import Person
@@ -24,6 +26,24 @@ DEFAULT_SESSION_MATCH = 0.80
 DEFAULT_SAME_SESSION_BOOST = 0.05
 DEFAULT_DIFFERENT_SESSION_PENALTY = -0.10
 DEFAULT_NOT_ENROLLED_PENALTY = -0.05
+
+
+def session_to_compare(
+    person_cm_id: int,
+    session_cm_id: int,
+    year: int,
+    attendee_info: dict[int, dict[str, Any]] | None,
+    attendee_repo: AttendeeRepository,
+) -> int | None:
+    """The child's session to hold against the requester's: that same one if the child is in it, else her first.
+
+    `attendee_info` holds every enrolled child, so one who is not in it is not enrolled. The database is asked only
+    without it: asking about the children a run happens not to know made the answer depend on who else was in the run.
+    """
+    if attendee_info is None:
+        return attendee_repo.bulk_get_sessions_for_persons([person_cm_id], year).get(person_cm_id)
+    info = attendee_info.get(person_cm_id, {})
+    return session_cm_id if session_cm_id in info.get("session_cm_ids", ()) else info.get("session_cm_id")
 
 
 class BaseMatchStrategy(ResolutionStrategy):

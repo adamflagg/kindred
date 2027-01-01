@@ -503,6 +503,7 @@ class AttendeeRepository:
                 - person_sessions: Dict[int, List[int]] - current year person → session mapping
                 - all_person_sessions: the same for every bunking session, whatever current_session_cm_ids says
                 - sessions_over: set[int] - which of the current year's sessions have ended
+                - all_gender_sessions: set[int] - which of them are all-gender
                 - stats: Dict with filtering/enrollment statistics
 
         Raises:
@@ -517,6 +518,7 @@ class AttendeeRepository:
                     "person_sessions": {},
                     "all_person_sessions": {},
                     "sessions_over": set(),
+                    "all_gender_sessions": set(),
                     "stats": {"error": "No valid bunking sessions in requested IDs"},
                 }
         else:
@@ -532,6 +534,7 @@ class AttendeeRepository:
         person_sessions: dict[int, list[int]] = {}
         all_person_sessions: dict[int, list[int]] = {}
         sessions_over: set[int] = set()
+        all_gender_sessions: set[int] = set()
         today = pacific_today()
         multi_session_count = 0
         filtered_count = 0
@@ -560,6 +563,8 @@ class AttendeeRepository:
                 every_session.append(session_cm_id)
             if session_is_over(session, today):
                 sessions_over.add(session_cm_id)
+            if getattr(session, "session_type", None) == "ag":
+                all_gender_sessions.add(session_cm_id)
 
             # Current year - also filter by requested sessions
             if session_cm_id not in current_year_valid:
@@ -583,6 +588,7 @@ class AttendeeRepository:
             "person_sessions": person_sessions,
             "all_person_sessions": all_person_sessions,
             "sessions_over": sessions_over,
+            "all_gender_sessions": all_gender_sessions,
             "stats": {
                 "unique_persons": unique_persons,
                 "total_enrollments": total_enrollments,

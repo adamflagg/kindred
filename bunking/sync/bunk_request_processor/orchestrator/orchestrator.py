@@ -252,6 +252,7 @@ class RequestOrchestrator:
         # The same for every bunking session of the season, for a run of only some of them
         self._enrolled_sessions: dict[int, list[int]] = {}
         self._sessions_over: set[int] = set()
+        self._all_gender_sessions: set[int] = set()
 
         # Session repository for DB-based session queries
         self._session_repo = SessionRepository(self.pb)
@@ -653,8 +654,11 @@ class RequestOrchestrator:
 
         # Load person-session mapping and pass to resolution pipeline
         self._load_person_sessions()
-        self.resolution_pipeline.set_person_sessions(self._person_sessions, self._sessions_over)
+        self.resolution_pipeline.set_person_sessions(
+            self._person_sessions, self._sessions_over, self._enrolled_sessions
+        )
         self.conflict_detector.set_enrolled_sessions(self._enrolled_sessions)
+        self.request_builder.all_gender_sessions = self._all_gender_sessions
 
         logger.info(
             f"Initialized RequestOrchestrator for year {self.year}, "
@@ -837,6 +841,7 @@ class RequestOrchestrator:
             self._person_sessions = result["person_sessions"]
             self._enrolled_sessions = result["all_person_sessions"]
             self._sessions_over = result["sessions_over"]
+            self._all_gender_sessions = result["all_gender_sessions"]
             stats = result["stats"]
 
             # None of the requested sessions is a bunking session this season

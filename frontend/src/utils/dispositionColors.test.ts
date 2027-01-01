@@ -124,6 +124,7 @@ describe('getDispositionSortRank', () => {
 
   it('returns 1 for pending reasons', () => {
     expect(getDispositionSortRank('needs_review')).toBe(1)
+    expect(getDispositionSortRank('first_name_grades_apart')).toBe(1)
     expect(getDispositionSortRank('target_waitlisted')).toBe(1)
   })
 
@@ -157,6 +158,8 @@ describe('formatDispositionReason', () => {
       ['needs_review', 'Needs review'],
       ['target_waitlisted', 'Waitlisted'],
       ['undirected_preference', 'Unclear age preference'],
+      ['first_name_grades_apart', '2+ grades apart'],
+      ['first_name_boy_and_girl', 'Boy and girl'],
     ])('maps %s to "%s"', (reason, expected) => {
       expect(formatDispositionReason(reason)).toBe(expected)
     })
@@ -399,6 +402,15 @@ describe('reasonInStatus', () => {
     expect(reasonInStatus(request({ ...waitlisted, age_preference_target: 'older' }))).toBe(
       'Waitlisted'
     )
+  })
+
+  it.each([
+    ['first_name_grades_apart', '2+ grades apart'],
+    ['first_name_boy_and_girl', 'Boy and girl'],
+  ])('says %s only while the suggested camper is still on the request', (reason, words) => {
+    const waiting = { disposition_reason: reason, request_type: 'bunk_with' }
+    expect(reasonInStatus(request({ ...waiting, requestee_id: 1003 }))).toBe(words)
+    expect(reasonInStatus(request({ ...waiting, requestee_id: 0 }))).toBeNull()
   })
 
   it('gives nothing where the Status column shows no reason', () => {

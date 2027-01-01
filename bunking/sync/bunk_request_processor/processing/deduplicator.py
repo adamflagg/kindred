@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from bunking.logging_config import get_logger
 
 from ..core.models import BunkRequest, RequestStatus, RequestType, source_from_field
+from ..disposition.first_name_alone import METADATA_KEY as FIRST_NAME_NOT_ENOUGH
 from ..shared.constants import SourceField
 
 logger = get_logger(__name__)
@@ -245,6 +246,7 @@ class Deduplicator:
             duplicates: The duplicate requests
         """
         all_requests = [primary, *duplicates]
+        self._settle_by_full_name(primary, duplicates)
 
         # Build merged_sources array with full context from each source field
         merged_sources = []
@@ -290,5 +292,20 @@ class Deduplicator:
         # Merge other metadata (primary values take precedence)
         for dup in duplicates:
             for key, value in dup.metadata.items():
-                if key not in primary.metadata:
+                if key not in primary.metadata and key != FIRST_NAME_NOT_ENOUGH:
                     primary.metadata[key] = value
+
+    @staticmethod
+    def _settle_by_full_name(primary: BunkRequest, duplicates: list[BunkRequest]) -> None:
+        """A first name alone made the kept request wait, but another field says more of the same child's name.
+
+        The two are one request, so the name is known: it gets the status that field's own request got. An old note
+        was declined for its age and settles nothing.
+        """
+        if FIRST_NAME_NOT_ENOUGH not in primary.metadata:
+            return
+        for other in duplicates:
+            if FIRST_NAME_NOT_ENOUGH not in other.metadata and other.disposition_reason != "stale_dated_note":
+                del primary.metadata[FIRST_NAME_NOT_ENOUGH]
+                primary.status, primary.disposition_reason = other.status, other.disposition_reason
+                return

@@ -9,6 +9,7 @@ from ...core.models import Person
 from ...data.repositories import AttendeeRepository, PersonRepository
 from ...shared import parse_name
 from ..interfaces import ResolutionResult, ResolutionStrategy
+from .base_match_strategy import session_to_compare
 
 
 class SchoolDisambiguationStrategy(ResolutionStrategy):
@@ -193,15 +194,9 @@ class SchoolDisambiguationStrategy(ResolutionStrategy):
             confidence = 0.85  # High confidence for school + grade match
 
             if year and session_cm_id:
-                candidate_cm_id = same_grade_candidates[0].cm_id
-                if attendee_info and candidate_cm_id in attendee_info:
-                    # Use pre-loaded session data
-                    candidate_session = attendee_info[candidate_cm_id].get("session_cm_id")
-                else:
-                    # Fall back to DB lookup
-                    sessions_map = self.attendee_repo.bulk_get_sessions_for_persons([candidate_cm_id], year)
-                    candidate_session = sessions_map.get(candidate_cm_id)
-
+                candidate_session = session_to_compare(
+                    same_grade_candidates[0].cm_id, session_cm_id, year, attendee_info, self.attendee_repo
+                )
                 if candidate_session == session_cm_id:
                     confidence = 0.90  # Very high for school + grade + session
                 elif candidate_session is not None:

@@ -3,6 +3,7 @@
 Manages the flow of resolution attempts through multiple strategies,
 handling caching, fallbacks, and ambiguous results."""
 
+import re
 from collections.abc import Collection
 from typing import Any
 
@@ -13,6 +14,9 @@ from ..name_resolution.filters.spread_filter import SpreadFilter
 from .interfaces import ResolutionResult, ResolutionStrategy
 
 logger = get_logger(__name__)
+
+# "Noah D." is "Noah D": a first name and an initial. A longer ending ("Jr.") keeps its full stop.
+_FULL_STOP_AFTER_INITIAL_RE = re.compile(r"(\s[^\W\d_])\.\s*$")
 
 
 class ResolutionPipeline:
@@ -31,6 +35,7 @@ class ResolutionPipeline:
         self.cache = None
         self.spread_filter: SpreadFilter | None = None
         self._person_sessions: dict[int, list[int]] | None = None
+        self._enrolled_sessions: dict[int, list[int]] | None = None
         self._sessions_over: Collection[int] = ()
 
     def add_strategy(self, strategy: ResolutionStrategy) -> None:
@@ -45,15 +50,23 @@ class ResolutionPipeline:
         """Set spread filter for age/grade validation"""
         self.spread_filter = spread_filter
 
-    def set_person_sessions(self, person_sessions: dict[int, list[int]], sessions_over: Collection[int] = ()) -> None:
+    def set_person_sessions(
+        self,
+        person_sessions: dict[int, list[int]],
+        sessions_over: Collection[int] = (),
+        enrolled_sessions: dict[int, list[int]] | None = None,
+    ) -> None:
         """Set pre-loaded person-to-session mappings from orchestrator.
 
         When set, batch_resolve() uses these instead of calling
         bulk_get_sessions_for_persons(), avoiding per-chunk DB round-trips.
         An empty dict is treated as "not set" so the fallback path still runs.
         `sessions_over` is the sessions that have ended: no request is filed under one any more.
+        `enrolled_sessions` is the whole season, for a run of only some sessions: `person_sessions` then holds only
+        those, and a child of another session must not read as not enrolled.
         """
         self._person_sessions = person_sessions
+        self._enrolled_sessions = enrolled_sessions or person_sessions
         self._sessions_over = sessions_over
 
     def batch_resolve(self, requests: list[tuple[str, int, int | None, int | None]]) -> list[ResolutionResult]:
@@ -68,6 +81,9 @@ class ResolutionPipeline:
         Returns:
             List of ResolutionResult in the same order as the input requests
         """
+        requests = [
+            (_FULL_STOP_AFTER_INITIAL_RE.sub(r"\1", name), who, session, year) for name, who, session, year in requests
+        ]
         results = self._resolve_batch(requests)
         again = [
             (i, (name, requester, other, year))
@@ -116,6 +132,7 @@ class ResolutionPipeline:
         logger.debug(f"Pre-loaded {len(all_persons_for_phonetic)} persons (year={batch_year}) for phonetic matching")
 
         all_candidates = {}
+        named_in_full: set[str] = set()
         for name in unique_names:
             # Parse name into first/last
             name_parts = name.strip().split()
@@ -138,6 +155,7 @@ class ResolutionPipeline:
                     )
                 else:
                     # Normal full name lookup - filter by year to avoid historical duplicates
+                    named_in_full.add(name.strip())
                     last_name = " ".join(name_parts[1:])
                     candidates = self.person_repo.find_by_name(first_name, last_name, year=batch_year)
                 all_candidates[name.strip()] = candidates
@@ -175,19 +193,18 @@ class ResolutionPipeline:
         # otherwise fall back to bulk_get_sessions_for_persons (for tests, CLI tools).
         # Empty dict is falsy, so a season with no enrollments falls through to the DB path.
         # (A failed orchestrator load raises, so it never gets here.)
-        if self._person_sessions:
-            # Use pre-loaded session data from orchestrator (handles any scale)
-            for person_id in all_person_ids:
-                sessions = self._person_sessions.get(person_id)
+        if self._enrolled_sessions:
+            # Every enrolled child, not only this run's: the strategies look through the whole season, and a child
+            # without a session here reads as not enrolled.
+            for person_id, sessions in self._enrolled_sessions.items():
                 if sessions:
                     session_id = sessions[0]  # Primary bunking session
                     for year in years:
                         attendee_info_by_person_year[(person_id, year)] = session_id
-                    if person_id not in attendee_info:
-                        attendee_info[person_id] = {
-                            "session_cm_id": session_id,
-                            "session_cm_ids": list(sessions),
-                        }
+                    attendee_info[person_id] = {
+                        "session_cm_id": session_id,
+                        "session_cm_ids": list(sessions),
+                    }
         else:
             # Fallback for non-orchestrator callers (tests, CLI tools).
             # Cache session lookups to avoid duplicate bulk_get_sessions_for_persons calls.
@@ -239,7 +256,17 @@ class ResolutionPipeline:
                 if requester_person:
                     # Filter candidates by age/grade spread
                     original_count = len(candidates)
-                    candidates = self.spread_filter.filter_candidates(requester_person, candidates)
+                    right_age = self.spread_filter.filter_candidates(requester_person, candidates)
+                    if not right_age and name.strip() in named_in_full:
+                        # The filter chooses between children; it does not overrule a full name. Without this the
+                        # nickname step, which has no such filter, took a namesake just as far off. A child of another
+                        # session stays out, or she would win over a namesake in the requester's own.
+                        right_age = [
+                            c
+                            for c in candidates
+                            if session_cm_id in attendee_info.get(c.cm_id, {}).get("session_cm_ids", ())
+                        ]
+                    candidates = right_age
                     logger.debug(f"After spread filter: {len(candidates)} candidates (was {original_count})")
 
             # Try each strategy with the pre-loaded data
@@ -251,6 +278,13 @@ class ResolutionPipeline:
             strategy_attempts: list[dict[str, Any]] = []
 
             for strategy in self.strategies:
+                if (
+                    strategy.name == "phonetic_match"
+                    and (best_result.metadata or {}).get("ambiguity_reason") == "multiple_nickname_matches"
+                ):
+                    # "Alex" is short for both children. This step knows fewer short names, or hears one of the two
+                    # better, and would take her for the only one.
+                    continue
                 try:
                     result = strategy.resolve(
                         name=name,

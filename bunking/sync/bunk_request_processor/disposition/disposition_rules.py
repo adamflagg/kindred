@@ -55,10 +55,12 @@ def determine_disposition(
     age_direction: str | None = None,
     auto_resolve_threshold: float = AUTO_RESOLVE_THRESHOLD,
     is_stale_dated_note: bool = False,
+    first_name_not_enough: str | None = None,
 ) -> Disposition:
     """Apply priority-ordered disposition rules to a resolved match.
 
     Args are keyword-only to make call sites self-documenting.
+    `first_name_not_enough` is the reason from first_name_alone.py: the match then waits, however sure it is.
     """
     # Requester not attending takes priority over all other rules
     if requester_is_inactive:
@@ -79,6 +81,7 @@ def determine_disposition(
             target_has_bunking_session=target_has_bunking_session,
             target_waitlisted=target_waitlisted,
             session_match=session_match,
+            first_name_not_enough=first_name_not_enough,
         )
     return _bunk_with_rules(
         resolution_method=resolution_method,
@@ -89,6 +92,7 @@ def determine_disposition(
         target_waitlisted=target_waitlisted,
         session_match=session_match,
         auto_resolve_threshold=auto_resolve_threshold,
+        first_name_not_enough=first_name_not_enough,
     )
 
 
@@ -102,6 +106,7 @@ def _bunk_with_rules(
     target_waitlisted: bool,
     session_match: bool,
     auto_resolve_threshold: float = AUTO_RESOLVE_THRESHOLD,
+    first_name_not_enough: str | None = None,
 ) -> Disposition:
     # Business gates (priority order)
     if target_is_inactive:
@@ -114,6 +119,8 @@ def _bunk_with_rules(
         return Disposition(RequestStatus.DECLINED, "session_mismatch", 4)
 
     # Resolution quality
+    if first_name_not_enough:
+        return Disposition(RequestStatus.PENDING, first_name_not_enough, 10)
     if resolution_method == "exact_match":
         return Disposition(RequestStatus.RESOLVED, "exact_match", 5)
     if is_reciprocal and match_confidence >= RECIPROCAL_MIN_CONFIDENCE:
@@ -132,11 +139,14 @@ def _not_bunk_with_rules(
     target_has_bunking_session: bool,
     target_waitlisted: bool,
     session_match: bool,
+    first_name_not_enough: str | None = None,
 ) -> Disposition:
     if target_is_inactive or not target_has_bunking_session:
         return Disposition(RequestStatus.DECLINED, "target_not_attending", 1)
     if target_waitlisted:
         return Disposition(RequestStatus.DECLINED, "target_not_attending", 2)
+    if first_name_not_enough:
+        return Disposition(RequestStatus.PENDING, first_name_not_enough, 10)
     if not session_match and match_confidence >= NOT_BUNK_WITH_THRESHOLD:
         return Disposition(RequestStatus.RESOLVED, "cross_session_satisfied", 3)
     if match_confidence >= NOT_BUNK_WITH_THRESHOLD:
