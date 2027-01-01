@@ -23,7 +23,7 @@ from bunking.config.errors import DatabaseUnavailableError
 from bunking.rbac.permissions import ALL_PERMISSIONS
 from tests.unit.api.routers.test_scenario_assignment_moves import _user
 from tests.unit.api.routers.test_solver_apply_all_or_nothing import RESULT, RUN, Board
-from tests.unit.api.services.test_lodging_roster_service import FAMILY_SESSION, _repo
+from tests.unit.api.services.test_lodging_roster_service import _repo
 
 
 def _error(status: int) -> ClientResponseError:

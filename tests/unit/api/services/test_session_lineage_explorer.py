@@ -18,7 +18,6 @@ from bunking.session_lineage_edits import Action, EditRefused, EditRequest, plan
 from tests.unit.test_session_lineage_edits import after, r
 from tests.unit.test_session_lineage_edits import s as plain
 
-
 CANCELLED = "2026-05-01 12:00:00.000Z"
 
 

@@ -32,7 +32,7 @@ FILTERS = frozenset({"is_cancelled", "RUNNING_FILTER", "RUNNING_SIGN_UPS_FILTER"
 
 LANE_3_ANALYTICS = {
     "api/services/metrics_repository.py": "fetch_sessions and every sign-up read; fetch_lineage_sessions stays whole",
-    "api/services/metrics_sql_repository.py": "the same reads in SQL, and fetch_explorer_sessions (Session Lineage, lane 4)",
+    "api/services/metrics_sql_repository.py": "the same reads in SQL; fetch_explorer_sessions stays whole (Session Lineage hides them itself)",
 }
 
 LANE_4_BOARDS_AND_LISTS = {
