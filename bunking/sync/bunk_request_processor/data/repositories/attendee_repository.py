@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from itertools import batched
 from typing import Any
 
+from api.utils.cancelled import RUNNING_SIGN_UPS_FILTER
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
 from api.utils.session_metrics import get_person_from_expand, get_session_from_expand
@@ -24,7 +25,8 @@ logger = get_logger(__name__)
 
 # Every attendees read here narrows to live rows (owner ruling NG-02 = D): the weekly all-seasons pass keeps a closed
 # season's enrollment CampMinder stopped returning and stamps `retired_at` instead of deleting it, so a retired row is
-# the deleted row it used to be -- never a session, a peer or a prior-year bunkmate.
+# the deleted row it used to be -- never a session, a peer or a prior-year bunkmate. A sign-up for a session staff
+# marked cancelled is left out the same way, and so are last year's cabins in one: nobody slept there.
 
 
 class AttendeeRepository:
@@ -53,7 +55,7 @@ class AttendeeRepository:
         try:
             # DB field is person_id, not person_cm_id
             # Need expand for session since session_id field was deleted
-            filter_str = f"person_id = {person_cm_id} && year = {year} && {LIVE_FILTER}"
+            filter_str = f"person_id = {person_cm_id} && year = {year} && {LIVE_FILTER} && {RUNNING_SIGN_UPS_FILTER}"
             if session_cm_id is not None:
                 filter_str += f" && session.cm_id = {session_cm_id}"
 
@@ -120,7 +122,7 @@ class AttendeeRepository:
             # have multiple enrollments (summer + family camp + quests)
             items = self.pb.collection("attendees").get_full_list(
                 query_params={
-                    "filter": f"({or_clause}) && year = {year} && {LIVE_FILTER}",
+                    "filter": f"({or_clause}) && year = {year} && {LIVE_FILTER} && {RUNNING_SIGN_UPS_FILTER}",
                     "expand": "session",  # Need expand since session_id field deleted
                 },
             )
@@ -192,7 +194,7 @@ class AttendeeRepository:
 
             items = self.pb.collection("attendees").get_full_list(
                 query_params={
-                    "filter": f"({or_clause}) && year = {year} && {LIVE_FILTER}",
+                    "filter": f"({or_clause}) && year = {year} && {LIVE_FILTER} && {RUNNING_SIGN_UPS_FILTER}",
                     "expand": "session",
                 },
             )
@@ -249,7 +251,7 @@ class AttendeeRepository:
 
             items = self.pb.collection("attendees").get_full_list(
                 query_params={
-                    "filter": f"({or_clause}) && year = {year} && {LIVE_FILTER}",
+                    "filter": f"({or_clause}) && year = {year} && {LIVE_FILTER} && {RUNNING_SIGN_UPS_FILTER}",
                     "expand": "session",
                 },
             )
@@ -386,7 +388,8 @@ class AttendeeRepository:
             try:
                 assignments = self.pb.collection("bunk_assignments").get_full_list(
                     query_params={
-                        "filter": f"person.cm_id = {requester_cm_id} && year = {previous_year} && ({type_clause})",
+                        "filter": f"person.cm_id = {requester_cm_id} && year = {previous_year} && ({type_clause})"
+                        f" && {RUNNING_SIGN_UPS_FILTER}",
                         "expand": "person,bunk,session",
                         "sort": "id",
                     }

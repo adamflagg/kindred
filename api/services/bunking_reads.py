@@ -14,6 +14,7 @@ from itertools import batched
 from typing import Any
 
 from api.constants.collections import BUNK_ASSIGNMENTS, PERSONS
+from api.utils.cancelled import is_cancelled
 from api.utils.pb_filters import pb_escape
 from api.utils.session_metrics import get_person_from_expand, get_session_from_expand
 from bunking.bunking_validator import HistoricalBunkingRecord
@@ -89,7 +90,8 @@ async def fetch_prior_year_bunking(
         bunk_name = bunk_data.name if bunk_data and hasattr(bunk_data, "name") else None
         session_cm_id = session_data.cm_id if session_data and hasattr(session_data, "cm_id") else None
 
-        if person_cm_id and bunk_name:
+        # A session that was cancelled never ran, so nobody slept in its cabins.
+        if person_cm_id and bunk_name and not is_cancelled(session_data):
             historical_bunking.append(
                 HistoricalBunkingRecord(
                     person_cm_id=person_cm_id,

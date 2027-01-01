@@ -24,6 +24,7 @@ import { personLocation } from '../utils/addressUtils'
 import { OTHER_ANSWER } from '../utils/otherAnswers'
 import { queryKeys, syncDataOptions } from '../utils/queryKeys'
 import { isAgSession } from '../utils/sessionTypePredicates'
+import { RUNNING_FILTER } from '../utils/cancelled'
 
 export interface CohortMatchedAttendee {
   attendeeId: string
@@ -103,7 +104,7 @@ export function useCamperCohorts(
       if (!personCmId || sessionCmId <= 0) return null
 
       const attendees = await pb.collection('attendees').getFullList<AttendeeWithExpands>({
-        filter: `session.cm_id = ${sessionCmId} && year = ${year} && status = "enrolled" && retired_at = ""`,
+        filter: `session.cm_id = ${sessionCmId} && year = ${year} && status = "enrolled" && retired_at = "" && session.${RUNNING_FILTER}`,
         expand: 'person,session',
       })
 

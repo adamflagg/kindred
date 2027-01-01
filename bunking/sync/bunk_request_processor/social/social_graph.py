@@ -11,6 +11,7 @@ from typing import Any
 
 import networkx as nx
 
+from api.utils.cancelled import RUNNING_SIGN_UPS_FILTER
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
 from api.utils.session_metrics import get_person_from_expand, get_session_from_expand
@@ -300,7 +301,7 @@ class SocialGraph:
 
             for chunk in batched(person_cm_ids, chunk_size, strict=False):
                 person_filter = " || ".join([f"person.cm_id = {int(pid)}" for pid in chunk])
-                filter_str = f"year < {self.year} && ({type_clause}) && ({person_filter})"
+                filter_str = f"year < {self.year} && ({type_clause}) && ({person_filter}) && {RUNNING_SIGN_UPS_FILTER}"
 
                 assignments = self.pb.collection("bunk_assignments").get_full_list(
                     query_params={"filter": filter_str, "expand": "person,bunk,session"}

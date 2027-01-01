@@ -13,6 +13,7 @@ import { SOURCE_FIELD_OPTIONS } from '../../utils/sourceFieldLabels'
 import { liveOnly } from '../../utils/retired'
 import { sortSessionsByDate } from '../../utils/sessionUtils'
 import { KIT_BTN, KIT_BTN2, KIT_FIELD, KIT_FIELD_LABEL } from '../../kit/tokens'
+import { RUNNING_FILTER } from '../../utils/cancelled'
 
 export interface ProcessRequestOptionsState {
   session: string
@@ -68,7 +69,7 @@ export default function ProcessRequestOptions({
     queryKey: queryKeys.sessions(currentYear),
     queryFn: async () => {
       const records = await pb.collection('camp_sessions').getFullList({
-        filter: `year = ${currentYear} && (session_type = "main" || session_type = "embedded")`,
+        filter: `year = ${currentYear} && (session_type = "main" || session_type = "embedded") && ${RUNNING_FILTER}`,
         sort: 'start_date',
       })
       return records

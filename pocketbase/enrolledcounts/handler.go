@@ -15,6 +15,8 @@ import (
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tools/search"
+
+	"github.com/camp/kindred/pocketbase/sync"
 )
 
 // Path is the route: GET Path?year=N answers {"counts": {"<camp_sessions id>": n}}.
@@ -22,9 +24,9 @@ const Path = "/api/custom/attendees/enrolled-counts"
 
 const collectionName = "attendees"
 
-// enrolledFilter is the frontend's old read, verbatim: enrolled (status_id 2),
-// still returned by CampMinder (not retired, NG-02), in the year.
-const enrolledFilter = `year = {:year} && status_id = 2 && retired_at = ""`
+// enrolledFilter is the frontend's old read: enrolled (status_id 2), still returned by CampMinder
+// (not retired, NG-02), in the year, and in a session staff did not mark cancelled.
+var enrolledFilter = sync.RunningSignUpsFilter(`year = {:year} && status_id = 2 && retired_at = ""`)
 
 // RegisterRoutes mounts the route. RequireAuth is the attendees list rule today
 // (`@request.auth.id != ""`); the handler also applies whatever that rule is, so

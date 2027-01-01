@@ -144,6 +144,19 @@ func TestBunkRequestsSync_AClearedAnswerKeepsItsRequestsOnceTheSessionHasEnded(t
 			[]session{{"main", "2026-07-19", enrolled}, {"main", "2026-08-01", canceled}}, morning, true,
 		},
 		"only a weekend, over": {[]session{{"family", "2026-07-10", enrolled}}, morning, false},
+		// Staff marked these cancelled (camp_sessions.cancelled_at).
+		"over, with a later session that camp cancelled": {
+			[]session{{"main", "2026-07-19", enrolled}, {"main marked", "2026-08-01", enrolled}}, morning, true,
+		},
+		"only a session that camp cancelled, still to come": {
+			[]session{{"main marked", "2026-08-01", enrolled}}, morning, false,
+		},
+		"only a session that camp cancelled, over": {
+			[]session{{"main marked", "2026-07-19", enrolled}}, morning, true,
+		},
+		"one to come, with an earlier one that camp cancelled": {
+			[]session{{"main", "2026-08-01", enrolled}, {"main marked", "2026-07-10", enrolled}}, morning, false,
+		},
 		"over, but one has no end date": {
 			[]session{{"main", "2026-07-10", enrolled}, {"main", "", enrolled}}, morning, false,
 		},
@@ -154,7 +167,12 @@ func TestBunkRequestsSync_AClearedAnswerKeepsItsRequestsOnceTheSessionHasEnded(t
 			f.now = tc.now
 			f.importCSV(t, newerCSV)
 			for _, s := range tc.sessions {
-				saved := saveRec(t, f.app, "camp_sessions", map[string]any{"session_type": s.kind, "end_date": s.lastDay})
+				kind, marked := strings.CutSuffix(s.kind, " marked")
+				row := map[string]any{"session_type": kind, "end_date": s.lastDay}
+				if marked {
+					row[CancelledAtField] = markedAt
+				}
+				saved := saveRec(t, f.app, "camp_sessions", row)
 				saveRec(t, f.app, "attendees", map[string]any{
 					"person_id": uploadStaysCM, "year": uploadYear, "status_id": s.statusID, "session": saved.Id,
 				})

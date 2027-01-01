@@ -36,31 +36,6 @@ LANE_3_ANALYTICS = {
 }
 
 LANE_4_BOARDS_AND_LISTS = {
-    # Summer: the board, the solver, its checks and the plans
-    "api/routers/scenarios.py": "a plan's session",
-    "api/routers/solver.py": "sessions and sign-ups of a run",
-    "api/routers/validation.py": "sign-ups and sessions of Pre-validate and Post-check",
-    "api/services/bunk_staff_service.py": "a cabin's staff, by session",
-    "api/services/bunking_reads.py": "cabin assignments with their session",
-    "api/services/data_fetcher.py": "what the solver is given",
-    "api/services/id_cache.py": "a session looked up by id, and its campers",
-    "api/services/session_context.py": "the session a page or a run is for: a cancelled one is not found",
-    "api/services/session_utils.py": "a session with its all-gender one",
-    "api/services/solver_runner.py": "the session a run is for",
-    "api/services/subject_note_service.py": "a plan's session",
-    "api/services/summer_scenario_write_service.py": "the plans' cabin assignments",
-    "api/utils/enrolled.py": "who is enrolled in a board's sessions",
-    "bunking/graph/optimized_graph_builder.py": "the social graph",
-    "bunking/graph/social_graph_builder.py": "the social graph, and last year's cabins",
-    "bunking/satisfaction/aggregate.py": "who is enrolled, for the satisfaction counts",
-    # Bunk requests
-    "api/routers/debug.py": "a camper's answers, found through the sign-up",
-    "bunking/sync/bunk_request_processor/data/cache/temporal_name_cache.py": "who a name can mean, and last year's cabins",
-    "bunking/sync/bunk_request_processor/data/repositories/attendee_repository.py": "a camper's sessions",
-    "bunking/sync/bunk_request_processor/data/repositories/session_repository.py": "the sessions with bunk requests",
-    "bunking/sync/bunk_request_processor/integration/original_requests_loader.py": "whose answers are read",
-    "bunking/sync/bunk_request_processor/orchestrator/target_enrollment_reconcile.py": "is the friend asked for enrolled",
-    "bunking/sync/bunk_request_processor/social/social_graph.py": "friends of friends, and last year's cabins",
     # Weekends, the camper and family pages, Jotform, Geo Data
     "api/services/geo_service.py": "the people counted on Geo Data and on Analytics > Geographic",
 }
@@ -88,6 +63,22 @@ READS_ON_PURPOSE = {
     "api/services/session_names_service.py": "a new session takes the names of the one it continues, cancelled or not",
 }
 
+# These read one session's rows after something else found the session, and that does not find a cancelled one. A new way
+# into one of them has to ask first too.
+ASKED_FIRST = {
+    # api/services/session_context.py answers 404, or the session's graph routes do (session_utils.py)
+    "api/routers/solver.py": "every run, check and save of a run; a run of a cancelled session fails as one of no session",
+    "api/routers/validation.py": "Post-check",
+    "api/services/id_cache.py": "the record ids of a session that was found",
+    "api/services/solver_runner.py": "ties a run's record to its session, also when the mark came while it ran",
+    "api/services/subject_note_service.py": "a board's notes",
+    "api/services/summer_scenario_write_service.py": "the cabins a new plan starts with",
+    "bunking/graph/optimized_graph_builder.py": "the session's graph",
+    "bunking/satisfaction/aggregate.py": "the satisfaction counts of a board",
+    # session_repository.py names the season's sessions, without the cancelled ones
+    "bunking/sync/bunk_request_processor/integration/original_requests_loader.py": "whose answers are read",
+}
+
 # The table's name as a word: a list of what a sync job writes, a job of the same name, a key of a dict.
 NAMES_ONLY = {
     "api/constants/collections.py",
@@ -112,7 +103,7 @@ TOOLS = {
 }
 
 WORK_LEFT = (LANE_3_ANALYTICS, LANE_4_BOARDS_AND_LISTS, LANE_5_CAMPERSHIPS)
-LISTS = (*WORK_LEFT, READS_ON_PURPOSE, NAMES_ONLY, TOOLS)
+LISTS = (*WORK_LEFT, READS_ON_PURPOSE, ASKED_FIRST, NAMES_ONLY, TOOLS)
 
 
 def _is_relation_list(text: str, *, expand: bool) -> bool:
@@ -168,7 +159,7 @@ def test_every_reader_filters_or_is_on_the_list(scanned: dict[str, tuple[bool, b
     loose = sorted(path for path, (reads, filters) in scanned.items() if reads and not filters and path not in listed)
     assert not loose, (
         "These read camp_sessions or attendees and never ask whether the session was cancelled. Filter with "
-        f"api/utils/cancelled.py, or add the file to READS_ON_PURPOSE with the reason: {loose}"
+        f"api/utils/cancelled.py, or add the file to READS_ON_PURPOSE or ASKED_FIRST with the reason: {loose}"
     )
 
 

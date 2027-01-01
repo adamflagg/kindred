@@ -17,14 +17,13 @@ Usage:
 import asyncio
 from dataclasses import dataclass
 
-from fastapi import HTTPException
-
+from api.utils.cancelled import is_cancelled
 from api.utils.pb_filters import pb_escape
 from bunking.logging_config import get_logger
 from pocketbase import PocketBase
 
 from .id_cache import IDLookupCache
-from .session_utils import read_related_session_ids
+from .session_utils import read_related_session_ids, session_not_found
 
 logger = get_logger(__name__)
 
@@ -82,19 +81,16 @@ async def build_session_context(
         SessionContext with all validated data and pre-built filters
 
     Raises:
-        HTTPException 404: If session doesn't exist for the given year
+        HTTPException 404: If session doesn't exist for the given year, or staff marked it cancelled
     """
-    # Validate session exists for year
+    # Validate session exists for year. A cancelled one answers as one that does not: nothing can be read or run on it.
     sessions = await asyncio.to_thread(
         pb_client.collection("camp_sessions").get_full_list,
         query_params={"filter": f"cm_id = {session_cm_id} && year = {year}"},
     )
 
-    if not sessions:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Session with CampMinder ID {session_cm_id} not found for year {year}",
-        )
+    if not sessions or is_cancelled(sessions[0]):
+        raise session_not_found(session_cm_id, year)
 
     session = sessions[0]
 

@@ -22,6 +22,7 @@ from api.constants.collections import (
 from api.constants.filters import NOT_MERGED_AWAY_FILTER
 from api.constants.paging import PB_PAGE_SIZE
 from api.services.camp_calendar import default_season_year
+from api.utils.cancelled import RUNNING_SIGN_UPS_FILTER
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
 from api.utils.session_metrics import get_person_from_expand, get_session_from_expand
@@ -309,7 +310,8 @@ class SocialGraphBuilder:
                     rows = self.pb.collection(BUNK_ASSIGNMENTS).get_full_list(
                         batch=PB_PAGE_SIZE,
                         query_params={
-                            "filter": f"({person_clause}) && year = {last_year} && ({type_clause})",
+                            "filter": f"({person_clause}) && year = {last_year} && ({type_clause})"
+                            f" && {RUNNING_SIGN_UPS_FILTER}",
                             "expand": "session,bunk",
                             "sort": "id",
                         },

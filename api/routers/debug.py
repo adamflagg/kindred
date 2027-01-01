@@ -93,6 +93,7 @@ from ..schemas.pipeline_debug import (
     RunPhase3Request,
 )
 from ..services.camp_calendar import default_season_year
+from ..utils.cancelled import RUNNING_SIGN_UPS_FILTER
 from ..utils.pb_error import pb_error_to_http
 from ..utils.pb_filters import named_filter, pb_escape, words_of
 from ..utils.retired import LIVE_FILTER
@@ -459,7 +460,7 @@ async def list_original_requests_by_camper(
     year's person PB record is used for the original_bunk_requests join.
     """
     # Look up via attendees — enrollment is the source of truth (year-scoped)
-    attendee_filter = f"year = {year} && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER} && person.cm_id = {cm_id}"
+    attendee_filter = f"year = {year} && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER} && {RUNNING_SIGN_UPS_FILTER} && person.cm_id = {cm_id}"
     attendees = pb.collection(ATTENDEES).get_list(1, 1, query_params={"filter": attendee_filter, "expand": "person"})
     if not attendees.items:
         return OriginalRequestsListResponse(items=[], total=0)
@@ -516,7 +517,13 @@ async def search_persons(
 
     # Query attendees directly — enrollment is the source of truth
     attendee_filter = " && ".join(
-        [f"year = {year}", ACTIVE_ENROLLED_FILTER, LIVE_FILTER, *(named_filter(w, "person.") for w in words)]
+        [
+            f"year = {year}",
+            ACTIVE_ENROLLED_FILTER,
+            LIVE_FILTER,
+            RUNNING_SIGN_UPS_FILTER,
+            *(named_filter(w, "person.") for w in words),
+        ]
     )
     # Cap at 200 rows — enough for 20 unique persons × multiple sessions,
     # while bounding network/memory for broad queries like q=a.

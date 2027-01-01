@@ -12,6 +12,7 @@ import { queryKeys } from '../utils/queryKeys'
 import { useYear } from './useCurrentYear'
 import type { Session } from '../types/app-types'
 import type { BunkPlansResponse } from '../types/pocketbase-types'
+import { RUNNING_FILTER } from '../utils/cancelled'
 
 /** `data`: the groups' CampMinder ids, in order; empty when there is none with a cabin. */
 export function useLinkedAgSessions(mainSessionCmId: number) {
@@ -22,7 +23,7 @@ export function useLinkedAgSessions(mainSessionCmId: number) {
     queryFn: async (): Promise<number[]> => {
       const sessions = await pb
         .collection<Session>('camp_sessions')
-        .getFullList({ filter: `year = ${year}` })
+        .getFullList({ filter: `year = ${year} && ${RUNNING_FILTER}` })
       const groups = sessions.filter(
         (s) => s.session_type === 'ag' && s.parent_id === mainSessionCmId
       )

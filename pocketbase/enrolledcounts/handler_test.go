@@ -19,6 +19,7 @@ const (
 	sessionOne    = "sess1000001aaaa"
 	sessionTwo    = "sess1000002aaaa"
 	sessionHidden = "sess1000003aaaa"
+	sessionGone   = "sess1000004aaaa" // staff marked it cancelled
 	authedRule    = `@request.auth.id != ""`
 )
 
@@ -37,6 +38,7 @@ func newCountsTestApp(t testing.TB) *tests.TestApp {
 	sessions.Fields.Add(
 		&core.TextField{Name: "name"},
 		&core.NumberField{Name: "year", OnlyInt: true},
+		&core.DateField{Name: "cancelled_at"},
 	)
 	if err = app.Save(sessions); err != nil {
 		t.Fatalf("save camp_sessions: %v", err)
@@ -56,12 +58,15 @@ func newCountsTestApp(t testing.TB) *tests.TestApp {
 	}
 
 	for id, name := range map[string]string{
-		sessionOne: "Session 1", sessionTwo: "Session 2", sessionHidden: "Session 3",
+		sessionOne: "Session 1", sessionTwo: "Session 2", sessionHidden: "Session 3", sessionGone: "Session 4",
 	} {
 		r := core.NewRecord(sessions)
 		r.Id = id
 		r.Set("name", name)
 		r.Set("year", 2026)
+		if id == sessionGone {
+			r.Set("cancelled_at", "2026-03-05 18:30:00.000Z")
+		}
 		if err = app.Save(r); err != nil {
 			t.Fatalf("save session: %v", err)
 		}
@@ -87,6 +92,7 @@ func newCountsTestApp(t testing.TB) *tests.TestApp {
 	add(sessionOne, 2025, 2, "")                         // another year: excluded
 	add(sessionTwo, 2026, 2, "")                         // counted
 	add(sessionHidden, 2026, 2, "")                      // counted unless a rule hides it
+	add(sessionGone, 2026, 2, "")                        // its session was cancelled: excluded
 	return app
 }
 
@@ -132,7 +138,7 @@ func readCounts(t testing.TB, res *http.Response) map[string]int {
 func listAPICounts(t testing.TB, app core.App, year int) map[string]int {
 	t.Helper()
 	records, err := app.FindRecordsByFilter(
-		"attendees", `year = {:year} && status_id = 2 && retired_at = ""`, "", 0, 0,
+		"attendees", `year = {:year} && status_id = 2 && retired_at = "" && session.cancelled_at = ""`, "", 0, 0,
 		dbx.Params{"year": year},
 	)
 	if err != nil {

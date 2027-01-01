@@ -40,7 +40,7 @@ func newSummerBook(t *testing.T) *summerBook {
 	sessions.Fields.Add(
 		&core.NumberField{Name: "cm_id", Required: true}, &core.NumberField{Name: "year", Required: true},
 		&core.TextField{Name: "session_type"}, &core.DateField{Name: "start_date"},
-		&core.DateField{Name: retiredAtField},
+		&core.DateField{Name: retiredAtField}, &core.DateField{Name: CancelledAtField},
 	)
 	saveCollection(t, app, sessions)
 	attendees := core.NewBaseCollection("attendees")
@@ -203,6 +203,7 @@ func TestMissingCabinsLeavesOutWhatIsNotRunning(t *testing.T) {
 	b := newSummerBook(t)
 	retired := map[string]any{retiredAtField: "2023-01-05 08:00:00.000Z"}
 	b.campers(b.session("main", "2023-06-11", retired), 2023, 100, 5, 0)
+	b.campers(b.session("main", "2023-06-25", map[string]any{CancelledAtField: markedAt}), 2023, 500, 5, 0)
 	b.session("main", "2023-06-18") // nobody signed up
 	session := b.session("main", "2023-07-09")
 	b.campers(session, 2023, 200, 5, 0, map[string]any{"status_id": 4})

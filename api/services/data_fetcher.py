@@ -16,6 +16,7 @@ from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
 from api.constants.filters import ACTIVE_ENROLLED_FILTER, NOT_MERGED_AWAY_FILTER
 from api.utils.age import past_ages_as_of
+from api.utils.cancelled import is_cancelled
 from api.utils.pb_error import pb_error_to_http
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
@@ -223,14 +224,16 @@ async def fetch_historical_bunking(
         # Note: We use session.cm_id because session IDs are reused across years
         terms = [f"session.cm_id = {int(cm_id)} && year = {int(year)}" for cm_id, year in pairs]
         pair_filter = terms[0] if len(terms) == 1 else " || ".join(f"({term})" for term in terms)
-        # Several prior sessions are parts: expand the session so each row is ordered by its part (the resolver's
+        # Several prior sessions are parts: each row is ordered by its part (the resolver's
         # order, latest last) and one camper in two parts keeps one record, the later part's. level_progression
         # keeps the last record per camper, so this must not be left to PocketBase's row order.
         several = len(pairs) > 1
         assignments = await asyncio.to_thread(
             client.collection("bunk_assignments").get_full_list,
-            query_params={"filter": pair_filter, "expand": "person,bunk,session" if several else "person,bunk"},
+            query_params={"filter": pair_filter, "expand": "person,bunk,session"},
         )
+        # A session that was cancelled never ran, so nobody slept in its cabins.
+        assignments = [a for a in assignments if not is_cancelled(get_session_from_expand(a))]
         if several:
             part_order = {pair: i for i, pair in enumerate(pairs)}
 

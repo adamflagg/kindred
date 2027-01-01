@@ -23,7 +23,7 @@ vi.mock('../lib/pocketbase', () => ({
   pb: {
     collection: () => ({
       getFullList: ({ filter }: { filter: string }) => {
-        const [, session, year] = /^session\.cm_id = (\d+) && year = (\d+)$/.exec(filter) ?? []
+        const [, session, year] = /^session\.cm_id = (\d+) && year = (\d+)\b/.exec(filter) ?? []
         return session ? list(Number(session), Number(year)).promise : Promise.resolve([])
       },
       update,

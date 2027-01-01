@@ -11,6 +11,7 @@ from typing import Any
 from api.constants.collections import ATTENDEES
 from api.constants.filters import ACTIVE_ENROLLED_FILTER
 from api.constants.paging import PB_PAGE_SIZE
+from api.utils.cancelled import RUNNING_SIGN_UPS_FILTER
 from api.utils.retired import LIVE_FILTER
 
 
@@ -19,7 +20,8 @@ def enrolled_person_cm_ids(pb_client: Any, session_relation_filter: str, year: i
     rows = pb_client.collection(ATTENDEES).get_full_list(
         batch=PB_PAGE_SIZE,
         query_params={
-            "filter": f"({session_relation_filter}) && year = {year} && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER}",
+            "filter": f"({session_relation_filter}) && year = {year} && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER}"
+            f" && {RUNNING_SIGN_UPS_FILTER}",
             "fields": "id,person_id",
         },
     )

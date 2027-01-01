@@ -20,17 +20,7 @@ import (
 // below, with why. The Python half is tests/unit/api/test_cancelled_session_readers.py and the screens' is
 // frontend/src/utils/cancelledSessionReaders.test.ts.
 //
-// workLeft is work left: a lane filters the file and takes it off (the test fails when a filtered file is still on it).
-// A file that must go on seeing a cancelled session moves to readsOnPurpose with the reason.
-
-var workLeft = map[string]map[string]string{
-	"lane 4: boards, lists, Geo Data, Sheets": {
-		"enrolledcounts/handler.go": "campers per session, in the session pickers",
-		"sync/bunk_requests.go":     "when a camper's summer is over; whose answers are kept stays as it is",
-		"sync/missing_cabins.go":    "the summer sessions listed as missing cabins",
-		"sync/session_resolver.go":  "the session a sync button is asked to run for",
-	},
-}
+// A file that must go on seeing a cancelled session is on readsOnPurpose with the reason.
 
 // The sync copies CampMinder and works out what the pages read from it. It goes on doing so for a cancelled session,
 // or taking the mark off would bring back a session with stale people, cabins, aid and forms.
@@ -176,7 +166,7 @@ func TestEveryReaderOfSessionsLeavesCancelledOnesOutOrSaysWhy(t *testing.T) {
 	}
 
 	listed := map[string]int{}
-	for _, group := range append(slices.Collect(maps.Values(workLeft)), readsOnPurpose, namesOnly) {
+	for _, group := range []map[string]string{readsOnPurpose, namesOnly} {
 		for path := range group {
 			listed[path]++
 		}
@@ -193,11 +183,6 @@ func TestEveryReaderOfSessionsLeavesCancelledOnesOutOrSaysWhy(t *testing.T) {
 			if !filters && listed[path] == 0 {
 				t.Errorf("%s reads camp_sessions or attendees and never asks whether the session was cancelled. Filter with "+
 					"sync/session_cancelled.go, or add it to readsOnPurpose with the reason", path)
-			}
-			for lane, group := range workLeft {
-				if _, left := group[path]; left && filters {
-					t.Errorf("%s filters now: take it off %q", path, lane)
-				}
 			}
 		}
 	}

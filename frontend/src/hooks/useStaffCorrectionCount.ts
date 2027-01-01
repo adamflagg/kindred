@@ -19,6 +19,7 @@ import { useQuery } from '@tanstack/react-query'
 import { pb } from '../lib/pocketbase'
 import { queryKeys, userDataOptions } from '../utils/queryKeys'
 import { SOURCE_FIELD_OPTIONS } from '../utils/sourceFieldLabels'
+import { RUNNING_FILTER } from '../utils/cancelled'
 
 const BUNKING_SESSION_TYPES = ['main', 'embedded', 'ag'] as const
 
@@ -71,7 +72,7 @@ export function useStaffCorrectionCount(
     queryKey: queryKeys.bunkRequestsCount(session, year, 'staff-touched', sourceFields),
     queryFn: async () => {
       const sessions = await pb.collection('camp_sessions').getFullList<BunkingSessionRow>({
-        filter: `year = ${year}`,
+        filter: `year = ${year} && ${RUNNING_FILTER}`,
         fields: 'cm_id,session_type,parent_id',
       })
       const sessionIds = resolveRunSessionIds(session, sessions)

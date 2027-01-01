@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from api.utils.cancelled import RUNNING_FILTER
 from bunking.logging_config import get_logger
 from pocketbase import PocketBase
 
@@ -19,7 +20,8 @@ VALID_BUNKING_SESSION_TYPES = {"main", "embedded", "ag"}
 
 
 class SessionRepository:
-    """Repository for camp session data"""
+    """Repository for camp session data. A session staff marked cancelled is not one of them: nothing is read or matched
+    for it, as for a session that does not exist."""
 
     def __init__(self, pb_client: PocketBase | PocketBaseWrapper | None = None, cache: Any = None) -> None:
         """Initialize repository"""
@@ -39,7 +41,9 @@ class SessionRepository:
             return None
 
         try:
-            result = self.pb.collection("camp_sessions").get_list(1, 1, query_params={"filter": f"cm_id = {cm_id}"})
+            result = self.pb.collection("camp_sessions").get_list(
+                1, 1, query_params={"filter": f"cm_id = {cm_id} && {RUNNING_FILTER}"}
+            )
             if result.items:
                 session = result.items[0]
                 return {
@@ -78,7 +82,9 @@ class SessionRepository:
 
         try:
             # Query all sessions for the year with valid bunking types
-            sessions = self.pb.collection("camp_sessions").get_full_list(query_params={"filter": f"year = {year}"})
+            sessions = self.pb.collection("camp_sessions").get_full_list(
+                query_params={"filter": f"year = {year} && {RUNNING_FILTER}"}
+            )
             result: set[int] = set()
             for s in sessions:
                 if getattr(s, "session_type", None) in VALID_BUNKING_SESSION_TYPES:
@@ -124,7 +130,7 @@ class SessionRepository:
         try:
             # Get the session info
             sessions = self.pb.collection("camp_sessions").get_full_list(
-                query_params={"filter": f"cm_id = {session_cm_id}"}
+                query_params={"filter": f"cm_id = {session_cm_id} && {RUNNING_FILTER}"}
             )
 
             if not sessions:
@@ -143,7 +149,7 @@ class SessionRepository:
             # If this is a main session, find any AG sessions that reference it
             if session_type == "main":
                 ag_children = self.pb.collection("camp_sessions").get_full_list(
-                    query_params={"filter": f'session_type = "ag" && parent_id = {session_cm_id}'}
+                    query_params={"filter": f'session_type = "ag" && parent_id = {session_cm_id} && {RUNNING_FILTER}'}
                 )
                 for ag in ag_children:
                     ag_cm_id = getattr(ag, "cm_id", None)

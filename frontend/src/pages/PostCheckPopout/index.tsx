@@ -20,6 +20,7 @@ import { Permission } from '../../constants/permissions'
 import { FailedLine } from '../../kit/QueryGuard'
 import { EmptyPanel, ErrorPanel, LoadingBlock } from '../../kit/States'
 import { KIT_BTN } from '../../kit/tokens'
+import { RUNNING_FILTER } from '../../utils/cancelled'
 
 interface CampSessionsResponse {
   id: string
@@ -77,7 +78,7 @@ function PostCheckPopoutPage() {
     queryKey: queryKeys.sessions(year),
     queryFn: async () => {
       const result = await pb.collection('camp_sessions').getFullList<CampSessionsResponse>({
-        filter: `year = ${year} && (session_type = "main" || session_type = "embedded")`,
+        filter: `year = ${year} && (session_type = "main" || session_type = "embedded") && ${RUNNING_FILTER}`,
         sort: 'name',
       })
       return result.map((s) => ({

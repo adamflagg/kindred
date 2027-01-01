@@ -6,6 +6,7 @@ import type {
   PersonsResponse,
 } from '../types/pocketbase-types'
 import { queryKeys } from '../utils/queryKeys'
+import { RUNNING_FILTER } from '../utils/cancelled'
 
 interface ExpandedAttendee {
   person?: PersonsResponse
@@ -38,7 +39,7 @@ export function useSessionCamperPersons(
     queryKey: queryKeys.sessionCampers(sessionId, year),
     queryFn: async () => {
       const attendees = await pb.collection<AttendeesResponse>('attendees').getFullList({
-        filter: `(session.cm_id = ${sessionId} || (session.parent_id = ${sessionId} && session.session_type = "ag")) && year = ${year} && status = "enrolled" && retired_at = ""`,
+        filter: `(session.cm_id = ${sessionId} || (session.parent_id = ${sessionId} && session.session_type = "ag")) && year = ${year} && status = "enrolled" && retired_at = "" && session.${RUNNING_FILTER}`,
         expand: 'person,session',
       })
 

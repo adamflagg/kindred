@@ -128,6 +128,7 @@ import { getBunkType, extractSortKey, isAGBunkName } from '../utils/bunkNaming'
 import { Checkbox } from '../kit/Checkbox'
 import { LoadError, FailedLine } from '../kit/QueryGuard'
 import { EmptyPanel, LoadingBlock } from '../kit/States'
+import { RUNNING_FILTER } from '../utils/cancelled'
 
 /**
  * Build a PocketBase filter for fetching bunks by cm_id within a specific year.
@@ -249,7 +250,7 @@ export default function BunkSocialGraphModal({
     queryFn: async () => {
       // Get the session by CampMinder ID and year
       const sessionResp = await pb.collection<Session>('camp_sessions').getList(1, 1, {
-        filter: `cm_id = ${sessionCmId} && year = ${year}`,
+        filter: `cm_id = ${sessionCmId} && year = ${year} && ${RUNNING_FILTER}`,
       })
 
       if (sessionResp.items.length === 0) {
