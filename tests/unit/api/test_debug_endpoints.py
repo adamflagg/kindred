@@ -37,6 +37,10 @@ def _override_auth(app: FastAPI) -> None:
     app.dependency_overrides[get_current_user] = _mock_admin_user
 
 
+def _saved_answer(field: str) -> Mock:
+    return Mock(id="origreq45600000", field=field, first_name="Pilar", last_name="Birdsong", preferred_name="")
+
+
 class TestListParseAnalysisEndpoint:
     """Test GET /api/debug/parse-analysis endpoint."""
 
@@ -45,16 +49,15 @@ class TestListParseAnalysisEndpoint:
         """Create mock repositories for testing."""
         return {
             "debug_repo": Mock(),
-            "session_repo": Mock(),
+            "loader": Mock(),
         }
 
     @pytest.fixture
     def client_with_mocks(self, mock_repos: dict[str, Mock]) -> Generator[tuple[TestClient, dict[str, Mock]]]:
         """Create test client with mocked repositories."""
         with patch("api.routers.debug.get_debug_parse_repository") as mock_get_debug_repo:
-            with patch("api.routers.debug.get_session_repository") as mock_get_session_repo:
+            with patch("api.routers.debug.OriginalRequestsLoader", return_value=mock_repos["loader"]):
                 mock_get_debug_repo.return_value = mock_repos["debug_repo"]
-                mock_get_session_repo.return_value = mock_repos["session_repo"]
 
                 from api.routers.debug import router
 
@@ -118,8 +121,7 @@ class TestListParseAnalysisEndpoint:
         """Test that list endpoint filters by session_cm_id."""
         client, mock_repos = client_with_mocks
 
-        # Mock session lookup - find_by_cm_id returns a dict
-        mock_repos["session_repo"].find_by_cm_id.return_value = {"id": "sess_abc"}
+        mock_repos["loader"].load_by_filter.return_value = [_saved_answer("bunking_notes")]
 
         mock_repos["debug_repo"].list_with_originals.return_value = ([], 0)
 
@@ -127,12 +129,12 @@ class TestListParseAnalysisEndpoint:
 
         assert response.status_code == 200
 
-        # Verify session lookup was called
-        mock_repos["session_repo"].find_by_cm_id.assert_called_once_with(1000002, raise_on_error=True)
+        # The session's campers were looked up
+        assert mock_repos["loader"].load_by_filter.call_args[1]["session_cm_id"] == [1000002]
 
         # Verify filter was applied
         call_kwargs = mock_repos["debug_repo"].list_with_originals.call_args[1]
-        assert call_kwargs.get("session_id") == "sess_abc"
+        assert call_kwargs.get("original_request_ids") == ["origreq45600000"]
 
     def test_list_filters_by_source_field(self, client_with_mocks: tuple[TestClient, dict[str, Mock]]) -> None:
         """Test that list endpoint filters by source_field."""
@@ -742,7 +744,6 @@ class TestListOriginalRequestsWithParseStatusEndpoint:
         """Create mock repositories for testing."""
         return {
             "debug_repo": Mock(),
-            "session_repo": Mock(),
         }
 
     @pytest.fixture
@@ -756,19 +757,17 @@ class TestListOriginalRequestsWithParseStatusEndpoint:
     ) -> Generator[tuple[TestClient, dict[str, Mock], Mock]]:
         """Create test client with mocked dependencies."""
         with patch("api.routers.debug.get_debug_parse_repository") as mock_get_debug_repo:
-            with patch("api.routers.debug.get_session_repository") as mock_get_session_repo:
-                with patch("api.routers.debug.OriginalRequestsLoader") as MockLoaderClass:
-                    mock_get_debug_repo.return_value = mock_repos["debug_repo"]
-                    mock_get_session_repo.return_value = mock_repos["session_repo"]
-                    MockLoaderClass.return_value = mock_loader
+            with patch("api.routers.debug.OriginalRequestsLoader") as MockLoaderClass:
+                mock_get_debug_repo.return_value = mock_repos["debug_repo"]
+                MockLoaderClass.return_value = mock_loader
 
-                    from api.routers.debug import router
+                from api.routers.debug import router
 
-                    app = FastAPI()
-                    app.include_router(router)
-                    _override_auth(app)
+                app = FastAPI()
+                app.include_router(router)
+                _override_auth(app)
 
-                    yield TestClient(app), mock_repos, mock_loader
+                yield TestClient(app), mock_repos, mock_loader
 
     def test_list_returns_original_requests_with_parse_status(
         self, client_with_mocks: tuple[TestClient, dict[str, Mock], Mock]
@@ -1511,16 +1510,15 @@ class TestScopedClearEndpoint:
         """Create mock repositories for testing."""
         return {
             "debug_repo": Mock(),
-            "session_repo": Mock(),
+            "loader": Mock(),
         }
 
     @pytest.fixture
     def client_with_mocks(self, mock_repos: dict[str, Mock]) -> Generator[tuple[TestClient, dict[str, Mock]]]:
         """Create test client with mocked repositories."""
         with patch("api.routers.debug.get_debug_parse_repository") as mock_get_debug_repo:
-            with patch("api.routers.debug.get_session_repository") as mock_get_session_repo:
+            with patch("api.routers.debug.OriginalRequestsLoader", return_value=mock_repos["loader"]):
                 mock_get_debug_repo.return_value = mock_repos["debug_repo"]
-                mock_get_session_repo.return_value = mock_repos["session_repo"]
 
                 from api.routers.debug import router
 
@@ -1552,8 +1550,7 @@ class TestScopedClearEndpoint:
         """Test that clear with session filter only clears matching results."""
         client, mock_repos = client_with_mocks
 
-        # Mock session lookup
-        mock_repos["session_repo"].find_by_cm_id.return_value = {"id": "sess_abc"}
+        mock_repos["loader"].load_by_filter.return_value = [_saved_answer("bunking_notes")]
 
         # Mock scoped clear
         mock_repos["debug_repo"].clear_by_filter.return_value = 10
@@ -1567,7 +1564,7 @@ class TestScopedClearEndpoint:
         # Verify scoped clear was called with session filter
         mock_repos["debug_repo"].clear_by_filter.assert_called_once()
         call_kwargs = mock_repos["debug_repo"].clear_by_filter.call_args[1]
-        assert call_kwargs.get("session_id") == "sess_abc"
+        assert call_kwargs.get("original_request_ids") == ["origreq45600000"]
 
     def test_clear_with_source_field_filter_scopes_deletion(
         self, client_with_mocks: tuple[TestClient, dict[str, Mock]]
@@ -1592,7 +1589,7 @@ class TestScopedClearEndpoint:
         """Test that clear with multiple filters applies all of them."""
         client, mock_repos = client_with_mocks
 
-        mock_repos["session_repo"].find_by_cm_id.return_value = {"id": "sess_xyz"}
+        mock_repos["loader"].load_by_filter.return_value = [_saved_answer("bunk_request_form")]
         mock_repos["debug_repo"].clear_by_filter.return_value = 3
 
         response = client.delete("/api/debug/parse-analysis?session_cm_id=1000003&source_field=bunk_request_form")
@@ -1603,7 +1600,7 @@ class TestScopedClearEndpoint:
 
         # Verify both filters were passed
         call_kwargs = mock_repos["debug_repo"].clear_by_filter.call_args[1]
-        assert call_kwargs.get("session_id") == "sess_xyz"
+        assert call_kwargs.get("original_request_ids") == ["origreq45600000"]
         assert call_kwargs.get("source_field") == "bunk_request_form"
 
 

@@ -20,14 +20,12 @@ from bunking.sync.bunk_request_processor.data.data_access_context import DataAcc
 from bunking.sync.bunk_request_processor.data.repositories.debug_parse_repository import (
     DebugParseRepository,
 )
-from bunking.sync.bunk_request_processor.data.repositories.session_repository import (
-    SessionRepository,
-)
 from bunking.sync.bunk_request_processor.debug.phase_runner import PHASE_ORDER, PhaseRunner
 from bunking.sync.bunk_request_processor.debug.trace_collector import TraceCollector
 from bunking.sync.bunk_request_processor.debug.trace_models import TraceData
 from bunking.sync.bunk_request_processor.integration.batch_processor import BatchProcessor
 from bunking.sync.bunk_request_processor.integration.original_requests_loader import (
+    OriginalRequest,
     OriginalRequestsLoader,
 )
 from bunking.sync.bunk_request_processor.integration.provider_factory import ProviderFactory
@@ -141,11 +139,6 @@ def get_debug_parse_repository() -> DebugParseRepository:
     return DebugParseRepository(pb)
 
 
-def get_session_repository() -> SessionRepository:
-    """Get a SessionRepository instance."""
-    return SessionRepository(pb)
-
-
 def get_original_requests_loader() -> OriginalRequestsLoader:
     """A loader for reading answers by ID, which needs no season. Its enrollments are not loaded: call
     for_year(answer.year) for those.
@@ -192,34 +185,66 @@ async def get_phase1_debug_service() -> Phase1DebugService:
     )
 
 
+# AI-processed fields only (excludes socialize_with which is dropdown-based)
+AI_PARSED_FIELDS = {"bunk_request_form", "staff_not_bunk_with", "bunking_notes", "internal_notes"}
+
+
+def _load_ai_answers(
+    year: int, session_cm_ids: list[int] | None, source_field: SourceFieldType | None
+) -> list[OriginalRequest]:
+    """A season's answers that the AI parses, of the campers enrolled in these sessions. A failed read raises."""
+    loader = OriginalRequestsLoader(pb, year)
+    loader.load_persons_cache()
+    # limit=0 reads all of them
+    records = loader.load_by_filter(session_cm_id=session_cm_ids, source_field=source_field, limit=0)
+    return [r for r in records if r.field in AI_PARSED_FIELDS]
+
+
+def _requester_name(answer: OriginalRequest) -> str:
+    return f"{answer.preferred_name or answer.first_name} {answer.last_name}".strip()
+
+
+def _answers_in_view(
+    year: int | None,
+    session_cm_ids: list[int] | None,
+    source_field: SourceFieldType | None,
+    search: str | None,
+) -> list[str] | None:
+    """The answers whose saved results a filter means, or None for every season's.
+
+    Through the camper, by the same read as the page's list: a saved result carries no session, and a camper can be in
+    two. CampMinder reuses session IDs, so a session or a name without a season means the current one.
+    """
+    if year is None:
+        if session_cm_ids is None and search is None:
+            return None
+        year = default_season_year()
+    name = (search or "").lower()
+    answers = _load_ai_answers(year, session_cm_ids, source_field)
+    return [answer.id for answer in answers if name in _requester_name(answer).lower()]
+
+
 @router.get("/parse-analysis", response_model=ParseAnalysisListResponse)
 async def list_parse_analysis(
-    session_cm_id: int | None = Query(default=None, description="Filter by session CM ID"),
+    year: int | None = Query(default=None, description="Filter by season", ge=2000, le=2100),
+    session_cm_id: list[int] | None = Query(default=None, description="Filter by session CM ID(s)"),
     source_field: SourceFieldType | None = Query(default=None, description="Filter by source field"),
+    search: str | None = Query(default=None, description="Filter by a part of the camper's name"),
     limit: int = Query(default=50, ge=1, le=500, description="Maximum results"),
     offset: int = Query(default=0, ge=0, description="Pagination offset"),
     user: AuthUser = Depends(require_admin),
 ) -> ParseAnalysisListResponse:
     """List Phase 1 parse analysis results.
 
-    Returns cached debug results with optional filtering by session
-    and source field. Results are sorted by creation time (newest first).
+    Returns cached debug results, sorted by creation time (newest first). A session means the
+    results of the campers enrolled in it; pass its all-gender sessions along to include them.
     """
     debug_repo = get_debug_parse_repository()
-
-    # Convert session CM ID to PocketBase ID if provided
-    session_id: str | None = None
-    if session_cm_id is not None:
-        session_repo = get_session_repository()
-        session = session_repo.find_by_cm_id(session_cm_id, raise_on_error=True)
-        if not session:
-            return ParseAnalysisListResponse(items=[], total=0)
-        session_id = session["id"]
 
     items, total = debug_repo.list_with_originals(
         limit=limit,
         offset=offset,
-        session_id=session_id,
+        original_request_ids=_answers_in_view(year, session_cm_id, source_field, search),
         source_field=source_field,
     )
 
@@ -347,31 +372,24 @@ async def clear_single_parse_analysis(
 
 @router.delete("/parse-analysis", response_model=ClearAnalysisResponse)
 async def clear_parse_analysis(
-    session_cm_id: int | None = Query(default=None, description="Filter by session CM ID"),
+    year: int | None = Query(default=None, description="Filter by season", ge=2000, le=2100),
+    session_cm_id: list[int] | None = Query(default=None, description="Filter by session CM ID(s)"),
     source_field: SourceFieldType | None = Query(default=None, description="Filter by source field"),
+    search: str | None = Query(default=None, description="Filter by a part of the camper's name"),
     user: AuthUser = Depends(require_admin),
 ) -> ClearAnalysisResponse:
     """Clear debug parse analysis results.
 
-    Without filters, clears ALL debug results.
-    With filters, only clears results matching the given criteria.
+    Without filters, clears ALL debug results, of every season.
+    With filters, only clears what GET /parse-analysis lists for the same ones.
     """
     debug_repo = get_debug_parse_repository()
 
-    # If any filter is provided, use scoped deletion
-    if session_cm_id is not None or source_field is not None:
-        # Convert session CM ID to PocketBase ID if provided
-        session_id: str | None = None
-        if session_cm_id is not None:
-            session_repo = get_session_repository()
-            session = session_repo.find_by_cm_id(session_cm_id, raise_on_error=True)
-            if not session:
-                # Never on with no session: an empty filter clears every saved result.
-                return ClearAnalysisResponse(deleted_count=0)
-            session_id = session["id"]
+    original_request_ids = _answers_in_view(year, session_cm_id, source_field, search)
 
+    if original_request_ids is not None or source_field is not None:
         deleted_count = debug_repo.clear_by_filter(
-            session_id=session_id,
+            original_request_ids=original_request_ids,
             source_field=source_field,
         )
     else:
@@ -410,8 +428,7 @@ async def list_original_requests(
 
     items = []
     for record in records:
-        first = record.preferred_name or record.first_name
-        requester_name = f"{first} {record.last_name}".strip()
+        requester_name = _requester_name(record)
 
         items.append(
             OriginalRequestItem(
@@ -571,8 +588,7 @@ async def list_original_requests_with_parse_status(
 
     items = []
     for record in records:
-        first = record.preferred_name or record.first_name
-        requester_name = f"{first} {record.last_name}".strip()
+        requester_name = _requester_name(record)
 
         # Get status from batch result
         has_debug, has_production = status_map.get(record.id, (False, False))
@@ -593,10 +609,6 @@ async def list_original_requests_with_parse_status(
     return OriginalRequestsWithParseResponse(items=items, total=len(items))
 
 
-# AI-processed fields only (excludes socialize_with which is dropdown-based)
-AI_PARSED_FIELDS = {"bunk_request_form", "staff_not_bunk_with", "bunking_notes", "internal_notes"}
-
-
 @router.get("/original-requests-grouped", response_model=GroupedRequestsResponse)
 async def list_original_requests_grouped(
     year: int = Query(description="Year to filter by (required)", ge=2000, le=2100),
@@ -610,21 +622,7 @@ async def list_original_requests_grouped(
     Excludes socialize_with (not AI parsed).
     Each camper group contains all their AI-parseable fields.
     """
-    # Create loader with specified year
-    loader = OriginalRequestsLoader(pb, year)
-    loader.load_persons_cache()
-
-    # Load records - if source_field filter is specified, only load that field
-    # Otherwise, load ALL records (no field filter) and filter AI fields in Python
-    # Pass limit=0 to get all records via get_full_list, then apply limit after grouping
-    records = loader.load_by_filter(
-        session_cm_id=session_cm_id,
-        source_field=source_field,
-        limit=0,  # Fetch all, apply camper limit after grouping
-    )
-
-    # Filter out socialize_with (not AI parsed)
-    ai_records = [r for r in records if r.field in AI_PARSED_FIELDS]
+    ai_records = _load_ai_answers(year, session_cm_id, source_field)
 
     debug_repo = get_debug_parse_repository()
 
@@ -637,10 +635,9 @@ async def list_original_requests_grouped(
     for record in ai_records:
         cm_id = record.requester_cm_id
         if cm_id not in camper_groups:
-            first = record.preferred_name or record.first_name
             camper_groups[cm_id] = CamperGroupedRequests(
                 requester_cm_id=cm_id,
-                requester_name=f"{first} {record.last_name}".strip(),
+                requester_name=_requester_name(record),
                 fields=[],
             )
 

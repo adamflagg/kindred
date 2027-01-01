@@ -148,7 +148,7 @@ class Phase1DebugService:
             saved_id = self.debug_repo.save_result(
                 {
                     "original_request_id": orig.id,
-                    "session_id": None,  # Could be added if needed
+                    "session_id": None,  # a session's results are found through the camper, who can be in two
                     "parsed_intents": formatted["parsed_intents"],
                     "ai_raw_response": parse_result.metadata.get("ai_raw_response"),
                     "token_count": formatted.get("token_count"),

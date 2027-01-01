@@ -239,12 +239,16 @@ export function ParseAnalysisTab() {
 
   // Handle scoped clear (visible items only)
   const handleClearAll = async () => {
-    const scopedFilters = {
-      session_cm_ids: effectiveCmIds,
-      source_field: sourceField ?? undefined,
-    }
+    const hasFilters = effectiveCmIds !== undefined || sourceField !== null || searchQuery !== ''
+    const scopedFilters = hasFilters
+      ? {
+          year: currentYear,
+          session_cm_ids: effectiveCmIds,
+          source_field: sourceField ?? undefined,
+          search: searchQuery,
+        }
+      : undefined
 
-    const hasFilters = effectiveCmIds ?? sourceField
     const yes = await askConfirm({
       ...(hasFilters
         ? {

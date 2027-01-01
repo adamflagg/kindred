@@ -63,7 +63,8 @@ export function useClearParseAnalysis() {
   return useMutation({
     mutationFn: (filters?: ScopedClearFilters) =>
       debugService.clearParseAnalysis(fetchWithAuth, filters),
-    onSuccess: () => {
+    // After a failure too: a Clear can stop half way
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['parse-analysis'] })
       void queryClient.invalidateQueries({ queryKey: ['original-requests'] })
       void queryClient.invalidateQueries({ queryKey: ['grouped-requests'] })

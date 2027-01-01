@@ -327,22 +327,28 @@ class TestDebugParseRepositoryListWithOriginals:
         assert "original_request" in expand_str
         assert "original_request.requester" in expand_str
 
-    def test_list_with_originals_filters_by_session(
+    def test_results_of_given_answers_are_asked_for_by_answer(
         self, repository: DebugParseRepository, mock_pb_client: tuple[Mock, Mock]
     ) -> None:
-        """Test that list_with_originals filters by session when provided."""
         _, mock_collection = mock_pb_client
+        mock_collection.get_full_list.return_value = []
 
-        mock_result = Mock()
-        mock_result.items = []
-        mock_result.total_items = 0
-        mock_collection.get_list.return_value = mock_result
+        assert repository.list_with_originals(original_request_ids=["answer_1", "answer_2"]) == ([], 0)
 
-        repository.list_with_originals(session_id="sess_789", limit=50, offset=0)
+        (call,) = mock_collection.get_full_list.call_args_list
+        assert call[1]["query_params"]["filter"] == ('(original_request = "answer_1" || original_request = "answer_2")')
+        # The client cuts `created` to the second, so only PocketBase can order the results of one bulk parse
+        assert call[1]["query_params"]["sort"] == "-created"
 
-        call_args = mock_collection.get_list.call_args
-        filter_str = call_args[1]["query_params"]["filter"]
-        assert 'session = "sess_789"' in filter_str
+    def test_no_answers_means_no_results_and_never_all_of_them(
+        self, repository: DebugParseRepository, mock_pb_client: tuple[Mock, Mock]
+    ) -> None:
+        _, mock_collection = mock_pb_client
+        mock_collection.get_full_list.return_value = [Mock(id="debug_1")]
+
+        assert repository.list_with_originals(original_request_ids=[]) == ([], 0)
+        assert repository.clear_by_filter(original_request_ids=[]) == 0
+        mock_collection.delete.assert_not_called()
 
     def test_list_with_originals_filters_by_source_field(
         self, repository: DebugParseRepository, mock_pb_client: tuple[Mock, Mock]
