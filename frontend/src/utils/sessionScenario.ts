@@ -23,5 +23,6 @@ export function scenarioIdForSession(
  * too, but its own board and scenarios.
  */
 export function agParentCmId(session: SessionChildLike | null | undefined): number | undefined {
-  return session && isAgSession(session) ? session.parent_id || undefined : undefined
+  const parent = session?.parent_id ?? 0
+  return session && isAgSession(session) && parent > 0 ? parent : undefined
 }

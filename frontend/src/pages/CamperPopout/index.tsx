@@ -27,6 +27,7 @@ export default function CamperPopout() {
   const { camperId } = useParams<{ camperId: string }>()
   const [searchParams] = useSearchParams()
   const sessionStr = searchParams.get('session')
+  const scenario = searchParams.get('scenario')
 
   useEffect(() => {
     document.title = camperId ? `Camper ${camperId}` : 'Camper'
@@ -75,7 +76,7 @@ export default function CamperPopout() {
     <CamperPopoutContents
       camperId={camperId}
       sessionCmId={sessionCmId}
-      scenarioId={searchParams.get('scenario') || null}
+      scenarioId={scenario === '' ? null : scenario}
     />
   )
 }

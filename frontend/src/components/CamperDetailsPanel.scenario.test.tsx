@@ -51,7 +51,7 @@ const QUEST = session(1030, 'Session 2 Quest', 'quest', 1002)
 
 const world = vi.hoisted(() => ({
   enrolled: [] as unknown[],
-  live: {} as Record<string, string>,
+  live: {},
   scenarioRows: [] as unknown[],
   scenarioDown: false,
   requests: [] as unknown[],
