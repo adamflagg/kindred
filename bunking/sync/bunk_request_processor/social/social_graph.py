@@ -4,6 +4,7 @@ Provides social network analysis for bunk request processing with support for
 family and school relationships. All edges are informational only - used for
 confidence scoring and name disambiguation, not for creating new requests."""
 
+from collections.abc import Collection
 from enum import Enum
 from itertools import batched
 from typing import Any
@@ -431,7 +432,11 @@ class SocialGraph:
         self._stats[session_cm_id] = stats
 
     async def enhance_resolution(
-        self, resolution: ResolutionResult, requester_cm_id: int, session_cm_id: int
+        self,
+        resolution: ResolutionResult,
+        requester_cm_id: int,
+        session_cm_id: int,
+        asked_back_cm_ids: Collection[int] = (),
     ) -> ResolutionResult:
         """Enhance an ambiguous resolution using social graph analysis.
 
@@ -441,6 +446,7 @@ class SocialGraph:
             resolution: The ambiguous resolution result
             requester_cm_id: The person making the request
             session_cm_id: The session context
+            asked_back_cm_ids: Children whose own settled requests name the requester, ranked first in their session
 
         Returns:
             Enhanced resolution result with social signals
@@ -486,12 +492,13 @@ class SocialGraph:
         requester_gender = graph.nodes[requester_cm_id].get("gender") if requester_cm_id in graph.nodes else None
         is_ag = self.session_types.get(session_cm_id) == "ag"
 
-        def _sort_key(p: Person) -> tuple[bool, int, int, int, float]:
+        def _sort_key(p: Person) -> tuple[bool, bool, int, int, int, float]:
             gender_penalty = 0
             if requester_gender and not is_ag and p.gender:
                 gender_penalty = 0 if p.gender == requester_gender else 1
             return (
                 p.cm_id not in graph,
+                p.cm_id not in asked_back_cm_ids,
                 gender_penalty,
                 p.metadata.get("social_distance", 999),
                 -p.metadata.get("mutual_connections", 0),
@@ -733,6 +740,7 @@ class SocialGraph:
         mutual_request_cm_ids: set[int],
         requester_gender: str | None = None,
         is_ag_session: bool = False,
+        asked_back_cm_ids: Collection[int] = (),
     ) -> tuple[tuple[int, float, str] | None, list[Person]]:
         """Attempt to auto-resolve ambiguous candidates using social signals.
 
@@ -758,11 +766,13 @@ class SocialGraph:
             mutual_request_cm_ids: Set of candidate cm_ids that have mutual requests
             requester_gender: Requester's gender ("M"/"F"/"Other") for gender-aware scoring
             is_ag_session: True if this is an all-gender session (skip gender filtering)
+            asked_back_cm_ids: Children whose own settled requests name the requester. They go first in their
+                session on the list; no score, so asking back never settles a name without review
 
         Returns:
             Tuple of:
             - auto_result: (resolved_cm_id, confidence, method) if auto-resolved, else None
-            - ranked_candidates: All candidates, this session's first, then by social score (highest first)
+            - ranked_candidates: All candidates, this session's first, then who asked back, then by social score
         """
         # Check if enabled
         if not config.get("enabled", True):
@@ -828,4 +838,4 @@ class SocialGraph:
             f"(needs: diff>={threshold}, score>={min_connections}, conf>={min_confidence})"
         )
         graph = self.graphs.get(session_cm_id) or ()
-        return (None, sorted(sorted_candidates, key=lambda c: c.cm_id not in graph))
+        return (None, sorted(sorted_candidates, key=lambda c: (c.cm_id not in graph, c.cm_id not in asked_back_cm_ids)))

@@ -1421,6 +1421,56 @@ class TestEnhanceResolution:
         assert auto is None
         assert [c.cm_id for c in ranked] == [2, 1]
 
+    @pytest.mark.asyncio
+    async def test_a_child_who_asked_back_survives_the_cut_and_leads_her_session(self):
+        """Asking for the requester counts before gender and friends, after the session."""
+        here = [Person(cm_id=i, first_name="Marlowe", last_name=f"Voss{i}", gender="F") for i in range(1, 13)]
+        sg = self._graph_of_a_girl(*here)
+        elsewhere = Person(cm_id=50, first_name="Marlowe", last_name="Vukovic", gender="F")
+
+        result = await sg.enhance_resolution(
+            resolution=ResolutionResult(candidates=[elsewhere, *here], confidence=0.5, method="exact_match"),
+            requester_cm_id=100,
+            session_cm_id=1000,
+            asked_back_cm_ids={12, 50},
+        )
+
+        assert result.candidates is not None
+        assert [c.cm_id for c in result.candidates] == [12, *range(1, 10)]
+
+    def test_asking_back_orders_the_list_but_never_settles_the_name(self):
+        """Six friends in common and the same gender stay under the bar; asking back must not lift them over it.
+
+        The mutual bonus would: 10 + 6 + 2 scores 0.85, which saves the request without review.
+        """
+        friendly = Person(cm_id=1, first_name="Marlowe", last_name="Vukovic", gender="F")
+        other = Person(cm_id=2, first_name="Marlowe", last_name="Voss", gender="F")
+        sg = self._graph_of_a_girl(friendly, other)
+        for friend in range(200, 206):
+            sg.graphs[1000].add_edges_from([(100, friend), (friend, 1)])
+
+        def resolve(**who_asked):
+            return sg.smart_resolve_candidates(
+                name="Marlowe",
+                candidates=[other, friendly],
+                requester_cm_id=100,
+                session_cm_id=1000,
+                config={},
+                requester_gender="F",
+                **who_asked,
+            )
+
+        settled, _ = resolve(mutual_request_cm_ids={1})
+        assert settled is not None  # the bonus alone makes the difference here
+
+        auto, ranked = resolve(mutual_request_cm_ids=set(), asked_back_cm_ids={1})
+        assert auto is None
+        assert [c.cm_id for c in ranked] == [1, 2]
+
+        auto, ranked = resolve(mutual_request_cm_ids=set(), asked_back_cm_ids={2})
+        assert auto is None
+        assert [c.cm_id for c in ranked] == [2, 1]
+
 
 class TestGenderAwareScoring:
     """Tests for gender-aware social score adjustments in smart_resolve_candidates."""

@@ -493,7 +493,7 @@ For cases still ambiguous after the pipeline, if NetworkX analyzer is configured
 
 - Analyze social connections between requester and candidates
 - Smart resolve if connection strength margin ≥ 0.1 between candidates
-- Otherwise rank all candidates, the requester's session in front and then by social score, and only then keep ten for the model. Children of other sessions stay, lower (#866). Phase 2's own first-name lists are cut the same way
+- Otherwise rank all candidates, the requester's session in front, then whoever asked for the requester, then by social score, and only then keep ten for the model. Children of other sessions stay, lower (#866). Phase 2's own first-name lists are cut the same way. Having asked back only moves a child up the list; it adds no score, so it never settles a name without review
 
 ### Disposition Rules
 

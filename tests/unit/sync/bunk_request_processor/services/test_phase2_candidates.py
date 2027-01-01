@@ -346,6 +346,28 @@ class TestCandidateCapAndFiltering:
         assert result.candidates is not None
         assert [c.cm_id for c in result.candidates] == [612, 614, *range(600, 608)]
 
+    def test_a_child_who_asked_back_survives_the_cut(self):
+        """Child 614's own settled request names the requester, so she is likelier meant than her namesakes."""
+        repo = Mock()
+        repo.find_by_first_name.return_value = [_person(600 + i, "Marlowe", f"Voss{i}") for i in range(15)]
+        svc = _service(person_repo=repo)
+        svc.set_person_sessions({612: [1000002]})
+        case = _make_case(["Marlowe"])
+        asked_back = _make_case(["Test Requester"], results=[_resolved_result(11111)])
+        assert asked_back.parse_result.parse_request is not None
+        asked_back.parse_result.parse_request.requester_cm_id = 614
+
+        with patch(
+            "bunking.sync.bunk_request_processor.services.phase2_resolution_service.find_nickname_variations",
+            return_value=[],
+        ):
+            svc._generate_disambiguation_candidates([case, asked_back])
+
+        result = case.resolution_results[0]
+        assert result is not None
+        assert result.candidates is not None
+        assert [c.cm_id for c in result.candidates] == [612, 614, *range(600, 608)]
+
     def test_skips_already_resolved(self):
         """Already-resolved results should not be overwritten."""
         repo = Mock()

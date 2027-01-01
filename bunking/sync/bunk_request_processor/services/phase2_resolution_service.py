@@ -445,10 +445,13 @@ class Phase2ResolutionService:
         3. Family/household — extract last-name tokens, search by last name
 
         Candidates are searched across all attendees for the year (no session
-        filter), ranked with the requester's session in front, and capped at 10.
+        filter), ranked with the requester's session and then whoever asked for
+        the requester in front, and capped at 10.
         """
         if not self.person_repository:
             return
+
+        asked_for = self._build_asked_for_lookup(cases)
 
         for case in cases:
             if not case.resolution_results or not case.parse_result.parse_request:
@@ -524,7 +527,10 @@ class Phase2ResolutionService:
 
                 # Rank, then cap: the children of other sessions stay, lower (#866)
                 session = parse_request.session_cm_id
-                candidates.sort(key=lambda p: session not in self._person_sessions.get(p.cm_id, []))
+                asked_back = asked_for.get(parse_request.requester_cm_id, set())
+                candidates.sort(
+                    key=lambda p: (session not in self._person_sessions.get(p.cm_id, []), p.cm_id not in asked_back)
+                )
                 candidates = candidates[:MAX_CANDIDATES]
 
                 # Replace the unresolved result with an ambiguous result
@@ -643,9 +649,36 @@ class Phase2ResolutionService:
         Returns:
             Dict mapping requester_cm_id → set of cm_ids that also requested them
         """
-        # Build forward map: requester → set of resolved targets (person-referencing types only).
-        # Intentionally session-agnostic: cross-session mutuals (A→B in session 1, B→A in
-        # session 2) are valid identity confirmation signals for disambiguation.
+        forward = self._settled_targets(cases)
+
+        # Find mutual pairs
+        mutual: dict[int, set[int]] = {}
+        for a, targets in forward.items():
+            for b in targets:
+                if b in forward and a in forward[b]:
+                    mutual.setdefault(a, set()).add(b)
+                    mutual.setdefault(b, set()).add(a)
+
+        return mutual
+
+    def _build_asked_for_lookup(self, cases: list[ResolutionCase]) -> dict[int, set[int]]:
+        """Map each camper to everyone whose own settled request names them.
+
+        For a name that is not settled yet, where the mutual lookup, which needs both names settled, is
+        always empty. Whoever asked for the requester is the likelier one of several children who fit.
+        """
+        asked_for: dict[int, set[int]] = {}
+        for requester, targets in self._settled_targets(cases).items():
+            for target in targets:
+                asked_for.setdefault(target, set()).add(requester)
+        return asked_for
+
+    def _settled_targets(self, cases: list[ResolutionCase]) -> dict[int, set[int]]:
+        """Map each requester to the campers their settled requests name (person-referencing types only).
+
+        Intentionally session-agnostic: cross-session mutuals (A→B in session 1, B→A in
+        session 2) are valid identity confirmation signals for disambiguation.
+        """
         forward: dict[int, set[int]] = {}
 
         for case in cases:
@@ -664,15 +697,7 @@ class Phase2ResolutionService:
                     continue
                 forward.setdefault(requester, set()).add(rr.person.cm_id)
 
-        # Find mutual pairs
-        mutual: dict[int, set[int]] = {}
-        for a, targets in forward.items():
-            for b in targets:
-                if b in forward and a in forward[b]:
-                    mutual.setdefault(a, set()).add(b)
-                    mutual.setdefault(b, set()).add(a)
-
-        return mutual
+        return forward
 
     async def _enhance_with_networkx(self, cases: list[ResolutionCase]) -> None:
         """Enhance ambiguous cases with NetworkX social graph analysis.
@@ -697,6 +722,7 @@ class Phase2ResolutionService:
 
         # Build mutual request lookup from resolved cases
         mutual_lookup = self._build_mutual_request_lookup(cases)
+        asked_for = self._build_asked_for_lookup(cases)
 
         logger.info(f"Enhancing {len(ambiguous_items)} ambiguous resolutions with NetworkX")
 
@@ -716,11 +742,13 @@ class Phase2ResolutionService:
         for case, req_idx, resolution in ambiguous_items:
             if case.parse_result.parse_request is None:
                 continue
+            asked_back = asked_for.get(case.parse_result.parse_request.requester_cm_id, set())
             try:
                 enhanced_result = await self.networkx_analyzer.enhance_resolution(
                     resolution=resolution,
                     requester_cm_id=case.parse_result.parse_request.requester_cm_id,
                     session_cm_id=case.parse_result.parse_request.session_cm_id,
+                    asked_back_cm_ids=asked_back,
                 )
                 self._stats["networkx_enhanced"] += 1
 
@@ -747,6 +775,7 @@ class Phase2ResolutionService:
                         mutual_request_cm_ids=mutual_lookup.get(req_cm_id, set()),
                         requester_gender=requester_gender,
                         is_ag_session=is_ag,
+                        asked_back_cm_ids=asked_back,
                     )
 
                     if auto_result:
