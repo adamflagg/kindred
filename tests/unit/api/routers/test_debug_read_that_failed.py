@@ -59,6 +59,7 @@ class FakePocketBase:
     def __init__(self) -> None:
         self.broken: dict[str, ClientResponseError] = {}
         self.deleted: list[str] = []
+        self.delete_error: ClientResponseError | None = None
         self.rows: dict[str, list[Any]] = {
             ORIGINALS: [_original()],
             SESSIONS: [SimpleNamespace(id="session00000001", cm_id=SESSION, name="Session 2", session_type="main")],
@@ -84,7 +85,7 @@ class FakePocketBase:
         if name in self.broken:
             for read in READS:
                 getattr(table, read).side_effect = self.broken[name]
-        table.delete.side_effect = self.deleted.append
+        table.delete.side_effect = self.delete_error or self.deleted.append
         return table
 
 
@@ -182,3 +183,33 @@ def test_clearing_one_session_clears_nothing_when_the_session_could_not_be_read(
 
     assert pocketbase.deleted == []
     assert answer.status_code == 502, answer.text
+
+
+@pytest.mark.parametrize("session_cm_id", [SESSION, 0])
+def test_a_session_that_does_not_exist_has_no_saved_results(
+    client: TestClient, pocketbase: FakePocketBase, session_cm_id: int
+) -> None:
+    """Without its session the filter was empty here too: every result was listed, and a clear removed them all."""
+    pocketbase.rows[PARSED] = [SimpleNamespace(id=PARSED_ID, original_request=ORIGINAL_ID)]
+    pocketbase.rows[SESSIONS] = []
+    url = f"/api/debug/parse-analysis?session_cm_id={session_cm_id}"
+
+    assert client.get(url).json() == {"items": [], "total": 0}
+    assert client.delete(url).json() == {"deleted_count": 0}
+    assert pocketbase.deleted == []
+
+
+def test_a_result_somebody_else_just_cleared_is_cleared(client: TestClient, pocketbase: FakePocketBase) -> None:
+    pocketbase.rows[PARSED] = [SimpleNamespace(id=PARSED_ID)]
+    pocketbase.delete_error = _error(404)
+
+    answer = client.delete(CLEAR_ONE[1])
+
+    assert (answer.status_code, answer.json()) == (200, {"deleted_count": 1})
+
+
+def test_a_result_that_could_not_be_cleared_answers_502(client: TestClient, pocketbase: FakePocketBase) -> None:
+    pocketbase.rows[PARSED] = [SimpleNamespace(id=PARSED_ID)]
+    pocketbase.delete_error = _error(500)
+
+    assert client.delete(CLEAR_ONE[1]).status_code == 502

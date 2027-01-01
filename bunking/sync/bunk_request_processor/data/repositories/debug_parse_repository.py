@@ -64,7 +64,7 @@ def _normalize_content_for_matching(content: str, field_type: str | None) -> str
 class DebugParseRepository:
     """Repository for debug parse results.
 
-    A read that fails raises: an empty answer means that nothing is saved.
+    A read that fails raises: an empty answer means that nothing is saved. The two bulk clears answer -1 instead.
     """
 
     COLLECTION_NAME = "debug_parse_results"
@@ -222,7 +222,12 @@ class DebugParseRepository:
             return False
 
         for record in result.items:
-            self.pb.collection(self.COLLECTION_NAME).delete(record.id)
+            try:
+                self.pb.collection(self.COLLECTION_NAME).delete(record.id)
+            except ClientResponseError as e:
+                # 404: somebody else deleted it since the read
+                if e.status != 404:
+                    raise
 
         return True
 

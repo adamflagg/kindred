@@ -232,6 +232,21 @@ describe('a poll that got no answer about the run', () => {
     expect(fetchWithAuth).toHaveBeenCalledTimes(1 + POLL_BUFFER_SECONDS)
   })
 
+  it('gives up by the clock when each failure is slow to come', async () => {
+    const slowMs = 5000
+    const fetchWithAuth = polls().mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, slowMs))
+      return answered(503)
+    })
+
+    const run = solverService.pollSolverStatus('run-1', fetchWithAuth, 60)
+    const ended = vi.fn()
+    run.catch(ended)
+    await vi.advanceTimersByTimeAsync((60 + POLL_BUFFER_SECONDS) * 1000 + slowMs + POLL_INTERVAL_MS)
+
+    expect(ended).toHaveBeenCalledWith(expect.objectContaining({ status: 503 }))
+  })
+
   it('never starts a second run', async () => {
     const fetchWithAuth = polls()
       .mockResolvedValueOnce(jsonResponse({ run_id: 'run-1' }))

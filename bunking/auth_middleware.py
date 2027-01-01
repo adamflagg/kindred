@@ -227,7 +227,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
         admin_password = os.getenv("POCKETBASE_ADMIN_PASSWORD", "")
 
         if not admin_password:
-            logger.debug("No POCKETBASE_ADMIN_PASSWORD set, skipping PB permission fetch")
+            logger.error("POCKETBASE_ADMIN_PASSWORD is not set, so nobody's permissions can be read")
             return None
 
         token: str | None = None

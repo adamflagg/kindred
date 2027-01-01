@@ -2587,9 +2587,9 @@ class LodgingRosterService:
         to warn about.
 
         `sync_ends` is the year's housing-sync history per session type, newest
-        first (kindred#2617, kindred#2760). It defaults to EMPTY rather than being required for the
-        same reason `statuses` degrades to {}: no history is the honest shape
-        when the read failed or nothing has run, and it renders as silence.
+        first (kindred#2617, kindred#2760). It defaults to EMPTY rather than being required: no
+        history is the honest shape when the read failed or nothing has run,
+        and it renders as silence. A failed `statuses` read has no such shape.
         """
         session_cm_id = _i(row, "cm_id")
         session_type = _s(row, "session_type")
@@ -3087,8 +3087,9 @@ class LodgingRosterService:
             statuses_task = tg.create_task(self.repository.fetch_session_statuses(year))
             # Season-scoped for the same reason, and wrapped: the lander must
             # date a weekend exactly as `/sessions` does -- it links straight
-            # to the page whose nav renders this, so two answers one click apart would contradict each other -- and a
-            # freshness read must never cancel the six beside it.
+            # to the page whose nav renders this, so two answers one click
+            # apart would contradict each other -- and a freshness read must
+            # never cancel the six beside it.
             sync_ends_task = tg.create_task(self._fetch_sync_ends_or_silent(year))
 
         units = units_task.result()

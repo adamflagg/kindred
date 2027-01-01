@@ -187,6 +187,38 @@ class TestPhase1DebugServiceParseSelectedRecords:
         mock_dependencies["phase1_service"].batch_parse.assert_called_once()
 
     @pytest.mark.asyncio
+    async def test_reparse_goes_on_when_an_old_result_could_not_be_deleted(
+        self, debug_service: Phase1DebugService, mock_dependencies: dict[str, Mock]
+    ) -> None:
+        """The results deleted before the failure are gone, so stopping there would lose them for nothing."""
+        from bunking.sync.bunk_request_processor.core.models import ParseResult
+
+        ids = ["orig_req_1", "orig_req_2"]
+        mock_dependencies["original_requests_loader"].load_by_ids.return_value = [
+            Mock(
+                id=orig_id,
+                content="With Emma please",
+                field="bunk_request_form",
+                expand={
+                    "requester": Mock(
+                        cm_id=12345 + i, first_name="Liam", last_name="Garcia", preferred_name=None, grade=5
+                    )
+                },
+            )
+            for i, orig_id in enumerate(ids)
+        ]
+        mock_dependencies["phase1_service"].batch_parse.return_value = [
+            ParseResult(parsed_requests=[], is_valid=True, metadata={}) for _ in ids
+        ]
+        mock_dependencies["debug_repo"].save_result.return_value = "debug_new"
+        mock_dependencies["debug_repo"].delete_by_original_request.side_effect = [True, RuntimeError("PocketBase away")]
+
+        results = await debug_service.parse_selected_records(ids, force_reparse=True)
+
+        assert [r["original_request_id"] for r in results] == ids
+        assert mock_dependencies["debug_repo"].save_result.call_count == 2
+
+    @pytest.mark.asyncio
     async def test_parse_selected_records_handles_mixed_cached_and_new(
         self, debug_service: Phase1DebugService, mock_dependencies: dict[str, Mock]
     ) -> None:

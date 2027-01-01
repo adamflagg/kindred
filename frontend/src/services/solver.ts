@@ -396,6 +396,8 @@ export const solverService = {
     // The last poll got no answer: the server was away, or the connection dropped. The run goes on without us, so the
     // next poll asks again. Any other failure is an answer about the run, and final.
     let unanswered: unknown
+    // By the clock as well: a failure can take seconds to come, and counting polls would then wait many times too long.
+    const deadline = Date.now() + maxAttempts * 1000
     for (let i = 0; i < maxAttempts; i++) {
       let runStatus
       try {
@@ -413,7 +415,7 @@ export const solverService = {
         runStatus = await response.json()
         unanswered = undefined
       } catch (error) {
-        if (!retryRead(0, error as Error)) throw error
+        if (!retryRead(0, error as Error) || Date.now() >= deadline) throw error
         unanswered = error
         await new Promise((resolve) => setTimeout(resolve, 1000))
         continue
