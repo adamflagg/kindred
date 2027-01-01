@@ -38,6 +38,7 @@ from api.services.financial_aid_repository import FinancialAidRepository, chunk_
 from api.services.lodging_repository import STABLE_SORT
 from api.utils.retired import LIVE_FILTER
 from bunking.financial_aid.payer import PayerIndex
+from bunking.households.family_name import called_name
 
 _SESSION_FIELDS: Final = "id,year,cm_id,name,session_type,start_date,end_date,parent_id,retired_at"
 _CENT: Final = Decimal("0.01")
@@ -87,7 +88,7 @@ def _person(row: Any) -> PersonRow:
         int(row.year),
         int(row.cm_id),
         int(row.household_id or 0),
-        str(row.preferred_name or "").strip() or str(row.first_name or "").strip(),
+        called_name(row.first_name, row.preferred_name, row.last_name),
         str(row.last_name or "").strip(),
         str(row.birthdate or ""),
     )

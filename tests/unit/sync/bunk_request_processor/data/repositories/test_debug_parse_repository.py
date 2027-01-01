@@ -841,3 +841,28 @@ class TestProductionTextMatchEscaping:
         client, bunk_requests = self._client()
         DebugParseRepository(client).get_production_fallback("orig00000000001")
         assert bunk_requests.get_list.call_args[1]["query_params"]["filter"] == self.EXPECTED
+
+
+def test_a_last_name_typed_into_the_nickname_prints_once_in_every_list() -> None:
+    from bunking.sync.bunk_request_processor.data.repositories.debug_parse_repository import DebugParseRepository
+
+    requester = Mock(
+        cm_id=1000001, first_name="Theodore", last_name="Winterbourne", preferred_name="Teddy Winterbourne"
+    )
+    original = Mock(id="orig1", content="With Emma", field="bunk_with", expand={"requester": requester})
+    parsed = Mock(original_request="orig1", parsed_intents=[], expand={"original_request": original})
+    parsed.id = "debug1"
+    rows = {"original_bunk_requests": [original], "debug_parse_results": [parsed]}
+    client = Mock()
+    client.collection.side_effect = lambda name: Mock(
+        get_full_list=Mock(return_value=rows.get(name, [])),
+        get_list=Mock(return_value=Mock(items=rows.get(name, []), total_items=1)),
+    )
+    repository = DebugParseRepository(client)
+    listed, _ = repository.list_with_originals(limit=50, offset=0)
+    named = [
+        listed[0]["requester_name"],
+        repository.get_results_batch(["orig1"])["orig1"]["requester_name"],
+        repository.get_results_batch_dual(["orig1"])["orig1"]["requester_name"],
+    ]
+    assert named == ["Teddy Winterbourne"] * 3

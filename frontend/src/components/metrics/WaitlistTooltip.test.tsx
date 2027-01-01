@@ -133,4 +133,36 @@ describe('WaitlistTooltip', () => {
     )
     expect(screen.getByText(/ W\.$/)).toHaveTextContent(new RegExp(`^#1 ${shown}$`))
   })
+
+  it.each([
+    [1, '1st'],
+    [2, '2nd'],
+    [12, '12th'],
+    [13, 'Grad'],
+  ])('writes grade %i as %s', (grade, words) => {
+    render(
+      <WaitlistTooltip
+        isVisible={true}
+        position={{ x: 100, y: 100 }}
+        totalCount={1}
+        genderLabel="girls"
+        persons={[{ ...persons[0]!, grade }]}
+      />
+    )
+    expect(screen.getByText(words)).toBeInTheDocument()
+  })
+
+  // CampMinder's 0 is Kindergarten and "no grade" alike, and below K it goes negative.
+  it.each([0, -1, null])('writes nothing beside the name for grade %s', (grade) => {
+    render(
+      <WaitlistTooltip
+        isVisible={true}
+        position={{ x: 100, y: 100 }}
+        totalCount={1}
+        genderLabel="girls"
+        persons={[{ ...persons[0]!, grade }]}
+      />
+    )
+    expect(screen.getByText(/Emma J\./).parentElement).toHaveTextContent(/^#1 Emma J\.$/)
+  })
 })

@@ -99,7 +99,7 @@ import { LoadError, FailedLine } from '../kit/QueryGuard'
 import { useRetryFailedReads } from '../hooks/useRetryFailedReads'
 import { EmptyPanel, LoadingBlock, StateLine } from '../kit/States'
 import { NOT_MERGED_AWAY } from '../utils/bunkRequestFilters'
-import { calledFullName } from '../utils/nickname'
+import { calledFullName, calledName } from '../utils/nickname'
 
 // Panel-augmented bunk request: extends the PB `BunkRequestsResponse` (the
 // shape `BunkRequestRow` consumes) with the same `requestedPersonName`
@@ -1124,7 +1124,7 @@ export default function CamperDetailsPanel({
             personCmId={camper.person_cm_id}
             sessionCmId={camper.session_cm_id}
             year={currentYear}
-            selfDisplayName={camper.preferred_name?.trim() || camper.first_name || 'this camper'}
+            selfDisplayName={calledName(camper) || 'this camper'}
             hasMultipleEnrollments={currentEnrollments.length > 1}
             scenarioId={scenarioIdForSession(
               marksScenarioId ? { id: marksScenarioId, session_cm_id: marksSessionCmId } : null,

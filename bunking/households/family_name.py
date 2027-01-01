@@ -176,6 +176,17 @@ def distinct_nickname(first_name: str, nickname: str, last_name: str) -> str:
     return "" if _same_name_key(shown) in repeats else shown
 
 
+def called_name(first_name: str | None, nickname: str | None, last_name: str | None) -> str:
+    """What somebody is called, where one name has to do: the nickname when it says something new, else the first name.
+    The twin of the frontend's `calledName`."""
+    return distinct_nickname(first_name or "", nickname or "", last_name or "") or (first_name or "").strip()
+
+
+def called_full_name(first_name: str | None, nickname: str | None, last_name: str | None) -> str:
+    """`Teddy Winterbourne`: what somebody is called, with the last name. The twin of `calledFullName`."""
+    return f"{called_name(first_name, nickname, last_name)} {(last_name or '').strip()}".strip()
+
+
 def household_display_name(household: Any | None, cm_id: int) -> str:
     """The household's own name, CampMinder's: its mailing title, else its greeting, else "Household {cm_id}"."""
     if household is not None:

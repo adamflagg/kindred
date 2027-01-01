@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
 from api.utils.pb_filters import pb_escape
+from bunking.households.family_name import called_full_name
 from bunking.logging_config import get_logger
 from bunking.sync.bunk_request_processor.services.staff_note_parser import (
     extract_staff_pattern,
@@ -319,9 +320,9 @@ class DebugParseRepository:
                 if hasattr(original, "expand") and original.expand:
                     requester = original.expand.get("requester")
                     if requester:
-                        first = getattr(requester, "preferred_name", None) or getattr(requester, "first_name", "")
-                        last = getattr(requester, "last_name", "")
-                        base["requester_name"] = f"{first} {last}".strip()
+                        base["requester_name"] = called_full_name(
+                            requester.first_name, requester.preferred_name, requester.last_name
+                        )
                         base["requester_cm_id"] = getattr(requester, "cm_id", None)
 
         return base
@@ -533,13 +534,11 @@ class DebugParseRepository:
                     requester = orig.expand.get("requester")
 
                 requester_cm_id = getattr(requester, "cm_id", None) if requester else None
-                first_name = (
-                    getattr(requester, "preferred_name", None) or getattr(requester, "first_name", "")
+                requester_name = (
+                    called_full_name(requester.first_name, requester.preferred_name, requester.last_name)
                     if requester
                     else ""
                 )
-                last_name = getattr(requester, "last_name", "") if requester else ""
-                requester_name = f"{first_name} {last_name}".strip()
 
                 content = getattr(orig, "content", "")
                 field = getattr(orig, "field", "")
@@ -704,13 +703,11 @@ class DebugParseRepository:
                     requester = orig.expand.get("requester")
 
                 requester_cm_id = getattr(requester, "cm_id", None) if requester else None
-                first_name = (
-                    getattr(requester, "preferred_name", None) or getattr(requester, "first_name", "")
+                requester_name = (
+                    called_full_name(requester.first_name, requester.preferred_name, requester.last_name)
                     if requester
                     else ""
                 )
-                last_name = getattr(requester, "last_name", "") if requester else ""
-                requester_name = f"{first_name} {last_name}".strip()
 
                 content = getattr(orig, "content", "")
                 field = getattr(orig, "field", "")

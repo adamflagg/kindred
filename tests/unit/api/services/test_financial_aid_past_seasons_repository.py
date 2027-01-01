@@ -136,3 +136,12 @@ async def test_every_season_of_sessions_and_links_between_them_is_read() -> None
     assert (list(found.sessions), list(found.lineages)) == ([session], [link])
     assert all("filter" not in q for q in pb.asked)
     assert {"parent_id", "retired_at", "start_date", "end_date"} <= set(pb.asked[0]["fields"].split(","))
+
+
+async def test_a_last_name_typed_into_the_nickname_is_not_part_of_the_first_name() -> None:
+    row = SimpleNamespace(
+        id="p1", year=2025, cm_id=PILAR, household_id=HOME, first_name="Theodore", preferred_name="Teddy Winterbourne",
+        last_name="Winterbourne", birthdate="",
+    )  # fmt: skip
+    (person,) = await PastSeasonsRepository(_Pb({"persons": [row]})).people(2022, 2025, {HOME}, {PILAR})
+    assert (person.first_name, person.last_name) == ("Teddy", "Winterbourne")

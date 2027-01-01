@@ -58,6 +58,7 @@ from api.services.lodging_cache_warm import current_season_year
 from bunking.financial_aid.errors import FinancialAidError
 from bunking.financial_aid.money import dollars
 from bunking.financial_aid.payer import LineMeaning, PayerIndex, Side
+from bunking.households.family_name import called_full_name
 from bunking.households.family_name import (
     household_display_name as household_display_name,  # the ONE chain (kindred#3007)
 )
@@ -289,8 +290,7 @@ def posting_line(posting: Any, accepted: Mapping[tuple[int, str], str], meaning:
 
 
 def person_display_name(person: Any) -> str:
-    first = str(getattr(person, "preferred_name", "") or "").strip() or str(person.first_name or "").strip()
-    return f"{first} {str(person.last_name or '').strip()}".strip()
+    return called_full_name(person.first_name, getattr(person, "preferred_name", ""), person.last_name)
 
 
 def _requested(rows: Iterable[FaRequestRow], family: Iterable[int]) -> FaRequested:

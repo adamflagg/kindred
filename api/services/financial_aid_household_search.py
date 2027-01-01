@@ -23,7 +23,7 @@ from api.schemas.financial_aid_surfaces import HouseholdMatchOut, HouseholdSearc
 from api.services.financial_aid_ledger_service import family_household_set, household_display_name, person_display_name
 from api.services.financial_aid_repository import FinancialAidRepository
 from api.services.lodging_repository import STABLE_SORT
-from api.utils.pb_filters import pb_escape
+from api.utils.pb_filters import named_filter, pb_escape
 from api.utils.retired import is_retired, live_filter
 
 MAX_MATCHES: Final = 25
@@ -47,13 +47,7 @@ def household_name_filter(year: int, words: Sequence[str]) -> str:
 
 
 def person_name_filter(year: int, words: Sequence[str]) -> str:
-    return _all_of(
-        year,
-        [
-            f"(first_name ~ '{pb_escape(w)}' || preferred_name ~ '{pb_escape(w)}' || last_name ~ '{pb_escape(w)}')"
-            for w in words
-        ],
-    )
+    return _all_of(year, [named_filter(w) for w in words])
 
 
 class HouseholdSearchStore(Protocol):

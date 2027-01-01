@@ -250,3 +250,35 @@ class TestSearchPersons:
         assert response.status_code == 200
         data = response.json()
         assert data["total"] == 20
+
+    @staticmethod
+    def _asked(client_with_mock_pb: tuple[TestClient, MagicMock], q: str) -> str:
+        client, mock_pb = client_with_mock_pb
+        reads = mock_pb.collection.return_value.get_list
+        reads.return_value = MagicMock(items=[])
+        assert client.get("/api/debug/search-persons", params={"q": q, "year": 2025}).status_code == 200
+        return str(reads.call_args[1]["query_params"]["filter"])
+
+    def test_each_word_is_looked_for_in_the_first_name_the_nickname_and_the_last_name(
+        self, client_with_mock_pb: tuple[TestClient, MagicMock]
+    ) -> None:
+        """A whole name finds its person, as in the other searches."""
+        assert self._asked(client_with_mock_pb, "Emma  Johnson").endswith(
+            " && (person.first_name ~ 'Emma' || person.preferred_name ~ 'Emma' || person.last_name ~ 'Emma')"
+            " && (person.first_name ~ 'Johnson' || person.preferred_name ~ 'Johnson' || person.last_name ~ 'Johnson')"
+        )
+
+    def test_a_name_copied_from_a_list_with_its_quoted_nickname_finds_its_person(
+        self, client_with_mock_pb: tuple[TestClient, MagicMock]
+    ) -> None:
+        assert "person.preferred_name ~ 'Teddy'" in self._asked(client_with_mock_pb, 'Theodore "Teddy" Winterbourne')
+
+    @pytest.mark.parametrize("q", ["  ", '""'])
+    def test_no_word_finds_nobody_rather_than_everybody(
+        self, client_with_mock_pb: tuple[TestClient, MagicMock], q: str
+    ) -> None:
+        client, mock_pb = client_with_mock_pb
+        everybody = [_make_attendee_with_expand(12345, "Emma", "Johnson", 1000001)]
+        mock_pb.collection.return_value.get_list.return_value = MagicMock(items=everybody)
+        response = client.get("/api/debug/search-persons", params={"q": q, "year": 2025})
+        assert (response.status_code, response.json()["items"]) == (200, [])

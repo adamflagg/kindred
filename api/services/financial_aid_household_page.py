@@ -100,7 +100,7 @@ from bunking.financial_aid.decisions.rounds import REPRODUCED
 from bunking.financial_aid.errors import FinancialAidError
 from bunking.financial_aid.payer import PayerIndex
 from bunking.geo_normalizer.zip_counties import county_for_postal_code
-from bunking.households.family_name import family_label, household_display_name
+from bunking.households.family_name import called_name, family_label, household_display_name
 
 _ZERO = Decimal(0)
 # The round states whose amount isn't decided yet (Decision 2): a held round's amount is unknown (D44).
@@ -472,8 +472,8 @@ def _adult_pairs(people: Iterable[Any], *, members: bool = False) -> list[tuple[
     own: dict[str, tuple[str, str]] = {}
     known: set[str] = set()
     for person in (p for p in people if members and _is_adult(p)):
-        first = str(getattr(person, "preferred_name", "") or "").strip() or str(person.first_name or "").strip()
-        pair = (first, str(person.last_name or "").strip())
+        called = called_name(person.first_name, getattr(person, "preferred_name", ""), person.last_name)
+        pair = (called, str(person.last_name or "").strip())
         legal = f"{str(person.first_name or '').strip()} {str(person.last_name or '').strip()}".strip()
         name = _joined(pair)
         if name and name.lower() not in known:
@@ -511,8 +511,8 @@ def _aid_adults(household: Any | None) -> list[Mapping[str, Any]]:
 
 
 def _aid_adult_pair(adult: Mapping[str, Any]) -> tuple[str, str]:
-    first = str(adult.get("preferred") or "").strip() or str(adult.get("first") or "").strip()
-    return first, str(adult.get("last") or "").strip()
+    called = called_name(adult.get("first"), adult.get("preferred"), adult.get("last"))
+    return called, str(adult.get("last") or "").strip()
 
 
 def _aid_adult_out(adult: Mapping[str, Any]) -> HouseholdAdultOut:

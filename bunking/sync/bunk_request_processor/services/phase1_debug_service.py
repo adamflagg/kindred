@@ -12,6 +12,7 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING, Any
 
+from bunking.households.family_name import called_full_name
 from bunking.logging_config import get_logger
 
 from ..core.models import ParseRequest, ParseResult, RequestType
@@ -187,9 +188,7 @@ class Phase1DebugService:
                 if not requester:
                     return None
 
-                first = getattr(requester, "preferred_name", None) or getattr(requester, "first_name", "")
-                last = getattr(requester, "last_name", "")
-                requester_name = f"{first} {last}".strip()
+                requester_name = called_full_name(requester.first_name, requester.preferred_name, requester.last_name)
                 requester_cm_id = getattr(requester, "cm_id", 0)
                 grade = getattr(requester, "grade", None)
                 content = getattr(original, "content", "")
@@ -197,8 +196,7 @@ class Phase1DebugService:
                 year = getattr(original, "year", 2025)
             else:
                 # OriginalRequest dataclass
-                first = original.preferred_name or original.first_name
-                requester_name = f"{first} {original.last_name}".strip()
+                requester_name = called_full_name(original.first_name, original.preferred_name, original.last_name)
                 requester_cm_id = original.requester_cm_id
                 grade = original.grade
                 content = original.content

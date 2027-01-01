@@ -607,8 +607,8 @@ export default function SessionList() {
         let newCampers = 0,
           returningCampers = 0
         attendees.forEach((attendee) => {
-          const years = attendee.expand.person?.years_at_camp ?? 0
-          if (years <= 1) newCampers++
+          // Only the first year is new; no years recorded = returning (is_new_camper in api/services/extractors.py).
+          if (attendee.expand.person?.years_at_camp === 1) newCampers++
           else returningCampers++
         })
 
