@@ -164,6 +164,14 @@ _JOINERS_RE = re.compile(f"[{re.escape(_NAME_JOINERS)}]")
 _PLAIN_LETTERS = str.maketrans({"\u00f8": "o", "\u0142": "l", "\u0111": "d", "\u00e6": "ae"})  # no accent to take off
 _NOT_APPLICABLE_RE = re.compile(r"n\W*a\W*")
 _OTHER_PUNCTUATION_RE = re.compile(rf"[^\w\s{re.escape(_NAME_JOINERS)}]")
+# Side by side these are a sentence, not a name in two words: "as her" is not Asher, "a very" not Avery.
+_SMALL_WORD_RE = re.compile(
+    r"a|an|the|and|or|but|if|so|as|at|by|for|from|in|into|of|off|on|out|over|to|up|with|no|not"
+    r"|i|me|my|we|us|our|you|your|he|him|his|she|her|it|its|they|them|their|this|that|these|those|who"
+    r"|am|is|are|was|were|be|been|do|does|did|has|have|had|can|could|may|might|will|would|shall|should"
+    r"|all|any|both|each|one|some|same|other|such|more|most|very|too|just|only|even|ever|also|then|than"
+    r"|there|here|when|where|how|now|got|get|go|good|well"
+)
 
 
 def _fold(text: str) -> str:
@@ -177,6 +185,8 @@ def is_name_in_text(name: str, text: str) -> bool:
 
     "Mary-Kate" is found in "Mary Kate" and "Marykate", "Anais" in "Anaïs", "J.J." in "JJ" and "J J", and the other
     way round. A part of one letter proves nothing by itself ("a", "I"), so initials count only side by side.
+    Words with only a space between them are read as one name too ("Mary Ann" for "Maryann"), unless all are small
+    words. One that is not is enough, so that "So Yeon" is still found for "Soyeon".
     """
     folded_name, folded_text = _fold(name).replace("|", " ").strip(), _fold(text)
     words = _JOINERS_RE.sub(" ", folded_text).split()  # the "|" stays: a name does not run across it
@@ -185,8 +195,10 @@ def is_name_in_text(name: str, text: str) -> bool:
     written = {*words, *(_JOINERS_RE.sub("", token) for token in folded_text.split())}
     for size in (2, 3):
         for i in range(len(words) - size + 1):
-            run = "".join(words[i : i + size])
-            if len(run) == size or len(run) > 4:  # initials, or too long to be "as a" read as "Asa"
+            pieces = words[i : i + size]
+            run = "".join(pieces)
+            # Initials, or a name: too long to be "as a" read as "Asa"
+            if len(run) == size or (len(run) > 4 and not all(map(_SMALL_WORD_RE.fullmatch, pieces))):
                 written.add(run)
     for token in (*folded_name.split(), folded_name):
         parts = _JOINERS_RE.sub(" ", token).split()
