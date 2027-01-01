@@ -273,7 +273,13 @@ class TestSearchPersons:
     ) -> None:
         assert "person.preferred_name ~ 'Teddy'" in self._asked(client_with_mock_pb, 'Theodore "Teddy" Winterbourne')
 
-    @pytest.mark.parametrize("q", ["  ", '""'])
+    def test_a_long_text_pasted_in_stays_under_the_filter_limit(
+        self, client_with_mock_pb: tuple[TestClient, MagicMock]
+    ) -> None:
+        """PocketBase refuses a long filter; the first four words are looked for, as in the Camperships search."""
+        assert self._asked(client_with_mock_pb, "Birdsong " * 100).count("person.first_name") == 4
+
+    @pytest.mark.parametrize("q", ["  ", '""', "%%", '"%"'])
     def test_no_word_finds_nobody_rather_than_everybody(
         self, client_with_mock_pb: tuple[TestClient, MagicMock], q: str
     ) -> None:

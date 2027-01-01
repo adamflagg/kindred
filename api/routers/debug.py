@@ -94,7 +94,7 @@ from ..schemas.pipeline_debug import (
 )
 from ..services.camp_calendar import default_season_year
 from ..utils.pb_error import pb_error_to_http
-from ..utils.pb_filters import named_filter, pb_escape
+from ..utils.pb_filters import named_filter, pb_escape, words_of
 from ..utils.retired import LIVE_FILTER
 from ..utils.session_metrics import get_person_from_expand, get_session_from_expand
 
@@ -510,8 +510,7 @@ async def search_persons(
     name of a camper enrolled in the given year. Returns up to 20 unique persons
     with their enrolled session CM IDs.
     """
-    # Less its quotes, so a name copied from a list (Theodore "Teddy" Winterbourne) finds its person.
-    words = [word for typed in q.split() if (word := typed.strip('"“”'))]
+    words = words_of(q)
     if not words:
         return PersonSearchResponse(items=[], total=0)
 
@@ -1593,7 +1592,8 @@ async def run_full_trace(
         # Convert OriginalRequest objects to ParseRequest format
         parse_requests: list[ParseRequest] = []
         for orig in original_records:
-            requester_name = called_full_name(orig.first_name, orig.preferred_name, orig.last_name)
+            # As in the nightly run, no nickname: the AI must be asked the same here
+            requester_name = f"{orig.first_name} {orig.last_name}".strip()
             session_cm_id = loader.get_session_for_person(orig.requester_cm_id) or 0
 
             parse_req = ParseRequest(

@@ -16,8 +16,8 @@ from api.services.financial_aid_household_search import (
     HouseholdSearchService,
     household_name_filter,
     person_name_filter,
-    words_of,
 )
+from api.utils.pb_filters import words_of
 
 YEAR = 2027
 JOHNSON, GARCIA, CHEN = 1000001, 1000002, 1000003
@@ -126,6 +126,10 @@ async def test_more_matches_than_the_list_holds_are_cut_by_name_and_said_so() ->
 def test_only_the_first_four_words_count_and_each_is_cut_to_forty_characters() -> None:
     assert words_of("a b c d e") == ["a", "b", "c", "d"]
     assert words_of("x" * 60) == ["x" * 40]
+
+
+def test_a_name_copied_from_a_list_is_searched_without_its_quotes() -> None:
+    assert words_of('Theodore "Teddy" “Winterbourne”') == ["Theodore", "Teddy", "Winterbourne"]
 
 
 def test_the_longest_query_keeps_every_filter_under_the_limit() -> None:

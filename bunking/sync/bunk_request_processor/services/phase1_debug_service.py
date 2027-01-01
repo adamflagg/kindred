@@ -12,7 +12,6 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING, Any
 
-from bunking.households.family_name import called_full_name
 from bunking.logging_config import get_logger
 
 from ..core.models import ParseRequest, ParseResult, RequestType
@@ -181,14 +180,15 @@ class Phase1DebugService:
             ParseRequest or None if conversion fails
         """
         try:
-            # Handle both OriginalRequest dataclass and raw PB records
+            # Handle both OriginalRequest dataclass and raw PB records. The name goes without the nickname, as in the
+            # nightly run: the AI must be asked the same here
             if hasattr(original, "expand") and original.expand:
                 # Raw PocketBase record with expand
                 requester = original.expand.get("requester")
                 if not requester:
                     return None
 
-                requester_name = called_full_name(requester.first_name, requester.preferred_name, requester.last_name)
+                requester_name = f"{requester.first_name} {requester.last_name}".strip()
                 requester_cm_id = getattr(requester, "cm_id", 0)
                 grade = getattr(requester, "grade", None)
                 content = getattr(original, "content", "")
@@ -196,7 +196,7 @@ class Phase1DebugService:
                 year = getattr(original, "year", 2025)
             else:
                 # OriginalRequest dataclass
-                requester_name = called_full_name(original.first_name, original.preferred_name, original.last_name)
+                requester_name = f"{original.first_name} {original.last_name}".strip()
                 requester_cm_id = original.requester_cm_id
                 grade = original.grade
                 content = original.content

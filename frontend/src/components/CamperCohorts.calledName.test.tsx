@@ -8,16 +8,16 @@ import CamperDetail from './CamperDetail'
 import CamperDetailsPanel from './CamperDetailsPanel'
 
 vi.mock('../hooks/useCamperCohorts', () => {
-  const emma = {
+  const pilar = {
     attendeeId: 'a2',
     personCmId: 1000002,
-    firstName: 'Emma',
-    lastName: 'Johnson',
+    firstName: 'Pilar',
+    lastName: 'Birdsong',
     preferredName: null,
     gender: 'F',
     grade: 5,
   }
-  const school = { label: 'Riverside Elementary', count: 1, attendees: [emma] }
+  const school = { label: 'Ambergrove Elementary', count: 1, attendees: [pilar] }
   const cohorts = { school, congregation: null, city: null, sessionType: 'main', allGenders: false }
   return { useCamperCohorts: () => ({ cohorts, isLoading: false }) }
 })
@@ -34,7 +34,7 @@ vi.mock('../lib/pocketbase', () => {
     first_name: 'Theodore',
     preferred_name: 'Teddy Winterbourne',
     last_name: 'Winterbourne',
-    school: 'Riverside Elementary',
+    school: 'Ambergrove Elementary',
     household_id: 5,
     year: 2026,
   }

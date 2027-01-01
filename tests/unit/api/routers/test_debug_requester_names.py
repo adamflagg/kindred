@@ -1,5 +1,5 @@
 """The Debug pages name a camper by the one rule (`called_full_name`): a last name typed into the nickname too prints
-once, on every list and in what a trace is run with."""
+once, on every list. A trace is run with the name the nightly run sends the AI: first and last name, no nickname."""
 
 from __future__ import annotations
 
@@ -72,7 +72,7 @@ def test_a_list_writes_the_last_name_once(client: TestClient, url: str) -> None:
     assert item["requester_name"] == "Teddy Winterbourne"
 
 
-def test_a_trace_is_run_with_the_last_name_once(client: TestClient) -> None:
+def test_a_trace_is_run_with_the_name_the_nightly_run_sends(client: TestClient) -> None:
     runner = MagicMock(run_full_trace=AsyncMock(return_value={}))
     with patch.object(debug, "_create_phase_runner", return_value=runner):
         response = client.post(
@@ -81,4 +81,4 @@ def test_a_trace_is_run_with_the_last_name_once(client: TestClient) -> None:
         )
     assert response.json()["success"] is True, response.text
     (asked,) = runner.run_full_trace.call_args.args[0]
-    assert asked.requester_name == "Teddy Winterbourne"
+    assert asked.requester_name == "Theodore Winterbourne"
