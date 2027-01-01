@@ -511,12 +511,16 @@ Reciprocity and household co-requests are batch signals, detected across the who
 | Target has no bunking session | DECLINED | `target_not_enrolled` |
 | Target only waitlisted (or applied, or asked about it) | DECLINED | `target_not_attending` |
 | Different session | DECLINED | `session_mismatch` |
+| A first name alone, and the two are a boy and a girl | PENDING | `first_name_boy_and_girl` |
+| A first name alone, and the two are more than one grade apart | PENDING | `first_name_grades_apart` |
 | Exact match | RESOLVED | `exact_match` |
 | Reciprocal, confidence ≥ 0.70 (`RECIPROCAL_MIN_CONFIDENCE`) | RESOLVED | `reciprocal_match` |
 | Not reciprocal, confidence ≥ the auto-resolve threshold (`CONFIDENCE_THRESHOLDS["resolved"]` in `core/constants.py`) | RESOLVED | `high_confidence_match` |
 | Anything else | PENDING | `needs_review` |
 
-**NOT_BUNK_WITH** is more permissive (`NOT_BUNK_WITH_THRESHOLD = 0.80`): a target not attending, not enrolled or only waitlisted declines, and at confidence ≥ 0.80 a cross-session target resolves as `cross_session_satisfied` and a same-session one as `auto_resolved`. Below 0.80 it waits for review.
+**NOT_BUNK_WITH** is more permissive (`NOT_BUNK_WITH_THRESHOLD = 0.80`): a target not attending, not enrolled or only waitlisted declines, and at confidence ≥ 0.80 a cross-session target resolves as `cross_session_satisfied` and a same-session one as `auto_resolved`. Below 0.80 it waits for review. The first-name rules hold here too, after the declines and before both resolves.
+
+**A first name alone** (`disposition/first_name_alone.py`; owner, 2027-01-01): nothing but "Quiana" was written, and the child found is more than one grade away or of the other gender. She stays on the request as a suggestion and it waits, whichever step found her (the name steps, last year's cabin, friend links, the AI) and even when she asked back. "More than one grade" is what a cabin can't hold (`MAX_UNIQUE_GRADES_PER_BUNK - 1`). A last name or an initial, a missing grade (0 counts as missing) or gender, or an all-gender session, and the rule does not apply. The reason is also kept in `metadata.first_name_not_enough`, so a separation the enrollment sweep brings back waits as well.
 
 **AGE_PREFERENCE:** Two resolution paths with different confidence levels. A directional preference resolves (`directional_preference`); an undirected one stays PENDING (`undirected_preference`).
 

@@ -614,6 +614,17 @@ class TestKeepApartAcrossSessions:
         verdict = _verdict("not_bunk_with", "declined", reason, enrolled={OTHER_SESSION}, confidence=confidence)
         assert verdict == expected
 
+    def test_one_that_a_first_name_alone_was_not_enough_for_comes_back_for_review(self) -> None:
+        """The grades and genders are not read here: the request remembers what the rules said."""
+        verdict = _verdict(
+            "not_bunk_with",
+            "declined",
+            "target_not_attending",
+            enrolled={OTHER_SESSION},
+            metadata={"first_name_not_enough": "first_name_grades_apart"},
+        )
+        assert verdict == ("pending", "first_name_grades_apart")
+
     def test_it_does_not_come_back_once_its_camper_has_left(self) -> None:
         """A camper's own requests are declined as session_mismatch too, when the camper changes session."""
         verdict = _verdict(

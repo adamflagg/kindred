@@ -4,6 +4,7 @@ Builds BunkRequest objects from parsed requests and resolution info.
 Extracted from orchestrator to reduce class size and improve testability.
 """
 
+from collections.abc import Collection
 from typing import Any
 
 from bunking.logging_config import get_logger
@@ -15,6 +16,7 @@ from ..core.models import (
     RequestType,
 )
 from ..disposition.disposition_rules import determine_disposition
+from ..disposition.first_name_alone import METADATA_KEY, why_first_name_is_not_enough
 from ..disposition.stale_note import is_stale_dated_note
 from ..processing.first_request_detector import detect_first_request
 from ..shared.constants import SourceField
@@ -50,6 +52,8 @@ class RequestBuilder:
         self.temporal_name_cache = temporal_name_cache
         self.year = year
         self.auto_resolve_threshold = auto_resolve_threshold
+        # Set by the orchestrator once it has read the enrollments
+        self.all_gender_sessions: Collection[int] = ()
 
     def build_requests(self, resolved_requests: list[tuple[ParsedRequest, dict[str, Any]]]) -> list[BunkRequest]:
         """Build BunkRequest objects from resolved requests.
@@ -291,6 +295,10 @@ class RequestBuilder:
         if person_cm_id is None or person_cm_id < 0:
             return RequestStatus.PENDING, ""
 
+        first_name_not_enough = self._why_first_name_is_not_enough(parsed_req, resolution_info)
+        if first_name_not_enough:
+            metadata[METADATA_KEY] = first_name_not_enough
+
         # Resolved match — apply disposition rules
         disposition = determine_disposition(
             parsed_req.request_type,
@@ -304,12 +312,23 @@ class RequestBuilder:
             session_match=conflict_type not in ("session_mismatch", "cross_session_satisfied"),
             age_direction=age_direction,
             auto_resolve_threshold=self.auto_resolve_threshold,
+            first_name_not_enough=first_name_not_enough,
         )
 
         if disposition.status == RequestStatus.DECLINED:
             metadata["declined_reason"] = resolution_info.get("conflict_description", disposition.reason)
 
         return disposition.status, disposition.reason
+
+    def _why_first_name_is_not_enough(self, parsed_req: ParsedRequest, resolution_info: dict[str, Any]) -> str | None:
+        """Why a match on a first name alone waits for staff, or None. All-gender cabins mix grades and genders."""
+        if not self.temporal_name_cache or resolution_info.get("session_cm_id") in self.all_gender_sessions:
+            return None
+        return why_first_name_is_not_enough(
+            parsed_req.target_name,
+            self.temporal_name_cache.get_person(resolution_info.get("requester_cm_id")),
+            self.temporal_name_cache.get_person(resolution_info["person_cm_id"]),
+        )
 
     def enrich_placeholder_metadata(
         self, metadata: dict[str, Any], requester_cm_id: int, session_cm_id: int, target_name: str | None

@@ -13,7 +13,7 @@ today's enrollment of the camper it names:
   REVERSE (a request declined for one of the enrollment reasons, whose requester is in the session):
     - the other camper is now enrolled in the session → pending, enrollment_change.
     - not_bunk_with, now in another summer session → resolved, or pending for review below the
-      confidence at which the rules resolve a separation.
+      confidence at which the rules resolve a separation, or when a first name alone was not enough.
     Other declines (self_referential, requester_not_attending, a manual decline) stay declined, and so
     does one reconcile_request_lifecycle is holding for a requester who left the session.
 
@@ -51,6 +51,7 @@ from bunking.logging_config import get_logger
 
 from ..data.repositories.session_repository import VALID_BUNKING_SESSION_TYPES
 from ..disposition.disposition_rules import NOT_BUNK_WITH_THRESHOLD
+from ..disposition.first_name_alone import METADATA_KEY as FIRST_NAME_NOT_ENOUGH
 from ..shared.constants import ENROLLED_STATUS_ID
 from ..shared.request_session import session_is_over, session_to_count_in
 
@@ -188,7 +189,10 @@ def _action_for_declined(br: dict[str, Any], target: _TargetEnrollment) -> Targe
     if br.get("staff_touched"):
         return None
     if target.elsewhere and br.get("request_type") == "not_bunk_with":
-        merged = _metadata(br).get("merged_from")  # staff's work: they look again, as for any merged one
+        metadata = _metadata(br)
+        merged = metadata.get("merged_from")  # staff's work: they look again, as for any merged one
+        if not merged and (waits := metadata.get(FIRST_NAME_NOT_ENOUGH)):
+            return TargetReconcileAction(br["id"], "reopen", waits)
         if not merged and (br.get("confidence_score") or 0) >= NOT_BUNK_WITH_THRESHOLD:
             return TargetReconcileAction(br["id"], "reopen", "cross_session_satisfied", "resolved")
         return TargetReconcileAction(br["id"], "reopen", "needs_review")
