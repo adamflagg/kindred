@@ -4,7 +4,6 @@
  */
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { toast } from '../../kit/toast'
 import { pb } from '../../lib/pocketbase'
 import { solverService } from '../../services/solver'
 import type { ScenarioAssignmentMove } from '../../types/api-generated'
@@ -77,13 +76,16 @@ export interface CamperMove {
 }
 
 export interface UseCamperMovementReturn {
-  /** Move a camper to a bunk (or unassigned if bunkId is null) */
-  moveCamper: (camperId: string, bunkId: string | null) => Promise<void>
   /**
-   * Move several campers in one request: everyone moves or nobody does. Shows no toast; the caller
-   * knows what the action was (`moveFailureMessage` in `services/batchMove.ts` words a failure).
+   * Move a camper to a bunk (or unassigned if bunkId is null). Resolves false when the server had
+   * nothing to change. Like `moveCampers` it shows no toast: the caller knows what the action was.
    */
-  moveCampers: (moves: CamperMove[]) => Promise<void>
+  moveCamper: (camperId: string, bunkId: string | null) => Promise<boolean>
+  /**
+   * Move several campers in one request: everyone moves or nobody does
+   * (`moveFailureMessage` in `services/batchMove.ts` words a failure). Resolves like `moveCamper`.
+   */
+  moveCampers: (moves: CamperMove[]) => Promise<boolean>
   /** Whether a move is in progress */
   isMoving: boolean
 }
@@ -161,7 +163,7 @@ async function updateScenarioAssignment(
   sessionCmId: number,
   year: number,
   fetchWithAuth: FetchWithAuthFn
-): Promise<unknown> {
+): Promise<{ changed?: boolean }> {
   return solverService.updateScenarioAssignment(
     scenarioId,
     personCmId,
@@ -205,20 +207,11 @@ export function useCamperMovement({
         fetchWithAuth
       )
     },
-    onSuccess: (response) => {
-      // Always invalidate queries to keep UI in sync
+    // After a failure too: a refusal can mean the board was out of date, and an
+    // unconfirmed save may have landed.
+    onSettled: () => {
       refreshAfterMove()
       onPendingMoveCleared?.()
-
-      // Only show success message if something actually changed (backend returns changed: true/false)
-      const wasChanged = (response as { changed?: boolean } | null)?.changed !== false
-      if (wasChanged) {
-        toast.success('Camper moved successfully')
-      }
-    },
-    onError: (error) => {
-      console.error('Failed to move camper:', error)
-      toast.error('Failed to move camper')
     },
   })
 
@@ -245,7 +238,7 @@ export function useCamperMovement({
         })
       })
 
-      await solverService.moveScenarioCampers(
+      return await solverService.moveScenarioCampers(
         scenarioId,
         parseInt(selectedSession, 10),
         currentYear,
@@ -253,8 +246,7 @@ export function useCamperMovement({
         fetchWithAuth
       )
     },
-    // After a failure too: a refusal can mean the board was out of date, and an
-    // unconfirmed save may have landed.
+    // After a failure too, as above.
     onSettled: () => {
       refreshAfterMove()
       onPendingMoveCleared?.()
@@ -262,12 +254,14 @@ export function useCamperMovement({
   })
 
   const moveCamper = async (camperId: string, bunkId: string | null) => {
-    await mutation.mutateAsync({ camperId, bunkId })
+    const { changed } = await mutation.mutateAsync({ camperId, bunkId })
+    return changed !== false
   }
 
   const moveCampers = async (moves: CamperMove[]) => {
-    if (moves.length === 0) return
-    await batchMutation.mutateAsync(moves)
+    if (moves.length === 0) return false
+    const { changed } = await batchMutation.mutateAsync(moves)
+    return changed !== false
   }
 
   return {

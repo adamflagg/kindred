@@ -64,8 +64,8 @@ describe('BunkingBoardByArea prod mode wiring', () => {
     campers: [],
     selectedArea: 'all' as const,
     onAreaChange: () => {},
-    onCamperMove: async () => {},
-    onCampersMove: async () => {},
+    onCamperMove: async () => true,
+    onCampersMove: async () => true,
   }
 
   it('passes isProductionMode through to FloatingUnassignedBadge', () => {

@@ -80,36 +80,41 @@ class SummerAssignmentService:
 
         session_pb_ids = await self._sessions(ctx, {move.session_cm_id for move in moves})
         people = await self._by_cm_id(PERSONS, "Person", [move.person_id for move in moves], ctx.year)
-        existing = await self._existing_rows(scenario_id, people.values(), ctx.year)
+        existing = await self._existing_rows(scenario_id, [person.id for person in people.values()], ctx.year)
         bunks = await self._by_cm_id(BUNKS, "Bunk", [m.bunk_id for m in moves if m.bunk_id is not None], ctx.year)
 
         writes: list[DraftWrite] = []
         bunk_plans: dict[tuple[int, int], str] = {}
         for move in moves:
-            person_pb_id = people[move.person_id]
-            row_id = existing.get(person_pb_id)
+            person_pb_id = people[move.person_id].id
+            session_pb_id = session_pb_ids[move.session_cm_id]
+            rows = existing.get(person_pb_id, {})
+            # The row already under this session, if any: moving another one onto it would break the unique index,
+            # and one refused row refuses everyone's save. Solver apply picks the same way.
+            row_id = rows.get(session_pb_id) or next(iter(rows.values()), None)
             if move.bunk_id is None:
                 if row_id is not None:
                     writes.append(DraftWrite("delete", row_id, {}))
                 continue
 
-            body: dict[str, Any] = {"bunk": bunks[move.bunk_id]}
+            # An update needs the plan too: a row whose session has no plan for its cabin is emptied by the nightly
+            # clean-up. A swap or a group touches one or two cabins, so this is one read per cabin and session.
+            bunk = bunks[move.bunk_id]
+            key = (move.bunk_id, move.session_cm_id)
+            if key not in bunk_plans:
+                bunk_plans[key] = await self._bunk_plan(*key, getattr(bunk, "name", ""), ctx.year)
+            # The session as well: a camper who changed session has a row under the old one, which the board, reading
+            # by session, would never show in the new cabin.
+            body: dict[str, Any] = {"bunk": bunk.id, "session": session_pb_id, "bunk_plan": bunk_plans[key]}
             if row_id is not None:
                 if locked is not None:
                     body["assignment_locked"] = locked
                 writes.append(DraftWrite("update", row_id, body))
                 continue
 
-            # Only a new row needs a bunk plan. A swap or a group touches one or two cabins, so this is one read
-            # per cabin and session, not one per camper.
-            key = (move.bunk_id, move.session_cm_id)
-            if key not in bunk_plans:
-                bunk_plans[key] = await self._bunk_plan(*key, ctx.year)
             body |= {
                 "scenario": scenario_id,
                 "person": person_pb_id,
-                "session": session_pb_ids[move.session_cm_id],
-                "bunk_plan": bunk_plans[key],
                 "year": ctx.year,
                 "assignment_locked": bool(locked),
             }
@@ -141,10 +146,10 @@ class SummerAssignmentService:
             resolved[cm_id] = pb_id
         return resolved
 
-    async def _by_cm_id(self, collection: str, label: str, cm_ids: Iterable[int], year: int) -> dict[int, str]:
-        """CampMinder id -> record id for every id given, or a 404 naming the first that has none this year."""
+    async def _by_cm_id(self, collection: str, label: str, cm_ids: Iterable[int], year: int) -> dict[int, Any]:
+        """CampMinder id -> record for every id given, or a 404 naming the first that has none this year."""
         wanted = sorted(set(cm_ids))
-        found: dict[int, str] = {}
+        found: dict[int, Any] = {}
         for chunk in batched(wanted, _ID_CHUNK, strict=False):
             terms = " || ".join(f"cm_id = {int(cm_id)}" for cm_id in chunk)
             rows = await asyncio.to_thread(
@@ -152,18 +157,20 @@ class SummerAssignmentService:
                 batch=PB_PAGE_SIZE,
                 query_params={"filter": f"({terms}) && year = {year}"},
             )
-            found |= {int(getattr(row, "cm_id", 0)): row.id for row in rows}
+            found |= {int(getattr(row, "cm_id", 0)): row for row in rows}
         for cm_id in wanted:
             if cm_id not in found:
                 raise HTTPException(status_code=404, detail=f"{label} with cm_id {cm_id} not found for year {year}")
         return found
 
-    async def _existing_rows(self, scenario_id: str, person_pb_ids: Iterable[str], year: int) -> dict[str, str]:
-        """Person record id -> the id of their row in this scenario, for those who have one.
+    async def _existing_rows(
+        self, scenario_id: str, person_pb_ids: Iterable[str], year: int
+    ) -> dict[str, dict[str, str]]:
+        """Person record id -> their rows in this scenario, as session record id -> row id.
 
-        Not narrowed to a session: a camper has one row per scenario, whichever session it was made under.
+        Not narrowed to a session: a camper should have one row per scenario, whichever session it was made under.
         """
-        found: dict[str, str] = {}
+        found: dict[str, dict[str, str]] = {}
         for chunk in batched(sorted(person_pb_ids), _ID_CHUNK, strict=False):
             terms = " || ".join(f'person = "{pb_escape(pb_id)}"' for pb_id in chunk)
             rows = await asyncio.to_thread(
@@ -172,10 +179,10 @@ class SummerAssignmentService:
                 query_params={"filter": f'scenario = "{pb_escape(scenario_id)}" && ({terms}) && year = {year}'},
             )
             for row in rows:
-                found.setdefault(getattr(row, "person", ""), row.id)
+                found.setdefault(getattr(row, "person", ""), {})[getattr(row, "session", "")] = row.id
         return found
 
-    async def _bunk_plan(self, bunk_cm_id: int, session_cm_id: int, year: int) -> str:
+    async def _bunk_plan(self, bunk_cm_id: int, session_cm_id: int, bunk_name: str, year: int) -> str:
         plans = await asyncio.to_thread(
             self.pb.collection(BUNK_PLANS).get_full_list,
             batch=PB_PAGE_SIZE,
@@ -185,9 +192,7 @@ class SummerAssignmentService:
         )
         if not plans:
             logger.warning(f"No bunk_plan found: bunk_cm_id={bunk_cm_id}, session_cm_id={session_cm_id}, year={year}")
-            raise HTTPException(
-                status_code=400,
-                detail=f"No bunk plan found for bunk cm_id {bunk_cm_id} in session cm_id {session_cm_id} (year={year})",
-            )
+            # The board shows a 409's text to staff as it is, so it holds no CampMinder ids.
+            raise HTTPException(status_code=409, detail=f"{bunk_name} is not set up for their session.")
         plan_id: str = plans[0].id
         return plan_id

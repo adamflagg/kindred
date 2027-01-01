@@ -341,9 +341,8 @@ Move several campers in one save: everyone moves or nobody does. The board's cab
 **Response:** `{"message": ..., "moved": 2, "changed": true}`. `changed` is false when there was nothing to write.
 
 **Status Codes:** every one below except 504 means nobody was moved.
-- 400: No bunk plan for that bunk in that session
 - 404: Unknown scenario, session, person or bunk
-- 409: Someone else changed one of these campers during the save
+- 409: The cabin has no bunk plan in the camper's session, or someone else changed one of these campers during the save. Staff are shown this text
 - 422: Missing field, no moves, or a person listed twice
 - 502: PocketBase failed
 - 504: The outcome is unknown, so the save may have gone through. Reload before trying again

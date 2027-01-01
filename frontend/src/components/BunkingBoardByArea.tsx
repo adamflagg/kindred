@@ -33,7 +33,7 @@ import { useLockGroupContext } from '../contexts/LockGroupContext'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
 import { useYear } from '../hooks/useCurrentYear'
 import type { CamperMove } from '../hooks/session/useCamperMovement'
-import { moveFailureMessage } from '../services/batchMove'
+import { moveFailureMessage, withRefusalReason } from '../services/batchMove'
 import { DEFAULT_BUNK_CAPACITY, MAX_BUNK_CAPACITY } from '../utils/capacityConstants'
 import { usePermissions } from '../hooks/usePermissions'
 import { Permission } from '../constants/permissions'
@@ -51,9 +51,10 @@ interface BunkingBoardByAreaProps extends QueueOpenProps {
   campers: Camper[]
   selectedArea: 'all' | 'boys' | 'girls' | 'all-gender'
   onAreaChange: (area: 'all' | 'boys' | 'girls' | 'all-gender') => void
-  onCamperMove: (camperId: string, toBunkId: string | null) => Promise<void>
-  /** Move several campers in one save: everyone moves or nobody does (cabin swap, lock-group drag). */
-  onCampersMove: (moves: CamperMove[]) => Promise<void>
+  /** Resolves false when there was nothing to change. Says nothing itself: the board words the result. */
+  onCamperMove: (camperId: string, toBunkId: string | null) => Promise<boolean>
+  /** The same for several campers in one save: everyone moves or nobody does (cabin swap, lock-group drag). */
+  onCampersMove: (moves: CamperMove[]) => Promise<boolean>
   onCamperLockToggle?: (camperId: string, locked: boolean, reason?: string) => Promise<void>
   isProductionMode?: boolean
   defaultCapacity?: number
@@ -322,11 +323,10 @@ export default function BunkingBoardByArea(props: BunkingBoardByAreaProps) {
     if (!isDraftMode) return
 
     try {
-      await onCamperMove(camper.id, null)
-      toast.success(`Unassigned ${camper.name}`)
+      if (await onCamperMove(camper.id, null)) toast.success(`Unassigned ${camper.name}`)
     } catch (error) {
       console.error('Failed to unassign camper:', error)
-      toast.error('Failed to unassign camper')
+      toast.error(withRefusalReason('Failed to unassign camper', error))
     }
   }
 
@@ -351,6 +351,25 @@ export default function BunkingBoardByArea(props: BunkingBoardByAreaProps) {
     }
   }
 
+  /**
+   * Who a drag of this card moves, the card itself first: a camper in a lock group brings the whole group. One card
+   * per person: someone enrolled in a main session and its all-gender one has two, and the one that goes is from the
+   * session of the card being dragged.
+   */
+  const cardsMovingWith = (dragged: Camper): Camper[] => {
+    const group =
+      getCamperLockState(dragged.person_cm_id) === 'locked'
+        ? getCamperLockGroup(dragged.person_cm_id)
+        : null
+    const moving = new Map<number, Camper>([[dragged.person_cm_id, dragged]])
+    for (const memberCmId of group ? getGroupMembers(group.id) : []) {
+      const cards = campers.filter((c) => c.person_cm_id === memberCmId)
+      const card = cards.find((c) => c.session_cm_id === dragged.session_cm_id) ?? cards[0]
+      if (card && !moving.has(memberCmId)) moving.set(memberCmId, card)
+    }
+    return [...moving.values()]
+  }
+
   const handleDragStart = (event: DragStartEvent) => {
     if (!canManage) return
     const { active } = event
@@ -359,21 +378,8 @@ export default function BunkingBoardByArea(props: BunkingBoardByAreaProps) {
 
     const camper = campers.find((c) => c.id === active.id)
     if (camper) {
-      // Check if camper is in a lock group - track all members for the overlay
-      const lockState = getCamperLockState(camper.person_cm_id)
-      if (lockState === 'locked') {
-        const group = getCamperLockGroup(camper.person_cm_id)
-        if (group) {
-          const memberCmIds = getGroupMembers(group.id)
-          // Get other group members (excluding the dragged camper)
-          const otherMembers = campers.filter(
-            (c) => memberCmIds.includes(c.person_cm_id) && c.id !== camper.id
-          )
-          setDraggedGroupMembers(otherMembers)
-        }
-      } else {
-        setDraggedGroupMembers([])
-      }
+      // The overlay shows everyone else who comes along
+      setDraggedGroupMembers(cardsMovingWith(camper).slice(1))
 
       setActiveDragItem({
         id: active.id as string,
@@ -457,73 +463,62 @@ export default function BunkingBoardByArea(props: BunkingBoardByAreaProps) {
       }
     }
 
+    // A refetch during the drag can take the card off the board: then none of the checks can be made.
+    const sourceCamper = campers.find((c) => c.id === camperId)
+    if (!sourceCamper) return
+
+    const campersToMove = cardsMovingWith(sourceCamper)
+
     // Check capacity: solver hard-caps at DEFAULT_BUNK_CAPACITY; staff manual
     // drag is allowed up to MAX_BUNK_CAPACITY by judgment call (warn at the
-    // standard, block at the max).
-    if (targetBunkId) {
-      const targetBunk = displayedBunks.find((b) => b.id === targetBunkId)
-      if (targetBunk && targetBunk.occupancy >= MAX_BUNK_CAPACITY) {
-        const sourceCamper = campers.find((c) => c.id === camperId)
-        if (sourceCamper?.assigned_bunk !== targetBunkId) {
-          toast.error(`Target bunk has reached maximum capacity (${MAX_BUNK_CAPACITY} campers)`)
-          return
-        }
-      } else if (targetBunk && targetBunk.occupancy >= defaultCapacity) {
-        // Still allow move but show warning
-        const sourceCamper = campers.find((c) => c.id === camperId)
-        if (sourceCamper?.assigned_bunk !== targetBunkId) {
-          toast(`⚠️ Warning: Bunk will exceed standard capacity (${defaultCapacity} campers)`, {
-            style: {
-              background: '#FEF3C7',
-              color: '#92400E',
-            },
-          })
-        }
+    // standard, block at the max). It counts everyone who is coming.
+    const targetBunk = displayedBunks.find((b) => b.id === targetBunkId)
+    if (targetBunk) {
+      const already = new Set(targetBunk.campers.map((c) => c.person_cm_id))
+      const coming = campersToMove.filter((c) => !already.has(c.person_cm_id)).length
+      const after = targetBunk.occupancy + coming
+      if (coming > 0 && after > MAX_BUNK_CAPACITY) {
+        toast.error(
+          campersToMove.length > 1
+            ? `Moving this group would put ${after} campers in ${targetBunk.name}. The maximum is ${MAX_BUNK_CAPACITY}.`
+            : `Target bunk has reached maximum capacity (${MAX_BUNK_CAPACITY} campers)`
+        )
+        return
       }
-    }
-
-    // Check if camper is in a lock group - if so, move all group members together
-    const sourceCamper = campers.find((c) => c.id === camperId)
-    const lockState = sourceCamper ? getCamperLockState(sourceCamper.person_cm_id) : 'none'
-
-    let campersToMove: Camper[] = sourceCamper ? [sourceCamper] : []
-
-    if (lockState === 'locked' && sourceCamper) {
-      const group = getCamperLockGroup(sourceCamper.person_cm_id)
-      if (group) {
-        const memberCmIds = getGroupMembers(group.id)
-        campersToMove = campers.filter((c) => memberCmIds.includes(c.person_cm_id))
-
-        if (campersToMove.length > 1) {
-          toast(`Moving ${campersToMove.length} campers as a group`, {
-            duration: 2000,
-            icon: '👥',
-          })
-        }
+      if (coming > 0 && after > defaultCapacity) {
+        // Still allow move but show warning
+        toast(`⚠️ Warning: Bunk will exceed standard capacity (${defaultCapacity} campers)`, {
+          style: {
+            background: '#FEF3C7',
+            color: '#92400E',
+          },
+        })
       }
     }
 
     if (campersToMove.length > 1) {
+      toast(`Moving ${campersToMove.length} campers as a group`, {
+        duration: 2000,
+        icon: '👥',
+      })
       // One save for the whole group, so a failure can't split it across cabins.
       try {
-        await onCampersMove(
+        const moved = await onCampersMove(
           campersToMove.map((camper) => ({ camperId: camper.id, bunkId: targetBunkId }))
         )
-        toast.success(`${campersToMove.length} campers moved`)
+        if (moved) toast.success(`${campersToMove.length} campers moved`)
       } catch (error) {
-        toast.error(moveFailureMessage('Group move', error))
+        toast.error(withRefusalReason(moveFailureMessage('Group move', error), error))
         console.error('Error moving lock group:', error)
       }
       return
     }
 
     try {
-      for (const camper of campersToMove) {
-        await onCamperMove(camper.id, targetBunkId)
-      }
+      if (await onCamperMove(camperId, targetBunkId)) toast.success('Camper moved successfully')
     } catch (error) {
-      toast.error('Failed to move camper(s)')
-      console.error('Error moving camper(s):', error)
+      toast.error(withRefusalReason('Failed to move camper', error))
+      console.error('Error moving camper:', error)
     }
   }
 
@@ -798,7 +793,7 @@ export default function BunkingBoardByArea(props: BunkingBoardByAreaProps) {
               toast.success(`${totalCampers} camper${totalCampers === 1 ? '' : 's'} moved`)
             } catch (error) {
               console.error('Bunk swap failed:', error)
-              toast.error(moveFailureMessage('Bunk swap', error))
+              toast.error(withRefusalReason(moveFailureMessage('Bunk swap', error), error))
             }
           }}
         />

@@ -42,6 +42,13 @@ export async function sendBatchMove(
   )
 }
 
+/** `message`, and why when the server refused. Only a 409's text is written for staff; others can hold record ids. */
+export function withRefusalReason(message: string, error: unknown): string {
+  return error instanceof ApiError && error.status === 409
+    ? `${message}. ${error.message}`
+    : message
+}
+
 /** What to tell staff when a batch move rejects. "Nobody was moved" is said only when that is certain. */
 export function moveFailureMessage(action: string, error: unknown): string {
   if (error instanceof BatchMoveError && error.outcomeUnknown) {

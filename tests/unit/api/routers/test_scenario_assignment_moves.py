@@ -29,7 +29,8 @@ YEAR = 2026
 SCENARIO = "scnabc000000000"
 MAIN = 1000001
 AG = 1000002
-G9, G10, AG8 = 9009, 9010, 9108
+AG_OLDER = 1000003  # A second all-gender session on the same main session's board.
+G9, G10, AG8, AG10 = 9009, 9010, 9108, 9110
 EMMA, OLIVIA, RILEY, SAMUEL, LIAM = 101, 102, 103, 104, 105
 
 DRAFT = "bunk_assignments_draft"
@@ -63,17 +64,24 @@ def _tables() -> dict[str, dict[str, Row]]:
         "camp_sessions": rows(
             {"id": "sessmain0000000", "cm_id": MAIN, "year": YEAR, "session_type": "main", "parent_id": 0},
             {"id": "sessag000000000", "cm_id": AG, "year": YEAR, "session_type": "ag", "parent_id": MAIN},
+            {"id": "sessagolder0000", "cm_id": AG_OLDER, "year": YEAR, "session_type": "ag", "parent_id": MAIN},
         ),
         "persons": rows(
             *(person(cm_id) for cm_id in (EMMA, OLIVIA, RILEY, SAMUEL, LIAM)),
             # CampMinder ids repeat across years: last year's row must never be picked.
             {"id": "personlastyear1", "cm_id": EMMA, "year": YEAR - 1},
         ),
-        "bunks": rows(*({"id": f"bunk{b:011d}", "cm_id": b, "year": YEAR} for b in (G9, G10, AG8))),
+        "bunks": rows(
+            *(
+                {"id": f"bunk{b:011d}", "cm_id": b, "year": YEAR, "name": name}
+                for b, name in ((G9, "G-9"), (G10, "G-10"), (AG8, "AG-8"), (AG10, "AG-10"))
+            )
+        ),
         "bunk_plans": rows(
             {"id": f"plan{G9:011d}", "bunk": f"bunk{G9:011d}", "session": "sessmain0000000", "year": YEAR},
             {"id": f"plan{G10:011d}", "bunk": f"bunk{G10:011d}", "session": "sessmain0000000", "year": YEAR},
             {"id": f"plan{AG8:011d}", "bunk": f"bunk{AG8:011d}", "session": "sessag000000000", "year": YEAR},
+            {"id": f"plan{AG10:011d}", "bunk": f"bunk{AG10:011d}", "session": "sessagolder0000", "year": YEAR},
         ),
         # Emma (locked) and Olivia in G-9, Riley in G-10; Samuel and Liam unassigned.
         DRAFT: rows(draft(EMMA, G9, locked=True), draft(OLIVIA, G9), draft(RILEY, G10)),
@@ -156,12 +164,14 @@ class FakePocketBase:
         if method == "DELETE":
             del table[record_id]
             return None
-        if method == "PATCH":
-            table[record_id] = {**table[record_id], **body}
-            return None
-        if any(all(row[f] == body[f] for f in UNIQUE) for row in table.values()):
+        row = {**table.get(record_id, {}), **body}
+        others = (other for other_id, other in table.items() if other_id != record_id)
+        if any(all(other[f] == row[f] for f in UNIQUE) for other in others):
             taken = {"code": "validation_not_unique", "message": "Value must be unique."}
             return {"status": 400, "message": "Failed to create record.", "data": dict.fromkeys(UNIQUE, taken)}
+        if method == "PATCH":
+            table[record_id] = row
+            return None
         new_id = f"new{len(table):012d}"
         table[new_id] = {"id": new_id, **body}
         return None
@@ -326,8 +336,13 @@ def test_the_single_endpoint_leaves_these_rows(board: Harness) -> None:
         assert board.move_one(move).status_code == 200
 
     emma, olivia, riley = (f"draft{p:010d}" for p in (EMMA, OLIVIA, RILEY))
-    # An update moves the cabin and nothing else: lock, session and bunk plan stay as they were.
-    assert board.pb.drafts.pop(emma) == {**before[emma], "bunk": f"bunk{G10:011d}"}
+    # An update writes the cabin with its own plan, under the move's session; the lock stays as it was.
+    assert board.pb.drafts.pop(emma) == {
+        **before[emma],
+        "bunk": f"bunk{G10:011d}",
+        "session": "sessmain0000000",
+        "bunk_plan": f"plan{G10:011d}",
+    }
     assert board.pb.drafts.pop(riley) == before[riley]
     assert olivia not in board.pb.drafts
     (created,) = board.pb.drafts.values()
@@ -362,6 +377,86 @@ def test_a_locked_row_stays_locked(board: Harness) -> None:
     assert board.pb.drafts[f"draft{EMMA:010d}"]["assignment_locked"] is True
 
 
+# --- The camper's own session ---------------------------------------------------
+
+
+def _place(board: Harness, person: int, bunk: int, session: str, row_id: str = "") -> str:
+    """Put a row in the scenario as an earlier save left it."""
+    row_id = row_id or f"draft{person:010d}"
+    board.pb.drafts[row_id] = {
+        "id": row_id,
+        "scenario": SCENARIO,
+        "person": f"person{person:09d}",
+        "bunk": f"bunk{bunk:011d}",
+        "session": session,
+        "bunk_plan": f"plan{bunk:011d}",
+        "year": YEAR,
+        "assignment_locked": False,
+    }
+    return row_id
+
+
+SAVES: list[Callable[[Harness, Row], Any]] = [lambda b, m: b.move_one(m), lambda b, m: b.move(m)]
+either_save = pytest.mark.parametrize("save", SAVES, ids=["one camper", "a batch"])
+
+
+@either_save
+def test_another_sessions_all_gender_cabin_is_refused(board: Harness, save: Callable[[Harness, Row], Any]) -> None:
+    """Two all-gender sessions can share a board. The nightly clean-up empties a cabin with no plan for the row's
+    session, so a save there would be gone the next morning."""
+    _place(board, SAMUEL, AG8, "sessag000000000")
+    before = copy.deepcopy(board.pb.drafts)
+
+    resp = save(board, _move(SAMUEL, AG10, AG))
+
+    assert resp.status_code == 409, resp.text
+    # Staff read this, so no CampMinder numbers.
+    assert resp.json()["detail"] == "AG-10 is not set up for their session."
+    assert board.pb.drafts == before
+
+
+@either_save
+@pytest.mark.parametrize(
+    ("old", "old_session", "new", "new_session", "expected_session"),
+    [
+        pytest.param(G9, "sessmain0000000", AG8, AG, "sessag000000000", id="main to all-gender"),
+        pytest.param(AG8, "sessag000000000", G9, MAIN, "sessmain0000000", id="all-gender to main"),
+    ],
+)
+def test_a_camper_who_switched_session_is_saved_under_the_new_one(
+    board: Harness,
+    save: Callable[[Harness, Row], Any],
+    old: int,
+    old_session: str,
+    new: int,
+    new_session: int,
+    expected_session: str,
+) -> None:
+    """The board reads rows by session: one left under the old session keeps the card in Unassigned."""
+    row_id = _place(board, SAMUEL, old, old_session)
+
+    assert save(board, _move(SAMUEL, new, new_session)).status_code == 200
+
+    row = board.pb.drafts[row_id]
+    assert (row["bunk"], row["session"], row["bunk_plan"]) == (f"bunk{new:011d}", expected_session, f"plan{new:011d}")
+
+
+@either_save
+@pytest.mark.parametrize("bunk", [AG8, None], ids=["place", "unassign"])
+def test_the_row_already_under_the_moves_session_is_the_one_changed(
+    board: Harness, save: Callable[[Harness, Row], Any], bunk: int | None
+) -> None:
+    """A second row written onto the same session would break the unique index, and refuse everyone in the batch."""
+    other = _place(board, SAMUEL, G9, "sessmain0000000", "draftfirst00000")
+    own = _place(board, SAMUEL, AG8, "sessag000000000", "draftsecond0000")
+    before = copy.deepcopy(board.pb.drafts)
+
+    assert save(board, _move(SAMUEL, bunk, AG)).status_code == 200
+
+    assert board.pb.drafts[other] == before[other]
+    assert board.pb.drafts.get(own) == (None if bunk is None else before[own])
+
+
 # --- Refused before anything is written ---------------------------------------
 
 
@@ -371,7 +466,7 @@ def test_a_locked_row_stays_locked(board: Harness) -> None:
         pytest.param(_move(999, G10), 404, "999", id="unknown person"),
         pytest.param(_move(SAMUEL, 8888), 404, "8888", id="unknown bunk"),
         pytest.param(_move(SAMUEL, G10, 7777), 404, "7777", id="unknown session"),
-        pytest.param(_move(SAMUEL, AG8), 400, str(AG8), id="no bunk plan in that session"),
+        pytest.param(_move(SAMUEL, AG8), 409, "AG-8", id="no bunk plan in that session"),
     ],
 )
 def test_one_bad_move_writes_nothing(board: Harness, bad: Row, status: int, names: str) -> None:

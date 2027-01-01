@@ -5,7 +5,7 @@ import type {
   SweepRequest,
   SweepResponse,
 } from '../types/api-generated'
-import { ApiError } from './apiError'
+import { ApiError, toApiError } from './apiError'
 import { BatchMoveError, sendBatchMove } from './batchMove'
 
 export type { SweepRequest, SweepResponse }
@@ -599,7 +599,7 @@ export const solverService = {
     sessionCmId: number,
     year: number,
     fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>
-  ): Promise<unknown> {
+  ): Promise<{ changed?: boolean }> {
     const response = await fetchWithAuth(`${SOLVER_API_URL}/scenarios/${scenarioId}/assignments`, {
       method: 'PUT',
       headers: {
@@ -615,19 +615,10 @@ export const solverService = {
     })
 
     if (!response.ok) {
-      const errorText = await response.text()
-      console.error('Failed to update scenario assignment:', {
-        status: response.status,
-        statusText: response.statusText,
-        error: errorText,
-        requestData: { person_id: personCmId, bunk_id: bunkCmId },
-      })
-      throw new Error(
-        `Failed to update scenario assignment: ${response.status} ${response.statusText}`
-      )
+      throw await toApiError(response, 'Failed to update scenario assignment', ApiError)
     }
 
-    return response.json()
+    return (await response.json()) as { changed?: boolean }
   },
 
   /** Move several campers in one request: everyone moves or nobody does (kindred#2865). */
@@ -637,8 +628,8 @@ export const solverService = {
     year: number,
     moves: ScenarioAssignmentMove[],
     fetchWithAuth: FetchWithAuth
-  ): Promise<void> {
-    await sendBatchMove(
+  ): Promise<{ changed?: boolean }> {
+    const response = await sendBatchMove(
       () =>
         fetchWithAuth(`${SOLVER_API_URL}/scenarios/${scenarioId}/assignments/batch`, {
           method: 'PUT',
@@ -647,5 +638,7 @@ export const solverService = {
         }),
       'Failed to move campers'
     )
+    // Saved already: a reply that can't be read must not turn into "nobody was moved".
+    return (await response.json().catch(() => ({}))) as { changed?: boolean }
   },
 }

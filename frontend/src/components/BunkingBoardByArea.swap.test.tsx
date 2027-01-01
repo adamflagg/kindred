@@ -218,6 +218,22 @@ describe('BunkingBoardByArea — bunk swap', () => {
     expect(toastSuccessSpy).not.toHaveBeenCalled()
   })
 
+  it('gives the reason when the server refuses the swap', async () => {
+    const toastErrorSpy = vi.spyOn(toast, 'error').mockReturnValue('mock-id')
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const refusal = new BatchMoveError('G-10 is not set up for their session.', 409)
+    const onCampersMove = vi.fn().mockRejectedValue(refusal)
+    render(<BunkingBoardByArea {...baseProps} onCampersMove={onCampersMove} />)
+    confirmSwap()
+
+    await waitFor(() => {
+      expect(toastErrorSpy).toHaveBeenCalledTimes(1)
+    })
+    expect(toastErrorSpy).toHaveBeenCalledWith(
+      'Bunk swap failed — nobody was moved. G-10 is not set up for their session.'
+    )
+  })
+
   it('does not claim nobody moved when the outcome is unknown', async () => {
     const toastErrorSpy = vi.spyOn(toast, 'error').mockReturnValue('mock-id')
     vi.spyOn(console, 'error').mockImplementation(() => {})
