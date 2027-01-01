@@ -1427,9 +1427,9 @@ class RosterParty(BaseModel):
     # contradicted the board card beside it -- many distinct raw strings
     # resolve to a different registry name, covering over a third of the rows.
     #
-    # `HousingNameResolver.display_name` does the work, at the PRIOR year's
-    # alias window: the window says which raw string was in use when, and is an
-    # input to FINDING the unit, never to naming it. A string that resolves to
+    # `HousingNameResolver.display_name` does the work, in the PRIOR year's
+    # list of what each typed name means, which finds the unit and never names
+    # it. A string that resolves to
     # nothing renders unchanged, which is what the three strings naming a unit
     # FAMILY rather than a unit do (kindred#2392).
     #
@@ -1667,10 +1667,10 @@ class HouseholdJourneyYear(BaseModel):
     # information. Renames are routine: a batch of units was renamed
     # one at a time in the admin GUI on 2026-08-15, inside two minutes.
     #
-    # `HousingNameResolver.display_name` resolves it at THIS ROW'S OWN YEAR --
-    # the alias window says which raw string was in use when, which is what
-    # finds the unit; the unit's present-day `lodging_units.name` is what names
-    # it. Falls back to the raw string unchanged when nothing resolves.
+    # `HousingNameResolver.display_name` looks it up in THIS ROW'S OWN YEAR's
+    # list, which is what finds the unit; the unit's present-day
+    # `lodging_units.name` is what names it. Falls back to the raw string
+    # unchanged when nothing resolves.
     cabin_name: str = ""
     # What staff actually typed that season, verbatim -- provenance, not a
     # name. Equal to `cabin_name` whenever nothing resolved, and "" whenever
@@ -1765,7 +1765,7 @@ class PersonHousingWeekend(BaseModel):
     same row shape, one resolver (`HousingNameResolver`).
 
     `cabin_name` is TODAY's registry name for the unit, resolved through the
-    same alias layer as `HouseholdJourneyYear.cabin_name` (kindred#2332) --
+    same list as `HouseholdJourneyYear.cabin_name` (kindred#2332) --
     owner ruling 2026-09-22 (evening), reversing an earlier same-day ruling
     that had this field publish the as-typed string unchanged. When the
     string resolves to nothing, `cabin_name` falls back to it, outer
@@ -2407,12 +2407,15 @@ class SessionAttributionConflictRow(BaseModel):
     # weekend card gives for that household on that weekend ("The Johnson & Rivera Family"). "" for a person-grain
     # row or when no enrolled child or adult carries a surname -- the client falls back to the id.
     family_name: str = ""
-    # The unit codes the raw value resolved to through `lodging_unit_aliases`,
-    # before any container was expanded -- so the UI can say which building was
-    # named. Empty when nothing resolved, which is a work-queue item rather
-    # than an error (a few of the distinct strings name a unit FAMILY).
+    # The unit codes the raw value means by the season's `lodging_name_meanings`
+    # list, before any container was expanded. A house whose alias names its
+    # rooms gives the rooms. Empty when nothing resolved, which is a work-queue
+    # item rather than an error (a few of the distinct strings name a unit
+    # FAMILY).
     resolved_unit_codes: list[str] = []
-    # The unit's CURRENT name for each of those codes, in the same order.
+    # Each of those units' name that season, in the same order. The queue draws
+    # `SessionAttributionCabinNames.unit_names` instead, which leaves out a
+    # whole building typed with no alias.
     resolved_unit_names: list[str] = []
     # Those codes with every container replaced by its rooms. This is the grain
     # the conflict rule works at -- owner ruling 3, *"if someone is assigned a
@@ -2424,6 +2427,20 @@ class SessionAttributionConflictRow(BaseModel):
     timestamp_suggested_session_cm_id: int | None = None
     conflict_aware_suggested_session_cm_id: int | None = None
     demotion_applied: bool = False
+
+
+class SessionAttributionCabinNames(BaseModel):
+    """One open attribution queue row's cabins by name; empty when the sync would place nobody by the typed name."""
+
+    issue_id: str = ""
+    unit_names: list[str] = []
+
+
+class SessionAttributionCabinNamesResponse(BaseModel):
+    """Which cabin each open attribution queue row means, without the occupancy evidence."""
+
+    year: int = 0
+    rows: list[SessionAttributionCabinNames] = []
 
 
 class SessionAttributionConflictsResponse(BaseModel):

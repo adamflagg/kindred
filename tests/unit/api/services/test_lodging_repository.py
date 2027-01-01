@@ -3004,17 +3004,14 @@ class TestFetchRequestTextValues:
 
 
 class TestRegistryNameReads:
-    """kindred#2332's two reads: the whole unit registry and the whole alias
-    table, which together let a prior year's housing render in TODAY's
-    language.
+    """kindred#2332's two reads: the whole unit registry, and the sync's list of
+    what each typed name means (kindred#2762), which together let a prior year's
+    housing render in TODAY's language.
 
-    NEITHER IS YEAR-FILTERED, and that is the point of both. `lodging_units` is
-    year-scoped and holds 2026 only, so the registry's LATEST season has to be
-    discovered from the table rather than assumed to be the year being read --
-    filtering to a 2023 row's own year finds nothing at all (kindred#2392).
-    `lodging_unit_aliases` has no `year` column: a row's window
-    (`valid_from_year` / `valid_to_year`) says which raw string was in use
-    when, which is a rename history and not a per-year copy.
+    The registry is NOT year-filtered, and that is the point: the season that
+    names a cabin has to be discovered from the table rather than assumed to be
+    the year being read (kindred#2392). The list is read one season at a time,
+    the season the name was typed in.
     """
 
     @pytest.mark.asyncio
@@ -3047,20 +3044,27 @@ class TestRegistryNameReads:
         assert pb.collection.return_value.get_full_list.call_count == 2
 
     @pytest.mark.asyncio
-    async def test_aliases_are_read_whole_and_unfiltered(self, repo: LodgingRepository, pb: MagicMock) -> None:
-        await repo.fetch_unit_aliases()
+    async def test_the_list_is_read_one_season_at_a_time(self, repo: LodgingRepository, pb: MagicMock) -> None:
+        await repo.fetch_name_meanings(2023)
 
-        pb.collection.assert_called_with("lodging_unit_aliases")
-        assert not _last_query(pb).get("filter", "")
+        pb.collection.assert_called_with("lodging_name_meanings")
+        assert _last_query(pb)["filter"] == "year = 2023"
+        # A field that is not asked for comes back empty, without an error.
+        assert set(_last_query(pb)["fields"].split(",")) == {
+            "year",
+            "lookup_key",
+            "kind",
+            "unit_codes",
+            "building_code",
+        }
 
     @pytest.mark.asyncio
-    async def test_aliases_are_never_cached(self, repo: LodgingRepository, pb: MagicMock) -> None:
-        """`mapUnresolvedAlias` in `lodgingCrud.ts` writes this table straight
-        from the admin panel, never through this API -- the same argument
-        `count_open_unresolved_aliases` makes for the queue it feeds.
+    async def test_the_list_is_never_cached(self, repo: LodgingRepository, pb: MagicMock) -> None:
+        """A cabin or alias saved in the admin panel rewrites it inside
+        PocketBase, never through this API: a TTL would show a staff save late.
         """
-        await repo.fetch_unit_aliases()
-        await repo.fetch_unit_aliases()
+        await repo.fetch_name_meanings(2023)
+        await repo.fetch_name_meanings(2023)
 
         assert pb.collection.return_value.get_full_list.call_count == 2
 

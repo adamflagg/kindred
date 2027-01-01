@@ -1,0 +1,87 @@
+[
+  {
+    "case": "outer spaces and capitals go",
+    "typed": "  Cedar Lodge 1 ",
+    "key": "cedar lodge 1"
+  },
+  {
+    "case": "inner spaces stay",
+    "typed": "Cedar  Lodge - 1",
+    "key": "cedar  lodge - 1"
+  },
+  {
+    "case": "tabs and line ends at the edge go",
+    "typed": "\t\r\nCedar\u000b\f",
+    "key": "cedar"
+  },
+  {
+    "case": "a no-break space at the edge goes",
+    "typed": "\u00a0Cedar\u00a0",
+    "key": "cedar"
+  },
+  {
+    "case": "the next-line character at the edge goes",
+    "typed": "\u0085Cedar\u0085",
+    "key": "cedar"
+  },
+  {
+    "case": "wide and thin spaces at the edge go",
+    "typed": "\u3000\u2009Cedar\u202f\u2028",
+    "key": "cedar"
+  },
+  {
+    "case": "a control character is no space in Go, though Python strips it",
+    "typed": "\u001cCedar\u001f",
+    "key": "\u001ccedar\u001f"
+  },
+  {
+    "case": "a byte order mark is no space",
+    "typed": "\ufeffCedar",
+    "key": "\ufeffcedar"
+  },
+  {
+    "case": "a zero-width space is no space",
+    "typed": "\u200bCedar",
+    "key": "\u200bcedar"
+  },
+  {
+    "case": "the sharp s stays one letter, casefold makes it two",
+    "typed": "Stra\u00dfe",
+    "key": "stra\u00dfe"
+  },
+  {
+    "case": "the capital sharp s becomes the small one",
+    "typed": "STRA\u1e9eE",
+    "key": "stra\u00dfe"
+  },
+  {
+    "case": "a dotted capital i becomes a plain i",
+    "typed": "\u0130zmir",
+    "key": "izmir"
+  },
+  {
+    "case": "a sigma at the end of a word stays the usual one",
+    "typed": "\u039f\u03a3",
+    "key": "\u03bf\u03c3"
+  },
+  {
+    "case": "a small final sigma stays as typed",
+    "typed": "\u03bf\u03c2",
+    "key": "\u03bf\u03c2"
+  },
+  {
+    "case": "joined letters stay joined",
+    "typed": "\ufb01r",
+    "key": "\ufb01r"
+  },
+  {
+    "case": "accents stay",
+    "typed": "CAF\u00c9",
+    "key": "caf\u00e9"
+  },
+  {
+    "case": "only spaces is no name",
+    "typed": " \t\u00a0 ",
+    "key": ""
+  }
+]

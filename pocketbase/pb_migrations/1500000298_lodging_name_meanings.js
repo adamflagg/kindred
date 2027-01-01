@@ -5,7 +5,7 @@
  * Owner ruling, 2026-12-27: the sync writes the list, the pages only read it. The rule lives in Go
  * (AliasResolver.answer, pocketbase/sync/lodging_alias_resolver.go). The nightly lodging_assignments run and every
  * saved cabin or alias refresh the lists; POST /api/custom/lodging/name-meanings starts one for an older season.
- * Created EMPTY. No page reads it yet.
+ * Created EMPTY, and filled since. The pages have no other source: never clear it, or cabins show as they were typed.
  *
  *   year           the season the name was typed in. One without cabins of its own uses another season's.
  *   lookup_key     the name as Go's AliasLookupKey gives it: outer spaces and case gone, inner spaces kept.

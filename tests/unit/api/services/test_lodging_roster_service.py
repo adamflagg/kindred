@@ -316,13 +316,13 @@ def _repo(**overrides: Any) -> MagicMock:
         "fetch_household_by_cm_id": None,
         "fetch_medical_for_household": None,
         "count_open_unresolved_aliases": 0,
-        # kindred#2332's two registry reads, neither year-filtered. EMPTY is
+        # kindred#2332's registry read and kindred#2762's list. EMPTY is
         # the honest default and the one that keeps every other test in this
         # file meaningful: an empty registry resolves nothing, so a raw cabin
         # string travels through unchanged, which is exactly what a fresh
         # deployment does.
         "fetch_all_units": [],
-        "fetch_unit_aliases": [],
+        "fetch_name_meanings": [],
         # DELIBERATELY still here, though the repository method is gone: the
         # tests that pin the roster no longer asking for this count need an
         # attribute to run `assert_not_called()` against. A bare MagicMock
@@ -346,6 +346,8 @@ def _repo(**overrides: Any) -> MagicMock:
     defaults.update(overrides)
     for method, value in defaults.items():
         setattr(repo, method, AsyncMock(return_value=value))
+    lines = defaults["fetch_name_meanings"]
+    repo.fetch_name_meanings = AsyncMock(side_effect=lambda year: [line for line in lines if line.year == year])
     return repo
 
 
@@ -2473,7 +2475,7 @@ class TestAdultGuestCardLine2:
             fetch_adult_weekend_attendees=[_adult_attendance(1000004)],
             fetch_adult_cabin_values=[_adult_cabin_value(1000004, "Old Meadow 1")],
             fetch_all_units=[_unit("u1", "meadow-1", "Meadow House 1")],
-            fetch_unit_aliases=[_alias_row("Old Meadow 1", "u1")],
+            fetch_name_meanings=[_meaning(2025, "old meadow 1", "meadow-1")],
         )
 
         roster = await LodgingRosterService(repo).build_roster(2026, 1000002)
@@ -10900,19 +10902,10 @@ class TestPrivateNotesAreScreenReduced:
         ]
 
 
-def _alias_row(alias_string: str, *member_ids: str, valid_from: int = 0, valid_to: int = 0) -> SimpleNamespace:
-    """One `lodging_unit_aliases` row as PocketBase hands it over.
-
-    `member_units` is a relation column, so it arrives as a LIST OF RECORD IDS
-    -- never codes. 0 on either bound means "no bound": PocketBase number
-    columns are `NUMERIC DEFAULT 0 NOT NULL` and an unset year stores as 0.
-    """
-    return _rec(
-        alias_string=alias_string,
-        member_units=list(member_ids),
-        valid_from_year=valid_from,
-        valid_to_year=valid_to,
-    )
+def _meaning(year: int, lookup_key: str, *unit_codes: str) -> SimpleNamespace:
+    """One `lodging_name_meanings` line as PocketBase hands it over: what a
+    name typed in `year` means, as the units' CODES."""
+    return _rec(year=year, lookup_key=lookup_key, unit_codes=list(unit_codes), building_code="")
 
 
 class TestHousingRendersInTodaysLanguage:
@@ -10921,8 +10914,8 @@ class TestHousingRendersInTodaysLanguage:
     Owner ruling 2026-08-18: *"the last year housing should use the same
     language via the alias year over year concept so it appears in current
     language."* Whatever staff call a unit in the admin GUI is what appears on
-    every surface. The alias's year window says which raw string was in use
-    WHEN -- an input to finding the unit, never to naming it.
+    every surface. The sync's list says which unit a name typed in that season
+    means (kindred#2762), and never names it.
 
     Measured on the production snapshot: well over a third of the distinct raw
     strings resolve to a different registry name, and so do well over a third of
@@ -10935,7 +10928,7 @@ class TestHousingRendersInTodaysLanguage:
             fetch_household_family_attendees=[_rec(year=2022, status_id=2, **vars(_child()))],
             cabins_by_year={2022: {2000001: "Old Meadow 1"}},
             fetch_all_units=[_unit("u1", "meadow-1", "Meadow House 1")],
-            fetch_unit_aliases=[_alias_row("Old Meadow 1", "u1")],
+            fetch_name_meanings=[_meaning(2022, "old meadow 1", "meadow-1")],
         )
 
         journey = await LodgingRosterService(repo).build_household_journey(2000001)
@@ -10952,7 +10945,7 @@ class TestHousingRendersInTodaysLanguage:
             fetch_household_family_attendees=[_rec(year=2022, status_id=2, **vars(_child()))],
             cabins_by_year={2022: {2000001: "Old Meadow 1"}},
             fetch_all_units=[_unit("u1", "meadow-1", "Meadow House 1")],
-            fetch_unit_aliases=[_alias_row("Old Meadow 1", "u1")],
+            fetch_name_meanings=[_meaning(2022, "old meadow 1", "meadow-1")],
         )
 
         journey = await LodgingRosterService(repo).build_household_journey(2000001)
@@ -10988,11 +10981,10 @@ class TestHousingRendersInTodaysLanguage:
         assert journey.years[0].cabin_name_raw == ""
 
     @pytest.mark.asyncio
-    async def test_the_journey_resolves_each_year_at_its_own_window(self) -> None:
-        """An alias carrying `valid_to_year = 2024` is CORRECT for the years it
-        covers. Evaluating every window at the registry's loaded year discards
-        it -- a few percent of the rows on the snapshot -- and the
-        row that ought to rename silently keeps its raw spelling.
+    async def test_the_journey_looks_each_year_up_in_its_own_season(self) -> None:
+        """A name can mean a cabin in 2023 and nothing in 2026 (an alias that
+        ran out). Looking both years up in one season's list would name the
+        wrong one.
         """
         repo = _journey_repo(
             fetch_household_family_attendees=[
@@ -11001,13 +10993,28 @@ class TestHousingRendersInTodaysLanguage:
             ],
             cabins_by_year={2023: {2000001: "Old Meadow 1"}, 2026: {2000001: "Old Meadow 1"}},
             fetch_all_units=[_unit("u1", "meadow-1", "Meadow House 1")],
-            fetch_unit_aliases=[_alias_row("Old Meadow 1", "u1", valid_to=2024)],
+            fetch_name_meanings=[_meaning(2023, "old meadow 1", "meadow-1")],
         )
 
         journey = await LodgingRosterService(repo).build_household_journey(2000001)
 
         by_year = {row.year: row.cabin_name for row in journey.years}
         assert by_year == {2026: "Old Meadow 1", 2023: "Meadow House 1"}
+
+    @pytest.mark.asyncio
+    async def test_only_the_years_with_a_cabin_to_name_are_looked_up(self) -> None:
+        """Each season's list is one read, and attendance reaches back further than housing does."""
+        repo = _journey_repo(
+            fetch_household_family_attendees=[
+                _rec(year=2019, status_id=2, **vars(_child())),
+                _rec(year=2023, status_id=2, **vars(_child())),
+            ],
+            cabins_by_year={2023: {2000001: "Old Meadow 1"}},
+        )
+
+        await LodgingRosterService(repo).build_household_journey(2000001)
+
+        assert [call.args for call in repo.fetch_name_meanings.await_args_list] == [(2023,)]
 
     @pytest.mark.asyncio
     async def test_the_family_card_renames_last_years_cabin_too(self) -> None:
@@ -11026,7 +11033,7 @@ class TestHousingRendersInTodaysLanguage:
             # kindred#2767: enrolled in 2025, so the cabin has attendance behind it.
             fetch_family_enrolled_household_cm_ids={2000001},
             fetch_all_units=[_unit("u1", "meadow-1", "Meadow House 1")],
-            fetch_unit_aliases=[_alias_row("Old Meadow 1", "u1")],
+            fetch_name_meanings=[_meaning(2025, "old meadow 1", "meadow-1")],
         )
 
         roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
@@ -11034,10 +11041,10 @@ class TestHousingRendersInTodaysLanguage:
         assert roster.parties[0].last_year_cabin == "Meadow House 1"
 
     @pytest.mark.asyncio
-    async def test_last_years_cabin_is_windowed_at_last_year_not_this_one(self) -> None:
-        """The string came out of the PRIOR season, so the prior season is the
-        year its alias window is tested at. Testing it at the roster's own year
-        strands the row on its raw spelling.
+    async def test_last_years_cabin_is_looked_up_in_last_year_not_this_one(self) -> None:
+        """The string came out of the PRIOR season, so it is looked up in the
+        prior season's list. In this season's it may mean nothing, or another
+        cabin.
         """
         repo = _repo(
             fetch_session=FAMILY_SESSION,
@@ -11048,7 +11055,7 @@ class TestHousingRendersInTodaysLanguage:
             # kindred#2767: enrolled in 2025, so the cabin has attendance behind it.
             fetch_family_enrolled_household_cm_ids={2000001},
             fetch_all_units=[_unit("u1", "meadow-1", "Meadow House 1")],
-            fetch_unit_aliases=[_alias_row("Old Meadow 1", "u1", valid_to=2025)],
+            fetch_name_meanings=[_meaning(2025, "old meadow 1", "meadow-1")],
         )
 
         roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
@@ -11075,7 +11082,7 @@ class TestHousingRendersInTodaysLanguage:
                 _unit("u1", "cedar-1", "Cedar Lodge Room 1", parent_unit="p1"),
                 _unit("u2", "cedar-2", "Cedar Lodge Room 2", parent_unit="p1"),
             ],
-            fetch_unit_aliases=[_alias_row("Cedar 1and2", "u1", "u2")],
+            fetch_name_meanings=[_meaning(2025, "cedar 1and2", "cedar-1", "cedar-2")],
         )
 
         roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
@@ -11094,7 +11101,7 @@ class TestHousingRendersInTodaysLanguage:
         await LodgingRosterService(repo).build_summary(2026)
 
         repo.fetch_all_units.assert_not_called()
-        repo.fetch_unit_aliases.assert_not_called()
+        repo.fetch_name_meanings.assert_not_called()
 
 
 def _jotform_rows(person_cm_id: int, text: str, session_cm_id: int = 1000002) -> JotformBunkingRows:

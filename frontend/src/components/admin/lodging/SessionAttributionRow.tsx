@@ -100,8 +100,8 @@ export function SessionAttributionRow({
     : `Person ${String(item.personCmId)}`
   const canOpenFamily = isHousehold && onOpenFamily !== undefined
 
-  // What staff would go and check. The alias-resolved name when it resolved,
-  // the raw CampMinder string otherwise — the client's alias query can fail
+  // What staff would go and check. The cabin's name when it is known, the raw
+  // CampMinder string otherwise — the query for the names can fail
   // independently of the evidence fetch, and a banner about a blank cabin is
   // worse than one about a string.
   const cabinLabel =
@@ -179,6 +179,9 @@ export function SessionAttributionRow({
             <p className="font-mono text-xs">
               {item.resolvedUnitNames.length > 0 ? (
                 item.resolvedUnitNames.join(' + ')
+              ) : item.cabinNamesLoading ? (
+                // Blank, at the line's height: nobody knows yet whether the cabin is known.
+                '\u00a0'
               ) : (
                 <span className="text-muted-foreground italic">not recognized yet</span>
               )}

@@ -32,6 +32,10 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, NamedTuple
 
+from bunking.logging_config import get_logger
+
+logger = get_logger(__name__)
+
 # Values of lodging_units.bathroom. An unset PocketBase select stores as "",
 # which means "nobody has told us yet", not "no bathroom".
 BATHROOM_VALUES = ("none", "private", "shared")
@@ -761,19 +765,15 @@ def special_occasion_text(stored: str) -> str:
 # everywhere -- the board card, the family history modal, and
 # `RosterParty.last_year_cabin` on the family card.
 #
-# THE ALIAS YEAR WINDOW SAYS WHICH RAW STRING WAS IN USE WHEN. It is an input
-# to FINDING the unit and never to NAMING it: once the unit is identified, its
-# present-day `lodging_units.name` is what renders. A 2022 row displaying a
-# name nobody has used since 2023 is a lookup task, not information -- and
-# renames are routine here, more than a tenth of the units having been renamed one
-# at a time in the admin GUI inside two minutes on 2026-08-15.
-#
-# Deliberately a MIRROR of `AliasResolver` (`pocketbase/sync/lodging_alias_resolver.go`)
-# rather than a second opinion: same lookup key (outer whitespace and case
-# only, inner spacing significant), same all-or-nothing member translation
-# through `code`, same refusal on two rows whose windows both contain the
-# year. What is NOT shared is the target year -- the Go resolver places rows in
-# their own season, this one always names them in the registry's latest one.
+# WHICH UNIT A TYPED NAME MEANS IS NOT DECIDED HERE (kindred#2762). The nightly
+# sync and every saved cabin or alias write one list per season,
+# `lodging_name_meanings`, by the one rule there is: `AliasResolver.answer`
+# (`pocketbase/sync/lodging_alias_resolver.go`). This module looks a name up in
+# the season it was typed in, and then NAMES the unit: its present-day
+# `lodging_units.name` is what renders. A 2022 row displaying a name nobody has
+# used since 2023 is a lookup task, not information -- and renames are routine
+# here, more than a tenth of the units having been renamed one at a time in the
+# admin GUI inside two minutes on 2026-08-15.
 
 
 class RegistryUnit(NamedTuple):
@@ -792,35 +792,42 @@ class RegistryUnit(NamedTuple):
     parent_id: str
 
 
-class UnitAlias(NamedTuple):
-    """One `lodging_unit_aliases` row, flattened.
+class NameMeaning(NamedTuple):
+    """One `lodging_name_meanings` line: what a name typed in `year` means.
 
-    `valid_from_year` / `valid_to_year` are PocketBase number columns, declared
-    `NUMERIC DEFAULT 0 NOT NULL`. An unset bound stores as 0, never NULL --
-    nearly every seeded row is unbounded on both sides -- so 0 means "no
-    bound" and must never be compared as a real year.
+    `unit_codes` are in the alias's own order, and empty for a name with two
+    answers, which nobody picks from. `building_code` is the house whose own
+    name or code this is, when an alias maps it to rooms of that house; the
+    codes are then the rooms. `whole_building` is a house typed by its own name
+    with no alias: a page may show it, the sync places nobody by it.
     """
 
-    alias_string: str
-    member_unit_ids: tuple[str, ...]
-    valid_from_year: int
-    valid_to_year: int
+    year: int
+    lookup_key: str
+    unit_codes: tuple[str, ...]
+    building_code: str
+    whole_building: bool = False
 
-    def covers(self, year: int) -> bool:
-        if self.valid_from_year > 0 and year < self.valid_from_year:
-            return False
-        return not (self.valid_to_year > 0 and year > self.valid_to_year)
+
+# What Go's `strings.TrimSpace` trims. `str.strip()` also takes U+001C to U+001F.
+_GO_SPACES = "\t\n\v\f\r \x85\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000"
 
 
 def housing_lookup_key(raw: str) -> str:
-    """Normalise OUTER whitespace and case only -- `aliasLookupKey`'s rule.
+    """The key Go stores a name under: `AliasLookupKey`, letter for letter.
 
-    Inner spacing stays significant: the seed stores strings verbatim and one
-    of them genuinely carries a double space before its separator. Collapsing
-    inner runs would merge it with a single-space variant that means the same
-    room today but need not tomorrow.
+    Outer whitespace and case go. Inner spacing stays significant: the seed
+    stores strings verbatim and one of them genuinely carries a double space
+    before its separator. Collapsing inner runs would merge it with a
+    single-space variant that means the same room today but need not tomorrow.
+
+    Lowered one letter at a time, and the first letter of the answer kept,
+    because that is what Go's `strings.ToLower` does: `str.lower()` treats a
+    sigma at the end of a word specially and makes two letters of a dotted
+    capital I. A key made differently finds no line, without an error, so both
+    sides run `tests/fixtures/cabin_name_key_cases.json`.
     """
-    return raw.strip().casefold()
+    return "".join(letter.lower()[0] for letter in raw.strip(_GO_SPACES))
 
 
 # What two or more member names are joined with when they share no parent. No
@@ -833,138 +840,83 @@ _MEMBER_JOIN = " + "
 class HousingNameResolver:
     """Raw staff-written cabin string -> the name that unit carries TODAY.
 
-    Built from the whole `lodging_units` table and the whole alias table, and
-    read once per string. Both are small, and there are few distinct raw values
-    across 2022-2026 to resolve.
+    Built from the whole `lodging_units` table and the `lodging_name_meanings`
+    lines of the seasons the strings were typed in.
     """
 
-    __slots__ = ("_alias_by_key", "_code_by_unit_id", "_current_by_code", "_direct_by_key", "registry_year")
+    __slots__ = ("_code_by_unit_id", "_line_by_year_key", "_unit_by_code", "_unlisted_warned", "_years_listed")
 
     def __init__(
         self,
         *,
-        registry_year: int,
-        current_by_code: dict[str, RegistryUnit],
+        unit_by_code: dict[str, RegistryUnit],
         code_by_unit_id: dict[str, str],
-        direct_by_key: dict[str, str | None],
-        alias_by_key: dict[str, list[UnitAlias]],
+        line_by_year_key: dict[tuple[int, str], NameMeaning],
     ) -> None:
-        self.registry_year = registry_year
-        self._current_by_code = current_by_code
+        self._unit_by_code = unit_by_code
         self._code_by_unit_id = code_by_unit_id
-        self._direct_by_key = direct_by_key
-        self._alias_by_key = alias_by_key
+        self._line_by_year_key = line_by_year_key
+        self._years_listed = {year for year, _ in line_by_year_key}
+        self._unlisted_warned: set[int] = set()
 
     @classmethod
-    def build(cls, units: Sequence[RegistryUnit], aliases: Sequence[UnitAlias]) -> HousingNameResolver:
-        """Index the registry once.
+    def build(cls, units: Sequence[RegistryUnit], lines: Sequence[NameMeaning]) -> HousingNameResolver:
+        """Index the registry and the lines once.
 
-        THE REGISTRY YEAR IS THE LATEST SEASON THE TABLE HOLDS, not the year
-        being rostered and not the year the row came from. `lodging_units` is
-        year-scoped and holds 2026 only today, so resolving a 2023
-        string against 2023's units would find nothing at all -- that is the
-        trap that makes this look impossible (kindred#2392). Naming a unit is a
-        question about the present, so the present season answers it.
+        A CODE IS NAMED BY THE LATEST SEASON THAT HAS IT, which is neither the
+        year being rostered nor the year the row came from: naming a unit is a
+        question about the present. A cabin gone from the newest season keeps
+        the last name it had.
         """
-        registry_year = max((unit.year for unit in units), default=0)
-        # Codes are the cross-year identity thread, so this index spans EVERY
-        # season: an alias stores whichever season's record ids existed when it
-        # was written and is never re-pointed.
-        code_by_unit_id = {unit.unit_id: unit.code for unit in units}
-        current_by_code = {unit.code: unit for unit in units if unit.year == registry_year}
-
-        # A string that already names a unit today needs no alias, and the
-        # answer cannot be wrong. `None` marks a key two different units both
-        # answer to -- never pick one of them, the same call `Resolve` makes
-        # on two overlapping alias rows. It is a DEFERRAL rather than a
-        # refusal: `display_name` treats a `None` exactly as it treats a key
-        # that is absent, so an alias row covering the year still gets its
-        # say, and only when that fails too does the raw string render. An
-        # alias is a deliberate staff mapping and a name collision is an
-        # accident, so the mapping is the better answer of the two.
-        direct_by_key: dict[str, str | None] = {}
-        for unit in current_by_code.values():
-            for candidate in (unit.name, unit.code):
-                key = housing_lookup_key(candidate)
-                if not key:
-                    continue
-                if key in direct_by_key and direct_by_key[key] != unit.code:
-                    direct_by_key[key] = None
-                else:
-                    direct_by_key[key] = unit.code
-
-        alias_by_key: dict[str, list[UnitAlias]] = {}
-        for alias in aliases:
-            key = housing_lookup_key(alias.alias_string)
-            if key:
-                alias_by_key.setdefault(key, []).append(alias)
-
+        # Codes are the cross-year identity thread, so both indexes span EVERY
+        # season: a live placement stores the record ids of its own season.
+        coded = [unit for unit in units if unit.code]
         return cls(
-            registry_year=registry_year,
-            current_by_code=current_by_code,
-            code_by_unit_id=code_by_unit_id,
-            direct_by_key=direct_by_key,
-            alias_by_key=alias_by_key,
+            unit_by_code={unit.code: unit for unit in sorted(coded, key=lambda unit: unit.year)},
+            code_by_unit_id={unit.unit_id: unit.code for unit in coded},
+            line_by_year_key={(line.year, line.lookup_key): line for line in lines},
         )
 
+    def _line(self, raw: str, year: int) -> NameMeaning | None:
+        return self._line_by_year_key.get((year, housing_lookup_key(raw)))
+
     def resolve_codes(self, raw: str, year: int) -> tuple[str, ...]:
-        """The registry-year unit CODES `raw` names, or () when nothing resolves.
+        """The unit CODES `raw` meant in `year`, or () when nothing resolves.
 
-        THE RESOLUTION HALF OF `display_name`, published rather than kept
-        private, because the cabin-weekend conflict rule (§12.8) has to expand
-        the very units the queue's own label was built from. A second
-        resolution there would be a second answer to "which cabin is this
-        string" -- the drift class this module's docstring is about.
+        `year` is the year the RAW STRING came from.
 
-        `year` is the year the RAW STRING came from, and its only job is
-        picking which alias row was in use then, exactly as it is below.
+        ALL OR NOTHING. A code no season holds any more (the list is behind a
+        deleted cabin) leaves the whole name unresolved: keeping the members
+        that survive would silently shrink a family's rooms -- and the set of
+        leaves the cabin-weekend conflict rule (§12.8) can find one on.
 
-        ALL OR NOTHING on an alias's members, on both doors, exactly as
-        `Resolve` does it. A stored id whose unit row is gone, and a code with
-        no row in the registry year, are the same failure: a member that
-        cannot be carried into the present. Keeping the ones that survive
-        would silently shrink a family's rooms -- and, here, would silently
-        shrink the set of leaves a conflict could be found on.
-
-        NO COLLAPSE. `display_name` renders the PARENT when 2+ members share
-        one, because a joined label is too long for the card; the codes it
-        collapsed are what the rule needs, so this returns the members
-        themselves. Expanding a container to its leaves is a separate step and
-        belongs to the caller that holds the unit tree.
+        NO COLLAPSE. `display_name` renders the HOUSE when 2+ members share
+        one, because a joined label is too long for the card; the conflict rule
+        needs the members themselves. Expanding a container to its leaves is a
+        separate step and belongs to the caller that holds the unit tree.
         """
-        key = housing_lookup_key(raw)
-        if not key:
+        line = self._line(raw, year)
+        if line is None or not all(code in self._unit_by_code for code in line.unit_codes):
             return ()
+        return line.unit_codes
 
-        direct = self._direct_by_key.get(key, "")
-        if direct:
-            return (direct,)
+    def house_code(self, raw: str, year: int) -> str:
+        """The house whose own name was typed, when `resolve_codes` answers with rooms of it; else ""."""
+        line = self._line(raw, year)
+        return line.building_code if line is not None else ""
 
-        matches = [alias for alias in self._alias_by_key.get(key, ()) if alias.covers(year)]
-        if len(matches) != 1:
-            # 0 is a work-queue item, not an error -- a few of the distinct
-            # strings name a unit FAMILY rather than a unit and need staff
-            # knowledge (kindred#2392). 2+ is the overlapping-window pair the
-            # unique index on (alias_string, valid_from_year) permits; picking
-            # one arbitrarily would name a cabin nobody chose.
-            return ()
-
-        codes: list[str] = []
-        for unit_id in matches[0].member_unit_ids:
-            code = self._code_by_unit_id.get(unit_id, "")
-            unit = self._current_by_code.get(code) if code else None
-            if unit is None:
-                return ()
-            codes.append(unit.code)
-        return tuple(codes)
+    def means_whole_building(self, raw: str, year: int) -> bool:
+        """Whether a house was typed by its own name with no alias, by which the sync places nobody."""
+        line = self._line(raw, year)
+        return line is not None and line.whole_building
 
     def display_name(self, raw: str, year: int) -> str:
         """The unit's CURRENT name, or `raw` unchanged when nothing resolves.
 
-        `year` is the year the RAW STRING came from, and its only job is
-        picking which alias row was in use then.
+        `year` is the year the RAW STRING came from.
 
-        THE COLLAPSE RULE, stated so it stops being re-derived: when a string
+        THE COLLAPSE RULE, stated so it stops being re-derived: a house typed
+        by its own name renders as that house. When a string
         resolves to 2+ units that share one non-empty `parent_unit`, the parent
         unit's name renders and never the joined member names. When it resolves
         to one unit, that unit's name renders. When nothing resolves, the raw
@@ -974,20 +926,24 @@ class HousingNameResolver:
         names is up to 35 characters, one MORE than the worst raw string, on a
         `whitespace-nowrap` span. Every one of the seven in-use multi-member
         aliases resolves to exactly two siblings under one container.
-
-        THE RESOLUTION ITSELF IS `resolve_codes` ABOVE, and this reads it
-        rather than repeating it. The two used to be one function; they were
-        split when the conflict rule needed the codes, and splitting rather
-        than copying is what keeps one answer to "which cabin is this string".
         """
         codes = self.resolve_codes(raw, year)
         if not codes:
+            self._warn_when_unlisted(raw, year)
             return raw
-        return self._name_codes(codes)
+        house = self._unit_by_code.get(self.house_code(raw, year))
+        return house.name if house is not None else self._name_codes(codes)
+
+    def _warn_when_unlisted(self, raw: str, year: int) -> None:
+        """Say once that a whole season shows typed words because nobody filled its list."""
+        if year in self._years_listed or year in self._unlisted_warned or not raw.strip():
+            return
+        self._unlisted_warned.add(year)
+        logger.warning("No list of cabin names for %d (lodging_name_meanings): its cabins show as typed", year)
 
     def display_name_for_unit_ids(self, unit_ids: Sequence[str]) -> str:
         """The CURRENT name of a live placement's units, or "" when any id no
-        longer names a registry-year unit (kindred#2775).
+        longer names a unit (kindred#2775).
 
         A live `lodging_assignments` row stores unit IDS, not the string it was
         ingested from, so there is nothing to resolve -- only to name. Named by
@@ -995,25 +951,25 @@ class HousingNameResolver:
         behind it read the same. ALL OR NOTHING, as `resolve_codes` is: a
         vanished member is not silently dropped from a family's rooms.
         """
-        codes: list[str] = []
-        for unit_id in unit_ids:
-            code = self._code_by_unit_id.get(unit_id, "")
-            if not code or code not in self._current_by_code:
-                return ""
-            codes.append(code)
-        return self._name_codes(tuple(codes)) if codes else ""
+        codes = tuple(self._code_by_unit_id.get(unit_id, "") for unit_id in unit_ids)
+        return self._name_codes(codes) if codes and all(codes) else ""
+
+    def unit_name(self, code: str) -> str:
+        """One unit's CURRENT name, or `code` itself when no season holds it."""
+        unit = self._unit_by_code.get(code)
+        return unit.name if unit is not None else code
 
     def _name_codes(self, codes: tuple[str, ...]) -> str:
-        """Name registry-year codes by THE COLLAPSE RULE (see `display_name`)."""
-        members = [self._current_by_code[code] for code in codes]
+        """Name known codes by THE COLLAPSE RULE (see `display_name`)."""
+        members = [self._unit_by_code[code] for code in codes]
         if len(members) == 1:
             return members[0].name
 
-        parent_ids = {unit.parent_id for unit in members}
-        if len(parent_ids) == 1:
-            parent_id = next(iter(parent_ids))
-            parent_code = self._code_by_unit_id.get(parent_id, "") if parent_id else ""
-            parent = self._current_by_code.get(parent_code) if parent_code else None
+        # By the parent's CODE: two members last seen in different seasons hang
+        # under two records of one house.
+        parent_codes = {self._code_by_unit_id.get(unit.parent_id, "") for unit in members}
+        if len(parent_codes) == 1:
+            parent = self._unit_by_code.get(next(iter(parent_codes)))
             if parent is not None:
                 return parent.name
         return _MEMBER_JOIN.join(unit.name for unit in members)

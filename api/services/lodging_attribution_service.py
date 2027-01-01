@@ -46,7 +46,7 @@ fallback for any reader not coming through this API.
 THE SEAM. Everything decided here is decided by `lodging_rules`'
 `attribution_conflicts` / `conflict_aware_suggestion`, which are pure over
 `(leaves, occupancy, candidates)`. This module only FETCHES and SHAPES: it
-resolves the raw value through the alias table, expands containers to their
+resolves the raw value through the season's list, expands containers to their
 rooms, and reads each candidate weekend's board through the roster service's
 own builders so that availability is literally the number the board draws
 rather than a second answer to the same question.
@@ -62,6 +62,8 @@ from api.schemas.lodging import (
     AttributionCandidate,
     AttributionOccupant,
     PartyAdult,
+    SessionAttributionCabinNames,
+    SessionAttributionCabinNamesResponse,
     SessionAttributionConflictRow,
     SessionAttributionConflictsResponse,
 )
@@ -82,6 +84,7 @@ from api.services.lodging_roster_service import (
 )
 from api.services.lodging_rules import (
     CandidateOccupancy,
+    HousingNameResolver,
     LeafOccupancy,
     PlacedParty,
     attribution_conflicts,
@@ -139,6 +142,26 @@ class _WeekendBoard:
         self.has_placements = has_placements
 
 
+def _season(issue: Any, year: int) -> int:
+    """The season a queue row's name was typed in, which is the list it is looked up in."""
+    return _i(issue, "year") or year
+
+
+def _seasons(issues: list[Any], year: int) -> set[int]:
+    return {_season(issue, year) for issue in issues}
+
+
+def _cabin_names(issue: Any, year: int, resolver: HousingNameResolver, units: list[Any]) -> list[str]:
+    """The cabins a queue row's typed name means, each by its own name; empty when nobody knows it.
+
+    By the SEASON'S OWN name, as on the boards the row is compared with. Today's name only for a cabin the season's
+    `units` don't hold, because a season without cabins of its own borrows another's.
+    """
+    name_by_code = {_s(unit, "code"): _s(unit, "name") for unit in units}
+    codes = resolver.resolve_codes(_s(issue, "raw_value"), _season(issue, year))
+    return [name_by_code.get(code) or resolver.unit_name(code) for code in codes]
+
+
 class LodgingAttributionService:
     """Annotates the open attribution queue with per-weekend occupancy."""
 
@@ -149,6 +172,36 @@ class LodgingAttributionService:
         # anything else is how this surface would come to disagree with the
         # board staff are looking at.
         self.roster = LodgingRosterService(repository)
+
+    async def build_cabin_names(self, year: int) -> SessionAttributionCabinNamesResponse:
+        """Every open `ambiguous_session` row's cabins by name, and nothing else.
+
+        Apart from `build_conflicts` because that one reads every candidate
+        weekend and is never cached: waiting for it, the queue would say "not
+        recognized yet" about a known cabin on every visit.
+
+        A whole building typed with no alias gets no name here. The sync places
+        nobody by it, and a name would tell staff that confirming a weekend is
+        all that is left to do.
+        """
+        issues = await self.repository.fetch_open_ambiguous_session_issues(year)
+        if not issues:
+            return SessionAttributionCabinNamesResponse(year=year, rows=[])
+        units, resolver = await asyncio.gather(
+            self.repository.fetch_units(year), self.roster._housing_names(_seasons(issues, year))
+        )
+        return SessionAttributionCabinNamesResponse(
+            year=year,
+            rows=[
+                SessionAttributionCabinNames(
+                    issue_id=_s(issue, "id"),
+                    unit_names=[]
+                    if resolver.means_whole_building(_s(issue, "raw_value"), _season(issue, year))
+                    else _cabin_names(issue, year, resolver, units),
+                )
+                for issue in issues
+            ],
+        )
 
     async def build_conflicts(self, year: int) -> SessionAttributionConflictsResponse:
         """Every open `ambiguous_session` row for `year`, with its evidence.
@@ -175,10 +228,9 @@ class LodgingAttributionService:
             sessions_task = tg.create_task(self.repository.fetch_weekend_sessions(year))
             units_task = tg.create_task(self.repository.fetch_units(year))
             households_task = tg.create_task(self.repository.fetch_households(year))
-            # kindred#2332's registry-naming pair -- the same helper the roster
-            # uses, so the value resolves to the unit the queue already labels
-            # it with rather than to a second opinion.
-            names_task = tg.create_task(self.roster._housing_names())
+            # The same helper the roster uses, so the value resolves to the unit
+            # the queue already labels it with rather than to a second opinion.
+            names_task = tg.create_task(self.roster._housing_names(_seasons(issues, year)))
 
         sessions = sessions_task.result()
         units = units_task.result()
@@ -207,7 +259,17 @@ class LodgingAttributionService:
         enrolled_by_session = enrolled_task.result()
 
         rows = [
-            self._row(issue, year, boards, resolver, session_cm_ids, name_by_cm_id, cm_id_by_pb_id, enrolled_by_session)
+            self._row(
+                issue,
+                year,
+                boards,
+                resolver,
+                units,
+                session_cm_ids,
+                name_by_cm_id,
+                cm_id_by_pb_id,
+                enrolled_by_session,
+            )
             for issue in issues
         ]
         return SessionAttributionConflictsResponse(year=year, rows=rows)
@@ -430,7 +492,8 @@ class LodgingAttributionService:
         issue: Any,
         year: int,
         boards: dict[int, _WeekendBoard],
-        resolver: Any,
+        resolver: HousingNameResolver,
+        units: list[Any],
         session_cm_ids: list[int],
         name_by_cm_id: dict[int, str],
         cm_id_by_pb_id: dict[str, int],
@@ -459,10 +522,7 @@ class LodgingAttributionService:
         party_key = compare_party_key(grain, household_cm_id, person_cm_id, _s(issue, "raw_value"))
 
         raw_value = _s(issue, "raw_value")
-        # The YEAR THE STRING CAME FROM, which is what picks the alias row that
-        # was in use then -- `lodging_ingest_issues.year`, not the registry's
-        # own latest season.
-        unit_codes = resolver.resolve_codes(raw_value, _i(issue, "year") or year)
+        unit_codes = resolver.resolve_codes(raw_value, _season(issue, year))
 
         candidate_cm_ids = {cm_id for cm_id in self._candidate_cm_ids(issue) if cm_id in name_by_cm_id}
         # ORDERED BY START DATE, the order `AttributeSession` requires of its
@@ -473,23 +533,27 @@ class LodgingAttributionService:
 
         leaf_codes: list[str] = []
         container_by_leaf: dict[str, str] = {}
-        unit_names: list[str] = []
         # Any board will do for the tree: `_BathroomIndex` is built from the
         # YEAR's unit registry, which is the same list for every weekend --
         # only the occupancy differs. A row whose candidates are all unknown
         # weekends has no board at all, and resolves to no leaves.
         index = next((boards[cm_id].index for cm_id in ordered_candidates if cm_id in boards), None)
-        for code in unit_codes:
-            unit = index.units_by_code.get(code) if index is not None else None
-            unit_names.append(unit.name if unit is not None else code)
-            for leaf in self._leaves_of(code, index) if index is not None else ():
-                if leaf in container_by_leaf:
-                    continue
-                leaf_codes.append(leaf)
-                # "" when the value named the leaf itself, so the evidence line
-                # only says "a room inside <building>" when the building really
-                # is what staff wrote down.
-                container_by_leaf[leaf] = unit.name if unit is not None and unit.is_container else ""
+        if index is not None:
+            # A house whose alias names its rooms resolves to the ROOMS, and
+            # its line says which house was typed.
+            house = index.units_by_code.get(resolver.house_code(raw_value, _season(issue, year)))
+            for code in unit_codes:
+                unit = index.units_by_code.get(code)
+                # The house before a floor of it that the alias names.
+                named = house or (unit if unit is not None and unit.is_container else None)
+                for leaf in self._leaves_of(code, index):
+                    if leaf in container_by_leaf:
+                        continue
+                    leaf_codes.append(leaf)
+                    # "" when the value named the leaf itself, so the evidence
+                    # line only says "a room inside <building>" when the
+                    # building really is what staff wrote down.
+                    container_by_leaf[leaf] = named.name if named is not None else ""
 
         occupancies = tuple(
             self._candidate_occupancy(cm_id, boards.get(cm_id), leaf_codes, container_by_leaf)
@@ -512,7 +576,7 @@ class LodgingAttributionService:
                 else ""
             ),
             resolved_unit_codes=list(unit_codes),
-            resolved_unit_names=unit_names,
+            resolved_unit_names=_cabin_names(issue, year, resolver, units),
             resolved_leaf_codes=leaf_codes,
             candidates=[
                 AttributionCandidate(

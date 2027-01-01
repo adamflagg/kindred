@@ -95,7 +95,7 @@ describe('SessionAttributionRow', () => {
     expect(screen.getByText(/3100001/)).toBeInTheDocument()
   })
 
-  it('shows the alias-resolved unit name(s), never the raw value twice', () => {
+  it('shows the cabin name(s) the server found, never the raw value twice', () => {
     render(
       <SessionAttributionRow
         item={itemFixture({ resolvedUnitNames: ['Willow 2', 'Willow 3'] })}
@@ -106,7 +106,7 @@ describe('SessionAttributionRow', () => {
     expect(screen.getByText('Willow 2 + Willow 3')).toBeInTheDocument()
   })
 
-  it('says the cabin is not recognized when the alias table has no match', () => {
+  it('says the cabin is not recognized when the server found none', () => {
     render(
       <SessionAttributionRow
         item={itemFixture({ resolvedUnitNames: [] })}
@@ -115,6 +115,18 @@ describe('SessionAttributionRow', () => {
       />
     )
     expect(screen.getByText(/not recognized/i)).toBeInTheDocument()
+  })
+
+  // It would flash on every row of every visit: the queue's rows are in before the names are.
+  it('does not call a cabin unrecognized while its name is still loading', () => {
+    render(
+      <SessionAttributionRow
+        item={itemFixture({ resolvedUnitNames: [], cabinNamesLoading: true })}
+        onConfirm={vi.fn()}
+        isConfirming={false}
+      />
+    )
+    expect(screen.queryByText(/not recognized/i)).not.toBeInTheDocument()
   })
 
   it('offers a confirm action for every candidate weekend, labeled with its own name', () => {

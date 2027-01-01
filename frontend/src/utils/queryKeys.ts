@@ -852,6 +852,9 @@ export const queryKeys = {
    * for both would serve one kind's rows to the other's reader.
    */
   sessionAttributionQueue: (year: number) => ['session-attribution-queue', year] as const,
+  /** The cabins those rows name. Under the queue's prefix, so every cabin or alias save refetches both. */
+  sessionAttributionCabinNames: (year: number) =>
+    ['session-attribution-queue', year, 'cabin-names'] as const,
   sessionAttributionQueuePrefix: () => ['session-attribution-queue'] as const,
   /**
    * The admin audit log (Manage > Audit Log). Keyed by the whole screen state

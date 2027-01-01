@@ -16,6 +16,7 @@ import type {
   LodgingWriteResult,
   PersonNeedNarrative,
   ScenarioCompare,
+  SessionAttributionCabinNames,
   SessionAttributionConflicts,
   WeekendRoster,
   WeekendSessionList,
@@ -490,6 +491,20 @@ export async function fetchHouseholdJourney(
   const response = await fetchWithAuth(`${API_BASE}/households/${String(householdCmId)}/journey`)
   if (!response.ok) throw await toError(response, 'Failed to load household history')
   return response.json() as Promise<HouseholdJourney>
+}
+
+/**
+ * Which cabin each open cabin-weekend queue row means, by name. The server
+ * looks the typed name up in the sync's list (kindred#2762); nothing here
+ * matches names.
+ */
+export async function fetchSessionAttributionCabinNames(
+  fetchWithAuth: FetchWithAuth,
+  year: number
+): Promise<SessionAttributionCabinNames> {
+  const response = await fetchWithAuth(`${API_BASE}/attribution/cabin-names?year=${String(year)}`)
+  if (!response.ok) throw await toError(response, 'Failed to load the cabin names')
+  return response.json() as Promise<SessionAttributionCabinNames>
 }
 
 /**

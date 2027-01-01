@@ -1,7 +1,7 @@
 /**
  * The cabin-weekend attribution queue's shared data hook (kindred#2648 UI
  * half) — one fetch of `lodging_ingest_issues` (kind=ambiguous_session),
- * enriched with alias-resolved unit names and labeled candidate weekends, and
+ * enriched with the server's unit names and labeled candidate weekends, and
  * the one-time confirm mutation. Both the admin tab and the board's modal
  * read this hook rather than each wiring the three underlying queries
  * themselves.
@@ -14,23 +14,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { CurrentYearContext, type CurrentYearContextType } from './useCurrentYear'
 
 const listAmbiguousSessionIssues = vi.fn()
-const listLodgingAliases = vi.fn()
-const listLodgingUnits = vi.fn()
 const confirmSessionAttribution = vi.fn()
 const fetchWeekendSessions = vi.fn()
+const fetchSessionAttributionCabinNames = vi.fn()
 const fetchSessionAttributionConflicts = vi.fn()
 const toastSuccess = vi.fn()
 const toastError = vi.fn()
 
 vi.mock('../services/lodgingCrud', () => ({
   listAmbiguousSessionIssues: (...args: unknown[]) => listAmbiguousSessionIssues(...args),
-  listLodgingAliases: (...args: unknown[]) => listLodgingAliases(...args),
-  listLodgingUnits: (...args: unknown[]) => listLodgingUnits(...args),
   confirmSessionAttribution: (...args: unknown[]) => confirmSessionAttribution(...args),
 }))
 
 vi.mock('../services/lodgingApi', () => ({
   fetchWeekendSessions: (...args: unknown[]) => fetchWeekendSessions(...args),
+  fetchSessionAttributionCabinNames: (...args: unknown[]) =>
+    fetchSessionAttributionCabinNames(...args),
   fetchSessionAttributionConflicts: (...args: unknown[]) =>
     fetchSessionAttributionConflicts(...args),
 }))
@@ -95,26 +94,16 @@ const SESSIONS = [
   },
 ]
 
-const ALIASES = [
-  {
-    id: 'alias_1',
-    alias_string: 'Ridge I',
-    member_units: ['u1'],
-    expand: { member_units: [{ id: 'u1', name: 'Ridge I', code: 'RIDGE-I' }] },
-  },
-]
-
 let client: QueryClient
 
 beforeEach(() => {
   vi.clearAllMocks()
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   listAmbiguousSessionIssues.mockResolvedValue([ROW_A])
-  listLodgingAliases.mockResolvedValue(ALIASES)
-  listLodgingUnits.mockResolvedValue([
-    { id: 'u1', name: 'Ridge I', code: 'RIDGE-I', is_container: false },
-    { id: 'u2', name: 'Willow 2', code: 'WILLOW-2', is_container: false },
-  ])
+  fetchSessionAttributionCabinNames.mockResolvedValue({
+    year: 2026,
+    rows: [{ issue_id: 'q1', unit_names: ['Willow 2', 'Willow 3'] }],
+  })
   fetchWeekendSessions.mockResolvedValue({ year: 2026, sessions: SESSIONS })
   // No evidence by default — every pre-§12.8 expectation in this file is the
   // DEGRADED render, which is the state the queue must keep working in.
@@ -158,62 +147,42 @@ describe('useSessionAttributionQueue', () => {
     expect(listAmbiguousSessionIssues).toHaveBeenCalledWith(2026)
   })
 
-  it('resolves each row to real unit names through the alias table', async () => {
+  it("names each row's cabins as the server does, and leaves a row it knows nothing of unnamed", async () => {
+    listAmbiguousSessionIssues.mockResolvedValue([ROW_A, ROW_STALE])
     const { result } = renderHook(() => useSessionAttributionQueue(), {
       wrapper: wrapper(YEAR_CONTEXT),
     })
     await waitFor(() => {
-      expect(result.current.data).toBeDefined()
+      expect(result.current.items.find((i) => i.id === 'q1')?.resolvedUnitNames).toEqual([
+        'Willow 2',
+        'Willow 3',
+      ])
     })
-    const row = result.current.items.find((i) => i.id === 'q1')
-    expect(row?.resolvedUnitNames).toEqual(['Ridge I'])
+    expect(result.current.items.find((i) => i.id === 'q9')?.resolvedUnitNames).toEqual([])
+    expect(fetchSessionAttributionCabinNames).toHaveBeenCalledWith(expect.anything(), 2026)
   })
 
-  it('knows a cabin typed by its own name when no alias covers it', async () => {
-    listAmbiguousSessionIssues.mockResolvedValue([{ ...ROW_A, raw_value: 'Willow 2' }])
+  // The evidence reads every candidate weekend's board, so it is slow and never cached. Waiting for it, a known cabin
+  // would read "not recognized yet" on every visit.
+  it('names the cabins without waiting for the occupancy evidence', async () => {
+    fetchSessionAttributionConflicts.mockReturnValue(new Promise(() => undefined))
     const { result } = renderHook(() => useSessionAttributionQueue(), {
       wrapper: wrapper(YEAR_CONTEXT),
     })
     await waitFor(() => {
-      expect(result.current.items[0]?.resolvedUnitNames).toEqual(['Willow 2'])
+      expect(result.current.items[0]?.resolvedUnitNames).toEqual(['Willow 2', 'Willow 3'])
     })
-    expect(listLodgingUnits).toHaveBeenCalledWith(2026)
-  })
-
-  // The board's chip keeps this hook mounted on every weekend, and the queue is usually empty.
-  it('does not read the cabin list while the queue is empty', async () => {
-    listAmbiguousSessionIssues.mockResolvedValue([])
-    const { result } = renderHook(() => useSessionAttributionQueue(), {
-      wrapper: wrapper(YEAR_CONTEXT),
-    })
-    await waitFor(() => {
-      expect(result.current.data).toEqual([])
-    })
-    expect(listLodgingUnits).not.toHaveBeenCalled()
   })
 
   // The board's chip draws a count and the closed modal draws nothing, so neither needs a cabin's name.
-  it('does not read the cabin list for a caller that draws no row', async () => {
+  it('does not ask for the names for a caller that draws no row', async () => {
     const { result } = renderHook(() => useSessionAttributionQueue({ evidence: false }), {
       wrapper: wrapper(YEAR_CONTEXT),
     })
     await waitFor(() => {
-      expect(result.current.items[0]?.resolvedUnitNames).toEqual(['Ridge I'])
+      expect(result.current.items).toHaveLength(1)
     })
-    expect(listLodgingUnits).not.toHaveBeenCalled()
-  })
-
-  // An alias outranks a cabin's own name, so without the alias list the own name could be the wrong cabin.
-  it('names no cabin from its own name while the alias list is missing', async () => {
-    listAmbiguousSessionIssues.mockResolvedValue([{ ...ROW_A, raw_value: 'Willow 2' }])
-    listLodgingAliases.mockRejectedValue(new Error('network'))
-    const { result } = renderHook(() => useSessionAttributionQueue(), {
-      wrapper: wrapper(YEAR_CONTEXT),
-    })
-    await waitFor(() => {
-      expect(client.getQueryState(['lodging-units', 2026])?.status).toBe('success')
-    })
-    expect(result.current.items[0]?.resolvedUnitNames).toEqual([])
+    expect(fetchSessionAttributionCabinNames).not.toHaveBeenCalled()
   })
 
   it('labels every candidate weekend and flags the suggested one', async () => {
@@ -265,13 +234,13 @@ describe('useSessionAttributionQueue', () => {
   })
 
   // The module doc is explicit: "Only the primary queue query gates
-  // isLoading/error for QueryGuard purposes; a failed alias or session fetch
+  // isLoading/error for QueryGuard purposes; a failed name or session fetch
   // degrades the RENDER ... rather than blocking it." QueryGuard checks
   // isLoading before data, so if isLoading stays true while the queue's own
   // rows are already in hand, staff see a perpetual spinner instead of the
   // degraded-but-usable row the doc promises.
-  it('stops loading once the queue resolves, even while alias/session enrichment is still pending', async () => {
-    listLodgingAliases.mockReturnValue(new Promise(() => undefined))
+  it('stops loading once the queue resolves, even while name/session enrichment is still pending', async () => {
+    fetchSessionAttributionCabinNames.mockReturnValue(new Promise(() => undefined))
     fetchWeekendSessions.mockReturnValue(new Promise(() => undefined))
     const { result } = renderHook(() => useSessionAttributionQueue(), {
       wrapper: wrapper(YEAR_CONTEXT),
@@ -280,15 +249,36 @@ describe('useSessionAttributionQueue', () => {
       expect(result.current.isLoading).toBe(false)
     })
     expect(result.current.data).toBeDefined()
+    expect(result.current.items[0]?.cabinNamesLoading).toBe(true)
   })
 
-  it('degrades gracefully when the alias fetch fails, rather than blocking the queue', async () => {
-    listLodgingAliases.mockRejectedValue(new Error('network'))
+  // The names are cached, and a sync adds a row: the board's chip may bring it in before the names are asked again.
+  it('counts a row the cached names do not hold as loading while they are fetched again', async () => {
     const { result } = renderHook(() => useSessionAttributionQueue(), {
       wrapper: wrapper(YEAR_CONTEXT),
     })
     await waitFor(() => {
-      expect(result.current.data).toBeDefined()
+      expect(result.current.items[0]?.cabinNamesLoading).toBe(false)
+    })
+
+    listAmbiguousSessionIssues.mockResolvedValue([ROW_A, ROW_STALE])
+    fetchSessionAttributionCabinNames.mockReturnValue(new Promise(() => undefined))
+    void client.invalidateQueries({ queryKey: ['session-attribution-queue'] })
+
+    await waitFor(() => {
+      expect(result.current.items).toHaveLength(2)
+    })
+    expect(result.current.items.find((i) => i.id === 'q9')?.cabinNamesLoading).toBe(true)
+    expect(result.current.items.find((i) => i.id === 'q1')?.cabinNamesLoading).toBe(false)
+  })
+
+  it('degrades gracefully when the name fetch fails, rather than blocking the queue', async () => {
+    fetchSessionAttributionCabinNames.mockRejectedValue(new Error('network'))
+    const { result } = renderHook(() => useSessionAttributionQueue(), {
+      wrapper: wrapper(YEAR_CONTEXT),
+    })
+    await waitFor(() => {
+      expect(result.current.items[0]?.cabinNamesLoading).toBe(false)
     })
     expect(result.current.items[0]?.resolvedUnitNames).toEqual([])
   })
@@ -329,6 +319,22 @@ describe('useSessionAttributionQueue', () => {
 
       await waitFor(() => {
         expect(listAmbiguousSessionIssues).toHaveBeenCalledTimes(2)
+      })
+    })
+
+    it('asks for the cabin names again after a confirm, as after any cabin or alias save', async () => {
+      const { result } = renderHook(() => useSessionAttributionQueue(), {
+        wrapper: wrapper(YEAR_CONTEXT),
+      })
+      await waitFor(() => {
+        expect(result.current.items[0]?.resolvedUnitNames).toHaveLength(2)
+      })
+      const row = result.current.items[0]
+      if (!row) throw new Error('expected a row')
+      result.current.confirm(row, 940000010)
+
+      await waitFor(() => {
+        expect(fetchSessionAttributionCabinNames).toHaveBeenCalledTimes(2)
       })
     })
 

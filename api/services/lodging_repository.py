@@ -81,9 +81,9 @@ from api.constants.collections import (
     LODGING_ASSIGNMENTS_DRAFT,
     LODGING_AVAILABILITY,
     LODGING_INGEST_ISSUES,
+    LODGING_NAME_MEANINGS,
     LODGING_SESSION_STATUS,
     LODGING_SLOT_MERGES,
-    LODGING_UNIT_ALIASES,
     LODGING_UNITS,
     LODGING_WRITE_IN_PUSHES,
     LODGING_WRITE_INS,
@@ -530,17 +530,14 @@ class LodgingRepository:
 
         kindred#2332. Deliberately unfiltered, and that is what separates it
         from `fetch_units`. Naming a unit is a question about the PRESENT, so
-        the registry's latest season has to be discovered from the table
-        rather than assumed to be the year being read: `lodging_units` holds
-        2026 only, so resolving a 2023 cabin string against 2023's
-        units finds nothing at all. That is the trap that made display
-        resolution look impossible (kindred#2392).
+        a code takes its name from the latest season that holds it, which has
+        to be discovered from the table rather than assumed to be the year
+        being read (kindred#2392).
 
-        Older seasons are read too, not merely tolerated. An alias stores
-        whichever season's record ids existed when it was written and is never
-        re-pointed, so translating a stored member id needs `code` for units of
-        EVERY year -- `code` is the cross-year identity thread, exactly as
-        `AliasResolver` uses it.
+        Older seasons are read too, not merely tolerated. A live placement
+        stores the record ids of its own season, and a cabin gone from the
+        newest season keeps the last name it had -- `code` is the cross-year
+        identity thread.
 
         No `expand`: `HousingNameResolver` wants `code`, `name`, `year` and
         `parent_unit`, and the area relation is `fetch_units`' business.
@@ -553,29 +550,34 @@ class LodgingRepository:
         """
         return await self._page(LODGING_UNITS, query_params={"sort": STABLE_SORT})
 
-    async def fetch_unit_aliases(self) -> list[Any]:
-        """Every `lodging_unit_aliases` row -- the historical spellings.
+    async def fetch_name_meanings(self, year: int) -> list[Any]:
+        """What each cabin name typed in ONE SEASON means -- kindred#2762.
 
-        NO YEAR FILTER, because the table has no `year` column and never
-        should: a row's `valid_from_year` / `valid_to_year` window records what
-        a building was CALLED from a given year, which is a rename history and
-        not a per-year copy. The window is applied per raw string at the year
-        THAT STRING came from (`HousingNameResolver.display_name`), never at
-        the registry's loaded year -- pinning it to the current season
-        discards the rows carrying `valid_to_year = 2024` and strands some
-        cabin-bearing rows at their raw spelling.
+        Written by the sync and by every saved cabin or alias
+        (`pocketbase/sync/lodging_name_meanings.go`); only read here.
 
-        `member_units` is left as raw relation ids rather than expanded: the
-        resolver maps id -> code -> the registry year's row off
-        `fetch_all_units`, which it holds anyway, so an expand would pay for
-        rows already in hand.
+        ⛔ A SEASON'S LINES MUST NEVER BE REMOVED, old seasons least of all.
+        The pages have no rule of their own to fall back on: without its lines
+        every cabin of that season shows as it was typed, with no error beyond
+        `HousingNameResolver`'s one warning. Nothing refills an emptied season
+        either, until somebody posts it again
+        (`POST /api/custom/lodging/name-meanings?year=`).
 
-        Deliberately NOT cached: `mapUnresolvedAlias` in `lodgingCrud.ts`
-        writes this table straight from the admin panel, never through this
-        API -- the same argument `count_open_unresolved_aliases` makes for the
-        queue that feeds it.
+        Read by year alone and looked up in Python. A typed name never goes
+        into a filter: real ones hold apostrophes.
+
+        Deliberately NOT cached, for `fetch_all_units`' reason: a staff save in
+        the admin panel rewrites the lines inside PocketBase, never through
+        this API, and has to show on the next page load.
         """
-        return await self._page(LODGING_UNIT_ALIASES, query_params={"sort": STABLE_SORT})
+        return await self._page(
+            LODGING_NAME_MEANINGS,
+            query_params={
+                "filter": f"year = {year}",
+                "fields": "year,lookup_key,kind,unit_codes,building_code",
+                "sort": STABLE_SORT,
+            },
+        )
 
     async def fetch_availability(self, year: int, session_cm_id: int) -> list[Any]:
         """Staff RELEASES for one session -- the staff<->family role override.
@@ -1844,7 +1846,7 @@ class LodgingRepository:
         RESOLUTION HAPPENS AT DISPLAY, ONE LAYER UP (kindred#2332). Owner
         ruling 2026-08-18: every surface renders the unit's CURRENT registry
         name, so `HousingNameResolver` -- fed by `fetch_all_units` and
-        `fetch_unit_aliases` -- translates this string in the service, at the
+        `fetch_name_meanings` -- translates this string in the service, at the
         year the string came from. Keeping the raw value here is what lets the
         journey publish the name and its provenance from one read, and what
         keeps `_housing_state` deciding placed/not-placed on PRESENCE rather

@@ -105,7 +105,7 @@ export interface AttributionRowEvidence {
  * An absent or failed response answers an EMPTY MAP rather than throwing: the
  * evidence is an enrichment, and a queue staff cannot see is worse than a
  * queue with no verdicts on it (the same degradation `useSessionAttributionQueue`
- * already applies to its alias and session fetches).
+ * already applies to its name and session fetches).
  */
 export function rowEvidenceByIssueId(
   response: SessionAttributionConflicts | undefined

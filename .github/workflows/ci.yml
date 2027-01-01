@@ -280,6 +280,7 @@ jobs:
             - 'config/session_lineages.example.json'
             - 'tests/fixtures/geo_saved_name_cases.json'
             - 'tests/fixtures/family_answer_cases.json'
+            - 'tests/fixtures/cabin_name_key_cases.json'
             - 'api/services/lodging_repository.py'
             - 'api/services/metrics_repository.py'
             - 'bunking/rbac/permissions.py'

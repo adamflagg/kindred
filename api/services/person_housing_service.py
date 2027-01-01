@@ -106,15 +106,19 @@ class PersonHousingService:
         values = cabin_values_from_rows(value_rows)
         weekends = adult_weekends_from_rows(attendee_rows)
         teen_bunks = _teen_bunks(teen_rows)
-        # The resolver is two whole-table reads (`build_housing_name_resolver`),
-        # and most callers have nothing to resolve: no adult cabin value or
-        # live row, or no enrolled adult weekend to hang one on, AND no
-        # TLI/SCIT bunk. Read the cheap rows first and skip the registry
-        # entirely when neither list has anything for it.
+        # The resolver reads the whole registry and one list per season
+        # (`build_housing_name_resolver`), and most callers have nothing to
+        # resolve: no adult cabin value or live row, or no enrolled adult
+        # weekend to hang one on, AND no TLI/SCIT bunk. Read the cheap rows
+        # first and skip both when there is nothing for them.
         has_adult = bool(weekends) and (bool(values) or bool(live_rows))
         if not has_adult and not teen_bunks:
             return PersonHousingResponse(person_cm_id=person_cm_id)
-        resolver = await build_housing_name_resolver(self.repository)
+        named_years = {bunk.year for bunk in teen_bunks}
+        if has_adult:
+            # A value of a year with no enrolled weekend is never attributed.
+            named_years |= {value.year for value in values} & {weekend.year for weekend in weekends}
+        resolver = await build_housing_name_resolver(self.repository, named_years)
         # kindred#2332 pattern (owner ruling 2026-09-22, evening): today's
         # registry name, falling back to the as-typed string (trimmed) when
         # nothing resolves -- through the same resolver the rule used to

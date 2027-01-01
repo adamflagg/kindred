@@ -32,6 +32,7 @@ from api.schemas.lodging import (
     PushExecuteResponse,
     PushPreviewResponse,
     ScenarioCompareResponse,
+    SessionAttributionCabinNamesResponse,
     SessionAttributionConflictsResponse,
     SlotMergeRequest,
     SpaceSwapRequest,
@@ -600,6 +601,19 @@ async def get_scenario_compare(
         return await _compare().compare_scenario(year, session_cm_id, scenario)
     except SessionNotFoundError as exc:
         raise _weekend_404(year, session_cm_id) from exc
+
+
+@router.get("/attribution/cabin-names", response_model=SessionAttributionCabinNamesResponse)
+async def get_session_attribution_cabin_names(
+    year: int = Query(..., description="Year of the attribution queue", ge=2000, le=2100),
+    user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE)),
+) -> SessionAttributionCabinNamesResponse:
+    """Which cabin each open cabin-weekend queue row means, by the season's list of typed names.
+
+    The quick half of `/attribution/conflicts` below, which also reads every candidate weekend's board: the queue
+    names its cabins without waiting for that.
+    """
+    return await _attribution().build_cabin_names(year)
 
 
 @router.get("/attribution/conflicts", response_model=SessionAttributionConflictsResponse)

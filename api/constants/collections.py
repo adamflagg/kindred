@@ -64,7 +64,8 @@ LODGING_AREAS = "lodging_areas"
 LODGING_UNITS = "lodging_units"
 LODGING_UNIT_ALIASES = "lodging_unit_aliases"
 # Which cabin each typed name means, one line per season and name. The Go sync
-# writes it; no page reads it yet (kindred#2762).
+# writes it, the pages only read it (kindred#2762). Its lines must never be
+# removed: see `LodgingRepository.fetch_name_meanings`.
 LODGING_NAME_MEANINGS = "lodging_name_meanings"
 LODGING_AVAILABILITY = "lodging_availability"
 LODGING_ASSIGNMENTS = "lodging_assignments"

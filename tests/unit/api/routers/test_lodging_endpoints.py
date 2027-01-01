@@ -30,6 +30,8 @@ from api.schemas.lodging import (
     RosterCounts,
     ScenarioCompareCounts,
     ScenarioCompareResponse,
+    SessionAttributionCabinNames,
+    SessionAttributionCabinNamesResponse,
     SessionAttributionConflictRow,
     SessionAttributionConflictsResponse,
     SlotMergeRequest,
@@ -2458,6 +2460,33 @@ class TestScenarioCompareEndpoint:
         assert response.status_code == 422
 
 
+class TestSessionAttributionCabinNamesEndpoint:
+    """`GET /api/lodging/attribution/cabin-names`: the wiring; the names are `LodgingAttributionService`'s."""
+
+    URL = "/api/lodging/attribution/cabin-names"
+
+    def test_user_without_the_permission_gets_403(self, mock_pb: MagicMock) -> None:
+        with patch("api.routers.lodging.pb", mock_pb):
+            response = TestClient(_build_app(_plain_user(), mock_pb)).get(self.URL, params={"year": 2026})
+
+        assert response.status_code == 403
+        assert Permission.BUNKING_MANAGE in response.json()["detail"]
+
+    def test_bunking_staff_get_each_rows_cabins(self, mock_pb: MagicMock) -> None:
+        names = SessionAttributionCabinNamesResponse(
+            year=2026, rows=[SessionAttributionCabinNames(issue_id="iss_1", unit_names=["Maple Upper 1"])]
+        )
+        app = _build_app(_manage_user(), mock_pb)
+        with patch("api.routers.lodging.LodgingAttributionService") as service_cls:
+            service_cls.return_value.build_cabin_names = AsyncMock(return_value=names)
+            with patch("api.routers.lodging.pb", mock_pb):
+                response = TestClient(app).get(self.URL, params={"year": 2026})
+
+        assert response.status_code == 200
+        assert response.json() == {"year": 2026, "rows": [{"issue_id": "iss_1", "unit_names": ["Maple Upper 1"]}]}
+        service_cls.return_value.build_cabin_names.assert_awaited_once_with(2026)
+
+
 class TestSessionAttributionConflictsEndpoint:
     """`GET /api/lodging/attribution/conflicts` (§12.8, closes no issue).
 
@@ -2650,7 +2679,8 @@ class TestPersonHousingEndpoint:
             "bunk_assignments",
             "lodging_assignments",
             "lodging_units",
-            "lodging_unit_aliases",
+            # RULED CHANGE (kindred#2762, owner 2026-12-27): the sync's list, in place of the aliases.
+            "lodging_name_meanings",
         }
 
 
