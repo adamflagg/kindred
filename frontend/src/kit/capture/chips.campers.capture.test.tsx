@@ -1,6 +1,6 @@
 // Capture proof for family `chip` (03a, commit A): the camper list chips (identity, session, bunk).
 import { render, screen, waitFor } from '@testing-library/react'
-import { afterAll, beforeAll, describe, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, it, vi } from 'vitest'
 
 import AllCampersView from '../../components/AllCampersView'
 import CampersView from '../../components/CampersView'
@@ -120,6 +120,15 @@ vi.mock('../../utils/transforms', () => ({
   buildCampersFromData: () => TWO_SESSION_CAMPERS,
   createLookupMaps: () => ({ assignments: new Map(), bunks: new Map() }),
 }))
+
+// The ages in the stored captures are those of December 2026, so today is fixed there.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-15T12:00:00Z'))
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 describe('chip capture 03a: camper lists', () => {
   it('components/AllCampersView.tsx:753 identity, session and bunk chips', async () => {
