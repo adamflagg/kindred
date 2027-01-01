@@ -14,6 +14,9 @@ import type { ApiAidGrants } from '../../../types/api-types'
 import { GARCIA_HOUSEHOLD, GRANTS, grantRow } from '../grants/grantsFixtures'
 import { KIT_BTN2 } from '../../../kit/tokens'
 import { GrantLinesGroup } from './GrantLinesGroup'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 const SESSION_2 = { cm_id: 1000102, name: 'Session 2' }
 let campSessions: unknown[] = [SESSION_2]

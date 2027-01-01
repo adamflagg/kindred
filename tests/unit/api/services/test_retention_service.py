@@ -707,7 +707,6 @@ class TestRetentionServiceCalculateRetention:
         # The base-year chart names its session by id too, so the page can pair it with last year's through the
         # session lineage map rather than by name (session lineages PR3); AG folds into its parent's id.
         assert [(s.session_cm_id, s.prior_session) for s in result.by_prior_session] == [(1000, "Session 1")]
-        # Both charts print a name by its type (#2790)
         assert result.by_session[0].session_type == "main"
         assert result.by_prior_session[0].session_type == "main"
 

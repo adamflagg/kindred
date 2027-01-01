@@ -5,6 +5,9 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest'
 
 import { setSessionNames } from '../../../utils/sessionNameBook'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 // Mock fetch for API call
 const mockFetch = vi.fn()
@@ -122,7 +125,7 @@ const mockAvailabilityResponse = {
 const { default: SessionAvailability } = await import('./SessionAvailability')
 
 describe('SessionAvailability', () => {
-  afterEach(() => setSessionNames([]))
+  afterEach(() => storeSessionNames())
 
   beforeEach(() => {
     vi.clearAllMocks()

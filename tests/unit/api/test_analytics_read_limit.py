@@ -156,7 +156,6 @@ MANAGE_READS: dict[str, Callable[[PocketBase], Awaitable[Any]]] = {
     "season holders": lambda pb: SeasonFactsRepository(pb).fetch_holder_cm_ids(YEAR),
     "cancelled weekends": lambda pb: SeasonFactsRepository(pb).fetch_cancelled_cm_ids(YEAR),
     "session names": lambda pb: SessionNamesService(SessionNamesRepository(pb)).boxes(YEAR),
-    "sessions signed up for": lambda pb: SessionNamesRepository(pb).signed_up(),
     "audit log": _audit_page(),
     "audit log people": lambda pb: AdminAuditLogService(pb).list_actors(),
     "other answers": lambda pb: synagogues_shown(pb, [YEAR]),

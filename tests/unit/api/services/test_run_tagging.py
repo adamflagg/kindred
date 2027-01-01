@@ -24,11 +24,11 @@ def _config_row(category: str, subcategory: str | None, config_key: str, value: 
 # ---------------------------------------------------------------------------
 
 
-def _mock_pb_returning(name: str, session_type: str = "main") -> MagicMock:
+def _mock_pb_returning(name: str, tiny_name: str = "S2") -> MagicMock:
     """Build a PB mock whose camp_sessions.get_first_list_item returns this session's record."""
     record = MagicMock()
     record.name = name
-    record.session_type = session_type
+    record.short_name, record.tiny_name = "", tiny_name
     collection = MagicMock()
     collection.get_first_list_item = MagicMock(return_value=record)
     pb = MagicMock()
@@ -46,12 +46,13 @@ async def test_lookup_session_short_name_numbered() -> None:
 
 
 @pytest.mark.asyncio
-async def test_lookup_session_short_name_goes_by_the_session_type() -> None:
+@pytest.mark.parametrize("year", [2026, 2028])
+async def test_lookup_session_short_name_with_no_name_stored_is_campminders(year: int) -> None:
     from api.services.run_tagging import _lookup_session_short_name
 
-    pb = _mock_pb_returning("All-Gender Cabin-Session 2 (7th & 8th grades)", "ag")
-    result = await _lookup_session_short_name(pb, session_cm_id=940000025, year=2026)
-    assert result == "AG 2"
+    pb = _mock_pb_returning("All-Gender Cabin-Session 2 (7th & 8th grades)", tiny_name="")
+    result = await _lookup_session_short_name(pb, session_cm_id=940000025, year=year)
+    assert result == "All-Gender Cabin-Session 2 (7th & 8th grades)"
 
 
 @pytest.mark.asyncio

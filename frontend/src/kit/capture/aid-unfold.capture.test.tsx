@@ -102,6 +102,9 @@ import type { KitFamily } from '../registry/families'
 import { expectFixture } from './fixture'
 import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
 import { CAPTURE_WAIT } from './wait'
+import { storeSessionNames } from '../../test/sessionNames'
+
+storeSessionNames()
 
 const state = vi.hoisted(() => {
   // Annotated, not asserted: the cases below assign other preview shapes.

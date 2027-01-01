@@ -23,6 +23,9 @@ import { intakeRow } from './intakeFixtures'
 import { sessionIndex } from './intakeModel'
 import type { FormResponseOut } from './intakeTypes'
 import { formFixes, ignoredStatus, unlinkedWords, unlinkLine } from './linkedForm'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 const names = sessionIndex(ADULT_SESSIONS, 2027)
 const NAME = 'Rachel Garcia'

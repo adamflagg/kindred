@@ -33,8 +33,8 @@ func TestCarrySessionNamesPostsTheSeason(t *testing.T) {
 	}
 }
 
-// Up to 2027 the old rule names a session, so nothing is carried and FastAPI being down must not fail the sync.
-func TestASeasonTheRuleNamesAsksFastAPINothing(t *testing.T) {
+// Nothing is carried into a season before 2027, so FastAPI being down must not fail a sync of one.
+func TestAPastSeasonAsksFastAPINothing(t *testing.T) {
 	t.Parallel()
 	calls := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -42,11 +42,11 @@ func TestASeasonTheRuleNamesAsksFastAPINothing(t *testing.T) {
 		w.WriteHeader(http.StatusBadGateway)
 	}))
 	t.Cleanup(srv.Close)
-	if err := postCarrySessionNames(context.Background(), srv.URL, 2027); err != nil || calls != 0 {
-		t.Errorf("%d calls and err %v for 2027, want none", calls, err)
+	if err := postCarrySessionNames(context.Background(), srv.URL, 2026); err != nil || calls != 0 {
+		t.Errorf("%d calls and err %v for 2026, want none", calls, err)
 	}
-	if err := postCarrySessionNames(context.Background(), srv.URL, 2028); err == nil || calls != 1 {
-		t.Errorf("%d calls and err %v for 2028, want one that fails", calls, err)
+	if err := postCarrySessionNames(context.Background(), srv.URL, 2027); err == nil || calls != 1 {
+		t.Errorf("%d calls and err %v for 2027, want one that fails", calls, err)
 	}
 }
 

@@ -14,10 +14,10 @@ import (
 // (bunking/session_names.py). FastAPI does it because Session Lineage, which says what a session continues, is there.
 const carrySessionNamesPath = "/api/internal/session-names/carry"
 
-// firstCarriedNamesSeason is the first season whose sessions take names (LAST_RULE_SEASON in
-// bunking/session_name_rule.py is the one before). FastAPI carries nothing into an earlier one, so it is not asked:
-// its being down would fail a sync that lost nothing.
-const firstCarriedNamesSeason = 2028
+// firstCarriedNamesSeason is the first season whose sessions take names (FIRST_CARRIED_SEASON in
+// bunking/session_names.py). FastAPI carries nothing into an earlier one, so it is not asked: its being down would
+// fail a sync that lost nothing.
+const firstCarriedNamesSeason = 2027
 
 var carrySessionNamesClient = &http.Client{Timeout: time.Minute}
 

@@ -43,6 +43,9 @@ import type { FormIntakeRowOut } from '../../components/camperships/intake/intak
 import { KIT_ROW_BTN_MAIN, KIT_ROW_BTN_QUIET } from '../../kit/tokens'
 import { aidPicked, chooseAid } from '../../test/aidPicker'
 import AidFormIntakePage from './AidFormIntakePage'
+import { storeSessionNames } from '../../test/sessionNames'
+
+storeSessionNames()
 
 // The season's sessions (useAidSessionRecords).
 let campSessions: () => Promise<unknown[]> = () => Promise.resolve([])
@@ -521,20 +524,20 @@ describe('Requests › Form intake', () => {
     expect(screen.queryByTestId('find-unlisted')).toBeNull()
   })
 
-  // Ruling 98: the session reads as on Requests, though the cabin it shares "AG 2" with is on no row here.
+  // Ruling 98: the session reads as on Requests, though the other Adult Reg session of its weekend is on no row here.
   describe("a session that shares its tiny name with one only the season's list holds", () => {
-    const FIFTHS = {
+    const ADULTS = {
       session_cm_id: 9300201,
-      name: 'All-Gender Cabin-Session 2 (5th & 6th grades)',
-      session_type: 'ag',
-      program_key: 'summer',
+      name: 'Adult Reg: Family Weekend 1',
+      session_type: 'family_adult',
+      program_key: 'family_camp',
     }
     const SEASON = [
-      { cm_id: 9300201, name: FIFTHS.name, session_type: 'ag' },
+      { cm_id: 9300201, name: ADULTS.name, session_type: 'family_adult' },
       {
         cm_id: 9300202,
-        name: 'All-Gender Cabin-Session 2 (7th & 8th grades)',
-        session_type: 'ag',
+        name: 'Adult Reg: Family Weekend 1 (new)',
+        session_type: 'family_adult',
       },
     ]
     const olivia = intakeRow({
@@ -543,7 +546,7 @@ describe('Requests › Form intake', () => {
       household_label: 'Grace Chen',
       person_cm_id: 1000611,
       camper_name: 'Olivia Chen',
-      enrolled_session_cm_ids: [FIFTHS.session_cm_id],
+      enrolled_session_cm_ids: [ADULTS.session_cm_id],
       needs_look: true,
       look_reasons: ['enrolled_no_request'],
     })
@@ -551,24 +554,24 @@ describe('Requests › Form intake', () => {
     it('reads a step longer on its row once the season is read, and as before until then', async () => {
       let read: (rows: unknown[]) => void = () => undefined
       campSessions = () => new Promise((resolve) => (read = resolve))
-      forms = { ...formsRead([olivia]), sessions: [FIFTHS] }
+      forms = { ...formsRead([olivia]), sessions: [ADULTS] }
       renderAt()
       await screen.findByText('Olivia Chen')
-      expect(within(rowOf('Olivia Chen')).getByText('AG 2')).toBeInTheDocument()
+      expect(within(rowOf('Olivia Chen')).getByText('Family Weekend 1 Adults')).toBeInTheDocument()
       read(SEASON)
-      expect(await within(rowOf('Olivia Chen')).findByText('AG 2 (5-6)')).toBeInTheDocument()
+      expect(await within(rowOf('Olivia Chen')).findByText(ADULTS.name)).toBeInTheDocument()
     })
 
     it('reads a step longer in Find a Camper Not Listed…', async () => {
       campSessions = () => Promise.resolve(SEASON)
-      unlisted = { year: 2027, rows: [olivia], sessions: [FIFTHS] }
+      unlisted = { year: 2027, rows: [olivia], sessions: [ADULTS] }
       renderAt()
       await screen.findByText('Emma Johnson')
       await userEvent.click(screen.getByRole('button', { name: 'Find a Camper Not Listed…' }))
       const panel = screen.getByTestId('find-unlisted')
       await userEvent.type(within(panel).getByRole('searchbox', { name: "A camper's name" }), 'Oli')
       await within(panel).findByText('Olivia Chen')
-      expect(within(panel).getByText(/AG 2 \(5-6\)/)).toBeInTheDocument()
+      expect(within(panel).getByText(new RegExp(ADULTS.name))).toBeInTheDocument()
     })
   })
 

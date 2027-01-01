@@ -77,14 +77,6 @@ again, run the sync (`POST /api/custom/sync/run?year=2026&service=all`, see
 [Troubleshooting](../guides/troubleshooting.md)): it updates rows in place, so nothing needs to be
 deleted first.
 
-### Fill the Sessions' Short and Tiny Names (once)
-```bash
-python -m api.session_names_fill           # lists every row, writes nothing
-python -m api.session_names_fill --write
-```
-Stores the names pages print today on every session up to 2027 that nobody has named. Run it in the API's container;
-back up the database before `--write`. Safe to run twice: it never writes over a name.
-
 ## Testing & Quality Assurance
 
 ### Quick Pre-Commit Checks

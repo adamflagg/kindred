@@ -12,6 +12,9 @@ import { SEASON, SEASON_GROUPS, SEASON_PRICES, seasonDoc } from './programsCosts
 import { priceWords, type ProgramsCostsDoc, type SeasonPrice } from './programsCostsModel'
 import { rulesDraft } from './rulesFixtures'
 import type { StatusWords } from './rulesModel'
+import { storeSessionNames } from '../../../../test/sessionNames'
+
+storeSessionNames()
 
 // jsdom measures every height as 0: the flow is mocked to one column, as Task 10.3's last test pins for the real cut.
 vi.mock('./useFlowColumns', () => ({

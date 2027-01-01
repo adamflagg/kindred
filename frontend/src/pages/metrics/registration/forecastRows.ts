@@ -38,7 +38,7 @@ export function forecastSortValue(
 ): SortValue {
   switch (field) {
     case 'name':
-      return sessionName(s.session_name, s.session_type, 'short', year)
+      return sessionName(s.session_name, 'short', year)
     case 'goal':
       return s.participant_goal
     case 'max':
@@ -81,7 +81,7 @@ export const maxCountsLessThanEnrolled = (
 export const SUMMER_TOTAL = 'Summer total'
 
 export const cabinLabel = (cabin: SessionForecast, year: number) =>
-  `incl. ${sessionName(cabin.session_name, cabin.session_type, 'short', year)}`
+  `incl. ${sessionName(cabin.session_name, 'short', year)}`
 
 export const outsideLabel = (kind: ForecastOutsideRow['kind'], year: number) =>
   kind === 'not_offered' ? `Not offered in ${String(year)}` : 'Second place, same camper'
@@ -212,7 +212,7 @@ export function forecastCsvRows(
   const out: CsvLine[] = []
   for (const section of sections) {
     for (const { session, cabins } of section.groups) {
-      const name = sessionName(session.session_name, session.session_type, 'short', year)
+      const name = sessionName(session.session_name, 'short', year)
       out.push(csvLine(columns, section.label, name, session))
       for (const cabin of cabins)
         out.push(csvLine(columns, section.label, cabinLabel(cabin, year), cabin))

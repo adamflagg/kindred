@@ -185,7 +185,7 @@ class TodaySessionsResponse(BaseModel):
         default_factory=dict,
         description=(
             "Each session's session_type by its name, for this season and each one it is compared with. The answer lists "
-            "sessions by name alone in places, and the page prints a name by its type"
+            "sessions by name alone in places, and this tells a session from any other line"
         ),
     )
     rows: list[TodaySessionRow] = Field(description="This year's sessions in session order (ruling #14)")
@@ -273,7 +273,7 @@ class RecentSignupsResponse(BaseModel):
     today: str = Field(description="The camp-time day the window ends on (YYYY-MM-DD)")
     session_types: dict[str, str] = Field(
         default_factory=dict,
-        description="Each session's session_type by its name: a line lists its sessions by name alone, and the page prints a name by its type",
+        description="Each session's session_type by its name: a line lists its sessions by name alone, and this tells a session from any other line",
     )
     lines: list[RecentSignupLine] = Field(description="At most 6, newest first")
     enrollments: int = Field(description="Enrollments in scope whose Enrolled on day is in the window")

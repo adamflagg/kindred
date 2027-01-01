@@ -13,6 +13,9 @@ import { aidTinyNamer } from '../sessions/sessionShort'
 import { gridRow } from './gridFixtures'
 import { RequestsGrid } from './RequestsGrid'
 import { requestView } from './views'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 const links = { href: () => '/aid/households/1000001', open: vi.fn() }
 
@@ -165,8 +168,8 @@ describe('the Session column with a mark in it', () => {
     expect(sessionWidth()).toBe('136px')
   })
 
-  it('wraps a long name with no mark: two retreats of one season both show theirs whole', () => {
-    const names = ['Teen Winter Retreat', 'Teen Winter Retreat (December)'] as const
+  it('wraps a long name with no mark: two retreats nobody named both show theirs whole', () => {
+    const names = ['Teen Autumn Retreat', 'Teen Autumn Retreat (October)'] as const
     renderGrid(
       [
         aidRow({ session_name: names[0], session_type: 'teen' }),

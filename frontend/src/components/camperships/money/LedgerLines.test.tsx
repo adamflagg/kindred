@@ -14,6 +14,9 @@ import type { AidView } from '../view/asOf'
 import { LedgerFamilies } from './LedgerFamilies'
 import { LEDGER, LEDGER_LINES, RULES_2027 } from './ledgerFixtures'
 import { SOURCES_2027 } from './registryFixtures'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 const downloadSpy = vi.fn()
 vi.mock('../../../utils/csvExport', async (importActual) => ({

@@ -8,6 +8,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
 import { expectFixture } from './fixture'
 import { CAPTURE_WAIT } from './wait'
+import { storeSessionNames } from '../../test/sessionNames'
+
+storeSessionNames()
 
 process.env['TZ'] = 'UTC'
 

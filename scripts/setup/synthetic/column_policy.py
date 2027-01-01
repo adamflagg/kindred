@@ -220,10 +220,8 @@ TABLE_POLICY: dict[str, dict[str, str]] = {
         "price": BLANK,
         "family_rate_standard": BLANK,
         "family_rate_infant": BLANK,
-        # Typed by staff; the fixture carries none, so its sessions read by the rule in code.
-        "short_name": BLANK,
-        "tiny_name": BLANK,
-        "names_given_for": BLANK,
+        # Typed by staff; debrand.name_sessions writes made-up ones over them.
+        **_keep("short_name", "tiny_name", "names_given_for"),
     },
     "bunk_plans": {
         **_RECORD,

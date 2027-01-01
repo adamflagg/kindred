@@ -7,6 +7,9 @@ import { describe, expect, it } from 'vitest'
 import type { SessionLengthBySessionBreakdown } from '../types/metrics'
 import { mergeDataForComparison } from './comparisonUtils'
 import { buildLengthComparisonData, lengthTotalNotes } from './lengthComparisonData'
+import { storeSessionNames } from '../test/sessionNames'
+
+storeSessionNames()
 
 const len = (
   length_category: string,

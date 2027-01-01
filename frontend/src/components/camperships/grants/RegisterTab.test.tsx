@@ -20,6 +20,9 @@ import {
   grantRow,
 } from './grantsFixtures'
 import { RegisterTab } from './RegisterTab'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 vi.mock('../../../lib/pocketbase', () => ({
   pb: { authStore: { token: 'test-jwt', clear: vi.fn() } },

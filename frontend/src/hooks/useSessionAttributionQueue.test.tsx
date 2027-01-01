@@ -46,6 +46,9 @@ vi.mock('react-hot-toast', () => ({
 }))
 
 import { useSessionAttributionQueue } from './useSessionAttributionQueue'
+import { storeSessionNames } from '../test/sessionNames'
+
+storeSessionNames()
 
 const ROW_A = {
   id: 'q1',

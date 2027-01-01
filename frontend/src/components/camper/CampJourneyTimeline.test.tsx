@@ -6,6 +6,9 @@ import { describe, it, expect } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import { CampJourneyTimeline } from './CampJourneyTimeline'
 import type { HistoricalRecord } from '../../hooks/camper/types'
+import { storeSessionNames } from '../../test/sessionNames'
+
+storeSessionNames()
 
 describe('CampJourneyTimeline display rules (spec §8)', () => {
   it('hides the bunk segment for a no-bunk prior year but still lists the row', () => {
@@ -501,6 +504,22 @@ describe('CampJourneyTimeline one-grid layout (owner ruling 2026-09-22, G2)', ()
     for (const cabin of cabins) expect(cabin.parentElement).toBe(grid)
     expect(within(cabins[0] as HTMLElement).getByText('B-4')).toBeInTheDocument()
     expect(within(cabins[2] as HTMLElement).getByText('B-Bet')).toBeInTheDocument()
+  })
+
+  it("does not say a weekend's theme twice where nobody named it", () => {
+    render(
+      <CampJourneyTimeline
+        history={[
+          { year: 2026, sessionName: 'Family Camp 7: Lakeside Weekend', sessionType: 'family' },
+        ]}
+        counts={{ summers: 0, familyWeekends: 1, adultWeekends: 0 }}
+        currentYear={2026}
+        isLoading={false}
+        error={null}
+      />
+    )
+    expect(screen.getByText('Family Camp 7: Lakeside Weekend')).toBeInTheDocument()
+    expect(screen.queryByText('Lakeside Weekend')).toBeNull()
   })
 
   it("stacks a family weekend's subtitle under its name, inside the session cell", () => {

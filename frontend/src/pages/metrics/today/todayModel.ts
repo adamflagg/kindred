@@ -166,7 +166,7 @@ export function scopeRows(
   }
   return rows.map((r) => ({
     key: `${String(r.session_cm_id)}-${r.session_name}`,
-    name: sessionName(r.session_name, r.session_type, 'short', year),
+    name: sessionName(r.session_name, 'short', year),
     sessionCmId: r.session_cm_id,
     sessionType: r.session_type,
     enrolled: r.enrolled,
@@ -341,8 +341,7 @@ export function lengthFill(data: {
   const lengths = data.lengths
   if (!lengths) return null
   const { session_types: types = {}, year } = data
-  const short = (r: ApiTodaySessionRow) =>
-    sessionName(r.session_name, r.session_type, 'short', year)
+  const short = (r: ApiTodaySessionRow) => sessionName(r.session_name, 'short', year)
   const camp = data.rows.filter((r) => hasLength(r.session_type))
   const rows = lengths.rows.map((l): LengthFillRow => {
     const here = camp.filter((r) => l.session_cm_ids.includes(r.session_cm_id))

@@ -14,6 +14,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { JotformPanel } from './JotformPanel'
 import { aidPicked, chooseAid, queryAidPicker } from '../../../test/aidPicker'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 /** The panel at its route, optionally with a `?session=` tab selected. */
 function renderPanel(search = '') {

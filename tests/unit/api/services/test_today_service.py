@@ -984,7 +984,7 @@ class TestRecentSignupsScope:
 
     @pytest.mark.asyncio
     async def test_the_type_of_every_session_listed_is_given(self) -> None:
-        """The page prints a name by its type, and a line lists its sessions by name alone."""
+        """A line lists its sessions by name alone; the type tells a session from any other line."""
         repo = MagicMock()
         repo.fetch_sessions = AsyncMock(return_value=_current_2027())
         repo.fetch_status_history = AsyncMock(return_value=[])
@@ -1300,7 +1300,7 @@ class TestFoldedSessionFill:
 
     @pytest.mark.asyncio
     async def test_every_name_last_years_lists_hold_has_a_type(self) -> None:
-        """The page prints a session's name by its type, and last year's lists carry names alone (#2790)."""
+        """Last year's lists carry names alone; the type tells a session from any other line."""
         result = await _folding_service().session_fill(
             2027, ["main", "embedded", "ag", "quest"], today=date(2026, 11, 21)
         )

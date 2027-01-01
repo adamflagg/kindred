@@ -15,6 +15,9 @@ import type {
 import { downloadCsv } from '../../../utils/csvExport'
 import { setSessionNames } from '../../../utils/sessionNameBook'
 import { DELTA_INK } from '../../../utils/deltaTokens'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 const mockFetch = vi.fn()
 vi.mock('../../../hooks/useCurrentYear', () => ({
@@ -359,7 +362,7 @@ describe('Forecast by session', () => {
       lengths: null,
     })
     const table = await sessionTable()
-    setSessionNames([])
+    storeSessionNames()
     expect(table).toHaveTextContent('44 together with Three S')
     expect(table).toHaveTextContent('counted with Three N')
   })

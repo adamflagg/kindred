@@ -1215,7 +1215,7 @@ export default function CamperDetailsPanel({
                                 )}
                                 <Calendar className="h-2.5 w-2.5 flex-shrink-0" />
                                 <span className="min-w-0 truncate">
-                                  {sessionName(entry.name, entry.sessionType, 'short', currentYear)}
+                                  {sessionName(entry.name, 'short', currentYear)}
                                 </span>
                                 {entry.bunkName && (
                                   <>

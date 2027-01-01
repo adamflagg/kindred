@@ -25,6 +25,9 @@ import {
   resetBackend,
   update,
 } from '../../../test/seasonSetupBackend'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 vi.mock(
   '../../../lib/pocketbase',

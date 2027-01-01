@@ -22,6 +22,9 @@ import {
   todoParts,
   todoText,
 } from './sessionsAndTodo'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 const S2 = 2000102
 const S3 = 2000103

@@ -12,6 +12,9 @@ import { AddRequestEditor } from './AddRequestEditor'
 import { EMMA, FC2, OKAFOR_HH, RILEY, SESSIONS, S3, TWR, WFC } from './intakeFixtures'
 import { KIT_EDITOR, KIT_EDITOR_ON_WHITE } from '../../../kit/tokens'
 import { sessionIndex, targetFromRow } from './intakeModel'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 vi.mock('../../../lib/pocketbase', () => ({
   pb: { authStore: { token: 'test-jwt', clear: vi.fn() } },

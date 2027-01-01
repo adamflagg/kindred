@@ -14,6 +14,9 @@ import {
   type CardRow,
 } from './programsCostsModel'
 import { SEASON, SEASON_GROUPS, SEASON_PRICES, seasonDoc } from './programsCostsSeasonFixtures'
+import { storeSessionNames } from '../../../../test/sessionNames'
+
+storeSessionNames()
 
 const view = (doc = seasonDoc(), sessions = SEASON) =>
   cardView(withSeasonPrices(doc, SEASON_PRICES), SEASON_GROUPS, sessions, new Set())

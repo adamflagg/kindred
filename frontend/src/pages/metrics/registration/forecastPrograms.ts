@@ -13,8 +13,8 @@ import { csvLine, outsideLabel, type CsvColumns, type CsvLine } from './forecast
 type NamedProgram = Pick<ApiProgramForecast, 'name' | 'program_type'>
 
 /** As the summer rows are named. A weekend's theme moves between numbers, so it is in the second line (`rowWords`). */
-export const programName = ({ name, program_type }: NamedProgram, year: number) =>
-  sessionName(name, program_type, 'short', year)
+export const programName = ({ name }: Pick<NamedProgram, 'name'>, year: number) =>
+  sessionName(name, 'short', year)
 
 /** `programName` over programs of one season: two that would print the same both print in full (kindred#2790). */
 export function programNamer(

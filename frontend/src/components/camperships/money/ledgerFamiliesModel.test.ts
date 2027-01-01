@@ -12,6 +12,9 @@ import {
   unclassifiedNote,
   withAllAndSent,
 } from './ledgerFamiliesModel'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 describe('unclassifiedNote', () => {
   // Final UX (mock money-ledger.html `unclWords`): the note now starts "Outside grants" because it
@@ -140,9 +143,9 @@ describe('householdCampersWords', () => {
     ).toBe('FC4 · household')
   })
 
-  it('keeps two weekends whose tiny names are the same apart', () => {
+  it('writes out a weekend nobody named beside one staff did', () => {
     expect(
       householdCampersWords([], [family('2021 Family Camp 6'), family('Family Camp 6')], 2027)
-    ).toBe('2021 Family Camp 6, Family Camp 6 · household')
+    ).toBe('2021 Family Camp 6, FC6 · household')
   })
 })

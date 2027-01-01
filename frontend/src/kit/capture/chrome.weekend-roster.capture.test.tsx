@@ -7,6 +7,9 @@ import { describe, it, vi } from 'vitest'
 
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
+import { storeSessionNames } from '../../test/sessionNames'
+
+storeSessionNames()
 
 const FAMILY_CAMP_1 = {
   session_id: 'sess_1',

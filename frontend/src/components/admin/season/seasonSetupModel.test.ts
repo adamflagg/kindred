@@ -21,6 +21,9 @@ import {
   type SetupSession,
   type ShownRow,
 } from './seasonSetupModel'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 const session = (
   cm_id: number,
@@ -162,7 +165,7 @@ describe('setupNames', () => {
       'Second Session',
       'Hebrew 1',
     ])
-    setSessionNames([])
+    storeSessionNames()
   })
 })
 

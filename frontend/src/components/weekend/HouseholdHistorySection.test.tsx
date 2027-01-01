@@ -26,6 +26,9 @@ import { MemoryRouter } from 'react-router'
 
 import type { HouseholdJourney, HouseholdJourneyRow } from '../../types/lodging'
 import { HouseholdHistorySection } from './HouseholdHistorySection'
+import { storeSessionNames } from '../../test/sessionNames'
+
+storeSessionNames()
 
 // A linked child's name is a `<Link>` (kindred#2329), which throws outside a
 // Router context — the modal is closed by default in most of these tests,
@@ -476,7 +479,7 @@ describe('the weekend line', () => {
     expect(weekendsFor(2025)).toBe('RSC')
   })
 
-  it('writes two weekends out longer when both would read the same', () => {
+  it('writes out a weekend nobody named beside one staff did', () => {
     show([
       _row({
         year: 2021,
@@ -487,7 +490,7 @@ describe('the weekend line', () => {
       }),
     ])
 
-    expect(weekendsFor(2021)).toBe('2021 Family Camp 6 · Family Camp 6')
+    expect(weekendsFor(2021)).toBe('2021 Family Camp 6 · FC6')
   })
 
   it('never prints a bare CampMinder id when a name has no abbreviation', () => {

@@ -431,8 +431,6 @@ export interface RetentionRateBarItem {
   baseCount: number
   returnedCount: number
   id?: string | number // Optional identifier for drilldown (e.g., session_cm_id, grade number)
-  /** A session's bar: its session_type, by which the axis shortens its name. */
-  sessionType?: string
   /** Last year's rate for the same row (#3207 PR 11): same point while live, final after. */
   priorRate?: number | null
 }

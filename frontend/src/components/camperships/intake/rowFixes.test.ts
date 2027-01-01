@@ -10,6 +10,9 @@ import { became, intakeRow } from './intakeFixtures'
 import { sessionIndex } from './intakeModel'
 import { chipFix, rowFixes } from './rowFixes'
 import { sessionLines } from './sessionsAndTodo'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 const S2 = 2000102
 const S3 = 2000103

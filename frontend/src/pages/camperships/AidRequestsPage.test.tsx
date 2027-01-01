@@ -25,6 +25,9 @@ import type {
   ApiAidToday,
 } from '../../types/api-types'
 import AidRequestsPage from './AidRequestsPage'
+import { storeSessionNames } from '../../test/sessionNames'
+
+storeSessionNames()
 
 const download = vi.fn()
 vi.mock('../../utils/csvExport', async (importActual) => ({
@@ -273,18 +276,22 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
   })
 
   // Owner, 2026-12-23 (#2790): the season decides, so the one row that is here still says which cabin it means.
-  it("says which of the season's two all-gender cabins a row is in, once the sessions are read", () => {
-    const [name, other] = ['7th & 8th', '5th & 6th'].map(
-      (grades) => `All-Gender Cabin-Session 2 (${grades} grades)`
-    ) as [string, string]
-    const row = gridRow({ request_id: 'reqagcabin00001', session_name: name, session_type: 'ag' })
+  it("says which of a weekend's two Adult Reg sessions a row is in, once the sessions are read", () => {
+    const [name, other] = ['Adult Reg: Family Weekend 1', 'Adult Reg: Family Weekend 1 (new)']
+    const row = gridRow({
+      request_id: 'reqagcabin00001',
+      session_name: name,
+      session_type: 'family_adult',
+    })
     grid = { data: { ...LIVE, rows: [row] }, isLoading: false, error: null }
     const { unmount } = renderAt('/aid/requests')
-    expect(screen.getByText('AG 2')).toBeInTheDocument()
+    expect(screen.getByText('Family Weekend 1 Adults')).toBeInTheDocument()
     unmount()
-    seasonSessions = new Map([name, other].map((n, i) => [i, { name: n, session_type: 'ag' }]))
+    seasonSessions = new Map(
+      [name, other].map((n, i) => [i, { name: n, session_type: 'family_adult' }])
+    )
     renderAt('/aid/requests')
-    expect(screen.getByText('AG 2 (7-8)')).toBeInTheDocument()
+    expect(screen.getByText(name)).toBeInTheDocument()
   })
 
   // Spec §12.2: footnote 5 only when the rows shown hold outside money.

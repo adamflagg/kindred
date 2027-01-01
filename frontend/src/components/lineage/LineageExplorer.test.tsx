@@ -38,6 +38,9 @@ vi.mock('../../hooks/lineage/useLineageExplorer', () => ({ useLineageExplorer: (
 
 import { LineageExplorer } from './LineageExplorer'
 import { PAYLOAD } from './testPayload'
+import { storeSessionNames } from '../../test/sessionNames'
+
+storeSessionNames()
 
 let search = ''
 function Where() {

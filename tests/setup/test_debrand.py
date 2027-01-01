@@ -5,6 +5,7 @@ De-branding strips camp-identifying language from the surviving subset:
 - a final token scrub replaces any residual brand token across ALL text columns.
 """
 
+import gzip
 import importlib
 import json
 import sqlite3
@@ -47,6 +48,31 @@ def test_relabel_makes_names_generic(debrand, tmp_path):
     assert names[0].startswith("Session")
     assert bunk.startswith("Cabin")
     assert div.startswith("Division")
+
+
+def test_relabel_names_every_session_as_staff_would(debrand, tmp_path):
+    """Stored, since a session with no names prints CampMinder's; and never a name somebody really typed."""
+    db = tmp_path / "x.db"
+    conn = sqlite3.connect(db)
+    conn.execute("CREATE TABLE camp_sessions (name TEXT, short_name TEXT, tiny_name TEXT, names_given_for TEXT)")
+    conn.execute("INSERT INTO camp_sessions VALUES ('Wildwood Quest', 'Wildwood', 'WQ', 'Wildwood Quest')")
+    conn.execute("INSERT INTO camp_sessions VALUES ('Sierra Session', '', '', '')")
+    conn.commit()
+    debrand.relabel_db(str(db))
+    rows = conn.execute("SELECT * FROM camp_sessions").fetchall()
+    conn.close()
+    assert rows == [("Session 1", "Session 1", "S1", "Session 1"), ("Session 2", "Session 2", "S2", "Session 2")]
+
+
+def test_the_committed_fixtures_sessions_have_their_names(tmp_path):
+    artifact = Path(__file__).resolve().parents[1] / "fixtures" / "synthetic_pb" / "data.db.gz"
+    db = tmp_path / "data.db"
+    db.write_bytes(gzip.decompress(artifact.read_bytes()))
+    conn = sqlite3.connect(db)
+    rows = conn.execute("SELECT name, short_name, tiny_name, names_given_for FROM camp_sessions").fetchall()
+    conn.close()
+    assert rows
+    assert [r[1:] for r in rows] == [(r[0], r[0].replace("Session ", "S"), r[0]) for r in rows]
 
 
 def test_scrub_token_is_case_insensitive(debrand, tmp_path):

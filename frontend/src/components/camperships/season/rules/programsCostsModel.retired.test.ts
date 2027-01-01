@@ -4,6 +4,9 @@ import type { CatalogSession } from '../../../../hooks/camperships/useAidSession
 import { CATALOG, GROUPS, pcDoc } from './programsCostsFixtures'
 import { cardNames, cardView, notOpenNames, rowsOf } from './programsCostsModel'
 import { offeredSessionIds } from './rulesModel'
+import { storeSessionNames } from '../../../../test/sessionNames'
+
+storeSessionNames()
 
 const ids = (view: ReturnType<typeof cardView>) => [
   ...view.groups.flatMap((g) => [...g.running, ...g.notRunning].map((r) => r.session.cmId)),
@@ -22,7 +25,7 @@ describe('cardView retired sessions (OD-08)', () => {
     expect(ids(cardView(pcDoc(), GROUPS, retired, new Set()))).not.toContain(1000102)
   })
 
-  it('names a weekend in full when a retired one shares its short name, as the Weekend list does', () => {
+  it('keeps the name staff gave a weekend beside a retired one with the same, as the Weekend list does', () => {
     const weekend = CATALOG.find((s) => s.type === 'family')!
     const [kept, gone] = ['Family Camp 9: Harvest', 'Family Camp 9: Lanterns']
     const sessions: CatalogSession[] = [
@@ -31,10 +34,10 @@ describe('cardView retired sessions (OD-08)', () => {
     ]
     const rows = rowsOf(cardView(pcDoc(), GROUPS, sessions, new Set()))
     const row = rows.find((r) => r.session.cmId === weekend.cmId)
-    expect(row?.shortName).toBe(kept)
+    expect(row?.shortName).toBe('Family Camp 9')
   })
 
-  it('names two class cohorts apart where they share a short name, and the not-open line says it once', () => {
+  it('names two class cohorts nobody named whole, on the not-open line too', () => {
     const [school] = CATALOG
     if (school === undefined) throw new Error('fixture')
     const cohorts = ['Family School - East Bay cohort', 'Family School - East Bay Saturday cohort']
@@ -47,7 +50,7 @@ describe('cardView retired sessions (OD-08)', () => {
     )
     expect(rows).toHaveLength(2)
     expect(rows.map((r) => cardNames(r).name)).toEqual(rows.map((r) => r.session.name))
-    expect(notOpenNames(rows).map((n) => n.name)).toEqual(['Family School EB'])
+    expect(notOpenNames(rows).map((n) => n.name)).toEqual(rows.map((r) => r.session.name))
   })
 
   it("does not promote a retired parent's AG session to a row of its own", () => {

@@ -4,6 +4,9 @@ import { gridRow, roundOut, ROW_LIAM, ROW_OLIVIA, ROW_RILEY, ROW_SAMUEL } from '
 import * as ticks from './ticks'
 import { acceptedTarget, doneWords, hiddenTicks, tickPlan, tickWords } from './ticks'
 import { aidTinyNamer } from '../sessions/sessionShort'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 /** Riley, not cancelled: a second checkable family (its fixture's CampMinder cancellation refuses a check since #3023). */
 const RILEY = { ...ROW_RILEY, cancellation: null }

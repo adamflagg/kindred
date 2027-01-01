@@ -1,8 +1,8 @@
 """What Kindred calls each session of a season: a short name for most pages, a tiny one for a cell with no room.
 
 Staff type them on Manage > Registration, and they are stored on the session's own `camp_sessions` row. This module
-holds the rules and does no I/O: what each box holds (`session_boxes`), what a save may hold (`checked_names`), what a new season's session starts with
-(`carried_names`), and the one-time fill of the seasons the old rule named (`filled_names`).
+holds the rules and does no I/O: what each box holds (`session_boxes`), what a save may hold (`checked_names`) and what
+a new season's session starts with (`carried_names`).
 
 What a page prints from them: `bunking/session_name.py`. An Adult Reg session has no names of its own: it reads as its
 weekend plus "Adults".
@@ -12,16 +12,18 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Any, Final
 
 from bunking.session_lineage import SCOPE_TYPES, SessionLineages
-from bunking.session_name import shown_name
-from bunking.session_name_rule import LAST_RULE_SEASON, Form, rule_name, without_year
+from bunking.session_name import Form, shown_name
 
 SHORT_MAX: Final = 28
 TINY_MAX: Final = 12
 ADULT_REG_TYPE: Final = "family_adult"
+# The first season whose new sessions take last season's names. One before it, synced again, keeps what staff left it
+# with. `firstCarriedNamesSeason` in pocketbase/sync/sessions_carry_names.go is the same season.
+FIRST_CARRIED_SEASON: Final = 2027
 
 
 @dataclass(frozen=True)
@@ -94,9 +96,7 @@ def _has_box(session: NamedSession, holders: Collection[int]) -> bool:
 
 
 def _shown(session: NamedSession, names: Names, form: Form) -> str:
-    return shown_name(
-        session.year, session.name, session.session_type, form, short_name=names.short, tiny_name=names.tiny
-    )
+    return shown_name(session.name, form, short_name=names.short, tiny_name=names.tiny)
 
 
 def _stored(session: NamedSession) -> Names:
@@ -117,24 +117,13 @@ class SessionBox:
 
 
 def session_boxes(season: Sequence[NamedSession], holders: Collection[int]) -> list[SessionBox]:
-    """A season's boxes, in date order. Up to `LAST_RULE_SEASON` one with no short name holds what the one-time fill would
-    store, which is what its pages show, so it is not listed as missing before the fill has run or once it is cleared."""
-    boxes = sorted((s for s in season if _has_box(s, holders)), key=lambda s: (s.start_date, s.cm_id))
-    ruled: dict[int, Names] = {}
-    if boxes and boxes[0].year <= LAST_RULE_SEASON:
-        cleared = [s if s.short_name else replace(s, tiny_name="", names_given_for="") for s in boxes]
-        # Without who signed up, which only tells one season's unused copies apart.
-        filled = filled_names(cleared, {s.cm_id for s in boxes}, holders)
-        ruled = {f.session.cm_id: f.names for f in filled}
+    """A season's boxes, in date order. A name staff cleared stays blank."""
 
     def box(s: NamedSession) -> SessionBox:
-        rule = ruled.get(s.cm_id, NO_NAMES)
         renamed = _stored(s) != NO_NAMES and s.names_given_for != s.name
-        return SessionBox(
-            s, Names(s.short_name or rule.short, s.tiny_name or rule.tiny), s.names_given_for if renamed else ""
-        )
+        return SessionBox(s, _stored(s), s.names_given_for if renamed else "")
 
-    return [box(s) for s in boxes]
+    return [box(s) for s in sorted((s for s in season if _has_box(s, holders)), key=lambda s: (s.start_date, s.cm_id))]
 
 
 # -- a save --------------------------------------------------------------------------------------------------------------
@@ -247,59 +236,3 @@ def _free(cm_id: int, names: Names, boxes: Mapping[int, NamedSession], after: Ma
     if not names.short or _problem(cm_id, Names(names.short, ""), boxes, after) is not None:
         return NO_NAMES
     return names if _problem(cm_id, names, boxes, after) is None else Names(names.short, "")
-
-
-# -- the one-time fill ---------------------------------------------------------------------------------------------------
-
-
-@dataclass(frozen=True)
-class FilledNames:
-    """What the fill stores for one session (both blank: nothing), and why a name was left out."""
-
-    session: NamedSession
-    names: Names
-    note: str
-
-
-def filled_names(
-    season: Sequence[NamedSession], signed_up: Collection[int], holders: Collection[int]
-) -> list[FilledNames]:
-    """One season's sessions that nobody has named, each with the names its pages print today.
-
-    The year in front of a weekend's name goes ("2021 Family Camp 2"). `signed_up` is the sessions somebody ever signed
-    up for: one nobody did gives way to one of the same name, since one season holds an unused second copy of every
-    weekend. A name over the limit, or one that two sessions print, is left out: the page goes on printing what it does.
-    """
-    if any(s.year > LAST_RULE_SEASON for s in season):
-        raise ValueError(f"The fill names seasons up to {LAST_RULE_SEASON} only")
-    boxes = {s.cm_id: s for s in season if s.session_type != ADULT_REG_TYPE and s.cm_id not in holders}
-    unnamed = [s for s in boxes.values() if not s.names_given_for and _stored(s) == NO_NAMES]
-    rule = {s.cm_id: _rule_names(s) for s in unnamed}
-    used = {_same(rule[s.cm_id].short) for s in unnamed if s.cm_id in signed_up}
-    spare = {s.cm_id for s in unnamed if s.cm_id not in signed_up and _same(rule[s.cm_id].short) in used}
-    # Only names that are, or will be, stored can be in the way.
-    after = {s.cm_id: _stored(s) for s in boxes.values() if _stored(s) != NO_NAMES}
-    after |= {cm_id: names for cm_id, names in rule.items() if cm_id not in spare}
-    return [
-        FilledNames(s, NO_NAMES, "no name: nobody signed up, and another session has its name")
-        if s.cm_id in spare
-        else _filled(s, rule[s.cm_id], boxes, after)
-        for s in unnamed
-    ]
-
-
-def _rule_names(session: NamedSession) -> Names:
-    name = without_year(session.name) if session.session_type == "family" else session.name
-    short, tiny = (_tidy(rule_name(name, session.session_type, form)) for form in ("short", "tiny"))
-    return Names(short, "" if tiny == short else tiny)
-
-
-def _filled(
-    s: NamedSession, names: Names, boxes: Mapping[int, NamedSession], after: Mapping[int, Names]
-) -> FilledNames:
-    others = {cm_id: boxes[cm_id] for cm_id in after}
-    if problem := _problem(s.cm_id, Names(names.short, ""), others, after):
-        return FilledNames(s, NO_NAMES, f"no name: {problem}")
-    if problem := _problem(s.cm_id, names, others, after):
-        return FilledNames(s, Names(names.short, ""), f"no tiny name: {problem}")
-    return FilledNames(s, names, "" if names.tiny else "no tiny name: the short one shows")

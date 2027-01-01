@@ -162,7 +162,7 @@ class TestAPastDateCountsEnrolled:
         assert (result.sessions[0].prior_year_count, result.sessions[0].two_year_prior_count) == (1, 2)
 
     async def test_the_answer_types_every_session_it_can_name(self) -> None:
-        """The notes list sessions by name alone, last year's too; the page prints a name by its type (#2790)."""
+        """The notes list sessions by name alone, last year's too; the type tells a session from any other line."""
         result = await Seasons({2026: [camper(1, "2025-11-12", "2025-11-18")]}).forecast()
 
         assert result.session_types == {"Session 1": "main", "Quest 1": "quest", "Counselor In-Training": "scit"}

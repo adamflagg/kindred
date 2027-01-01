@@ -38,17 +38,18 @@ export function journeyRowsFromHistory(
     const prevYear = idx > 0 ? history[idx - 1]?.year : startsYearRun
     const showYear = prevYear !== record.year
     const status = journeyRowStatus(record.attendeeStatus)
-    const subtitle = isFamilySessionType(record.sessionType)
-      ? weekendSubtitle(record.sessionName)
-      : ''
+    const session = sessionName(record.sessionName, 'short', record.year)
+    // A weekend nobody named shows CampMinder's whole name, which says its theme already
+    const subtitle =
+      isFamilySessionType(record.sessionType) && session !== record.sessionName
+        ? weekendSubtitle(record.sessionName)
+        : ''
     return {
       key: `${record.year}-${record.sessionName}-${idx}`,
       year: record.year,
       showYear,
       isCurrentYear,
-      session:
-        sessionName(record.sessionName, record.sessionType, 'short', record.year) ||
-        'Unknown Session',
+      session: session || 'Unknown Session',
       subtitle: subtitle.length > 0 ? subtitle : undefined,
       // Housing only for enrolled rows that actually have a label. No-label
       // prior years (teen / 2022 gap / unresolved housing) get an empty cell.

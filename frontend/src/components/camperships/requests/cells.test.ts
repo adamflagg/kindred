@@ -15,6 +15,9 @@ import {
   SESSION_UNCLEAR_TITLE,
   sessionCell,
 } from './cells'
+import { storeSessionNames } from '../../../test/sessionNames'
+
+storeSessionNames()
 
 describe('sessionCell (§14: tiny everywhere, the full name in the title)', () => {
   it('reads the ruled tiny words and titles the full name', () => {
@@ -40,7 +43,7 @@ describe('sessionCell (§14: tiny everywhere, the full name in the title)', () =
         }),
         aidTinyNamer([], 2027)
       ).text
-    ).toBe('AG 2')
+    ).toBe('AG 2 (7-8)') // no tiny name: the short one
   })
 
   // Owner 2026-10-10 ("approved to combine SCIT"): both In-Training sessions read "SCIT" in Camperships.
