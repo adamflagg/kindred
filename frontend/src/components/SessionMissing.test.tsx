@@ -43,6 +43,12 @@ describe('SessionMissing', () => {
     expect(screen.queryByRole('button', { name: 'Back to 2026' })).not.toBeInTheDocument()
   })
 
+  it('offers no way back to the season already on screen', () => {
+    show({ status: 'none', from: { ...FROM, year: 2027 } })
+    expect(screen.getByText('Session 3a has no 2027 session')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Back to/ })).not.toBeInTheDocument()
+  })
+
   it('shows Try again when the lineage did not load', () => {
     const retry = vi.fn()
     show({ status: 'failed', error: new Error('down'), retry })

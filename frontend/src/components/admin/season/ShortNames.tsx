@@ -36,6 +36,8 @@ type Edit = (cells: SeasonEdits) => void
 interface ListProps {
   readonly list: readonly ShownNames[]
   readonly all: readonly ShownNames[]
+  /** An empty short name is amber; false on a past season. */
+  readonly flagMissing: boolean
   readonly onEdit: Edit
 }
 
@@ -55,10 +57,12 @@ function Head() {
 function NameRow({
   s,
   all,
+  flagMissing,
   onEdit,
 }: {
   readonly s: ShownNames
   readonly all: ListProps['all']
+  readonly flagMissing: boolean
   readonly onEdit: Edit
 }) {
   const example = exampleFor(s, all)
@@ -111,7 +115,12 @@ function NameRow({
         )}
         {s.kept && <span className={KIT_SMALL}>Kept</span>}
       </span>
-      {nameBox('short_name', 'Short name', s.short, s.short === '' || s.shortProblem !== null)}
+      {nameBox(
+        'short_name',
+        'Short name',
+        s.short,
+        (flagMissing && s.short === '') || s.shortProblem !== null
+      )}
       {nameBox('tiny_name', 'Tiny', s.tiny, s.tinyProblem !== null)}
       {s.problem !== null && (
         <p className="col-span-2 col-start-3 pb-[3px] text-xs text-red-600 dark:text-red-400">
@@ -123,7 +132,7 @@ function NameRow({
 }
 
 /** The few that need a name, in date order over two columns. */
-function ShortList({ list, all, onEdit }: ListProps) {
+function ShortList({ list, ...row }: ListProps) {
   const half = Math.ceil(list.length / 2)
   return (
     <div className={COLUMNS}>
@@ -133,7 +142,7 @@ function ShortList({ list, all, onEdit }: ListProps) {
             <div key={i}>
               <Head />
               {column.map((s) => (
-                <NameRow key={s.cm_id} s={s} all={all} onEdit={onEdit} />
+                <NameRow key={s.cm_id} s={s} {...row} />
               ))}
             </div>
           )
@@ -143,7 +152,7 @@ function ShortList({ list, all, onEdit }: ListProps) {
 }
 
 /** Many sessions, in the card's own groups. */
-function GroupedList({ list, all, onEdit }: ListProps) {
+function GroupedList({ list, ...row }: ListProps) {
   return (
     <div className={COLUMNS}>
       {GROUP_COLUMNS.map((groups) => {
@@ -158,7 +167,7 @@ function GroupedList({ list, all, onEdit }: ListProps) {
                 <div key={group}>
                   <div className={`${KIT_PANEL_HEAD} pt-0.5`}>{group}</div>
                   {rows.map((s) => (
-                    <NameRow key={s.cm_id} s={s} all={all} onEdit={onEdit} />
+                    <NameRow key={s.cm_id} s={s} {...row} />
                   ))}
                 </div>
               ))}
@@ -173,11 +182,14 @@ function GroupedList({ list, all, onEdit }: ListProps) {
 export function ShortNames({
   sessions,
   adultReg,
+  flagMissing,
   onEdit,
 }: {
   readonly sessions: readonly ShownNames[]
   /** The season has Adult Reg sessions, which take their weekend's names. */
   readonly adultReg: boolean
+  /** Say how many names are missing. */
+  readonly flagMissing: boolean
   readonly onEdit: Edit
 }) {
   const [open, setOpen] = useState(false)
@@ -188,7 +200,7 @@ export function ShortNames({
   const missing = listed.filter((s) => s.short_name === '').length
   const toCheck = listed.length - missing
   const fits = fitting(listed)
-  const lists = { all: sessions, onEdit }
+  const lists = { all: sessions, flagMissing, onEdit }
   const adultLine = adultReg && (
     <p className={`${KIT_SMALL} py-1`}>
       Adult Reg reads its weekend&apos;s short name plus &quot;Adults&quot;, so it has no box.
@@ -210,7 +222,7 @@ export function ShortNames({
     <div data-short-names="" className="border-border mb-2 border-b pb-2">
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
         <h3 className={KIT_CARD_HEADING}>Short names</h3>
-        {missing > 0 && (
+        {flagMissing && missing > 0 && (
           <StatusPill tone="amber">
             {missing} of {sessions.length} missing
           </StatusPill>

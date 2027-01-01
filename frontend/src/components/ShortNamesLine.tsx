@@ -11,6 +11,7 @@ import { usePermissions } from '../hooks/usePermissions'
 import { useSessionNames } from '../hooks/useSessionNames'
 import { KIT_LINK_SM } from '../kit/tokens'
 import { keepSeason } from '../utils/programUrls'
+import { flagsMissingNames } from './shortNamesTypes'
 
 interface Props {
   /** The season on screen. */
@@ -22,7 +23,7 @@ interface Props {
 
 export function ShortNamesLine(props: Props) {
   const { configuredYear } = useCurrentYear()
-  return configuredYear && props.year >= configuredYear ? <Line {...props} /> : null
+  return flagsMissingNames(props.year, configuredYear) ? <Line {...props} /> : null
 }
 
 function Line({ year, types, className = '' }: Props) {

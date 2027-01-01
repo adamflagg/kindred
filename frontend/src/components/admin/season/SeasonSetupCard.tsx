@@ -37,6 +37,7 @@ import {
   type SeasonEdits,
   type SeasonField,
 } from './seasonSetupModel'
+import { flagsMissingNames } from '../../shortNamesTypes'
 import { ShortNames } from './ShortNames'
 import { editNames, nameChanges, namesShown, withTypedNames } from './shortNamesModel'
 import { useCopyFromLastYear, type CopyGroup } from './useCopyFromLastYear'
@@ -62,7 +63,7 @@ function failureWords({ saved, failed, goalsLeft }: SaveOutcome): string {
 }
 
 export function SeasonSetupCard() {
-  const { currentYear: year } = useCurrentYear()
+  const { currentYear: year, configuredYear } = useCurrentYear()
   const { loaded, error, refreshFailed, retry, save } = useSeasonSetup(year)
   const [editsByYear, setEditsByYear] = useState<Readonly<Record<number, SeasonEdits>>>({})
   const [busy, setBusy] = useState<'saving' | 'copying' | null>(null)
@@ -202,6 +203,7 @@ export function SeasonSetupCard() {
         <ShortNames
           sessions={names}
           adultReg={rows.some((r) => r.hasAdultReg)}
+          flagMissing={flagsMissingNames(year, configuredYear)}
           onEdit={(cells) => {
             setEdits((held) => editNames(names, held, cells))
           }}

@@ -92,6 +92,34 @@ describe('SeasonSetupCard: short names', () => {
     expect(names.getByText('Family Camp')).toBeInTheDocument()
   })
 
+  it('flags no missing name on a past season, and keeps every box', async () => {
+    season([1, FC1, 'family', 'Family Camp 1', 'FC1'], [5, FC5, 'family'])
+    renderSeasonSetup(YEAR, YEAR + 1)
+    const names = within(await block())
+    expect(box(`${FC5} Short name`)).toHaveValue('')
+    expect(names.queryByText(/missing/)).toBeNull()
+    expect(box(`${FC5} Short name`)).not.toBeInvalid()
+    await userEvent.type(box(`${FC5} Short name`), 'Family Camp 5')
+    await userEvent.click(saveButton())
+    expect(await screen.findByText('All 2 typed.')).toBeInTheDocument()
+    expect(namePuts()).toEqual([[{ cm_id: 5, short_name: 'Family Camp 5', tiny_name: '' }]])
+  })
+
+  it('flags a missing name on the current season, and its empty box', async () => {
+    season([1, FC1, 'family', 'Family Camp 1', 'FC1'], [5, FC5, 'family'])
+    renderSeasonSetup(YEAR, YEAR)
+    expect(within(await block()).getByText('1 of 2 missing')).toBeInTheDocument()
+    expect(box(`${FC5} Short name`)).toBeInvalid()
+  })
+
+  it('still marks a name that cannot be saved on a past season', async () => {
+    season([1, FC1, 'family', 'Family Camp 1', 'FC1'], [5, FC5, 'family'])
+    renderSeasonSetup(YEAR, YEAR + 1)
+    await userEvent.type(await findBox(`${FC5} Short name`), 'family camp 1')
+    expect(box(`${FC5} Short name`)).toBeInvalid()
+    expect(saveButton()).toBeDisabled()
+  })
+
   it('is one line when every session has a name', async () => {
     season([1, FC1, 'family', 'Family Camp 1', 'FC1'])
     renderSeasonSetup(YEAR)
