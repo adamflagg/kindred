@@ -158,6 +158,13 @@ describe('the Party cell', () => {
     expect(wash).toHaveClass('has-[>button:focus-visible]:ring-2')
   })
 
+  it('stands over the next row while its control has the focus, so the ring is whole', () => {
+    // The ring reaches 1px past the cell's bottom line. The next row's Party cell
+    // is positioned and opaque too, and comes later, so it would paint over it.
+    const { party: cell } = draw(party())
+    expect(cell).toHaveClass('has-[>div>button:focus-visible]:z-[1]')
+  })
+
   it.each([
     [true, 'Returning family'],
     [false, 'First-time family'],
