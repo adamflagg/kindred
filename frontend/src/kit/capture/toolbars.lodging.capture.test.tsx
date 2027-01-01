@@ -178,7 +178,6 @@ beforeEach(() => {
         session_type: 'adult',
         start_date: '2026-10-15 07:00:00.000Z',
         end_date: '2026-10-18 07:00:00.000Z',
-        status: 'cancelled',
       },
       {
         session_id: 'sess_1',
@@ -187,7 +186,6 @@ beforeEach(() => {
         session_type: 'family',
         start_date: '2026-05-22 07:00:00.000Z',
         end_date: '2026-05-25 07:00:00.000Z',
-        status: 'active',
       },
     ],
   }

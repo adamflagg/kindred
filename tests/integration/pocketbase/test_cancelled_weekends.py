@@ -84,6 +84,28 @@ async def test_mark_look_unmark(scratch_pocketbase: ScratchPocketBase) -> None:
     assert await _listed(weekend) == (True, True)
 
 
+async def test_the_button_on_registration_marks_and_unmarks_it(scratch_pocketbase: ScratchPocketBase) -> None:
+    """Manage > Registration's own list still has the weekend while every other list is without it, or nobody could take
+    the mark off. The Save goes to PocketBase's own route and clears the weekend cache: nothing here does it for it."""
+    from api.dependencies import lodging_cache
+    from api.services.season_cancellations_service import SeasonCancellationsRepository, SeasonCancellationsService
+    from api.services.season_facts_repository import Editor
+    from tests.integration.pocketbase.weekend import family_weekend
+
+    weekend = family_weekend(scratch_pocketbase)
+    button = SeasonCancellationsService(SeasonCancellationsRepository(weekend.pb), lodging_cache.invalidate_all)
+    editor = Editor(email="staff@example.com", ip="127.0.0.1")
+
+    async def marked() -> list[bool]:
+        return [bool(s.cancelled_at) for s in (await button.read(2026)).sessions if s.cm_id == weekend.cm_id]
+
+    assert (await marked(), await _listed(weekend)) == ([False], (True, True))
+    await button.save(2026, {weekend.cm_id: True}, editor)
+    assert (await marked(), await _listed(weekend)) == ([True], (False, False))
+    await button.save(2026, {weekend.cm_id: False}, editor)
+    assert (await marked(), await _listed(weekend)) == ([False], (True, True))
+
+
 class _Past:
     """One family and one guest who came in 2025 and were signed up for a second weekend that year."""
 

@@ -56,7 +56,6 @@ vi.mock('../../hooks/useWeekendRoster', () => ({
           session_type: 'family',
           start_date: '2026-05-22 07:00:00.000Z',
           end_date: '2026-05-25 07:00:00.000Z',
-          status: 'active',
         },
         {
           session_id: 'sess_2',
@@ -65,7 +64,6 @@ vi.mock('../../hooks/useWeekendRoster', () => ({
           session_type: 'adult',
           start_date: '2026-10-15 07:00:00.000Z',
           end_date: '2026-10-18 07:00:00.000Z',
-          status: 'cancelled',
         },
       ],
     },

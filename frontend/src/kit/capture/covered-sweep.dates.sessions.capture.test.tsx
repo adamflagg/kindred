@@ -43,7 +43,6 @@ const WEEKENDS = vi.hoisted(() => [
     session_type: 'family',
     start_date: '2026-07-03 07:00:00.000Z',
     end_date: '2026-07-06 07:00:00.000Z',
-    status: 'active',
   },
   {
     session_id: 'sess_2',
@@ -52,7 +51,6 @@ const WEEKENDS = vi.hoisted(() => [
     session_type: 'adult',
     start_date: '2026-12-30 07:00:00.000Z',
     end_date: '2027-01-02 07:00:00.000Z',
-    status: 'cancelled',
   },
 ])
 

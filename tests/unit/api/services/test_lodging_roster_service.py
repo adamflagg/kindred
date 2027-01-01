@@ -448,6 +448,13 @@ class TestSessionLookup:
             await service.build_roster(2026, 9999999)
 
     @pytest.mark.asyncio
+    async def test_a_listed_weekend_says_nothing_about_being_cancelled(self) -> None:
+        """It would always say no: a cancelled weekend is on no list (api/utils/cancelled.py)."""
+        service = LodgingRosterService(_repo(fetch_weekend_sessions=[FAMILY_SESSION]))
+        listed = (await service.list_sessions(2026)).sessions[0]
+        assert "status" not in listed.model_dump()
+
+    @pytest.mark.asyncio
     async def test_list_sessions_maps_both_weekend_types(self) -> None:
         service = LodgingRosterService(_repo(fetch_weekend_sessions=[FAMILY_SESSION, ADULT_SESSION]))
 
