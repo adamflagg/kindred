@@ -450,7 +450,9 @@ describe('weekends', () => {
       family(2020, 7, 'Family Camp 7', 'FC7'),
       family(2021, 1, 'Family Camp 1: Lake', 'FC1', 'placeholder'),
       family(2021, 7, 'Family Camp 7', 'FC7', 'duplicate'),
+      family(2021, 5, 'Family Camp 5', 'FC5', 'duplicate'),
       family(2021, 11, '2021 Family Camp 1: Forest', 'FC1'),
+      family(2021, 15, '2021 Family Camp 5', 'FC5'),
       family(2022, 1, 'Family Camp 1: Lake', 'FC1'),
       family(2022, 11, '2021 Family Camp 1: Forest', 'FC1', 'duplicate'),
     ]
@@ -464,6 +466,8 @@ describe('weekends', () => {
       opens(segment, year, { rows, book, listed: listed(year) })
     expect(at('fc1', 2021)).toBe('2021 Family Camp 1: Forest')
     expect(at('1', 2021)).toBe('2021 Family Camp 1: Forest')
+    // No other season has this id: its own lineage says which weekend it is a copy of.
+    expect(at('5', 2021)).toBe('2021 Family Camp 5')
     expect(at('2fc1', 2022)).toBe('Family Camp 1: Lake')
     expect(at('11', 2022)).toBe('Family Camp 1: Lake')
     expect(at('fc7', 2021)).toBe('none: Family Camp 7 2021')
