@@ -63,7 +63,8 @@ def determine_disposition(
 
     Args are keyword-only to make call sites self-documenting.
     `first_name_not_enough` is the reason from first_name_alone.py: the match then waits, however sure it is.
-    `boy_and_girl` says the two are one of each and the session is not an all-gender one.
+    `boy_and_girl` says the two are one of each and the session is not an all-gender one: a match that would be approved
+    is then declined, and one that would wait still waits.
     """
     # Requester not attending takes priority over all other rules
     if requester_is_inactive:
@@ -126,19 +127,17 @@ def _bunk_with_rules(
     # Resolution quality
     if first_name_not_enough:
         return Disposition(RequestStatus.PENDING, first_name_not_enough, 10)
-    # After the declines above: where the friend is can change, and the enrollment sweep brings a request back by its
-    # reason. After a first name alone: there the family probably meant somebody else, so staff look.
-    if boy_and_girl:
-        return Disposition(RequestStatus.DECLINED, BOY_AND_GIRL, 11)
     if resolution_method == "exact_match":
-        return Disposition(RequestStatus.RESOLVED, "exact_match", 5)
-    if is_reciprocal and match_confidence >= RECIPROCAL_MIN_CONFIDENCE:
-        return Disposition(RequestStatus.RESOLVED, "reciprocal_match", 6)
-    if not is_reciprocal and match_confidence >= auto_resolve_threshold:
-        return Disposition(RequestStatus.RESOLVED, "high_confidence_match", 7)
-
-    # Catch-all
-    return Disposition(RequestStatus.PENDING, "needs_review", 8)
+        sure = Disposition(RequestStatus.RESOLVED, "exact_match", 5)
+    elif is_reciprocal and match_confidence >= RECIPROCAL_MIN_CONFIDENCE:
+        sure = Disposition(RequestStatus.RESOLVED, "reciprocal_match", 6)
+    elif not is_reciprocal and match_confidence >= auto_resolve_threshold:
+        sure = Disposition(RequestStatus.RESOLVED, "high_confidence_match", 7)
+    else:
+        return Disposition(RequestStatus.PENDING, "needs_review", 8)
+    # Last. Where the friend is can change, and the enrollment sweep brings such a decline back by its reason. And when
+    # the match is not sure, the family probably meant somebody else, so staff look (owner, 2027-01-01).
+    return Disposition(RequestStatus.DECLINED, BOY_AND_GIRL, 11) if boy_and_girl else sure
 
 
 def _not_bunk_with_rules(

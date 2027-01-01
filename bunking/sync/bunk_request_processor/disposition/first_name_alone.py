@@ -23,13 +23,17 @@ BOY_AND_GIRL = "first_name_boy_and_girl"
 METADATA_KEY = "first_name_not_enough"
 
 
+def is_first_name_alone(written: str | None) -> bool:
+    name = parse_name(written or "")
+    return bool(name.first) and not name.is_complete
+
+
 def why_first_name_is_not_enough(written: str | None, requester: Person | None, friend: Person | None) -> str | None:
     """The disposition reason the request waits with, or None when the name is enough.
 
     A missing grade or gender stops nothing. Grade 0 is missing: it is stored for "no grade" as well as for kindergarten.
     """
-    name = parse_name(written or "")
-    if not name.first or name.is_complete or requester is None or friend is None:
+    if not is_first_name_alone(written) or requester is None or friend is None:
         return None
     if are_boy_and_girl(requester.gender, friend.gender):
         return BOY_AND_GIRL

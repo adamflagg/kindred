@@ -17,11 +17,12 @@ today's enrollment of the camper it names:
     Other declines (self_referential, requester_not_attending, a manual decline) stay declined, and so
     does one reconcile_request_lifecycle is holding for a requester who left the session.
 
-  A BOY AND A GIRL (a bunk_with both are in the session for, unless it is an all-gender one or has ended):
-    - one the matching left approved or waiting → declined, boy_and_girl. That reaches the requests made
-      before the rule, and a gender corrected in CampMinder.
+  A BOY AND A GIRL (both are in the session, and it is not an all-gender one and has not ended):
+    - a bunk_with matching approved → declined, boy_and_girl. That reaches the requests made before the
+      rule, and a gender corrected in CampMinder. One that waits keeps waiting.
+    - one matching approved on a first name alone, a not_bunk_with too → pending, first_name_boy_and_girl.
     - one declined for it that no longer fits → pending, needs_review.
-    What staff approved, rejected, merged or made by hand stays, and so does a first name alone.
+    What staff approved, rejected, merged or made by hand stays.
 
 "The session" is the one the request is filed under. When the other camper is not in it but shares
 another with the requester, who can be in two, the request moves there first (owner ruling, 2026-12-23),
@@ -56,13 +57,16 @@ from api.utils.session_metrics import get_person_from_expand
 from bunking.camp_time import pacific_today
 from bunking.logging_config import get_logger
 
+from ..core.constants import CONFIDENCE_THRESHOLDS
+from ..core.models import RequestStatus, RequestType
 from ..data.repositories.session_repository import VALID_BUNKING_SESSION_TYPES
 from ..disposition.boy_and_girl import REASON as BOY_AND_GIRL
 from ..disposition.boy_and_girl import are_boy_and_girl
-from ..disposition.disposition_rules import NOT_BUNK_WITH_THRESHOLD
+from ..disposition.disposition_rules import NOT_BUNK_WITH_THRESHOLD, determine_disposition
+from ..disposition.first_name_alone import BOY_AND_GIRL as FIRST_NAME_BOY_AND_GIRL
 from ..disposition.first_name_alone import METADATA_KEY as FIRST_NAME_NOT_ENOUGH
+from ..disposition.first_name_alone import is_first_name_alone
 from ..shared.constants import ENROLLED_STATUS_ID, SourceField
-from ..shared.name_utils import parse_name
 from ..shared.request_session import session_is_over, session_to_count_in
 
 logger = get_logger(__name__)
@@ -76,9 +80,10 @@ _REOPEN_ELIGIBLE_REASONS: frozenset[str] = frozenset(
     {"target_not_attending", "session_mismatch", "target_not_enrolled"}
 )
 
-# The reasons the rules resolve a bunk_with with. Any other on a resolved one is staff's approval of it: Approve leaves
-# the reason that was there, and older approvals have no staff_touched.
-_MATCHED_REASONS = frozenset({"exact_match", "reciprocal_match", "high_confidence_match"})
+# The reasons the rules resolve a request with. Any other on a resolved one is staff's approval of it: Approve leaves the
+# reason that was there, and older approvals have no staff_touched.
+_SEPARATION_MET = ("auto_resolved", "cross_session_satisfied")  # in one session, in two
+_MATCHED_REASONS = frozenset({"exact_match", "reciprocal_match", "high_confidence_match", *_SEPARATION_MET})
 
 # reconcile_request_lifecycle's note, in metadata, of what a request was before it declined it
 # because the requester left the session (SessionMoveKey in pocketbase/bunk_requests/hooks.go).
@@ -91,8 +96,8 @@ class TargetReconcileAction:
 
     action="decline": flip to declined with the given enrollment-state reason.
     action="reopen":  a declined row comes back as `status`.
-    action="update":  a resolved separation or a declined request gets the reason that now fits it, or a request moves
-                      as it is.
+    action="update":  a resolved separation or a declined request gets the reason that now fits it, one approved on a
+                      first name alone waits for staff, or a request moves as it is.
     `session_id`:     the session it moves to, None to stay.
     """
 
@@ -130,7 +135,7 @@ def compute_target_reconcile_actions(
     Args:
         bunk_requests: rows with at least `id`, `requester_id`, `requestee_id`,
             `session_id`, `request_type`, `status`, `disposition_reason`, `confidence_score`
-            and `staff_touched` keys, and `metadata` and `source_field` when they have any.
+            and `staff_touched` keys, and `metadata`, `source_field` and `resolution_method` when they have any.
         active_sessions_by_cm_id: cm_id → set of session_cm_ids the person is
             actively enrolled in (status_id == 2). A person absent from this
             map has no active enrollment and is treated as not attending.
@@ -231,11 +236,9 @@ def _action_for_declined(br: dict[str, Any], target: _TargetEnrollment) -> Targe
 def _action_for_live(br: dict[str, Any], target: _TargetEnrollment) -> TargetReconcileAction | None:
     """Decline a request the other camper's enrollment has ended, or correct what it reads."""
     if target.here or (target.elsewhere and br.get("request_type") == "not_bunk_with"):
-        # The two reasons the rules resolve a separation with. Any other is staff's approval of it.
-        met = ("auto_resolved", "cross_session_satisfied")
-        reason = br.get("disposition_reason") or ""
-        if br.get("status") == "resolved" and reason in met and reason != met[target.elsewhere]:
-            return TargetReconcileAction(br["id"], "update", met[target.elsewhere], "resolved")
+        reason, fits = br.get("disposition_reason") or "", _SEPARATION_MET[target.elsewhere]
+        if br.get("status") == "resolved" and reason in _SEPARATION_MET and reason != fits:
+            return TargetReconcileAction(br["id"], "update", fits, "resolved")
         return None
     reason = "session_mismatch" if target.anywhere else "target_not_attending"
     return TargetReconcileAction(br["id"], "decline", reason)
@@ -249,21 +252,36 @@ def _action_for_boy_and_girl(
     `action` is what their enrollment alone asks for, and stands unless this knows better. Staff's own work stays.
     """
     metadata = _metadata(br)
-    staffs_own = br.get("staff_touched") or metadata.get("merged_from") or br.get("source_field") == SourceField.MANUAL
-    if br.get("request_type") != "bunk_with" or staffs_own:
+    if br.get("staff_touched") or metadata.get("merged_from") or br.get("source_field") == SourceField.MANUAL:
         return action
     reason = br.get("disposition_reason") or ""
+    declined = br.get("status") == "declined"
+    approved = br.get("status") == "resolved" and reason in _MATCHED_REASONS
     if not apart:
-        if br.get("status") == "declined" and reason == BOY_AND_GIRL:
-            return TargetReconcileAction(br["id"], "reopen", "needs_review")
+        fits_again = declined and reason == BOY_AND_GIRL
+        return TargetReconcileAction(br["id"], "reopen", "needs_review") if fits_again else action
+    if is_first_name_alone(metadata.get("target_name")):  # for staff: somebody else was probably meant
+        return TargetReconcileAction(br["id"], "update", FIRST_NAME_BOY_AND_GIRL) if approved else action
+    if br.get("request_type") != "bunk_with":
         return action
-    if not parse_name(metadata.get("target_name") or "").is_complete:
-        return action  # a first name alone is for staff
-    if br.get("status") == "declined":  # only one that would come back; any other keeps its own reason
-        return TargetReconcileAction(br["id"], "update", BOY_AND_GIRL, "declined") if action else None
-    if br.get("status") == "resolved" and reason not in _MATCHED_REASONS:
-        return action
-    return TargetReconcileAction(br["id"], "decline", BOY_AND_GIRL)
+    if approved:
+        return TargetReconcileAction(br["id"], "decline", BOY_AND_GIRL)
+    if declined and action and _would_be_declined(br):  # it would come back; any other keeps its own reason
+        return TargetReconcileAction(br["id"], "update", BOY_AND_GIRL, "declined")
+    return action
+
+
+def _would_be_declined(br: dict[str, Any]) -> bool:
+    """Whether the rules, asked about this boy and girl today, are sure enough of the stored match to decline it."""
+    today = determine_disposition(
+        RequestType.BUNK_WITH,
+        resolution_method=br.get("resolution_method") or "",
+        match_confidence=br.get("confidence_score") or 0,
+        is_reciprocal=bool(_metadata(br).get("is_reciprocal")),
+        auto_resolve_threshold=CONFIDENCE_THRESHOLDS["resolved"],
+        boy_and_girl=True,
+    )
+    return today.status == RequestStatus.DECLINED
 
 
 def _metadata(br: dict[str, Any]) -> dict[str, Any]:
@@ -368,6 +386,7 @@ def run_target_reconcile_phase(pb_client: Any, year: int) -> dict[str, int]:
             "staff_touched": getattr(br, "staff_touched", None),
             "metadata": getattr(br, "metadata", None),
             "source_field": getattr(br, "source_field", None),
+            "resolution_method": getattr(br, "resolution_method", None),
         }
         for br in brs
     ]

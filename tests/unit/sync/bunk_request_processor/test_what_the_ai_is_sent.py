@@ -147,9 +147,9 @@ async def test_the_other_name_of_the_same_answer_still_goes_to_the_ai(prompts: l
 
 @pytest.mark.asyncio
 async def test_a_parents_last_name_settles_it_and_a_first_name_alone_still_waits() -> None:
-    """A parent's last name is a last name: the rule for a first name alone has nothing to say to it."""
+    """A parent's last name is a last name: matching is sure of the boy, so a girl's wish for him is declined."""
     for written, stored in [
-        ("Tariq Castellanos", (TARIQ, "resolved", "exact_match")),
+        ("Tariq Castellanos", (TARIQ, "declined", "boy_and_girl")),
         ("Tariq", (TARIQ, "pending", BOY_AND_GIRL)),
     ]:
         camp = _Summer()

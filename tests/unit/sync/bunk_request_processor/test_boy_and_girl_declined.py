@@ -1,8 +1,8 @@
 """A wish for a boy and a girl to share a cabin is declined: a cabin is for boys or for girls (owner, 2027-01-01).
 
-By CampMinder's gender field, which the cabins follow, and however sure the match is. A first name alone still waits for
-staff, all-gender sessions mix, and a wish to be kept apart is not touched. The runs are the real ones over an in-memory
-PocketBase.
+By CampMinder's gender field, which the cabins follow, and only when matching would have approved the request. A match
+it is not sure of, or a first name alone, is probably somebody else and waits for staff. All-gender sessions mix, and a
+wish to be kept apart is not declined. The runs are the real ones over an in-memory PocketBase.
 """
 
 import json
@@ -27,9 +27,13 @@ from .test_friend_in_second_session import (
 DECLINED = (QUIANA, "declined", "boy_and_girl")
 
 
+UNSURE = ["Quiana V", "Kiana Voss"]  # an initial, and a name that only sounds like hers
+
+
 @pytest.mark.asyncio
-@pytest.mark.parametrize("written", ["Quiana Voss", "Quiana V"])
-async def test_a_boy_by_name_is_declined(written: str) -> None:
+@pytest.mark.parametrize("written", ["Quiana Voss", "Quiana Vos"])
+async def test_a_boy_matching_is_sure_of_is_declined(written: str) -> None:
+    """One letter off is near enough for matching to approve."""
     camp = _Summer()
     camp.child(QUIANA, "Quiana Voss", gender="M")
     camp.says(written)
@@ -54,6 +58,32 @@ async def test_the_friend_asking_back_changes_nothing() -> None:
         (PILAR_BIRDSONG, "declined", "boy_and_girl"),
         (QUIANA, "declined", "boy_and_girl"),
     }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("written", UNSURE)
+async def test_a_match_that_waits_anyway_keeps_waiting(written: str) -> None:
+    """The family probably meant somebody else, and staff don't look at the declined ones. Any later night the same."""
+    camp = _Summer()
+    camp.child(QUIANA, "Quiana Voss", gender="M")
+    await _stored(camp, written)
+    first_night = camp.pilars()
+
+    await _run(camp)
+
+    assert first_night == camp.pilars() == [(QUIANA, "pending", "needs_review")]
+
+
+@pytest.mark.asyncio
+async def test_the_friend_asking_back_makes_an_initial_sure() -> None:
+    camp = _Summer()
+    quiana = camp.child(QUIANA, "Quiana Voss", gender="M")
+    camp.says("Quiana V")
+    camp.says("Pilar Birdsong", quiana)
+
+    await _run(camp)
+
+    assert camp.pilars() == [DECLINED]
 
 
 @pytest.mark.asyncio
@@ -171,14 +201,16 @@ def _rule(**given: Any) -> tuple[RequestStatus, str]:
     return verdict.status, verdict.reason
 
 
-@pytest.mark.parametrize("confidence", [0.3, 0.75, 0.99])
+@pytest.mark.parametrize("confidence", [0.3, 0.69, 0.7, 0.84, 0.85, 0.99])
 @pytest.mark.parametrize("asked_back", [True, False])
 @pytest.mark.parametrize("method", ["exact_match", "fuzzy_match", "ai_disambiguation"])
-def test_however_sure_the_match_is(confidence: float, asked_back: bool, method: str) -> None:
-    assert _rule(match_confidence=confidence, is_reciprocal=asked_back, resolution_method=method) == (
-        RequestStatus.DECLINED,
-        "boy_and_girl",
-    )
+def test_it_declines_what_would_be_approved_and_nothing_else(confidence: float, asked_back: bool, method: str) -> None:
+    given: dict[str, Any] = {"match_confidence": confidence, "is_reciprocal": asked_back, "resolution_method": method}
+    other_pair = determine_disposition(RequestType.BUNK_WITH, **given)
+    if other_pair.status == RequestStatus.RESOLVED:
+        assert _rule(**given) == (RequestStatus.DECLINED, "boy_and_girl")
+    else:
+        assert _rule(**given) == (RequestStatus.PENDING, "needs_review")
 
 
 @pytest.mark.parametrize(
@@ -199,9 +231,9 @@ def test_every_other_decline_comes_first(given: dict[str, Any], reason: str) -> 
 # What a later night makes of a stored request (Phase C, and an answer read again)
 
 
-async def _stored(camp: _Summer, **staff: Any) -> dict[str, Any]:
+async def _stored(camp: _Summer, written: str = "Quiana Voss", **staff: Any) -> dict[str, Any]:
     """Pilar's one request after a first night, with what staff then did to it."""
-    camp.says("Quiana Voss")
+    camp.says(written)
     await _run(camp)
     (row,) = camp.requests().values()
     row["metadata"] = json.loads(row["metadata"])  # as PocketBase answers
@@ -214,7 +246,7 @@ def _read_again(camp: _Summer) -> None:
         answer["processed"] = ""
 
 
-APPROVED_BY_STAFF = {"status": "resolved", "staff_touched": True}
+APPROVED_BY_STAFF: dict[str, Any] = {"status": "resolved", "staff_touched": True}
 
 
 @pytest.mark.asyncio
@@ -230,6 +262,23 @@ async def test_one_staff_approved_by_hand_stays_approved(read_again: bool) -> No
     await _run(camp)
 
     assert camp.pilars() == [(QUIANA, "resolved", "boy_and_girl")]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("read_again", [False, True])
+@pytest.mark.parametrize(
+    ("written", "reason"), [*((name, "needs_review") for name in UNSURE), ("Quiana", "first_name_boy_and_girl")]
+)
+async def test_a_waiting_one_staff_approve_stays_approved(written: str, reason: str, read_again: bool) -> None:
+    camp = _Summer()
+    camp.child(QUIANA, "Quiana Voss", gender="M")
+    await _stored(camp, written, **APPROVED_BY_STAFF)
+    if read_again:
+        _read_again(camp)
+
+    await _run(camp)
+
+    assert camp.pilars() == [(QUIANA, "resolved", reason)]
 
 
 @pytest.mark.asyncio
@@ -298,20 +347,54 @@ async def test_the_field_changing_declines_one_the_matching_approved() -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("written", UNSURE)
+async def test_the_field_changing_leaves_a_waiting_one_waiting(written: str) -> None:
+    camp = _Summer()
+    quiana = camp.child(QUIANA, "Quiana Voss")
+    assert (await _stored(camp, written))["status"] == "pending"
+    quiana.gender = "M"
+
+    await _run(camp)
+
+    assert camp.pilars() == [(QUIANA, "pending", "needs_review")]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("written", ["Quiana", "not Quiana"])
+async def test_the_field_changing_sends_a_first_name_alone_to_staff(written: str) -> None:
+    """Matching approved the only Quiana in the session, and now she can't be who was meant. So on a first reading."""
+    camp = _Summer()
+    quiana = camp.child(QUIANA, "Quiana Voss")
+    camp.child(NAMESAKE, "Quiana Huckaby", SECOND)
+    assert (await _stored(camp, written))["status"] == "resolved"
+    quiana.gender = "M"
+
+    await _run(camp)
+    that_night = camp.pilars()
+    await _run(camp)
+
+    assert that_night == camp.pilars() == [(QUIANA, "pending", "first_name_boy_and_girl")]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("written", ["Quiana Voss", "Quiana"])
 @pytest.mark.parametrize(
     "staff",
     [
         {"staff_touched": True},
-        {"metadata": {"merged_from": ["br9"], "target_name": "Quiana Voss"}},
+        {"metadata": {"merged_from": ["br9"]}},
         {"source_field": "manual"},
         {"disposition_reason": "needs_review"},  # approved before staff_touched was kept: matching never says this
     ],
     ids=["touched", "merged", "made by hand", "an old approval"],
 )
-async def test_the_field_changing_leaves_what_staff_approved(staff: dict[str, Any]) -> None:
+async def test_the_field_changing_leaves_what_staff_approved(staff: dict[str, Any], written: str) -> None:
     camp = _Summer()
     quiana = camp.child(QUIANA, "Quiana Voss")
-    await _stored(camp, **staff)
+    camp.child(NAMESAKE, "Quiana Huckaby", SECOND)
+    if "metadata" in staff:
+        staff = {"metadata": {**staff["metadata"], "target_name": written}}
+    await _stored(camp, written, **staff)
     quiana.gender = "M"
 
     await _run(camp)
@@ -357,6 +440,20 @@ async def test_a_friend_who_gets_in_after_all_is_declined_for_this_instead() -> 
     await _run(camp)
 
     assert camp.pilars() == [DECLINED]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("written", UNSURE)
+async def test_an_unsure_one_comes_back_for_review_when_the_friend_gets_in(written: str) -> None:
+    camp = _Summer()
+    camp.child(QUIANA, "Quiana Voss", gender="M")
+    await _stored(camp, written, status="declined", disposition_reason="target_not_attending")
+
+    await _run(camp)
+    that_night = camp.pilars()
+    await _run(camp)
+
+    assert that_night == camp.pilars() == [(QUIANA, "pending", "enrollment_change")]
 
 
 @pytest.mark.asyncio
