@@ -70,11 +70,15 @@ describe('Parse Analysis: Clear All', () => {
 })
 
 describe('Prompt Editor: another prompt while there are edits', () => {
-  async function pickAnother() {
+  async function edit() {
     const { container } = open(<PromptEditorTab />)
     await screen.findByText('You read requests.')
     const editor = EditorView.findFromDOM(container)
     act(() => editor?.dispatch({ changes: { from: 0, insert: 'Edited. ' } }))
+    return editor
+  }
+  async function pickAnother() {
+    await edit()
     await chooseAid('Prompt', 'Disambiguate')
     expect(await screen.findByRole('dialog', { name: 'Switch prompts?' })).toHaveTextContent(
       'You have unsaved changes. Switching drops them.'
@@ -95,6 +99,33 @@ describe('Prompt Editor: another prompt while there are edits', () => {
     expect(await screen.findByText('You tell names apart.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
     expect(writes).not.toHaveBeenCalled()
+  })
+
+  it('asks nothing when the same prompt is picked again, and keeps the edits', async () => {
+    await edit()
+    await chooseAid('Prompt', 'Parse Requests')
+    await act(() => Promise.resolve())
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByText('Edited. You read requests.')).toBeInTheDocument()
+  })
+
+  it('still asks about what was typed while a save ran', async () => {
+    const editor = await edit()
+    fireEvent.keyDown(window, { key: 's', ctrlKey: true })
+    act(() => editor?.dispatch({ changes: { from: 0, insert: 'Twice. ' } }))
+    await waitFor(() => expect(writes).toHaveBeenCalledTimes(1))
+    expect(await screen.findByRole('button', { name: 'Saved!' })).toBeEnabled()
+    await chooseAid('Prompt', 'Disambiguate')
+    expect(await screen.findByRole('dialog', { name: 'Switch prompts?' })).toBeInTheDocument()
+    press('Cancel')
+  })
+
+  it('saves on Ctrl+S with the list of prompts open', async () => {
+    await edit()
+    fireEvent.click(screen.getByRole('button', { name: /^Prompt/ }))
+    await screen.findByRole('listbox')
+    fireEvent.keyDown(window, { key: 's', ctrlKey: true })
+    await waitFor(() => expect(writes).toHaveBeenCalledTimes(1))
   })
 
   it('does not save on Ctrl+S while it asks', async () => {

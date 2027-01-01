@@ -35,6 +35,14 @@ export function releaseBackgroundInert(): void {
 }
 
 /**
+ * Whether a `Modal` is open, so the page behind it is `inert`. Ask this, not `hasOpenModal` below, where an open list or
+ * popover should not count.
+ */
+export function hasOpenDialog(): boolean {
+  return openDialogs > 0
+}
+
+/**
  * kindred#2205. A LIFO stack of tokens, one per currently-open,
  * independently-portalled overlay — `ui/Modal`, `ConfirmActionPopover`,
  * `ui/Tooltip`'s pointer-opened bubble. Each acquires a token on open and

@@ -5,10 +5,12 @@
  */
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState, type ReactNode } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { FloatingQueueBadge } from './FloatingQueueBadge'
+import { Modal } from './Modal'
 import { TabRowFigures } from './TabRowFigures'
 
 interface Row {
@@ -180,6 +182,42 @@ describe('FloatingQueueBadge — expanded', () => {
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByTestId('row')).not.toBeInTheDocument()
   })
+
+  // Whichever of the two was drawn last hears the key last, so both orders. A browser redraws between the two;
+  // `flushSync` does that here.
+  it.each(['before', 'after'])(
+    'leaves ESC to a dialog over it that opened %s its last redraw',
+    async (order) => {
+      const user = userEvent.setup()
+      function Question() {
+        const [isAsking, setIsAsking] = useState(true)
+        const stop = useCallback(() => flushSync(() => setIsAsking(false)), [])
+        return isAsking ? (
+          <Modal isOpen onClose={stop} title="Delete this group?">
+            {null}
+          </Modal>
+        ) : null
+      }
+      const page = (asks: boolean) => (
+        <>
+          <Harness />
+          {asks && <Question />}
+        </>
+      )
+      const { rerender } = render(page(false))
+      await user.click(screen.getByRole('button', { name: /unplaced families/i }))
+      await user.type(screen.getByRole('textbox'), 'chen')
+      rerender(page(true))
+      if (order === 'before') rerender(page(true))
+
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(screen.getByRole('textbox')).toHaveValue('chen')
+
+      await user.keyboard('{Escape}')
+      expect(screen.getByRole('textbox')).toHaveValue('')
+    }
+  )
 
   it('closes on a click outside', async () => {
     render(

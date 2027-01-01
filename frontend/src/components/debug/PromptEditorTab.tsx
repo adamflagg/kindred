@@ -23,7 +23,7 @@ import { Picker } from '../../kit/Picker'
 import { Toolbar, ToolbarLabel } from '../../kit/Toolbar'
 import { Card } from '../../kit/CardSurface'
 import { askConfirm } from '../../kit/confirm'
-import { hasOpenModal } from '../../kit/modalStack'
+import { hasOpenDialog } from '../../kit/modalStack'
 import { KIT_BTN } from '../../kit/tokens'
 
 /**
@@ -209,7 +209,8 @@ export function PromptEditorTab() {
         name: selectedPrompt,
         content: editorContent,
       })
-      setHasUnsavedChanges(false)
+      // What was typed while it saved is still unsaved.
+      if (viewRef.current?.state.doc.toString() === editorContent) setHasUnsavedChanges(false)
       setSaveSuccess(true)
       setTimeout(() => setSaveSuccess(false), 3000)
     } catch (error) {
@@ -218,6 +219,7 @@ export function PromptEditorTab() {
   }, [selectedPrompt, hasUnsavedChanges, editorContent, updatePromptMutation])
 
   const handlePickPrompt = async (name: string) => {
+    if (name === selectedPrompt) return
     if (
       hasUnsavedChanges &&
       !(await askConfirm({
@@ -242,7 +244,7 @@ export function PromptEditorTab() {
       if ((e.metaKey || e.ctrlKey) && e.key === 's') {
         e.preventDefault()
         // Not while it asks whether to drop these edits.
-        if (!hasOpenModal()) void handleSave()
+        if (!hasOpenDialog()) void handleSave()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
