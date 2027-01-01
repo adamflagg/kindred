@@ -6,6 +6,7 @@ AI, except where a test says so.
 """
 
 import contextlib
+import itertools
 import re
 from collections.abc import Iterator
 from types import SimpleNamespace
@@ -44,6 +45,10 @@ class _Table:
         if self.name == "bunk_requests":
             if who := re.search(r"requester_id = (-?\d+)", text):
                 rows = [r for r in rows if r["requester_id"] == int(who[1])]
+            if sessions := re.findall(r"session_id = (\d+)", text):
+                rows = [r for r in rows if str(r["session_id"]) in sessions]
+            if kind := re.search(r"request_type = '(\w+)'", text):
+                rows = [r for r in rows if r["request_type"] == kind[1]]
             if fields := re.findall(r"source_field = '(\w+)'", text):
                 rows = [r for r in rows if r["source_field"] in fields]
         if self.name == "attendees":
@@ -77,7 +82,9 @@ class _Table:
         ):
             not_unique = {f: {"code": "validation_not_unique", "message": "Value must be unique."} for f in UNIQUE}
             raise ClientResponseError("not unique", status=400, data={"data": not_unique})
-        row = {**data, "id": f"new{len(self.rows)}"}
+        # PocketBase answers with every column, also those the writer left out.
+        unset = {"merged_into": "", "staff_touched": False, "source_fields": None}
+        row = {**(unset if self.name == "bunk_requests" else {}), **data, "id": f"new{next(self.store.new_ids)}"}
         self.rows[row["id"]] = row
         return SimpleNamespace(**row)
 
@@ -99,6 +106,7 @@ class _Store:
     def __init__(self) -> None:
         self.tables: dict[str, dict[str, dict[str, Any]]] = {}
         self.undeletable: set[str] = set()
+        self.new_ids = itertools.count()
         session = SimpleNamespace(id="s1", cm_id=SESSION, session_type="main", year=YEAR, name="Session 2")
         self.pilar = SimpleNamespace(
             id="p1", cm_id=PILAR_BIRDSONG, first_name="Pilar", last_name="Birdsong", grade=5, year=YEAR
@@ -160,13 +168,19 @@ class _Store:
         return [r["age_preference_target"] for r in self.requests().values() if r["request_type"] == "age_preference"]
 
 
-@pytest.fixture(autouse=True)
-def _no_ai() -> Iterator[None]:
+@contextlib.contextmanager
+def no_ai() -> Iterator[None]:
     config = {"provider": "openai", "api_key": "test-key", "model": "gpt-6-luna"}
     with (
         patch.object(RequestOrchestrator, "_load_ai_config", return_value=config),
         patch.object(RequestOrchestrator, "close", AsyncMock()),
     ):
+        yield
+
+
+@pytest.fixture(autouse=True)
+def _no_ai() -> Iterator[None]:
+    with no_ai():
         yield
 
 
@@ -177,8 +191,7 @@ async def _nightly(store: _Store, **kwargs: Any) -> dict[str, Any]:
     with patch(f"{MODULE}.DataAccessContext", return_value=context):
         result: dict[str, Any] = await process_bunk_requests(
             data_source="database",
-            year=YEAR,
-            **{"session_cm_ids": [SESSION], "clear_existing": False, "trigger": "scheduled", **kwargs},
+            **{"year": YEAR, "session_cm_ids": [SESSION], "clear_existing": False, "trigger": "scheduled", **kwargs},
         )
     return result
 

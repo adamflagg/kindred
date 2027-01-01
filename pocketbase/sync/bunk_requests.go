@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	bunkrequests "github.com/camp/kindred/pocketbase/bunk_requests"
 	"github.com/camp/kindred/pocketbase/campminder"
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
@@ -38,13 +39,16 @@ func calculateContentHash(content string) string {
 // the two vocabularies are unrelated and must not be fused (kindred#2665).
 var bunkRequestRequiredColumns = []string{"PersonID", "Last Name", "First Name"}
 
+// socializeWithField is the dropdown in which a family picks older or younger kids.
+const socializeWithField = "socialize_with"
+
 // CSV column to field mapping
 var csvFieldMap = map[string]string{
 	"Share Bunk With":             "bunk_request_form",
 	"Do Not Share Bunk With":      "staff_not_bunk_with",
 	"Internal Bunk Notes":         "internal_notes",
 	"BunkingNotes Notes":          "bunking_notes",
-	"RetParent-Socializewithbest": "socialize_with",
+	"RetParent-Socializewithbest": socializeWithField,
 }
 
 // BunkRequestsSync handles syncing bunk requests from CSV to original_bunk_requests table
@@ -346,7 +350,7 @@ func (s *BunkRequestsSync) processRow(row []string, columnIndex map[string]int, 
 		// request out of the social graph. The disagreement is still logged so the two
 		// can be diffed in production, per the issue's own build note ("verify the
 		// value shape matches before switching... before cutting over").
-		if fieldName == "socialize_with" {
+		if fieldName == socializeWithField {
 			if customValue, ok := s.socializeWithByPerson[personPBID]; ok && customValue != "" {
 				switch content {
 				case "":
@@ -381,7 +385,7 @@ func (s *BunkRequestsSync) processRow(row []string, columnIndex map[string]int, 
 		// counts when the file has no such column.
 		blank := strings.TrimSpace(content) == ""
 		cleared := blank && hasCell(row, columnIndex, csvColumn)
-		if blank && fieldName == "socialize_with" {
+		if blank && fieldName == socializeWithField {
 			_, synced := s.socializeWithByPerson[personPBID]
 			cleared = !s.socializeWithUnread && (cleared || synced)
 		}
@@ -628,12 +632,67 @@ func (s *BunkRequestsSync) withdrawAnswer(answers []*core.Record, key answerKey,
 			}
 			deleted++
 		}
-		return nil
+		return letWaitingAgesGo(txApp, key, year)
 	})
 	if err != nil {
 		return fmt.Errorf("withdrawing a cleared answer for person %d field %s: %w", key.personCMID, key.field, err)
 	}
 	s.Stats.Deleted += deleted
+	return nil
+}
+
+// letWaitingAgesGo resolves the camper's older or younger requests that waited for staff only because the
+// emptied answer asked for the opposite: the form's text and the dropdown are compared in Python
+// (RequestRepository.settle_age_answers), which does not run again for an answer that is gone. An emptied
+// dropdown also leaves the requests it was merged into, and a request set aside because the camper changed
+// session (declineForMove) no longer waits if they come back. What staff worked on stays as it is, and a
+// request without an older or younger waits for another reason.
+func letWaitingAgesGo(app core.App, key answerKey, year int) error {
+	if key.field != "bunk_request_form" && key.field != socializeWithField {
+		return nil
+	}
+	rows, err := app.FindRecordsByFilter("bunk_requests",
+		"requester_id = {:requester} && year = {:year} && request_type = 'age_preference'", "", 0, 0,
+		dbx.Params{"requester": key.personCMID, "year": year})
+	if err != nil {
+		return fmt.Errorf("finding the older or younger requests: %w", err)
+	}
+	const resolved, directional = "resolved", "directional_preference"
+	for _, br := range rows {
+		metadata := requestMetadata(br)
+		if _, mergedOrSplit := metadata["merged_from"]; mergedOrSplit || isStaffWork(br) {
+			continue
+		}
+		changed := false
+		if sources, _ := metadata["merged_sources"].([]any); key.field == socializeWithField {
+			left := slices.DeleteFunc(slices.Clone(sources), func(source any) bool {
+				from, _ := source.(map[string]any)
+				return from["source_field"] == socializeWithField
+			})
+			if len(left) < len(sources) {
+				metadata["merged_sources"] = left
+				br.Set("metadata", metadata)
+				changed = true
+			}
+		}
+		before, _ := metadata[bunkrequests.SessionMoveKey].(map[string]any)
+		if before["disposition_reason"] == "form_and_dropdown_disagree" {
+			before["status"], before["disposition_reason"] = resolved, directional
+			br.Set("metadata", metadata)
+			changed = true
+		}
+		if br.GetString("status") == "pending" && br.GetString("age_preference_target") != "" {
+			br.Set("status", resolved)
+			br.Set("disposition_reason", directional)
+			changed = true
+		}
+		if !changed {
+			continue
+		}
+		if err := app.Save(br); err != nil {
+			return fmt.Errorf("letting request %s go: %w", br.Id, err)
+		}
+	}
 	return nil
 }
 

@@ -35,6 +35,7 @@ export const PENDING_REASONS = new Set([
   ...FIRST_NAME_REASONS,
   'target_waitlisted',
   'undirected_preference',
+  'form_and_dropdown_disagree',
   'self_referential',
   'enrollment_change',
 ])
@@ -108,6 +109,7 @@ const DISPOSITION_DISPLAY_NAMES: Record<string, string> = {
   first_name_boy_and_girl: 'Boy and girl',
   target_waitlisted: 'Waitlisted',
   undirected_preference: 'Unclear age preference',
+  form_and_dropdown_disagree: 'Form and dropdown disagree',
   self_referential: 'Self-reference — review',
   enrollment_change: 'Enrollment changed — review',
   // Declined
@@ -165,8 +167,9 @@ export function shouldShowReasonInStatus(
  * The words that say why a request is waiting or declined, or null when there is nothing to say.
  *
  * Staff edits leave the stored reason as it was, so "Unclear age preference" is dropped once it is
- * no longer true: they picked older or younger, or the request is not an age preference any more. So are
- * the two about a first name alone, once the suggested camper is taken off the request.
+ * no longer true: they picked older or younger, or the request is not an age preference any more. So is
+ * "Form and dropdown disagree" on another type, and so are the two about a first name alone, once the
+ * suggested camper is taken off the request.
  * The all-camper window keeps the stored reason, as `shouldShowReasonInStatus` explains.
  */
 export function reasonInStatus(request: {
@@ -184,6 +187,8 @@ export function reasonInStatus(request: {
   ) {
     return null
   }
+  if (reason === 'form_and_dropdown_disagree' && request.request_type !== 'age_preference')
+    return null
   if (FIRST_NAME_REASONS.has(reason) && !((request.requestee_id ?? 0) > 0)) return null
   return formatReason(reason)
 }

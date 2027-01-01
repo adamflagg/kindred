@@ -65,7 +65,10 @@ func newUploadFixture(t *testing.T) *uploadFixture {
 	if err != nil {
 		t.Fatalf("find bunk_requests: %v", err)
 	}
-	requests.Fields.Add(&core.JSONField{Name: "metadata"})
+	requests.Fields.Add(&core.JSONField{Name: "metadata"}, &core.BoolField{Name: "staff_touched"})
+	for _, name := range []string{"request_type", "age_preference_target", "status", "disposition_reason", "merged_into"} {
+		requests.Fields.Add(&core.TextField{Name: name})
+	}
 	if err = app.Save(requests); err != nil {
 		t.Fatalf("save bunk_requests: %v", err)
 	}

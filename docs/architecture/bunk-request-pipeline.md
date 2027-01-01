@@ -540,7 +540,7 @@ Reciprocity and household co-requests are batch signals, detected across the who
 
 **A boy and a girl** (`disposition/boy_and_girl.py`; owner, 2027-01-01): no cabin outside the all-gender sessions holds both, so a wish the rules would resolve is declined instead, a friend who asks back included. A match they are not sure of (a last name given as one initial, a name that only sounds alike) was probably meant for somebody else, and staff don't look for that among the declined ones: it keeps waiting as `needs_review`. It goes by CampMinder's gender field (`persons.gender`), which the cabins and the solver follow, never by gender identity. A missing or "Other" gender stops nothing, and a wish to be kept apart is never declined for it. The other declines come first: where the friend is can change, and the enrollment sweep brings such a request back by its reason. A first name alone waits too, however sure the match. The solver loses nothing by it: it set such a request aside before. But a camper whose only requests are declined is on neither check's list, as with a friend in another session.
 
-**AGE_PREFERENCE:** Two resolution paths with different confidence levels. A directional preference resolves (`directional_preference`); an undirected one stays PENDING (`undirected_preference`).
+**AGE_PREFERENCE:** Two resolution paths with different confidence levels. A directional preference resolves (`directional_preference`); an undirected one stays PENDING (`undirected_preference`). A directional one waits too while the family's other answer asks for the opposite (`form_and_dropdown_disagree`; see "When the form and the dropdown disagree" under deduplication).
 
 | Source | Direction | Confidence | Method |
 |---|---|---|---|
@@ -758,6 +758,16 @@ The deduplicator removes duplicate `BunkRequest` objects within a batch using a 
 When duplicates share a key, the primary is chosen by `SOURCE_PRIORITY` (STAFF=2 > FAMILY=1) then confidence (descending). `_merge_metadata()` records all contributing sources in a `merged_sources` array for frontend display.
 
 **AGE_PREFERENCE cross-field dedup:** If `bunk_with` produces AGE_PREFERENCE OLDER (AI-parsed from "I want older kids") and `socialize_with` also produces AGE_PREFERENCE OLDER (dropdown), both hit the AGE_PREFERENCE branch first (type check precedes source_field check), get the same key, and deduplicate correctly.
+
+**When the form and the dropdown disagree** on older or younger, both requests stay and both wait for staff (`pending`, `form_and_dropdown_disagree`; owner, 2027-01-01), so the solver uses neither.
+
+- **In one run** the deduplicator does it. Any other source in the same run, such as a staff note, is merged into the form's request.
+- **Across runs**, once a run has saved its requests, `RequestRepository.settle_age_answers` compares the two as stored: both wait when they disagree, and both are resolved again when they agree. A dropdown answer read with a staff note but no form is merged into the note's request; its own older or younger is kept in `merged_sources` there, and the note's request waits for it.
+- **When an answer changes or is emptied**, its request goes, and one that waited only because of it is resolved (`_let_waiting_ages_go` for a changed answer, `letWaitingAgesGo` in the Go import for an emptied one). A dropdown answer also leaves the `merged_sources` of the requests it was merged into. A request set aside because the camper changed session gets the same in its `before_session_move` note, so it does not come back waiting. The new words are then compared like any others.
+- **What staff did stays.** A request staff edited, made, merged or split again is never changed by this, even when the two agree later. The other one is then changed only when it was made in this run: the same words read again do not ask staff twice, and a new answer that disagrees waits beside the one staff approved. The answer that changed is another matter: its old request goes with staff's work on it, as for every request type.
+- A staff note read in a later run keeps its own request, whatever it says.
+
+`tests/integration/pocketbase/test_age_answers_through_the_night.py` runs these cases through the real jobs.
 
 ---
 
