@@ -665,6 +665,22 @@ describe('problems', () => {
     expect(after(saved(100, 90), 'max_grade', 5)).toBeNull()
   })
 
+  it('refuses a lowest grade above the highest, whichever of the two was picked', () => {
+    const saved = (min_grade: number | null, max_grade: number | null) =>
+      rowsOf([], false, [{ id: 'm', config_key: '1001', value: { min_grade, max_grade } }])
+    const after = (rows: SetupRow[], field: RowField, value: number | null) =>
+      problem(rows, type(rows, {}, 'session_1001', field, value), 'session_1001')
+    const words = "The lowest grade can't be above the highest"
+    expect(after(saved(3, 5), 'min_grade', 6)).toBe(words)
+    expect(after(saved(3, 5), 'max_grade', 2)).toBe(words)
+    expect(after(saved(3, 5), 'min_grade', 5)).toBeNull()
+    // Either may stay blank
+    expect(after(saved(3, null), 'min_grade', 12)).toBeNull()
+    expect(after(saved(6, 5), 'max_grade', null)).toBeNull()
+    // A pair already wrong stops no other save
+    expect(after(saved(6, 5), 'capacity_override', 50)).toBeNull()
+  })
+
   it("counts an all-gender cabin's Max of 0, which is no places (owner, 2026-12-26)", () => {
     const saved = (goal: number | null, max: number | null) =>
       rowsOf([], false, [

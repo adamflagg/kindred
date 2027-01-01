@@ -295,6 +295,38 @@ describe('SummerSetupPage', () => {
       expect(said).not.toHaveBeenCalled()
     })
 
+    it('leaves only what is not stored after a save that fails halfway, and names it', async () => {
+      const { mutateAsync, said } = openTwo()
+      mutateAsync.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('Not allowed.'))
+      type('2', '5')
+      type('3', '7')
+      save()
+      await waitFor(() => {
+        expect(said).toHaveBeenCalledWith('Second Setting not saved: Not allowed. Saved 1 change.')
+      })
+      expect(screen.getByRole('button', { name: /^Save/ })).toHaveTextContent('Save 1')
+      save()
+      await waitFor(() => {
+        expect(mutateAsync.mock.calls.map(([sent]) => sent as unknown)).toEqual([
+          { key: 'objective.first', value: '5' },
+          { key: 'objective.second', value: '7' },
+          { key: 'objective.second', value: '7' },
+        ])
+      })
+    })
+
+    it('says nothing was saved before the first one that fails', async () => {
+      const { mutateAsync, said } = openTwo()
+      mutateAsync.mockRejectedValueOnce(new Error('Not allowed.'))
+      type('2', '5')
+      type('3', '7')
+      save()
+      await waitFor(() => {
+        expect(said).toHaveBeenCalledWith('Nothing saved. First Setting: Not allowed.')
+      })
+      expect(screen.getByRole('button', { name: /^Save/ })).toHaveTextContent('Save 2')
+    })
+
     it('keeps a number typed while the save runs', async () => {
       const { mutateAsync } = openTwo()
       let finish = () => {}

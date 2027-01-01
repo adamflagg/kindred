@@ -280,6 +280,27 @@ describe('a save that is refused partway', () => {
     expect(screen.getByText('2 changes not saved')).toBeInTheDocument()
   })
 
+  it('says some grades are not saved when the first session took its and the next was refused', async () => {
+    backend.config = [
+      configRow('session_availability', 2027, '1002', { capacity_override: 110 }, 'max2'),
+      configRow('session_availability', 2027, '1004', { capacity_override: 110 }, 'max3'),
+    ]
+    const works = update.getMockImplementation()
+    update.mockImplementation((id: string, payload: unknown) =>
+      id === 'max3' ? Promise.reject(new Error('Not allowed.')) : (works?.(id, payload) as unknown)
+    )
+    const user = userEvent.setup()
+    renderSeasonSetup(2027)
+    await findBox('Session 2 Max')
+    await retype(user, 'Session 2 Max', '95')
+    await retype(user, 'Session 3 Max', '96')
+    await user.click(saveButton())
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Some grades not saved: Not allowed.')
+    )
+    expect(screen.getByText('1 change not saved')).toBeInTheDocument()
+  })
+
   it('says what failed and what is saved, and keeps only the edits that are not', async () => {
     const works = create.getMockImplementation()
     create.mockImplementation((payload: { category: string }) =>
