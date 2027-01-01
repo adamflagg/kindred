@@ -66,10 +66,15 @@ vi.mock('./BunkCard', () => ({
 }))
 vi.mock('./FloatingUnassignedBadge', () => ({ default: () => null }))
 vi.mock('./CamperDetailsPanel', () => ({
-  default: (props: { notesSlot?: React.ReactNode; assignedBunkCmId?: number | null }) => (
+  default: (props: {
+    notesSlot?: React.ReactNode
+    assignedBunkCmId?: number | null
+    assignedBunkName?: string | null
+  }) => (
     <div
       data-testid="camper-panel"
       data-cabin={'assignedBunkCmId' in props ? String(props.assignedBunkCmId) : 'left out'}
+      data-cabin-name={'assignedBunkName' in props ? String(props.assignedBunkName) : 'left out'}
     >
       {props.notesSlot}
     </div>
@@ -247,5 +252,28 @@ describe('BunkingBoardByArea — the cabin it gives the camper panel', () => {
     rerender(board(campers as Camper[]))
 
     expect(screen.getByTestId('camper-panel')).toHaveAttribute('data-cabin', cabin)
+  })
+
+  it.each([
+    // Just after a drag the card has moved, and the cabin record it came with is still the old one.
+    [
+      "the name of the cabin she is in now, from the board's own list",
+      [{ ...emma, expand: { assigned_bunk: { name: 'B-9' } } }],
+      'B-1',
+    ],
+    [
+      'the name of a cabin the board does not show, from her own record',
+      [{ ...emma, assigned_bunk_cm_id: 9009, expand: { assigned_bunk: { name: 'B-9' } } }],
+      'B-9',
+    ],
+    ['no name, for a camper unassigned', [{ ...emma, assigned_bunk_cm_id: null }], 'null'],
+    ['nothing, for a camper no longer on the board', [], 'left out'],
+  ])('passes %s', (_what, campers, name) => {
+    const { rerender } = render(board([emma]))
+    fireEvent.click(screen.getByTestId('camper-100'))
+
+    rerender(board(campers as unknown as Camper[]))
+
+    expect(screen.getByTestId('camper-panel')).toHaveAttribute('data-cabin-name', name)
   })
 })

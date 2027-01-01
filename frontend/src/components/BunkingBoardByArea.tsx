@@ -318,6 +318,15 @@ export default function BunkingBoardByArea(props: BunkingBoardByAreaProps) {
     [campers]
   )
 
+  // By the id on the card first: just after a drag, the cabin expanded on the camper is still the old one.
+  const cabinName = (camper: Camper): string | null => {
+    const cmId = camper.assigned_bunk_cm_id
+    if (cmId == null) return null
+    return (
+      bunks.find((bunk) => bunk.cm_id === cmId)?.name ?? camper.expand?.assigned_bunk?.name ?? null
+    )
+  }
+
   const handleCamperUnassign = async (camper: Camper) => {
     // Only allow in draft mode
     if (!isDraftMode) return
@@ -749,7 +758,10 @@ export default function BunkingBoardByArea(props: BunkingBoardByAreaProps) {
               requestClose={requestCloseDetails}
               bunkCampers={bunkmates}
               // Left out for a camper no longer on the board: null would say "unassigned".
-              {...(selected && { assignedBunkCmId: selected.assigned_bunk_cm_id ?? null })}
+              {...(selected && {
+                assignedBunkCmId: selected.assigned_bunk_cm_id ?? null,
+                assignedBunkName: cabinName(selected),
+              })}
               getBunkForPerson={getBunkForPerson}
               openedFromSessionCmId={sessionCmId}
               notesSlot={

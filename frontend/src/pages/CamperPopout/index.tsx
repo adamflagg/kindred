@@ -20,11 +20,14 @@ import { EmptyPanel, ErrorPanel } from '../../kit/States'
  * Query params:
  *   ?session=<cm_id>  — Required. The CampMinder session id for the
  *                        BunkRequestProvider context.
+ *   ?scenario=<id>    — The scenario being checked; none means CampMinder. This
+ *                        window has no board, so nothing in it opens a scenario.
  */
 export default function CamperPopout() {
   const { camperId } = useParams<{ camperId: string }>()
   const [searchParams] = useSearchParams()
   const sessionStr = searchParams.get('session')
+  const scenario = searchParams.get('scenario')
 
   useEffect(() => {
     document.title = camperId ? `Camper ${camperId}` : 'Camper'
@@ -69,20 +72,28 @@ export default function CamperPopout() {
     )
   }
 
-  return <CamperPopoutContents camperId={camperId} sessionCmId={sessionCmId} />
+  return (
+    <CamperPopoutContents
+      camperId={camperId}
+      sessionCmId={sessionCmId}
+      scenarioId={scenario === '' ? null : scenario}
+    />
+  )
 }
 
 /** Inner component — hooks run only after param validation. */
 function CamperPopoutContents({
   camperId,
   sessionCmId,
+  scenarioId,
 }: {
   camperId: string
   sessionCmId: number
+  scenarioId: string | null
 }) {
   return (
     <div className="bg-card flex h-screen flex-col">
-      <BunkRequestProvider sessionCmId={sessionCmId}>
+      <BunkRequestProvider sessionCmId={sessionCmId} scenarioId={scenarioId}>
         <ErrorBoundary
           fallback={(error, reset) => (
             <ErrorPanel

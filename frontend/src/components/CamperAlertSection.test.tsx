@@ -415,6 +415,8 @@ describe('CamperDetailsPanel — alert section integration', () => {
       hasRequests: () => false,
       getRequestsForCamper: () => [],
       getSatisfiedRequestInfo: spy,
+      sessionCmId: 1001,
+      scenarioId: null,
       satisfactionBehind: false,
       marksFailed: null,
       retryMarks: () => {},

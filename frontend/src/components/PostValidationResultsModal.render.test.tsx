@@ -1689,7 +1689,9 @@ describe('PostValidationResultsModal — Open in popout button (Task 16)', () =>
       mockLocationSearch = '?scenario=abc&year=2025'
       render(modal)
       fireEvent.click(screen.getByText('Emma Johnson'))
-      expect(openSpy.mock.calls[1]?.[0]).toBe('/camper/1001/popout?session=1000001&year=2025')
+      expect(openSpy.mock.calls[1]?.[0]).toBe(
+        '/camper/1001/popout?session=1000001&scenario=abc&year=2025'
+      )
     } finally {
       mockLocationPathname = '/session/1000001/bunking'
       mockLocationSearch = ''

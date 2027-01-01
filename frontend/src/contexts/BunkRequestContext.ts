@@ -15,6 +15,9 @@ export const BOARD_BUNK_REQUEST_FIELDS = ['requester_id'] as const
 export type BoardBunkRequest = Pick<BunkRequest, (typeof BOARD_BUNK_REQUEST_FIELDS)[number]>
 
 export interface BunkRequestContextValue {
+  // What the marks below are judged on: this session's cabins in this scenario, or in CampMinder (null)
+  sessionCmId: number
+  scenarioId: string | null
   // All requests for the session
   allRequests: BoardBunkRequest[]
   // Lookup if a camper has any requests

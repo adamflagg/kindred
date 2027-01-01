@@ -10,7 +10,9 @@ let mockSessionYear = 2026
 let mockAttendeeYear = 2026
 let mockSessionType = 'main'
 let mockAttendeeStatus = 'enrolled'
-let mockScenario: { id: string } | null = null
+let mockScenario: { id: string; session_cm_id: number } | null = null
+let mockSessionParentId = 0
+let lastCohortBunkArgs: unknown[] = []
 let mockPronouns: { gender_pronoun_name?: string; gender_pronoun_write_in?: string } = {}
 // kindred#2329: which year `CamperDetail` actually asked the enrollment
 // hook for. A journey-year link (`?year=2019`) must win over the app's
@@ -49,6 +51,7 @@ vi.mock('../hooks/camper', () => ({
               name: 'Session 2',
               year: mockSessionYear,
               session_type: mockSessionType,
+              parent_id: mockSessionParentId,
             },
           },
         },
@@ -116,7 +119,10 @@ vi.mock('../hooks/useCohortRequestRelations', () => ({
 }))
 
 vi.mock('../hooks/useCohortBunkAssignments', () => ({
-  useCohortBunkAssignments: () => ({ bunkByPerson: new Map() }),
+  useCohortBunkAssignments: (...args: unknown[]) => {
+    lastCohortBunkArgs = args
+    return { bunkByPerson: new Map() }
+  },
 }))
 
 vi.mock('../hooks/useCurrentYear', () => ({
@@ -216,6 +222,7 @@ beforeEach(() => {
   mockSessionType = 'main'
   mockAttendeeStatus = 'enrolled'
   mockScenario = null
+  mockSessionParentId = 0
   mockPronouns = {}
   lastEnrollmentYearArg = null
   mockJourneyError = null
@@ -422,7 +429,7 @@ describe('CamperDetail satisfaction read path', () => {
   })
 
   it('drops the active scenario when reading another year (a scenario drafts the current year)', async () => {
-    mockScenario = { id: 'scenario-1' }
+    mockScenario = { id: 'scenario-1', session_cm_id: 2 }
     mockSessionYear = 2019
     mockAttendeeYear = 2019
     renderDetail('/camper/1000001?year=2019')
@@ -432,12 +439,49 @@ describe('CamperDetail satisfaction read path', () => {
   })
 
   it('keeps the active scenario for the current year', async () => {
-    mockScenario = { id: 'scenario-1' }
+    mockScenario = { id: 'scenario-1', session_cm_id: 2 }
     renderDetail()
     await waitFor(() => expect(satisfactionUrls()).toHaveLength(1))
     const params = new URLSearchParams(satisfactionUrls()[0]!.split('?')[1])
     expect(params.get('scenario')).toBe('scenario-1')
     expect(params.get('year')).toBe('2026')
+  })
+
+  // The last board's scenario stays open when staff go on to a camper of another session.
+  it("drops an active scenario of another session, which has none of this session's campers", async () => {
+    mockScenario = { id: 'scenario-1', session_cm_id: 3 }
+    renderDetail()
+    await waitFor(() => expect(satisfactionUrls()).toHaveLength(1))
+    expect(satisfactionUrls()[0]).not.toContain('scenario')
+  })
+
+  it.each([
+    ["keeps the parent session's scenario for an all-gender camper", 'ag', 'scenario-1'],
+    ["drops the parent session's scenario for an embedded session", 'embedded', null],
+  ])('%s', async (_name, sessionType, want) => {
+    mockScenario = { id: 'scenario-1', session_cm_id: 3 }
+    mockSessionType = sessionType
+    mockSessionParentId = 3
+    renderDetail()
+    await waitFor(() => expect(satisfactionUrls()).toHaveLength(1))
+    const params = new URLSearchParams(satisfactionUrls()[0]!.split('?')[1])
+    expect(params.get('scenario')).toBe(want)
+  })
+
+  it("names an all-gender camper's parent session to the cohort lists, which read the same scenario", async () => {
+    mockSessionType = 'ag'
+    mockSessionParentId = 3
+    renderDetail()
+    await screen.findByTestId('cohort-badge-school')
+    expect(lastCohortBunkArgs.slice(1)).toEqual([2, 2026, { agParentCmId: 3 }])
+  })
+
+  it("names no scenario to another year's cohort lists", async () => {
+    mockSessionYear = 2019
+    mockAttendeeYear = 2019
+    renderDetail('/camper/1000001?year=2019')
+    await screen.findByTestId('cohort-badge-school')
+    expect(lastCohortBunkArgs.slice(1)).toEqual([2, 2019, { scenarioId: null }])
   })
 
   it('does not ask /api/satisfaction when the bunking panels are hidden (teen program)', async () => {

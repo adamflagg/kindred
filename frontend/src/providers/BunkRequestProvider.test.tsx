@@ -15,7 +15,10 @@ const mockAuth = vi.hoisted(() => ({
 // --- module mocks ---
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => mockAuth }))
 vi.mock('../hooks/useCurrentYear', () => ({ useYear: () => 2026 }))
-vi.mock('../hooks/useScenario', () => ({ useScenario: () => ({ currentScenario: null }) }))
+let mockScenario: { id: string; session_cm_id: number } | null = null
+vi.mock('../hooks/useScenario', () => ({
+  useScenario: () => ({ currentScenario: mockScenario }),
+}))
 
 const fetchSpy = vi.fn().mockResolvedValue(new Response('{}'))
 vi.mock('../hooks/useApiWithAuth', () => ({ useApiWithAuth: () => ({ fetchWithAuth: fetchSpy }) }))
@@ -46,6 +49,7 @@ beforeEach(() => {
   // a reset, ordering becomes load-bearing and `--shuffle` would break tests.
   mockAuth.user = null
   mockAuth.isLoading = true
+  mockScenario = null
 })
 
 describe('BunkRequestProvider query gating', () => {
@@ -198,5 +202,34 @@ describe('BunkRequestProvider after a change on the board', () => {
     await readAgain((next) => next.reject(new Error('server away')))
     await waitFor(() => expect(context?.error?.message).toBe('server away'))
     expect(context?.satisfactionBehind).toBe(true)
+  })
+})
+
+describe('BunkRequestProvider and the scenario its marks are judged on', () => {
+  it.each([
+    ["the open scenario, when it is this session's", { session_cm_id: 5 }, undefined, 'open1'],
+    ["CampMinder, when it is another session's", { session_cm_id: 6 }, undefined, null],
+    ['the one its caller names, whatever is open', { session_cm_id: 5 }, 'named1', 'named1'],
+    ['CampMinder, when its caller says so', { session_cm_id: 5 }, null, null],
+  ])('asks by %s, and says which', async (_what, open, named, want) => {
+    mockAuth.user = { id: '1' }
+    mockAuth.isLoading = false
+    mockScenario = { id: 'open1', ...open }
+    let context: BunkRequestContextValue | undefined
+    function Probe() {
+      context = useBunkRequestContext()
+      return null
+    }
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <BunkRequestProvider sessionCmId={5} {...(named !== undefined && { scenarioId: named })}>
+          <Probe />
+        </BunkRequestProvider>
+      </QueryClientProvider>
+    )
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalled())
+    const params = new URLSearchParams(String(fetchSpy.mock.calls[0]?.[0]).split('?')[1])
+    expect(params.get('scenario')).toBe(want)
+    expect(context).toMatchObject({ sessionCmId: 5, scenarioId: want })
   })
 })
