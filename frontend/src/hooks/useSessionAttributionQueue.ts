@@ -305,7 +305,8 @@ export function useSessionAttributionQueue({
     buildItem(
       row,
       cabinNames.get(row.id) ?? [],
-      cabinNamesQuery.isLoading,
+      // Per row: a refetched queue can hold a row the cached names don't yet.
+      cabinNamesQuery.isFetching && !cabinNames.has(row.id),
       sessionsQuery.data,
       staleIds,
       evidenceByIssueId.get(row.id)

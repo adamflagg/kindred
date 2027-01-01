@@ -3049,6 +3049,14 @@ class TestRegistryNameReads:
 
         pb.collection.assert_called_with("lodging_name_meanings")
         assert _last_query(pb)["filter"] == "year = 2023"
+        # A field that is not asked for comes back empty, without an error.
+        assert set(_last_query(pb)["fields"].split(",")) == {
+            "year",
+            "lookup_key",
+            "kind",
+            "unit_codes",
+            "building_code",
+        }
 
     @pytest.mark.asyncio
     async def test_the_list_is_never_cached(self, repo: LodgingRepository, pb: MagicMock) -> None:

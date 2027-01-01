@@ -2405,6 +2405,7 @@ async def build_housing_name_resolver(repository: LodgingRepository, years: Iter
                 lookup_key=_s(line, "lookup_key"),
                 unit_codes=tuple(str(code) for code in (getattr(line, "unit_codes", None) or [])),
                 building_code=_s(line, "building_code"),
+                whole_building=_s(line, "kind") == "building",
             )
             for season in seasons
             for line in season
@@ -3048,12 +3049,12 @@ class LodgingRosterService:
         `fetch_session` alone before them; a family weekend adds one more,
         OD-52's Adult Reg attendees, and a second -- their need answers, after
         the group -- only when it has any), of which TEN are constant across
-        every weekend of the year. EIGHT of the ten are year-scoped: the unit
+        every weekend of the year. NINE of the ten are year-scoped: the unit
         registry, households, the prior-household set, family-camp adults,
         registrations, the unresolved-alias count, last year's cabins
-        (kindred#2075) and the raw per-field request answers (kindred#2330).
-        The other two are kindred#2332's registry-naming pair, which carry no
-        year at all and are therefore constant for the same reason. Calling
+        (kindred#2075), the raw per-field request answers (kindred#2330) and
+        last season's list of cabin names (kindred#2762). The tenth, every
+        season's units to name those cabins by, carries no year at all. Calling
         `build_roster` once per weekend to fill the lander would repeat all
         ten N times, which is why a weekend with zero parties still costs
         about three seconds.

@@ -20123,7 +20123,7 @@ export type SensitivityOut = {
 /**
  * SessionAttributionCabinNames
  *
- * One open attribution queue row's cabins by name; empty when nobody knows the typed name.
+ * One open attribution queue row's cabins by name; empty when the sync would place nobody by the typed name.
  */
 export type SessionAttributionCabinNames = {
   /**

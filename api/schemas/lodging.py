@@ -2413,8 +2413,9 @@ class SessionAttributionConflictRow(BaseModel):
     # item rather than an error (a few of the distinct strings name a unit
     # FAMILY).
     resolved_unit_codes: list[str] = []
-    # Each of those units' name that season, in the same order: what
-    # `SessionAttributionCabinNames.unit_names` says for this row.
+    # Each of those units' name that season, in the same order. The queue draws
+    # `SessionAttributionCabinNames.unit_names` instead, which leaves out a
+    # whole building typed with no alias.
     resolved_unit_names: list[str] = []
     # Those codes with every container replaced by its rooms. This is the grain
     # the conflict rule works at -- owner ruling 3, *"if someone is assigned a
@@ -2429,7 +2430,7 @@ class SessionAttributionConflictRow(BaseModel):
 
 
 class SessionAttributionCabinNames(BaseModel):
-    """One open attribution queue row's cabins by name; empty when nobody knows the typed name."""
+    """One open attribution queue row's cabins by name; empty when the sync would place nobody by the typed name."""
 
     issue_id: str = ""
     unit_names: list[str] = []

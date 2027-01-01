@@ -90,13 +90,15 @@ HALL = _unit("u_hall", "shared-hall", "Shared Hall", sleeps=12, shareability="sh
 UNITS = [MAPLE, BIRCH_HOUSE, BIRCH_1, BIRCH_2, HALL]
 
 
-def _line(lookup_key: str, *unit_codes: str, building_code: str = "") -> SimpleNamespace:
+def _line(lookup_key: str, *unit_codes: str, kind: str = "units", building_code: str = "") -> SimpleNamespace:
     """One `lodging_name_meanings` line as PocketBase hands it over."""
-    return SimpleNamespace(year=YEAR, lookup_key=lookup_key, unit_codes=list(unit_codes), building_code=building_code)
+    return SimpleNamespace(
+        year=YEAR, lookup_key=lookup_key, kind=kind, unit_codes=list(unit_codes), building_code=building_code
+    )
 
 
 # What the sync writes for the units above: every one under its own name.
-LINES = [_line(unit.name.lower(), unit.code) for unit in UNITS]
+LINES = [_line(unit.name.lower(), unit.code, kind="building" if unit.is_container else "units") for unit in UNITS]
 
 
 def _household(pb_id: str, cm_id: int, title: str) -> SimpleNamespace:
@@ -363,6 +365,26 @@ class TestValueShapes:
         assert [(o.leaf_name, o.container_name) for o in conflicted.occupants] == [("Birch Room 2", "Birch House")]
 
     @pytest.mark.asyncio
+    async def test_the_house_that_was_typed_is_named_not_a_floor_inside_it(self) -> None:
+        """An alias may name a floor, itself a container: the evidence line says the house staff typed."""
+        house = _unit("u_oak", "oak-house", "Oak House", is_container=True, sleeps=0)
+        floor = _unit("u_oak_up", "oak-up", "Oak Upstairs", is_container=True, sleeps=0, parent_unit="u_oak")
+        room = _unit("u_oak_up1", "oak-up-1", "Oak Upstairs 1", parent_unit="u_oak_up")
+        units = [*UNITS, house, floor, room]
+        repo = _repo(
+            issues=[_issue("Oak House")],
+            placements={FC1: [_placement(HH_HOLDER, [room])], FC2: [_placement(HH_HOLDER, [HALL])]},
+        )
+        repo.fetch_units = AsyncMock(return_value=units)
+        repo.fetch_all_units = AsyncMock(return_value=units)
+        repo.fetch_name_meanings = AsyncMock(return_value=[_line("oak house", "oak-up", building_code="oak-house")])
+
+        row = _row(await LodgingAttributionService(repo).build_conflicts(YEAR))
+
+        conflicted = next(c for c in row.candidates if c.session_cm_id == FC1)
+        assert [(o.leaf_name, o.container_name) for o in conflicted.occupants] == [("Oak Upstairs 1", "Oak House")]
+
+    @pytest.mark.asyncio
     async def test_a_row_without_any_known_weekend_still_names_its_cabin(self) -> None:
         """No candidate weekend is known, so there is no board to read a name from."""
         repo = _repo(issues=[_issue("Maple Upper 1", candidates=(9999999,))])
@@ -402,6 +424,25 @@ class TestCabinNames:
             ("iss_2", ["Birch Room 1", "Birch Room 2"]),
             ("iss_3", []),
         ]
+
+    @pytest.mark.asyncio
+    async def test_a_whole_building_without_an_alias_is_not_named(self) -> None:
+        """The sync places nobody by such a name, so the queue goes on saying "not recognized yet": with a name there,
+        staff would confirm a weekend and the party would still get no cabin."""
+        repo = _repo(issues=[_issue("Birch House")])
+
+        response = await LodgingAttributionService(repo).build_cabin_names(YEAR)
+
+        assert [(row.issue_id, row.unit_names) for row in response.rows] == [("iss_1", [])]
+
+    @pytest.mark.asyncio
+    async def test_a_building_named_by_an_alias_is_named(self) -> None:
+        """Some houses are let whole. That takes a deliberate alias, and by one the sync does place."""
+        repo = _repo(issues=[_issue("All of Birch")], lines=[_line("all of birch", "birch-house")])
+
+        response = await LodgingAttributionService(repo).build_cabin_names(YEAR)
+
+        assert response.rows[0].unit_names == ["Birch House"]
 
     @pytest.mark.asyncio
     async def test_the_names_are_those_of_the_rows_season(self) -> None:

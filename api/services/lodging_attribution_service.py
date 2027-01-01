@@ -179,6 +179,10 @@ class LodgingAttributionService:
         Apart from `build_conflicts` because that one reads every candidate
         weekend and is never cached: waiting for it, the queue would say "not
         recognized yet" about a known cabin on every visit.
+
+        A whole building typed with no alias gets no name here. The sync places
+        nobody by it, and a name would tell staff that confirming a weekend is
+        all that is left to do.
         """
         issues = await self.repository.fetch_open_ambiguous_session_issues(year)
         if not issues:
@@ -190,7 +194,10 @@ class LodgingAttributionService:
             year=year,
             rows=[
                 SessionAttributionCabinNames(
-                    issue_id=_s(issue, "id"), unit_names=_cabin_names(issue, year, resolver, units)
+                    issue_id=_s(issue, "id"),
+                    unit_names=[]
+                    if resolver.means_whole_building(_s(issue, "raw_value"), _season(issue, year))
+                    else _cabin_names(issue, year, resolver, units),
                 )
                 for issue in issues
             ],
@@ -537,7 +544,8 @@ class LodgingAttributionService:
             house = index.units_by_code.get(resolver.house_code(raw_value, _season(issue, year)))
             for code in unit_codes:
                 unit = index.units_by_code.get(code)
-                named = unit if unit is not None and unit.is_container else house
+                # The house before a floor of it that the alias names.
+                named = house or (unit if unit is not None and unit.is_container else None)
                 for leaf in self._leaves_of(code, index):
                     if leaf in container_by_leaf:
                         continue

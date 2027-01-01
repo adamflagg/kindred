@@ -151,6 +151,8 @@ two answers are never picked from.
   teen's past years, and the Cabin Weekends queue. Each looks a name up in the season it was typed in
   (`HousingNameResolver`, `api/services/lodging_rules.py`), then shows the cabin's name of today. A cabin
   gone from the newest season keeps its last name.
+- The Cabin Weekends queue leaves out the name of a `building` line and says "not recognized yet": the sync
+  places nobody by it until an alias does.
 - **A season's lines must never be removed.** Without them that season's cabins show as they were typed,
   with one warning in the API log (`No list of cabin names for …`). A database that missed the fill, such
   as a preview, needs the `POST` once for each past season.

@@ -574,7 +574,7 @@ class LodgingRepository:
             LODGING_NAME_MEANINGS,
             query_params={
                 "filter": f"year = {year}",
-                "fields": "year,lookup_key,unit_codes,building_code",
+                "fields": "year,lookup_key,kind,unit_codes,building_code",
                 "sort": STABLE_SORT,
             },
         )

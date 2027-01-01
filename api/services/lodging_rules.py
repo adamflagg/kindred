@@ -798,13 +798,15 @@ class NameMeaning(NamedTuple):
     `unit_codes` are in the alias's own order, and empty for a name with two
     answers, which nobody picks from. `building_code` is the house whose own
     name or code this is, when an alias maps it to rooms of that house; the
-    codes are then the rooms.
+    codes are then the rooms. `whole_building` is a house typed by its own name
+    with no alias: a page may show it, the sync places nobody by it.
     """
 
     year: int
     lookup_key: str
     unit_codes: tuple[str, ...]
     building_code: str
+    whole_building: bool = False
 
 
 # What Go's `strings.TrimSpace` trims. `str.strip()` also takes U+001C to U+001F.
@@ -902,6 +904,11 @@ class HousingNameResolver:
         """The house whose own name was typed, when `resolve_codes` answers with rooms of it; else ""."""
         line = self._line(raw, year)
         return line.building_code if line is not None else ""
+
+    def means_whole_building(self, raw: str, year: int) -> bool:
+        """Whether a house was typed by its own name with no alias, by which the sync places nobody."""
+        line = self._line(raw, year)
+        return line is not None and line.whole_building
 
     def display_name(self, raw: str, year: int) -> str:
         """The unit's CURRENT name, or `raw` unchanged when nothing resolves.

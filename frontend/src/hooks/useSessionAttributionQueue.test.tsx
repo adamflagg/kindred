@@ -252,6 +252,26 @@ describe('useSessionAttributionQueue', () => {
     expect(result.current.items[0]?.cabinNamesLoading).toBe(true)
   })
 
+  // The names are cached, and a sync adds a row: the board's chip may bring it in before the names are asked again.
+  it('counts a row the cached names do not hold as loading while they are fetched again', async () => {
+    const { result } = renderHook(() => useSessionAttributionQueue(), {
+      wrapper: wrapper(YEAR_CONTEXT),
+    })
+    await waitFor(() => {
+      expect(result.current.items[0]?.cabinNamesLoading).toBe(false)
+    })
+
+    listAmbiguousSessionIssues.mockResolvedValue([ROW_A, ROW_STALE])
+    fetchSessionAttributionCabinNames.mockReturnValue(new Promise(() => undefined))
+    void client.invalidateQueries({ queryKey: ['session-attribution-queue'] })
+
+    await waitFor(() => {
+      expect(result.current.items).toHaveLength(2)
+    })
+    expect(result.current.items.find((i) => i.id === 'q9')?.cabinNamesLoading).toBe(true)
+    expect(result.current.items.find((i) => i.id === 'q1')?.cabinNamesLoading).toBe(false)
+  })
+
   it('degrades gracefully when the name fetch fails, rather than blocking the queue', async () => {
     fetchSessionAttributionCabinNames.mockRejectedValue(new Error('network'))
     const { result } = renderHook(() => useSessionAttributionQueue(), {
