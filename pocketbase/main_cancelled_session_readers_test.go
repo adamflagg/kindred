@@ -43,6 +43,7 @@ var readsOnPurpose = map[string]string{
 	"lineage/audit.go":                          "a link may lead to a cancelled session, and a chain runs on over it",
 	"lodging/session_cancelled.go":              "writes the mark",
 	"rbac/session_max_guard.go":                 "is this one session an all-gender one",
+	"seasonfacts/cancelled.go":                  "writes the mark",
 	"seasonfacts/names.go":                      "saves the names of the sessions it is given",
 	"seasonfacts/save.go":                       "saves the fees of the sessions it is given",
 	"sync/aid_google_form_responses.go":         "the weekend a family's aid answer is about",

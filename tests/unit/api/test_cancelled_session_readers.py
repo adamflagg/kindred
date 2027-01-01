@@ -30,10 +30,6 @@ FILTERS = frozenset({"is_cancelled", "RUNNING_FILTER", "RUNNING_SIGN_UPS_FILTER"
 # Work left
 # ---------------------------------------------------------------------------------------------------------------------
 
-LANE_2_REGISTRATION = {
-    "api/services/season_facts_repository.py": "fees and copy from last year; its cancelled ids come from the old table",
-}
-
 LANE_3_ANALYTICS = {
     "api/services/metrics_repository.py": "fetch_sessions and every sign-up read; fetch_lineage_sessions stays whole",
     "api/services/metrics_sql_repository.py": "the same reads in SQL, and fetch_explorer_sessions (Session Lineage, lane 4)",
@@ -89,6 +85,8 @@ READS_ON_PURPOSE = {
     "api/services/financial_aid_decisions_repository.py": "finds what changed since a price was worked out; being marked "
     "cancelled is such a change",
     "api/services/run_tagging.py": "names the session of a run that was already let through",
+    "api/services/season_facts_repository.py": "each session's fee: aid on a cancelled one keeps its price, and a fee "
+    "comes back with its session",
     "api/services/session_names_service.py": "a new session takes the names of the one it continues, cancelled or not",
 }
 
@@ -115,7 +113,7 @@ TOOLS = {
     "scripts/setup/synthetic/select_subset.py",
 }
 
-WORK_LEFT = (LANE_2_REGISTRATION, LANE_3_ANALYTICS, LANE_4_BOARDS_AND_LISTS, LANE_5_CAMPERSHIPS)
+WORK_LEFT = (LANE_3_ANALYTICS, LANE_4_BOARDS_AND_LISTS, LANE_5_CAMPERSHIPS)
 LISTS = (*WORK_LEFT, READS_ON_PURPOSE, NAMES_ONLY, TOOLS)
 
 

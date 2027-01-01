@@ -78,6 +78,7 @@ func buildSeason(t *testing.T, app core.App) {
 		&core.NumberField{Name: "price"}, &core.NumberField{Name: "family_rate_standard"},
 		&core.NumberField{Name: "family_rate_infant"},
 		&core.TextField{Name: "short_name"}, &core.TextField{Name: "tiny_name"}, &core.TextField{Name: "names_given_for"},
+		&core.TextField{Name: "session_type"}, &core.NumberField{Name: "parent_id"}, &core.DateField{Name: "cancelled_at"},
 		&core.AutodateField{Name: "updated", OnCreate: true, OnUpdate: true},
 	)
 	must(t, app.Save(sessions))

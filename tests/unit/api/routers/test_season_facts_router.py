@@ -9,7 +9,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from api.routers.season_facts import _service as _production_service  # bound before the autouse stub patches it
-from api.schemas.season_facts import SeasonFactsOut
+from api.schemas.season_facts import SeasonCancellationsOut, SeasonFactsOut
+from api.services.season_cancellations_service import CancellationError
 from api.services.season_facts_repository import Editor
 from api.services.season_facts_service import PriceValidationError, SeasonLockedError
 from bunking.rbac.permissions import Permission
@@ -90,7 +91,6 @@ def test_get_serves_the_not_running_flag_per_price_row(stub_service: Any) -> Non
         family_rate_infant=None,
         not_running=True,
         placeholder=False,
-        cancelled=True,
     )
     stub_service.read.return_value = OUT.model_copy(update={"prices": [row]})
     response = persona_client(_router(), PERSONA_REGISTRAR).get("/api/season-facts/2027")
@@ -102,7 +102,6 @@ def test_get_serves_the_not_running_flag_per_price_row(stub_service: Any) -> Non
             "family_rate_infant": None,
             "not_running": True,
             "placeholder": False,
-            "cancelled": True,
             "inherits_from": None,  # not an AG session (owner 2026-12-18: an AG session names its parent here)
         }
     ]
@@ -118,7 +117,6 @@ def test_get_serves_the_parent_an_ag_session_inherits_its_fee_from(stub_service:
         family_rate_infant=None,
         not_running=False,
         placeholder=False,
-        cancelled=False,
         inherits_from=1001,
     )
     stub_service.read.return_value = OUT.model_copy(update={"prices": [row]})
@@ -329,3 +327,56 @@ def test_one_session_named_twice_in_a_save_is_refused(names_service: Any) -> Non
     response = persona_client(_router(), PERSONA_REGISTRAR).put(NAMES_URL, json={"names": NAMES_BODY["names"] * 2})
     assert response.status_code == 422
     names_service.save.assert_not_awaited()
+
+
+# -- cancelled sessions --------------------------------------------------------------------------------------------------
+
+CANCELLED_URL = "/api/season-facts/2028/cancelled-sessions"
+CANCELLED_BODY = {"sessions": [{"cm_id": 9100002, "cancelled": True}, {"cm_id": 9100003, "cancelled": False}]}
+
+
+@pytest.fixture
+def marks_service() -> Any:
+    with patch("api.routers.season_facts._cancellations_service") as factory:
+        factory.return_value.save = AsyncMock(return_value=None)
+        factory.return_value.read = AsyncMock(return_value=SeasonCancellationsOut(year=2028, sessions=[]))
+        yield factory.return_value
+
+
+@pytest.mark.parametrize(("method", "body"), [("GET", None), ("PUT", CANCELLED_BODY)])
+def test_only_registration_manage_reads_and_marks_cancelled_sessions(
+    marks_service: Any, method: str, body: dict[str, Any] | None
+) -> None:
+    allowed = {p for p, perms in PERSONAS.items() if Permission.REGISTRATION_MANAGE in perms}
+    assert {PERSONA_NONE, PERSONA_DEVELOPMENT}.isdisjoint(allowed)
+    assert_persona_access(_router(), method, CANCELLED_URL, allowed=allowed, json=body)
+
+
+def test_cancelled_sessions_are_marked_as_the_person(marks_service: Any) -> None:
+    response = persona_client(_router(), PERSONA_REGISTRAR).put(CANCELLED_URL, json=CANCELLED_BODY)
+    assert response.status_code == 204
+    (year, marks, editor), _ = marks_service.save.await_args
+    assert (year, marks) == (2028, {9100002: True, 9100003: False})
+    assert editor.email == persona_user(PERSONA_REGISTRAR).email
+
+
+def test_a_refused_mark_is_a_422_with_its_words(marks_service: Any) -> None:
+    marks_service.save.side_effect = CancellationError("Session 9100009 can't be marked in 2028.")
+    response = persona_client(_router(), PERSONA_REGISTRAR).put(CANCELLED_URL, json=CANCELLED_BODY)
+    assert (response.status_code, response.json()["detail"]) == (422, "Session 9100009 can't be marked in 2028.")
+
+
+@pytest.mark.parametrize("sessions", [[], CANCELLED_BODY["sessions"] + CANCELLED_BODY["sessions"][:1]])
+def test_a_save_of_nothing_or_of_one_session_twice_is_refused(marks_service: Any, sessions: list[Any]) -> None:
+    response = persona_client(_router(), PERSONA_REGISTRAR).put(CANCELLED_URL, json={"sessions": sessions})
+    assert response.status_code == 422
+    marks_service.save.assert_not_awaited()
+
+
+def test_a_save_clears_every_server_cache() -> None:
+    """A cancelled session leaves the figures, the weekends and aid: no cache may answer with it for minutes more."""
+    from api.routers.season_facts import _cancellations_service
+
+    with patch("api.routers.season_facts.invalidate_server_caches") as clear:
+        _cancellations_service()._invalidate()
+    clear.assert_called_once_with(None)

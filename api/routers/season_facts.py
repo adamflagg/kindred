@@ -1,9 +1,9 @@
-"""Season facts routes (#3236): the aid application deadline, the session fees and the sessions' short names, edited on
-Manage > Registration.
+"""Season facts routes (#3236): the aid application deadline, the session fees, the sessions' short names and which
+sessions camp cancelled, edited on Manage > Registration.
 
-Readable by whoever may edit it or see the Camperships rules; writable with registration.manage only, and refused
-(409) once the camp's own Round 1 has posted (a grant's match alone does not count). Each save lands in Manage > Audit
-Log under the person who made it.
+Readable by whoever may edit it or see the Camperships rules; writable with registration.manage only. The deadline and
+the fees already set are refused (409) once the camp's own Round 1 has posted (a grant's match alone does not count).
+Each save lands in Manage > Audit Log under the person who made it.
 """
 
 from __future__ import annotations
@@ -15,6 +15,8 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Request
 
 from api.schemas.season_facts import (
     AidDeadlineIn,
+    SeasonCancellationsIn,
+    SeasonCancellationsOut,
     SeasonFactsOut,
     SeasonSessionNamesIn,
     SeasonSessionNamesOut,
@@ -22,6 +24,11 @@ from api.schemas.season_facts import (
     SessionPricesIn,
 )
 from api.services.financial_aid_rules_service import AidRulesRepository, FinancialAidRulesService
+from api.services.season_cancellations_service import (
+    CancellationError,
+    SeasonCancellationsRepository,
+    SeasonCancellationsService,
+)
 from api.services.season_facts_repository import Editor, SeasonFactsRepository
 from api.services.season_facts_service import (
     PriceValidationError,
@@ -152,4 +159,37 @@ async def set_session_names(
     try:
         await _names_service().save(year, names, _editor(user, request))
     except SessionNamesError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+def _cancellations_service() -> SeasonCancellationsService:
+    # None names no sync, so every cache clears: figures, weekends, graphs and aid all leave a cancelled session out.
+    return SeasonCancellationsService(
+        SeasonCancellationsRepository(pb), invalidate=lambda: invalidate_server_caches(None)
+    )
+
+
+@router.get("/{year}/cancelled-sessions", response_model=SeasonCancellationsOut)
+async def read_cancelled_sessions(
+    year: _Year,
+    user: AuthUser = Depends(require_permission(Permission.REGISTRATION_MANAGE)),
+) -> SeasonCancellationsOut:
+    """Every session of the season with its mark and how many people are still enrolled."""
+    return await _cancellations_service().read(year)
+
+
+@router.put("/{year}/cancelled-sessions", status_code=204)
+async def set_cancelled_sessions(
+    year: _Year,
+    body: SeasonCancellationsIn,
+    request: Request,
+    user: AuthUser = Depends(require_permission(Permission.REGISTRATION_MANAGE)),
+) -> None:
+    """Mark the sessions named here as cancelled by camp, or take the mark off; every other session keeps its own."""
+    marks = {s.cm_id: s.cancelled for s in body.sessions}
+    if len(marks) < len(body.sessions):
+        raise HTTPException(status_code=422, detail="A session is named twice in this save.")
+    try:
+        await _cancellations_service().save(year, marks, _editor(user, request))
+    except CancellationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

@@ -1,5 +1,5 @@
-// Package seasonfacts saves the season facts FastAPI guards, the session fees, the aid application deadline and the
-// sessions' short names, together with the audit row that says who changed them.
+// Package seasonfacts saves the season facts FastAPI guards, the session fees, the aid application deadline, the
+// sessions' short names and which sessions camp cancelled, together with the audit row that says who changed them.
 //
 // Only Kindred's service account may call these routes. FastAPI (api/routers/season_facts.py) checks the person's
 // registration.manage, the Round 1 lock and the rules for fees and names, then names the person here. A person calling
@@ -27,6 +27,8 @@ const (
 	DeadlinePath = "/api/custom/season-facts/aid-deadline"
 	PricesPath   = "/api/custom/season-facts/session-prices"
 	NamesPath    = "/api/custom/season-facts/session-names"
+
+	CancelledPath = "/api/custom/season-facts/cancelled-sessions"
 )
 
 const (
@@ -47,6 +49,7 @@ func RegisterRoutes(e *core.ServeEvent) {
 	e.Router.POST(DeadlinePath, audit.RequireService(handleDeadline))
 	e.Router.POST(PricesPath, audit.RequireService(handlePrices))
 	e.Router.POST(NamesPath, audit.RequireService(handleNames))
+	e.Router.POST(CancelledPath, audit.RequireService(handleCancelled))
 }
 
 // editor is the season being edited and who is editing it.

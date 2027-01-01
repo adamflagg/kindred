@@ -19,8 +19,6 @@ class SessionPriceOut(BaseModel):
     not_running: bool
     # A holder: its lineage row marks it `placeholder` or `duplicate` for the year (or its AG parent). Never shown.
     placeholder: bool
-    # The lodging board marked the weekend cancelled (`lodging_session_status`). Shown read-only.
-    cancelled: bool
     # An AG session's fee is its parent's (owner, 2026-12-18): the prices above are the parent's, and this names the
     # parent's cm_id. An Adult Reg's is its Family Camp weekend's (2026-12-23): `price` above is the weekend's
     # `family_rate_standard`, and this names the weekend. None on every other session: an AG session with no parent
@@ -82,3 +80,35 @@ class SessionNamesRow(BaseModel):
 class SeasonSessionNamesOut(BaseModel):
     year: int
     names: list[SessionNamesRow]
+
+
+class SeasonSessionOut(BaseModel):
+    """One line of the cancellation mode. An all-gender session and an Adult Registration have none: they go with their
+    main session, and its `enrolled` counts their people too."""
+
+    cm_id: int
+    name: str
+    session_type: str
+    start_date: str
+    end_date: str
+    # When staff marked it cancelled, as PocketBase stores a date; "" while it runs.
+    cancelled_at: str
+    # People still enrolled, each counted once.
+    enrolled: int
+
+
+class SeasonCancellationsOut(BaseModel):
+    year: int
+    sessions: list[SeasonSessionOut]
+
+
+class SessionCancelledIn(BaseModel):
+    cm_id: int
+    # False takes the mark off.
+    cancelled: bool
+
+
+class SeasonCancellationsIn(BaseModel):
+    """The sessions whose mark changes, all or nothing; every other session keeps its own."""
+
+    sessions: list[SessionCancelledIn] = Field(min_length=1)

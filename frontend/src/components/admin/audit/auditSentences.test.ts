@@ -742,6 +742,22 @@ describe('fieldChanges', () => {
     ])
   })
 
+  it("leaves the cells of a cancelled mark empty: its date is the line's own, and the sentence says the rest", () => {
+    expect(
+      fieldChanges(
+        entry({
+          action: 'update',
+          collection: 'camp_sessions',
+          target_label: 'Family Camp 3',
+          fields: ['cancelled_at'],
+          before: { cancelled_at: null },
+          after: { cancelled_at: '2027-03-05 18:30:00.000Z' },
+          detail: { year: 2027 },
+        })
+      )
+    ).toEqual([])
+  })
+
   it('shows the names given to a session, and the CampMinder name they were kept for', () => {
     const save = (before: Side, after: Side) =>
       entry({

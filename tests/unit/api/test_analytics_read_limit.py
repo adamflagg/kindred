@@ -22,6 +22,7 @@ from api.services.bunk_staff_service import bunk_staff
 from api.services.metrics_repository import MetricsRepository
 from api.services.other_answers import synagogues_shown
 from api.services.pb_read import PB_READ_CONCURRENCY, pb_read_all
+from api.services.season_cancellations_service import SeasonCancellationsRepository
 from api.services.season_facts_repository import SeasonFactsRepository
 from api.services.session_names_service import SessionNamesRepository, SessionNamesService
 from pocketbase import PocketBase
@@ -154,7 +155,8 @@ def _audit_page(q: str | None = None) -> Callable[[PocketBase], Awaitable[Any]]:
 MANAGE_READS: dict[str, Callable[[PocketBase], Awaitable[Any]]] = {
     "season facts": lambda pb: SeasonFactsRepository(pb).fetch(YEAR),
     "season holders": lambda pb: SeasonFactsRepository(pb).fetch_holder_cm_ids(YEAR),
-    "cancelled weekends": lambda pb: SeasonFactsRepository(pb).fetch_cancelled_cm_ids(YEAR),
+    "cancellation mode sessions": lambda pb: SeasonCancellationsRepository(pb).sessions(YEAR),
+    "cancellation mode sign-ups": lambda pb: SeasonCancellationsRepository(pb).enrolled(YEAR),
     "session names": lambda pb: SessionNamesService(SessionNamesRepository(pb)).boxes(YEAR),
     "audit log": _audit_page(),
     "audit log people": lambda pb: AdminAuditLogService(pb).list_actors(),

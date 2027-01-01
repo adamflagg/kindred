@@ -97,7 +97,7 @@ SWITCHES_THAT_LEFT = {
 COLUMNS = ",".join(
     (
         "id,created,type,action,actor_kind,actor_id,actor_email,actor_name,collection,record_id,target_label",
-        "fields,session_id,detail,after.is_admin",
+        "fields,session_id,detail,after.is_admin,after.cancelled_at",
         *(
             f"{side}.{field}"
             for side in ("before", "after")

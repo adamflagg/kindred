@@ -364,6 +364,11 @@ def _settings(entry: AuditLogEntry, detail: Mapping[str, Any]) -> str:
     target = entry.target_label or entry.record_id
     if entry.collection == "lodging_session_status":
         return f"set the weekend status of {target}"
+    if entry.collection == "camp_sessions" and entry.fields == ["cancelled_at"]:
+        season = f" ({year})" if (year := _said(detail.get("year"))) else ""
+        if (entry.after or {}).get("cancelled_at"):
+            return f"marked {target} as cancelled{season}"
+        return f"took the cancelled mark off {target}{season}"
     noun = _LODGING_NOUN.get(entry.collection, entry.collection)
     # The Before and After cells leave a line's only field out, so the sentence says which it is.
     only = entry.fields[0] if entry.action == "update" and len(entry.fields) == 1 else ""
