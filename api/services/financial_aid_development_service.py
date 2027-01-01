@@ -519,7 +519,8 @@ def aid_that_stands(
 ) -> Callable[[AttendanceRecord], bool]:
     """Whether a cancelled session's registration still counts as attended: only while aid given there was not taken
     back. RULED (owner, 373): "aid should be refunded, presumably ... but if it didn't we should reflect it". A line
-    naming no session counts there when its camper (or household) was at nothing else."""
+    naming no session counts there when its camper (or household) was at nothing else, in the group its program names
+    when it names one: a grant for another program is no money for this session."""
     off = {s.cm_id for s in sessions if s.cancelled}
     if not off:
         return _nothing_stands
@@ -536,7 +537,10 @@ def aid_that_stands(
             continue
         if session <= 0 and (person in campers_elsewhere if person > 0 else household in homes_elsewhere):
             continue
-        group = grouping_.by_session.get(session) if session > 0 else None
+        if session > 0:
+            group = grouping_.by_session.get(session)
+        else:
+            group = line.group if isinstance(line, GrantMoney) else None
         if person > 0:
             campers.add((person, group))
         else:
@@ -854,7 +858,11 @@ class FinancialAidDevelopmentService:
         else:
             document = season.rules.document if season.rules is not None else None
             found = _grouped(document, season.sessions.values(), borrowed)
-            attended = attendance(await self._development.attendances(year), found)
+            payers = await self._development.payer_index()
+            records = await self._development.attendances(year)
+            sessions = season.sessions.values()
+            grants, _ = _outside_grants(season.register, found, payers, year)
+            attended = attendance(records, found, stands=aid_that_stands(records, found, sessions, (), grants))
             column = None
         chosen, group_key, group_label = _zip_groups(found.groups, group, year)
         wanted = {g.key for g in chosen}

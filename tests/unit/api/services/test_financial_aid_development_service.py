@@ -199,6 +199,27 @@ async def test_an_outside_grant_nobody_placed_still_counts_for_a_family_whose_on
     assert LIAM not in {a.person_cm_id for a in await _attended(development, grant, 1000104)}
 
 
+async def test_a_grant_for_another_program_does_not_make_a_cancelled_session_count() -> None:
+    """Liam's only session was cancelled and nothing was given for it: a Family Camp grant on him is not its money."""
+    off = replace(went(LIAM, 1000002, 1000104), session_cancelled=True)
+    development = _development(registrations=[went(EMMA, 1000001), off])
+    summer = replace(_household_line("300"), person_cm_id=LIAM, program_family="summer")
+    weekend = replace(summer, program_family="family_camp")
+    assert LIAM in {a.person_cm_id for a in await _attended(development, [summer], 1000104)}
+    assert LIAM not in {a.person_cm_id for a in await _attended(development, [weekend], 1000104)}
+
+
+async def test_a_season_without_decisions_counts_a_cancelled_sessions_camper_while_a_grant_stands_there() -> None:
+    """The same rule as Development's own columns: an outside grant nobody took back keeps its camper in the table."""
+    store = FakeDecisionsStore()
+    store.sessions = [replace(s, cancelled=s.cm_id == 1000101) for s in store.sessions]
+    off = [replace(went(p, h, year=2026), session_cancelled=True) for p, h in ((EMMA, 1000001), (LIAM, 1000002))]
+    grant = grant_row("", "500", on_request=False)  # on Emma, at 1000101
+    for register, campers in (((), 0), ((grant,), 1)):
+        out = await _service(_development(registrations=off), store=store, past_register=register).zip_codes(2026)
+        assert out.every_camper.total.campers == campers
+
+
 async def _attended(development: FakeDevelopmentStore, grant: Sequence[RegisterRow], off: int) -> Sequence[Any]:
     service = _service(development, register=grant, store=_called_off(off))
     season = await service._decisions.season(YEAR)

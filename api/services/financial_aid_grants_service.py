@@ -676,6 +676,11 @@ class GrantsService:
 
         program_names = await self._program_labels(year) if self._program_labels is not None else {}
 
+        def running(session_cm_id: int) -> int:
+            # Confirm places on the suggestion's session, so it names no cancelled one either: the camper stays.
+            row = session_rows.get(session_cm_id)
+            return 0 if row is not None and row.cancelled else session_cm_id
+
         commitments = {c.id: c for c in inputs.commitments}
         applied = applied_households(inputs.requests, inputs.family_households)
 
@@ -736,7 +741,7 @@ class GrantsService:
                         CamperSuggestionOut(
                             person_cm_id=n.suggestion.person_cm_id,
                             camper_name=name_of(n.suggestion.person_cm_id),
-                            session_cm_id=n.suggestion.session_cm_id,
+                            session_cm_id=running(n.suggestion.session_cm_id),
                             program_family=n.suggestion.program_family,
                             program_label=program_names.get(n.suggestion.program_family, ""),
                             basis=n.suggestion.basis,

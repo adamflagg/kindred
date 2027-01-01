@@ -19,7 +19,7 @@ from api.services.financial_aid_google_form import response_session
 from api.services.financial_aid_intake_repository import FinancialAidIntakeRepository
 from api.services.financial_aid_intake_types import STATUS_ACTIVE, STATUS_UNMATCHED, SessionRow
 from api.services.financial_aid_past_seasons_repository import PastSeasonsRepository
-from api.services.financial_aid_past_seasons_service import FamilyRows
+from api.services.financial_aid_past_seasons_service import FamilyRows, RegistrationRow
 from api.services.financial_aid_session_resolver import resolve_session, session_named_by
 from api.services.season_facts_repository import SeasonFactsRepository
 from tests.unit.api.services.financial_aid_fakes import SESSIONS, YEAR, FakeAidStore, fa_row
@@ -28,12 +28,14 @@ from tests.unit.api.services.test_financial_aid_form_intake import _d170_store
 from tests.unit.api.services.test_financial_aid_form_request_campminder_cancelled import FC3, _form_request, _row
 from tests.unit.api.services.test_financial_aid_past_seasons_service import (
     FC4,
+    PILAR,
     FakeReads,
     fee,
     person,
     posting,
     read,
     season_of,
+    session,
 )
 from tests.unit.api.services.test_financial_aid_past_seasons_service import SESSIONS as PAST_SESSIONS
 from tests.unit.api.services.test_financial_aid_registration_ask import (
@@ -280,3 +282,51 @@ async def test_a_weekend_cancelled_in_a_past_season_is_no_visit_and_its_aid_stil
     ran, cancelled = await season(""), await season(MARKED)
     assert ran == (1, 300.0)
     assert cancelled == (0, 300.0)
+
+
+@pytest.mark.asyncio
+async def test_a_cancelled_weekends_bill_is_never_shown_as_another_weekends_price() -> None:
+    """Billed for the weekend that was cancelled, moved to one nobody billed: that one's price stays unknown."""
+    other = 800006
+    weekends = [session(2025, other, "Family Camp 6: Autumn", "family", 3), *PAST_SESSIONS]
+    marked = [
+        SimpleNamespace(**{**vars(s), "cancelled_at": MARKED if (s.year, s.cm_id) == (2025, FC4) else ""})
+        for s in weekends
+    ]
+    rows = FamilyRows(
+        registrations=[RegistrationRow(2025, PILAR, other)],
+        fees=[fee(2025, 900, person=0, session_cm_id=0, text="Family Camp 4 - Adult")],
+    )
+    people = [person(y) for y in range(2022, 2028)]
+    reads = FakeReads([posting(2025, 300, "family_camp")], people, rows, sessions_=marked)
+    (family,) = season_of(await read(reads), 2025, "family_camp").campers
+    assert [(s.session_cm_id, s.price) for s in family.sessions] == [(other, None)]
+
+
+@pytest.mark.asyncio
+async def test_a_cancelled_weekend_an_adult_was_billed_for_by_its_adult_reg_session_is_no_visit() -> None:
+    adults = session(2025, 800014, "Adult Registration 4", "family_adult", 3, parent=FC4)
+    marked = [
+        SimpleNamespace(
+            **{**vars(s), "cancelled_at": MARKED if (s.year, s.cm_id) in {(2025, FC4), (2025, 800014)} else ""}
+        )
+        for s in [*PAST_SESSIONS, adults]
+    ]
+    rows = FamilyRows(fees=[fee(2025, 450, person=0, session_cm_id=800014, text="Adult Fee")])
+    people = [person(y) for y in range(2022, 2028)]
+    reads = FakeReads([posting(2025, 300, "family_camp")], people, rows, sessions_=marked)
+    assert season_of(await read(reads), 2025, "family_camp").campers == []
+
+
+@pytest.mark.asyncio
+async def test_a_weekend_made_again_under_the_cancelled_ones_name_keeps_its_bill() -> None:
+    again = session(2025, 800005, "Family Camp 4: Labor Day Weekend", "family", 3)
+    marked = [
+        SimpleNamespace(**{**vars(s), "cancelled_at": MARKED if (s.year, s.cm_id) == (2025, FC4) else ""})
+        for s in [again, *PAST_SESSIONS]
+    ]
+    rows = FamilyRows(fees=[fee(2025, 900, person=0, session_cm_id=0, text="Family Camp 4 - Adult")])
+    people = [person(y) for y in range(2022, 2028)]
+    reads = FakeReads([posting(2025, 300, "family_camp")], people, rows, sessions_=marked)
+    (family,) = season_of(await read(reads), 2025, "family_camp").campers
+    assert [(s.session_cm_id, s.price) for s in family.sessions] == [(800005, 900.0)]

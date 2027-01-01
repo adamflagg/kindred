@@ -295,13 +295,15 @@ class _Sessions:
 
     def weekends(self, year: int) -> dict[int, str]:
         """The season's Family Camp weekends. One CampMinder dropped can share its name with the one made in its
-        place, and fees are found by name, so it is left out. So is a cancelled one: what was billed for it is no
-        visit, and aid given there is still in the season's totals."""
-        return {
-            c: str(s.name)
-            for (y, c), s in self._by_id.items()
-            if y == year and s.session_type == "family" and not s.retired_at and not is_cancelled(s)
-        }
+        place, and fees are found by name, so it is left out. A cancelled one is in, so its bill finds it and not
+        another weekend (`_stays` then drops it), and first, so one that runs under the same name takes the bill."""
+        found = [
+            (c, s) for (y, c), s in self._by_id.items() if y == year and s.session_type == "family" and not s.retired_at
+        ]
+        return {c: str(s.name) for c, s in sorted(found, key=lambda pair: not is_cancelled(pair[1]))}
+
+    def cancelled(self, year: int, cm_id: int) -> bool:
+        return is_cancelled(self.get(year, cm_id))
 
     def adult_regs(self, year: int) -> dict[int, int]:
         found = [c for (y, c), s in self._by_id.items() if y == year and s.session_type == ADULT_REG_SESSION_TYPE]
@@ -615,7 +617,8 @@ def _stays(
     year: int, sessions: _Sessions, rows: FamilyRows, here: Collection[int], homes: Collection[int]
 ) -> tuple[list[Stay], dict[tuple[int, int], Fee]]:
     """Who was where that season, and what each was billed. A Family Camp weekend is the family's own, whether a child
-    is registered at it or only its fees say the family went."""
+    is registered at it or only its fees say the family went. What was billed for a cancelled one is no visit, and aid
+    given there is still in the season's totals."""
     billed = [
         f.fee for f in rows.fees if f.year == year and (f.fee.household_cm_id in homes or f.fee.person_cm_id in here)
     ]
@@ -639,5 +642,6 @@ def _stays(
         for session, fee in camper_fees(billed, person, at).items()
     }
     by_weekend = weekend_fees(billed, sessions.weekends(year), list(dict.fromkeys(weekends)), adult_regs)
+    by_weekend = {w: fee for w, fee in by_weekend.items() if not sessions.cancelled(year, w)}
     fees |= {(FAMILY, weekend): fee for weekend, fee in by_weekend.items()}
     return stays + [Stay("family_camp", FAMILY, w) for w in sorted({*weekends, *by_weekend})], fees
