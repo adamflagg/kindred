@@ -148,7 +148,7 @@ class Person:
     state: str | None = None
     session_cm_id: int | None = None
     age: float | None = None  # CampMinder's years.months format (e.g., 10.03 = 10 years, 3 months)
-    parent_names: str | None = None  # JSON array of parent/guardian info
+    parent_names: str | list[dict[str, Any]] | None = None  # parent/guardian info; PocketBase's client gives the list
     household_id: int | None = None  # CampMinder household ID for sibling relationships
     gender: str | None = None  # "M", "F", "Other" — promoted from metadata
     congregation: str | None = None  # Normalized congregation name — promoted from metadata
@@ -187,7 +187,7 @@ class Person:
 
     @property
     def parents(self) -> list[dict[str, Any]]:
-        """Parse and return the parent_names JSON as a list of dicts.
+        """Return parent_names as a list of dicts, whether it holds the list or its JSON text.
 
         Each dict contains:
         - first: parent's first name
@@ -197,6 +197,8 @@ class Person:
         """
         if not self.parent_names:
             return []
+        if isinstance(self.parent_names, list):
+            return self.parent_names
         try:
             parsed = json.loads(self.parent_names)
             return parsed if isinstance(parsed, list) else []

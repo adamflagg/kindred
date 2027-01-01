@@ -792,7 +792,7 @@ Known resolution gaps (unchanged from prior analysis):
 - **Input normalization**: " Noah Johnson" (leading whitespace), "EMMA CHEN" (all-caps).
 - **AI misparses from notes**: "AG-identified campers" — staff shorthand parsed as person names.
 - **NOT_BUNK_WITH misparses**: categorical exclusions (demographic or trait references) parsed as person target names from bunking_notes. These are category references, not individuals. Addressed by PR #891: now emitted as a single PENDING staff-review record with `ambiguity_reason="no_named_individual"` rather than an invented target name.
-- **Parent surname index empty**: no surnames were loaded in the v3.11 run. The parent surname fallback path in ExactMatchStrategy is effectively dead code. Likely a cache initialization bug.
+- ~~**Parent surname index empty**~~: fixed. It was no cache bug: `parent_names` is a JSON column, so PocketBase's client returns a list, and `Person.parents` read only JSON text and answered "no parents" for every child. Test it from a real SDK `Record`, not from a JSON string.
 
 ---
 
