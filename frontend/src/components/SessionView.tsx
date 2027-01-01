@@ -158,7 +158,7 @@ export default function SessionView() {
   // Solver progress modal
   const solverProgress = useSolverProgress()
 
-  // Respect locks toggle (localStorage-backed)
+  // Keep friend groups together (localStorage-backed); cabin locks hold either way
   const [respectLocks, setRespectLocks] = useState(() => {
     if (typeof window === 'undefined') return true
     return localStorage.getItem('solver-respect-locks') !== 'false'

@@ -21431,7 +21431,7 @@ export type SolverRequest = {
   /**
    * Respect Locks
    *
-   * Whether to respect locked bunk assignments
+   * Keep friend groups together. Cabins in locked_bunk_cm_ids stay locked either way
    */
   respect_locks?: boolean
   /**

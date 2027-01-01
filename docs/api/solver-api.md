@@ -70,8 +70,8 @@ Start a new solver run for a session. Refused with 422 when `scenario` is missin
 - `scenario` (required in practice): PocketBase ID of the `saved_scenarios` record the results land in
 - `apply_results` (optional, default=false): Auto-apply results to the run's scenario
 - `time_limit` (optional, default=60): Max seconds to run (1-600)
-- `respect_locks` (optional, default=true): Keep locked bunk assignments in place
-- `locked_bunk_cm_ids` (optional): Bunk CM IDs to freeze during a partial re-solve
+- `respect_locks` (optional, default=true): Keep friend groups together. It does not touch cabin locks
+- `locked_bunk_cm_ids` (optional): Bunk CM IDs to freeze during a partial re-solve, whatever `respect_locks` says
 - `debug_constraints`, `debug_mode` (optional): Diagnostic switches. Solver settings come from the saved configuration only; a run never changes them
 
 **Response:**

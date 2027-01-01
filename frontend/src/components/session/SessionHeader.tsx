@@ -53,7 +53,7 @@ export interface SessionHeaderProps {
   onSessionChange: (sessionCmId: string) => void
   /** Run the solver with optional time limit and respectLocks flag */
   onRunSolver: (timeLimit?: number, respectLocks?: boolean) => void
-  /** Whether to respect locked bunk assignments */
+  /** Whether the run keeps friend groups together; cabin locks hold either way */
   respectLocks: boolean
   /** Callback when respectLocks toggle changes */
   onRespectLocksChange: (value: boolean) => void

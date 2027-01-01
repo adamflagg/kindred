@@ -142,7 +142,7 @@ export interface OptimizeBunksButtonProps {
   isApplyingResults: boolean
   /** Callback when user clicks to run solver with selected time limit and respectLocks flag */
   onRunSolver: (timeLimit: number, respectLocks: boolean) => void
-  /** Whether to respect locked bunk assignments */
+  /** Whether the run keeps friend groups together; cabin locks hold either way */
   respectLocks: boolean
   /** Callback when respectLocks toggle changes */
   onRespectLocksChange: (value: boolean) => void
@@ -240,10 +240,8 @@ export default function OptimizeBunksButton({
   const getButtonText = () => {
     if (isSolving) return 'Optimizing...'
     if (isApplyingResults) return 'Applying...'
-    // "Solve" signals a partial re-solve — only accurate when locks are actually
-    // respected. With respectLocks off the solver ignores locks (full re-solve),
-    // so the label stays "Optimize" even if locked cabins exist.
-    if (respectLocks && lockedCount > 0) return 'Solve'
+    // "Solve" signals a partial re-solve: a locked cabin stays as it is whatever the friend-group box says.
+    if (lockedCount > 0) return 'Solve'
     return 'Optimize'
   }
 
@@ -348,25 +346,22 @@ export default function OptimizeBunksButton({
               })}
             </div>
 
-            {/* Lock toggle */}
+            {/* Friend groups only: a cabin lock holds in every run (#1609) */}
             <div className="border-border border-t px-4 py-2.5">
               <label className="flex cursor-pointer items-center gap-2">
                 <Checkbox
                   checked={respectLocks}
                   onChange={(e) => onRespectLocksChange(e.target.checked)}
                 />
-                <span className="text-muted-foreground text-xs">Respect locked assignments</span>
+                <span className="text-muted-foreground text-xs">Keep friend groups together</span>
               </label>
             </div>
 
-            {/* Partial re-solve scope line — only when locks are respected AND
-                  cabins are locked. With respectLocks off the solve is a full
-                  re-solve, so describing it as "Locked N · Re-solving M" would
-                  misrepresent the mode.
+            {/* Partial re-solve scope line, when cabins are locked.
                   Stream C: the 13-cap "Allow up to 13 per cabin" checkbox was
                   removed; the smart orchestrator auto-uses overflow only when
                   strict 12-cap is infeasible, minimally. */}
-            {respectLocks && lockedCount > 0 && (
+            {lockedCount > 0 && (
               <div className="border-border border-t px-4 py-2">
                 <p className="text-muted-foreground text-xs">
                   {`Locked ${lockedCount} · Re-solving ${unlockedCount}`}

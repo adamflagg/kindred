@@ -19,7 +19,9 @@ class SolverRequest(BaseModel):
     scenario: str | None = None  # PocketBase ID of saved_scenario (relation)
     debug_constraints: dict[str, Any] | None = None
     debug_mode: bool = False
-    respect_locks: bool = Field(default=True, description="Whether to respect locked bunk assignments")
+    respect_locks: bool = Field(
+        default=True, description="Keep friend groups together. Cabins in locked_bunk_cm_ids stay locked either way"
+    )
     locked_bunk_cm_ids: list[int] = Field(
         default_factory=list,
         description="Bunk CM IDs to freeze in place during a partial re-solve (#1609)",
