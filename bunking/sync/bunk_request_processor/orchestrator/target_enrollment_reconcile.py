@@ -412,14 +412,11 @@ def run_target_reconcile_phase(pb_client: Any, year: int) -> dict[str, int]:
     )
     if marked:
         # Marking a session cancelled changes no stored request, or taking the mark off could not bring back what
-        # staff approved. So only what enrollment alone also changes is changed, and for the same reason: the two that
-        # say where the friend is not are alike here, as either comes back when the friend does. Nothing moves into a
-        # cancelled session, so a friend who left this one is not held here by another they shared.
-        def same_change(a: TargetReconcileAction) -> tuple[str, str, str]:
-            return a.bunk_request_id, a.action, "" if a.reason in _REOPEN_ELIGIBLE_REASONS else a.reason
-
-        changed_anyway = {
-            same_change(a)
+        # staff approved. So a row changes only as enrollment alone would change it too. Nothing moves into a cancelled
+        # session, so a friend who left this one is not held here by another they shared, and a camper to keep apart
+        # who is now only on one is declined, not apart. Out of a cancelled session a row moves as without the mark.
+        without_marks = {
+            a.bunk_request_id: a
             for a in compute_target_reconcile_actions(
                 bunk_requests=br_dicts,
                 active_sessions_by_cm_id=before_marks,
@@ -429,7 +426,16 @@ def run_target_reconcile_phase(pb_client: Any, year: int) -> dict[str, int]:
                 all_gender_sessions=all_gender_sessions,
             )
         }
-        actions = [a for a in actions if same_change(a) in changed_anyway]
+        actions = [
+            *(a for a in without_marks.values() if a.session_id),
+            *(
+                a
+                for a in actions
+                if (same := without_marks.get(a.bunk_request_id))
+                and not same.session_id
+                and (same.action == a.action or same.reason == "cross_session_satisfied")
+            ),
+        ]
     # A move says "not in the request's own session" off the same table a decline does.
     held = [a for a in actions if a.action == "decline" or a.session_id]
     if held and (hold := _decline_hold_reason(pb_client, year)):
