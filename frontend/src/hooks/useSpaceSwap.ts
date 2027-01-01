@@ -40,6 +40,8 @@ export function useSpaceSwap({
   const rosterKey = queryKeys.weekendRoster(year, sessionCmId, scenario)
 
   const { mutateAsync } = useMutation({
+    // The board it belongs to: see `useLodgingPlacement`.
+    mutationKey: ['space-swap', year, sessionCmId, scenario],
     scope: weekendMoveScope(scenario),
     mutationFn: ({ source, target }: SpaceSwapIntent) =>
       swapSpaces(fetchWithAuth, {

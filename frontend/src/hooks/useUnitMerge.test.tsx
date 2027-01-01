@@ -11,10 +11,10 @@
  *
  * Fictional data throughout.
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { WeekendRoster } from '../types/lodging'
 import { queryKeys } from '../utils/queryKeys'
@@ -136,6 +136,18 @@ describe('useUnitMerge', () => {
     })
   })
 
+  it('reads the board again after a failure too, since the save may have landed', async () => {
+    setSlotMerge.mockRejectedValue(new Error('Failed to fetch'))
+    const { result } = renderMerge()
+
+    await act(async () => {
+      await result.current.setCombined('u_wing', 'The Wing', true).catch(() => undefined)
+    })
+
+    expect(client.getQueryState(rosterKey(DRAFT))?.isInvalidated).toBe(true)
+    expect(client.getQueryState(rosterKey(''))?.isInvalidated).toBe(true)
+  })
+
   it('names only the unit being written, so one card waits and the rest do not', async () => {
     let release: (value: unknown) => void = () => undefined
     setSlotMerge.mockReturnValue(
@@ -201,5 +213,62 @@ describe('useUnitMerge — setCombined is identity-stable across renders', () =>
     const first = result.current.setCombined
     rerender()
     expect(result.current.setCombined).toBe(first)
+  })
+})
+
+// With the connection down a save waits for it, and staff can open another board meanwhile.
+describe('a merge saved after another board was opened', () => {
+  const HERE = { year: YEAR, sessionCmId: SESSION, scenario: DRAFT }
+
+  afterEach(() => {
+    onlineManager.setOnline(true)
+  })
+
+  it.each([
+    ['plan', { ...HERE, scenario: 'scnotherplan001' }],
+    ['weekend', { ...HERE, sessionCmId: 1000002 }],
+    ['season', { ...HERE, year: YEAR - 1 }],
+  ])('is saved on its own board when another %s is opened', async (_, next) => {
+    onlineManager.setOnline(false)
+    const { result, rerender } = renderHook((board: typeof HERE) => useUnitMerge(board), {
+      wrapper,
+      initialProps: HERE,
+    })
+    let merging: Promise<void> = Promise.resolve()
+    act(() => {
+      merging = result.current.setCombined('u_wing', 'The Wing', true)
+    })
+    await waitFor(() => {
+      expect(result.current.pendingUnitId).toBe('u_wing')
+    })
+    rerender(next)
+    await act(async () => {
+      onlineManager.setOnline(true)
+      await merging
+    })
+
+    expect(setSlotMerge.mock.calls[0]?.[1]).toMatchObject({
+      year: YEAR,
+      session_cm_id: SESSION,
+      scenario: DRAFT,
+    })
+  })
+
+  it('still holds its card when staff come back before it is saved', async () => {
+    setSlotMerge.mockReturnValue(new Promise(() => undefined))
+    const { result, rerender } = renderHook((board: typeof HERE) => useUnitMerge(board), {
+      wrapper,
+      initialProps: HERE,
+    })
+    act(() => {
+      void result.current.setCombined('u_wing', 'The Wing', true)
+    })
+    await waitFor(() => {
+      expect(result.current.pendingUnitId).toBe('u_wing')
+    })
+    rerender({ ...HERE, scenario: 'scnotherplan001' })
+    expect(result.current.pendingUnitId).toBe(null)
+    rerender(HERE)
+    expect(result.current.pendingUnitId).toBe('u_wing')
   })
 })

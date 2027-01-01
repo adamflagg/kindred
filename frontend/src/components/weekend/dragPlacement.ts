@@ -392,6 +392,29 @@ export function applyPlacement(roster: WeekendRoster, intent: PlacementIntent): 
 }
 
 /**
+ * Puts one refused family back as `before`, its row from before the drag. Only that row and the two counts it moved:
+ * families dragged after it are still being saved, so their cards stay where they were dropped.
+ */
+export function undoPlacement(roster: WeekendRoster, before: RosterPartyRow): WeekendRoster {
+  const key = partyKey(before)
+  let delta = 0
+  const parties = (roster.parties ?? []).map((party) => {
+    if (partyKey(party) !== key) return party
+    delta = Number(isPlaced(before)) - Number(isPlaced(party))
+    return before
+  })
+  return {
+    ...roster,
+    parties,
+    counts: {
+      ...roster.counts,
+      parties_assigned: (roster.counts?.parties_assigned ?? 0) + delta,
+      parties_unassigned: (roster.counts?.parties_unassigned ?? 0) - delta,
+    },
+  }
+}
+
+/**
  * Drags and swaps in one scenario are saved one after another, in the order they were made. Each is drawn at once,
  * so the next is often made before the last is saved, and a swap moves whoever the server's rows say is there.
  */

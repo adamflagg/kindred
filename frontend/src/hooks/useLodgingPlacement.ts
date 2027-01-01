@@ -34,12 +34,13 @@ import toast from '../kit/toast'
 import {
   applyPlacement,
   partyGrainBody,
+  undoPlacement,
   weekendMoveScope,
   type PlacementIntent,
 } from '../components/weekend/dragPlacement'
 import { partyKey } from '../components/weekend/partyKey'
 import { placeParty, unplaceParty } from '../services/lodgingApi'
-import type { WeekendRoster } from '../types/lodging'
+import type { RosterPartyRow, WeekendRoster } from '../types/lodging'
 import { queryKeys } from '../utils/queryKeys'
 import { useApiWithAuth } from './useApiWithAuth'
 
@@ -58,15 +59,14 @@ export interface UseLodgingPlacementReturn {
 /**
  * What `onMutate` hands `onError` to undo an optimistic apply.
  *
- * `partyKey` and `wroteUnitCode` are what make the undo SAFE rather than
- * merely possible. Nothing serializes mutations, so a second drag can apply on
- * top of this one; restoring `previous` wholesale would then erase the newer
- * move as well. Recording what this mutation actually wrote lets `onError`
- * check it is still the current value before undoing it.
+ * The saves wait their turn (`weekendMoveScope`) but each drag is drawn at once,
+ * so a second drag can apply on top of this one. Hence this family's row only,
+ * never the whole roster, and a record of what this mutation actually wrote, so
+ * `onError` can check it is still the current value before undoing it.
  */
 interface PlacementContext {
-  previous: WeekendRoster | undefined
-  partyKey: string
+  /** The family's row before the drag; undefined when the roster did not hold it. */
+  before: RosterPartyRow | undefined
   /** The unit code this mutation optimistically wrote; `''` for an unplace. */
   wroteUnitCode: string
 }
@@ -84,6 +84,9 @@ export function useLodgingPlacement({
   // trips `no-invalid-void-type`, and React Query already infers TContext from
   // what `onMutate` returns — which is where the rollback value comes from.
   const mutation = useMutation({
+    // Names the board this save belongs to. Without it React Query hands a waiting or running save the options of
+    // the board on screen now, so it lands in (or refreshes) the plan, weekend or season staff opened since.
+    mutationKey: ['lodging-placement', year, sessionCmId, scenario],
     scope: weekendMoveScope(scenario),
     mutationFn: async (intent: PlacementIntent) => {
       const base = {
@@ -105,42 +108,42 @@ export function useLodgingPlacement({
       // the drag silently failing.
       await queryClient.cancelQueries({ queryKey: rosterKey })
 
-      const previous = queryClient.getQueryData<WeekendRoster>(rosterKey)
+      const before = queryClient
+        .getQueryData<WeekendRoster>(rosterKey)
+        ?.parties?.find((candidate) => partyKey(candidate) === partyKey(intent.party))
       queryClient.setQueryData<WeekendRoster>(rosterKey, (current) =>
         current === undefined ? current : applyPlacement(current, intent)
       )
       return {
-        previous,
-        partyKey: partyKey(intent.party),
+        before,
         wroteUnitCode: intent.kind === 'place' ? intent.unitCode : '',
       }
     },
 
     onError: (error, _intent, context) => {
       // Undo ONLY if this mutation's own optimistic value is still the one on
-      // screen. Nothing serializes mutations, so a second drag of the same
-      // family can land while this one is in flight; restoring `previous`
-      // wholesale would then erase the newer move too — and because the
-      // snapshot predates BOTH, the family would drop back into the unplaced
-      // queue while the server holds it in a cabin. A card vanishing from a
-      // room is a worse lie than a slow one.
+      // screen. A second drag of the same family can be drawn while this one is
+      // in flight, and putting back the row from before BOTH would drop the
+      // family into the unplaced queue on its way to a cabin. A card vanishing
+      // from a room is a worse lie than a slow one.
       //
       // Superseded means the newer write owns the card now; `onSettled` still
       // refetches, so nothing is left to guess. The toast fires either way —
       // this write failed, and staff have to be told regardless of who owns
       // the card.
-      if (context?.previous !== undefined) {
+      if (context?.before !== undefined) {
+        const { before, wroteUnitCode } = context
         const current = queryClient.getQueryData<WeekendRoster>(rosterKey)
         const party = current?.parties?.find(
-          (candidate) => partyKey(candidate) === context.partyKey
+          (candidate) => partyKey(candidate) === partyKey(before)
         )
         // An absent party means the roster moved under us; trust the refetch
         // rather than resurrecting a snapshot that no longer describes it.
-        const stillOurs = party !== undefined && (party.unit_code ?? '') === context.wroteUnitCode
-        if (stillOurs) {
-          // `applyPlacement` is purely functional precisely so this snapshot is
-          // the pre-mutation state rather than an alias of the optimistic one.
-          queryClient.setQueryData(rosterKey, context.previous)
+        const stillOurs = party !== undefined && (party.unit_code ?? '') === wroteUnitCode
+        if (current !== undefined && stillOurs) {
+          // `applyPlacement` is purely functional precisely so this row is the
+          // pre-mutation state rather than an alias of the optimistic one.
+          queryClient.setQueryData(rosterKey, undoPlacement(current, before))
         }
       }
       toast.error(error.message)

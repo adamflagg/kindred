@@ -9,10 +9,10 @@
  *
  * Fictional data throughout.
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { JotformQueue } from '../types/jotform'
 import type { WeekendRoster } from '../types/lodging'
@@ -570,4 +570,65 @@ describe('useUnitAvailability — a write-in made from a Jotform filing (kindred
     await act(() => result.current.setAvailability(FROM_FILING))
     expect(stale(viewed)).toBe(true)
   })
+})
+
+// With the connection down a save waits for it, and staff can open another board meanwhile.
+describe('a write-in saved after another board was opened', () => {
+  const HERE = { year: YEAR, sessionCmId: SESSION, scenario: DRAFT }
+
+  afterEach(() => {
+    onlineManager.setOnline(true)
+  })
+
+  function renderSwitchable() {
+    return renderHook((board: typeof HERE) => useUnitAvailability(board), {
+      wrapper,
+      initialProps: HERE,
+    })
+  }
+
+  it.each([
+    ['plan', { ...HERE, scenario: 'scnotherplan001' }],
+    ['weekend', { ...HERE, sessionCmId: 1000002 }],
+    ['season', { ...HERE, year: YEAR - 1 }],
+  ])('is added and removed on its own board when another %s is opened', async (_, next) => {
+    onlineManager.setOnline(false)
+    const { result, rerender } = renderSwitchable()
+    let writes: Array<Promise<unknown>> = []
+    act(() => {
+      writes = [result.current.setAvailability(WRITE_IN), result.current.removeWriteIn(REMOVAL)]
+    })
+    await waitFor(() => {
+      expect(result.current.pendingUnitId).toBe('u1')
+    })
+    rerender(next)
+    await act(async () => {
+      onlineManager.setOnline(true)
+      await Promise.all(writes)
+    })
+
+    expect(setUnitAvailability.mock.calls[0]?.[1]).toMatchObject(HERE)
+    expect(deleteWriteIn.mock.calls[0]?.[1]).toMatchObject(HERE)
+  })
+
+  it.each(['write-in', 'removal'])(
+    'still holds its card when staff come back before the %s is saved',
+    async (what) => {
+      setUnitAvailability.mockReturnValue(new Promise(() => undefined))
+      deleteWriteIn.mockReturnValue(new Promise(() => undefined))
+      const { result, rerender } = renderSwitchable()
+      act(() => {
+        void (what === 'removal'
+          ? result.current.removeWriteIn(REMOVAL)
+          : result.current.setAvailability(WRITE_IN))
+      })
+      await waitFor(() => {
+        expect(result.current.pendingUnitId).toBe('u1')
+      })
+      rerender({ ...HERE, scenario: 'scnotherplan001' })
+      expect(result.current.pendingUnitId).toBe('')
+      rerender(HERE)
+      expect(result.current.pendingUnitId).toBe('u1')
+    }
+  )
 })
