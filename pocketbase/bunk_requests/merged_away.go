@@ -186,23 +186,7 @@ func takeBack(kept *core.Record, metadata map[string]any, leaving []string, stil
 
 	staying := strongestFirst(still, sources)
 	taken, _ := metadata[BeforeJoinKey].(map[string]any)
-	added, _ := taken["added"].(map[string]any)
-	for key, field := range added {
-		if !leaves(field) {
-			continue
-		}
-		delete(added, key)
-		delete(metadata, key)
-		for _, r := range staying {
-			if value, says := metadataOf(r)[key]; says {
-				metadata[key], added[key] = value, r.GetString("source_field")
-				break
-			}
-		}
-		if column := metadataColumns[key]; column != "" {
-			kept.Set(column, metadata[key])
-		}
-	}
+	takeBackAdded(kept, metadata, taken, leaves, staying)
 	if leaves(taken["fuller_name_by"]) {
 		delete(taken, "fuller_name_by")
 		delete(metadata, "fuller_name")
@@ -232,6 +216,29 @@ func takeBack(kept *core.Record, metadata map[string]any, leaving []string, stil
 	}) {
 		for _, key := range writtenByAJoin {
 			delete(metadata, key)
+		}
+	}
+}
+
+// takeBackAdded does it for the metadata the answers that leave had added, and the columns that mirror it.
+func takeBackAdded(
+	kept *core.Record, metadata, taken map[string]any, leaves func(field any) bool, staying []*core.Record,
+) {
+	added, _ := taken["added"].(map[string]any)
+	for key, field := range added {
+		if !leaves(field) {
+			continue
+		}
+		delete(added, key)
+		delete(metadata, key)
+		for _, r := range staying {
+			if value, says := metadataOf(r)[key]; says {
+				metadata[key], added[key] = value, r.GetString("source_field")
+				break
+			}
+		}
+		if column := metadataColumns[key]; column != "" {
+			kept.Set(column, metadata[key])
 		}
 	}
 }
