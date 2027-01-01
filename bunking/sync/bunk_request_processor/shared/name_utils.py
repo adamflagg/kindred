@@ -171,6 +171,7 @@ _SMALL_WORD_RE = re.compile(
     r"|am|is|are|was|were|be|been|do|does|did|has|have|had|can|could|may|might|will|would|shall|should"
     r"|all|any|both|each|one|some|same|other|such|more|most|very|too|just|only|even|ever|also|then|than"
     r"|there|here|when|where|how|now|got|get|go|good|well"
+    r"|s|t|m|d|ll|re|ve"  # what an apostrophe leaves: "there's a" is not Theresa
 )
 
 

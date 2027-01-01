@@ -307,12 +307,14 @@ class TestValidateTargetNamesInSource:
             ("N.A.", "NA"),
             ("the same as a year ago", "Asa"),
             ("a quiet cabin", "A."),
-            ("as her mom I can tell you she is shy", "Asher"),
-            ("As Her Mom I can tell you", "Asher Voss"),
+            ("the same cabin as her cousin", "Asher"),
+            ("As Her Cousin Did", "Asher Voss"),
             ("she had a very good summer", "Avery"),
             ("an extra blanket just in case", "Justin"),
             ("he is happy when he will. I am sure", "William"),
             ("she said he at her table was kind", "Heather"),
+            ("there's a quiet cabin she liked", "Theresa"),
+            ("there\u2019s a quiet cabin she liked", "Theresa"),
         ],
     )
     def test_still_rejects_a_name_nobody_wrote(self, source: str, target: str) -> None:

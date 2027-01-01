@@ -104,7 +104,7 @@ async def test_a_wish_for_a_hyphenated_first_name_is_saved_for_staff(camp: _Camp
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("answer", "invented"),
-    [("As her mom I can tell you she is shy", "Asher"), ("She had a very good summer", "Avery")],
+    [("The same cabin as her cousin", "Asher"), ("She had a very good summer", "Avery")],
 )
 async def test_two_ordinary_words_are_not_a_friend_the_ai_made_up(camp: _Camp, answer: str, invented: str) -> None:
     camp.friend(ENROLLED, f"{invented} Voss", FIRST)

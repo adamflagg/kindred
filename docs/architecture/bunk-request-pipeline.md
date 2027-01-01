@@ -322,7 +322,7 @@ process_requests(raw_requests, clear_existing, progress_callback)
     │   └─ _validate_target_names_in_source()
     │       ├─ Reject hallucinated names not found in source text
     │       │   (hyphens, apostrophes, dots and accents don't count: "J.J." is found in "JJ")
-    │       │   (two words are read as one name, "Mary Ann" for "Maryann", unless both are small words: "as her" is not Asher)
+    │       │   (two or three words are read as one name, "Mary Ann" for "Maryann", unless all are small words: "as her" is not Asher)
     │       ├─ Reject unit/cabin names
     │       ├─ Accept age preferences (no target name needed)
     │       └─ Accept staff-review fallback records (empty target_name + needs_clarification=true)
