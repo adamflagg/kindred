@@ -477,7 +477,7 @@ describe('RequestReviewPanel', () => {
    * - Has Approve, Merge (when eligible), and Reject buttons
    * - Touch-friendly with 44px min-height buttons
    */
-  describe('Sticky Bottom Bulk Action Bar', () => {
+  describe('Bulk actions for ticked requests', () => {
     it('should not render when no requests are selected', () => {
       const selectedRequests = new Set<string>()
       const shouldShowBar = selectedRequests.size > 0
@@ -519,24 +519,6 @@ describe('RequestReviewPanel', () => {
       expect(getSelectedNamesPreview([])).toBe('')
     })
 
-    it('should use transform-based animation classes (not max-height)', () => {
-      // The bar should use translate-y-full for hidden state
-      // and translate-y-0 for visible state (GPU-accelerated)
-      const hiddenClasses = 'translate-y-full'
-      const visibleClasses = 'translate-y-0'
-
-      expect(hiddenClasses).toContain('translate-y')
-      expect(visibleClasses).toBe('translate-y-0')
-    })
-
-    it('should have fixed positioning at bottom of screen', () => {
-      // Bar should be fixed position so it doesn't push table content
-      const positioningClasses = 'fixed bottom-0 left-0 right-0'
-
-      expect(positioningClasses).toContain('fixed')
-      expect(positioningClasses).toContain('bottom-0')
-    })
-
     it('should have proper ARIA attributes for accessibility', () => {
       const selectedCount = 3
       const ariaRole = 'toolbar'
@@ -544,11 +526,6 @@ describe('RequestReviewPanel', () => {
 
       expect(ariaRole).toBe('toolbar')
       expect(ariaLabel).toBe('Bulk actions for 3 selected requests')
-    })
-
-    it('should use will-change for smooth GPU animation', () => {
-      const willChangeClasses = 'will-change-transform'
-      expect(willChangeClasses).toBe('will-change-transform')
     })
 
     it('should have touch-friendly button sizes (min 44px)', () => {

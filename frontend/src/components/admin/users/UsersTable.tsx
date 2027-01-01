@@ -138,7 +138,6 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
               pages={paged.pages}
               onPageChange={url.setPage}
             />
-
             <ToolbarSearch
               type="text"
               value={search}

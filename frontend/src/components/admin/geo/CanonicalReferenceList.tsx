@@ -88,7 +88,6 @@ export function CanonicalReferenceList({
             variant="list"
             right={
               <>
-                {' '}
                 <Segmented
                   label="Sort"
                   value={sortMode}
