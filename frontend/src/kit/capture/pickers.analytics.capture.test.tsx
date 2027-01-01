@@ -115,8 +115,9 @@ describe('plan 05 capture: metrics selectors', () => {
   it('captures metrics-session-selector-open', async () => {
     vi.mocked(useMetricsSession).mockReturnValue(context)
     vi.useRealTimers()
-    const view = rtlRender(<MetricsSessionSelector comparesWith={2025} />)
+    rtlRender(<MetricsSessionSelector comparesWith={2025} />)
     await userEvent.click(screen.getByRole('button', { name: /^Sessions/ }))
-    await capture('metrics-session-selector-open', view.container.firstElementChild)
+    // The list stands at the end of the page, so it stays put while the page behind it changes
+    await capture('metrics-session-selector-open', screen.getByRole('listbox'))
   })
 })

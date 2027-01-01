@@ -6,7 +6,7 @@
  * for anything else. ?duration=3-week with no view means At Camp and 3 Week.
  *
  * Several at once (#3513, owner's look 1): every row ticks, a click adds or removes it, and the page changes when the
- * list closes. The rows and what they pick: pickerRows.ts.
+ * list closes or nothing was clicked in it for 3 seconds (owner, 2027-01-01). The rows and what they pick: pickerRows.ts.
  * - All Summer, then each group as a heading with its sessions under it: At Camp › camp sessions, Quests › quest
  *   sessions, Teens › SCIT / TLI. The headings carry a session count (board 5, option i).
  * - On a page that reads unfiltered data it shows disabled and says so (pick 4B).

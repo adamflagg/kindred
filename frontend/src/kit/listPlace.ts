@@ -83,3 +83,43 @@ export function placeList(list: HTMLElement | null): void {
   }
   if (place.maxHeight !== null) list.style.maxHeight = `${String(place.maxHeight)}px`
 }
+
+/**
+ * The same for a list drawn at the end of the page (`portal`) that stays where it opened while the page behind it, and its
+ * button with it, changes at a tick. The page can't scroll while a list is open.
+ */
+export function holdList(list: HTMLElement | null, wrap: HTMLElement | null): void {
+  if (!list || !wrap) return
+  list.style.maxHeight = ''
+  const button = wrap.getBoundingClientRect()
+  const size = { width: list.offsetWidth, height: list.offsetHeight }
+  const asked = list.classList.contains('right-0')
+  const place = listPlace(button, size, roomAround(wrap), asked)
+  const left = place.fromRight ? button.right - size.width : button.left
+  const top = place.above
+    ? button.top - GAP - (place.maxHeight ?? size.height)
+    : button.bottom + GAP
+  Object.assign(list.style, {
+    position: 'fixed',
+    left: `${String(left)}px`,
+    top: `${String(top)}px`,
+    right: 'auto',
+  })
+  if (place.maxHeight !== null) list.style.maxHeight = `${String(place.maxHeight)}px`
+}
+
+/**
+ * A held list gives way only when its button would go under it (a line over the button takes a second one): then it
+ * goes down with the button. Sideways it stays, under the pointer.
+ */
+export function keepClear(list: HTMLElement | null, wrap: HTMLElement | null): void {
+  if (!list || !wrap) return
+  const button = wrap.getBoundingClientRect()
+  const top = parseFloat(list.style.top)
+  const under = button.bottom + GAP
+  // A list over its button is clear of one that goes down
+  if (top < button.top || top >= under) return
+  list.style.top = `${String(under)}px`
+  const room = Math.max(LEAST, Math.floor(window.innerHeight - under - EDGE))
+  if (list.offsetHeight > room) list.style.maxHeight = `${String(room)}px`
+}

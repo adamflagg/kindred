@@ -103,7 +103,8 @@ const row = (name: string) => {
   if (!found) throw new Error(`no row ${name}`)
   return found
 }
-const done = () => screen.getByRole('button', { name: 'Done' })
+/** A click beside the list closes it. */
+const beside = () => document.body
 const ticked = () =>
   screen
     .getAllByRole('option')
@@ -156,7 +157,7 @@ describe('MetricsSessionSelector — the Who picker: presets as headings (2B, 5i
     await user.click(row('At Camp1'))
     expect(ticked()).toEqual([])
     await user.click(row(name))
-    await user.click(done())
+    await user.click(beside())
     expect(mockSetPick).toHaveBeenCalledExactlyOnceWith(pick)
   })
 
@@ -171,7 +172,7 @@ describe('MetricsSessionSelector — the Who picker: presets as headings (2B, 5i
     await user.click(row('All Summer'))
     expect(ticked()).toEqual([])
     await user.click(row('Session 2'))
-    await user.click(done())
+    await user.click(beside())
     expect(mockSetPick).toHaveBeenCalledExactlyOnceWith(picks({ sessions: [1002] }))
   })
 
@@ -179,7 +180,7 @@ describe('MetricsSessionSelector — the Who picker: presets as headings (2B, 5i
     const user = await open()
     await user.click(row('At Camp1'))
     expect(whoButton()).toHaveTextContent(/^At Camp$/)
-    await user.click(done())
+    await user.click(beside())
     expect(mockSetPick).not.toHaveBeenCalled()
   })
 
@@ -188,7 +189,7 @@ describe('MetricsSessionSelector — the Who picker: presets as headings (2B, 5i
     const user = await open()
     await user.click(row('At Camp1'))
     await user.click(row('At Camp1'))
-    await user.click(done())
+    await user.click(beside())
     expect(mockSetPick).not.toHaveBeenCalled()
   })
 
@@ -198,7 +199,7 @@ describe('MetricsSessionSelector — the Who picker: presets as headings (2B, 5i
     await user.click(row('TLI'))
     expect(whoButton()).toHaveTextContent('At Camp, SCIT')
     expect(mockSetPick).not.toHaveBeenCalled()
-    await user.click(screen.getByRole('button', { name: 'Done' }))
+    await user.click(beside())
     expect(mockSetPick).toHaveBeenCalledExactlyOnceWith(picks({ groups: ['camp', 'scit'] }))
   })
 
@@ -210,7 +211,7 @@ describe('MetricsSessionSelector — the Who picker: presets as headings (2B, 5i
     })
     const user = await open()
     await user.click(row('River Quest'))
-    await user.click(screen.getByRole('button', { name: 'Done' }))
+    await user.click(beside())
     // Each is all its group has this season, so both read as the group
     expect(mockSetPick).toHaveBeenCalledExactlyOnceWith(picks({ groups: ['camp', 'quests'] }))
   })
@@ -256,7 +257,7 @@ describe('MetricsSessionSelector — the Who picker: presets as headings (2B, 5i
       expect(rows().join()).not.toMatch(/Session 1|Quest H20/)
       await user.click(row('First Session'))
       await user.click(row('River Quest'))
-      await user.click(done())
+      await user.click(beside())
       expect(mockSetPick).toHaveBeenCalledExactlyOnceWith(picks({ sessions: [1002] }))
     })
   })
@@ -343,7 +344,7 @@ describe('MetricsSessionSelector — the Length picker', () => {
     await user.click(row('All lengths'))
     expect(ticked()).toEqual([])
     await user.click(row('1 Week'))
-    await user.click(done())
+    await user.click(beside())
     expect(mockSetPick).toHaveBeenCalledExactlyOnceWith(
       picks({ groups: ['camp'], lengths: ['1-week'] })
     )
@@ -353,7 +354,7 @@ describe('MetricsSessionSelector — the Length picker', () => {
     const user = await openLength({ selectedDuration: '1-week', durationGroups: twoLengths })
     expect(lengthButton()).toHaveTextContent('1 Week')
     await user.click(row('All lengths'))
-    await user.click(done())
+    await user.click(beside())
     expect(mockSetPick).toHaveBeenCalledExactlyOnceWith(picks({ groups: ['camp'] }))
   })
 

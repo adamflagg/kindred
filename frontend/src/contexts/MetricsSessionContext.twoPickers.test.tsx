@@ -127,7 +127,7 @@ async function pickOnly(button: HTMLElement, name: RegExp | string) {
   if (!all.textContent.startsWith('✓')) await userEvent.click(all)
   await userEvent.click(all)
   await userEvent.click(row)
-  await userEvent.click(screen.getByRole('button', { name: 'Done' }))
+  await userEvent.click(document.body)
 }
 const pickWho = (name: RegExp | string) => pickOnly(who(), name)
 const pickLength = (name: RegExp | string) => pickOnly(length(), name)

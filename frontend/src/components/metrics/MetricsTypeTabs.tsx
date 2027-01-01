@@ -183,6 +183,8 @@ export default function MetricsTypeTabs() {
             tour="metrics-teen-pipeline"
           />
           <MetricsSessionSelector
+            // Another page or season ends the picker's pause: ticks not read yet are not for that one
+            key={`${String(currentYear)} ${location.pathname}`}
             notUsedHere={!controls.pickerUsed}
             length={controls.length}
             comparesWith={comparesWith}
