@@ -323,14 +323,18 @@ export function useSyncSequenceRun({
   const terminalEndTime = jobStatus(syncStatus, terminalService)?.end_time ?? null
 
   const orchestratorBusy = orchestratorRunInFlight(syncStatus)
-  const findActive = (of: string | undefined): number =>
-    !syncStatus || orchestratorBusy
-      ? -1
-      : chain.findIndex((job) => {
-          const jobState = jobStatus(syncStatus, job.service)
-          const running = jobState?.status === 'running' || jobState?.status === 'pending'
-          return running && runBelongsHere(jobState?.session, of)
-        })
+  // The hourly run has jobs of this chain too and names no weekend, so a job that names one goes first.
+  const findActive = (of: string | undefined): number => {
+    if (!syncStatus || orchestratorBusy) return -1
+    const active = chain.filter((job) => {
+      const jobState = jobStatus(syncStatus, job.service)
+      const running = jobState?.status === 'running' || jobState?.status === 'pending'
+      return running && runBelongsHere(jobState?.session, of)
+    })
+    const named = active.find((job) => jobStatus(syncStatus, job.service)?.session)
+    const job = named ?? active[0]
+    return job ? chain.indexOf(job) : -1
+  }
   // At rest any weekend's run is picked up. Once one is followed, only its jobs count.
   const activeIndex = findActive(phase === 'idle' ? undefined : runSession)
   const isActive = activeIndex >= 0
@@ -444,6 +448,8 @@ export function useSyncSequenceRun({
       // become true and a successful chain would end in a silent stall timeout
       // with no invalidation.
       captureBaseline(terminalEndTime)
+      // Followed from a job that named no weekend, until one does.
+      if (!runSession && activeSession) setRunSession(activeSession)
       if (phase !== 'running') setPhase('running')
       return
     }
@@ -494,6 +500,7 @@ export function useSyncSequenceRun({
     isActive,
     activeIndex,
     activeSession,
+    runSession,
     observedIndex,
     terminalEndTime,
     terminalService,

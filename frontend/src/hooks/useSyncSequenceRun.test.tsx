@@ -903,6 +903,25 @@ describe('useSyncSequenceRun', () => {
       expect(elsewhere.mock.calls).toEqual([['success']])
     })
 
+    /** The hourly run reads people and sign-ups too, and names no weekend: what is followed from it on is not its own. */
+    it.each([
+      ['started after the hourly run was seen', [idleStatus({ persons: { status: 'running' } })]],
+      ['running beside the hourly run', []],
+    ])('is not shown there when %s', (_when, before) => {
+      const beside = idleStatus({
+        attendees: { status: 'running' },
+        household_custom_values_family_camp: job('running'),
+      })
+      const [first = beside, ...rest] = [...before, beside]
+      setStatus(first)
+      const { result, elsewhere, land } = watch('900')
+      for (const status of rest) land(status, '900')
+      expect(result.current.isRunning).toBe(false)
+
+      land(ended, '900')
+      expect(elsewhere.mock.calls).toEqual([['success']])
+    })
+
     it('shows its readout again when staff come back', () => {
       setStatus(running)
       const { result, rerender } = watch('1001')
