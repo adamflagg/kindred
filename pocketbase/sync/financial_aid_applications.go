@@ -377,6 +377,11 @@ func (s *FinancialAidApplicationsSync) Sync(ctx context.Context) error {
 		slog.Warn("Registration ask history reconcile failed", "year", year, "error", err)
 	}
 
+	// Neither the sweep nor the ask history reports a stop, and the intake call cannot run on a
+	// context that has ended.
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("financial aid applications interrupted before the intake rebuild: %w", err)
+	}
 	s.runIntakeTrigger(ctx, year)
 
 	slog.Info("Financial aid applications computation completed",

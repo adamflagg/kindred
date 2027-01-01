@@ -125,3 +125,33 @@ func TestFinancialAidApplicationsStoppedWhileWritingIsNotASuccess(t *testing.T) 
 		})
 	}
 }
+
+// A stop that lands later, while the sweep deletes, must be reported as the stop too. It used to
+// reach the intake call on a dead context, and the run read as a failed database operation.
+func TestFinancialAidApplicationsStoppedWhileSweepingSaysItWasStopped(t *testing.T) {
+	t.Parallel()
+	app, _, _ := faCreateOnlyFixture(t)
+	saveRecord(t, app, "financial_aid_applications",
+		map[string]any{"person": faAddPerson(t, app, 9300003), "year": faTestYear})
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	app.OnRecordDelete("financial_aid_applications").BindFunc(func(e *core.RecordEvent) error {
+		cancel()
+		return e.Next()
+	})
+	s := NewFinancialAidApplicationsSync(app)
+	s.Year, s.Season = faTestYear, faTestYear+1
+	s.IntakeTrigger = func(context.Context, int) error {
+		t.Error("the stopped run asked for the intake rebuild")
+		return nil
+	}
+
+	err := s.Sync(ctx)
+
+	if ctx.Err() == nil {
+		t.Fatal("the run swept no row, so it was never stopped")
+	}
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("Sync = %v, want the stop reported as an error", err)
+	}
+}
