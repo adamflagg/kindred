@@ -14,6 +14,7 @@ from typing import Any
 from fastapi import HTTPException
 from pocketbase.errors import ClientResponseError
 
+from api.utils.pb_error import pb_error_to_http
 from api.utils.pb_filters import pb_escape
 from bunking.config import ConfigLoader, current_settings, snapshot_config
 from bunking.logging_config import get_logger
@@ -365,8 +366,10 @@ async def run_solver_task_v2(
 
     except Exception as e:
         logger.error(f"Solver run {run_id} failed: {e}", exc_info=True)
-        # Staff read this one: str() of an HTTPException puts the status code in front.
-        message = str(e.detail) if isinstance(e, HTTPException) else str(e)
+        # Staff read this one: str() of an HTTPException puts the status code in front, and str() of a
+        # ClientResponseError is a dump with PocketBase's own address in it.
+        shown = pb_error_to_http(e) if isinstance(e, ClientResponseError) else e
+        message = str(shown.detail) if isinstance(shown, HTTPException) else str(shown)
         solver_runs[run_id]["status"] = "failed"
         solver_runs[run_id]["error_message"] = message
         solver_runs[run_id]["completed_at"] = datetime.now(UTC)

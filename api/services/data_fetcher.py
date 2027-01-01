@@ -311,6 +311,7 @@ async def fetch_lock_groups(
             client.collection("locked_groups").get_full_list,
             query_params={
                 "filter": f'scenario = "{pb_escape(scenario)}" && ({ctx.session_pb_id_filter}) && year = {year}',
+                "sort": "id",
             },
         )
 
@@ -323,14 +324,20 @@ async def fetch_lock_groups(
 
         # Fetch the enrolled members of these groups, expanding attendee to get person_id. A camper who moved to another
         # session of this board is still in the solve, but no longer in the group they were in here.
-        group_filter = " || ".join([f'group = "{pb_escape(gid)}"' for gid in group_ids])
-        members = await asyncio.to_thread(
-            client.collection("locked_group_members").get_full_list,
-            query_params={
-                "filter": f"({group_filter}) && attendee.{ACTIVE_ENROLLED_FILTER} && attendee.{LIVE_FILTER}",
-                "expand": "attendee",
-            },
-        )
+        # Batched, because PocketBase refuses a filter over 3,500 characters.
+        members: list[Any] = []
+        for batch_ids in batched(group_ids, 50, strict=False):
+            group_filter = " || ".join([f'group = "{pb_escape(gid)}"' for gid in batch_ids])
+            members.extend(
+                await asyncio.to_thread(
+                    client.collection("locked_group_members").get_full_list,
+                    query_params={
+                        "filter": f"({group_filter}) && attendee.{ACTIVE_ENROLLED_FILTER} && attendee.{LIVE_FILTER}",
+                        "expand": "attendee",
+                        "sort": "id",
+                    },
+                )
+            )
 
     except ClientResponseError as e:
         # Never "no groups": a run would then split them all and still read as a normal run.

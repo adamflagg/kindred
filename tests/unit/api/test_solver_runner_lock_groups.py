@@ -182,3 +182,18 @@ class TestFriendGroupsThatCannotBeRead:
 
         assert run["status"] == "completed"
         friend_groups.get_full_list.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_a_failed_sign_in_does_not_show_staff_the_raw_database_error() -> None:
+    runs: dict[str, dict[str, Any]] = {"test_run": {"status": "pending"}}
+    refused = ClientResponseError("Response error", url="http://127.0.0.1:8090/api/private", status=500)
+    with (
+        patch.object(sr_module, "authenticate_task_pb", AsyncMock(side_effect=refused)),
+        patch.object(sr_module, "create_task_pb_client", return_value=MagicMock()),
+        patch.object(sr_module, "solver_runs", runs),
+    ):
+        await sr_module.run_solver_task_v2(run_id="test_run", session_cm_id=100, year=2026, time_limit=60)
+
+    assert runs["test_run"]["status"] == "failed"
+    assert runs["test_run"]["error_message"] == "Upstream service error"

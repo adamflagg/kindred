@@ -222,3 +222,38 @@ class TestFetchLockGroups:
 
         assert raised.value.status_code == 502
         assert raised.value.detail == "Could not read this scenario's friend groups. Try again."
+
+    @pytest.mark.asyncio
+    async def test_many_groups_are_read_in_filters_pocketbase_accepts(self) -> None:
+        """PocketBase refuses a filter over 3,500 characters or 200 terms, and every run would then fail for good."""
+        ids = [f"grp{i:012d}" for i in range(250)]
+        groups, members = Mock(), Mock()
+        groups.get_full_list.return_value = [_mock_locked_group(i, "scenario_123", "sess_pb_id", 2026) for i in ids]
+
+        def read_members(query_params: dict[str, str]) -> list[Mock]:
+            asked = query_params["filter"]
+            assert len(asked) <= 3500
+            assert asked.count("&&") + asked.count("||") < 200
+            return [_mock_locked_group_member(i, 1000 + ids.index(i)) for i in ids if i in asked]
+
+        members.get_full_list.side_effect = read_members
+        mock_pb = Mock()
+        mock_pb.collection.side_effect = {"locked_groups": groups, "locked_group_members": members}.__getitem__
+
+        result = await fetch_lock_groups(scenario="scenario_123", session_cm_id=100, year=2026, pb_client=mock_pb)
+
+        assert result == {i: [1000 + n] for n, i in enumerate(ids)}
+
+    @pytest.mark.asyncio
+    async def test_both_reads_page_in_a_fixed_order(self) -> None:
+        """Without an order a row can be skipped between two pages, and its camper leaves the group unnoticed."""
+        groups, members = Mock(), Mock()
+        groups.get_full_list.return_value = [_mock_locked_group("grp_1", "scenario_123", "sess_pb_id", 2026)]
+        members.get_full_list.return_value = []
+        mock_pb = Mock()
+        mock_pb.collection.side_effect = {"locked_groups": groups, "locked_group_members": members}.__getitem__
+
+        await fetch_lock_groups(scenario="scenario_123", session_cm_id=100, year=2026, pb_client=mock_pb)
+
+        for read in (groups, members):
+            assert read.get_full_list.call_args.kwargs["query_params"]["sort"] == "id"
