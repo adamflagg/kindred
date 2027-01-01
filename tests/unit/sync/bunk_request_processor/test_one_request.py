@@ -2,7 +2,7 @@
 
 Every answer keeps a request of its own, and the weaker ones are hidden behind the strongest, as in a staff merge. What
 staff did with a request stays. The saves are the real ones over an in-memory PocketBase; the nights on a real one are
-in tests/integration/pocketbase/test_one_request_through_the_nights.py.
+in tests/integration/pocketbase/test_one_request_comes_apart.py.
 """
 
 import itertools
@@ -420,6 +420,18 @@ def test_a_form_and_a_dropdown_that_disagree_both_wait(order: tuple[str, ...]) -
     for field in order:
         night(store, age(field, "older" if field == FORM else "younger"))
     assert {(r["source_field"], r["status"]) for r in live(store)} == {(FORM, "pending"), (DROPDOWN, "pending")}
+
+
+@pytest.mark.parametrize(("later", "apart"), [(NOTES, False), (DROPDOWN, True)])
+def test_the_age_staff_declined_stays_declined(later: str, apart: bool) -> None:
+    """A staff note changes nothing. A new pick by the family in the dropdown is its own request, and the declined one
+    stays as it is."""
+    store = _Store()
+    night(store, age(FORM, "older"))
+    of(store, FORM).update(_touched("declined"))
+    night(store, age(later, "older"))
+    expected = {(FORM, "declined"), *([(DROPDOWN, "resolved")] if apart else [])}
+    assert {(r["source_field"], r["status"]) for r in live(store)} == expected
 
 
 def test_a_later_note_that_disagrees_about_the_age_keeps_its_own_request() -> None:

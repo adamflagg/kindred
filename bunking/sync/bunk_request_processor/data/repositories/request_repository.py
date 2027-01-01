@@ -152,7 +152,7 @@ class RequestRepository:
 
     def stored_requests(self, requester_cm_id: int, year: int) -> list[StoredRequest]:
         """Every request of one camper, with the ones hidden behind another. Raises when they cannot be read."""
-        rows = self.pb.collection("bunk_requests").get_full_list(
+        rows: list[Any] = self.pb.collection("bunk_requests").get_full_list(
             batch=PB_PAGE_SIZE,
             query_params={"filter": f"requester_id = {int(requester_cm_id)} && year = {int(year)}", "sort": "created"},
         )
@@ -173,7 +173,7 @@ class RequestRepository:
             was: The request as stored
         """
         if body := self.joined_changes(request, was):
-            self.pb.collection("bunk_requests").update(was.id, body)
+            self.pb.collection("bunk_requests").update(str(was.id), body)
 
     @staticmethod
     def joined_changes(request: BunkRequest, was: BunkRequest) -> dict[str, Any]:
@@ -447,7 +447,7 @@ class RequestRepository:
         - requestee_id (not requested_person_id)
         - session_id (still a direct number field with CM ID)
         """
-        data = {
+        data: dict[str, Any] = {
             "requester_id": request.requester_cm_id,
             "requestee_id": request.requested_cm_id,
             "requested_person_name": request.requested_name,  # Store target name for GUI display

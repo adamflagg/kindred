@@ -19,7 +19,7 @@ from bunking.logging_config import get_logger
 
 from ..core.models import BunkRequest, RequestStatus, RequestType
 from ..data.repositories.request_repository import StoredRequest
-from ..shared.constants import JOINED_INTO, SPLIT_APART
+from ..shared.constants import JOINED_INTO, SPLIT_APART, SourceField
 from .deduplicator import (
     SOURCE_FIELD_PRIORITY,
     Deduplicator,
@@ -168,7 +168,9 @@ def _beside_staffs_own(
 
     rest = []
     if staffs_own.request_type == RequestType.AGE_PREFERENCE:
-        rest = [r for r in asked if r.metadata.get("age_preference") != staffs.age_preference]
+        # Declining the form's older or younger says nothing about what the family picks in the dropdown after that.
+        own = {SourceField.SOCIALIZE_WITH} if staffs_own.status == RequestStatus.DECLINED else set()
+        rest = [r for r in asked if r.metadata.get("age_preference") != staffs.age_preference or r.source_field in own]
     same = [r for r in strongest_first(asked) if r not in rest]
     _go_behind_staffs_own(list({r.source_field: r for r in reversed(same)}.values())[::-1], staffs_own)
     result.absorbed += same
