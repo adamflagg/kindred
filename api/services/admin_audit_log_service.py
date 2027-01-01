@@ -88,7 +88,7 @@ class AdminAuditLogService:
         if not ids:
             return []
         either = " || ".join(f"id = '{pb_escape(row_id)}'" for row_id in ids)
-        rows = await pb_read_all(self.pb.collection(ADMIN_AUDIT_LOG), {"filter": either})
+        rows = await pb_read_all(self.pb.collection(ADMIN_AUDIT_LOG), {"filter": either, "sort": "id"})
         return sorted(rows, key=lambda row: ids.index(row.id))
 
     async def _attach_view_as_ends(self, items: list[AuditLogEntry]) -> None:
@@ -98,7 +98,7 @@ class AdminAuditLogService:
         either = " || ".join(f'session_id = "{pb_escape(s)}"' for s in sessions)
         stops = await pb_read_all(
             self.pb.collection(ADMIN_AUDIT_LOG),
-            {"filter": f"action = '{pb_escape(VIEW_AS_STOP)}' && ({either})", "sort": "created"},
+            {"filter": f"action = '{pb_escape(VIEW_AS_STOP)}' && ({either})", "sort": "created,id"},
         )
         # Keyed by (session_id, actor_id): a stop from a different actor than the
         # start must not end it -- one admin cannot end another admin's preview
@@ -114,7 +114,7 @@ class AdminAuditLogService:
     async def list_actors(self) -> AuditLogActors:
         rows = await pb_read_all(
             self.pb.collection(ADMIN_AUDIT_LOG),
-            {"filter": 'actor_email != ""', "fields": "actor_email,actor_name", "sort": "-created"},
+            {"filter": 'actor_email != ""', "fields": "actor_email,actor_name", "sort": "-created,-id"},
         )
         names: dict[str, str] = {}
         for row in rows:  # newest first: the most recent non-empty name wins
