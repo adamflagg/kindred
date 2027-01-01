@@ -48,12 +48,22 @@ interface Section {
   rows: ReadonlyArray<{ value: string; label: string; group?: PickGroup; session?: number }>
 }
 
-export function whoRows(pick: AnalyticsPick, sessions: PickerSessions): PickRows {
+/** `stays`: rows that stay listed though nothing offers or picks them any more, so an open list loses none at a read. */
+export function whoRows(
+  pick: AnalyticsPick,
+  sessions: PickerSessions,
+  stays: readonly string[] = []
+): PickRows {
   // The picker is where staff CHOOSE, so a session CampMinder no longer returns is not offered (PERSON-RETIRE,
   // OD-08 "the mix"). One you are on stays listed, or the picker would hold a value matching no option (the same rule
   // as the board's session switcher).
   const offered = (rows: readonly PickerSession[]) =>
-    rows.filter((s) => liveOnly([s]).length > 0 || pick.sessions.includes(s.cm_id))
+    rows.filter(
+      (s) =>
+        liveOnly([s]).length > 0 ||
+        pick.sessions.includes(s.cm_id) ||
+        stays.includes(String(s.cm_id))
+    )
   const single = (s: PickerSession) => ({
     value: String(s.cm_id),
     label: pickedSessionName(s),
@@ -65,7 +75,8 @@ export function whoRows(pick: AnalyticsPick, sessions: PickerSessions): PickRows
   const programs = TEENS.filter(
     (g): g is 'scit' | 'tli' =>
       offered(sessions.teens).some((s) => s.session_type === g) ||
-      (pick.groups.includes(g) && !allTeens)
+      (pick.groups.includes(g) && !allTeens) ||
+      stays.includes(g)
   )
   const teensPicked = pick.groups.length === 2 && allTeens
   const sections: Section[] = [
@@ -142,10 +153,13 @@ export function lengthRows(
   pick: AnalyticsPick,
   /** The lengths a live camp session runs. */
   offered: readonly DurationCategory[],
-  allNote?: string
+  allNote?: string,
+  stays: readonly string[] = []
 ): PickRows {
   // The picked lengths stay listed too, so a saved link to a length no session runs still shows it
-  const lengths = DURATION_CATEGORIES.filter((d) => offered.includes(d) || pick.lengths.includes(d))
+  const lengths = DURATION_CATEGORIES.filter(
+    (d) => offered.includes(d) || pick.lengths.includes(d) || stays.includes(d)
+  )
   const picking = (picked: readonly DurationCategory[]): AnalyticsPick => ({
     ...AT_CAMP_PICK,
     lengths: picked,

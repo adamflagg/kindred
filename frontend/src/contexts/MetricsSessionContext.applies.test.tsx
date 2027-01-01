@@ -29,18 +29,19 @@ vi.mock('../hooks/useSessionLineages', async () => {
   return { useSessionLineages: () => loadedLineages() }
 })
 vi.mock('../hooks/useMetricsSessions', () => {
-  const session = (cm_id: number, name: string, start: string, end: string) => ({
+  const session = (cm_id: number, name: string, start: string, end: string, retired = '') => ({
     cm_id,
     name,
     session_type: 'main',
     start_date: start,
     end_date: end,
-    retired_at: '',
+    retired_at: retired,
   })
   const data = [
     session(1001, 'Session 1', '2026-06-08', '2026-06-18'),
     session(1002, 'Session 2', '2026-06-20', '2026-07-10'),
     session(1003, 'Session 3', '2026-07-12', '2026-07-25'),
+    session(1009, 'Session 9', '2026-07-27', '2026-08-05', '2026-09-01'),
   ]
   return { useMetricsSessions: () => ({ data, isLoading: false }) }
 })
@@ -133,7 +134,7 @@ describe("when the session picker's ticks count", () => {
     await wait(2500)
     expect(asked()).toEqual(['1001'])
     await wait(700)
-    expect(shown()).toBe('1001,1003')
+    await waitFor(() => expect(shown()).toBe('1001,1003'))
     expect(screen.getByRole('listbox')).toBeInTheDocument()
     // Closed right after: nothing more, in the address or to the server
     await user.click(document.body)
@@ -190,13 +191,41 @@ describe("when the session picker's ticks count", () => {
     await wait(3200)
     await user.click(row('Session 1'))
     await wait(3200)
-    expect(asked()).toEqual(['1001', '1001,1003', '1003'])
+    await waitFor(() => expect(asked()).toEqual(['1001', '1001,1003', '1003']))
     late[1]?.()
     await wait(50)
     expect(shown()).toBe('1003')
     late[0]?.()
     await wait(50)
     expect(shown()).toBe('1003')
+  })
+
+  // A season change can leave every session of a group picked one by one: the same ticks as the group, another pick
+  it('a click on a heading off and on goes from all its sessions to the group, once', async () => {
+    open([`${DAY1}?session=1001,1002,1003`])
+    await user.click(button())
+    expect(addresses).toHaveLength(1)
+    await user.click(row('At Camp'))
+    await user.click(row('At Camp'))
+    await wait(3200)
+    expect(addresses.slice(1)).toEqual([DAY1])
+    await user.click(row('At Camp'))
+    await user.click(row('At Camp'))
+    await wait(3200)
+    await user.click(document.body)
+    expect(addresses.slice(1)).toEqual([DAY1])
+  })
+
+  it('keeps the row of a session CampMinder dropped after its tick is read away, to tick it again', async () => {
+    const both = `${DAY1}?session=1001%2C1009`
+    open([both])
+    await user.click(button())
+    await user.click(row('Session 9'))
+    await wait(3200)
+    expect(addresses).toEqual([both, ONE])
+    await user.click(row('Session 9'))
+    await wait(3200)
+    expect(addresses).toEqual([both, ONE, both])
   })
 
   it('leaving the page ends the pause', async () => {

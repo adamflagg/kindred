@@ -53,7 +53,10 @@ function parseYearParam(param: string | null): number | null {
   return isNaN(parsed) ? null : parsed
 }
 
-/** What the address change that dropped a session leaves behind for the page to say (`notRun`). */
+/**
+ * What the address change that dropped a session leaves behind for the page to say (`notRun`), until a new pick or season.
+ * Every other setting kept in the address hands it on.
+ */
 interface DroppedState {
   notRun?: number[]
 }
@@ -256,10 +259,10 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
           }
           return newParams
         },
-        { replace: true }
+        { replace: true, state: historyState }
       )
     },
-    [setSearchParams]
+    [setSearchParams, historyState]
   )
 
   // Set teen pipeline inclusion flag (URL: teen_pipeline=1)
@@ -272,10 +275,10 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
           else newParams.delete(TEEN_PIPELINE_PARAM)
           return newParams
         },
-        { replace: true }
+        { replace: true, state: historyState }
       )
     },
-    [setSearchParams]
+    [setSearchParams, historyState]
   )
 
   // Every pick has the camp -> teen transition (owner, 2026-12-22, #3659): any summer program this year counts as a

@@ -91,6 +91,15 @@ describe('the rows of the Sessions picker', () => {
     expect(labels(rows)).toContain('Old')
     expect(rows.values).toEqual(['9'])
   })
+
+  it('keeps the rows it is told to, picked or not', () => {
+    const rows = whoRows(pick({ sessions: [1002] }), { ...SEASON, teens: [] }, ['9', 'scit', 'tli'])
+    expect(labels(rows)).toEqual(expect.arrayContaining(['Old', 'SCIT', 'TLI']))
+    expect(rows.values).toEqual(['1002'])
+    expect(rows.pickOf(['1002', '9', 'tli'])).toEqual(
+      pick({ groups: ['tli'], sessions: [9, 1002] })
+    )
+  })
 })
 
 describe('the rows of the Length picker', () => {
@@ -109,5 +118,13 @@ describe('the rows of the Length picker', () => {
       ...AT_CAMP_PICK,
       lengths: ['2-week', '3-week'],
     })
+  })
+
+  it('keeps the rows it is told to, picked or not', () => {
+    const rows = lengthRows({ ...AT_CAMP_PICK, lengths: ['1-week'] }, ['1-week'], undefined, [
+      '3-week',
+    ])
+    expect(rows.options.map((o) => o.label)).toEqual(['All lengths', '1 Week', '3 Week'])
+    expect(rows.values).toEqual(['1-week'])
   })
 })

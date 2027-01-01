@@ -13,13 +13,15 @@
  * - A length counts camp sessions only (every page), so a length only teen programs run is not listed.
  */
 
+import { useState } from 'react'
 import { CalendarDays } from 'lucide-react'
 import { PickerMulti } from '../../kit/Picker'
 import type { ControlState } from './metricsControls'
-import { lengthRows, whoRows } from './pickerRows'
+import { lengthRows, whoRows, type PickRows } from './pickerRows'
 import { useMetricsSession } from '../../hooks/useMetricsSession'
 import { hasLength } from '../../utils/sessionTypePredicates'
 import { DURATION_CATEGORIES } from '../../utils/sessionUtils'
+import { samePick } from '../../utils/analyticsPick'
 import { lengthFace, namedPick, scopeWho, scopeWords } from '../../pages/metrics/scopeLine'
 import { liveOnly } from '../../utils/retired'
 
@@ -41,11 +43,25 @@ export function MetricsSessionSelector({
   const session = useMetricsSession()
   const { pick, setPick, isLoading, sessions, durationGroups } = session
 
-  const who = whoRows(pick, {
-    camp: session.campSessions,
-    quests: session.questSessions,
-    teens: session.teenSessions,
-  })
+  // A read can come with the list still open: the rows it had then stay, or the ones below would move under the pointer
+  const [stays, setStays] = useState<readonly string[]>([])
+  const read = (rows: PickRows) => (ticked: readonly string[]) => {
+    setStays(rows.options.map((option) => option.value))
+    setPick(rows.pickOf(ticked))
+  }
+  // Every row of a group picked one by one ticks the same as the group: another pick, so it is read. The Sessions list
+  // knows no length, so At Camp with one is At Camp there
+  const whoShown = { ...pick, lengths: [] }
+
+  const who = whoRows(
+    pick,
+    {
+      camp: session.campSessions,
+      quests: session.questSessions,
+      teens: session.teenSessions,
+    },
+    stays
+  )
   // A length is listed only while a live camp session runs it. (A retired session does not keep its length.)
   const lengths = lengthRows(
     pick,
@@ -54,7 +70,8 @@ export function MetricsSessionSelector({
     ),
     comparesWith === null
       ? undefined
-      : `Each session compares with its own match in ${String(comparesWith)}`
+      : `Each session compares with its own match in ${String(comparesWith)}`,
+    stays
   )
 
   return (
@@ -65,9 +82,10 @@ export function MetricsSessionSelector({
           label="Sessions"
           values={who.values}
           options={who.options}
-          onChange={(ticked) => setPick(who.pickOf(ticked))}
+          onChange={read(who)}
           held={{
             face: (ticked) => scopeWho(namedPick(who.pickOf(ticked), sessions)),
+            shows: (ticked) => samePick(who.pickOf(ticked), whoShown),
           }}
           disabled={isLoading || notUsedHere}
           // The scope line under the page title reads the same words (scopeLine.ts).
@@ -84,9 +102,10 @@ export function MetricsSessionSelector({
             label="Length"
             values={lengths.values}
             options={lengths.options}
-            onChange={(ticked) => setPick(lengths.pickOf(ticked))}
+            onChange={read(lengths)}
             held={{
               face: (ticked) => lengthFace(lengths.pickOf(ticked)),
+              shows: (ticked) => samePick(lengths.pickOf(ticked), pick),
             }}
             disabled={isLoading || length.reason !== null}
             faceText={length.reason === null ? lengthFace(pick) : `Length: ${length.reason}`}

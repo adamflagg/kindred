@@ -331,6 +331,8 @@ const HELD_PAUSE_MS = 3000
 export interface HeldTicks<V extends string | number> {
   /** What the button reads while the list is open and the ticks are not read yet. */
   readonly face: (values: readonly V[]) => string
+  /** Whether the page shows these ticks already, where the same ones can stand for two picks; else `values` says. */
+  readonly shows?: (values: readonly V[]) => boolean
 }
 
 /** A row's name keeps the room it needs ticked (semibold), so the list doesn't change width under the pointer. */
@@ -406,8 +408,10 @@ function HeldPickerMulti<V extends string | number>({
   }
   const read = (picked: readonly V[]) => {
     if (picked.length === 0) return
-    const last = asked.current ?? values
-    if (picked.length === last.length && picked.every((v) => last.includes(v))) return
+    const same = (last: readonly V[]) =>
+      picked.length === last.length && picked.every((v) => last.includes(v))
+    const shown = asked.current ? same(asked.current) : (held.shows?.(picked) ?? same(values))
+    if (shown) return
     asked.current = picked
     onChange([...picked])
   }

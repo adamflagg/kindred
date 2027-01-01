@@ -187,6 +187,17 @@ describe('a mix from another season', () => {
     expect(now().notRun).toEqual([1004])
   })
 
+  it('still says it once another setting of the page changes, until a new pick', async () => {
+    year = 2026
+    const { now } = open('?session=1002,1004')
+    await waitFor(() => expect(now().notRun).toEqual([1004]))
+    act(() => now().setCompareYear(2025))
+    act(() => now().setIncludeTeenPipeline(true))
+    expect(now().notRun).toEqual([1004])
+    act(() => now().setPick({ groups: ['quests'], sessions: [], lengths: [] }))
+    expect(now().notRun).toEqual([])
+  })
+
   it('goes back to what the rest of the address says when none ran', async () => {
     year = 2026
     const { search, now } = open('?session=1004&view=quests')
