@@ -20,7 +20,6 @@ import {
   useAidSessionCatalogError,
 } from '../../../../hooks/camperships/useAidSessionCatalog'
 import { useAidSessionNames } from '../../../../hooks/camperships/useAidSessionNames'
-import { useLodgingCancelledSessions } from '../../../../hooks/camperships/useLodgingCancelledSessions'
 import { useYear } from '../../../../hooks/useCurrentYear'
 import { useSeasonFacts } from '../../../../hooks/useSeasonFacts'
 import { usePermissions } from '../../../../hooks/usePermissions'
@@ -87,7 +86,6 @@ import { TiersEditor } from './TiersEditor'
 import { TEXT_LOOK } from '../../../../kit/textLooks'
 
 const PATH = '/aid/season/rules'
-const NO_CANCELLED: ReadonlySet<number> = new Set()
 
 /**
  * The cards being edited (owner 2026-10-14: several at once). A save sends only its own section, under that section's
@@ -175,7 +173,7 @@ function editContext(
   document: ApiAidRulesDraft['document'],
   sessionNames: ReadonlyMap<number, string> | undefined,
   vocabulary: Pick<RulesVocabulary, 'programs' | 'pools'>,
-  retiredSessions: ReadonlySet<number>
+  goneSessions: ReadonlySet<number>
 ): EditContext {
   const programs = Object.entries(document.programs as Record<string, ApiAidProgramProfile>)
   const claims = (program: ApiAidProgramProfile): number[] =>
@@ -195,11 +193,11 @@ function editContext(
       })
     ),
     // The season's sessions in the Camperships order (the names map iterates that way), less any CampMinder no longer
-    // returns that no program lists (OD-08), then any id only a program claims.
+    // returns or staff marked cancelled that no program lists (OD-08), then any id only a program claims.
     sessions: [
       ...offeredSessionIds(
         sessionNames?.keys() ?? [],
-        retiredSessions,
+        goneSessions,
         new Set(programs.flatMap(([, program]) => claims(program)))
       ),
       ...[...ids].filter((id) => !sessionNames?.has(id)).sort((a, b) => a - b),
@@ -361,11 +359,13 @@ function ChaptersBody({
   // Programs and costs' two reads live here, beside the names, so the card and its editor take them as props.
   const catalog = useAidSessionCatalog(year)
   const catalogError = useAidSessionCatalogError(year)
-  // Sessions CampMinder no longer returns (OD-08): the Rules editor stops offering them to a program.
-  const retiredSessions: ReadonlySet<number> = new Set(
-    (catalog ?? []).filter((s) => s.retired === true).map((s) => s.cmId)
+  // Sessions CampMinder no longer returns (OD-08), and cancelled ones, which the catalog leaves out: the Rules editor
+  // stops offering them to a program.
+  const offeredNow =
+    catalog && new Set(catalog.filter((s) => s.retired !== true).map((s) => s.cmId))
+  const goneSessions: ReadonlySet<number> = new Set(
+    offeredNow && sessions ? [...sessions.keys()].filter((id) => !offeredNow.has(id)) : []
   )
-  const cancelled = useLodgingCancelledSessions(year)
   // The season record's prices: the card and its editor show them read-only; set on Manage › Registration (#3048).
   const seasonFacts = useSeasonFacts(year)
   const [params, setSearchParams] = useSearchParams()
@@ -615,7 +615,7 @@ function ChaptersBody({
         section={section}
         draft={draft}
         names={{ ...names, section }}
-        context={editContext(draft.document, sessions, names, retiredSessions)}
+        context={editContext(draft.document, sessions, names, goneSessions)}
         renderBody={(body) =>
           isGridPart(section) ? (
             gridBody(section, body)
@@ -720,7 +720,6 @@ function ChaptersBody({
         groups={groups}
         sessions={catalog}
         sessionsError={catalogError?.message ?? null}
-        cancelled={cancelled}
         status={combinedStatus(programs?.status ?? NOT_APPROVED, cost?.status ?? NOT_APPROVED, {
           programs: programs?.stamp ?? null,
           cost: cost?.stamp ?? null,
@@ -741,7 +740,6 @@ function ChaptersBody({
               prices={seasonFacts.data?.prices}
               groups={groups}
               sessions={catalog}
-              cancelled={cancelled ?? NO_CANCELLED}
               onDone={(saved) => endEdit('programs', saved)}
             />
           ) : undefined

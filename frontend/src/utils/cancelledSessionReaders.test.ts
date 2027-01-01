@@ -8,22 +8,16 @@ import { describe, expect, it } from 'vitest'
  * utils/cancelled.ts or is named below, with why. The server's half is tests/unit/api/test_cancelled_session_readers.py
  * and, in Go, pocketbase/main_cancelled_session_readers_test.go.
  *
- * WORK_LEFT is work left: a lane filters the file and takes it off (the test fails when a filtered file is still on
- * it). A file that must go on seeing a cancelled session moves to READS_ON_PURPOSE with the reason, and one that is
- * only handed sessions already asked about to ASKED_FIRST.
+ * A file that must go on seeing a cancelled session is on READS_ON_PURPOSE with the reason, and one that is only
+ * handed sessions already asked about on ASKED_FIRST.
  */
-const WORK_LEFT: Record<string, Record<string, string>> = {
-  'lane 5: Camperships': {
-    'hooks/camperships/useAidSessionCatalog.ts': 'the session pickers and Rules',
-    'hooks/camperships/useAidSessionNames.ts': "a request's session, by name",
-  },
-}
-
 const READS_ON_PURPOSE: Record<string, string> = {
   'hooks/camper/fetchCamperJourney.ts':
     'names the main session of an all-gender one already let through; the two carry the same mark',
   'hooks/useSeasonIndex.ts':
     'a part that ran is matched through its cancelled main session; sessionForSeason.ts opens none',
+  'hooks/camperships/useAidSessionNames.ts':
+    'names a session by its id: a request, a grant or a history line on a cancelled one still reads. It fills no picker',
   'components/SessionNamesGate.tsx':
     'the names of every session, for Manage > Registration and the Audit Log too',
 }
@@ -81,13 +75,7 @@ const scanned = new Map(
     .filter((file) => /\.tsx?$/.test(file) && !NOT_THE_APP.test(file))
     .map((file) => [file, scan(readFileSync(join(SRC, file), 'utf-8'))] as const)
 )
-const left = Object.values(WORK_LEFT).flatMap((files) => Object.keys(files))
-const listed = [
-  ...left,
-  ...Object.keys(READS_ON_PURPOSE),
-  ...Object.keys(ASKED_FIRST),
-  ...NAMES_ONLY,
-]
+const listed = [...Object.keys(READS_ON_PURPOSE), ...Object.keys(ASKED_FIRST), ...NAMES_ONLY]
 
 describe('the files that read sessions or sign-ups', () => {
   it('leave a cancelled session out, or say on the list why not', () => {
@@ -105,10 +93,6 @@ describe('the files that read sessions or sign-ups', () => {
     expect(
       listed.filter((file) => !scanned.get(file)?.reads),
       'these no longer read either table, or moved: take them off'
-    ).toEqual([])
-    expect(
-      left.filter((file) => scanned.get(file)?.filters),
-      'these filter now: take them off their lane'
     ).toEqual([])
     expect(listed.length).toBe(new Set(listed).size)
   })

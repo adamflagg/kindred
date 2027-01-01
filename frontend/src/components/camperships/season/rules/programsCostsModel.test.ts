@@ -15,14 +15,12 @@ import {
   resolveProgram,
   shareRows,
   SUBSECTION_LABELS,
-  type EditField,
   withSeasonPrices,
 } from './programsCostsModel'
 
 const names = (rows: ReadonlyArray<{ session: { name: string } }>) =>
   rows.map((r) => r.session.name)
-const view = (doc = pcDoc(), cancelled: ReadonlySet<number> = new Set()) =>
-  cardView(doc, GROUPS, CATALOG, cancelled)
+const view = (doc = pcDoc()) => cardView(doc, GROUPS, CATALOG)
 
 describe('cardView (spec §4.2–§4.4, §5.2)', () => {
   it('lays the groups out in pool order, sub-sections by date then CampMinder order, per-person rows last', () => {
@@ -53,7 +51,7 @@ describe('cardView (spec §4.2–§4.4, §5.2)', () => {
       startDate: '2027-06-20',
       endDate: '2027-07-04',
     }
-    const camp = cardView(pcDoc(), GROUPS, [short, long], new Set()).groups[0]
+    const camp = cardView(pcDoc(), GROUPS, [short, long]).groups[0]
     expect(names(camp?.running ?? [])).toEqual(['Session 2', 'Session 2a'])
   })
 
@@ -62,7 +60,6 @@ describe('cardView (spec §4.2–§4.4, §5.2)', () => {
     const sub = (name: string) => camp?.running.find((r) => r.session.name === name)?.sub
     expect(sub('Winter Retreat')).toBe('teen')
     expect(sub('Leader in Training')).toBe('teen')
-    expect(sub('Quest: Rivers')).toBeUndefined() // folded: not running in the fixture
     expect([SUBSECTION_LABELS.summer, SUBSECTION_LABELS.quest, SUBSECTION_LABELS.teen]).toEqual([
       'At Camp',
       'Quests',
@@ -74,22 +71,6 @@ describe('cardView (spec §4.2–§4.4, §5.2)', () => {
     const camp = view().groups[0]
     expect(names(camp?.running ?? [])).not.toContain('AG Session 2')
     expect(camp?.agCount).toBe(1)
-  })
-
-  it('folds a not-running session out of the running rows', () => {
-    const camp = view().groups[0]
-    expect(names(camp?.notRunning ?? [])).toEqual(['Quest: Rivers'])
-  })
-
-  it('drops an AG session from every count and fold when its parent is not running (Review Focus 1)', () => {
-    const doc = pcDoc()
-    doc.cost.not_running_session_cm_ids = [1000101]
-    const camp = view(doc).groups[0]
-    expect(camp?.agCount).toBe(0)
-    expect(names([...(camp?.running ?? []), ...(camp?.notRunning ?? [])])).not.toContain(
-      'AG Session 2'
-    )
-    expect(names(view(doc).notOpen)).not.toContain('AG Session 2')
   })
 
   it('puts a closed or pool-less program under Not open to aid, and an unclaimed session in neither (owner 2026-12-21)', () => {
@@ -117,13 +98,6 @@ describe('cardView (spec §4.2–§4.4, §5.2)', () => {
     expect(camp?.running.find((r) => r.session.cmId === 1000101)?.tag).toBeNull() // "Summer"
     expect(view().groups[1]?.running.find((r) => r.session.cmId === 1000401)?.tag).toBeNull() // in the name
     expect(view().groups[2]?.running.find((r) => r.session.cmId === 1000501)?.tag).toBeNull() // the group's name
-  })
-
-  it('marks a session the lodging board cancelled, without touching Not running', () => {
-    const fcB = view(pcDoc(), new Set([1000202])).groups[1]?.running.find(
-      (r) => r.session.cmId === 1000202
-    )
-    expect([fcB?.cancelledOnBoard, fcB?.notRunning]).toEqual([true, false])
   })
 
   it('resolves an explicit id before a type, as the server does', () => {
@@ -154,23 +128,18 @@ describe('cardView (spec §4.2–§4.4, §5.2)', () => {
   })
 })
 
-const allRows = (v = view()) => [
-  ...v.groups.flatMap((g) => [...g.running, ...g.notRunning]),
-  ...v.notOpen,
-  ...v.unfiled,
-]
+const allRows = (v = view()) => [...v.groups.flatMap((g) => g.running), ...v.notOpen, ...v.unfiled]
 const row = (cmId: number, v = view()) => allRows(v).find((r) => r.session.cmId === cmId)!
-const save = (edits: Array<[number, EditField, string]>, doc = pcDoc()) =>
+const save = (edits: Array<[number, string]>, doc = pcDoc()) =>
   buildContents(
     doc,
-    cardView(doc, GROUPS, CATALOG, new Set()),
+    cardView(doc, GROUPS, CATALOG),
     CATALOG,
-    new Map(edits.map(([id, f, v]) => [editKey(id, f), v]))
+    new Map(edits.map(([id, v]) => [editKey(id), v]))
   )
 const ok = (r: ReturnType<typeof save>) => r
 const programsOf = (r: ReturnType<typeof save>) =>
   ok(r).contents.programs as Record<string, unknown>
-const costOf = (r: ReturnType<typeof save>) => ok(r).contents.cost as Record<string, unknown>
 const ids = (programs: Record<string, unknown>, key: string) =>
   (programs[key] as { session_cm_ids: number[] }).session_cm_ids
 
@@ -195,7 +164,7 @@ describe('shareRows (SCIT, owner 2026-10-10)', () => {
     return doc
   }
   const camp = (doc: ReturnType<typeof pcDoc>) =>
-    cardView(doc, GROUPS, [...CATALOG, SPECIALIST], new Set()).groups[0]!.running
+    cardView(doc, GROUPS, [...CATALOG, SPECIALIST]).groups[0]!.running
 
   it('makes a group’s SCIT sessions with the same price and settings one row, both sessions on it', () => {
     const rows = shareRows(camp(scitDoc('5400')))
@@ -242,13 +211,11 @@ describe('the pick rule (spec §4.5)', () => {
 
 describe('buildContents (spec §4.5, §5.2 J, §6)', () => {
   it('files a session nobody placed under Not open to aid: a real change, never a no-op (owner 2026-12-21)', () => {
-    expect(ids(programsOf(save([[1000902, 'g', NOT_OPEN]])), 'not_aided')).toEqual([
-      1000901, 1000902,
-    ])
+    expect(ids(programsOf(save([[1000902, NOT_OPEN]])), 'not_aided')).toEqual([1000901, 1000902])
   })
 
   it('moves a session: out of every program, into the target', () => {
-    const programs = programsOf(save([[1000110, 'g', NOT_OPEN]]))
+    const programs = programsOf(save([[1000110, NOT_OPEN]]))
     expect(ids(programs, 'teen')).toEqual([])
     expect(ids(programs, 'not_aided')).toEqual([1000901, 1000110])
   })
@@ -256,41 +223,22 @@ describe('buildContents (spec §4.5, §5.2 J, §6)', () => {
   it('moves a session already listed in its target without duplicating it (Review Focus 2)', () => {
     const doc = pcDoc()
     doc.programs['not_aided']!.session_cm_ids = [1000901, 1000110] // drift: also listed where it is moving to
-    const programs = programsOf(save([[1000110, 'g', NOT_OPEN]], doc))
+    const programs = programsOf(save([[1000110, NOT_OPEN]], doc))
     expect(ids(programs, 'not_aided').filter((id) => id === 1000110)).toHaveLength(1)
     expect(ids(programs, 'teen')).toEqual([])
-    expect(ok(save([[1000101, 'g', 'camp_pool']])).contents).toEqual({}) // its own group again: nothing to send
+    expect(ok(save([[1000101, 'camp_pool']])).contents).toEqual({}) // its own group again: nothing to send
   })
 
   it('writes every AG session into its parent’s program, whether or not the parent moved', () => {
-    const programs = programsOf(save([[1000101, 'g', 'school_pool']]))
+    const programs = programsOf(save([[1000101, 'school_pool']]))
     expect(ids(programs, 'school')).toEqual(expect.arrayContaining([1000501, 1000101, 1000103]))
     expect(ids(programs, 'summer')).not.toContain(1000103)
   })
 
-  it('checks and unchecks Not running, dropping duplicates', () => {
-    const cost = costOf(
-      save([
-        [1000101, 'nr', 'true'],
-        [1000106, 'nr', 'false'],
-      ])
-    )
-    expect(cost['not_running_session_cm_ids']).toEqual([1000101])
-  })
-
-  it('leaves a not-running or moved session’s stored price as it is', () => {
-    const out = ok(save([[1000106, 'g', NOT_OPEN]]))
+  it('leaves a moved session’s stored price as it is, and never sends cost', () => {
+    const out = ok(save([[1000102, NOT_OPEN]]))
     expect(out.contents.cost).toBeUndefined() // its tuition stays stored, so cost isn't sent
-    expect(ids(out.contents.programs as Record<string, unknown>, 'not_aided')).toContain(1000106)
-  })
-
-  it('touches no other field', () => {
-    const out = ok(save([[1000101, 'nr', 'true']]))
-    expect(out.contents.programs).toBeUndefined()
-    expect(out.contents.cost).toEqual({
-      ...pcDoc().cost,
-      not_running_session_cm_ids: [1000101, 1000106].sort(),
-    })
+    expect(ids(out.contents.programs as Record<string, unknown>, 'not_aided')).toContain(1000102)
   })
 
   it('a groups-only Save sends programs alone and re-sorts no stored list (Review Focus 8)', () => {
@@ -301,41 +249,7 @@ describe('buildContents (spec §4.5, §5.2 J, §6)', () => {
       { session_cm_id: 1000201, standard: '425', infant: '0' },
     ]
     doc.cost.not_running_session_cm_ids = [1000106, 1000101]
-    expect(Object.keys(ok(save([[1000110, 'g', NOT_OPEN]], doc)).contents)).toEqual(['programs'])
-  })
-
-  it('a Not running only Save sends cost alone', () => {
-    expect(Object.keys(ok(save([[1000101, 'nr', 'true']])).contents)).toEqual(['cost'])
-  })
-
-  it('an AG session no program lists is not written by a Not running only Save (Review Focus 6)', () => {
-    const doc = pcDoc()
-    doc.programs['summer'] = {
-      ...doc.programs['summer']!,
-      session_cm_ids: [1000101, 1000102, 1000104, 1000106, 1000107],
-    }
-    expect(Object.keys(ok(save([[1000101, 'nr', 'true']], doc)).contents)).toEqual(['cost'])
-  })
-
-  it('carries the stored tuition and family rates through a save untouched, whatever the season record holds', () => {
-    const doc = pcDoc()
-    // as the runbook's API load stores them: file order, not start-date order
-    doc.cost.family_rates = [
-      { session_cm_id: 1000202, standard: '450', infant: '600' },
-      { session_cm_id: 1000201, standard: '425', infant: '0' },
-    ]
-    const cost = costOf(
-      save(
-        [
-          [1000102, 'nr', 'true'],
-          [1000202, 'nr', 'true'],
-        ],
-        doc
-      )
-    )
-    expect(cost['tuition']).toEqual(doc.cost.tuition)
-    expect(cost['family_rates']).toEqual(doc.cost.family_rates)
-    expect(cost['not_running_session_cm_ids']).toEqual(expect.arrayContaining([1000102, 1000202]))
+    expect(Object.keys(ok(save([[1000110, NOT_OPEN]], doc)).contents)).toEqual(['programs'])
   })
 })
 describe('changesSince (spec §5.2 D)', () => {
@@ -349,12 +263,9 @@ describe('changesSince (spec §5.2 D)', () => {
     ]
     draft.programs['teen']!.session_cm_ids = []
     draft.programs['not_aided']!.session_cm_ids = [1000901, 1000110]
-    draft.cost.not_running_session_cm_ids = [1000101]
     expect(changesSince(approved, draft, GROUPS, CATALOG)).toEqual([
       // Never a price (#3048): the card reads both sides' prices from the season record.
       { lead: 'Winter Retreat', was: 'Camp', now: 'Not open to aid' },
-      { lead: 'Session 2', was: null, now: 'not running' },
-      { lead: 'Quest: Rivers', was: null, now: 'running again' },
     ])
   })
 
@@ -363,17 +274,6 @@ describe('changesSince (spec §5.2 D)', () => {
     draft.programs['not_aided']!.session_cm_ids = [1000901, 1000902]
     expect(changesSince(pcDoc(), draft, GROUPS, CATALOG)).toEqual([
       { lead: 'New Session Nobody Placed', was: 'No group yet', now: 'Not open to aid' },
-    ])
-  })
-
-  it('prints Not running lines in one order, whichever way each session turned', () => {
-    const approved = pcDoc()
-    const draft = pcDoc()
-    approved.cost.not_running_session_cm_ids = [1000104] // Starter Session (06-13): running again in the draft
-    draft.cost.not_running_session_cm_ids = [1000101] // Session 2 (06-20): newly not running
-    expect(changesSince(approved, draft, GROUPS, CATALOG)).toEqual([
-      { lead: 'Starter Session', was: null, now: 'running again' },
-      { lead: 'Session 2', was: null, now: 'not running' },
     ])
   })
 })
@@ -426,7 +326,7 @@ describe('withSeasonPrices (prices come from the season record, #3048)', () => {
   })
 
   it('shows a blank price as no price, and a price change as no change since the version in effect', () => {
-    const rows = cardView(withSeasonPrices(pcDoc(), prices), GROUPS, CATALOG, new Set())
+    const rows = cardView(withSeasonPrices(pcDoc(), prices), GROUPS, CATALOG)
     expect(
       rows.groups.flatMap((g) => g.running).find((r) => r.session.cmId === 1000104)?.tuition
     ).toBeNull()

@@ -94,9 +94,6 @@ vi.mock('../../hooks/camperships/useAidSessionCatalog', () => ({
   useAidSessionCatalog: () => catalog,
   useAidSessionCatalogError: () => catalogError,
 }))
-vi.mock('../../hooks/camperships/useLodgingCancelledSessions', () => ({
-  useLodgingCancelledSessions: () => new Set<number>(),
-}))
 
 const observed: Array<(entries: Array<{ isIntersecting: boolean; target: Element }>) => void> = []
 vi.stubGlobal(

@@ -26,7 +26,6 @@ import { flowItems, useBoxWidth } from './programsCostsLayout'
 import {
   AG_WORDS,
   NOT_OPEN,
-  cardNames,
   cardView,
   changesSince,
   docOf,
@@ -67,11 +66,10 @@ export interface ProgramsCostsCardProps {
   /** Why the prices could not be read, so the card says so rather than showing every price blank. */
   readonly pricesError?: string | null | undefined
   readonly groups: readonly ApiAidGroup[]
-  /** The season's sessions (undefined while they load) and the lodging board's cancellations. */
+  /** The season's sessions (undefined while they load). */
   readonly sessions: readonly CatalogSession[] | undefined
   /** Why the sessions could not be read, so the card says so instead of loading for ever. */
   readonly sessionsError?: string | null | undefined
-  readonly cancelled?: ReadonlySet<number> | undefined
   /** The less settled of the two sections (`combinedStatus`). */
   readonly status: StatusWords
   /** Both sections' issues; none on the registrar's read. */
@@ -83,7 +81,6 @@ export interface ProgramsCostsCardProps {
   readonly editor?: ReactNode
 }
 
-const NO_SESSIONS: ReadonlySet<number> = new Set()
 const NO_PRICES: readonly SeasonPrice[] = []
 
 /**
@@ -137,7 +134,6 @@ export function ProgramsCostsCard(p: ProgramsCostsCardProps) {
   const { search } = useLocation()
   const [boxRef, width] = useBoxWidth()
   const [listed, setListed] = useState<readonly ApiAidValidationIssue[] | null>(null)
-  const cancelled = p.cancelled ?? NO_SESSIONS
   const prices = p.prices ?? NO_PRICES
   // Until the season's prices arrive nothing reads as missing: no "No fee yet", no fee pills.
   const pricesPending = p.prices === undefined && !p.pricesError
@@ -149,14 +145,14 @@ export function ProgramsCostsCard(p: ProgramsCostsCardProps) {
   )
   const { sessions } = p
   const view = useMemo(
-    () => (sessions === undefined ? null : cardView(doc, p.groups, sessions, cancelled)),
-    [doc, p.groups, sessions, cancelled]
+    () => (sessions === undefined ? null : cardView(doc, p.groups, sessions)),
+    [doc, p.groups, sessions]
   )
   const wasView = useMemo(
     () =>
       approvedDoc === null || sessions === undefined
         ? null
-        : cardView(approvedDoc, p.groups, sessions, NO_SESSIONS),
+        : cardView(approvedDoc, p.groups, sessions),
     [approvedDoc, p.groups, sessions]
   )
   const changes = useMemo(
@@ -175,11 +171,6 @@ export function ProgramsCostsCard(p: ProgramsCostsCardProps) {
 
   const was = new Map(
     (wasView === null ? [] : rowsOf(wasView)).map((r) => [r.session.cmId, r] as const)
-  )
-  // "newly" is the flag's own change (programs-costs-v3: `changed(id, 'nr')`), wherever the row was drawn: a session
-  // already not running while Not open to aid isn't newly so after a move into a group.
-  const wasNotRunning = new Set(
-    [...was.values()].filter((r) => r.notRunning).map((r) => r.session.cmId)
   )
   const status =
     approvedDoc !== null && p.status.pill.startsWith('Draft')
@@ -220,20 +211,6 @@ export function ProgramsCostsCard(p: ProgramsCostsCardProps) {
             >
               {pill}
             </button>
-          )}
-          {g.notRunning.length > 0 && (
-            <span data-testid="pc-not-running">
-              {`· ${String(g.notRunning.length)} not running: `}
-              {g.notRunning.map((r, i) => (
-                <span key={r.session.cmId} data-testid={`pc-off-${String(r.session.cmId)}`}>
-                  {i > 0 && ', '}
-                  <span title={cardNames(r).full}>{cardNames(r).name}</span>
-                  {wasView !== null && !wasNotRunning.has(r.session.cmId) && (
-                    <Changed>newly</Changed>
-                  )}
-                </span>
-              ))}
-            </span>
           )}
           {g.agCount > 0 && <span>{`· ${AG_WORDS}`}</span>}
         </div>

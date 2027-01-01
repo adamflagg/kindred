@@ -47,9 +47,6 @@ vi.mock('../../../../hooks/camperships/useAidSessionCatalog', () => ({
   useAidSessionCatalog: () => [],
   useAidSessionCatalogError: () => null,
 }))
-vi.mock('../../../../hooks/camperships/useLodgingCancelledSessions', () => ({
-  useLodgingCancelledSessions: () => new Set<number>(),
-}))
 
 type Outcome = { kind: 'ok'; value: unknown } | { kind: 'refused'; status: number; message: string }
 let outcome: Outcome

@@ -17,7 +17,6 @@ export const CATALOG: readonly CatalogSession[] = [
   s(1000104, 'Starter Session', '2027-06-13', 'main', 1),
   s(1000103, 'AG Session 2', '2027-06-20', 'ag', 3, 1000101),
   s(1000102, 'Session 2b', '2027-06-20', 'embedded', 4),
-  s(1000106, 'Quest: Rivers', '2027-07-05', 'quest'),
   s(1000110, 'Winter Retreat', '2027-01-10', 'teen'),
   s(1000107, 'Leader in Training', '2027-06-20', 'scit', 5),
   s(1000201, 'Family Camp A', '2027-05-28', 'family'),

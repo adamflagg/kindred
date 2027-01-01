@@ -51,6 +51,7 @@ export interface ProgramShape {
 export interface CostShape {
   tuition?: Record<string, string>
   family_rates?: Array<{ session_cm_id: number; standard: string; infant: string }>
+  /** Sessions finance once called not running. Registration marks a cancelled session now, so nothing here reads it. */
   not_running_session_cm_ids?: number[]
   infant_age_cutoff_months?: number | null
   override_reasons?: string[]
@@ -73,8 +74,6 @@ export interface CardRow {
   readonly tuition: string | null
   readonly standard: string | null
   readonly infant: string | null
-  readonly notRunning: boolean
-  readonly cancelledOnBoard: boolean
   readonly minimumOnly: boolean
   readonly tag: string | null
   /** The sessions sharing this row (SCIT, `shareRows`); undefined on a row of its own. */
@@ -83,7 +82,7 @@ export interface CardRow {
   readonly adultRegs: readonly AdultReg[]
   /** An Adult Reg session that matches no weekend, so it keeps a row of its own. */
   readonly noWeekend: boolean
-  /** An Adult Reg session the rules hold in another group than its weekend, or only one of the two off: its own row. */
+  /** An Adult Reg session the rules hold in another group than its weekend: its own row. */
   readonly apart: boolean
 }
 export interface AdultReg {
@@ -95,7 +94,6 @@ export interface CardGroup {
   readonly pool: string
   readonly label: string
   readonly running: readonly CardRow[]
-  readonly notRunning: readonly CardRow[]
   readonly agCount: number
   readonly subLabels: boolean
 }
@@ -110,7 +108,7 @@ const outsideGroups = (view: CardView): CardRow[] =>
   [...view.notOpen, ...view.unfiled].sort(bySessionOrder)
 /** Every row of the card, the groups first. */
 export const rowsOf = (view: CardView): CardRow[] => [
-  ...view.groups.flatMap((g) => [...g.running, ...g.notRunning]),
+  ...view.groups.flatMap((g) => g.running),
   ...outsideGroups(view),
 ]
 
@@ -233,15 +231,13 @@ export const bySessionOrder = (a: CardRow, b: CardRow) => a.rank - b.rank
 export function cardView(
   doc: ProgramsCostsDoc,
   groups: readonly ApiAidGroup[],
-  sessions: readonly CatalogSession[],
-  cancelled: ReadonlySet<number>
+  sessions: readonly CatalogSession[]
 ): CardView {
   const byId = new Map(sessions.map((s) => [s.cmId, s] as const))
   const rankOf = new Map(
     sessionOrderIds(sessions.map(orderInput)).map((id, place) => [id, place] as const)
   )
   const pools = new Set(groups.map((g) => g.pool))
-  const notRunningIds = new Set((doc.cost.not_running_session_cm_ids ?? []).map(Number))
   // A session CampMinder no longer returns is not laid out (PERSON-RETIRE, OD-08 "the mix": hidden where finance
   // chooses a group and price); what the rules say about it stays in the document. `byId` keeps it, so the AG
   // session of a retired parent is still known as an AG child, and is left out with its parent.
@@ -261,14 +257,10 @@ export function cardView(
           : NOT_OPEN
     return { key, program, open, pool }
   }
-  /** It draws no row only while its group and its Off are its weekend's: a difference must be seen to be put right. */
+  /** It draws no row only while its group is its weekend's: a difference must be seen to be put right. */
   const ridesOnWeekend = (session: CatalogSession): boolean => {
     const weekend = isPairedAdultReg(session, byId) ? byId.get(session.parentId) : undefined
-    return (
-      weekend !== undefined &&
-      programOf(session).pool === programOf(weekend).pool &&
-      notRunningIds.has(session.cmId) === notRunningIds.has(weekend.cmId)
-    )
+    return weekend !== undefined && programOf(session).pool === programOf(weekend).pool
   }
   const adultRegs = offered.filter(ridesOnWeekend)
   const riding = new Set(adultRegs.map((a) => a.cmId))
@@ -292,8 +284,6 @@ export function cardView(
       kind: grouped ? (program?.cost_source ?? null) : null,
       sub: SUBSECTION_OF_TYPE[session.type] ?? 'other',
       ...priceOf(doc, session.cmId),
-      notRunning: notRunningIds.has(session.cmId),
-      cancelledOnBoard: cancelled.has(session.cmId),
       minimumOnly:
         open && program?.table_from_equity_class === false && (program.r1_table ?? null) === null,
       tag: program !== undefined && grouped ? tagOf(program.label, groupLabel, session.name) : null,
@@ -311,18 +301,15 @@ export function cardView(
   const ags = offered.filter((s) => isAgChild(s, byId))
   const view: CardGroup[] = groups.map((g) => {
     const mine = rows.filter((r) => r.group === g.pool)
-    const running = mine.filter((r) => !r.notRunning)
-    const priced = running
+    const priced = mine
       .filter((r) => r.kind !== 'per_person')
       .sort((a, b) => SUB_ORDER.indexOf(a.sub) - SUB_ORDER.indexOf(b.sub) || bySessionOrder(a, b))
-    const perPerson = running.filter((r) => r.kind === 'per_person').sort(bySessionOrder)
-    const parentRunsHere = (ag: CatalogSession) =>
-      running.some((r) => r.session.cmId === ag.parentId)
+    const perPerson = mine.filter((r) => r.kind === 'per_person').sort(bySessionOrder)
+    const parentRunsHere = (ag: CatalogSession) => mine.some((r) => r.session.cmId === ag.parentId)
     return {
       pool: g.pool,
       label: g.label,
       running: [...priced, ...perPerson],
-      notRunning: mine.filter((r) => r.notRunning).sort(bySessionOrder),
       agCount: ags.filter(parentRunsHere).length,
       subLabels: new Set(priced.map((r) => r.sub)).size >= 2,
     }
@@ -342,15 +329,13 @@ const alike = (a: CardRow, b: CardRow) =>
   a.tuition === b.tuition &&
   a.standard === b.standard &&
   a.infant === b.infant &&
-  a.notRunning === b.notRunning &&
-  a.cancelledOnBoard === b.cancelledOnBoard &&
   a.minimumOnly === b.minimumOnly &&
   a.tag === b.tag
 
 /**
  * The card's rows with a group's SCIT sessions on ONE row (owner 2026-10-10, "approved to combine SCIT"): the
  * season's sessions of a shared type that read the same (`alike`, and `same` for what the card adds: a price
- * warning, an unsaved Off). Ones that differ stay rows of their own, side by side in the session
+ * warning). Ones that differ stay rows of their own, side by side in the session
  * order. By session type, never by id. In the editor a change to the row is a change to each of its sessions.
  */
 export function shareRows(
@@ -372,8 +357,8 @@ export function shareRows(
   return out
 }
 
-export type EditField = 'g' | 'nr'
-export const editKey = (cmId: number, field: EditField) => `${String(cmId)}:${field}`
+/** A typed group pick is keyed by its session. */
+export const editKey = (cmId: number) => String(cmId)
 export type Edits = ReadonlyMap<string, string>
 export type CardSection = 'programs' | 'cost'
 export interface SaveResult {
@@ -419,7 +404,6 @@ export function buildContents(
   edits: Edits
 ): SaveResult {
   const programs = structuredClone(doc.programs)
-  const cost = structuredClone(doc.cost)
   const rows = rowsOf(view)
   const byId = new Map(sessions.map((s) => [s.cmId, s] as const))
   const unlist = (cmId: number) => {
@@ -438,7 +422,7 @@ export function buildContents(
   let moved = 0
   const endsIn = new Map(rows.map((r) => [r.session.cmId, r.group] as const))
   for (const row of rows) {
-    const picked = edits.get(editKey(row.session.cmId, 'g'))
+    const picked = edits.get(editKey(row.session.cmId))
     if (picked === undefined || picked === row.group) continue
     const target = pickTarget(doc, picked, kindFor(row, doc))
     if (target !== null) {
@@ -467,30 +451,10 @@ export function buildContents(
     )
     if (parent !== undefined && current?.[0] !== parent[0]) place(ag.cmId, parent[0])
   }
-  // 3. Not running. Prices are not edited here: they are the season record's (#3048), so the stored tuition and family
-  // rates ride through untouched and a save never marks a price changed.
-  const notRunning = new Set((cost.not_running_session_cm_ids ?? []).map(Number))
-  for (const row of rows) {
-    const nr = edits.get(editKey(row.session.cmId, 'nr'))
-    if (nr === undefined) continue
-    for (const { cmId } of [row.session, ...row.adultRegs.map((a) => a.session)]) {
-      if (nr === 'true') notRunning.add(cmId)
-      else notRunning.delete(cmId)
-    }
-  }
-  const start = (id: number) => byId.get(id)?.startDate ?? ''
-  const oldNotRunning = new Set((doc.cost.not_running_session_cm_ids ?? []).map(Number))
-  if (
-    notRunning.size !== oldNotRunning.size ||
-    [...notRunning].some((id) => !oldNotRunning.has(id))
-  ) {
-    cost.not_running_session_cm_ids = [...notRunning].sort(
-      (a, b) => start(a).localeCompare(start(b)) || a - b
-    )
-  }
+  // The cost section holds nothing this card edits: prices are the season record's (#3048), and what does not run is
+  // Registration's mark. A save never marks it changed.
   const contents: Partial<Record<CardSection, Record<string, unknown>>> = {}
   if (!same(programs, doc.programs)) contents.programs = programs
-  if (!same(cost, doc.cost)) contents.cost = cost as Record<string, unknown>
   return { kind: 'ok', contents }
 }
 
@@ -609,7 +573,7 @@ export function adultRegWords(
     : { text: `${priceWords(other)} on Manage`, differs: true }
 }
 
-/** What changed since the approved rules, in session words (spec §5.2 D): group moves, then Not running. Never a
+/** What changed since the approved rules, in session words (spec §5.2 D): group moves. Never a
  * price: both sides read the season record's prices (#3048), so a price is never a change since the version in effect. */
 export function changesSince(
   approved: ProgramsCostsDoc,
@@ -617,9 +581,8 @@ export function changesSince(
   groups: readonly ApiAidGroup[],
   sessions: readonly CatalogSession[]
 ): ChangeLine[] {
-  const none: ReadonlySet<number> = new Set()
-  const before = cardView(approved, groups, sessions, none)
-  const after = cardView(draft, groups, sessions, none)
+  const before = cardView(approved, groups, sessions)
+  const after = cardView(draft, groups, sessions)
   const order = rowsOf(after)
   const was = new Map(rowsOf(before).map((r) => [r.session.cmId, r] as const))
   const groupWords = (row: CardRow) =>
@@ -630,30 +593,6 @@ export function changesSince(
     if (old !== undefined && old.group !== row.group) {
       lines.push({ lead: cardNames(row).name, was: groupWords(old), now: groupWords(row) })
     }
-  }
-  // One status-independent order, as programs-costs-v3's changes() walks: the card's group, then its sub-section,
-  // then date. A walk of the draft's card order would put every running row before the not-running fold.
-  const groupIndex = (row: CardRow) => {
-    const i = after.groups.findIndex((g) => g.pool === row.group)
-    return i === -1 ? after.groups.length : i // Not open to aid is drawn last
-  }
-  const flips = order
-    .filter((row) => {
-      const old = was.get(row.session.cmId)
-      return old !== undefined && old.notRunning !== row.notRunning
-    })
-    .sort(
-      (a, b) =>
-        groupIndex(a) - groupIndex(b) ||
-        SUB_ORDER.indexOf(a.sub) - SUB_ORDER.indexOf(b.sub) ||
-        bySessionOrder(a, b)
-    )
-  for (const row of flips) {
-    lines.push({
-      lead: cardNames(row).name,
-      was: null,
-      now: row.notRunning ? 'not running' : 'running again',
-    })
   }
   return lines
 }

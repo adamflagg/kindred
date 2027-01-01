@@ -7,16 +7,15 @@ import {
   NOT_OPEN,
   resolveProgram,
   withSeasonPrices,
-  type EditField,
 } from './programsCostsModel'
 import { SEASON, SEASON_GROUPS, SEASON_PRICES, seasonDoc } from './programsCostsSeasonFixtures'
 
-const save = (edits: Array<[number, EditField, string]>, doc = seasonDoc()) =>
+const save = (edits: Array<[number, string]>, doc = seasonDoc()) =>
   buildContents(
     doc,
-    cardView(withSeasonPrices(doc, SEASON_PRICES), SEASON_GROUPS, SEASON, new Set()),
+    cardView(withSeasonPrices(doc, SEASON_PRICES), SEASON_GROUPS, SEASON),
     SEASON,
-    new Map(edits.map(([id, f, v]) => [editKey(id, f), v]))
+    new Map(edits.map(([id, v]) => [editKey(id), v]))
   ).contents
 
 /**
@@ -37,8 +36,8 @@ describe('a save sends what it always sent', () => {
     expect(
       bytes(
         save([
-          [1002103, 'g', 'school_pool'],
-          [1002104, 'g', 'school_pool'],
+          [1002103, 'school_pool'],
+          [1002104, 'school_pool'],
         ])
       )
     ).toBe(bytes({ programs }))
@@ -51,8 +50,8 @@ describe('a save sends what it always sent', () => {
     expect(
       bytes(
         save([
-          [1002903, 'g', 'weekend_pool'],
-          [1002402, 'g', 'weekend_pool'],
+          [1002903, 'weekend_pool'],
+          [1002402, 'weekend_pool'],
         ])
       )
     ).toBe(bytes({ programs }))
@@ -73,7 +72,7 @@ describe('an Adult Reg session goes with its weekend', () => {
     programs['family_camp']!.session_cm_ids = [1002201, 1002203, 1002204]
     programs['womens_weekend']!.session_cm_ids = [1002401, 1002301, 1002309]
     programs['not_aided']!.session_cm_ids = [1002901, 1002902, 1002903, 1002202]
-    const saved = save([[1002202, 'g', NOT_OPEN]], doc)
+    const saved = save([[1002202, NOT_OPEN]], doc)
     expect(JSON.stringify(saved)).toBe(JSON.stringify({ programs }))
     const after = { ...doc, programs: saved.programs as typeof doc.programs }
     const weekend = { cmId: 1002202, type: 'family' }
@@ -83,33 +82,26 @@ describe('an Adult Reg session goes with its weekend', () => {
   it('moved where a program claims every Adult Reg by type: it is listed beside its weekend', () => {
     const doc = seasonDoc()
     doc.programs['womens_weekend']!.session_types = ['family_adult']
-    const { programs } = save([[1002202, 'g', NOT_OPEN]], doc)
+    const { programs } = save([[1002202, NOT_OPEN]], doc)
     expect(ids(programs, 'not_aided')).toEqual([1002901, 1002902, 1002903, 1002202, 1002302])
     expect(ids(programs, 'womens_weekend')).toEqual([1002401, 1002301, 1002309])
   })
 
   it('no weekend moved: another session moving leaves every Adult Reg listing alone', () => {
-    const { programs } = save([[1002903, 'g', 'weekend_pool']])
+    const { programs } = save([[1002903, 'weekend_pool']])
     expect(ids(programs, 'womens_weekend')).toEqual([1002401, 1002301, 1002302, 1002309, 1002903])
-  })
-
-  it('switched off and on again with it', () => {
-    expect(save([[1002201, 'nr', 'true']]).cost?.['not_running_session_cm_ids']).toEqual([
-      1002201, 1002301, 1002203, 1002303,
-    ])
-    expect(save([[1002203, 'nr', 'false']]).cost?.['not_running_session_cm_ids']).toEqual([])
   })
 
   it('one the rules hold apart is staff’s own to move: its weekend’s save never overrides its pick', () => {
     const doc = seasonDoc()
     doc.programs['womens_weekend']!.session_cm_ids = [1002401, 1002301, 1002309]
     doc.programs['not_aided']!.session_cm_ids = [1002901, 1002902, 1002903, 1002302]
-    const { programs } = save([[1002202, 'g', 'camp_pool']], doc)
+    const { programs } = save([[1002202, 'camp_pool']], doc)
     expect(programs).toBeUndefined() // no per-person program there: nothing moves
     const moved = save(
       [
-        [1002202, 'g', NOT_OPEN],
-        [1002302, 'g', 'weekend_pool'],
+        [1002202, NOT_OPEN],
+        [1002302, 'weekend_pool'],
       ],
       doc
     ).programs

@@ -58,7 +58,6 @@ function props(over: Over = {}): ProgramsCostsCardProps {
     approvedVersion: 3,
     groups: GROUPS,
     sessions: CATALOG,
-    cancelled: new Set<number>(),
     status: { pill: 'In effect', tone: 'emerald', meta: '', note: null },
     issues: [],
     canEdit: true,
@@ -156,35 +155,17 @@ describe('ProgramsCostsCard', () => {
     expect(within(screen.getByTestId('pc-row-1000202')).getAllByText('No fee yet')).toHaveLength(2)
   })
 
-  it('marks a minimum-only program and a lodging-board cancellation', () => {
-    render(<ProgramsCostsCard {...props({ cancelled: new Set([1000202]) })} />)
+  it('marks a minimum-only program', () => {
+    render(<ProgramsCostsCard {...props()} />)
     expect(
       within(screen.getByTestId('pc-row-1000401')).getByText('minimum only')
     ).toBeInTheDocument()
-    expect(
-      within(screen.getByTestId('pc-row-1000202')).getByText('cancelled on the lodging board')
-    ).toBeInTheDocument()
   })
 
-  // Owner-approved mock 2026-12-21: both are named in view, nothing to open.
-  it('names what is not running in the group’s line, and what is not open to aid under the groups', () => {
+  // Owner-approved mock 2026-12-21: named in view, nothing to open.
+  it('names what is not open to aid under the groups', () => {
     render(<ProgramsCostsCard {...props()} />)
-    const camp = within(screen.getByTestId('pc-group-camp_pool'))
-    expect(camp.getByTestId('pc-not-running')).toHaveTextContent('· 1 not running: Quest: Rivers')
     expect(screen.getByTestId('pc-not-open')).toHaveTextContent('Not open to aid (1) Staff Week')
-  })
-
-  it('says "newly" only on a session whose Not running flag changed, wherever it was drawn', () => {
-    const approved = pcDoc()
-    approved.cost.not_running_session_cm_ids = [1000106, 1000901] // Staff Week: not open, and not running
-    const draft = pcDoc()
-    draft.cost.not_running_session_cm_ids = [1000106, 1000901, 1000104] // Starter Session newly
-    draft.programs['summer']?.session_cm_ids?.push(1000901) // Staff Week moved into Camp, still not running
-    if (draft.programs['not_aided']) draft.programs['not_aided'].session_cm_ids = []
-    render(<ProgramsCostsCard {...props({ draftDoc: draft, approved: wrap(approved) })} />)
-    expect(within(screen.getByTestId('pc-off-1000104')).getByText('newly')).toBeInTheDocument()
-    expect(within(screen.getByTestId('pc-off-1000901')).queryByText('newly')).toBeNull()
-    expect(within(screen.getByTestId('pc-off-1000106')).queryByText('newly')).toBeNull()
   })
 
   it('says which session has no group yet, whatever the issues say, and keeps it out of Not open to aid', () => {
@@ -264,18 +245,16 @@ describe('ProgramsCostsCard', () => {
     expect(screen.getByText(/with no fee|No fees yet/)).toBeInTheDocument()
   })
 
-  it('lists a group move or a Not running flip under Changed since, one per line, and none for the registrar', () => {
+  it('lists a group move under Changed since, and none for the registrar', () => {
     const draft = pcDoc()
     draft.cost.tuition = { ...draft.cost.tuition, '1000101': '6895' }
     if (draft.programs['teen']) draft.programs['teen'].budget_pool = 'school_pool'
-    draft.cost.not_running_session_cm_ids = [1000106, 1000104]
     const { rerender } = render(<ProgramsCostsCard {...props({ draftDoc: draft })} />)
     const since = screen.getByTestId('changed-since')
     expect(since).toHaveTextContent(/^Changed since v3:/)
     const lines = within(since).getAllByRole('listitem')
-    expect(lines).toHaveLength(2)
+    expect(lines).toHaveLength(1)
     expect(lines[0]).toHaveTextContent('Winter Retreat: Camp School')
-    expect(lines[1]).toHaveTextContent('Starter Session: not running')
     rerender(<ProgramsCostsCard {...props({ draftDoc: draft, approved: null })} />)
     expect(screen.queryByTestId('changed-since')).toBeNull()
     expect(screen.queryByTestId('pc-change')).toBeNull()
@@ -343,7 +322,6 @@ function mockSave() {
 
 function renderEditor(
   over: {
-    cancelled?: ReadonlySet<number>
     onDone?: () => void
     prices?: SeasonPrice[]
   } = {}
@@ -354,11 +332,17 @@ function renderEditor(
       prices={over.prices ?? pricesOf(pcDoc())}
       groups={GROUPS}
       sessions={CATALOG}
-      cancelled={over.cancelled ?? new Set<number>()}
       onDone={over.onDone ?? vi.fn()}
     />
   )
   return render(<ProgramsCostsCard {...props({ editor })} />)
+}
+
+/** Move a session to another group, as staff do. */
+const pick = async (cmId: number, group: string) => {
+  const row = within(screen.getByTestId(`pc-row-${String(cmId)}`))
+  await userEvent.click(row.getByRole('button', { name: /^Group/ }))
+  await userEvent.click(screen.getByRole('option', { name: group }))
 }
 
 /** The row of column headings that starts with `first`, by its own ink and its words'. */
@@ -375,17 +359,14 @@ describe('ProgramsCostsEditor', () => {
   it("writes its column headings in the tables' heading grey", () => {
     mockSave()
     renderEditor()
-    expectHeadingGrey('Off')
+    expectHeadingGrey('Session')
   })
 
-  it('lists every session, never pre-checks Not running, and offers only reachable groups', async () => {
+  it('has no Off box, since Registration marks a cancelled session, and offers only reachable groups', async () => {
     mockSave()
-    renderEditor({ cancelled: new Set([1000202]) })
-    expect(
-      screen
-        .getAllByRole('checkbox', { checked: true })
-        .map((c) => c.closest('[data-testid]')?.getAttribute('data-testid'))
-    ).toEqual(['pc-row-1000106']) // the stored list only: the lodging board's flag is a tag, not a check
+    renderEditor()
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(screen.queryByText(/^Off/)).toBeNull()
     // The white picker, never a native select (§3, §24).
     expect(document.querySelector('select')).toBeNull()
     const group = within(screen.getByTestId('pc-row-1000202')).getByRole('button', {
@@ -402,36 +383,15 @@ describe('ProgramsCostsEditor', () => {
     const send = mockSave()
     renderEditor()
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
-    await userEvent.click(within(screen.getByTestId('pc-row-1000102')).getByRole('checkbox'))
+    await pick(1000102, 'Not open to aid')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() =>
       expect(send).toHaveBeenCalledWith({
         base_version: 4,
-        expected_fingerprints: { cost: 'fp-cost' }, // Not running only: programs keeps its approval (Review Focus 8)
-        contents: {
-          cost: expect.objectContaining({
-            not_running_session_cm_ids: expect.arrayContaining([1000102, 1000106]),
-          }),
-        },
+        expected_fingerprints: { programs: 'fp-programs' }, // cost keeps its approval (Review Focus 8)
+        contents: { programs: expect.any(Object) },
       })
     )
-  })
-
-  it('a save that only touched Not running leaves the stored prices alone, whatever the season record holds', async () => {
-    const send = mockSave()
-    const stored = editDraft().document.cost
-    // The record disagrees with every stored price: the save must still carry the stored values through as they were.
-    const prices = [
-      { cm_id: 1000101, price: 9999, family_rate_standard: null, family_rate_infant: null },
-      { cm_id: 1000202, price: null, family_rate_standard: 1, family_rate_infant: 2 },
-    ]
-    renderEditor({ prices })
-    await userEvent.click(within(screen.getByTestId('pc-row-1000102')).getByRole('checkbox'))
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(send).toHaveBeenCalled())
-    const sent = send.mock.calls[0]?.[0] as { contents: { cost: Record<string, unknown> } }
-    expect(sent.contents.cost['tuition']).toEqual(stored.tuition)
-    expect(sent.contents.cost['family_rates']).toEqual(stored.family_rates)
   })
 
   it('shows prices read-only in the editor: no box, the record’s figure, and the link', () => {
@@ -459,45 +419,26 @@ describe('ProgramsCostsEditor', () => {
       })
     ).toHaveAttribute('href', '/manage/registration')
   })
-  it('sends both sections, with both fingerprints, when a group and a Not running flag change together', async () => {
-    const send = mockSave()
-    renderEditor()
-    await userEvent.click(
-      within(screen.getByTestId('pc-row-1000110')).getByRole('button', { name: /^Group/ })
-    )
-    await userEvent.click(screen.getByRole('option', { name: 'Not open to aid' }))
-    await userEvent.click(within(screen.getByTestId('pc-row-1000102')).getByRole('checkbox'))
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() =>
-      expect(send).toHaveBeenCalledWith(
-        expect.objectContaining({
-          expected_fingerprints: { programs: 'fp-programs', cost: 'fp-cost' },
-          contents: { programs: expect.any(Object), cost: expect.any(Object) },
-        })
-      )
-    )
-  })
-  it('refuses, and keeps the typing, when the cost section changed since the editor opened', async () => {
+  it('refuses, and keeps the typing, when the section changed since the editor opened', async () => {
     const send = mockSave()
     const theirs = editDraft()
     theirs.sections = theirs.sections.map((sec) =>
-      sec.section === 'cost' ? { ...sec, fingerprint: 'fp-cost-theirs' } : sec
+      sec.section === 'programs' ? { ...sec, fingerprint: 'fp-programs-theirs' } : sec
     )
     writes.fresh.mockImplementation(() => Promise.resolve(theirs))
     renderEditor()
-    const box = within(screen.getByTestId('pc-row-1000102')).getByRole('checkbox')
-    await userEvent.click(box)
+    await pick(1000102, 'Not open to aid')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText(/Someone else changed Programs and costs/)).toBeInTheDocument()
     expect(send).not.toHaveBeenCalled()
-    expect(box).toBeChecked()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
   })
 
   it('still refuses on a second Save after the refusal, though the cache now holds their draft', async () => {
     const send = mockSave()
     const theirs = editDraft()
     theirs.sections = theirs.sections.map((sec) =>
-      sec.section === 'cost' ? { ...sec, fingerprint: 'fp-cost-theirs' } : sec
+      sec.section === 'programs' ? { ...sec, fingerprint: 'fp-programs-theirs' } : sec
     )
     writes.fresh.mockImplementation(() => Promise.resolve(theirs))
     const editor = (draft: ApiAidRulesDraft) => (
@@ -506,12 +447,11 @@ describe('ProgramsCostsEditor', () => {
         prices={pricesOf(pcDoc())}
         groups={GROUPS}
         sessions={CATALOG}
-        cancelled={new Set<number>()}
         onDone={vi.fn()}
       />
     )
     const { rerender } = render(<ProgramsCostsCard {...props({ editor: editor(editDraft()) })} />)
-    await userEvent.click(within(screen.getByTestId('pc-row-1000102')).getByRole('checkbox'))
+    await pick(1000102, 'Not open to aid')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await screen.findByText(/Someone else changed Programs and costs/)
     // fetchFresh() wrote their draft into the cache the card reads: the prop is now theirs.
@@ -521,13 +461,12 @@ describe('ProgramsCostsEditor', () => {
     expect(send).not.toHaveBeenCalled()
   })
 
-  it('keeps Save off when a checked box is unchecked again, so nothing is sent', async () => {
+  it('keeps Save off when a moved session is moved back, so nothing is sent', async () => {
     const send = mockSave()
     renderEditor()
-    const box = within(screen.getByTestId('pc-row-1000102')).getByRole('checkbox')
-    await userEvent.click(box)
+    await pick(1000102, 'School')
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
-    await userEvent.click(box) // back to the stored value
+    await pick(1000102, 'Camp') // back to the stored value
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
     expect(send).not.toHaveBeenCalled()
   })
@@ -605,7 +544,6 @@ describe('a season of weekends', () => {
               prices={SEASON_PRICES}
               groups={SEASON_GROUPS}
               sessions={SEASON}
-              cancelled={new Set<number>()}
               onDone={onDone}
             />
           ),
@@ -636,14 +574,12 @@ describe('a season of weekends', () => {
     ).toEqual([
       'pc-row-1002201',
       'pc-row-1002202',
+      'pc-row-1002203',
       'pc-row-1002204',
       'pc-row-1002309',
       'pc-row-1002401',
     ])
-    expect(weekends().getByText('· 5 running')).toBeInTheDocument()
-    expect(weekends().getByTestId('pc-not-running')).toHaveTextContent(
-      '· 1 not running: Family Camp 3'
-    )
+    expect(weekends().getByText('· 6 running')).toBeInTheDocument()
   })
 
   it('shows an Adult Reg fee that differs, in amber, and one that matches no weekend on its own amber row', () => {
@@ -670,18 +606,14 @@ describe('a season of weekends', () => {
     expect(cells(1002201).slice(3)).toEqual(['…', '…', '…'])
   })
 
-  it('edits in the same rows: Off first, the group last, no fee box', () => {
+  it('edits in the same rows: the name first, the group last, no fee box', () => {
     edit()
     const row = screen.getByTestId('pc-row-1002201')
-    expect(row.children[0]).toHaveAttribute('type', 'checkbox')
+    expect(row.children[0]).toHaveTextContent('Family Camp 1')
     expect(row.lastElementChild?.querySelector('button')).toHaveAccessibleName(
       'Group: Weekend Programs'
     )
     expect(screen.queryByRole('textbox')).toBeNull()
-    // Switched off: it stays in its place, struck through.
-    expect(within(screen.getByTestId('pc-row-1002203')).getByText('Family Camp 3')).toHaveClass(
-      'line-through'
-    )
   })
 
   it('files an unfiled session with one click, and Save then sends it (the dead end is gone)', async () => {
@@ -725,13 +657,6 @@ describe('a season of weekends', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   })
 
-  it('says a session with no group is not running, so nobody files it for nothing', () => {
-    const doc = seasonDoc()
-    doc.cost.not_running_session_cm_ids = [1002203, 1002303, 1002402]
-    render(<ProgramsCostsCard {...seasonProps({ document: wrap(doc) })} />)
-    expect(screen.getByTestId('pc-unfiled-1002402')).toHaveTextContent('not running')
-  })
-
   it('marks an Adult Reg held apart from its weekend, and moving it back joins them again', async () => {
     const doc = seasonDoc()
     doc.programs['womens_weekend']!.session_cm_ids = [1002401, 1002301, 1002309]
@@ -761,21 +686,20 @@ describe('a season of weekends', () => {
     const row = within(screen.getByTestId('pc-row-1002103'))
     expect(row.getByText('SCIT')).toBeInTheDocument()
     expect(screen.queryByTestId('pc-row-1002104')).toBeNull()
-    await userEvent.click(row.getByRole('checkbox'))
+    await pick(1002103, 'School')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(writes.send).toHaveBeenCalled())
     const sent = writes.send.mock.calls[0]?.[0] as {
-      contents: { cost: { not_running_session_cm_ids: number[] } }
+      contents: { programs: ProgramsCostsDoc['programs'] }
     }
-    expect(sent.contents.cost.not_running_session_cm_ids).toEqual([
-      1002103, 1002104, 1002203, 1002303,
-    ])
+    expect(sent.contents.programs['school']?.session_cm_ids).toEqual(
+      expect.arrayContaining([1002103, 1002104])
+    )
   })
 
   it('Esc in an open group list closes the list and keeps the editor and its typing', async () => {
     const { onDone } = edit()
-    const off = () => within(screen.getByTestId('pc-row-1002201')).getByRole('checkbox')
-    await userEvent.click(off())
+    await pick(1002103, 'School')
     const lists = [
       within(screen.getByTestId('pc-row-1002202')).getByRole('button', { name: /^Group:/ }),
       within(screen.getByTestId('pc-unfiled')).getByRole('button', { name: /^Group:/ }),
@@ -786,7 +710,7 @@ describe('a season of weekends', () => {
       await userEvent.keyboard('{Escape}')
       expect(list).toHaveAttribute('aria-expanded', 'false')
       expect(onDone).not.toHaveBeenCalled()
-      expect(off()).toBeChecked()
+      expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
     }
     await userEvent.keyboard('{Escape}')
     expect(onDone).toHaveBeenCalledExactlyOnceWith(null)

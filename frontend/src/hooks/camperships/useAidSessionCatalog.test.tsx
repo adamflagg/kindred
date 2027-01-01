@@ -43,7 +43,8 @@ describe('useAidSessionCatalog (spec §5.3)', () => {
     const { result } = renderHook(() => useAidSessionCatalog(2027), { wrapper })
     await waitFor(() => expect(result.current).toHaveLength(2))
     expect(getFullList).toHaveBeenCalledWith({
-      filter: 'year = 2027',
+      // Owner, 377: a session Manage > Registration marked cancelled is gone from Rules.
+      filter: 'year = 2027 && cancelled_at = ""',
       fields: 'cm_id,name,start_date,end_date,sort_order,session_type,parent_id,retired_at',
       sort: 'start_date,sort_order,cm_id',
     })

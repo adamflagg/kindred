@@ -19,9 +19,9 @@ import { storeSessionNames } from '../../../../test/sessionNames'
 storeSessionNames()
 
 const view = (doc = seasonDoc(), sessions = SEASON) =>
-  cardView(withSeasonPrices(doc, SEASON_PRICES), SEASON_GROUPS, sessions, new Set())
+  cardView(withSeasonPrices(doc, SEASON_PRICES), SEASON_GROUPS, sessions)
 const allRows = (v = view()): CardRow[] => [
-  ...v.groups.flatMap((g) => [...g.running, ...g.notRunning]),
+  ...v.groups.flatMap((g) => g.running),
   ...v.notOpen,
   ...v.unfiled,
 ]
@@ -158,13 +158,6 @@ describe('an Adult Reg session the rules hold apart from its weekend', () => {
     expect(row(1002202, view(doc))?.adultRegs).toEqual([])
     // the ones that agree still ride
     expect(row(1002301, view(doc))).toBeUndefined()
-  })
-
-  it('and while only one of the two is switched off', () => {
-    const doc = seasonDoc()
-    doc.cost.not_running_session_cm_ids = [1002201, 1002203, 1002303]
-    expect(row(1002301, view(doc))).toMatchObject({ apart: true, notRunning: false })
-    expect(row(1002303, view(doc))).toBeUndefined()
   })
 
   it('a different program in the same group is not apart', () => {
