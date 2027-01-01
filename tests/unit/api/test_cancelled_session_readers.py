@@ -6,8 +6,7 @@ The Go half is pocketbase/main_cancelled_session_readers_test.go and the screens
 frontend/src/utils/cancelledSessionReaders.test.ts: three lists, because CI runs each language's tests when that
 language's files change.
 
-The LANE lists are work left: a lane filters the file and takes it off (the test fails when a filtered file is still on
-one). A file that must go on seeing a cancelled session moves to READS_ON_PURPOSE with the reason.
+A file that must go on seeing a cancelled session is on READS_ON_PURPOSE with the reason.
 """
 
 from __future__ import annotations
@@ -27,26 +26,19 @@ RELATIONS = frozenset({"session", "attendee"})
 FILTERS = frozenset({"is_cancelled", "RUNNING_FILTER", "RUNNING_SIGN_UPS_FILTER"})
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Work left
-# ---------------------------------------------------------------------------------------------------------------------
-
-LANE_5_CAMPERSHIPS = {
-    "api/services/aid_sync_inputs.py": "the season's sign-ups every aid page is built from",
-    "api/services/financial_aid_development_repository.py": "past seasons at camp, for Development",
-    "api/services/financial_aid_intake_repository.py": "what a form's family is enrolled in, and the session pickers",
-    "api/services/financial_aid_past_seasons_repository.py": "a family's past seasons",
-    "api/services/financial_aid_repository.py": "the sessions a request may name",
-    "api/services/financial_aid_rules_service.py": "the sessions on Rules",
-}
-
-# ---------------------------------------------------------------------------------------------------------------------
 # Not work
 # ---------------------------------------------------------------------------------------------------------------------
 
 READS_ON_PURPOSE = {
     "api/services/admin_audit_log_lines.py": "the Audit Log names the session a line is about, also a cancelled one",
+    "api/services/aid_sync_inputs.py": "the season's sign-ups every aid page is built from, each with its mark: aid posted "
+    "on a cancelled session keeps counting, and each page leaves the session out where staff choose one",
     "api/services/financial_aid_decisions_repository.py": "finds what changed since a price was worked out; being marked "
     "cancelled is such a change",
+    "api/services/financial_aid_repository.py": "whether a ledger line's session is one of the season's: aid posted on a "
+    "cancelled one still is",
+    "api/services/financial_aid_rules_service.py": "checks the rules against the season's sessions; approved ones may list "
+    "a cancelled one, and what was cancelled comes with the season's facts",
     "api/services/run_tagging.py": "names the session of a run that was already let through",
     "api/services/season_facts_repository.py": "each session's fee: aid on a cancelled one keeps its price, and a fee "
     "comes back with its session",
@@ -92,8 +84,7 @@ TOOLS = {
     "scripts/setup/synthetic/select_subset.py",
 }
 
-WORK_LEFT = (LANE_5_CAMPERSHIPS,)
-LISTS = (*WORK_LEFT, READS_ON_PURPOSE, ASKED_FIRST, NAMES_ONLY, TOOLS)
+LISTS = (READS_ON_PURPOSE, ASKED_FIRST, NAMES_ONLY, TOOLS)
 
 
 def _is_relation_list(text: str, *, expand: bool) -> bool:
@@ -156,8 +147,6 @@ def test_every_reader_filters_or_is_on_the_list(scanned: dict[str, tuple[bool, b
 def test_the_list_holds_only_what_is_still_true(scanned: dict[str, tuple[bool, bool]]) -> None:
     gone = sorted(path for group in LISTS for path in group if not scanned.get(path, (False, False))[0])
     assert not gone, f"These no longer read either table, or moved: take them off the list: {gone}"
-    done = sorted(path for group in WORK_LEFT for path in group if scanned[path][1])
-    assert not done, f"These filter now: take them off their lane's list: {done}"
 
 
 def test_no_file_is_on_two_lists() -> None:
