@@ -235,7 +235,7 @@ describe('SummerSetupPage', () => {
           ],
         },
       } as unknown as ReturnType<typeof useSolverConfig>)
-      vi.mocked(useUpdateSolverConfig).mockReturnValue({ ...update, mutateAsync } as never)
+      vi.mocked(useUpdateSolverConfig).mockReturnValue({ ...update, mutateAsync })
       const said = vi.spyOn(toast, 'error').mockReturnValue('')
       restore = () => {
         vi.mocked(useSolverConfig).mockReturnValue(loaded)

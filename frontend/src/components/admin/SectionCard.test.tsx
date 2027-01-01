@@ -260,7 +260,7 @@ describe('SectionCard number box', () => {
             category: 'objective',
             subcategory: '',
             config_key: 'made_up_setting',
-            value: value as number,
+            value,
             metadata: { friendly_name: 'The setting', component_type: 'number', ...metadata },
           }),
         ])}
