@@ -3,7 +3,7 @@
 // other.admin.capture.test.tsx and SectionCard.test.tsx; data is fictional.
 import { render } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { describe, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, it, vi } from 'vitest'
 
 import { SectionCard } from '../../components/admin/SectionCard'
 import { makeProps } from '../../components/admin/users/testFixtures'
@@ -62,6 +62,15 @@ const section: ConfigSection = {
   expanded_by_default: true,
   configs: [item],
 }
+
+// The users table says how long ago a person was active, so today is fixed.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-15T12:00:00Z'))
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 describe('card surfaces: admin', () => {
   it('card-roles-matrix', () => {

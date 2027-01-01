@@ -4,7 +4,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { describe, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, it, vi } from 'vitest'
 
 import type { Camper } from '../../types/app-types'
 import { EMPTY_JOURNEY_COUNTS } from '../../utils/journeyCountLabel'
@@ -108,6 +108,15 @@ function hero(ui: React.ReactElement): string {
   if (!el) throw new Error('no anchor')
   return normalisedOuterHtml(el)
 }
+
+// The ages in the stored captures are those of December 2026, so today is fixed there.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-15T12:00:00Z'))
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 describe('plan 10 capture: camper heads', () => {
   it('camper-hero-single', () => {

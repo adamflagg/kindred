@@ -5,7 +5,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
-import { describe, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, it, vi } from 'vitest'
 
 import { BunkingStatusPanel } from '../../components/camper/BunkingStatusPanel'
 import { CampJourneyTimeline } from '../../components/camper/CampJourneyTimeline'
@@ -94,6 +94,15 @@ function outerOf(container: HTMLElement): Element {
   if (!el) throw new Error('nothing rendered')
   return el
 }
+
+// The ages in the stored captures are those of December 2026, so today is fixed there.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-15T12:00:00Z'))
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 describe('card surfaces: camper panels', () => {
   it('card-identity-panel-closed', () => {

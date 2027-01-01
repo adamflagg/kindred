@@ -2,7 +2,7 @@
 // identity cohort badge, view-as switcher).
 import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { describe, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, it, vi } from 'vitest'
 
 import { IdentityPanel } from '../../components/camper/IdentityPanel'
 import OptimizeBunksButton from '../../components/OptimizeBunksButton'
@@ -64,6 +64,15 @@ vi.mock('../../hooks/useRoles', () => ({
 }))
 
 const noop = () => {}
+
+// The ages in the stored captures are those of December 2026, so today is fixed there.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-15T12:00:00Z'))
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 describe('chip capture 03a: shared chrome', () => {
   it('OptimizeBunksButton.tsx:354 level menu open with each warmth', () => {
