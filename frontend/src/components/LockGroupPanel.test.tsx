@@ -926,6 +926,30 @@ describe('LockGroupPanel — AddMemberPicker reposition on scroll (#1499 issue #
   })
 })
 
+describe('LockGroupPanel — AddMemberPicker near the foot of the window', () => {
+  it('opens its list over the button, not off the window', () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(231)
+    mockGroups = [{ id: 'group-abc', name: 'The Lovins', color: '#ec4899' }]
+    mockContext.getCamperLockGroup = () => null
+    render(
+      <LockGroupPanel
+        isOpen={true}
+        onClose={() => {}}
+        sessionPbId="sess-1"
+        scenarioId="scn-1"
+        selectedGroupId="group-abc"
+        sessionCampers={[{ id: 'pb-1', person_cm_id: 1000001, name: 'Emma Johnson' } as never]}
+      />
+    )
+    const trigger = screen.getByRole('button', { name: /add member/i })
+    trigger.getBoundingClientRect = () => new DOMRect(40, 700, 80, 20)
+    fireEvent.click(trigger)
+    const list = document.querySelector<HTMLElement>('[data-panel="lock-group-picker"]')
+    expect(list?.style.bottom).toBe('72px')
+    height.mockRestore()
+  })
+})
+
 describe('LockGroupPanel — deleting the selected group clears selectedGroupId', () => {
   const testGroup = {
     id: 'group-abc',

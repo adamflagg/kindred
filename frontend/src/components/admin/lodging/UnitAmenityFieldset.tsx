@@ -27,7 +27,7 @@ import type {
 } from '../../../types/lodging'
 import { shareabilityDrift } from './shareabilityDrift'
 import { AMENITY_FLAGS, type UnitAmenities } from './unitAmenities'
-import { NativeSelect } from '../../../kit/NativeSelect'
+import { Picker } from '../../../kit/Picker'
 import { FIELD, LABEL } from './lodgingStyles'
 
 /**
@@ -40,6 +40,19 @@ const SHAREABILITY_WORDING = {
   shareable: 'two or more families may share',
   single_party: 'one family only',
 } as const
+
+const BATHROOMS: ReadonlyArray<{ value: BathroomStoredValue; label: string }> = [
+  { value: '', label: 'Unknown' },
+  { value: 'none', label: 'None (bathhouse walk)' },
+  { value: 'private', label: 'Private' },
+  { value: 'shared', label: 'Shared' },
+]
+
+const SHARING: ReadonlyArray<{ value: ShareabilityStoredValue; label: string }> = [
+  { value: '', label: 'Not classified' },
+  { value: 'shareable', label: 'Two or more families may share' },
+  { value: 'single_party', label: 'One family only' },
+]
 
 export interface UnitAmenityFieldsetProps {
   value: UnitAmenities
@@ -100,8 +113,8 @@ export function UnitAmenityFieldset({
   const drift = shareabilityDrift({ inventoryClass, isContainer, stored: shareability })
   const [pendingPeer, setPendingPeer] = useState('')
   // The candidate list SHRINKS as rooms are added, so a held selection goes
-  // stale — and a `<select>` whose value is not among its options renders
-  // blank while the stale value rides through to the next click. Same trap
+  // stale — and a picker whose value is not among its options reads as
+  // nothing picked while the stale value rides through to the next click. Same trap
   // `parentCandidates` documents for the parent picker; same answer.
   const selectedPeer = shareCandidates.some((room) => room.id === pendingPeer)
     ? pendingPeer
@@ -115,24 +128,21 @@ export function UnitAmenityFieldset({
 
   return (
     <>
-      <label className="text-sm">
+      <div className="text-sm">
         <span className={LABEL}>Bathroom</span>
         {/* These are the STORED values. The API's `unknown` token is not one
             of them — writing it back would fail the select's validation. */}
-        <NativeSelect
-          look="field"
-          className="w-full"
+        <Picker<BathroomStoredValue>
+          label="Bathroom"
+          size="field"
+          fill
           value={value.bathroom}
-          onChange={(e) => {
-            onChange({ ...value, bathroom: e.target.value as BathroomStoredValue })
+          options={BATHROOMS}
+          onChange={(bathroom) => {
+            onChange({ ...value, bathroom })
           }}
-        >
-          <option value="">Unknown</option>
-          <option value="none">None (bathhouse walk)</option>
-          <option value="private">Private</option>
-          <option value="shared">Shared</option>
-        </NativeSelect>
-      </label>
+        />
+      </div>
 
       {/* THE QUESTION A STAFFER IS ACTUALLY ANSWERING is "which other rooms
           share this bathroom?" (kindred#2023), so the field asks that. The
@@ -207,25 +217,15 @@ export function UnitAmenityFieldset({
                 idiom — and deliberately NOT opacity-40, which the weekend
                 board reserves for its refusal signal. */}
             <li className="inline-flex items-center gap-1.5">
-              <NativeSelect
-                look="field"
-                aria-label="Add a room that shares this bathroom"
+              <Picker
+                label="Add a room that shares this bathroom"
+                size="field"
                 value={selectedPeer}
                 disabled={nothingLeftToAdd}
-                onChange={(e) => {
-                  setPendingPeer(e.target.value)
-                }}
-              >
-                {nothingLeftToAdd ? (
-                  <option value="">No rooms left</option>
-                ) : (
-                  shareCandidates.map((room) => (
-                    <option key={room.id} value={room.id}>
-                      {room.name}
-                    </option>
-                  ))
-                )}
-              </NativeSelect>
+                placeholder="No rooms left"
+                options={shareCandidates.map((room) => ({ value: room.id, label: room.name }))}
+                onChange={setPendingPeer}
+              />
               <button
                 type="button"
                 disabled={nothingLeftToAdd}
@@ -278,7 +278,7 @@ export function UnitAmenityFieldset({
           so a third narrow control would sit alone against a visible hole —
           in a section this file's own header made a fixed grid precisely so
           that nothing would move around between openings. */}
-      <label className="text-sm sm:col-span-2">
+      <div className="text-sm sm:col-span-2">
         <span className={LABEL}>Sharing</span>
         {/* THE BLANK OPTION IS NOT DECORATION. It is what makes "nobody has
             classified this" answerable, which is the whole reason the column
@@ -292,18 +292,14 @@ export function UnitAmenityFieldset({
 
             Wording is the staff question, not the column name: a staffer
             deciding this is asking whether two families can go in the room. */}
-        <NativeSelect
-          look="field"
-          className="w-full"
+        <Picker<ShareabilityStoredValue>
+          label="Sharing"
+          size="field"
+          fill
           value={shareability}
-          onChange={(e) => {
-            onShareabilityChange(e.target.value as ShareabilityStoredValue)
-          }}
-        >
-          <option value="">Not classified</option>
-          <option value="shareable">Two or more families may share</option>
-          <option value="single_party">One family only</option>
-        </NativeSelect>
+          options={SHARING}
+          onChange={onShareabilityChange}
+        />
         {/* No AT users here (frontend/CLAUDE.md "Accessibility —
             deliberately minimal"), so this stays plain text — no
             aria-live/role="status" (kindred#2379). */}
@@ -314,7 +310,7 @@ export function UnitAmenityFieldset({
             </p>
           )}
         </div>
-      </label>
+      </div>
 
       <fieldset className="sm:col-span-2">
         <legend className={LABEL}>Features</legend>

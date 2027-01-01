@@ -1,24 +1,7 @@
 {
-  "nativeSelect": {
-    "components/admin/audit/AuditLogTab.tsx": 1,
-    "components/admin/ConfigInputs.tsx": 1,
-    "components/admin/lodging/BedInventoryEditor.tsx": 1,
-    "components/admin/lodging/JotformFormCard.tsx": 1,
-    "components/admin/lodging/UnitAmenityFieldset.tsx": 3,
-    "components/admin/lodging/UnitIdentityFields.tsx": 3,
-    "components/admin/ProcessRequestOptions.tsx": 1,
-    "components/CreateRequestModal.tsx": 2,
-    "components/MergeRequestsModal.tsx": 1,
-    "components/metrics/CompareYearSelector.tsx": 2,
-    "components/weekend/AssignFamilyModal.tsx": 2,
-    "components/weekend/WriteInCard.tsx": 1
-  },
+  "nativeSelect": {},
   "listboxImport": {
-    "components/AllCampersView.tsx": 1,
-    "components/CampersView.tsx": 1,
-    "components/ScenarioLine.tsx": 1,
-    "components/YearSelector.tsx": 1,
-    "pages/ScenarioComparisonPage.tsx": 1
+    "components/ScenarioLine.tsx": 1
   },
   "rawTable": {
     "components/admin/audit/AuditLogTab.tsx": 1,
@@ -138,7 +121,6 @@
     "kit/Disclosure.tsx": 2,
     "kit/fieldLooks.ts": 6,
     "kit/kitStyles.ts": 1,
-    "kit/ListPicker.tsx": 1,
     "kit/menuStyles.ts": 1,
     "kit/PageBand.tsx": 14,
     "kit/PageTab.tsx": 2,
@@ -358,7 +340,7 @@
     "kit/registry/overlays.tsx#drawer": 8,
     "kit/registry/overlays.tsx#popover": 42,
     "kit/registry/overlays.tsx#toast": 2,
-    "kit/registry/pickers.tsx#picker": 47,
+    "kit/registry/pickers.tsx#picker": 32,
     "kit/registry/states.tsx#state": 3,
     "kit/registry/tables.tsx#table": 32,
     "kit/registry/tabs.tsx#switch": 4,

@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import ProcessRequestOptions from './ProcessRequestOptions'
 import { queryKeys } from '../../utils/queryKeys'
 import { SOURCE_FIELD_OPTIONS } from '../../utils/sourceFieldLabels'
+import { aidOptions, aidPicked, aidPicker } from '../../test/aidPicker'
 
 // Mock PocketBase lib - data must be inline since vi.mock is hoisted
 // Generic cm_id values for testing — dropdown uses cm_id as value
@@ -100,6 +101,12 @@ const createWrapper = () => {
   )
 }
 
+/** Open the Session picker and pick one, once the sessions have loaded. */
+async function pickSession(name: RegExp) {
+  await userEvent.click(aidPicker('Session'))
+  await userEvent.click(await screen.findByRole('option', { name }))
+}
+
 describe('ProcessRequestOptions', () => {
   const defaultProps = {
     isOpen: true,
@@ -134,6 +141,7 @@ describe('ProcessRequestOptions', () => {
       wrapper: createWrapper(),
     })
 
+    await userEvent.click(aidPicker('Session'))
     expect(screen.getByRole('option', { name: /all sessions/i })).toBeInTheDocument()
     await waitFor(() => {
       expect(screen.getByRole('option', { name: /starter camp 1/i })).toBeInTheDocument()
@@ -153,13 +161,8 @@ describe('ProcessRequestOptions', () => {
       wrapper: createWrapper(),
     })
 
-    await waitFor(() => {
-      expect(screen.getByRole('option', { name: /^session 2$/i })).toBeInTheDocument()
-    })
-
     // Select Session 2 — value should be cm_id "1000003", not friendly name "2"
-    const sessionSelect = screen.getByLabelText(/session/i)
-    await userEvent.selectOptions(sessionSelect, '1000003')
+    await pickSession(/^session 2$/i)
 
     fireEvent.click(screen.getByRole('button', { name: /^process$/i }))
 
@@ -261,12 +264,7 @@ describe('ProcessRequestOptions', () => {
       wrapper: createWrapper(),
     })
 
-    await waitFor(() => {
-      expect(screen.getByRole('option', { name: /^session 2$/i })).toBeInTheDocument()
-    })
-
-    const sessionSelect = screen.getByLabelText(/session/i)
-    await userEvent.selectOptions(sessionSelect, '1000003')
+    await pickSession(/^session 2$/i)
 
     fireEvent.click(screen.getByRole('button', { name: /^process$/i }))
 
@@ -287,12 +285,7 @@ describe('ProcessRequestOptions', () => {
       wrapper: createWrapper(),
     })
 
-    await waitFor(() => {
-      expect(screen.getByRole('option', { name: /session 2a/i })).toBeInTheDocument()
-    })
-
-    const sessionSelect = screen.getByLabelText(/session/i)
-    await userEvent.selectOptions(sessionSelect, '1000004')
+    await pickSession(/session 2a/i)
 
     fireEvent.click(screen.getByRole('button', { name: /^process$/i }))
 
@@ -378,12 +371,7 @@ describe('ProcessRequestOptions', () => {
       wrapper: createWrapper(),
     })
 
-    await waitFor(() => {
-      expect(screen.getByRole('option', { name: /session 3a/i })).toBeInTheDocument()
-    })
-
-    const sessionSelect = screen.getByLabelText(/session/i)
-    await userEvent.selectOptions(sessionSelect, '1000007')
+    await pickSession(/session 3a/i)
 
     await userEvent.click(screen.getByLabelText('Internal Notes'))
     await userEvent.click(screen.getByLabelText('Bunking Notes'))
@@ -499,12 +487,7 @@ describe('ProcessRequestOptions', () => {
       wrapper: createWrapper(),
     })
 
-    await waitFor(() => {
-      expect(screen.getByRole('option', { name: /session 3a/i })).toBeInTheDocument()
-    })
-
-    const sessionSelect = screen.getByLabelText(/session/i)
-    await userEvent.selectOptions(sessionSelect, '1000007')
+    await pickSession(/session 3a/i)
     const limitInput = screen.getByLabelText(/limit/i)
     await userEvent.clear(limitInput)
     await userEvent.type(limitInput, '50')
@@ -513,12 +496,12 @@ describe('ProcessRequestOptions', () => {
     rerender(<ProcessRequestOptions {...defaultProps} isOpen={false} />)
     rerender(<ProcessRequestOptions {...defaultProps} isOpen={true} />)
 
-    expect(screen.getByLabelText(/session/i)).toHaveValue('all')
+    expect(aidPicked('Session')).toBe('All Sessions')
     expect(screen.getByLabelText(/limit/i)).toHaveValue(null)
     expect(screen.getByLabelText('Bunk With')).not.toBeChecked()
   })
 
-  it('lists the sessions by date when the page before it read them by name', () => {
+  it('lists the sessions by date when the page before it read them by name', async () => {
     const client = new QueryClient()
     client.setQueryData(queryKeys.sessions(2025), [
       { cm_id: 1000003, name: 'Session 2', start_date: '2025-06-15' },
@@ -531,8 +514,7 @@ describe('ProcessRequestOptions', () => {
       </QueryClientProvider>
     )
 
-    const options = Array.from((screen.getByLabelText(/session/i) as HTMLSelectElement).options)
-    expect(options.map((option) => option.text)).toEqual([
+    expect(await aidOptions('Session')).toEqual([
       'All Sessions',
       'Starter Camp 1',
       'Session 2',

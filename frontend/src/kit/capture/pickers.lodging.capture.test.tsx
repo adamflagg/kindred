@@ -164,7 +164,7 @@ describe('plan 05 capture: Jotform selects', () => {
     )
     await capture(
       'jotform-form-card-selects',
-      around(...Array.from(view.container.querySelectorAll('select')))
+      around(...Array.from(view.container.querySelectorAll('button[aria-haspopup="listbox"]')))
     )
   })
 

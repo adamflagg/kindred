@@ -13,6 +13,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { JotformPanel } from './JotformPanel'
+import { aidPicked, chooseAid, queryAidPicker } from '../../../test/aidPicker'
 
 /** The panel at its route, optionally with a `?session=` tab selected. */
 function renderPanel(search = '') {
@@ -211,9 +212,9 @@ describe('JotformPanel — forms', () => {
     expect(
       within(ww).getByText('ok · 3 submissions · 1 matched · 2 unmatched', { exact: false })
     ).toBeInTheDocument()
-    expect(
-      within(ww).getByRole('combobox', { name: "Bunking request question for Women's Weekend" })
-    ).toHaveValue('21')
+    expect(aidPicked("Bunking request question for Women's Weekend", ww)).toBe(
+      'If you have a bunking request, please list…'
+    )
   })
 
   it('tells a weekend with no form yet that Save & pull does the rest', () => {
@@ -249,10 +250,7 @@ describe('JotformPanel — forms', () => {
     })
     renderPanel()
     const ww = screen.getByTestId('jotform-form-1000002')
-    fireEvent.change(
-      within(ww).getByRole('combobox', { name: "Coming with question for Women's Weekend" }),
-      { target: { value: '4' } }
-    )
+    await chooseAid("Coming with question for Women's Weekend", 'Last Name', ww)
     expect(within(ww).queryByRole('button', { name: 'Pull now' })).not.toBeInTheDocument()
     fireEvent.click(within(ww).getByRole('button', { name: 'Save & pull' }))
     await waitFor(() => expect(order).toEqual(['save', 'pull']))
@@ -292,9 +290,9 @@ describe('JotformPanel — forms', () => {
     forms.data = { year: 2026, rows: [...rows] }
     rerender(<JotformPanel />)
     const mw = screen.getByTestId('jotform-form-1000003')
-    expect(
-      within(mw).getByRole('combobox', { name: "Bunking request question for Men's Weekend" })
-    ).toHaveValue('21')
+    expect(aidPicked("Bunking request question for Men's Weekend", mw)).toBe(
+      'If you have a bunking request, please list…'
+    )
     expect(within(mw).getByRole('textbox', { name: "Form link for Men's Weekend" })).toHaveValue(
       '261700000000002'
     )
@@ -326,14 +324,17 @@ describe('JotformPanel — forms', () => {
     expect(within(ww).getByTestId('jotform-role-first_name')).toHaveTextContent('Set by staff')
     const removed = within(ww).getByTestId('jotform-role-cpap')
     expect(within(removed).getByText('Question removed').className).toMatch(/amber/)
+    // The question it was mapped to is gone, so the picker reads as unpicked, never as the bare id
+    expect(aidPicked("CPAP question for Women's Weekend", ww)).toBe('—')
   })
 
-  it("drops a role's badge once staff pick a different question", () => {
+  it("drops a role's badge once staff pick a different question", async () => {
     renderPanel()
     const ww = screen.getByTestId('jotform-form-1000002')
-    fireEvent.change(
-      within(ww).getByRole('combobox', { name: "Last name question for Women's Weekend" }),
-      { target: { value: '21' } }
+    await chooseAid(
+      "Last name question for Women's Weekend",
+      'If you have a bunking request, please list…',
+      ww
     )
     expect(within(ww).getByTestId('jotform-role-last_name')).not.toHaveTextContent('Guessed')
   })
@@ -391,7 +392,7 @@ describe('JotformPanel — forms', () => {
       target: { value: 'https://www.jotform.com/build/261700000000555' },
     })
     expect(
-      within(ww).queryByRole('combobox', { name: "Bunking request question for Women's Weekend" })
+      queryAidPicker("Bunking request question for Women's Weekend", ww)
     ).not.toBeInTheDocument()
     fireEvent.click(within(ww).getByRole('button', { name: 'Save & pull' }))
     await waitFor(() =>
@@ -412,9 +413,9 @@ describe('JotformPanel — forms', () => {
     fireEvent.change(within(ww).getByRole('textbox', { name: "Form link for Women's Weekend" }), {
       target: { value: 'https://www.jotform.com/build/261700000000001' },
     })
-    expect(
-      within(ww).getByRole('combobox', { name: "Bunking request question for Women's Weekend" })
-    ).toHaveValue('21')
+    expect(aidPicked("Bunking request question for Women's Weekend", ww)).toBe(
+      'If you have a bunking request, please list…'
+    )
     expect(within(ww).getByRole('button', { name: 'Pull now' })).toBeInTheDocument()
   })
 })

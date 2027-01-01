@@ -256,7 +256,7 @@ export const KIT_FIELD_GLYPH =
 export const KIT_FIELD_AREA = `${FIELD_FACE.replace('h-[30px]', 'min-h-16')} ${CTL_FOCUS} resize-y px-2 py-[5px] leading-normal ${FIELD_TYPED}`
 /** A picker drawn as a field whose picks sit inside it as chips: 30px, and it grows a line at a time. */
 export const KIT_FIELD_FRAME = `${FIELD_FACE.replace('h-[30px]', 'min-h-[30px]')} flex flex-wrap items-center gap-1.5 py-0.5 pr-2 pl-[34px]`
-/** A native select beside a field (`NativeSelect look="field"`), in the field picker's dress until it is a `Picker`. */
+/** `FilterListPicker`'s box beside a field, in the field's own face. */
 export const KIT_FIELD_SELECT = `${FIELD_FACE} ${CTL_FOCUS} cursor-pointer px-2 font-medium disabled:cursor-not-allowed disabled:opacity-45`
 /** A field staff left empty and tried to save: amber, not an error's red. It reads the field's `aria-invalid`. */
 export const KIT_FIELD_MISSING =

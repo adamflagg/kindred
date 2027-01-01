@@ -10,6 +10,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { WriteInCard, WRITE_IN_FRAME } from './WriteInCard'
+import { aidOptions, aidPicked, aidPicker, chooseAid } from '../../test/aidPicker'
 
 describe('WriteInCard', () => {
   it('prints the occupant as a NAME, in the position the board uses for placed families', () => {
@@ -390,7 +391,7 @@ describe("the pencil's People field, kindred#2503", () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit write-in Liam Garcia' }))
 
-    expect(screen.getByLabelText('People')).toHaveValue('3')
+    expect(aidPicked('People')).toBe('3')
   })
 
   it('is blank for a row with no recorded count', () => {
@@ -403,10 +404,10 @@ describe("the pencil's People field, kindred#2503", () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit write-in Liam Garcia' }))
 
-    expect(screen.getByLabelText('People')).toHaveValue('')
+    expect(aidPicked('People')).toBe('—')
   })
 
-  it('offers the same blank-and-1-to-20 list the Assign modal does', () => {
+  it('offers the same blank-and-1-to-20 list the Assign modal does', async () => {
     // ONE LIST, imported from `writeIn.ts` by both surfaces. Two lists would
     // be two answers to "what can a write-in be for", and the drift would be
     // invisible until a staff member met both controls on one screen.
@@ -419,10 +420,8 @@ describe("the pencil's People field, kindred#2503", () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit write-in Liam Garcia' }))
 
-    const options = Array.from(screen.getByLabelText('People').querySelectorAll('option')).map(
-      (el) => el.value
-    )
-    expect(options).toEqual(['', ...Array.from({ length: 20 }, (_, i) => String(i + 1))])
+    const options = await aidOptions('People')
+    expect(options).toEqual(['—', ...Array.from({ length: 20 }, (_, i) => String(i + 1))])
   })
 
   it('draws People and Note on ONE row, People first', () => {
@@ -441,19 +440,19 @@ describe("the pencil's People field, kindred#2503", () => {
     // however the page actually renders.
     const row = screen.getByTestId('write-in-edit-fields')
     expect(row.className).toContain('flex')
-    expect(row).toContainElement(screen.getByLabelText('People'))
+    expect(row).toContainElement(aidPicker('People'))
     expect(row).toContainElement(screen.getByLabelText('Note (optional)'))
-    const controls = Array.from(row.querySelectorAll('select, input'))
-    expect(controls[0]).toBe(screen.getByLabelText('People'))
+    const controls = Array.from(row.querySelectorAll('button, input'))
+    expect(controls[0]).toBe(aidPicker('People'))
   })
 
-  it('shows a recorded count that sits outside the offered range, rather than reading blank', () => {
+  it('shows a recorded count that sits outside the offered range, rather than reading blank', async () => {
     // kindred#2540 final scan, FINDING 4. `PARTY_SIZE_CHOICES` stops at 20,
     // but `AvailabilityWriteRequest.party_size` is `Field(None, ge=1)` with NO
     // upper bound and the PocketBase column is `max: null` -- deliberately, so
     // an over-capacity count stays writable. A row holding 25 therefore seeded
-    // the select with a value no `<option>` matched, and a `<select>` in that
-    // state falls back to its FIRST option: the em dash, which means WHOLESALE.
+    // a native `<select>` with a value no `<option>` matched, and one in that
+    // state fell back to its FIRST option: the em dash, which means WHOLESALE.
     //
     // The card beside it draws a red `25/4`. So the form said "the whole room"
     // while the card said "25 people" about the same row. Not data loss -- an
@@ -469,16 +468,14 @@ describe("the pencil's People field, kindred#2503", () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit write-in Liam Garcia' }))
 
-    expect(screen.getByLabelText('People')).toHaveValue('25')
-    const options = Array.from(screen.getByLabelText('People').querySelectorAll('option')).map(
-      (el) => el.value
-    )
+    expect(aidPicked('People')).toBe('25')
+    const options = await aidOptions('People')
     // Appended, so the ordinary 1-20 run is undisturbed and the odd value sits
     // where its magnitude puts it.
-    expect(options).toEqual(['', ...Array.from({ length: 20 }, (_, i) => String(i + 1)), '25'])
+    expect(options).toEqual(['—', ...Array.from({ length: 20 }, (_, i) => String(i + 1)), '25'])
   })
 
-  it('adds no stray option for a recorded count already inside the range', () => {
+  it('adds no stray option for a recorded count already inside the range', async () => {
     // The other half: the extra option exists ONLY for a value the list cannot
     // otherwise express. A count of 3 must not appear twice.
     render(
@@ -490,10 +487,8 @@ describe("the pencil's People field, kindred#2503", () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit write-in Liam Garcia' }))
 
-    const options = Array.from(screen.getByLabelText('People').querySelectorAll('option')).map(
-      (el) => el.value
-    )
-    expect(options).toEqual(['', ...Array.from({ length: 20 }, (_, i) => String(i + 1))])
+    const options = await aidOptions('People')
+    expect(options).toEqual(['—', ...Array.from({ length: 20 }, (_, i) => String(i + 1))])
   })
 
   it('saves the recorded count untouched — the data-loss guard', () => {
@@ -515,14 +510,14 @@ describe("the pencil's People field, kindred#2503", () => {
     })
   })
 
-  it('clears a recorded count back to wholesale, a real edit that sends `null`', () => {
+  it('clears a recorded count back to wholesale, a real edit that sends `null`', async () => {
     const onEdit = vi.fn()
     render(
       <WriteInCard occupant={{ name: 'Liam Garcia', note: '', partySize: 3 }} onEdit={onEdit} />
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit write-in Liam Garcia' }))
-    fireEvent.change(screen.getByLabelText('People'), { target: { value: '' } })
+    await chooseAid('People', '—')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(onEdit).toHaveBeenCalledWith({
@@ -533,14 +528,14 @@ describe("the pencil's People field, kindred#2503", () => {
     })
   })
 
-  it('records a count on a row that had none', () => {
+  it('records a count on a row that had none', async () => {
     const onEdit = vi.fn()
     render(
       <WriteInCard occupant={{ name: 'Liam Garcia', note: '', partySize: null }} onEdit={onEdit} />
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit write-in Liam Garcia' }))
-    fireEvent.change(screen.getByLabelText('People'), { target: { value: '4' } })
+    await chooseAid('People', '4')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(onEdit).toHaveBeenCalledWith({
@@ -551,7 +546,7 @@ describe("the pencil's People field, kindred#2503", () => {
     })
   })
 
-  it('never disables Save on account of the People field', () => {
+  it('never disables Save on account of the People field', async () => {
     // THE GATE COLLAPSED TO `isSaving` and the name check, matching the Assign
     // modal. A select cannot hold an invalid value, so a People-shaped disable
     // would be dead code — and a dead disable is how the pre-select build
@@ -562,19 +557,19 @@ describe("the pencil's People field, kindred#2503", () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit write-in Liam Garcia' }))
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
-    fireEvent.change(screen.getByLabelText('People'), { target: { value: '20' } })
+    await chooseAid('People', '20')
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
   })
 
-  it('saves on Enter from People, as it does from the other fields (weekend-card-vocabulary.md §6)', () => {
+  it('saves on Enter from People, as it does from the other fields (weekend-card-vocabulary.md §6)', async () => {
     const onEdit = vi.fn()
     render(
       <WriteInCard occupant={{ name: 'Liam Garcia', note: '', partySize: null }} onEdit={onEdit} />
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit write-in Liam Garcia' }))
-    fireEvent.change(screen.getByLabelText('People'), { target: { value: '2' } })
-    fireEvent.keyDown(screen.getByLabelText('People'), { key: 'Enter' })
+    await chooseAid('People', '2')
+    fireEvent.keyDown(aidPicker('People'), { key: 'Enter' })
 
     expect(onEdit).toHaveBeenCalledWith({
       occupantName: 'Liam Garcia',

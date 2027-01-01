@@ -9,7 +9,7 @@ import type { ComponentPropsWithRef, ReactNode } from 'react'
 const join = (...parts: ReadonlyArray<string | false | undefined>) =>
   parts.filter(Boolean).join(' ')
 
-const PANEL = 'bg-background fixed z-50 w-[260px] rounded-lg border shadow-lg'
+const PANEL = 'bg-background fixed z-50 flex w-[260px] flex-col rounded-lg border shadow-lg'
 const PANEL_LIFT =
   'bg-background fixed z-50 w-[260px] -translate-y-full rounded-lg border shadow-lg'
 const INPUT = 'w-full rounded-t-lg border-b px-3 py-2 text-sm outline-none'

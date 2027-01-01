@@ -7,46 +7,26 @@ import {
   ComboboxOptions,
   Listbox,
   ListboxButton,
-  ListboxLabel,
   ListboxOption,
   ListboxOptions,
 } from '@headlessui/react'
 import { ChevronDown } from 'lucide-react'
 
-import {
-  KIT_FIELD_SELECT,
-  KIT_PICKER,
-  KIT_PICKER_CHECK,
-  KIT_PICKER_OPTION,
-  KIT_PICKER_OPTIONS,
-} from './tokens'
+import { KIT_FIELD_SELECT, KIT_PICKER_CHECK, KIT_PICKER_OPTION, KIT_PICKER_OPTIONS } from './tokens'
+import { placeList } from './listPlace'
 import { matchesSearch } from './table'
 import { useHoldEscape } from './useHoldEscape'
 
 /**
- * Today's Headless UI Listbox pickers in the global `.listbox-*` dress, as parts. PROVISIONAL
- * (kit capture 05): every string is what a call site wore before capture, kept as-is. New code
- * uses Picker; C2 folds these into it.
+ * What `Picker` can't draw, as parts: the scenario picker on a board's green band (its own face, and a last row that is
+ * an action), and `FilterListPicker`, a picker staff type into. PROVISIONAL (kit capture 05). Everything else is `Picker`.
  */
-export type ListPickerFace =
-  'filter' | 'filterPlain' | 'season' | 'band' | 'compare' | 'row' | 'kitSeason'
-
-export type ListPickerOptionLook = 'snug' | 'roomy' | 'action' | 'draft' | 'rich' | 'kit'
+export type ListPickerFace = 'band' | 'row'
 
 const FACES: Record<
   ListPickerFace,
-  { readonly button: string; readonly words?: string; readonly chevron: string }
+  { readonly button: string; readonly words: string; readonly chevron: string }
 > = {
-  filter: {
-    button: 'listbox-button-compact',
-    words: 'truncate',
-    chevron: 'text-muted-foreground h-4 w-4 flex-shrink-0',
-  },
-  filterPlain: { button: 'listbox-button-compact', chevron: 'text-muted-foreground h-4 w-4' },
-  season: {
-    button: 'listbox-button-compact disabled:cursor-wait disabled:opacity-50',
-    chevron: 'text-muted-foreground h-4 w-4',
-  },
   // On the green band of a board, holding a `BandPlace`: as wide as its words, and the name is cut when room runs out.
   band: {
     button:
@@ -54,75 +34,36 @@ const FACES: Record<
     words: 'min-w-0',
     chevron: 'h-3.5 w-3.5 flex-shrink-0 text-white/80 dark:text-white/80',
   },
-  compare: {
-    button: 'listbox-button font-medium',
-    words: 'truncate',
-    chevron: 'text-muted-foreground h-5 w-5 flex-shrink-0',
-  },
   row: {
     // The app's one field (owner 2026-12-23, #3799): it sits beside the write-in name field.
     button: `${KIT_FIELD_SELECT} flex items-center gap-2 text-left`,
     words: 'min-w-0 flex-1 truncate',
     chevron: 'text-muted-foreground h-4 w-4 flex-shrink-0',
   },
-  kitSeason: {
-    button: `${KIT_PICKER} disabled:cursor-wait`,
-    chevron: 'text-muted-foreground h-3.5 w-3.5',
-  },
 }
 
-const OPTION_LOOKS: Record<ListPickerOptionLook, string> = {
-  snug: 'listbox-option py-1.5',
-  roomy: 'listbox-option',
-  action: 'listbox-option text-primary border-border mt-1 border-t py-1.5 pt-2 font-medium',
-  draft:
-    'listbox-option border-2 border-dashed border-amber-400 bg-amber-50/40 font-semibold dark:bg-amber-900/20',
-  rich: 'listbox-option flex items-center gap-1.5 py-1.5',
-  kit: KIT_PICKER_OPTION,
-}
-
-const CAPTION = 'text-muted-foreground mb-2 block text-xs font-semibold tracking-wider uppercase'
-const GROUP_RULE = 'border-border my-1 border-t'
-const GROUP_LABEL =
-  'text-muted-foreground px-3 py-1 text-[10px] font-semibold tracking-wider uppercase'
-const HEADING =
-  'text-muted-foreground border-border mt-1 border-t px-4 py-1.5 text-xs font-semibold tracking-wider uppercase'
+/** FilterListPicker's rows: the empty choice, and a choice that can carry a mark and a detail. */
+const FILTER_ROW = 'listbox-option py-1.5'
+const FILTER_ROW_RICH = 'listbox-option flex items-center gap-1.5 py-1.5'
 
 const join = (...parts: ReadonlyArray<string | false | undefined>) =>
   parts.filter(Boolean).join(' ')
 
+/** The button and the list go side by side in one box the caller draws, so the list stands under the button. */
 export function ListPicker<V>({
   value,
   onChange,
-  disabled,
-  caption,
-  wrap = true,
+  disabled = false,
   children,
 }: {
   readonly value: V
   readonly onChange: (value: V) => void
   readonly disabled?: boolean | undefined
-  /** A ListboxLabel above the box (ScenarioComparison's "Compare From (Before)"). */
-  readonly caption?: string | undefined
-  /** Wrap button + list in <div className="relative"> (default true). SessionHeader passes false. */
-  readonly wrap?: boolean | undefined
   readonly children: ReactNode
 }) {
   return (
-    <Listbox value={value} onChange={onChange} {...(disabled === undefined ? {} : { disabled })}>
-      {caption === undefined ? (
-        // A single child: Headless UI's Fragment passes its state attributes down to it.
-        wrap ? (
-          <div className="relative">{children}</div>
-        ) : (
-          children
-        )
-      ) : (
-        <>
-          <ListboxLabel className={CAPTION}>{caption}</ListboxLabel>
-          {wrap ? <div className="relative">{children}</div> : children}
-        </>
-      )}
+    <Listbox value={value} onChange={onChange} disabled={disabled}>
+      {children}
     </Listbox>
   )
 }
@@ -136,29 +77,25 @@ function HoldEscape({ open }: { open: boolean }) {
 export function ListPickerButton({
   face,
   className,
-  muted,
   title,
   'aria-label': ariaLabel,
   children,
 }: {
   readonly face: ListPickerFace
-  /** Layout only (max-w-40, min-w-[80px], w-56). */
+  /** Layout only (w-56). */
   readonly className?: string | undefined
-  /** Mutes the words (the `compare` face's empty "Select a scenario..."). */
-  readonly muted?: boolean | undefined
   readonly title?: string | undefined
   readonly 'aria-label'?: string | undefined
-  /** The words the button reads. */
+  /** What the button reads. */
   readonly children: ReactNode
 }) {
   const f = FACES[face]
-  const words = join(f.words, muted && 'text-muted-foreground') || undefined
   return (
     <ListboxButton className={join(f.button, className)} title={title} aria-label={ariaLabel}>
       {({ open }) => (
         <>
           <HoldEscape open={open} />
-          <span className={words}>{children}</span>
+          <span className={f.words}>{children}</span>
           <ChevronDown className={f.chevron} />
         </>
       )}
@@ -166,16 +103,11 @@ export function ListPickerButton({
   )
 }
 
+/** `Picker`'s white list. */
 export function ListPickerOptions({
-  look = 'app',
-  className,
   static: isStatic,
   children,
 }: {
-  /** 'app' = global .listbox-options + className; 'kit' = KIT_PICKER_OPTIONS (className ignored). Default 'app'. */
-  readonly look?: 'app' | 'kit'
-  /** Width only, a literal: 'w-auto min-w-[180px]', 'w-full', 'w-max min-w-full'. */
-  readonly className?: string | undefined
   /** Render open without a click (the gallery specimens). */
   readonly static?: boolean | undefined
   readonly children: ReactNode
@@ -183,73 +115,48 @@ export function ListPickerOptions({
   return (
     <ListboxOptions
       transition
+      ref={placeList}
       {...(isStatic ? { static: true } : {})}
-      className={look === 'kit' ? KIT_PICKER_OPTIONS : join('listbox-options', className)}
+      className={KIT_PICKER_OPTIONS}
     >
       {children}
     </ListboxOptions>
   )
 }
 
+/** `Picker`'s row. `look="action"` is a last row that does something instead of being picked, under a rule. */
 export function ListPickerOption<V>({
   value,
-  look = 'snug',
-  muted,
-  disabled,
-  title,
+  look = 'choice',
   children,
 }: {
   readonly value: V
-  readonly look?: ListPickerOptionLook
-  readonly muted?: boolean | undefined
-  readonly disabled?: boolean | undefined
-  /** Spread only when defined. */
-  readonly title?: string | undefined
+  readonly look?: 'choice' | 'action'
   readonly children: ReactNode
 }) {
-  const className = join(OPTION_LOOKS[look], muted && 'text-muted-foreground')
-  const disabledProps = disabled === undefined ? {} : { disabled }
-  const titleProps = title === undefined ? {} : { title }
+  if (look === 'action')
+    return (
+      <>
+        <div className="border-border mx-1 my-[3px] border-t" role="presentation" />
+        <ListboxOption value={value} className={`${KIT_PICKER_OPTION} text-primary font-medium`}>
+          {children}
+        </ListboxOption>
+      </>
+    )
   return (
-    <ListboxOption value={value} className={className} {...disabledProps} {...titleProps}>
-      {look === 'kit'
-        ? ({ selected }) => (
-            <>
-              {selected && (
-                <span className={KIT_PICKER_CHECK} aria-hidden>
-                  ✓
-                </span>
-              )}
-              {children}
-            </>
-          )
-        : children}
+    <ListboxOption value={value} className={KIT_PICKER_OPTION}>
+      {({ selected }) => (
+        <>
+          {selected && (
+            <span className={KIT_PICKER_CHECK} aria-hidden>
+              ✓
+            </span>
+          )}
+          {children}
+        </>
+      )}
     </ListboxOption>
   )
-}
-
-export function ListPickerGroup({
-  id,
-  label,
-  children,
-}: {
-  readonly id: string
-  readonly label: string
-  readonly children: ReactNode
-}) {
-  return (
-    <div role="group" aria-labelledby={id}>
-      <div className={GROUP_RULE} />
-      <div id={id} className={GROUP_LABEL}>
-        {label}
-      </div>
-      {children}
-    </div>
-  )
-}
-
-export function ListPickerHeading({ children }: { readonly children: ReactNode }) {
-  return <div className={HEADING}>{children}</div>
 }
 
 /** One choice in a FilterListPicker. */
@@ -350,12 +257,12 @@ export function FilterListPicker({
           <FilterInput open={open} label={ariaLabel} placeholder={words} onType={setQuery} />
           <ComboboxOptions transition className="listbox-options w-max min-w-full">
             {query.trim() === '' && (
-              <ComboboxOption value="" className={OPTION_LOOKS.snug}>
+              <ComboboxOption value="" className={FILTER_ROW}>
                 {placeholder}
               </ComboboxOption>
             )}
             {matches.map((choice) => (
-              <ComboboxOption key={choice.value} value={choice.value} className={OPTION_LOOKS.rich}>
+              <ComboboxOption key={choice.value} value={choice.value} className={FILTER_ROW_RICH}>
                 <span>{choice.label}</span>
                 {choice.mark}
                 {choice.detail !== undefined && (

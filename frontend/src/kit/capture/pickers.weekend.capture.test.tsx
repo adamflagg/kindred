@@ -12,6 +12,7 @@ import { WriteInCard } from '../../components/weekend/WriteInCard'
 import type { FriendGroupRow } from '../../types/friendGroups'
 import type { RosterPartyRow } from '../../types/lodging'
 import { capture, must } from './pickerHelpers'
+import { aidPicker } from '../../test/aidPicker'
 
 vi.mock('../../hooks/useScenario', () => ({
   useScenario: () => ({
@@ -124,7 +125,7 @@ describe('plan 05 capture: AssignFamilyModal selects', () => {
     modal()
     await capture(
       'assign-family-filing',
-      must(screen.getByLabelText('Jotform filing').closest('label'), 'label')
+      must(aidPicker('Jotform filing').parentElement?.parentElement, 'the field')
     )
   })
 

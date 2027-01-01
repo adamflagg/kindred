@@ -6,10 +6,11 @@
  * cool to hot with the time.
  */
 
-import { useState, useRef, useEffect, useCallback } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { Wand2, ChevronDown, Zap, Flame, TreePine, Mountain } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { PopoverCard } from '../kit/PopoverCard'
+import { LIST_START, useListPlace } from '../kit/useListPlace'
 import { Spinner } from '../kit/States'
 import { Chip } from '../kit/Chip'
 import type { ChipTone } from '../kit/chipLooks'
@@ -165,27 +166,11 @@ export default function OptimizeBunksButton({
   const buttonRef = useRef<HTMLButtonElement>(null)
   const arrowRef = useRef<HTMLButtonElement>(null)
   const dropdownRef = useRef<HTMLDivElement>(null)
-  const [dropdownPosition, setDropdownPosition] = useState({
-    top: 0,
-    left: 0,
-    width: 0,
-  })
-
   // Default to standard level if stored level not found
   const selectedLevel = OPTIMIZATION_LEVELS.find((l) => l.id === selectedLevelId) ?? DEFAULT_LEVEL
   const isDisabled = isSolving || isApplyingResults
 
-  // Update dropdown position when opening
-  const updateDropdownPosition = useCallback(() => {
-    if (buttonRef.current) {
-      const rect = buttonRef.current.getBoundingClientRect()
-      setDropdownPosition({
-        top: rect.bottom + 4,
-        left: rect.left,
-        width: Math.max(rect.width, 280),
-      })
-    }
-  }, [])
+  useListPlace(isOpen, buttonRef, dropdownRef)
 
   // Handle click outside to close dropdown
   useEffect(() => {
@@ -246,9 +231,6 @@ export default function OptimizeBunksButton({
   const handleDropdownToggle = (e: React.MouseEvent) => {
     e.stopPropagation()
     if (isDisabled) return
-    if (!isOpen) {
-      updateDropdownPosition()
-    }
     setIsOpen(!isOpen)
   }
 
@@ -303,11 +285,7 @@ export default function OptimizeBunksButton({
             ref={dropdownRef}
             role="listbox"
             aria-label="Optimization levels"
-            style={{
-              top: dropdownPosition.top,
-              left: dropdownPosition.left,
-              minWidth: dropdownPosition.width,
-            }}
+            style={{ ...LIST_START, minWidth: 280 }}
           >
             {/* Header */}
             <div className="bg-muted/50 border-border border-b px-4 py-2.5">

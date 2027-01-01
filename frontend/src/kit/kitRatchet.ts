@@ -60,7 +60,7 @@ export const MEASURES: readonly Measure[] = [...SOURCE_MEASURES, 'provisional']
 
 /** What replaces each raw part, for the failure message. */
 export const KIT_REPLACEMENT: Readonly<Record<Measure, string>> = {
-  nativeSelect: 'Picker (NativeSelect is a captured raw select and still counts)',
+  nativeSelect: 'Picker',
   listboxImport: 'Picker / PickerMulti (ListPicker is a captured raw Listbox and still counts)',
   rawTable: 'DataTable (or BandTable, for rows under bands with cells that run over columns)',
   csvBypass: 'CsvButton (or DataTable, which uses it)',
@@ -119,8 +119,6 @@ export const KIT_EXEMPT_REPLACEMENT: ExemptMap = {
   // the seasons beside a season chart: its key and picker as much as a table, redrawn as the pointer moves
   'kit/charts/SeasonTable.tsx': { rawTable: 1 },
   'kit/Picker.tsx': { listboxImport: 1 },
-  // a captured raw select: counted at each use instead, so capture never lowers nativeSelect
-  'kit/NativeSelect.tsx': { nativeSelect: 1 },
   // a captured raw Listbox: counted at each import of it instead
   'kit/ListPicker.tsx': { listboxImport: 1 },
   'kit/TitleSwitcher.tsx': { listboxImport: 1 },
@@ -149,7 +147,6 @@ export const KIT_EXEMPT_REPLACEMENT: ExemptMap = {
 
 /** INDEX 2026-12-17: final pieces' plan-00 debt; C2 pays it down. Total capped, shrink-only. */
 export const KIT_EXEMPT_DEBT: ExemptMap = {
-  'kit/Pagination.tsx': { nativeSelect: 1 },
   'kit/Effects.tsx': { darkUnpaired: 2 },
   'kit/HeroBar.tsx': { darkUnpaired: 19 },
   'kit/Modal.tsx': { darkUnpaired: 4 },
@@ -178,7 +175,7 @@ const LISTBOX_IMPORT =
 /** An import of the captured ListPicker parts, which stand for a raw Listbox until C2 folds them into Picker. */
 const CAPTURED_LISTBOX_IMPORT =
   /import\s*(?:type\s*)?\{[^}]*\bListPicker\w*\b[^}]*\}\s*from\s*['"][^'"]*\bkit\/ListPicker['"]/
-const NATIVE_SELECT = /<(?:select|NativeSelect)[\s>/]/g
+const NATIVE_SELECT = /<select[\s>/]/g
 const RAW_TABLE = /<table[\s>]/g
 const NATIVE_DETAILS = /<details[\s>]/g
 const RAW_KBD = /<kbd[\s>]/g

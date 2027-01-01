@@ -18,7 +18,7 @@ import { Plus, X } from 'lucide-react'
 import { useState } from 'react'
 
 import { BED_TYPES, bedTypeLabel, type BedInventory, type BedType } from '../../../types/beds'
-import { NativeSelect } from '../../../kit/NativeSelect'
+import { Picker } from '../../../kit/Picker'
 import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
 
 export interface BedInventoryEditorProps {
@@ -99,24 +99,15 @@ export function BedInventoryEditor({ beds, onChange }: BedInventoryEditorProps) 
       {/* In the same wrap as the chips, so adding a bed reads as extending the
           set rather than operating a separate control below it. */}
       <li className="inline-flex items-center gap-1.5">
-        {/* No standalone <label> — redundant with the select's own
-            aria-label below, which is already the query handle tests use
-            (kindred#2379). */}
-        <NativeSelect
-          look="field"
-          id="bed-type-picker"
-          aria-label="Add a bed type"
+        {/* No standalone caption: the picker carries its own name, which is
+            the query handle tests use (kindred#2379). */}
+        <Picker<BedType>
+          label="Add a bed type"
+          size="field"
           value={pending}
-          onChange={(e) => {
-            setPending(e.target.value as BedType)
-          }}
-        >
-          {BED_TYPES.map((bed) => (
-            <option key={bed.id} value={bed.id}>
-              {bed.label}
-            </option>
-          ))}
-        </NativeSelect>
+          options={BED_TYPES.map((bed) => ({ value: bed.id, label: bed.label }))}
+          onChange={setPending}
+        />
         <button type="button" onClick={addBed} className={KIT_BTN2}>
           <Plus className="h-3.5 w-3.5" />
           Add bed

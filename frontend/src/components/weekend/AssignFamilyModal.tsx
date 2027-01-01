@@ -109,7 +109,7 @@ import {
   placementCandidates,
   type PlacementCandidate,
 } from './placementCandidates'
-import { NativeSelect } from '../../kit/NativeSelect'
+import { Picker } from '../../kit/Picker'
 import { Segmented } from '../../kit/Segmented'
 import { effectiveBeds, partySpots } from './rosterAttention'
 import { PARTY_SIZE_CHOICES, writeInEntries } from './writeIn'
@@ -214,6 +214,12 @@ export interface AssignFamilyModalProps {
   /** The session is male-only (Men's): the chips drop "Child under 2", as the board's do (kindred#2859). */
   maleOnly?: boolean
 }
+
+/** The People picker's choices: blank first, then the counts. */
+const PEOPLE_CHOICES = [
+  { value: '', label: '—' },
+  ...PARTY_SIZE_CHOICES.map((count) => ({ value: String(count), label: String(count) })),
+]
 
 /**
  * Does the room OFFER this, on the evidence the server resolved?
@@ -479,7 +485,7 @@ export function AssignFamilyModal({
    * that population rather than a missing one. It is the FIRST option and the
    * default, so the control opens on it.
    *
-   * A STRING, because that is what a `<select>` value is. `''` is the blank
+   * A STRING, because `''` is the picker's blank
    * option and every other value is one of `PARTY_SIZE_CHOICES` rendered by
    * `String(...)`, so `Number(...)` below is total over anything this state
    * can hold — there is no parse to fail.
@@ -1005,29 +1011,32 @@ export function AssignFamilyModal({
             until they had typed a non-matching name, and a filed name that
             also matched a family made it vanish (scan of kindred#2837). */}
         {filings.length > 0 && (
-          <label className={`${KIT_FIELD_LABEL} flex flex-col gap-[3px]`}>
+          <div className={`${KIT_FIELD_LABEL} flex flex-col gap-[3px]`}>
             From Jotform
-            <NativeSelect
-              look="field"
-              aria-label="Jotform filing"
+            <Picker
+              label="Jotform filing"
+              size="field"
+              fill
+              className="font-normal"
               value={chosenFiling}
               disabled={isSaving}
-              onChange={(event) => {
-                const id = event.target.value
+              options={[
+                { value: '', label: 'None' },
+                ...filings.map((f) => ({
+                  value: f.submissionId,
+                  label: f.nametag !== '' ? `${f.name} (nametag “${f.nametag}”)` : f.name,
+                })),
+              ]}
+              onChange={(id) => {
+                // The same form again changes nothing: a name staff corrected stays
+                if (id === chosenFiling) return
                 setFiling(id)
                 setPickedFiling(true)
                 const chosen = filings.find((f) => f.submissionId === id)
                 if (chosen !== undefined) setQuery(chosen.name)
               }}
-            >
-              <option value="">None</option>
-              {filings.map((f) => (
-                <option key={f.submissionId} value={f.submissionId}>
-                  {f.nametag !== '' ? `${f.name} (nametag “${f.nametag}”)` : f.name}
-                </option>
-              ))}
-            </NativeSelect>
-          </label>
+            />
+          </div>
         )}
         {/* The similar-name hint's line is ALWAYS there when the picker is,
             empty or not: a line that came and went as staff typed would move
@@ -1083,7 +1092,7 @@ export function AssignFamilyModal({
                     : `No ${noun} matches “${trimmed}” — this will be written in.`}
               </p>
               {/* ONE ROW, People then Note (owner ruling 2026-08-23). They
-                  were stacked; a select needs ~5.5rem and the note wants the
+                  were stacked; a picker needs ~5.5rem and the note wants the
                   rest, so the pair costs one field's height instead of two.
                   The region's height is FIXED (W3, no jump), so what this
                   actually buys is empty ground below rather than a shorter
@@ -1094,49 +1103,46 @@ export function AssignFamilyModal({
                   artifact's field rhythm. */}
               <div data-testid="write-in-fields" className="flex items-end gap-2">
                 {/* `gap-[3px]` is the artifact's `.mfield`, matching `Note`. */}
-                <label className={`${KIT_FIELD_LABEL} flex w-[5.5rem] shrink-0 flex-col gap-[3px]`}>
+                <div
+                  className={`${KIT_FIELD_LABEL} flex w-[5.5rem] shrink-0 flex-col gap-[3px]`}
+                  onKeyDown={(event) => {
+                    // ↵ SAVES FROM A FIELD -- the same half of the ruling
+                    // `Note` beside it carries. A picker is still a field;
+                    // changing the control's type does not change which
+                    // half of the keybinding rule it takes
+                    // (weekend-card-vocabulary.md §6).
+                    if (event.key !== 'Enter') return
+                    // ⚠️ THE CHORD IS NOT THIS HANDLER'S, and leaving it
+                    // here made one keypress two writes. `keydown` bubbles,
+                    // so a Ctrl/Cmd+Enter pressed in this field ran the
+                    // commit HERE and then ran it again on the container --
+                    // two `onWriteIn` calls, two round trips and two
+                    // `onClose()`s, on the commonest path there is. The
+                    // container owns the chord (see the region's own
+                    // comment); this field owns the BARE key. One handler
+                    // per keystroke, and the guard is spelled the same way
+                    // in both places so the split reads as deliberate.
+                    if (event.ctrlKey || event.metaKey) return
+                    event.preventDefault()
+                    writeIn()
+                  }}
+                >
                   People
-                  <NativeSelect
-                    look="field"
+                  {/* BLANK FIRST AND DEFAULT -- wholesale, the common case
+                      (owner ruling 2026-08-21). The em dash is the same
+                      glyph the card draws for an unsized write-in, so the
+                      control and the card say the absence the same way. */}
+                  <Picker
+                    label="People"
+                    size="field"
+                    fill
+                    className="font-normal"
                     value={people}
                     disabled={isSaving}
-                    onChange={(event) => {
-                      setPeople(event.target.value)
-                    }}
-                    onKeyDown={(event) => {
-                      // ↵ SAVES FROM A FIELD -- the same half of the ruling
-                      // `Note` beside it carries. A select is still a field;
-                      // changing the control's type does not change which
-                      // half of the keybinding rule it takes
-                      // (weekend-card-vocabulary.md §6).
-                      if (event.key !== 'Enter') return
-                      // ⚠️ THE CHORD IS NOT THIS HANDLER'S, and leaving it
-                      // here made one keypress two writes. `keydown` bubbles,
-                      // so a Ctrl/Cmd+Enter pressed in this field ran the
-                      // commit HERE and then ran it again on the container --
-                      // two `onWriteIn` calls, two round trips and two
-                      // `onClose()`s, on the commonest path there is. The
-                      // container owns the chord (see the region's own
-                      // comment); this field owns the BARE key. One handler
-                      // per keystroke, and the guard is spelled the same way
-                      // in both places so the split reads as deliberate.
-                      if (event.ctrlKey || event.metaKey) return
-                      event.preventDefault()
-                      writeIn()
-                    }}
-                  >
-                    {/* BLANK FIRST AND DEFAULT -- wholesale, the common case
-                        (owner ruling 2026-08-21). The em dash is the same
-                        glyph the card draws for an unsized write-in, so the
-                        control and the card say the absence the same way. */}
-                    <option value="">—</option>
-                    {PARTY_SIZE_CHOICES.map((count) => (
-                      <option key={count} value={String(count)}>
-                        {count}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                </label>
+                    options={PEOPLE_CHOICES}
+                    onChange={setPeople}
+                  />
+                </div>
                 <label className={`${KIT_FIELD_LABEL} flex min-w-0 flex-1 flex-col gap-[3px]`}>
                   Note
                   <input

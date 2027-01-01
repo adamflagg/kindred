@@ -5,6 +5,7 @@
  */
 import { render, screen, fireEvent } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
+import { aidOptions, chooseAid, queryAidPicker } from '../../test/aidPicker'
 import { CompareYearSelector } from './CompareYearSelector'
 
 describe('CompareYearSelector', () => {
@@ -44,6 +45,22 @@ describe('CompareYearSelector', () => {
       // Should show year options (excluding primary year 2025)
       expect(screen.getByText('2024')).toBeInTheDocument()
     })
+
+    it('is one picker: one click lists the years, the next one compares', async () => {
+      const onChange = vi.fn()
+      render(
+        <CompareYearSelector
+          primaryYear={2025}
+          compareYear={null}
+          onCompareYearChange={onChange}
+          onClear={vi.fn()}
+          availableYears={availableYears}
+        />
+      )
+      expect(await aidOptions('Compare with')).toEqual(['2024', '2023', '2022'])
+      await chooseAid('Compare with', '2023')
+      expect(onChange).toHaveBeenCalledWith(2023)
+    })
   })
 
   describe('active state (compareYear is set)', () => {
@@ -81,7 +98,7 @@ describe('CompareYearSelector', () => {
       expect(onClear).toHaveBeenCalled()
     })
 
-    it('calls onCompareYearChange when selecting a different year', () => {
+    it('calls onCompareYearChange when selecting a different year', async () => {
       const onChange = vi.fn()
       render(
         <CompareYearSelector
@@ -94,13 +111,12 @@ describe('CompareYearSelector', () => {
       )
 
       // Change the dropdown to 2023
-      const select = screen.getByRole('combobox')
-      fireEvent.change(select, { target: { value: '2023' } })
+      await chooseAid('Compare with', '2023')
 
       expect(onChange).toHaveBeenCalledWith(2023)
     })
 
-    it('excludes primary year from dropdown options', () => {
+    it('excludes primary year from dropdown options', async () => {
       render(
         <CompareYearSelector
           primaryYear={2025}
@@ -111,9 +127,7 @@ describe('CompareYearSelector', () => {
         />
       )
 
-      const select = screen.getByRole('combobox')
-      const options = Array.from(select.querySelectorAll('option'))
-      const optionValues = options.map((o) => o.value)
+      const optionValues = await aidOptions('Compare with')
 
       expect(optionValues).not.toContain('2025')
       expect(optionValues).toContain('2024')
@@ -151,7 +165,7 @@ describe('CompareYearSelector', () => {
       expect(
         screen.getByRole('button', { name: 'Compare: no 2025 enrollments yet' })
       ).toBeDisabled()
-      expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+      expect(queryAidPicker('Compare with')).not.toBeInTheDocument()
     })
   })
 })

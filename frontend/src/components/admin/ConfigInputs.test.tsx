@@ -1,6 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
-import { inferComponentType, formatDuration, COMPONENT_MAP, Slider } from './ConfigInputs'
+import {
+  inferComponentType,
+  formatDuration,
+  COMPONENT_MAP,
+  SelectInput,
+  Slider,
+} from './ConfigInputs'
+import { aidOptions, chooseAid } from '../../test/aidPicker'
 
 describe('ConfigInputs', () => {
   describe('Slider', () => {
@@ -81,6 +88,35 @@ describe('ConfigInputs', () => {
       expect(formatDuration(90)).toBe('1m 30s')
       expect(formatDuration(125)).toBe('2m 5s')
       expect(formatDuration(3661)).toBe('61m 1s')
+    })
+  })
+
+  describe('SelectInput', () => {
+    it('is the kit picker, named for its setting, with the empty choice first', async () => {
+      const onChange = vi.fn()
+      render(
+        <SelectInput
+          value=""
+          onChange={onChange}
+          config={{ label: 'Mode', options: [{ value: 'soft', label: 'Soft Constraint' }] }}
+        />
+      )
+      expect(await aidOptions('Mode')).toEqual(['Select...', 'Soft Constraint'])
+      await chooseAid('Mode', 'Soft Constraint')
+      expect(onChange).toHaveBeenCalledWith('soft')
+    })
+
+    it('is no change when staff pick what it already has', async () => {
+      const onChange = vi.fn()
+      render(
+        <SelectInput
+          value="soft"
+          onChange={onChange}
+          config={{ label: 'Mode', options: [{ value: 'soft', label: 'Soft Constraint' }] }}
+        />
+      )
+      await chooseAid('Mode', /Soft Constraint/)
+      expect(onChange).not.toHaveBeenCalled()
     })
   })
 

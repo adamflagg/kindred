@@ -7,6 +7,7 @@
  * Buttons are an outline of their own, sized down; the current page takes the
  * primary fill.
  */
+import { Picker } from './Picker'
 import { BAR, PAGE_BUTTON, PAGER_BUTTON, PAGER_BUTTON_CURRENT, pageWindow } from './paginationParts'
 
 export interface PaginationProps {
@@ -41,20 +42,16 @@ export function Pagination({
       <span className="flex items-center gap-1.5">
         {`${String(first)}–${String(last)} of ${String(total)}`}
         <span>·</span>
-        <label className="flex items-center gap-1.5">
-          Rows per page
-          <select
-            value={perPage}
-            onChange={(e) => onPerPageChange(Number(e.target.value))}
-            className="bg-background border-border rounded-lg border px-1.5 py-1 text-sm font-medium"
-          >
-            {perPageOptions.map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-        </label>
+        Rows per page
+        <Picker
+          label="Rows per page"
+          value={perPage}
+          options={perPageOptions.map((n) => ({ value: n, label: String(n) }))}
+          // The list answers a pick of the size it already has, too, and a change goes back to page 1
+          onChange={(n) => {
+            if (n !== perPage) onPerPageChange(n)
+          }}
+        />
       </span>
       <span className="flex flex-wrap items-center gap-1.5">
         <button

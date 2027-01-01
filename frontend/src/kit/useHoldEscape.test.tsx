@@ -40,7 +40,7 @@ const LISTS: Array<[string, ReactNode]> = [
   [
     'ListPicker',
     <ListPicker key="l" value="a" onChange={vi.fn()}>
-      <ListPickerButton face="season">One</ListPickerButton>
+      <ListPickerButton face="band">One</ListPickerButton>
       <ListPickerOptions>
         <ListPickerOption value="a">One</ListPickerOption>
       </ListPickerOptions>

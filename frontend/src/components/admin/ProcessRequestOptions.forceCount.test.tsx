@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import ProcessRequestOptions from './ProcessRequestOptions'
+import { aidPicker } from '../../test/aidPicker'
 
 const mockGetList = vi.fn()
 
@@ -73,8 +74,8 @@ describe('ProcessRequestOptions force warning counts the staff corrections it un
       })
     )
     render(<ProcessRequestOptions {...props} />, { wrapper })
-    await screen.findByRole('option', { name: 'Session 2' })
-    await userEvent.selectOptions(screen.getByLabelText('Session'), '1000003')
+    await userEvent.click(aidPicker('Session'))
+    await userEvent.click(await screen.findByRole('option', { name: 'Session 2' }))
     await tickForce()
     expect(
       await screen.findByText(/undo 4 staff corrections in Session 2, 2025/i)
@@ -109,6 +110,7 @@ describe('ProcessRequestOptions force warning counts the staff corrections it un
   it('does not count until force is ticked', async () => {
     mockGetList.mockResolvedValue({ totalItems: 12, items: [] })
     render(<ProcessRequestOptions {...props} />, { wrapper })
+    await userEvent.click(aidPicker('Session'))
     await screen.findByRole('option', { name: 'Session 2' })
     expect(mockGetList).not.toHaveBeenCalled()
   })

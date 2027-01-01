@@ -2,15 +2,14 @@
  * CompareYearSelector - Toggle comparison mode with "Compare to" dropdown.
  *
  * Two states:
- * - Inactive (compareYear=null): Shows "Compare to..." button
+ * - Inactive (compareYear=null): a picker reading "Compare to..."
  * - Active (compareYear set): Shows "{primaryYear} vs {compareYear}" dropdown + X clear button
  * - Disabled (PR 4, pick 4B): the button, disabled, with the reason written inside it
  *   ("Compare: not on Day 1"), whatever the URL's comparison says.
  */
 
-import { useState } from 'react'
 import { X, GitCompareArrows } from 'lucide-react'
-import { NativeSelect } from '../../kit/NativeSelect'
+import { Picker } from '../../kit/Picker'
 import { KIT_BTN2, KIT_GLYPH_BTN } from '../../kit/tokens'
 
 interface CompareYearSelectorProps {
@@ -31,8 +30,6 @@ export function CompareYearSelector({
   availableYears,
   disabledReason,
 }: CompareYearSelectorProps) {
-  const [isOpen, setIsOpen] = useState(false)
-
   if (disabledReason) {
     return (
       <button type="button" disabled className={KIT_BTN2}>
@@ -45,46 +42,18 @@ export function CompareYearSelector({
   // Filter out the primary year from comparison options
   const comparisonYears = availableYears.filter((y) => y !== primaryYear)
 
-  // Inactive state — show "Compare to..." button
-  if (compareYear === null && !isOpen) {
-    return (
-      <button onClick={() => setIsOpen(true)} className={KIT_BTN2}>
-        <GitCompareArrows className="h-3.5 w-3.5" />
-        Compare to...
-      </button>
-    )
-  }
+  const years = comparisonYears.map((year) => ({ value: year, label: String(year) }))
 
-  // Picker just opened — show dropdown for initial selection
-  if (compareYear === null && isOpen) {
+  // Inactive state — the picker holds nothing and reads "Compare to..."
+  if (compareYear === null) {
     return (
-      <div className="flex items-center gap-2 text-sm">
-        <span className="text-foreground font-semibold">{primaryYear}</span>
-        <span className="text-muted-foreground">vs</span>
-        {/* This select replaces the "Compare to..." button the user just
-            activated, so focus should move here the same way it would into
-            a newly opened menu; without it a keyboard user who just pressed
-            the button lands nowhere. */}
-        <NativeSelect
-          autoFocus
-          value=""
-          onChange={(e) => {
-            onCompareYearChange(Number(e.target.value))
-            setIsOpen(false)
-          }}
-          onBlur={() => setIsOpen(false)}
-          look="compareYear"
-        >
-          <option value="" disabled>
-            Select year
-          </option>
-          {comparisonYears.map((year) => (
-            <option key={year} value={year}>
-              {year}
-            </option>
-          ))}
-        </NativeSelect>
-      </div>
+      <Picker<number>
+        label="Compare with"
+        value={0}
+        placeholder="Compare to..."
+        options={years}
+        onChange={onCompareYearChange}
+      />
     )
   }
 
@@ -93,17 +62,12 @@ export function CompareYearSelector({
     <div className="flex items-center gap-2 text-sm">
       <span className="text-foreground font-semibold">{primaryYear}</span>
       <span className="text-muted-foreground">vs</span>
-      <NativeSelect
-        value={compareYear ?? ''}
-        onChange={(e) => onCompareYearChange(Number(e.target.value))}
-        look="compareYear"
-      >
-        {comparisonYears.map((year) => (
-          <option key={year} value={year}>
-            {year}
-          </option>
-        ))}
-      </NativeSelect>
+      <Picker<number>
+        label="Compare with"
+        value={compareYear}
+        options={years}
+        onChange={onCompareYearChange}
+      />
       {onClear && (
         <button onClick={onClear} className={KIT_GLYPH_BTN} aria-label="Clear comparison">
           <X className="h-3.5 w-3.5" />

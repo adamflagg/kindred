@@ -9,6 +9,7 @@ import { renderCapture } from '../../test/captureStateHarness'
 import { createWrapper } from '../../test/testUtils'
 import { around, capture, must } from './pickerHelpers'
 import { CAPTURE_WAIT } from './wait'
+import { aidPicker } from '../../test/aidPicker'
 
 // ── AllCampersView data ──────────────────────────────────────────────────────
 const SESSIONS = [
@@ -192,7 +193,7 @@ async function allCampersButtons() {
   await waitFor(() => screen.getByRole('button', { name: /All Bunks/i }), CAPTURE_WAIT)
   return {
     session: screen.getByRole('button', { name: /All Summer/i }),
-    sex: screen.getByRole('button', { name: /^All$/ }),
+    sex: aidPicker('Boys or girls'),
     bunk: screen.getByRole('button', { name: /All Bunks/i }),
   }
 }
@@ -234,7 +235,7 @@ describe('plan 05 capture: AllCampersView and CampersView', () => {
       </MemoryRouter>
     )
     return {
-      sex: screen.getByRole('button', { name: /^All$/ }),
+      sex: aidPicker('Boys or girls'),
       bunk: screen.getByRole('button', { name: /All Bunks/i }),
     }
   }

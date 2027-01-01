@@ -75,16 +75,11 @@ export function ScenarioLine({
   return (
     <>
       <div className="relative min-w-0">
-        <ListPicker
-          value={active?.id ?? 'production'}
-          onChange={change}
-          disabled={disabled}
-          wrap={false}
-        >
+        <ListPicker value={active?.id ?? 'production'} onChange={change} disabled={disabled}>
           <ListPickerButton face="band" aria-label={menuLabel} title={active?.name ?? 'CampMinder'}>
             {place}
           </ListPickerButton>
-          <ListPickerOptions className="w-auto min-w-[180px]">
+          <ListPickerOptions>
             <ListPickerOption value="production">CampMinder</ListPickerOption>
             {scenarios.map((scenario) => (
               <ListPickerOption key={scenario.id} value={scenario.id}>

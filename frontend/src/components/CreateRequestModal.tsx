@@ -20,7 +20,8 @@ import { RepeatedRequestDialog } from './RepeatedRequestDialog'
 import { inAllGenderCabin } from './requestEditableHelpers'
 import { FailedLine } from '../kit/QueryGuard'
 import { ErrorPanel, LoadingBlock, Spinner } from '../kit/States'
-import { NativeSelect } from '../kit/NativeSelect'
+import { Picker } from '../kit/Picker'
+import { REQUEST_TYPE_OPTIONS } from '../utils/requestTypeLabel'
 import { SearchResults, SearchResultsEmpty, SearchResultsRow } from '../kit/SearchPanel'
 import {
   KIT_BTN,
@@ -53,6 +54,11 @@ interface CreateRequestModalProps {
 }
 
 type RequestType = 'bunk_with' | 'not_bunk_with' | 'age_preference'
+
+const AGE_PREFERENCES = [
+  { value: 'older', label: 'Older (same grade + one above)' },
+  { value: 'younger', label: 'Younger (same grade + one below)' },
+] as const
 
 export default function CreateRequestModal({
   sessionId,
@@ -288,23 +294,20 @@ export default function CreateRequestModal({
             {campersStale && <FailedLine onRetry={() => void refetchCampers()} />}
             {/* Request Type */}
             <div>
-              <label htmlFor="create-request-type" className={`${KIT_FIELD_LABEL} mb-2`}>
-                Request Type
-              </label>
-              <NativeSelect
-                look="field"
-                className="w-full"
-                id="create-request-type"
+              <div className={`${KIT_FIELD_LABEL} mb-2`}>Request Type</div>
+              <Picker<RequestType>
+                label="Request Type"
+                size="field"
+                fill
                 value={requestType}
-                onChange={(e) => {
-                  setRequestType(e.target.value as RequestType)
+                options={REQUEST_TYPE_OPTIONS}
+                onChange={(type) => {
+                  // The type it already has is no change: the picked camper stays
+                  if (type === requestType) return
+                  setRequestType(type)
                   setSelectedTarget(null)
                 }}
-              >
-                <option value="bunk_with">Bunk With</option>
-                <option value="not_bunk_with">Not Bunk With</option>
-                <option value="age_preference">Age Preference</option>
-              </NativeSelect>
+              />
             </div>
 
             {/* Requester */}
@@ -398,22 +401,15 @@ export default function CreateRequestModal({
             {/* Age Preference Target */}
             {requestType === 'age_preference' && (
               <div>
-                <label
-                  htmlFor="create-request-age-preference"
-                  className={`${KIT_FIELD_LABEL} mb-2`}
-                >
-                  Age Preference
-                </label>
-                <NativeSelect
-                  look="field"
-                  className="w-full"
-                  id="create-request-age-preference"
+                <div className={`${KIT_FIELD_LABEL} mb-2`}>Age Preference</div>
+                <Picker<'older' | 'younger'>
+                  label="Age Preference"
+                  size="field"
+                  fill
                   value={agePreferenceTarget}
-                  onChange={(e) => setAgePreferenceTarget(e.target.value as 'older' | 'younger')}
-                >
-                  <option value="older">Older (same grade + one above)</option>
-                  <option value="younger">Younger (same grade + one below)</option>
-                </NativeSelect>
+                  options={AGE_PREFERENCES}
+                  onChange={setAgePreferenceTarget}
+                />
               </div>
             )}
 

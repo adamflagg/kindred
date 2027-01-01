@@ -14,6 +14,8 @@ export interface PickerOption<V extends string | number> {
   readonly title?: string
   /** What it reads in a labelled row of `pinned`, where the row says the rest ("Day 1" for "Early Day 1 · Nov 18"). */
   readonly short?: string
+  /** A shade lighter than the rest, and still a choice (a closed season). */
+  readonly muted?: boolean
 }
 
 /** One row of the choices a picker keeps in view: a choice, or a muted label with its choices side by side. */

@@ -1,17 +1,12 @@
-import { createElement } from 'react'
 import type { KitEntry } from './types'
 import type { KitFamily } from './families'
-import { NativeSelect, type NativeSelectLook } from '../NativeSelect'
 import {
   FilterListPicker,
   ListPicker,
   ListPickerButton,
-  ListPickerGroup,
-  ListPickerHeading,
   ListPickerOption,
   ListPickerOptions,
   type ListPickerFace,
-  type ListPickerOptionLook,
 } from '../ListPicker'
 import {
   SearchDrop,
@@ -39,68 +34,22 @@ import {
 
 const SRC = 'frontend/src/'
 
-function native(
-  id: string,
-  variant: NativeSelectLook,
-  origin: string[],
-  nearest: string[],
-  note: string
-): KitEntry {
-  return {
-    id,
-    family: 'picker',
-    export: 'NativeSelect',
-    variant,
-    status: 'provisional',
-    origin: origin.map((p) => SRC + p),
-    nearest,
-    note,
-    specimen: () =>
-      createElement(
-        NativeSelect,
-        { look: variant, 'aria-label': 'Fictional choices', defaultValue: 'b' },
-        createElement('option', { value: 'a' }, 'Emma Johnson'),
-        createElement('option', { value: 'b' }, 'Liam Garcia')
-      ),
-  }
-}
-
 /** A whole ListPicker, open in place; each part entry sets the one thing it shows. */
-function listSpecimen(
-  opts: {
-    face?: ListPickerFace
-    look?: ListPickerOptionLook
-    list?: 'app' | 'kit'
-    group?: boolean
-    heading?: boolean
-  } = {}
-) {
-  const { face = 'filter', look = 'snug', list = 'app', group, heading } = opts
+function listSpecimen(face: ListPickerFace = 'band', look: 'choice' | 'action' = 'choice') {
   return () => (
-    <ListPicker<string> value="a" onChange={() => {}}>
-      <ListPickerButton face={face} aria-label="Fictional choices">
-        Emma Johnson
-      </ListPickerButton>
-      <ListPickerOptions look={list} static>
-        {heading && <ListPickerHeading>Draft scenarios</ListPickerHeading>}
-        {group ? (
-          <ListPickerGroup id="picker-specimen-group" label="Fictional group">
-            <ListPickerOption<string> value="a" look={look}>
-              Emma Johnson
-            </ListPickerOption>
-          </ListPickerGroup>
-        ) : (
-          <ListPickerOption<string> value="a" look={look}>
-            Emma Johnson
-          </ListPickerOption>
-        )}
-        {!group && !heading && (
+    <div style={{ position: 'relative' }}>
+      <ListPicker<string> value="a" onChange={() => {}}>
+        <ListPickerButton face={face} aria-label="Fictional choices">
+          Emma Johnson
+        </ListPickerButton>
+        <ListPickerOptions static>
+          <ListPickerOption<string> value="a">Emma Johnson</ListPickerOption>
           <ListPickerOption<string> value="b" look={look}>
             Liam Garcia
           </ListPickerOption>
-        )}
-      </ListPickerOptions>
-    </ListPicker>
+        </ListPickerOptions>
+      </ListPicker>
+    </div>
   )
 }
 
@@ -209,220 +158,59 @@ const popSpecimen =
   )
 
 export const entries: KitEntry[] = [
-  native(
-    'picker.native-field',
-    'field',
-    [
-      'components/CreateRequestModal.tsx',
-      'components/MergeRequestsModal.tsx',
-      'components/admin/ConfigInputs.tsx',
-      'components/admin/ProcessRequestOptions.tsx',
-      'components/admin/lodging/BedInventoryEditor.tsx',
-      'components/admin/lodging/JotformFormCard.tsx',
-      'components/admin/lodging/UnitAmenityFieldset.tsx',
-      'components/admin/lodging/UnitIdentityFields.tsx',
-      'components/weekend/AssignFamilyModal.tsx',
-      'components/weekend/WriteInCard.tsx',
-    ],
-    ['picker.picker-field'],
-    'Every native select beside a field, in the field dress until it is a Picker.'
-  ),
-  native(
-    'picker.native-compare-year',
-    'compareYear',
-    ['components/metrics/CompareYearSelector.tsx'],
-    ['picker.native-field'],
-    'Captured native select look compareYear.'
-  ),
-  native(
-    'picker.native-audit-person',
-    'auditPerson',
-    ['components/admin/audit/AuditLogTab.tsx', 'components/admin/audit/auditStyles.ts'],
-    ['picker.native-field'],
-    'Captured native select look auditPerson.'
-  ),
   list(
     'picker.list',
     'ListPicker',
     undefined,
-    [
-      'components/AllCampersView.tsx',
-      'components/CampersView.tsx',
-      'pages/ScenarioComparisonPage.tsx',
-      'components/YearSelector.tsx',
-      'components/admin/lodging/JotformQueue.tsx',
-      'components/ScenarioLine.tsx',
-    ],
+    ['components/ScenarioLine.tsx'],
     ['picker.picker', 'page-head.title-switcher'],
-    'The Listbox wrapper: optional caption, relative box unless wrap is false.',
+    "The Listbox wrapper of the band's scenario picker.",
     listSpecimen()
-  ),
-  list(
-    'picker.list-button-filter',
-    'ListPickerButton',
-    'filter',
-    ['components/AllCampersView.tsx', 'components/CampersView.tsx'],
-    ['picker.list-button-filter-plain', 'picker.list-button-band'],
-    'filter: listbox-button-compact, truncating words, flex-shrink-0 chevron.',
-    listSpecimen({ face: 'filter' })
-  ),
-  list(
-    'picker.list-button-filter-plain',
-    'ListPickerButton',
-    'filterPlain',
-    ['components/AllCampersView.tsx', 'components/CampersView.tsx'],
-    ['picker.list-button-filter', 'picker.list-button-season'],
-    'filterPlain: listbox-button-compact, words span without a class, bare chevron.',
-    listSpecimen({ face: 'filterPlain' })
-  ),
-  list(
-    'picker.list-button-season',
-    'ListPickerButton',
-    'season',
-    ['components/YearSelector.tsx'],
-    ['picker.list-button-filter-plain'],
-    'season: listbox-button-compact with disabled cursor-wait and opacity-50.',
-    listSpecimen({ face: 'season' })
   ),
   list(
     'picker.list-button-band',
     'ListPickerButton',
     'band',
     ['components/ScenarioLine.tsx'],
-    ['picker.list-button-filter'],
+    ['picker.picker'],
     "band: 22px on a board's green band, holding a BandPlace.",
-    listSpecimen({ face: 'band' })
-  ),
-  list(
-    'picker.list-button-compare',
-    'ListPickerButton',
-    'compare',
-    ['pages/ScenarioComparisonPage.tsx'],
-    ['picker.list-button-filter'],
-    'compare: full-size listbox-button, medium weight, 20px chevron.',
-    listSpecimen({ face: 'compare' })
+    listSpecimen()
   ),
   list(
     'picker.list-button-row',
     'ListPickerButton',
     'row',
     ['components/admin/lodging/JotformQueue.tsx'],
-    ['picker.native-field'],
-    'row: the one field (KIT_FIELD_SELECT) as a button.',
-    listSpecimen({ face: 'row' })
-  ),
-  list(
-    'picker.list-button-kit-season',
-    'ListPickerButton',
-    'kitSeason',
-    ['components/YearSelector.tsx'],
-    ['picker.picker'],
-    'kitSeason: KIT_PICKER face with disabled cursor-wait, 14px chevron.',
-    listSpecimen({ face: 'kitSeason' })
-  ),
-  list(
-    'picker.list-options-app',
-    'ListPickerOptions',
-    'app',
-    [
-      'components/AllCampersView.tsx',
-      'components/CampersView.tsx',
-      'pages/ScenarioComparisonPage.tsx',
-      'components/YearSelector.tsx',
-      'components/admin/lodging/JotformQueue.tsx',
-      'components/ScenarioLine.tsx',
-    ],
-    ['picker.list-options-kit', 'page-head.title-switcher'],
-    'The global .listbox-options list; width comes in as a literal className.',
-    listSpecimen()
+    ['picker.picker-field'],
+    'row: the one field (KIT_FIELD_SELECT) as a button, FilterListPicker closed.',
+    listSpecimen('row')
   ),
   list(
     'picker.list-options-kit',
     'ListPickerOptions',
-    'kit',
-    ['components/YearSelector.tsx'],
+    undefined,
+    ['components/ScenarioLine.tsx'],
     ['picker.picker'],
     'KIT_PICKER_OPTIONS, the white card list.',
-    listSpecimen({ face: 'kitSeason', look: 'kit', list: 'kit' })
+    listSpecimen()
   ),
   list(
-    'picker.list-option-snug',
+    'picker.list-option-kit',
     'ListPickerOption',
-    'snug',
-    [
-      'components/AllCampersView.tsx',
-      'components/CampersView.tsx',
-      'pages/ScenarioComparisonPage.tsx',
-      'components/YearSelector.tsx',
-      'components/admin/lodging/JotformQueue.tsx',
-      'components/ScenarioLine.tsx',
-    ],
-    ['picker.list-option-roomy', 'page-head.title-switcher'],
-    'snug: listbox-option py-1.5.',
-    listSpecimen({ look: 'snug' })
-  ),
-  list(
-    'picker.list-option-roomy',
-    'ListPickerOption',
-    'roomy',
-    ['pages/ScenarioComparisonPage.tsx'],
-    ['picker.list-option-snug'],
-    'roomy: listbox-option with its default padding.',
-    listSpecimen({ look: 'roomy' })
+    'choice',
+    ['components/ScenarioLine.tsx'],
+    ['picker.picker'],
+    'choice: KIT_PICKER_OPTION with a tick on the selected row.',
+    listSpecimen()
   ),
   list(
     'picker.list-option-action',
     'ListPickerOption',
     'action',
     ['components/ScenarioLine.tsx'],
-    ['picker.list-option-snug'],
-    'action: the "+ New Scenario" row, primary ink over a top rule.',
-    listSpecimen({ look: 'action' })
-  ),
-  list(
-    'picker.list-option-draft',
-    'ListPickerOption',
-    'draft',
-    ['pages/ScenarioComparisonPage.tsx'],
-    ['picker.list-option-roomy'],
-    'draft: dashed amber border for the production row.',
-    listSpecimen({ look: 'draft' })
-  ),
-  list(
-    'picker.list-option-rich',
-    'ListPickerOption',
-    'rich',
-    ['components/admin/lodging/JotformQueue.tsx'],
-    ['picker.list-option-snug'],
-    'rich: flex row with a tooltip glyph and detail.',
-    listSpecimen({ look: 'rich' })
-  ),
-  list(
-    'picker.list-option-kit',
-    'ListPickerOption',
-    'kit',
-    ['components/YearSelector.tsx'],
-    ['picker.picker'],
-    'kit: KIT_PICKER_OPTION with a tick on the selected row.',
-    listSpecimen({ look: 'kit', face: 'kitSeason', list: 'kit' })
-  ),
-  list(
-    'picker.list-group',
-    'ListPickerGroup',
-    undefined,
-    ['components/AllCampersView.tsx'],
-    ['picker.list-heading'],
-    'A labelled role=group with a rule and a small caps label.',
-    listSpecimen({ group: true })
-  ),
-  list(
-    'picker.list-heading',
-    'ListPickerHeading',
-    undefined,
-    ['pages/ScenarioComparisonPage.tsx'],
-    ['picker.list-group'],
-    'A heading row inside the list (Draft Scenarios).',
-    listSpecimen({ face: 'compare', heading: true })
+    ['picker.list-option-kit'],
+    'action: the "+ New Scenario" row, primary ink under a rule.',
+    listSpecimen('band', 'action')
   ),
   list(
     'picker.search-panel',
@@ -583,7 +371,7 @@ export const entries: KitEntry[] = [
       'components/camperships/reports/RequestSetPicker.tsx',
       'components/camperships/season/HistoryFilters.tsx',
     ],
-    ['picker.picker', 'picker.list-button-kit-season'],
+    ['picker.picker', 'picker.list-button-band'],
     'kit: KIT_PICKER face, truncating words, muted chevron.',
     popSpecimen('kit', 'choices', 'choice')
   ),
@@ -592,7 +380,7 @@ export const entries: KitEntry[] = [
     'PopPickerButton',
     'inline',
     ['components/EditableRequestType.tsx'],
-    ['picker.list-button-filter-plain'],
+    ['picker.list-button-band'],
     'inline: borderless request-row face; disabled dims with cursor-not-allowed opacity-50.',
     popSpecimen('inline', 'inline', 'inline')
   ),
@@ -655,7 +443,7 @@ export const entries: KitEntry[] = [
     'PopPickerRow',
     'inline',
     ['components/EditableRequestType.tsx'],
-    ['picker.search-row', 'picker.list-option-snug'],
+    ['picker.search-row', 'picker.list-option-kit'],
     'inline: full-width request-row option; picked takes bg-muted font-medium.',
     popSpecimen('inline', 'inline', 'inline')
   ),
@@ -666,7 +454,7 @@ export const entries: KitEntry[] = [
     variant: 'analytics',
     status: 'provisional',
     origin: [SRC + 'components/metrics/MetricsSessionSelector.tsx'],
-    nearest: ['picker.picker', 'picker.list-button-compare'],
+    nearest: ['picker.picker', 'picker.list-button-row'],
     note: "analytics: summer's .listbox-button face at the Season picker's compact size (px-2.5, 14px) and a max-h-[270px] list (about ten rows). Two sit in Analytics' row (Who, Length): `align=\"end\"` opens a list from its right edge, `footnote` and `PickerOption.note` are muted lines in the list that are not choices.",
     specimen: () => (
       <Picker
@@ -750,7 +538,7 @@ export const entries: KitEntry[] = [
     export: 'FilterListPicker',
     status: 'final',
     origin: [SRC + 'kit/ListPicker.tsx'],
-    nearest: ['picker.list-button-row', 'picker.list-option-rich'],
+    nearest: ['picker.list-button-row', 'picker.list-option-kit'],
     note: 'a ListPicker staff type into: closed it is the same box; open, the box takes the typing and the matches are listed underneath. For a list too long to scan (guests, write-ins, rooms).',
     specimen: () => (
       <FilterListPicker

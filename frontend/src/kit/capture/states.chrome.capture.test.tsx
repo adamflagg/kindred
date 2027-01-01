@@ -19,6 +19,7 @@ import { expectFixture } from './fixture'
 import { normalisedHtml, stateOuterHtml } from './renderSnapshot'
 import { renderCapture } from '../../test/captureStateHarness'
 import { CAPTURE_WAIT } from './wait'
+import { chooseAid } from '../../test/aidPicker'
 
 const noop = () => {}
 const never = () => new Promise<never>(() => {})
@@ -239,9 +240,8 @@ describe('state capture: request modals', () => {
       { expand: { person: { id: 'p1', cm_id: 1001, first_name: 'Emma', last_name: 'Johnson' } } },
     ])
     renderCapture(<CreateRequestModal sessionId={1000001} year={2026} onClose={noop} />)
-    fireEvent.change(await screen.findByLabelText('Request Type', undefined, CAPTURE_WAIT), {
-      target: { value: 'age_preference' },
-    })
+    await screen.findByText('Request Type', undefined, CAPTURE_WAIT)
+    await chooseAid('Request Type', 'Age Preference')
     fireEvent.change(screen.getByLabelText('Requester'), { target: { value: 'Emma' } })
     await userEvent.click(await screen.findByRole('button', { name: 'Emma Johnson' }, CAPTURE_WAIT))
     await userEvent.click(screen.getByRole('button', { name: 'Create Request' }))

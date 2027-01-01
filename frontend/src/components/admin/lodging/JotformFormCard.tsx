@@ -21,7 +21,7 @@ import { useState } from 'react'
 
 import { useJotformPull, useSaveJotformForm } from '../../../hooks/useJotformAdmin'
 import type { JotformFormRowData } from '../../../types/jotform'
-import { NativeSelect } from '../../../kit/NativeSelect'
+import { Picker } from '../../../kit/Picker'
 import { JOTFORM_ROLE_LABELS } from './jotformRoles'
 import { FIELD, LABEL } from './lodgingStyles'
 import { Card } from '../../../kit/CardSurface'
@@ -207,29 +207,29 @@ export function JotformFormCard({ row, year }: { row: JotformFormRowData; year: 
             // An edit replaces what the pull resolved, so its badge no longer applies.
             const edited = role in editedMap && editedMap[role] !== (savedMap[role] ?? '')
             return (
-              <label key={role} data-testid={`jotform-role-${role}`}>
+              <div key={role} data-testid={`jotform-role-${role}`}>
                 <span className={`${LABEL} flex items-center gap-2`}>
                   {label}
                   {!edited && <RoleBadge meta={meta[role]} />}
                 </span>
-                <NativeSelect
-                  look="field"
-                  className="w-full"
-                  aria-label={`${label} question for ${row.session_name}`}
+                <Picker
+                  label={`${label} question for ${row.session_name}`}
+                  size="field"
+                  fill
                   value={fieldMap[role] ?? ''}
-                  onChange={(event) => {
-                    const questionId = event.target.value
+                  placeholder="—"
+                  options={[
+                    { value: '', label: '—' },
+                    ...questions.map((question) => ({
+                      value: question.question_id,
+                      label: shortQuestion(question.text ?? ''),
+                    })),
+                  ]}
+                  onChange={(questionId) => {
                     setEditedMap((current) => ({ ...current, [role]: questionId }))
                   }}
-                >
-                  <option value="">—</option>
-                  {questions.map((question) => (
-                    <option key={question.question_id} value={question.question_id}>
-                      {shortQuestion(question.text ?? '')}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </label>
+                />
+              </div>
             )
           })}
         </div>

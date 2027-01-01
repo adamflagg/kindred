@@ -1,6 +1,6 @@
 // Commit A for plan 05, Analytics: select and picker looks pinned on the unmigrated code. The selectors follow
 // CompareYearSelector.test and MetricsSessionSelector.test.
-import { fireEvent, render as rtlRender, screen } from '@testing-library/react'
+import { render as rtlRender, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, it, vi } from 'vitest'
 
@@ -36,7 +36,6 @@ describe('plan 05 capture: metrics selectors', () => {
 
   it('captures compare-year-picking', async () => {
     const view = compare(null)
-    fireEvent.click(screen.getByText(/compare/i))
     await capture('compare-year-picking', view.container.firstElementChild)
   })
 

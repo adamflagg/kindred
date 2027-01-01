@@ -5,7 +5,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
 import { describe, it, vi } from 'vitest'
 
-import MergeRequestsModal from '../../components/MergeRequestsModal'
 import SplitRequestModal from '../../components/SplitRequestModal'
 import type { BunkRequestsResponse } from '../../types/pocketbase-types'
 import { captionSites } from './captionSites'
@@ -59,20 +58,6 @@ function request(id: string): BunkRequestsResponse {
 }
 
 describe('editor capture: request modals', () => {
-  it('MergeRequestsModal.open', () => {
-    render(
-      withQuery(
-        <MergeRequestsModal
-          isOpen
-          onClose={() => {}}
-          requests={[request('req_1'), request('req_2')]}
-          onMergeComplete={() => {}}
-        />
-      )
-    )
-    expectFixture('editor', 'merge-requests-modal-open', captionSites(document.body))
-  })
-
   it('SplitRequestModal.mixed', () => {
     render(
       withQuery(

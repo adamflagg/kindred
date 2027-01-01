@@ -10,6 +10,7 @@ import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import CreateRequestModal from './CreateRequestModal'
+import { aidPicked, chooseAid } from '../test/aidPicker'
 
 const getFullList = vi.fn(() => Promise.resolve([]))
 
@@ -153,11 +154,11 @@ describe('CreateRequestModal — always-mounted conversion (kindred#2538)', () =
   })
 
   it('reopening restores the default request type rather than the previously chosen one', async () => {
-    const user = userEvent.setup()
     const { rerender } = renderModal({ isOpen: true, nonce: 1 })
 
-    await user.selectOptions(await screen.findByLabelText(/Request Type/i), 'not_bunk_with')
-    expect(screen.getByLabelText(/Request Type/i)).toHaveValue('not_bunk_with')
+    await screen.findByText('Request Type')
+    await chooseAid('Request Type', 'Not Bunk With')
+    expect(aidPicked('Request Type')).toBe('Not Bunk With')
 
     rerender(
       <CreateRequestModal
@@ -178,6 +179,7 @@ describe('CreateRequestModal — always-mounted conversion (kindred#2538)', () =
       />
     )
 
-    expect(await screen.findByLabelText(/Request Type/i)).toHaveValue('bunk_with')
+    await screen.findByText('Request Type')
+    expect(aidPicked('Request Type')).toBe('Bunk With')
   })
 })

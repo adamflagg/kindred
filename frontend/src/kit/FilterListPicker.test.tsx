@@ -63,14 +63,16 @@ describe('FilterListPicker', () => {
     const mine = looks(container)
     unmount()
     const { container: today } = render(
-      <ListPicker value="liam" onChange={() => {}}>
-        <ListPickerButton face="row" aria-label="Fictional" className="w-56">
-          Liam Garcia
-        </ListPickerButton>
-        <ListPickerOptions>
-          <ListPickerOption value="liam">Liam Garcia</ListPickerOption>
-        </ListPickerOptions>
-      </ListPicker>
+      <div className="relative">
+        <ListPicker value="liam" onChange={() => {}}>
+          <ListPickerButton face="row" aria-label="Fictional" className="w-56">
+            Liam Garcia
+          </ListPickerButton>
+          <ListPickerOptions>
+            <ListPickerOption value="liam">Liam Garcia</ListPickerOption>
+          </ListPickerOptions>
+        </ListPicker>
+      </div>
     )
     expect(mine).toEqual(looks(today))
   })

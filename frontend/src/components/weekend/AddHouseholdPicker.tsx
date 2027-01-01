@@ -54,6 +54,7 @@ import type { RosterPartyRow } from '../../types/lodging'
 import { householdLabel, pickableHouseholds } from './friendGroups'
 import { useOverlayEscape } from '../../hooks/useOverlayEscape'
 import { KIT_QUIET_LINK_CELL } from '../../kit/tokens'
+import { LIST_START, useListPlace } from '../../kit/useListPlace'
 
 export interface AddHouseholdPickerProps {
   groupName: string
@@ -87,26 +88,10 @@ export function AddHouseholdPicker({
   const [filter, setFilter] = useState('')
   const triggerRef = useRef<HTMLButtonElement>(null)
   const dropdownRef = useRef<HTMLDivElement>(null)
-  const [dropdownPos, setDropdownPos] = useState<{ top: number; left: number } | null>(null)
 
   const eligible = pickableHouseholds(households, memberCmIds, filter)
 
-  // Position recompute — runs on open, on window scroll (capture phase to
-  // catch an inner scroller), and on resize, exactly as AddMemberPicker's.
-  useEffect(() => {
-    if (!open) return
-    const recompute = () => {
-      const rect = triggerRef.current?.getBoundingClientRect()
-      if (rect) setDropdownPos({ top: rect.bottom + 4, left: rect.left })
-    }
-    recompute()
-    window.addEventListener('scroll', recompute, true)
-    window.addEventListener('resize', recompute)
-    return () => {
-      window.removeEventListener('scroll', recompute, true)
-      window.removeEventListener('resize', recompute)
-    }
-  }, [open])
+  useListPlace(open, triggerRef, dropdownRef)
 
   // Outside-click dismissal.
   useEffect(() => {
@@ -160,13 +145,8 @@ export function AddHouseholdPicker({
       </button>
 
       {open &&
-        dropdownPos !== null &&
         createPortal(
-          <SearchPanel
-            ref={dropdownRef}
-            data-panel="add-household-picker"
-            style={{ top: dropdownPos.top, left: dropdownPos.left }}
-          >
+          <SearchPanel ref={dropdownRef} data-panel="add-household-picker" style={LIST_START}>
             <SearchPanelInput
               autoFocus
               type="text"
