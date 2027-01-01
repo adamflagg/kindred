@@ -10,9 +10,10 @@ from types import SimpleNamespace
 
 import pytest
 
+from api.dependencies import development_history_cache
 from api.services.financial_aid_casework_service import CaseworkValidationError, FinancialAidCaseworkService
 from api.services.financial_aid_decisions_service import _candidates
-from api.services.financial_aid_development_repository import DevelopmentRepository, development_history_cache
+from api.services.financial_aid_development_repository import DevelopmentRepository
 from api.services.financial_aid_form_intake import FormIntakeService
 from api.services.financial_aid_google_form import response_session
 from api.services.financial_aid_intake_repository import FinancialAidIntakeRepository
