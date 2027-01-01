@@ -610,4 +610,25 @@ describe('a write-in saved after another board was opened', () => {
     expect(setUnitAvailability.mock.calls[0]?.[1]).toMatchObject(HERE)
     expect(deleteWriteIn.mock.calls[0]?.[1]).toMatchObject(HERE)
   })
+
+  it.each(['write-in', 'removal'])(
+    'still holds its card when staff come back before the %s is saved',
+    async (what) => {
+      setUnitAvailability.mockReturnValue(new Promise(() => undefined))
+      deleteWriteIn.mockReturnValue(new Promise(() => undefined))
+      const { result, rerender } = renderSwitchable()
+      act(() => {
+        void (what === 'removal'
+          ? result.current.removeWriteIn(REMOVAL)
+          : result.current.setAvailability(WRITE_IN))
+      })
+      await waitFor(() => {
+        expect(result.current.pendingUnitId).toBe('u1')
+      })
+      rerender({ ...HERE, scenario: 'scnotherplan001' })
+      expect(result.current.pendingUnitId).toBe('')
+      rerender(HERE)
+      expect(result.current.pendingUnitId).toBe('u1')
+    }
+  )
 })

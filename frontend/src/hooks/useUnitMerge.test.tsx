@@ -136,6 +136,18 @@ describe('useUnitMerge', () => {
     })
   })
 
+  it('reads the board again after a failure too, since the save may have landed', async () => {
+    setSlotMerge.mockRejectedValue(new Error('Failed to fetch'))
+    const { result } = renderMerge()
+
+    await act(async () => {
+      await result.current.setCombined('u_wing', 'The Wing', true).catch(() => undefined)
+    })
+
+    expect(client.getQueryState(rosterKey(DRAFT))?.isInvalidated).toBe(true)
+    expect(client.getQueryState(rosterKey(''))?.isInvalidated).toBe(true)
+  })
+
   it('names only the unit being written, so one card waits and the rest do not', async () => {
     let release: (value: unknown) => void = () => undefined
     setSlotMerge.mockReturnValue(
@@ -240,5 +252,23 @@ describe('a merge saved after another board was opened', () => {
       session_cm_id: SESSION,
       scenario: DRAFT,
     })
+  })
+
+  it('still holds its card when staff come back before it is saved', async () => {
+    setSlotMerge.mockReturnValue(new Promise(() => undefined))
+    const { result, rerender } = renderHook((board: typeof HERE) => useUnitMerge(board), {
+      wrapper,
+      initialProps: HERE,
+    })
+    act(() => {
+      void result.current.setCombined('u_wing', 'The Wing', true)
+    })
+    await waitFor(() => {
+      expect(result.current.pendingUnitId).toBe('u_wing')
+    })
+    rerender({ ...HERE, scenario: 'scnotherplan001' })
+    expect(result.current.pendingUnitId).toBe(null)
+    rerender(HERE)
+    expect(result.current.pendingUnitId).toBe('u_wing')
   })
 })

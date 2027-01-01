@@ -36,7 +36,7 @@
  * overlay reconciles against the refetched payload and reverts on a
  * refused write; none of that lives here.
  */
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useMutationState, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import toast from '../kit/toast'
 
@@ -60,9 +60,11 @@ export function useUnitMerge({ year, sessionCmId, scenario }: UseUnitMergeOption
   const { fetchWithAuth } = useApiWithAuth()
   const queryClient = useQueryClient()
 
+  // The board it belongs to: see `useLodgingPlacement`.
+  const mutationKey = ['unit-merge', year, sessionCmId, scenario]
+
   const mutation = useMutation({
-    // The board it belongs to: see `useLodgingPlacement`.
-    mutationKey: ['unit-merge', year, sessionCmId, scenario],
+    mutationKey,
     mutationFn: async (vars: { unitId: string; unitName: string; combined: boolean }) =>
       setSlotMerge(fetchWithAuth, {
         year,
@@ -71,15 +73,16 @@ export function useUnitMerge({ year, sessionCmId, scenario }: UseUnitMergeOption
         unit_id: vars.unitId,
         combined: vars.combined,
       }),
-    onSuccess: () => {
-      invalidateLodgingRegistryQueries(queryClient)
-    },
     onError: (error: unknown, vars) => {
       toast.error(
         `Could not ${vars.combined ? 'merge' : 'split'} ${vars.unitName}: ${
           error instanceof Error ? error.message : 'unknown error'
         }`
       )
+    },
+    // After a failure too, as the placement hook does: a save whose answer was lost may have landed.
+    onSettled: () => {
+      invalidateLodgingRegistryQueries(queryClient)
     },
   })
 
@@ -106,9 +109,16 @@ export function useUnitMerge({ year, sessionCmId, scenario }: UseUnitMergeOption
     [mutateAsync, sessionCmId]
   )
 
+  // From the cache, not `mutation`: that one lets go of a running save when staff open another board, and does not
+  // take it back when they return.
+  const pending = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: (save) => (save.state.variables as { unitId: string }).unitId,
+  })
+
   return {
     setCombined,
     /** The unit whose write is in flight, so its card can disable itself. */
-    pendingUnitId: mutation.isPending ? mutation.variables.unitId : null,
+    pendingUnitId: pending.at(-1) ?? null,
   }
 }

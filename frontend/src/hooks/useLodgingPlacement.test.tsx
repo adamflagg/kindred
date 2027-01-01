@@ -284,6 +284,37 @@ describe('useLodgingPlacement', () => {
     expect(cachedParty()).toMatchObject({ unit_code: 'cedar-2' })
   })
 
+  it('puts back only its own family when it is refused, not one dragged after it', async () => {
+    let refuse: (error: Error) => void = () => undefined
+    placeParty
+      .mockReturnValueOnce(
+        new Promise<void>((_resolve, reject) => {
+          refuse = reject
+        })
+      )
+      .mockReturnValueOnce(new Promise<void>(() => undefined))
+    const garcia = party({ household_cm_id: 102, display_name: 'Garcia', sort_name: 'Garcia' })
+    client.setQueryData(rosterKey(), roster([party(), garcia]))
+    const { result } = renderPlacement()
+
+    let refused: Promise<void> = Promise.resolve()
+    act(() => {
+      refused = result.current.move(PLACE).catch(() => undefined)
+      void result.current.move({ ...PLACE, party: garcia, unitId: 'u2', unitCode: 'cedar-2' })
+    })
+    await waitFor(() => {
+      expect(placeParty).toHaveBeenCalledTimes(1)
+    })
+    await act(async () => {
+      refuse(new Error('refused'))
+      await refused
+    })
+
+    const drawn = client.getQueryData<WeekendRoster>(rosterKey())
+    expect(drawn?.parties?.map((row) => row.unit_code)).toEqual(['', 'cedar-2'])
+    expect(drawn?.counts).toMatchObject({ parties_assigned: 1, parties_unassigned: 1 })
+  })
+
   it('refuses to write with no scenario selected', async () => {
     // With no scenario the board is read-only for everyone, which is what
     // summer's `isProductionMode` does. The UI disables its drop targets, but

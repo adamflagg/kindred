@@ -56,7 +56,7 @@
  * nothing else marks the write; this board draws or removes a whole card.
  * Errors still toast on both surfaces.
  */
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useMutationState, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import toast from '../kit/toast'
 
@@ -185,9 +185,11 @@ export function useUnitAvailability({
   const { fetchWithAuth } = useApiWithAuth()
   const queryClient = useQueryClient()
 
+  // The board each belongs to: see `useLodgingPlacement`.
+  const board = ['unit-availability', year, sessionCmId, scenario]
+
   const mutation = useMutation({
-    // The board it belongs to: see `useLodgingPlacement`.
-    mutationKey: ['unit-availability', year, sessionCmId, scenario],
+    mutationKey: [...board, 'write'],
     mutationFn: async (intent: AvailabilityIntent) => {
       const { jotform } = await setUnitAvailability(fetchWithAuth, {
         year,
@@ -258,7 +260,7 @@ export function useUnitAvailability({
    * to merge them.
    */
   const removal = useMutation({
-    mutationKey: ['write-in-removal', year, sessionCmId, scenario],
+    mutationKey: [...board, 'removal'],
     mutationFn: async (intent: WriteInRemovalIntent) => {
       await deleteWriteIn(fetchWithAuth, {
         year,
@@ -315,6 +317,12 @@ export function useUnitAvailability({
     [removeAsync, sessionCmId]
   )
 
+  // Both verbs, from the cache: see `useUnitMerge`.
+  const pending = useMutationState({
+    filters: { mutationKey: board, status: 'pending' },
+    select: (save) => (save.state.variables as { unitId: string }).unitId,
+  })
+
   return {
     setAvailability,
     removeWriteIn,
@@ -322,10 +330,6 @@ export function useUnitAvailability({
     // controls on this id, and a removal that did not report itself would
     // leave the × live for its whole round trip. Only one can be in flight
     // from a given card, because the first click disables the rest.
-    pendingUnitId: mutation.isPending
-      ? mutation.variables.unitId
-      : removal.isPending
-        ? removal.variables.unitId
-        : '',
+    pendingUnitId: pending.at(-1) ?? '',
   }
 }
