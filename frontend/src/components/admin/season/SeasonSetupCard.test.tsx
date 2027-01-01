@@ -20,12 +20,14 @@ import {
   factsPrice,
   fetchWithAuth,
   pricePuts,
+  putPaths,
   refusePut,
   resetBackend,
   update,
   type FactsPrice,
 } from '../../../test/seasonSetupBackend'
 import { storeSessionNames } from '../../../test/sessionNames'
+import { queryKeys } from '../../../utils/queryKeys'
 
 storeSessionNames()
 
@@ -216,6 +218,81 @@ describe('what staff typed', () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalled())
     expect(box('Session 2 Goal')).toHaveValue('120')
     expect(screen.getByText('1 change not saved')).toBeInTheDocument()
+  })
+})
+
+describe('a season picked while the save runs', () => {
+  const named = (short_name: string) => ({
+    cm_id: 1002,
+    name: 'Session 2',
+    session_type: 'main',
+    short_name,
+    tiny_name: '2',
+    named_as: '',
+  })
+  beforeEach(() => {
+    backend.names = { 2026: [named('Session 2')], 2027: [named('')] }
+    backend.facts[2026] = {
+      application_deadline: '2026-01-15',
+      locked: false,
+      prices: [factsPrice(1002, 3900)],
+    }
+  })
+  /** Hold the next fee PUT until the answer is let go. */
+  const holdFees = () => {
+    const answer = fetchWithAuth.getMockImplementation()
+    let release: () => void = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    fetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'PUT' && url.endsWith('/session-prices')) await held
+      return (await answer?.(url, init)) as unknown
+    })
+    return release
+  }
+
+  it('gets none of it: every part goes to the season Save was pressed in', async () => {
+    const release = holdFees()
+    const user = userEvent.setup()
+    const { showYear } = renderSeasonSetup(2027)
+    await user.type(await findBox('Session 2 Fee'), '4000')
+    fireEvent.change(screen.getByLabelText(/Aid deadline/), { target: { value: '2027-02-01' } })
+    await user.type(box('Session 2 Short name'), 'Second')
+    await user.click(saveButton())
+    await waitFor(() => expect(putPaths()).toHaveLength(1))
+    showYear(2026)
+    await screen.findByRole('heading', { name: 'Season 2026' })
+    release()
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Season 2027 saved'))
+    expect(putPaths()).toEqual(['2027/session-prices', '2027/aid-deadline', '2027/session-names'])
+    expect(backend.facts[2027]?.application_deadline).toBe('2027-02-01')
+    expect(backend.names[2027]?.[0]?.short_name).toBe('Second')
+    expect(backend.facts[2026]?.application_deadline).toBe('2026-01-15')
+    expect(backend.names[2026]?.[0]?.short_name).toBe('Session 2')
+  })
+
+  it('never shows the fees of the season that was saved', async () => {
+    const release = holdFees()
+    const user = userEvent.setup()
+    const { client, showYear } = renderSeasonSetup(2027)
+    await user.type(await findBox('Session 2 Fee'), '4000')
+    await user.click(saveButton())
+    await waitFor(() => expect(putPaths()).toHaveLength(1))
+    showYear(2026)
+    await waitFor(() => expect(box('Session 2 Fee')).toHaveValue('3,900'))
+    // The refresh after the save is slow, so what the save's own answer filled in is what stands.
+    const answer = fetchWithAuth.getMockImplementation()
+    fetchWithAuth.mockImplementation((url: string, init?: RequestInit) =>
+      init?.method === 'PUT' ? (answer?.(url, init) as unknown) : new Promise(() => {})
+    )
+    release()
+    await waitFor(() =>
+      expect(client.getQueryState(queryKeys.seasonFacts(2026))?.isInvalidated).toBe(true)
+    )
+    expect(client.getQueryData(queryKeys.seasonFacts(2026))).toMatchObject({ year: 2026 })
+    expect(client.getQueryData(queryKeys.seasonFacts(2027))).toMatchObject({
+      prices: expect.arrayContaining([expect.objectContaining({ cm_id: 1002, price: 4000 })]),
+    })
+    expect(box('Session 2 Fee')).toHaveValue('3,900')
   })
 })
 

@@ -42,12 +42,21 @@ export function useSeasonFacts(year: number) {
  * sentence. On success every read of the deadline refreshes, all through `invalidateAidMoneyQueries`: this key; the
  * approved rules (the milestones section's deadline is filled from here); the scenario and what-if reads (their Round 1
  * request set cuts on it); the reports (their "received through" date defaults to it); Today and the household reads.
+ *
+ * This save and the prices' take their season with each call, never from the hook: a mutation runs with the latest
+ * render's values, so one that starts, or ends, after staff picked another season would use that one.
  */
-export function useSetAidDeadline(year: number) {
+export function useSetAidDeadline() {
   const { fetchWithAuth } = useApiWithAuth()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (deadline: string | null): Promise<SeasonFacts> => {
+    mutationFn: async ({
+      year,
+      deadline,
+    }: {
+      year: number
+      deadline: string | null
+    }): Promise<SeasonFacts> => {
       const response = await fetchWithAuth(`/api/season-facts/${String(year)}/aid-deadline`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -57,7 +66,7 @@ export function useSetAidDeadline(year: number) {
         throw await toApiError(response, 'Could not save the deadline', SeasonFactsError)
       return (await response.json()) as SeasonFacts
     },
-    onSuccess: (facts) => {
+    onSuccess: (facts, { year }) => {
       queryClient.setQueryData(queryKeys.seasonFacts(year), facts)
     },
     onSettled: () => invalidateAidMoneyQueries(queryClient),
@@ -72,11 +81,17 @@ export function useSetAidDeadline(year: number) {
  * write); this key and the aid reads, which `invalidateAidMoneyQueries` covers (the approved rules and the scenario
  * reads price from the same session rows); and the what-if sensitivity read, which that refresh skips.
  */
-export function useSetSessionPrices(year: number) {
+export function useSetSessionPrices() {
   const { fetchWithAuth } = useApiWithAuth()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (prices: readonly SessionPriceIn[]): Promise<SeasonFacts> => {
+    mutationFn: async ({
+      year,
+      prices,
+    }: {
+      year: number
+      prices: readonly SessionPriceIn[]
+    }): Promise<SeasonFacts> => {
       const response = await fetchWithAuth(`/api/season-facts/${String(year)}/session-prices`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -86,7 +101,7 @@ export function useSetSessionPrices(year: number) {
         throw await toApiError(response, 'Could not save the prices', SeasonFactsError)
       return (await response.json()) as SeasonFacts
     },
-    onSuccess: (facts) => {
+    onSuccess: (facts, { year }) => {
       queryClient.setQueryData(queryKeys.seasonFacts(year), facts)
     },
     onSettled: () =>

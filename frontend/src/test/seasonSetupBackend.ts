@@ -163,6 +163,12 @@ export function refusePut(urlEnd: string, status: number, detail: string) {
   )
 }
 
+/** Where every season-facts PUT went, in order: "2027/session-prices". */
+export const putPaths = () =>
+  fetchWithAuth.mock.calls
+    .filter((c) => (c[1] as RequestInit | undefined)?.method === 'PUT')
+    .map((c) => String(c[0]).replace('/api/season-facts/', ''))
+
 /** The bodies of every session-prices PUT, in order. */
 export const pricePuts = () =>
   fetchWithAuth.mock.calls

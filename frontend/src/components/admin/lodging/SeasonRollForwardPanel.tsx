@@ -136,7 +136,7 @@ export function SeasonRollForwardPanel() {
       // panel's own preview key, so there is nothing extra to remember here.
       invalidateLodgingRegistryQueries(queryClient)
       toast.success(
-        `Carried forward ${String(plan.units_to_create)} units and ${String(plan.areas_to_create)} areas from ${String(fromYear)}`
+        `Carried forward ${String(plan.units_to_create)} units and ${String(plan.areas_to_create)} areas from ${String(plan.from_year)}`
       )
     },
     onError: (error) => {

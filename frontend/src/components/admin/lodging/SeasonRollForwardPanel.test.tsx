@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
+import toast from 'react-hot-toast'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { CurrentYearContext, type CurrentYearContextType } from '../../../hooks/useCurrentYear'
@@ -116,6 +117,35 @@ describe('SeasonRollForwardPanel', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
 
     fetchSpy.mockRestore()
+  })
+
+  it('names the season it copied from, whatever season is picked while it runs', async () => {
+    const user = userEvent.setup()
+    const plan = { ...DEFAULT_PLAN, units_to_create: 1, unit_codes: ['test-unit-b'] }
+    let release: () => void = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    mockFetchWithAuth.mockImplementation(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') await held
+      return { ok: true, json: () => Promise.resolve(plan) }
+    })
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const tree = (currentYear: number) => (
+      <QueryClientProvider client={queryClient}>
+        <CurrentYearContext.Provider value={{ ...YEAR_CONTEXT, currentYear }}>
+          <SeasonRollForwardPanel />
+        </CurrentYearContext.Provider>
+      </QueryClientProvider>
+    )
+    const { rerender } = render(tree(2027))
+    await user.click(await screen.findByRole('button', { name: /carry 1 forward/i }))
+    rerender(tree(2026))
+    await screen.findByText(/as a starting point for 2026/)
+    release()
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith('Carried forward 1 units and 0 areas from 2026')
+    )
   })
 
   it('reports what will be created before anything is written', async () => {

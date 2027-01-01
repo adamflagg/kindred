@@ -15,6 +15,7 @@ import {
   factsPrice,
   getFullList,
   pricePuts,
+  putPaths,
   refusePut,
   resetBackend,
   update,
@@ -651,6 +652,30 @@ describe('what someone else saves while the panel is open', () => {
     release()
     await waitFor(() => expect(update).toHaveBeenCalled())
     expect(update.mock.calls.map((c) => c[0] as string)).toEqual(['row2026'])
+  })
+
+  it('and the fees, which go last, land in the season copied into too', async () => {
+    backend.sessions = [...SESSIONS, session(2027, 1001, 'Session 1')]
+    const { user, showYear } = await open()
+    await copyButton()
+    await user.click(tick(FEES))
+    let release: () => void = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const write = create.getMockImplementation()
+    create.mockImplementation(async (...args: unknown[]) => {
+      await held
+      return write?.(...args) as unknown
+    })
+    await user.click(await copyButton())
+    await waitFor(() => expect(create).toHaveBeenCalled())
+    showYear(2027)
+    await screen.findByRole('heading', { name: 'Season 2027' })
+    release()
+    await waitFor(() => expect(toast.success).toHaveBeenCalled())
+    expect(putPaths()).toEqual(['2026/session-prices'])
+    expect(backend.facts[2027]?.prices ?? []).toEqual([])
   })
 
   it('a failed check writes nothing, and says why', async () => {
