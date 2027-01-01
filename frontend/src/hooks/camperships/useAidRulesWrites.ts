@@ -57,6 +57,8 @@ function useRulesWrite<Vars, Out>(
   // A done season's unlock reason (spec §11.3); null outside a Season page and while locked.
   const { pastSeasonReason } = useSeasonChrome()
   return useMutation({
+    // The season it belongs to: without it, one held while offline goes to the season on screen by then.
+    mutationKey: ['aid-rules-write', year],
     mutationFn: (vars: Vars) => write(fetchWithAuth, year, vars, pastSeasonReason),
     onSettled: () => invalidateAidRulesQueries(queryClient, { priced }),
   })

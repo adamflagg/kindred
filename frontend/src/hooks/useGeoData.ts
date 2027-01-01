@@ -5,7 +5,7 @@
  */
 
 import { useEffect } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useIsMutating, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from '../kit/toast'
 import { formatCount } from '../utils/numberFormat'
 import { queryKeys, userDataOptions, syncDataOptions } from '../utils/queryKeys'
@@ -135,6 +135,8 @@ interface GeoSave<TData, TInput> {
   saved?: (input: TInput) => string | null
   /** Said instead of `saved` by a save whose answer decides the words. */
   done?: (data: TData, input: TInput) => void
+  /** The list a save belongs to, when its input does not name it: see `useLodgingPlacement`. */
+  board?: readonly unknown[]
 }
 
 /** A save that gave campers another name: the page shows that at once, Analytics only after a sync. */
@@ -162,10 +164,15 @@ export function useGeoSave<TData, TInput>({
   refused,
   saved = () => null,
   done,
+  board,
 }: GeoSave<TData, TInput>) {
   const queryClient = useQueryClient()
   const { fetchWithAuth } = useApiWithAuth()
-  return useMutation({
+  const mutationKey = ['geo-save', ...(board ?? [])]
+  // From the cache, not the mutation: see `useUnitMerge`.
+  const saving = useIsMutating({ mutationKey })
+  const mutation = useMutation({
+    ...(board && { mutationKey }),
     mutationFn: (input: TInput) => save(input, fetchWithAuth),
     onSuccess: (data, input) => {
       done?.(data, input)
@@ -179,6 +186,7 @@ export function useGeoSave<TData, TInput>({
       void queryClient.invalidateQueries({ queryKey: queryKeys.geoPrefix() })
     },
   })
+  return { ...mutation, isPending: board ? saving > 0 : mutation.isPending }
 }
 
 export function useCreateOverride() {
@@ -235,6 +243,7 @@ function sayWhatWasPlaced(
 
 export function useBatchResolveCoords(category: string, year: number) {
   return useGeoSave({
+    board: ['fill-in', category, year],
     save: (_listed: string[] | undefined, fetchWithAuth) =>
       geoService.batchResolveCoords(category, year, fetchWithAuth),
     done: sayWhatWasPlaced,
@@ -244,6 +253,7 @@ export function useBatchResolveCoords(category: string, year: number) {
 
 export function useMergeCanonical(category: string, year: number) {
   return useGeoSave({
+    board: ['merge', category, year],
     save: (data: { canonicalName: string; target: string }, fetchWithAuth) =>
       mergeCanonical(data.canonicalName, { target: data.target, category, year }, fetchWithAuth),
     saved: () => RENAMED,
@@ -252,6 +262,7 @@ export function useMergeCanonical(category: string, year: number) {
 
 export function useApproveSuggested(category: string, year: number) {
   return useGeoSave({
+    board: ['approve', category, year],
     save: (
       data: { canonicalName: string; city?: string; state?: string; country?: string },
       fetchWithAuth
@@ -261,6 +272,7 @@ export function useApproveSuggested(category: string, year: number) {
 
 export function useRejectSuggested(category: string, year: number) {
   return useGeoSave({
+    board: ['reject', category, year],
     save: (data: { canonicalName: string }, fetchWithAuth) =>
       rejectSuggested(data.canonicalName, { category, year }, fetchWithAuth),
   })

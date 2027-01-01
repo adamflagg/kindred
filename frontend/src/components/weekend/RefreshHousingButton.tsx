@@ -119,12 +119,9 @@ export function RefreshHousingButton({ session }: RefreshHousingButtonProps) {
   })
 
   const startRefresh = useMutation({
-    mutationFn: () =>
-      syncService.refreshFamilyCamp(
-        fetchWithAuth,
-        session.session_cm_id,
-        seasonToSync(queryClient, currentYear)
-      ),
+    // The weekend comes with the press: one held while offline runs with the latest render's values.
+    mutationFn: ({ sessionCmId, year }: { sessionCmId: number; year: number }) =>
+      syncService.refreshFamilyCamp(fetchWithAuth, sessionCmId, seasonToSync(queryClient, year)),
     onError: (error: Error) => {
       // The POST never started a chain, so the detector must be disarmed or it
       // would sit forcing polling for its whole arming window.
@@ -182,7 +179,7 @@ export function RefreshHousingButton({ session }: RefreshHousingButtonProps) {
             <button
               onClick={() => {
                 void run.start()
-                startRefresh.mutate()
+                startRefresh.mutate({ sessionCmId: session.session_cm_id, year: currentYear })
                 setIsModalOpen(false)
               }}
               className={KIT_BTN}

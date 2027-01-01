@@ -77,7 +77,7 @@ import { Chip } from '../../kit/Chip'
 import { EmptyPanel, StateLine } from '../../kit/States'
 import { Trash2, X } from 'lucide-react'
 import clsx from 'clsx'
-import { Fragment, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 
 import { QueryGuard } from '../../kit/QueryGuard'
 import { useFriendGroupMutations, useWeekendFriendGroups } from '../../hooks/useWeekendFriendGroups'
@@ -451,12 +451,23 @@ export function WeekendFriendGroups({
    */
   const weekend = `${String(year)}:${String(sessionCmId)}`
   const [lastWeekend, setLastWeekend] = useState(weekend)
+  // Counts the weekends opened: one left and opened again starts with nothing picked, so it is another visit.
+  const [visit, setVisit] = useState(0)
   if (lastWeekend !== weekend) {
     setLastWeekend(weekend)
+    setVisit(visit + 1)
     setSelectedIds(new Set())
     setName('')
     setColor(null)
   }
+  // For a warning or a save that ends later: whether what it began in is still on screen. A warning goes with its
+  // weekend: confirmed on the next one, its save would be taken for that one's.
+  const visitShown = useRef(visit)
+  const { onCancel: cancelWarning } = conflictConfirm.dialogState
+  useEffect(() => {
+    visitShown.current = visit
+    cancelWarning()
+  }, [visit, cancelWarning])
 
   // Rotates by how many groups the weekend already has, exactly as summer's
   // does, until staff pick one. At component scope rather than inside the
@@ -511,6 +522,7 @@ export function WeekendFriendGroups({
     targetGroupId: string,
     targetGroupName: string
   ): Promise<boolean> {
+    if (visitShown.current !== visit) return false
     const existingGroup = householdToGroup.get(party.household_cm_id ?? 0)
     if (!existingGroup || existingGroup.group_id === targetGroupId) return true
     const outcome = await conflictConfirm.confirmAdd({
@@ -593,7 +605,8 @@ export function WeekendFriendGroups({
         toAdd.push(cmId)
       }
 
-      if (toAdd.length === 0) return // nothing confirmed and nothing new — leave the selection as-is
+      // Nothing confirmed and nothing new, or another weekend opened under the warning: leave the selection as-is
+      if (toAdd.length === 0 || visitShown.current !== visit) return
 
       try {
         await updateGroupAsync(targetGroupId, {
@@ -602,7 +615,7 @@ export function WeekendFriendGroups({
         // Only once every household staff picked actually landed — summer
         // clears pending on `allSucceeded` for the same reason: a partial
         // add with the selection thrown away leaves nothing to retry from.
-        if (allConfirmed) clearSelection()
+        if (allConfirmed && visitShown.current === visit) clearSelection()
       } catch {
         // Leave the selection intact on failure, exactly as "keeps the
         // selection when the create FAILS" does above — the mutation's own

@@ -275,6 +275,26 @@ describe('the Copy panel', () => {
     )
   })
 
+  it('Limited at refused is named itself, not as grades', async () => {
+    backend.config = [
+      ...GRADES,
+      configRow('session_availability', 2025, 'limited_threshold', 85, 'thr'),
+    ]
+    const works = create.getMockImplementation()
+    create.mockImplementation((payload: { config_key: string }) =>
+      payload.config_key === 'limited_threshold'
+        ? Promise.reject(new Error('Not allowed.'))
+        : (works?.(payload) as unknown)
+    )
+    const { user } = await open()
+    await user.click(await copyButton())
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'Season 2026: Limited at not copied: Not allowed. Copied: grades.'
+      )
+    )
+  })
+
   it('a value already set is left alone and said so', async () => {
     backend.config.push(configRow('registration', 2026, 'priority_reg_date', '2025-11-09'))
     const { user } = await open()
@@ -348,7 +368,11 @@ describe('the Copy panel', () => {
     )
     const { user } = await open()
     await user.click(await copyButton())
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to copy: Not allowed.'))
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'Season 2026: Goals not copied: Not allowed. Copied: registration dates, grades.'
+      )
+    )
     await waitFor(() => expect(screen.getByLabelText('Priority')).toHaveValue('2025-11-10'))
     // Open still, offering only what is left.
     expect(await copyButton()).toHaveTextContent('Copy 1 Value')
@@ -479,6 +503,31 @@ describe('Max', () => {
     expect(create).not.toHaveBeenCalled()
     expect(update).toHaveBeenCalledTimes(1)
   })
+
+  it.each([
+    ['grades and Max', [] as Array<ReturnType<typeof configRow>>],
+    // The grades are there already, so only the Max is copied.
+    [
+      'Max',
+      ['1001', '1002'].map((id) => configRow('session_availability', 2026, id, range(4, 8), id)),
+    ],
+  ])(
+    'when the fees after them are refused, the message names what was copied: %s',
+    async (copied, held) => {
+      backend.config.push(...held)
+      refusePut('/session-prices', 409, 'Round 1 has posted: session prices are locked.')
+      const { user } = await open()
+      await waitFor(() => expect(tick(CAPS)).toBeEnabled())
+      await user.click(tick(CAPS))
+      await user.click(tick(FEES))
+      await user.click(await copyButton())
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          `Season 2026: Fees not copied: Round 1 has posted: session prices are locked. Copied: ${copied}.`
+        )
+      )
+    }
+  )
 
   it('have no line when last year has none', async () => {
     backend.config = [lastYear(null)]
@@ -683,7 +732,9 @@ describe('what someone else saves while the panel is open', () => {
     await copyButton()
     getFullList.mockRejectedValue(new Error('timeout'))
     await user.click(await copyButton())
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to copy: timeout'))
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Season 2026: Failed to copy: timeout')
+    )
     expect(configWrites()).toEqual([])
   })
 })
@@ -842,7 +893,7 @@ describe("last year's fees, once ticked", () => {
     expect(JSON.stringify(configWrites())).not.toContain('session_fee')
   })
 
-  it('a refused fee leaves the rest saved, and says why', async () => {
+  it('a refused fee leaves the rest saved, and says why and what was copied', async () => {
     refusePut('/session-prices', 409, 'Round 1 has posted: session prices are locked.')
     const { user } = await open()
     await copyButton()
@@ -850,7 +901,7 @@ describe("last year's fees, once ticked", () => {
     await user.click(await copyButton())
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
-        'Failed to copy: Round 1 has posted: session prices are locked.'
+        'Season 2026: Fees not copied: Round 1 has posted: session prices are locked. Copied: registration dates, grades, goals.'
       )
     )
     expect(written()).toContain('session_1001')

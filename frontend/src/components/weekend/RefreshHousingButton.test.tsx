@@ -11,7 +11,7 @@
  */
 import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
+import { onlineManager, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import type { SyncStatusResponse } from '../../hooks/useSyncStatusAPI'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
 import { queryKeys } from '../../utils/queryKeys'
@@ -273,6 +273,48 @@ describe('RefreshHousingButton — resting and the press modal', () => {
       undefined
     )
   })
+})
+
+describe('RefreshHousingButton — pressed without a connection', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    setStatus(status())
+    return () => {
+      onlineManager.setOnline(true)
+      viewedYear = 2026
+    }
+  })
+
+  it.each([
+    ['weekend', { ...TEST_SESSION, session_cm_id: 901 }, 2025],
+    ['season', TEST_SESSION, 2026],
+  ])(
+    'refreshes the weekend it was pressed on when another %s is open once it is back',
+    async (_what, next, nextYear) => {
+      viewedYear = 2025
+      const { client, rerender } = renderButton()
+      onlineManager.setOnline(false)
+      fireEvent.click(screen.getByRole('button', { name: /Refresh Housing/i }))
+      fireEvent.click(screen.getByRole('button', { name: /Start refresh/i }))
+      await settlePress()
+      viewedYear = nextYear
+      rerender(
+        <QueryClientProvider client={client}>
+          <RosterProbe />
+          <RefreshHousingButton session={next} />
+        </QueryClientProvider>
+      )
+      expect(refreshFamilyCamp).not.toHaveBeenCalled()
+      await act(async () => onlineManager.setOnline(true))
+
+      await waitFor(() => expect(refreshFamilyCamp).toHaveBeenCalledTimes(1))
+      expect(refreshFamilyCamp).toHaveBeenCalledWith(
+        fetchWithAuth,
+        TEST_SESSION.session_cm_id,
+        2025
+      )
+    }
+  )
 })
 
 describe('RefreshHousingButton — scoped to the weekend in view (kindred#2601)', () => {

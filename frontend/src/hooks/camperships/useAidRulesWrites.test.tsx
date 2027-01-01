@@ -1,6 +1,6 @@
 /** The Rules tab's writes: through fetchWithAuth, each body as sent, and what each refreshes on settle. */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, renderHook } from '@testing-library/react'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 
@@ -29,7 +29,8 @@ vi.mock('../../lib/pocketbase', () => ({
 vi.mock('../../contexts/AuthContext', () => ({
   useAuth: () => ({ isLoading: false, user: { id: 'u1' } }),
 }))
-vi.mock('../useCurrentYear', () => ({ useYear: () => 2027 }))
+let year = 2027
+vi.mock('../useCurrentYear', () => ({ useYear: () => year }))
 
 let client: QueryClient
 let fetchSpy: MockInstance<typeof fetch>
@@ -46,7 +47,10 @@ beforeEach(() => {
       Promise.resolve(new Response(JSON.stringify(rulesDraft()), { status: 200 }))
     )
 })
-afterEach(() => fetchSpy.mockRestore())
+afterEach(() => {
+  fetchSpy.mockRestore()
+  year = 2027
+})
 
 const sent = () => {
   const [url, options] = fetchSpy.mock.calls[0] as [string, RequestInit]
@@ -60,6 +64,73 @@ const sent = () => {
 
 const refreshed = (spy: MockInstance, ...key: string[]) =>
   expect(spy).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ['financial-aid', ...key] }))
+
+describe('a rules save pressed without a connection', () => {
+  const body = { base_version: 4, content: {}, ...savePrecondition(rulesDraft(), 'awards') }
+  const note = { note: 'Board', ...approvePrecondition(rulesDraft(), ['awards']) }
+  /** Each save, as a hook that answers with the press of its button. */
+  const SAVES: Array<[string, () => () => Promise<unknown>]> = [
+    [
+      'a section',
+      function useSave() {
+        const { mutateAsync } = useAidSaveRulesSection()
+        return () => mutateAsync({ section: 'awards', body })
+      },
+    ],
+    [
+      'programs and costs',
+      function useSave() {
+        const { mutateAsync } = useAidSaveRulesSections()
+        return () => mutateAsync({} as Parameters<typeof mutateAsync>[0])
+      },
+    ],
+    [
+      'an approval',
+      function useSave() {
+        const { mutateAsync } = useAidApproveRules()
+        return () =>
+          mutateAsync({ version: 4, body: note } as unknown as Parameters<typeof mutateAsync>[0])
+      },
+    ],
+    [
+      'a start from last year',
+      function useSave() {
+        const { mutateAsync } = useAidStartRulesFromLastYear()
+        return () => mutateAsync(undefined)
+      },
+    ],
+    [
+      'a discard',
+      function useSave() {
+        const { mutateAsync } = useAidDiscardRulesDraft()
+        return () => mutateAsync({ base_version: 4 })
+      },
+    ],
+  ]
+
+  it.each(SAVES)('%s goes to the season it was pressed in', async (_what, useSave) => {
+    onlineManager.setOnline(false)
+    let saving: Promise<unknown> = Promise.resolve()
+    try {
+      const { result, rerender } = renderHook(useSave, { wrapper })
+      act(() => {
+        saving = result.current()
+      })
+      await waitFor(() => expect(client.isMutating()).toBe(1))
+      year = 2026
+      rerender()
+      expect(fetchSpy).not.toHaveBeenCalled()
+    } finally {
+      await act(async () => {
+        onlineManager.setOnline(true)
+        await saving
+      })
+    }
+    expect(fetchSpy.mock.calls.map(([url]) => String(url))).toEqual([
+      expect.stringContaining('/rules/2027'),
+    ])
+  })
+})
 
 describe('precondition (the only file that knows the field)', () => {
   it("savePrecondition is the section's own fingerprint", () => {

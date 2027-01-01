@@ -28,6 +28,14 @@ import { refreshConfigReads } from './useSeasonSetup'
 export const COPY_GROUPS = ['dates', 'grades', 'caps', 'goals', 'fees'] as const
 export type CopyGroup = (typeof COPY_GROUPS)[number]
 
+export interface CopyOutcome {
+  /** How many values were written. */
+  values: number
+  /** The parts written, the failed one too when some of its rows were. */
+  saved: string[]
+  failed: { part: string; message: string } | null
+}
+
 interface CopySession extends SessionData {
   retired_at?: string | null
 }
@@ -252,19 +260,30 @@ export function useCopyFromLastYear(year: number, open: boolean) {
     )
   }
 
-  /** Write the ticked groups' blanks, and answer how many values that was. A refusal rejects with the server's words. */
-  const copy = async (groups: ReadonlySet<CopyGroup>): Promise<number> => {
+  /** Write the ticked groups' blanks, and stop at the first one refused. A failed check rejects: nothing was written. */
+  const copy = async (groups: ReadonlySet<CopyGroup>): Promise<CopyOutcome> => {
+    const outcome: CopyOutcome = { values: 0, saved: [], failed: null }
     const from = await readAgain()
-    if (from === null) return 0
+    if (from === null) return outcome
     const config = pb.collection('config')
     const subcategory = String(year)
-    let copied = 0
-    const written = { any: false }
-    const write = async (request: Promise<unknown>, values = 1) => {
+    const written = { any: false, part: '' }
+    const write = async (part: string, request: Promise<unknown>, values = 1) => {
       written.any = true
+      written.part = part
       await request
-      copied += values
+      outcome.values += values
+      if (!outcome.saved.includes(part)) outcome.saved.push(part)
     }
+    const refuse = (e: unknown) => {
+      const message = e instanceof Error ? e.message : 'Unknown error'
+      outcome.failed = { part: written.part, message }
+    }
+    const blanks = copyCounts(from, groups)
+    const figures = [
+      ...(groups.has('grades') && blanks.grades > 0 ? ['grades'] : []),
+      ...(groups.has('caps') && blanks.caps > 0 ? ['Max'] : []),
+    ].join(' and ')
     /** Create the row, or fill in place one that is there and lacks the value. */
     const writeRow = (category: string, config_key: string, id: string | null, value: unknown) =>
       id === null
@@ -273,6 +292,7 @@ export function useCopyFromLastYear(year: number, open: boolean) {
     try {
       for (const item of groups.has('dates') ? from.registrationDates.filter(isBlank) : [])
         await write(
+          'registration dates',
           config.create({
             category: 'registration',
             subcategory,
@@ -290,31 +310,35 @@ export function useCopyFromLastYear(year: number, open: boolean) {
       // Grades and a Max share a row, so ticking both makes one write.
       for (const row of figureWrites(from, groups))
         await write(
+          figures,
           writeRow('session_availability', row.configKey, row.recordId, row.value),
           row.values
         )
       if (groups.has('grades') && from.threshold?.existingValue === null)
         await write(
+          'limited at',
           writeRow('session_availability', 'limited_threshold', null, from.threshold.newValue)
         )
       const { goals: refused } = leftOutPairs(from, groups)
       const goals = from.budgetItems.filter((i) => isBlank(i) && !refused.has(i))
       for (const item of groups.has('goals') ? goals : [])
-        await write(writeRow('budget', item.newConfigKey, item.existingRecordId, item.writeValue))
+        await write(
+          'goals',
+          writeRow('budget', item.newConfigKey, item.existingRecordId, item.writeValue)
+        )
+    } catch (e) {
+      refuse(e)
     } finally {
       if (written.any) await refreshConfigReads(queryClient, year, groups.has('dates'))
     }
     // Fees go last, in one PUT that is all or nothing, so a refused one (the season locked since the panel opened)
     // leaves the values above already saved and refreshed.
     const fees = groups.has('fees') ? from.priceItems.filter((p) => !p.existing) : []
-    if (fees.length > 0) {
-      await setPrices.mutateAsync({
-        year,
-        prices: fees.map((p) => ({ cm_id: p.targetCmId, ...p.previous })),
-      })
-      copied += fees.length
+    if (fees.length > 0 && outcome.failed === null) {
+      const prices = fees.map((p) => ({ cm_id: p.targetCmId, ...p.previous }))
+      await write('fees', setPrices.mutateAsync({ year, prices }), fees.length).catch(refuse)
     }
-    return copied
+    return outcome
   }
 
   const reads = [

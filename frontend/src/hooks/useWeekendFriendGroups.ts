@@ -33,7 +33,7 @@
  * hook in `useWeekendRoster.ts` documents.
  */
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import toast from '../kit/toast'
 
@@ -146,11 +146,17 @@ export function useFriendGroupMutations(year: number, sessionCmId: number): Frie
     () =>
       queryClient.invalidateQueries({
         queryKey: queryKeys.weekendFriendGroups(year, sessionCmId),
+        // Also when staff opened another weekend meanwhile: this one must not come back with the list of before the save.
+        refetchType: 'all',
       }),
     [queryClient, year, sessionCmId]
   )
 
+  // The weekend each belongs to: see `useLodgingPlacement`.
+  const board = ['weekend-friend-group', year, sessionCmId]
+
   const create = useMutation({
+    mutationKey: [...board, 'create'],
     mutationFn: (body: FriendGroupCreate) => createFriendGroup(fetchWithAuth, body),
     onSuccess: async () => {
       // NO SUCCESS TOAST — see the note at the top of this file. The group
@@ -171,6 +177,7 @@ export function useFriendGroupMutations(year: number, sessionCmId: number): Frie
   })
 
   const update = useMutation({
+    mutationKey: [...board, 'update'],
     mutationFn: ({ groupId, body }: { groupId: string; body: FriendGroupUpdate }) =>
       updateFriendGroup(fetchWithAuth, groupId, body),
     onSuccess: async () => {
@@ -180,12 +187,16 @@ export function useFriendGroupMutations(year: number, sessionCmId: number): Frie
   })
 
   const remove = useMutation({
+    mutationKey: [...board, 'remove'],
     mutationFn: (groupId: string) => deleteFriendGroup(fetchWithAuth, groupId),
     onSuccess: async () => {
       await invalidate()
     },
     onError: (error: Error) => toast.error(error.message),
   })
+
+  // From the cache, not the three above: see `useUnitMerge`.
+  const saving = useIsMutating({ mutationKey: board })
 
   return {
     createGroup: (body: FriendGroupCreate, options?: MutationCallbacks) => {
@@ -197,6 +208,6 @@ export function useFriendGroupMutations(year: number, sessionCmId: number): Frie
     updateGroupAsync: (groupId: string, body: FriendGroupUpdate) =>
       update.mutateAsync({ groupId, body }),
     deleteGroup: remove.mutate,
-    isPending: create.isPending || update.isPending || remove.isPending,
+    isPending: saving > 0,
   }
 }

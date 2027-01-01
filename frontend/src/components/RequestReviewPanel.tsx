@@ -195,8 +195,8 @@ export default function RequestReviewPanel({
   // kindred#2538: always-mounted, and this one genuinely needs the retained
   // SNAPSHOT rather than just an open flag. The old gate was
   // `showMergeModal && mergeEligibility.canMerge`, and `canMerge` is derived
-  // from `selectedRequests` -- so the success path's `setSelectedRequests(new
-  // Set())` flipped the gate false and yanked the dialog out mid-fade. The
+  // from `selectedRequests` -- so the success path unticking the merged
+  // requests flipped the gate false and yanked the dialog out mid-fade. The
   // snapshot holds the pair being merged through the close.
   const mergeDialog = useRetainedDialog<{
     requests: BunkRequestsResponse[]
@@ -734,13 +734,20 @@ export default function RequestReviewPanel({
     },
   })
 
+  const untick = (done: ReadonlySet<string>) =>
+    setSelectedRequests((ticked) => new Set([...ticked].filter((id) => !done.has(id))))
+
   const bulkUpdateMutation = useMutation({
     mutationFn: async ({
       ids,
       updates,
+      requests,
     }: {
       ids: string[]
       updates: Partial<BunkRequestsResponse>
+      /** As listed at the click, with their names: staff can open another session before the save runs or ends. */
+      requests: BunkRequestsResponse[]
+      nameOf: (requesterId: number) => string
     }) => {
       // A→A skip: bulk actions select rows en masse, and the selection may
       // include rows already in the target state (e.g. bulk-approve over a
@@ -763,24 +770,28 @@ export default function RequestReviewPanel({
         ({ id }) => pb.collection('bunk_requests').update(id, { ...updates, staff_touched: true })
       )
     },
-    onSuccess: ({ saved, failed }) => {
+    onSuccess: ({ saved, failed }, { ids, requests, nameOf }) => {
       // Refresh even when some failed: the others are saved.
       invalidateRequestQueries(queryClient)
-      // What failed stays selected, so the same button tries it again.
-      setSelectedRequests(new Set(failed))
+      // Only what is done is unticked, so what failed or was left out stays, and another session's ticks are not touched.
+      const done = new Set(ids.filter((id) => !failed.includes(id)))
+      untick(done)
       if (failed.length === 0) {
         toast.success('Requests updated')
         return
       }
       const names = failed.map((id) => {
         const requesterId = requests.find((r: BunkRequestsResponse) => r.id === id)?.requester_id
-        return requesterId === undefined ? 'a request' : requesterNameOf(requesterId)
+        return requesterId === undefined ? 'a request' : nameOf(requesterId)
       })
       const shown = names.slice(0, MAX_FAILED_NAMES).join(', ')
       const more = names.length - MAX_FAILED_NAMES
       toast.error(
         `${failed.length} of ${saved.length + failed.length} requests not updated: ` +
-          `${shown}${more > 0 ? ` and ${more} more` : ''}. Still selected, so you can try again.`
+          `${shown}${more > 0 ? ` and ${more} more` : ''}.` +
+          (failed.every((id) => selectedRequests.has(id))
+            ? ' Still selected, so you can try again.'
+            : '')
       )
     },
   })
@@ -839,7 +850,7 @@ export default function RequestReviewPanel({
     })
 
   const handleBulkConfirm = useCallback(
-    (action: 'approve' | 'decline', ids: string[], leftOut: string[]) => {
+    (action: 'approve' | 'decline', ids: string[]) => {
       if (ids.length === 0) return
       const priors = requests.filter((r: BunkRequestsResponse) => ids.includes(r.id))
       // Bulk decline writes `status: 'declined'` only — `disposition_reason`
@@ -847,28 +858,26 @@ export default function RequestReviewPanel({
       const updates: Partial<BunkRequestsResponse> =
         action === 'approve' ? { status: 'resolved' } : { status: 'declined' }
       const labelVerb = action === 'approve' ? 'approval' : 'decline'
-      bulkUpdateMutation.mutate(
-        { ids, updates },
-        {
-          onSuccess: ({ saved, failed }) => {
-            if (leftOut.length > 0) setSelectedRequests(new Set([...failed, ...leftOut]))
-            // Only what this action changed. A row that failed, or already had the status, has nothing to undo.
-            const undo = priors.filter((r) => saved.includes(r.id))
-            if (undo.length === 0) return
-            undoStack.push({
-              id: `bulk-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-              label: `Reverted ${labelVerb} of ${undo.length} request${undo.length === 1 ? '' : 's'}`,
-              inverse: async () => {
-                const { failed } = await saveEachRequest(undo, undoStatus)
-                invalidateRequestQueries(queryClient)
-                if (failed.length > 0) throw new Error(`${failed.length} requests not reverted`)
-              },
-            })
-          },
-        }
+      // `mutateAsync`, not `mutate`'s callbacks: those run only for the latest press, and an earlier one is undone too.
+      bulkUpdateMutation.mutateAsync({ ids, updates, requests, nameOf: requesterNameOf }).then(
+        ({ saved }) => {
+          // Only what this action changed. A row that failed, or already had the status, has nothing to undo.
+          const undo = priors.filter((r) => saved.includes(r.id))
+          if (undo.length === 0) return
+          undoStack.push({
+            id: `bulk-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            label: `Reverted ${labelVerb} of ${undo.length} request${undo.length === 1 ? '' : 's'}`,
+            inverse: async () => {
+              const { failed } = await saveEachRequest(undo, undoStatus)
+              invalidateRequestQueries(queryClient)
+              if (failed.length > 0) throw new Error(`${failed.length} requests not reverted`)
+            },
+          })
+        },
+        () => undefined // Said by the app's own handler for a failed save.
       )
     },
-    [requests, bulkUpdateMutation, undoStack, queryClient]
+    [requests, requesterNameOf, bulkUpdateMutation, undoStack, queryClient]
   )
 
   // Handlers
@@ -1640,7 +1649,8 @@ export default function RequestReviewPanel({
             offer={mergeDialog.data.offer}
             onMergeComplete={() => {
               mergeDialog.close()
-              setSelectedRequests(new Set())
+              // Only the merged ones: staff may have opened another session since.
+              untick(new Set(mergeDialog.data?.requests.map((r) => r.id)))
               toast.success('Requests merged successfully')
             }}
           />
@@ -1794,7 +1804,7 @@ export default function RequestReviewPanel({
               <button
                 type="button"
                 onClick={() => {
-                  handleBulkConfirm(bulkConfirm.action, bulkConfirm.ids, bulkConfirm.leftOut)
+                  handleBulkConfirm(bulkConfirm.action, bulkConfirm.ids)
                   setBulkConfirm(null)
                 }}
                 className={bulkConfirm.action === 'approve' ? KIT_BTN : KIT_BTN_DANGER}
