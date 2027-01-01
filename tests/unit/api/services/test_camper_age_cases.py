@@ -8,6 +8,7 @@ first day of the camper's session, whatever today is.
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime
@@ -51,8 +52,8 @@ def enrolled(cm_id: int, starts: str, born: str, *, session: int = SESSION) -> S
             "person": SimpleNamespace(
                 id=f"per{cm_id}",
                 cm_id=cm_id,
-                first_name="Olivia",
-                last_name="Chen",
+                first_name="Pilar",
+                last_name="Birdsong",
                 grade=5,
                 gender="F",
                 birthdate=f"{born} 00:00:00.000Z" if born else "",
@@ -135,3 +136,13 @@ async def test_a_past_session_with_no_first_day_keeps_todays_age() -> None:
         (person,) = optimize_people(2026, row)
         assert person.age == pytest.approx(10.06)
         assert await check_bunking_ages(2026, row) == [person.age]
+
+
+def test_an_unreadable_birthdate_is_logged_once_however_often_optimize_reads_the_age(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The age checks read it for every cabin: one bad row must not fill the log of a run."""
+    (person,) = optimize_people(2027, enrolled(5001, "2027-06-20", "not-a-date"))
+    with caplog.at_level(logging.ERROR, logger="bunking.camper_age"):
+        assert [person.age for _ in range(3)] == [None, None, None]
+    assert [r.name for r in caplog.records if r.levelno >= logging.ERROR] == ["bunking.camper_age"]

@@ -4,6 +4,7 @@ No transformation needed.
 """
 
 from datetime import date
+from functools import cached_property
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -46,11 +47,12 @@ class DirectPerson(BaseModel):
     # The day the age is read on: a past season's session start (`past_ages_as_of`), None for today.
     age_day: date | None = None
 
-    @property
+    @cached_property
     def age(self) -> float | None:
         """Age in CampMinder format (12.02 for 12 years, 2 months), today or on `age_day`, as Check Bunking reads it.
 
         None with no readable birthdate: the age checks leave that camper out.
+        Worked out once: the age checks read it for every cabin, and an unreadable birthdate logs an error each time.
         """
         return calculate_age(self.birthdate, self.age_day)
 
