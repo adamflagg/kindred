@@ -7,7 +7,6 @@ against constraints and rules.
 
 import asyncio
 from dataclasses import dataclass
-from datetime import date, datetime
 from itertools import batched
 from typing import Any
 
@@ -20,7 +19,7 @@ from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
 from bunking.auth_middleware import AuthUser
 from bunking.bunking_validator import BunkingValidator, HistoricalBunkingRecord
-from bunking.camp_time import pacific_today
+from bunking.camper_age import calculate_age
 from bunking.config import ConfigLoader
 from bunking.logging_config import get_logger
 from bunking.models import (
@@ -50,10 +49,10 @@ from ..dependencies import pb
 from ..schemas import ValidateBunkingRequest
 from ..services.bunking_reads import fetch_prior_year_bunking, lineage_prior_sessions
 from ..services.data_fetcher import fetch_session_data_v2, prepare_direct_solver_input
-from ..services.lodging_roster_service import _as_date, is_past_season
 from ..services.metrics_repository import MetricsRepository
 from ..services.session_context import build_session_context
 from ..services.session_lineage_loader import load_session_lineages
+from ..utils.age import past_ages_as_of
 from ..utils.pb_error import pb_error_to_http
 from ..utils.session_metrics import get_person_from_expand, get_session_from_expand
 
@@ -76,56 +75,6 @@ class AttendeeData:
 
     person_cm_id: int
     session_cm_id: int
-
-
-def calculate_age(birthdate_str: str, as_of: date | None = None) -> float | None:
-    """Calculate age in CampMinder format (years.months), today or on `as_of`; None with no readable birthdate.
-
-    A birthdate after that day is wrong, not missing: it counts as 0, as on the board (`shownAge` in
-    frontend/src/utils/displayAge.ts), so the age checks still flag the cabin.
-    """
-    if not birthdate_str:
-        return None
-    try:
-        birthdate = datetime.fromisoformat(birthdate_str).date()
-        today = as_of or pacific_today()
-        if birthdate > today:
-            return 0.0
-
-        years = today.year - birthdate.year
-        months = today.month - birthdate.month
-
-        if months < 0 or (months == 0 and today.day < birthdate.day):
-            years -= 1
-            months += 12
-
-        if today.day < birthdate.day:
-            months -= 1
-            if months < 0:
-                months = 11
-
-        # Return in CampMinder format: 12.02 for 12 years, 2 months
-        return years + (months / 100)
-    except Exception as e:
-        # Neither the value nor str(e) (which repeats it) goes to the log: a birthdate is PII.
-        logger.error("Error calculating age from birthdate (%s); using no age", type(e).__name__)
-        return None
-
-
-def _past_ages_as_of(attendees_data: list[Any], year: int) -> dict[int, date]:
-    """The day each camper's age is read on in a past season: their session's first day, as on the board.
-
-    Empty for this season and a coming one, whose ages are today's (`is_past_season`, the weekends' line too).
-    """
-    if not is_past_season(year):
-        return {}
-    first_days: dict[int, date] = {}
-    for attendee in attendees_data:
-        session = get_session_from_expand(attendee)
-        first_day = _as_date(str(getattr(session, "start_date", "") or ""))
-        if first_day is not None:
-            first_days.setdefault(int(getattr(attendee, "person_id", 0) or 0), first_day)
-    return first_days
 
 
 def _build_validator_bunks(bunks_data: list[Any]) -> list[Bunk]:
@@ -240,7 +189,7 @@ async def validate_bunking(
         person_cm_ids = list(set(person_cm_ids))
         logger.info(f"Need to fetch {len(person_cm_ids)} persons")
 
-        ages_as_of = _past_ages_as_of(attendees_data, ctx.year)
+        ages_as_of = past_ages_as_of(attendees_data, ctx.year)
 
         # Fetch persons in batches to avoid URL length limits
         persons = []

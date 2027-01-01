@@ -11775,6 +11775,48 @@ class TestPastWeekendAges:
         assert await self._child_ages(LAST_MINUTE_OF_2026, child, session=coming) == [8.01]
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("now", [datetime(2026, 10, 15, 19, tzinfo=UTC), LAST_MINUTE_OF_2026, FIRST_MINUTE_OF_2027])
+    async def test_see_members_shows_this_season_and_a_coming_one_as_the_card_does(self, now: datetime) -> None:
+        """Owner ruling 2027-01-01: today's age everywhere until a season is past. "See members" read the weekend's first
+        day for every season, so a family's coming weekend said 8.10 there and 8.01 on the card beside it."""
+        coming = _rec(**{**vars(FAMILY_SESSION), "year": 2027, "start_date": "2027-09-03", "end_date": "2027-09-06"})
+        child = _child(age=8.01, birthdate="2018-11-02", session=coming)
+        repo = _journey_repo(fetch_household_family_attendees=[_rec(year=2027, status_id=2, **vars(child))])
+
+        with patch("bunking.camp_time._utcnow", return_value=now):
+            journey = await LodgingRosterService(repo).build_household_journey(2000001)
+
+        assert [c.age for c in journey.years[0].children] == [8.01]
+        assert await self._child_ages(now, child, session=coming) == [8.01]
+
+    @pytest.mark.asyncio
+    async def test_see_members_reads_a_season_on_its_first_day_once_it_is_past(self) -> None:
+        child = _child(age=8.02, birthdate="2018-11-02", session=FAMILY_SESSION)
+        repo = _journey_repo(fetch_household_family_attendees=[_rec(year=2026, status_id=2, **vars(child))])
+
+        with patch("bunking.camp_time._utcnow", return_value=FIRST_MINUTE_OF_2027):
+            journey = await LodgingRosterService(repo).build_household_journey(2000001)
+
+        assert [c.age for c in journey.years[0].children] == [7.10]
+
+    @pytest.mark.asyncio
+    async def test_see_members_still_judges_under_two_on_the_first_day(self) -> None:
+        # One year old on the day it is read, two by the weekend.
+        coming = _rec(**{**vars(FAMILY_SESSION), "year": 2027, "start_date": "2027-09-03", "end_date": "2027-09-06"})
+        children = [
+            _child(cm_id=1000001, age=1.09, birthdate="2025-04-04", session=coming),
+            _child(cm_id=1000002, first="Liam", age=1.02, birthdate="2025-10-04", session=coming),
+        ]
+        repo = _journey_repo(
+            fetch_household_family_attendees=[_rec(year=2027, status_id=2, **vars(c)) for c in children]
+        )
+
+        with patch("bunking.camp_time._utcnow", return_value=FIRST_MINUTE_OF_2027):
+            journey = await LodgingRosterService(repo).build_household_journey(2000001)
+
+        assert {c.person_cm_id: c.is_under_two for c in journey.years[0].children} == {1000001: False, 1000002: True}
+
+    @pytest.mark.asyncio
     async def test_no_birthdate_leaves_a_past_age_blank(self) -> None:
         assert await self._child_ages(FIRST_MINUTE_OF_2027, _child(age=8.02, birthdate="")) == [None]
 

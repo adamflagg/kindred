@@ -1,5 +1,5 @@
 /**
- * Display age utility — owner ruling 2026-09-24.
+ * Display age utility — owner rulings 2026-09-24 and 2027-01-01.
  *
  * `persons.age` is CampMinder's yy.mm SNAPSHOT, taken whenever that year's
  * row last synced, and rows for different years sync at different times. The
@@ -8,18 +8,23 @@
  * what is one year. So an age is computed from `birthdate` instead:
  *
  * - Current year: the age as of TODAY.
+ * - Coming year: the age as of TODAY too (owner ruling 2027-01-01, "today's age everywhere"). It used to be the age on
+ *   the session's first day, so from Oct 15 a card read older than Check Bunking and Optimize did, and dropped back on
+ *   January 1. A session start the caller passes is ignored.
  * - Prior year: the age at that year's SESSION START. The caller passes it:
  *   the session in context on a board, or the person's earliest enrolled
  *   session start that year on the camper page (`earliestSessionStart`).
  *   With no session, the age on today's date that many years ago.
- * - No readable birthdate: the stored `persons.age` with the old year
- *   adjustment. That is APPROXIMATE — off by however far the snapshot's sync
+ * - No readable birthdate: the stored `persons.age`, less the years since in
+ *   a prior year. That is APPROXIMATE — off by however far the snapshot's sync
  *   date sits from the day being shown.
  *
  * Output stays CampMinder's yy.mm, so `formatAge`/`displayCampMinderAge`
- * render it unchanged. Weekend surfaces do not read this: their ages come
+ * render it unchanged. Check Bunking and Optimize read the same age on the
+ * same day (`bunking/camper_age.py`); `tests/fixtures/camper_age_cases.json`
+ * holds the three together. Weekend surfaces do not read this: their ages come
  * from the server (`_shown_age` in `lodging_roster_service.py`), which keeps
- * CampMinder's own age this season (#2088) and shows the age on the weekend's
+ * CampMinder's own age this season and in a coming one (#2088) and shows the age on the weekend's
  * first day for a past one (#2819).
  */
 
@@ -51,7 +56,7 @@ function todayInYear(today: CalendarDay, year: number): CalendarDay {
  * @param person - Person record with optional age and birthdate
  * @param viewingYear - The year being viewed in the UI
  * @param sessionStart - `start_date` of the session the age is read at (see
- *   the module comment); used only for a year other than the current one
+ *   the module comment); used only for a prior year
  * @returns Age in CampMinder format (years.months), or null if unavailable
  */
 export function getDisplayAge(
@@ -64,7 +69,7 @@ export function getDisplayAge(
 
   if (birth) {
     const asOf =
-      viewingYear === today.year
+      viewingYear >= today.year
         ? today
         : (parseCalendarDay(sessionStart) ?? todayInYear(today, viewingYear))
     const months = completedMonths(birth, asOf)
@@ -72,10 +77,10 @@ export function getDisplayAge(
     return months < 0 ? null : monthsToCampMinderAge(months)
   }
 
-  // Approximate fallback: the snapshot, shifted by the year gap. PocketBase stores a missing number as 0, so 0 is
+  // Approximate fallback: the snapshot, less the years since a prior year. PocketBase stores a missing number as 0, so 0 is
   // no age (the 0 of a camper with no birthdate), not a newborn.
   if (person.age) {
-    const adjustedAge = person.age - (today.year - viewingYear)
+    const adjustedAge = person.age - Math.max(0, today.year - viewingYear)
     return Math.round(adjustedAge * 100) / 100
   }
 

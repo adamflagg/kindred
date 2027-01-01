@@ -52,9 +52,10 @@ from api.schemas.lodging import (
     PersonHousingResponse,
     PersonHousingWeekend,
 )
-from api.services.lodging_roster_service import LodgingRosterService, _as_date, is_past_season
+from api.services.lodging_roster_service import LodgingRosterService, _as_date
 from api.services.person_housing_service import PersonHousingService
 from api.utils.age import ADULT_AGE as ADULT_AGE  # the age a viewer sees the family weekends at (api/utils/age.py)
+from api.utils.age import is_past_season
 from api.utils.session_metrics import SUMMER_TEEN_TYPES
 from bunking.logging_config import get_logger
 

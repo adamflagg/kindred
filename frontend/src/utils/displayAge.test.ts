@@ -1,5 +1,5 @@
 /**
- * Tests for getDisplayAge — owner ruling 2026-09-24.
+ * Tests for getDisplayAge — owner rulings 2026-09-24 and, for a coming season, 2027-01-01.
  *
  * `persons.age` is CampMinder's yy.mm SNAPSHOT, taken at each year-row's last
  * sync, and rows for different years were last synced at different times. So
@@ -12,13 +12,21 @@
  *   caller passes the session in context, or the person's earliest enrolled
  *   session start that year); with no session, the age on today's date that
  *   many years ago
- * - current year -> age as of today, from birthdate
- * - no birthdate -> the stored age with the old year adjustment (approximate)
+ * - current year and a coming one -> age as of today, from birthdate
+ * - no birthdate -> the stored age, with the old year adjustment in a prior year (approximate)
  *
  * Fictional data throughout.
  */
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { ageText, earliestSessionStart, getDisplayAge, getDisplayAgeForYear } from './displayAge'
+import {
+  ageText,
+  earliestSessionStart,
+  getDisplayAge,
+  getDisplayAgeForYear,
+  shownAge,
+} from './displayAge'
 
 // Local noon, so the "today" these tests reason about is the same calendar
 // day in every runner time zone.
@@ -110,6 +118,11 @@ describe('getDisplayAge', () => {
       expect(getDisplayAge({ age: 15.04, birthdate: '' }, 2024)).toBe(13.04)
     })
 
+    it('returns the stored age unchanged for a coming year', () => {
+      expect(getDisplayAge({ age: 15.04 }, 2027)).toBe(15.04)
+      expect(getDisplayAge({ age: 15.04, birthdate: '' }, 2028, '2028-06-20')).toBe(15.04)
+    })
+
     it('uses the stored age when the birthdate cannot be read', () => {
       expect(getDisplayAge({ age: 15.04, birthdate: 'not a date' }, 2025)).toBe(14.04)
     })
@@ -136,14 +149,47 @@ describe('getDisplayAge', () => {
     expect(getDisplayAge({ birthdate: '2026-01-10' }, 2025, '2025-07-06')).toBeNull()
   })
 
-  it('projects a future year from today, that many years ahead', () => {
-    expect(getDisplayAge({ birthdate: '2013-03-15' }, 2027)).toBe(14.06)
+  it('shows the age today in a coming year, with or without a session', () => {
+    expect(getDisplayAge({ birthdate: '2013-03-15' }, 2027)).toBe(13.06)
+    expect(getDisplayAge({ birthdate: '2013-03-15' }, 2027, '2027-06-20 07:00:00.000Z')).toBe(13.06)
   })
 
   it('getDisplayAgeForYear is the same function', () => {
     const person = { age: 12.11, birthdate: '2013-03-15' }
     expect(getDisplayAgeForYear(person, 2025, '2025-07-06')).toBe(12.03)
     expect(getDisplayAgeForYear(person, 2026)).toBe(13.06)
+  })
+})
+
+interface AgeDay {
+  why: string
+  today: string
+  season: number
+  starts: string
+  born: string
+  age: number | null
+}
+
+// Check Bunking and Optimize are held to the same rows (tests/unit/api/services/test_camper_age_cases.py). Read, not
+// imported: the frontend image holds only frontend/.
+const AGE_DAYS = (
+  JSON.parse(
+    readFileSync(join(__dirname, '../../../tests/fixtures/camper_age_cases.json'), 'utf8')
+  ) as { cases: AgeDay[] }
+).cases
+
+describe('one camper, one age on one day: the card as Check Bunking and Optimize read it', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it.each(AGE_DAYS)('$why ($today)', ({ today, season, starts, born, age }) => {
+    vi.setSystemTime(new Date(`${today}T20:00:00Z`)) // around noon at camp
+    const birthdate = born && `${born} 00:00:00.000Z`
+    expect(shownAge({ birthdate }, season, `${starts} 07:00:00.000Z`)).toBe(age)
   })
 })
 
