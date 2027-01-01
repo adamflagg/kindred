@@ -227,6 +227,11 @@ func (s *CamperDietarySync) Sync(ctx context.Context) error {
 	if orphanErr != nil {
 		return wrapOrphanSweepError(orphanErr)
 	}
+	// The writes stop quietly when the run is cancelled or out of time, and a closed season or an
+	// empty table never reaches the sweep's own check.
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("writing camper dietary rows interrupted: %w", err)
+	}
 
 	slog.Info("Camper dietary extraction completed",
 		"year", year,

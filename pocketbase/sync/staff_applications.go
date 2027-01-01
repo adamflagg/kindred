@@ -222,6 +222,11 @@ func (s *StaffApplicationsSync) Sync(ctx context.Context) error {
 			slog.Warn("WAL checkpoint failed", "error", cpErr)
 		}
 	}
+	// The writes stop quietly when the run is cancelled or out of time, and this job has no sweep
+	// that would report it.
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("writing staff applications interrupted: %w", err)
+	}
 
 	slog.Info("Staff applications extraction completed",
 		"year", year,

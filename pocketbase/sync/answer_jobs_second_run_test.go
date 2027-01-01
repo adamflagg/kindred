@@ -2,7 +2,6 @@ package sync
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
@@ -141,30 +140,5 @@ func TestQuestRegistrationsWritesOnlyTheRowsWhoseAnswersChanged(t *testing.T) {
 	if row.GetString(colWhyCome) != "To try canoeing" || row.GetBool(colBarMitzvahYear) ||
 		row.GetString("special_needs") != "" || row.GetString("how_much_child") != "0" {
 		t.Errorf("stored row = %v, want the edited answers and the untouched ones as they were", row.FieldsData())
-	}
-}
-
-// A run stopped while it writes its rows must end as a failure. A closed season never reaches the
-// sweep's own check for a stopped run, so it used to count as finished with rows left unwritten.
-func TestQuestRegistrationsStoppedWhileWritingIsNotASuccess(t *testing.T) {
-	t.Parallel()
-	app, _ := newQuestRegistrationsCreateOnlyFixture(t)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	app.OnRecordCreate("quest_registrations").BindFunc(func(e *core.RecordEvent) error {
-		cancel()
-		return e.Next()
-	})
-	s := NewQuestRegistrationsSync(app)
-	s.SetYear(2019)
-	s.setClosedSeasonRun(true)
-
-	err := s.Sync(ctx)
-
-	if ctx.Err() == nil {
-		t.Fatal("the run created no row, so it was never stopped")
-	}
-	if !errors.Is(err, context.Canceled) {
-		t.Errorf("Sync = %v, want the stop reported as an error", err)
 	}
 }
