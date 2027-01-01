@@ -584,8 +584,8 @@ export default function CamperDetailsPanel({
 
   // Owner ruling 2026-09-24: a past year's age is read at the board session
   // the modal was opened from; with none, at the earliest enrolled SUMMER
-  // session start that year (utils/displayAge.ts). Ignored for the current
-  // year. An AG enrollment keeps the AG session's cm_id while the board it is
+  // session start that year (utils/displayAge.ts). Ignored for the
+  // current year and a coming one. An AG enrollment keeps the AG session's cm_id while the board it is
   // opened from is its parent main, so the age also matches on `parentId`
   // (owner decision on the PR #2818 review; the quick-stats filter above is
   // deliberately left as it is).

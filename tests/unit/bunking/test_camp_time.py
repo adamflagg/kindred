@@ -6,8 +6,8 @@ from unittest.mock import patch
 
 import pytest
 
-from api.routers.validation import calculate_age
 from bunking.camp_time import CAMP_TZ, pacific_clock, pacific_day, pacific_today
+from bunking.camper_age import calculate_age
 from bunking.models_v2 import DirectPerson
 from bunking.sync.bunk_request_processor.services.context_builder import ContextBuilder
 

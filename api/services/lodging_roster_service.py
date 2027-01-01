@@ -102,8 +102,8 @@ from api.services.person_housing_rules import (
     pick_year_cabin,
 )
 from api.services.session_lineage_loader import load_session_lineages
+from api.utils.age import is_past_season
 from api.utils.location_label import person_location
-from bunking.camp_time import pacific_today
 from bunking.households.family_name import (
     distinct_nickname,
     family_label,
@@ -904,12 +904,6 @@ def _age_at(birthdate: date, as_of: date) -> float | None:
     return float(f"{years}.{months:02d}")
 
 
-def is_past_season(year: int) -> bool:
-    """Whether `year` is before the calendar year it is now on the West Coast: summer's line between a season that
-    shows today's age and one that shows the age people were (`frontend/src/utils/displayAge.ts`)."""
-    return year < pacific_today().year
-
-
 def _shown_age(person: Any, as_of: date | None) -> float | None:
     """The age every weekend surface shows for a person, yy.mm; None when unknown.
 
@@ -933,21 +927,20 @@ def _party_child(
 ) -> PartyChild:
     """A `persons` row as the wire sees it. See `_party_adult` on sharing.
 
-    `session_cm_ids` is the same kind of journey-only argument `as_of` is
-    (kindred#2393): the weekends THIS child attended that year, earliest
-    first. `_build_household_parties` omits it and publishes an empty list,
-    because the roster is already one weekend and a per-child weekend list
-    there would restate the page's own title once per camper.
+    `session_cm_ids` is a journey-only argument (kindred#2393): the weekends
+    THIS child attended that year, earliest first.
+    `_build_household_parties` omits it and publishes an empty list, because
+    the roster is already one weekend and a per-child weekend list there would
+    restate the page's own title once per camper.
 
     `as_of` is the ONE thing that lets this stay one mapping instead of
-    forking (kindred#2420). `build_household_journey` passes it for every
-    year, and the roster passes its weekend's first day once the season is
-    past (kindred#2819); this season's roster and a coming one leave it out
-    and show CampMinder's own age. The rule itself is `_shown_age`.
+    forking (kindred#2420). Both callers pass the weekend's first day once the
+    season is past (kindred#2819), and leave it out for this season and a
+    coming one, which show CampMinder's own age. The rule itself is
+    `_shown_age`.
     """
-    # The under-two reference date: the historical year's start on a journey
-    # row (`as_of`), this weekend's start on the roster (`session_start`, the
-    # same day a past roster passes as `as_of`).
+    # The under-two reference date: the weekend's start in every season
+    # (`session_start`), the same day a past season passes as `as_of`.
     # Same birthdate source and same threshold as `_has_child_under_two`, so
     # the per-child mark and the household flag cannot disagree.
     under_two_ref = as_of if as_of is not None else session_start
@@ -3585,9 +3578,13 @@ class LodgingRosterService:
                         # camp_sessions row missing `start_date`), in which
                         # case `_party_child` keeps the current-season
                         # fallback rather than guessing at a camp-wide date.
+                        # This season and a coming one show the age their
+                        # cards do, CampMinder's own (owner ruling
+                        # 2027-01-01); under two is the first day's in all.
                         _party_child(
                             child,
-                            as_of=year_starts.get(_child_identity(child)),
+                            as_of=year_starts.get(_child_identity(child)) if is_past_season(year) else None,
+                            session_start=year_starts.get(_child_identity(child)),
                             # Ordered through the YEAR'S ordering rather than
                             # sorted again, so a child's weekends read in the
                             # same left-to-right order the row's own weekend

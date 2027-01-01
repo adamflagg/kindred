@@ -15,6 +15,7 @@ from fastapi import HTTPException
 from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
 from api.constants.filters import ACTIVE_ENROLLED_FILTER, NOT_MERGED_AWAY_FILTER
+from api.utils.age import past_ages_as_of
 from api.utils.pb_error import pb_error_to_http
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
@@ -399,6 +400,7 @@ def prepare_direct_solver_input(
     # Create DirectPerson objects from attendees
     persons = []
     person_cm_id_set = set()
+    age_days = past_ages_as_of(attendees, year)
 
     for attendee in attendees:
         person = get_person_from_expand(attendee)
@@ -426,6 +428,7 @@ def prepare_direct_solver_input(
             birthdate=getattr(person, "birthdate", ""),
             gender=getattr(person, "gender", None),
             session_cm_id=session_cm_id_val if session_cm_id_val is not None else 0,
+            age_day=age_days.get(int(person_cm_id)),
         )
         persons.append(direct_person)
 

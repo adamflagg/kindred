@@ -3,12 +3,13 @@ Direct models for solver V2 - works directly with PocketBase schema.
 No transformation needed.
 """
 
-from datetime import datetime
+from datetime import date
+from functools import cached_property
 from typing import Any
 
 from pydantic import BaseModel, Field
 
-from bunking.camp_time import pacific_today
+from bunking.camper_age import calculate_age
 
 
 class DirectBunkRequest(BaseModel):
@@ -43,35 +44,17 @@ class DirectPerson(BaseModel):
     birthdate: str
     gender: str | None = None  # 'M', 'F', etc.
     session_cm_id: int  # Track which session this person is enrolled in
+    # The day the age is read on: a past season's session start (`past_ages_as_of`), None for today.
+    age_day: date | None = None
 
-    @property
+    @cached_property
     def age(self) -> float | None:
-        """Calculate age from birthdate in CampMinder format (e.g., 12.02 for 12 years, 2 months).
+        """Age in CampMinder format (12.02 for 12 years, 2 months), today or on `age_day`, as Check Bunking reads it.
 
-        None with no readable birthdate: the age checks leave that camper out. Never 0, which they would read as a
-        baby.
+        None with no readable birthdate: the age checks leave that camper out.
+        Worked out once: the age checks read it for every cabin, and an unreadable birthdate logs an error each time.
         """
-        try:
-            birth = datetime.fromisoformat(self.birthdate)
-        except ValueError:  # empty, or not a date
-            return None
-
-        today = pacific_today()
-
-        years = today.year - birth.year
-        months = today.month - birth.month
-
-        if months < 0 or (months == 0 and today.day < birth.day):
-            years -= 1
-            months += 12
-
-        if today.day < birth.day:
-            months -= 1
-            if months < 0:
-                months = 11
-
-        # Return age in CampMinder format
-        return years + (months / 100)
+        return calculate_age(self.birthdate, self.age_day)
 
     @property
     def name(self) -> str:

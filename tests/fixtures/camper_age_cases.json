@@ -1,0 +1,149 @@
+{
+  "about": "One camper's age on one day: the camper card (frontend/src/utils/displayAge.test.ts), Check Bunking and Optimize (tests/unit/api/services/test_camper_age_cases.py) all read these rows, so the three cannot drift apart. `age` is CampMinder's yy.mm; null is no age.",
+  "cases": [
+    {
+      "why": "coming season, the day it opens",
+      "today": "2026-10-15",
+      "season": 2027,
+      "starts": "2027-06-20",
+      "born": "2016-06-10",
+      "age": 10.04
+    },
+    {
+      "why": "coming season, the last day before its year",
+      "today": "2026-12-31",
+      "season": 2027,
+      "starts": "2027-06-20",
+      "born": "2016-06-10",
+      "age": 10.06
+    },
+    {
+      "why": "the next day, now this season: no jump",
+      "today": "2027-01-01",
+      "season": 2027,
+      "starts": "2027-06-20",
+      "born": "2016-06-10",
+      "age": 10.06
+    },
+    {
+      "why": "this season, on the session's first day",
+      "today": "2027-06-20",
+      "season": 2027,
+      "starts": "2027-06-20",
+      "born": "2016-06-10",
+      "age": 11.0
+    },
+    {
+      "why": "this season, its last day",
+      "today": "2027-12-31",
+      "season": 2027,
+      "starts": "2027-06-20",
+      "born": "2016-06-10",
+      "age": 11.06
+    },
+    {
+      "why": "past season, its first day past",
+      "today": "2028-01-01",
+      "season": 2027,
+      "starts": "2027-06-20",
+      "born": "2016-06-10",
+      "age": 11.0
+    },
+    {
+      "why": "past season, the next season's opening day",
+      "today": "2028-10-15",
+      "season": 2027,
+      "starts": "2027-06-20",
+      "born": "2016-06-10",
+      "age": 11.0
+    },
+    {
+      "why": "past season, years later",
+      "today": "2031-06-20",
+      "season": 2027,
+      "starts": "2027-06-20",
+      "born": "2016-06-10",
+      "age": 11.0
+    },
+    {
+      "why": "born Feb 29, coming season",
+      "today": "2026-12-31",
+      "season": 2027,
+      "starts": "2027-06-20",
+      "born": "2016-02-29",
+      "age": 10.1
+    },
+    {
+      "why": "born Feb 29, Feb 28 of a common year",
+      "today": "2027-02-28",
+      "season": 2027,
+      "starts": "2027-06-20",
+      "born": "2016-02-29",
+      "age": 10.11
+    },
+    {
+      "why": "born Feb 29, Mar 1 of a common year",
+      "today": "2027-03-01",
+      "season": 2027,
+      "starts": "2027-06-20",
+      "born": "2016-02-29",
+      "age": 11.0
+    },
+    {
+      "why": "today is Feb 29, coming season",
+      "today": "2028-02-29",
+      "season": 2029,
+      "starts": "2029-06-20",
+      "born": "2016-02-29",
+      "age": 12.0
+    },
+    {
+      "why": "today is Feb 29, past season",
+      "today": "2028-02-29",
+      "season": 2027,
+      "starts": "2027-06-20",
+      "born": "2016-02-29",
+      "age": 11.03
+    },
+    {
+      "why": "no birthdate, coming season",
+      "today": "2026-12-31",
+      "season": 2027,
+      "starts": "2027-06-20",
+      "born": "",
+      "age": null
+    },
+    {
+      "why": "no birthdate, this season",
+      "today": "2027-01-01",
+      "season": 2027,
+      "starts": "2027-06-20",
+      "born": "",
+      "age": null
+    },
+    {
+      "why": "no birthdate, past season",
+      "today": "2028-01-01",
+      "season": 2027,
+      "starts": "2027-06-20",
+      "born": "",
+      "age": null
+    },
+    {
+      "why": "birthdate after the day shown, this season",
+      "today": "2027-01-01",
+      "season": 2027,
+      "starts": "2027-06-20",
+      "born": "2027-08-01",
+      "age": 0
+    },
+    {
+      "why": "birthdate after the day shown, past season",
+      "today": "2028-01-01",
+      "season": 2027,
+      "starts": "2027-06-20",
+      "born": "2027-08-01",
+      "age": 0
+    }
+  ]
+}
