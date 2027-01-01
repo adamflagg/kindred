@@ -281,6 +281,11 @@ func (s *QuestRegistrationsSync) Sync(ctx context.Context) error {
 	if orphanErr != nil {
 		return wrapOrphanSweepError(orphanErr)
 	}
+	// The writes stop quietly when the run is cancelled or out of time, and a closed season or an
+	// empty table never reaches the sweep's own check.
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("writing Quest registrations interrupted: %w", err)
+	}
 
 	slog.Info("Quest registrations extraction completed",
 		"year", year,
