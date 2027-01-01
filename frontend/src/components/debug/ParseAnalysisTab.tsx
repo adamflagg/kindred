@@ -24,6 +24,7 @@ import {
 import { ApiError } from '../../services/apiError'
 import { queryKeys, syncDataOptions } from '../../utils/queryKeys'
 import {
+  filterByRequesterName,
   getDebugDropdownSessions,
   buildAgSessionCmIdMap,
   getEffectiveCmIds,
@@ -210,18 +211,22 @@ export function ParseAnalysisTab() {
     }
   }
 
-  // Handle bulk reparse (all visible items)
+  // What the list shows, and so what Reparse All reads: each answer costs an AI call
+  const listedCampers = useMemo(
+    () => filterByRequesterName(groupedData?.items ?? [], searchQuery),
+    [groupedData?.items, searchQuery]
+  )
+  const listedAnswerIds = useMemo(
+    () => listedCampers.flatMap((camper) => camper.fields.map((f) => f.original_request_id)),
+    [listedCampers]
+  )
+
+  // Handle bulk reparse (the answers of the campers listed)
   const handleReparseAll = async () => {
-    if (!groupedData?.items.length) return
+    const ids = listedAnswerIds
+    if (ids.length === 0) return
 
-    // Collect all original request IDs from visible grouped items
-    const ids = groupedData.items.flatMap((camper) =>
-      camper.fields.map((f) => f.original_request_id)
-    )
-
-    // Track all camper IDs as reparsing
-    const allCmIds = new Set(groupedData.items.map((c) => c.requester_cm_id))
-    setReparsingCmIds(allCmIds)
+    setReparsingCmIds(new Set(listedCampers.map((c) => c.requester_cm_id)))
 
     try {
       await parsePhase1Mutation.mutateAsync({
@@ -273,12 +278,6 @@ export function ParseAnalysisTab() {
     }
   }
 
-  // Count total fields for display
-  const totalFields = useMemo(
-    () => groupedData?.items.reduce((sum, camper) => sum + camper.fields.length, 0) ?? 0,
-    [groupedData?.items]
-  )
-
   // Handle reparse from detail panel header
   const handleDetailReparse = async () => {
     if (!selectedCamperCmId) return
@@ -300,7 +299,7 @@ export function ParseAnalysisTab() {
         onClearAll={handleClearAll}
         isReparsing={parsePhase1Mutation.isPending}
         isClearing={clearMutation.isPending}
-        selectedCount={totalFields}
+        selectedCount={listedAnswerIds.length}
       />
 
       {/* Two-panel layout: Camper list (left) + Detail (right) */}

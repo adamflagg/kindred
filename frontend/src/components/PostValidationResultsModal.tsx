@@ -9,6 +9,7 @@ import {
   COHORT_SEVERITY,
   type Severity,
 } from './issueClassifier'
+import { formatGradeOrdinal } from '../utils/gradeUtils'
 import { formatBunkIssueDetail } from '../utils/validationIssueFormatter'
 import {
   CheckCircle2,
@@ -1126,12 +1127,7 @@ export function PostCheckContents({
                             {row.name}
                           </button>
                           {row.grade > 0 && (
-                            <span className={KIT_SMALL}>
-                              · {row.grade}
-                              {['th', 'st', 'nd', 'rd'][((row.grade % 100) - 20) % 10] ||
-                                ['th', 'st', 'nd', 'rd'][row.grade % 100] ||
-                                'th'}
-                            </span>
+                            <span className={KIT_SMALL}>· {formatGradeOrdinal(row.grade)}</span>
                           )}
                           <CohortPill cohort={row.cohort} />
                         </div>

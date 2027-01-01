@@ -443,6 +443,7 @@ export interface PersonSearchItem {
   cm_id: number
   first_name: string
   last_name: string
+  preferred_name: string | null
   grade: number | null
   sessions: number[]
 }

@@ -181,6 +181,21 @@ describe('CohortDrillDownModal', () => {
     expect(screen.queryByText(/^th grade/i)).not.toBeInTheDocument()
   })
 
+  // CampMinder's 0 is Kindergarten and "no grade" alike, and below K it goes negative.
+  it.each([0, -1])('omits the grade line for grade %i', (grade) => {
+    render(
+      <CohortDrillDownModal
+        selfDisplayName="Pilar"
+        open
+        kind="city"
+        label="Springfield"
+        attendees={[makeMatch({ grade })]}
+        onClose={() => {}}
+      />
+    )
+    expect(screen.getByTestId('cohort-modal-row')).not.toHaveTextContent('grade')
+  })
+
   it('shows an empty-state message when no campers match', () => {
     render(
       <CohortDrillDownModal

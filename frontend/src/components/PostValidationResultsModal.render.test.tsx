@@ -2529,3 +2529,43 @@ describe('Check Bunking — a read behind it that failed', () => {
     expect(screen.getByText(/left out of the counts/)).toBeInTheDocument()
   })
 })
+
+describe('PostValidationResultsModal: a grade is written as everywhere else', () => {
+  const open = (props: Partial<React.ComponentProps<typeof PostValidationResultsModal>>) =>
+    render(
+      <PostValidationResultsModal
+        sessionCmId={1000001}
+        isOpen={true}
+        onClose={() => {}}
+        results={makeResults()}
+        {...props}
+      />
+    )
+
+  it.each([
+    [2, '· 2nd'],
+    [11, '· 11th'],
+    [13, '· Grad'],
+    [0, ''],
+    [-1, ''],
+  ])('beside a family to contact, grade %i reads "%s"', (grade, words) => {
+    open({
+      impossibilityReport: makeImpossibilityReport({
+        total_impossible: 1,
+        affected_campers: 1,
+        mp_campers_entirely_impossible: [
+          {
+            cm_id: 42,
+            name: 'Pilar Birdsong',
+            grade,
+            gender: 'F',
+            reason_codes: ['cross_session'],
+            session_cm_id: 1000001,
+          },
+        ],
+      }),
+    })
+    const beside = screen.getByRole('button', { name: 'Pilar Birdsong' }).nextElementSibling
+    expect(beside?.textContent?.startsWith('·') ? beside.textContent : '').toBe(words)
+  })
+})

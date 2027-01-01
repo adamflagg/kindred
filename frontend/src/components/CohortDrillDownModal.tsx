@@ -191,8 +191,9 @@ export function CohortDrillDownModal({
             //  - prop present, value null → render "Unassigned"
             const hasBunkLookup = bunkByPerson?.has(a.personCmId) ?? false
             const bunkName = hasBunkLookup ? (bunkByPerson?.get(a.personCmId) ?? null) : null
+            // 0 is Kindergarten and "no grade" alike: nothing, as the other lists do.
             const gradeText =
-              a.grade == null
+              a.grade == null || a.grade <= 0
                 ? null
                 : a.grade === GRADUATED_GRADE
                   ? GRADUATED_LONG

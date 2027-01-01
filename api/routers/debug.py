@@ -220,7 +220,7 @@ def _answers_in_view(
         if session_cm_ids is None and search is None:
             return None
         year = default_season_year()
-    name = (search or "").lower()
+    name = (search or "").strip().lower()
     answers = _load_ai_answers(year, session_cm_ids, source_field)
     return [answer.id for answer in answers if name in _requester_name(answer).lower()]
 
@@ -547,6 +547,7 @@ async def search_persons(
                 cm_id=cm_id,
                 first_name=getattr(person, "first_name", ""),
                 last_name=getattr(person, "last_name", ""),
+                preferred_name=getattr(person, "preferred_name", None),
                 grade=getattr(person, "grade", None),
                 sessions=[session_cm_id] if session_cm_id else [],
             )

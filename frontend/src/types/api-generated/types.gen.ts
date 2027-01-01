@@ -14078,6 +14078,12 @@ export type PersonSearchItem = {
    */
   last_name: string
   /**
+   * Preferred Name
+   *
+   * Nickname, which the search looks in too
+   */
+  preferred_name?: string | null
+  /**
    * Grade
    *
    * Grade

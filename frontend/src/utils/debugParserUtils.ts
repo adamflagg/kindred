@@ -73,7 +73,8 @@ export function getEffectiveCmIds(
 }
 
 /**
- * Filter items by requester name (case-insensitive)
+ * The campers Parse Analysis lists for what is typed in its search box. Reparse All and the count on its button ask
+ * here too, and Clear All asks the server the same (`_answers_in_view` in api/routers/debug.py).
  */
 export function filterByRequesterName<T extends { requester_name: string | null }>(
   items: T[],

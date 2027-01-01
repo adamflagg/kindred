@@ -10,6 +10,8 @@ Tests cover:
 from datetime import datetime
 from unittest.mock import Mock, patch
 
+from pocketbase.errors import ClientResponseError
+
 from api.utils.retired import LIVE_FILTER
 from bunking.sync.bunk_request_processor.integration.original_requests_loader import (
     OriginalRequest,
@@ -732,3 +734,51 @@ class TestClearProcessedFlags:
         mock_collection.get_list.assert_called_once()
         # get_full_list should NOT be called
         mock_collection.get_full_list.assert_not_called()
+
+
+class _StrictAnswers:
+    """original_bunk_requests behind PocketBase's filter limit: a filter over 3,500 characters is refused."""
+
+    def __init__(self, held: int):
+        self.ids = [f"answer{n:09d}" for n in range(held)]
+        self.asked: list[int] = []
+
+    def get_full_list(self, query_params: dict[str, str]) -> list[Mock]:
+        asked = query_params["filter"]
+        if len(asked) > 3500:
+            raise ClientResponseError("filter too long", status=400)
+        self.asked.append(len(asked))
+        return [self._record(rid) for rid in self.ids if f'id = "{rid}"' in asked]
+
+    @staticmethod
+    def _record(rid: str) -> Mock:
+        person = Mock(cm_id=1000001, first_name="Pilar", last_name="Birdsong", preferred_name="", grade=5, school="")
+        return Mock(
+            id=rid,
+            year=2025,
+            field="bunk_with",
+            content="Tariq",
+            processed="",
+            requester="p1",
+            expand={"requester": person},
+        )
+
+
+class TestLoadByIds:
+    """Reparse All on Debug > Parse Analysis sends the answers of the whole list at once."""
+
+    def _load(self, answers: _StrictAnswers, ids: list[str]) -> list[str]:
+        pb = Mock()
+        pb.collection.return_value = answers
+        return [request.id for request in OriginalRequestsLoader(pb, 2025).load_by_ids(ids)]
+
+    def test_reads_more_answers_than_one_filter_may_name(self):
+        answers = _StrictAnswers(held=320)
+
+        assert self._load(answers, answers.ids) == answers.ids
+
+    def test_an_answer_named_twice_is_read_once(self):
+        """Each answer read is an AI call, and the two can fall in different batches."""
+        answers = _StrictAnswers(held=60)
+
+        assert self._load(answers, [*answers.ids, answers.ids[0]]) == answers.ids
