@@ -151,11 +151,11 @@ describe('the Party cell', () => {
   it('keeps the focus ring round the words, where the hover wash is', () => {
     const { party: cell } = draw(party())
     const open = within(cell).getByRole('button', { name: 'Quiana Voss · Jasper Voss' })
-    const words = within(cell).getByTestId('household-row-name').closest('div')
-    expect(open).toHaveClass('peer')
+    const wash = cell.querySelector(':scope > .hover\\:bg-muted\\/30')
+    expect(open.parentElement).toBe(wash)
     expect(open).not.toHaveClass('focus-visible:ring-2')
-    expect(open.nextElementSibling).toBe(words)
-    expect(words).toHaveClass('peer-focus-visible:ring-2', 'peer-focus-visible:ring-ring')
+    // Only the control's own focus, not a mark's inside the words.
+    expect(wash).toHaveClass('has-[>button:focus-visible]:ring-2')
   })
 
   it.each([
