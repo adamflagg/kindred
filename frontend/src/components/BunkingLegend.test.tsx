@@ -177,6 +177,13 @@ describe('BunkingLegend', () => {
       ).toBeInTheDocument()
     })
 
+    it('says a cabin with a grade skipped gets a warning', async () => {
+      await openLegend()
+      expect(
+        within(row('Bunk Warnings')).getByText('Non-adjacent grades, as 4th and 6th without 5th')
+      ).toBeInTheDocument()
+    })
+
     it('says an all-gender cabin warns only about its capacity', async () => {
       await openLegend()
       // BunkCard leaves the age and grade warnings off a cabin that mixes them on purpose

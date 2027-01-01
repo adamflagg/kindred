@@ -258,6 +258,7 @@ tmp/
 !tests/fixtures/session_lineage_cases.json
 !tests/fixtures/audit_log_lines.json
 !tests/fixtures/no_answer_cases.json
+!tests/fixtures/grade_gap_cases.json
 !tests/unit/bunking/satisfaction/baselines/*.json
 !bunking/satisfaction/test_fixtures/*.json
 !pocketbase/rbac/testdata/*.json

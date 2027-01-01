@@ -7,7 +7,7 @@ import type { BunkWithCampers, Camper } from '../types/app-types'
 import type { CardNoteSlots } from '../types/noteSlots'
 import CamperCard from './CamperCard'
 import { useBunkRequestsFromContext } from '../hooks'
-import { formatGradeOrdinal } from '../utils/gradeUtils'
+import { formatGradeOrdinal, missingGrades } from '../utils/gradeUtils'
 import { getDisplayAgeForYear, shownAge } from '../utils/displayAge'
 import { ageToMonths, displayCampMinderAge } from '../utils/age'
 import { isAGBunkName } from '../utils/bunkNaming'
@@ -137,6 +137,7 @@ function BunkCard({
         ageGapWarning: false,
         gradeRatioWarning: false,
         tooManyGradesWarning: false,
+        gradeGapWarning: null,
         isOverCapacity: false,
       }
     }
@@ -159,6 +160,10 @@ function BunkCard({
     let gradeDistribution = null
     let gradeRatioWarning = false
     const tooManyGradesWarning = !mixesOnPurpose && sortedGrades.length > 2
+    const grades = sortedGrades.map(([grade]) => grade).sort((a, b) => a - b)
+    const missing = mixesOnPurpose ? [] : missingGrades(grades)
+    const gradeGapWarning =
+      missing.length > 0 ? `grades ${grades.join(', ')} (missing ${missing.join(', ')})` : null
 
     if (sortedGrades.length === 1) {
       gradeDistribution = { single: sortedGrades[0] }
@@ -230,6 +235,7 @@ function BunkCard({
       ageGapWarning,
       gradeRatioWarning,
       tooManyGradesWarning,
+      gradeGapWarning,
       isOverCapacity,
     }
   }
@@ -241,8 +247,16 @@ function BunkCard({
     ageGapWarning,
     gradeRatioWarning,
     tooManyGradesWarning,
+    gradeGapWarning,
     isOverCapacity,
   } = calculateBunkStats()
+  const hasWarning =
+    (ageGapWarning ||
+      gradeRatioWarning ||
+      tooManyGradesWarning ||
+      gradeGapWarning !== null ||
+      isOverCapacity) &&
+    !isLocked
 
   return (
     <div
@@ -252,9 +266,7 @@ function BunkCard({
         'card-lodge relative p-4 transition-all',
         isOver && 'ring-primary bg-primary/5 ring-2',
         'hover:shadow-lodge-lg',
-        (ageGapWarning || gradeRatioWarning || tooManyGradesWarning || isOverCapacity) &&
-          !isLocked &&
-          'border-destructive/50 border-2',
+        hasWarning && 'border-destructive/50 border-2',
         // Locked cabin — amber ring + subtle tint
         isLocked &&
           'bg-amber-50/30 ring-2 ring-amber-400/70 dark:bg-amber-900/10 dark:ring-amber-500/60',
@@ -271,8 +283,7 @@ function BunkCard({
         <div className="flex-1">
           <h3 className="flex items-center gap-2 text-lg font-semibold">
             {bunk.name}
-            {(ageGapWarning || gradeRatioWarning || tooManyGradesWarning || isOverCapacity) &&
-              !isLocked && <span className="text-sm text-red-600">⚠️</span>}
+            {hasWarning && <span className="text-sm text-red-600">⚠️</span>}
           </h3>
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-3 text-sm">
@@ -447,6 +458,7 @@ function BunkCard({
         ageGapWarning={ageGapWarning}
         gradeRatioWarning={gradeRatioWarning}
         tooManyGradesWarning={tooManyGradesWarning}
+        gradeGapWarning={gradeGapWarning}
         capacity={defaultCapacity}
         isLocked={isLocked}
       />

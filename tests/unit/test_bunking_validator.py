@@ -1,7 +1,9 @@
 """Tests for bunking_validator module."""
 
+import json
 from dataclasses import dataclass
 from datetime import timedelta
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Protocol, cast
 
@@ -17,6 +19,8 @@ from bunking.bunking_validator import (
 )
 from bunking.models import Bunk, BunkAssignment, BunkRequest, Person, Session
 from bunking.sync.bunk_request_processor.shared.constants import SourceField
+
+GRADE_GAP_CASES = json.loads((Path(__file__).parents[1] / "fixtures" / "grade_gap_cases.json").read_text())
 
 # ---------------------------------------------------------------------------
 # Protocols — structural interfaces that validate_bunking actually needs.
@@ -681,6 +685,21 @@ class TestBunkingValidator:
 
         adjacency_issues = [i for i in result.issues if i.type == "grade_adjacency_warning"]
         assert len(adjacency_issues) == 0
+
+    @pytest.mark.parametrize("case", GRADE_GAP_CASES, ids=lambda c: c["case"])
+    def test_grade_adjacency_shared_cases(self, validator, basic_session, case):
+        """The board card (BunkCard.gradeGap.test.tsx) runs the same cases, so the two can't disagree about a cabin."""
+        persons = [MockPerson(campminder_id=str(10001 + i), name="A", grade=g) for i, g in enumerate(case["grades"])]
+        result = validator.validate_bunking(
+            session=basic_session,
+            bunks=[MockBunk(campminder_id="20001", name=case["name"], gender=case["gender"])],
+            assignments=[MockBunkAssignment(person_cm_id=p.campminder_id, bunk_cm_id="20001") for p in persons],
+            persons=persons,
+            requests=[],
+        )
+
+        found = [i.details["missing_grades"] for i in result.issues if i.type == "grade_adjacency_warning"]
+        assert [grade for gap in found for grade in gap] == case["missing"]
 
     def test_coexisting_form_age_pref_not_counted_as_material(
         self, validator, basic_session, basic_bunks, basic_persons

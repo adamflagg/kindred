@@ -1,0 +1,100 @@
+[
+  {
+    "case": "one camper",
+    "gender": "F",
+    "name": "G-5",
+    "grades": [4],
+    "missing": []
+  },
+  {
+    "case": "one grade",
+    "gender": "F",
+    "name": "G-5",
+    "grades": [5, 5, 5],
+    "missing": []
+  },
+  {
+    "case": "two grades in a row",
+    "gender": "F",
+    "name": "G-5",
+    "grades": [5, 4, 5, 4],
+    "missing": []
+  },
+  {
+    "case": "three grades in a row",
+    "gender": "M",
+    "name": "B-5",
+    "grades": [4, 5, 6],
+    "missing": []
+  },
+  {
+    "case": "a grade skipped",
+    "gender": "F",
+    "name": "G-5",
+    "grades": [6, 4, 4, 6],
+    "missing": [5]
+  },
+  {
+    "case": "a grade skipped, boys",
+    "gender": "M",
+    "name": "B-Aleph",
+    "grades": [2, 4],
+    "missing": [3]
+  },
+  {
+    "case": "two grades skipped",
+    "gender": "M",
+    "name": "B-5",
+    "grades": [4, 7],
+    "missing": [5, 6]
+  },
+  {
+    "case": "three grades, one skipped",
+    "gender": "F",
+    "name": "G-5",
+    "grades": [4, 5, 7],
+    "missing": [6]
+  },
+  {
+    "case": "two gaps",
+    "gender": "F",
+    "name": "G-5",
+    "grades": [8, 4, 6],
+    "missing": [5, 7]
+  },
+  {
+    "case": "double digits",
+    "gender": "F",
+    "name": "G-12",
+    "grades": [10, 9, 12],
+    "missing": [11]
+  },
+  {
+    "case": "no grade is stored as 0 and counts as one",
+    "gender": "F",
+    "name": "G-2",
+    "grades": [0, 2],
+    "missing": [1]
+  },
+  {
+    "case": "all-gender cabin",
+    "gender": "Mixed",
+    "name": "AG-8",
+    "grades": [7, 9],
+    "missing": []
+  },
+  {
+    "case": "all-gender by its name",
+    "gender": "F",
+    "name": "AG-8",
+    "grades": [7, 9],
+    "missing": []
+  },
+  {
+    "case": "all-gender by its gender",
+    "gender": "Mixed",
+    "name": "Cedar",
+    "grades": [7, 9],
+    "missing": []
+  }
+]

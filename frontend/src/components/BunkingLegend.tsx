@@ -231,6 +231,10 @@ const CAMPER_SECTIONS: LegendGuideSection[] = [
               <span className="bg-muted-foreground h-1 w-1 rounded-full" />
               More than 2 different grades in bunk
             </li>
+            <li className="flex items-center gap-2">
+              <span className="bg-muted-foreground h-1 w-1 rounded-full" />
+              Non-adjacent grades, as 4th and 6th without 5th
+            </li>
           </ul>
           <p className="text-muted-foreground mt-2 text-sm">
             All-gender cabins only warn when over capacity.

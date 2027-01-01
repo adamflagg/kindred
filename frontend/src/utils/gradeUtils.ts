@@ -62,6 +62,18 @@ export function formatGradeOrdinal(grade: number | string | undefined | null): s
   return `${gradeNum}${suffix}`
 }
 
+/**
+ * The grades skipped between the lowest and the highest of these: [5] for 4th and 6th graders. Check Bunking's rule
+ * (`_validate_grade_adjacency` in bunking/bunking_validator.py); both run tests/fixtures/grade_gap_cases.json.
+ */
+export function missingGrades(grades: number[]): number[] {
+  const present = [...new Set(grades)].toSorted((a, b) => a - b)
+  return present.flatMap((grade, i) => {
+    const next = present[i + 1] ?? grade
+    return Array.from({ length: Math.max(next - grade - 1, 0) }, (_, step) => grade + 1 + step)
+  })
+}
+
 export type GradeStyle = 'short' | 'long'
 
 /**

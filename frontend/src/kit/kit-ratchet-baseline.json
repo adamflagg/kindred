@@ -252,7 +252,7 @@
     "components/BunkRequestRow.tsx": 1,
     "components/BunkRequestsUpload.tsx": 1,
     "components/BunkSocialGraphModal.tsx": 2,
-    "components/BunkWarnings.tsx": 4,
+    "components/BunkWarnings.tsx": 1,
     "components/camper/BunkingStatusPanel.tsx": 4,
     "components/camper/HeroHeader.tsx": 1,
     "components/camper/IdentityPanel.tsx": 3,

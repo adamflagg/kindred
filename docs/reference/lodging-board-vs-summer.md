@@ -220,8 +220,8 @@ control outright — the Assign modal absorbed its occupant prompt (#2506) and
 `writeIn.ts` took its `UnitAvailabilityWrite` type. The merge/split pills stay
 inline, and the rest of the reasoning still holds for them.
 
-**`BunkWarnings` stays divergent.** Summer's four hazards — age gap, grade ratio,
-grade count, over capacity — have no family analogue. Over capacity is the
+**`BunkWarnings` stays divergent.** Summer's five hazards — age gap, grade ratio,
+grade count, a skipped grade, over capacity — have no family analogue. Over capacity is the
 exception and is handled by the emphasis state above.
 
 ### The occupancy numerator is BEDS, and used to be knowingly wrong
