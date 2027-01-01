@@ -20,7 +20,7 @@ from typing import Any, Final
 
 from api.constants.collections import LODGING_SESSION_STATUS, SESSION_LINEAGES
 from api.services.financial_aid_decisions_repository import FinancialAidDecisionsRepository
-from api.services.pb_read import pb_read
+from api.services.pb_read import pb_read_all
 from api.utils.pb_filters import pb_escape
 from api.utils.session_metrics import SUMMER_TEEN_TYPES, get_summer_window, is_summer_teen_session
 from bunking.financial_aid.decisions.rounds import fold_rounds, only_a_match
@@ -164,10 +164,7 @@ class SeasonFactsRepository:
         await asyncio.to_thread(self.pb.send, route, request)
 
     async def _rows(self, year: int) -> list[Any]:
-        rows: list[Any] = await pb_read(
-            self.pb.collection("config").get_full_list, query_params={"filter": _filter(year)}
-        )
-        return rows
+        return await pb_read_all(self.pb.collection("config"), {"filter": _filter(year)})
 
     async def fetch(self, year: int) -> SeasonFacts:
         """The season's facts: its deadline (no row, or a blank value, is no deadline) and the price of every
@@ -236,10 +233,7 @@ class SeasonFactsRepository:
             await asyncio.to_thread(collection.create, payload)
 
     async def _session_rows(self, year: int) -> list[Any]:
-        rows: list[Any] = await pb_read(
-            self.pb.collection("camp_sessions").get_full_list, query_params={"filter": f"year = {int(year)}"}
-        )
-        return rows
+        return await pb_read_all(self.pb.collection("camp_sessions"), {"filter": f"year = {int(year)}"})
 
     async def fetch_prices(self, year: int) -> list[SessionPrice]:
         """Every camp_sessions row of the year, retired ones included, by cm_id, as STORED: the ignored prices of
@@ -253,16 +247,12 @@ class SeasonFactsRepository:
 
         A failed read raises (the GET answers an error): a silent empty set would show every holder as a session
         that needs a price."""
-        rows = await pb_read(
-            self.pb.collection(SESSION_LINEAGES).get_full_list,
-            query_params={"filter": f"year <= {int(year)}"},
-        )
+        rows = await pb_read_all(self.pb.collection(SESSION_LINEAGES), {"filter": f"year <= {int(year)}"})
         first = min((int(r.year) for r in rows if str(r.role) == ROLE_PLACEHOLDER), default=year)
         sessions: list[Any] = []
         if first < year:
-            sessions = await pb_read(
-                self.pb.collection("camp_sessions").get_full_list,
-                query_params={"filter": f"year >= {int(first)} && year <= {int(year)}"},
+            sessions = await pb_read_all(
+                self.pb.collection("camp_sessions"), {"filter": f"year >= {int(first)} && year <= {int(year)}"}
             )
         return holder_ids(rows, sessions, year)
 
@@ -270,9 +260,8 @@ class SeasonFactsRepository:
         """The year's sessions the lodging board marked cancelled (`lodging_session_status`; no row means running).
 
         A failed read raises (the GET answers an error): a silent empty set would offer a cancelled weekend's fees."""
-        rows = await pb_read(
-            self.pb.collection(LODGING_SESSION_STATUS).get_full_list,
-            query_params={"filter": f'year = {int(year)} && status = "cancelled"'},
+        rows = await pb_read_all(
+            self.pb.collection(LODGING_SESSION_STATUS), {"filter": f'year = {int(year)} && status = "cancelled"'}
         )
         return frozenset(int(r.session_cm_id) for r in rows)
 

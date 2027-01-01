@@ -6,13 +6,12 @@ PocketBase only for the names and for the status an admin's answer carries, so n
 
 from __future__ import annotations
 
-import asyncio
 from itertools import batched
 from typing import TYPE_CHECKING, Any
 
 from api.constants.collections import BUNK_ASSIGNMENTS, CAMP_SESSIONS, STAFF
 from api.schemas.metrics import BunkStaffCabin, BunkStaffMember, BunkStaffResponse
-from api.services.lodging_repository import STABLE_SORT
+from api.services.pb_read import pb_read_all
 from api.utils.pb_filters import pb_escape
 
 if TYPE_CHECKING:
@@ -40,8 +39,7 @@ async def bunk_staff(pb: PocketBase, year: int, *, with_status: bool) -> BunkSta
     """`with_status` adds whether somebody resigned or was let go, which only an admin may read."""
 
     async def rows(collection: str, query: dict[str, str]) -> list[Any]:
-        paged = query | {"sort": STABLE_SORT}
-        return await asyncio.to_thread(pb.collection(collection).get_full_list, query_params=paged)
+        return await pb_read_all(pb.collection(collection), query | {"sort": "id"})
 
     members: dict[str, BunkStaffMember] = {}
     for record in await rows(
