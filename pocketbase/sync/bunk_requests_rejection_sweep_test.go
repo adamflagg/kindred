@@ -2,8 +2,10 @@ package sync
 
 import (
 	"testing"
+	"time"
 
 	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tools/types"
 
 	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
@@ -30,7 +32,7 @@ import (
 //
 // Both sweeps also wait for a complete attendee sync (enrollmentDeleteHold), so
 // the fixture records one clean run. That gate reads attendees too: a test that
-// expects a sweep to run adds the table with addEnrollmentTable.
+// expects a sweep to run adds the table with addEnrollmentTable. A later run is nightsAgo(2) or (1).
 func newBunkRequestsPurgeTestApp(t *testing.T) core.App {
 	t.Helper()
 	app, err := testapp.NewTestApp()
@@ -62,9 +64,15 @@ func newBunkRequestsPurgeTestApp(t *testing.T) core.App {
 	}
 
 	addStrandedSyncRunsCollection(t, app)
-	addAttendeeSyncRun(t, app, attendeeSyncRunSeed{Year: 2026, Started: "2026-12-01 03:00:00.000Z"})
+	addAttendeeSyncRun(t, app, attendeeSyncRunSeed{Year: 2026, Started: nightsAgo(3)})
 
 	return app
+}
+
+// nightsAgo is a sync_runs start time n days back. It follows today because a run the orchestrator
+// records prunes the rows older than SyncRunRetentionDays: a fixed date is deleted once it is that old.
+func nightsAgo(n int) string {
+	return time.Now().AddDate(0, 0, -n).UTC().Format(types.DefaultDateLayout)
 }
 
 // seedOBR writes one original_bunk_requests row for personCMID, relating it

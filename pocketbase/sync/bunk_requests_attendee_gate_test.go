@@ -150,7 +150,7 @@ func TestBunkRequestsSync_CleanupWaitsForACompleteAttendeeSync(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			f := newRequestGateFixture(t)
-			tc.run.Year, tc.run.Started = gateYear, laterNight
+			tc.run.Year, tc.run.Started = gateYear, nightsAgo(2)
 			addAttendeeSyncRun(t, f.app, tc.run)
 
 			s := f.night(t)
@@ -177,11 +177,11 @@ func TestBunkRequestsSync_CleanupWaitsWithNoAttendeeSyncOnRecord(t *testing.T) {
 func TestBunkRequestsSync_CleanupRunsOnceACleanAttendeeSyncConfirms(t *testing.T) {
 	t.Parallel()
 	f := newRequestGateFixture(t)
-	addAttendeeSyncRun(t, f.app, attendeeSyncRunSeed{Year: gateYear, Started: laterNight, Deleted: 2})
+	addAttendeeSyncRun(t, f.app, attendeeSyncRunSeed{Year: gateYear, Started: nightsAgo(2), Deleted: 2})
 	f.night(t)
 	f.wantRows(t, "after the held night", 1, 2, 2)
 
-	addAttendeeSyncRun(t, f.app, attendeeSyncRunSeed{Year: gateYear, Started: "2026-12-03 03:00:00.000Z"})
+	addAttendeeSyncRun(t, f.app, attendeeSyncRunSeed{Year: gateYear, Started: nightsAgo(1)})
 	s := f.night(t)
 	f.wantRows(t, "after the clean night", 0, 0, 0)
 	if s.Stats.Deleted != 5 {
@@ -194,12 +194,12 @@ func TestBunkRequestsSync_CleanupRunsOnceACleanAttendeeSyncConfirms(t *testing.T
 func TestBunkRequestsSync_ShortFeedLosesNothingOnceTheNextFeedIsFull(t *testing.T) {
 	t.Parallel()
 	f := newRequestGateFixture(t)
-	addAttendeeSyncRun(t, f.app, attendeeSyncRunSeed{Year: gateYear, Started: laterNight, Deleted: 2})
+	addAttendeeSyncRun(t, f.app, attendeeSyncRunSeed{Year: gateYear, Started: nightsAgo(2), Deleted: 2})
 	f.night(t)
 
 	f.enroll(t, gateMissingCM)
 	f.enroll(t, gateZombieCM)
-	addAttendeeSyncRun(t, f.app, attendeeSyncRunSeed{Year: gateYear, Started: "2026-12-03 03:00:00.000Z"})
+	addAttendeeSyncRun(t, f.app, attendeeSyncRunSeed{Year: gateYear, Started: nightsAgo(1)})
 	f.night(t)
 	f.wantRows(t, "after the full feed", 1, 2, 2)
 }
@@ -207,7 +207,7 @@ func TestBunkRequestsSync_ShortFeedLosesNothingOnceTheNextFeedIsFull(t *testing.
 // A held cleanup must say so, and why, or a camper who really left looks like a cleanup bug.
 func TestBunkRequestsSync_HeldCleanupSaysWhy(t *testing.T) {
 	f := newRequestGateFixture(t)
-	addAttendeeSyncRun(t, f.app, attendeeSyncRunSeed{Year: gateYear, Started: laterNight, Deleted: 2})
+	addAttendeeSyncRun(t, f.app, attendeeSyncRunSeed{Year: gateYear, Started: nightsAgo(2), Deleted: 2})
 	logs := captureSweepLogs(t)
 
 	f.night(t)
