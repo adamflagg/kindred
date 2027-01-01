@@ -472,27 +472,6 @@ describe('RequestReviewPanel', () => {
    * The box itself is rendered in RequestReviewPanel.toolbars.test.tsx.
    */
   describe('Bulk actions for ticked requests', () => {
-    it('should not render when no requests are selected', () => {
-      const selectedRequests = new Set<string>()
-      const shouldShowBar = selectedRequests.size > 0
-
-      expect(shouldShowBar).toBe(false)
-    })
-
-    it('should render when requests are selected', () => {
-      const selectedRequests = new Set(['req1', 'req2', 'req3'])
-      const shouldShowBar = selectedRequests.size > 0
-
-      expect(shouldShowBar).toBe(true)
-    })
-
-    it('should display correct selected count', () => {
-      const selectedRequests = new Set(['req1', 'req2', 'req3'])
-      const selectedCount = selectedRequests.size
-
-      expect(selectedCount).toBe(3)
-    })
-
     it('should preview first 2-3 selected names with overflow indicator', () => {
       // Helper function to get selected names preview
       const getSelectedNamesPreview = (names: string[], maxDisplay: number = 2) => {
@@ -511,23 +490,6 @@ describe('RequestReviewPanel', () => {
         'Emma J., Liam G. +2'
       )
       expect(getSelectedNamesPreview([])).toBe('')
-    })
-
-    it('should have proper ARIA attributes for accessibility', () => {
-      const selectedCount = 3
-      const ariaRole = 'toolbar'
-      const ariaLabel = `Bulk actions for ${selectedCount} selected requests`
-
-      expect(ariaRole).toBe('toolbar')
-      expect(ariaLabel).toBe('Bulk actions for 3 selected requests')
-    })
-
-    it('should have touch-friendly button sizes (min 44px)', () => {
-      const minButtonHeight = 44
-      const buttonClasses = 'min-h-[44px]'
-
-      expect(minButtonHeight).toBeGreaterThanOrEqual(44)
-      expect(buttonClasses).toContain('44')
     })
   })
 
