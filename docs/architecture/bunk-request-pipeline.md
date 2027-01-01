@@ -428,7 +428,7 @@ If no fast path resolved the name, try strategies in order. First confident matc
 #### Strategy 1: Exact Match (`resolution/strategies/exact_match.py`)
 
 - First+Last name DB lookup (case-insensitive)
-- Parent surname fallback: "Emma Smith" matches "Emma Johnson" if parent is Smith
+- Parent surname fallback: "Emma Smith" matches "Emma Johnson" if parent is Smith. The later strategies still look for a child who fits by her own name ("Emily Smith"): the one in the requester's session is meant, and if both are in it, both go on as candidates for a review
 - Session validation:
 
 | Scenario | Confidence |

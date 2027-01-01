@@ -12,8 +12,11 @@ from pocketbase.models.record import Record
 from bunking.sync.bunk_request_processor.core.models import Person
 from bunking.sync.bunk_request_processor.data.cache.temporal_name_cache import TemporalNameCache
 from bunking.sync.bunk_request_processor.data.repositories.person_repository import PersonRepository
+from bunking.sync.bunk_request_processor.resolution.interfaces import ResolutionResult
 from bunking.sync.bunk_request_processor.resolution.resolution_pipeline import ResolutionPipeline
 from bunking.sync.bunk_request_processor.resolution.strategies.exact_match import ExactMatchStrategy
+from bunking.sync.bunk_request_processor.resolution.strategies.fuzzy_match import FuzzyMatchStrategy
+from bunking.sync.bunk_request_processor.resolution.strategies.phonetic_match import PhoneticMatchStrategy
 
 YEAR = 2026
 SESSION = 1000002
@@ -88,6 +91,96 @@ def test_a_friend_written_with_a_parents_last_name_is_found():
     pipeline.set_person_sessions({REQUESTER: [SESSION], PILAR: [SESSION]})
 
     [result] = pipeline.batch_resolve([("Pilar Castellanos", REQUESTER, SESSION, YEAR)])
+
+    assert result.person is not None
+    assert result.person.cm_id == PILAR
+
+
+MARGARET = 1000012
+MARGUERITE = 1000013
+ELSEWHERE = SESSION + 1
+
+
+def _maggie_castellanos(
+    maggies_session: int, others: list[Person], requesters_sessions: tuple[int, ...] = (SESSION,)
+) -> ResolutionResult:
+    """Look up "Maggie Castellanos": one Maggie has a Castellanos father, the others carry the name themselves."""
+    cache = TemporalNameCache(Mock(), year=YEAR)
+    maggie = cache._map_to_person(_pilar_record(PARENTS))
+    assert maggie is not None
+    maggie.first_name = "Maggie"
+    sessions = {REQUESTER: list(requesters_sessions), PILAR: [maggies_session]} | {
+        p.cm_id: [p.session_cm_id or 0] for p in others
+    }
+    for child in (maggie, *others):
+        cache._person_cache[child.cm_id] = child
+        cache._attendees_with_sessions[child.cm_id] = {"session_cm_id": sessions[child.cm_id][0]}
+    cache._build_name_index()
+    cache._build_parent_surname_index()
+    people = PersonRepository(Mock(), name_cache=cache)
+    attendees = Mock()
+    attendees.bulk_get_sessions_for_persons.side_effect = lambda ids, year: {i: sessions[i][0] for i in ids}
+    pipeline = ResolutionPipeline(people, attendees)
+    for step in (ExactMatchStrategy, FuzzyMatchStrategy, PhoneticMatchStrategy):
+        pipeline.add_strategy(step(people, attendees))
+    pipeline.set_person_sessions(sessions)
+
+    [result] = pipeline.batch_resolve([("Maggie Castellanos", REQUESTER, SESSION, YEAR)])
+    return result
+
+
+def _castellanos(cm_id: int, first_name: str, session: int) -> Person:
+    return Person(cm_id=cm_id, first_name=first_name, last_name="Castellanos", grade=5, session_cm_id=session)
+
+
+@pytest.mark.parametrize(
+    ("maggies_session", "margarets_session", "found"),
+    [(ELSEWHERE, SESSION, MARGARET), (ELSEWHERE, ELSEWHERE, PILAR), (SESSION, ELSEWHERE, PILAR)],
+    ids=["only the nickname is in the session", "nobody is", "only the parent's child is"],
+)
+def test_the_child_in_the_session_is_meant_by_nickname_or_by_parent(maggies_session, margarets_session, found):
+    """ "Maggie Castellanos" is Margaret Castellanos of this session, not a Maggie elsewhere with a Castellanos father."""
+    result = _maggie_castellanos(maggies_session, [_castellanos(MARGARET, "Margaret", margarets_session)])
+
+    assert result.person is not None
+    assert result.person.cm_id == found
+
+
+def test_a_nickname_and_a_parents_last_name_in_one_session_wait_for_a_review():
+    """Both girls of the session fit the written name, so neither is taken without a look."""
+    result = _maggie_castellanos(SESSION, [_castellanos(MARGARET, "Margaret", SESSION)])
+
+    assert result.person is None
+    assert {p.cm_id for p in result.candidates or []} == {MARGARET, PILAR}
+    assert result.confidence < 0.8
+
+
+def test_both_in_the_requesters_other_session_wait_for_a_review_too():
+    margaret = _castellanos(MARGARET, "Margaret", ELSEWHERE)
+
+    result = _maggie_castellanos(ELSEWHERE, [margaret], requesters_sessions=(SESSION, ELSEWHERE))
+
+    assert result.person is None
+    assert {p.cm_id for p in result.candidates or []} == {MARGARET, PILAR}
+
+
+def test_two_in_the_session_are_not_passed_over_for_a_parents_child_elsewhere():
+    """Two girls of the session fit: that waits for a review, it is not declined for a Maggie of another session."""
+    margarets = [_castellanos(MARGARET, "Margaret", SESSION), _castellanos(MARGUERITE, "Margaret", SESSION)]
+
+    result = _maggie_castellanos(ELSEWHERE, margarets)
+
+    assert result.person is None
+    assert {p.cm_id for p in result.candidates or []} == {MARGARET, MARGUERITE}
+
+
+def test_the_written_first_name_settles_it_between_two_children_of_such_a_parent():
+    """Margaret Mirzoyan has a Castellanos father too, but the Maggie of the two is written."""
+    margaret = Person(
+        cm_id=MARGARET, first_name="Margaret", last_name="Mirzoyan", session_cm_id=SESSION, parent_names=PARENTS
+    )
+
+    result = _maggie_castellanos(SESSION, [margaret])
 
     assert result.person is not None
     assert result.person.cm_id == PILAR
