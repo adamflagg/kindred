@@ -108,6 +108,8 @@ async function compare(before?: 'Draft B') {
   fireEvent.click(await screen.findByRole('option', { name: 'Draft A' }))
   // Everything that can answer has answered.
   await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+  // A picked list stays on the page for three frames (48 ms) while it closes, and is found beside the next one opened.
+  await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument())
   return client
 }
 

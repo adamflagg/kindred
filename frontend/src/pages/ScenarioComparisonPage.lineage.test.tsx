@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { everyReadIn } from '../test/everyReadIn'
 import { lineageMap } from '../test/lineageFixtures'
 import { seasonIndex } from '../utils/sessionForSeason'
 
@@ -71,7 +72,7 @@ function open(path: string) {
       </MemoryRouter>
     </QueryClientProvider>
   )
-  return { ...render(ui()), ui }
+  return { ...render(ui()), ui, client }
 }
 
 beforeEach(() => {
@@ -82,9 +83,11 @@ beforeEach(() => {
 describe('ScenarioComparisonPage across seasons', () => {
   it('drops the scenarios picked in the season it left', async () => {
     state.year = 2026
-    const { rerender, ui } = open('/summer/session/session-a/compare')
-    fireEvent.click((await screen.findByText('Select a scenario...')).closest('button') as Element)
-    fireEvent.click(await screen.findByRole('option', { name: 'Draft 2026' }))
+    const { rerender, ui, client } = open('/summer/session/session-a/compare')
+    // The picker is there, and opens, before the drafts it offers are in.
+    await everyReadIn(client)
+    fireEvent.click(screen.getByText('Select a scenario...').closest('button') as Element)
+    fireEvent.click(screen.getByRole('option', { name: 'Draft 2026' }))
     await waitFor(() => {
       expect(screen.queryByText('Select a scenario...')).toBeNull()
     })

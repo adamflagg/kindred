@@ -4,8 +4,10 @@
  * it is still counted. Same harness as AllCampersView.test.tsx.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, within, fireEvent } from '@testing-library/react'
-import { createWrapper } from '../test/testUtils'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, within, fireEvent } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { everyReadIn } from '../test/everyReadIn'
 import type { Camper } from '../types/app-types'
 import type { CampSessionsResponse } from '../types/pocketbase-types'
 
@@ -104,10 +106,21 @@ beforeEach(() => {
   ]
 })
 
+async function open() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <AllCampersView />
+      </MemoryRouter>
+    </QueryClientProvider>
+  )
+  await everyReadIn(client)
+}
+
 describe('AllCampersView retired sessions (OD-08)', () => {
   it('offers no retired session in the session dropdown', async () => {
-    render(<AllCampersView />, { wrapper: createWrapper() })
-    await waitFor(() => expect(screen.queryByText('Loading campers...')).not.toBeInTheDocument())
+    await open()
     fireEvent.click(screen.getByRole('button', { name: /All Summer/i }))
     const popup = screen.getByRole('listbox')
     expect(within(popup).getByRole('option', { name: 'Session 2' })).toBeInTheDocument()
@@ -117,12 +130,7 @@ describe('AllCampersView retired sessions (OD-08)', () => {
   })
 
   it('still counts a camper enrolled in a retired session (the roster is not a picker)', async () => {
-    render(<AllCampersView />, { wrapper: createWrapper() })
-    await waitFor(() => expect(screen.queryByText('Loading campers...')).not.toBeInTheDocument())
-    await waitFor(() =>
-      expect(
-        screen.getByText('2', { selector: '[data-testid="camper-count"]' })
-      ).toBeInTheDocument()
-    )
+    await open()
+    expect(screen.getByText('2', { selector: '[data-testid="camper-count"]' })).toBeInTheDocument()
   })
 })
