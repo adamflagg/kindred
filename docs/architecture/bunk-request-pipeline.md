@@ -428,7 +428,7 @@ If no fast path resolved the name, try strategies in order. First confident matc
 #### Strategy 1: Exact Match (`resolution/strategies/exact_match.py`)
 
 - First+Last name DB lookup (case-insensitive)
-- Parent surname fallback: "Emma Smith" matches "Emma Johnson" if parent is Smith. The later strategies still look for a child who fits by her own name ("Emily Smith"): the one in the requester's session is meant, and if both are in it, both go on as candidates for a review
+- Parent surname fallback: "Emma Smith" matches "Emma Johnson" if parent is Smith. The later strategies still look for a child who fits by her own name ("Emily Smith"): the one in the requester's session is meant (else the one in another session of the requester), and if both are, both go on as candidates, like any name that fits two
 - Session validation:
 
 | Scenario | Confidence |
@@ -579,7 +579,7 @@ For each ambiguous resolution:
     │
     └─ Results:
         ├─ AI ranks candidates (ranked_selections):
-        │   ├─ JW re-ranker checks the picks against the SAME 10 the model saw
+        │   ├─ JW re-ranker checks the picks against the SAME 10 the model saw, by the child's last name or a parent's
         │   ├─ First-name-only target: confidence capped at 0.50
         │   └─ method="ai_disambiguation"
         │

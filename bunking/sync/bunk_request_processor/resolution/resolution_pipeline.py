@@ -19,6 +19,9 @@ logger = get_logger(__name__)
 # "Noah D." is "Noah D": a first name and an initial. A longer ending ("Jr.") keeps its full stop.
 _FULL_STOP_AFTER_INITIAL_RE = re.compile(r"(\s[^\W\d_])\.\s*$")
 
+# Several children fit by a parent's last name and one of them is in the session: found, but staff look at it
+_ONE_OF_SEVERAL_BY_PARENT = 0.70
+
 
 class ResolutionPipeline:
     """Orchestrates multiple resolution strategies"""
@@ -89,7 +92,7 @@ class ResolutionPipeline:
         again = [
             (i, (name, requester, other, year))
             for i, (name, requester, session, year) in enumerate(requests)
-            if session and not self._names_someone_in(results[i], session)
+            if session and not self._names_someone_in(results[i], session) and not self._fits_both_ways(results[i])
             for other in (self._person_sessions or {}).get(requester, [])
             if other != session and other not in self._sessions_over
         ]
@@ -99,45 +102,59 @@ class ResolutionPipeline:
         for i, looks in elsewhere.items():
             best = max(looks, key=lambda look: look.confidence)
             named = {look.person.cm_id for look in looks if look.person and look.confidence == best.confidence}
-            if best.confidence > results[i].confidence:
-                if len(named) < 2:
-                    results[i] = best
-            else:  # Both fit in that other session: not settled by the one of them found from this session
-                results[i] = next(filter(self._fits_by_own_name_and_by_parent, looks), results[i])
+            if best.confidence > results[i].confidence and len(named) < 2:
+                results[i] = best
         return results
 
     def _names_someone_in(self, result: ResolutionResult, session_cm_id: int) -> bool:
-        return bool(self._people_in(result, session_cm_id))
+        return bool(self._people_in(result, {session_cm_id}))
 
-    def _people_in(self, result: ResolutionResult, session_cm_id: int) -> list[Person]:
+    def _people_in(self, result: ResolutionResult, session_cm_ids: set[int]) -> list[Person]:
         people = [result.person] if result.person else result.candidates or []
-        return [p for p in people if session_cm_id in (self._person_sessions or {}).get(p.cm_id, [])]
+        return [p for p in people if session_cm_ids.intersection((self._person_sessions or {}).get(p.cm_id, []))]
+
+    def _open_sessions_of(self, requester_cm_id: int) -> set[int]:
+        return set((self._person_sessions or {}).get(requester_cm_id, [])) - set(self._sessions_over)
 
     _OWN_NAME_AND_PARENT = "own_name_and_parent_surname_matches"
 
-    def _fits_by_own_name_and_by_parent(self, result: ResolutionResult) -> bool:
+    def _fits_both_ways(self, result: ResolutionResult) -> bool:
+        """Whether one child fits by her own name and another by a parent's: no look from another session settles it."""
         return (result.metadata or {}).get("ambiguity_reason") == self._OWN_NAME_AND_PARENT
 
     def _weigh_parent_match(
-        self, by_parent: ResolutionResult, by_own_name: ResolutionResult, session_cm_id: int
+        self, by_parent: ResolutionResult, by_own_name: ResolutionResult, session_cm_id: int, requester_cm_id: int
     ) -> ResolutionResult:
-        """Choose between a child found by a parent's last name and what the other steps found.
+        """Choose between a child found by a parent's last name and what the steps found by the child's own name.
 
         "Maggie Castellanos" can be Margaret Castellanos, or a Maggie whose father is a Castellanos. The one in the
-        requester's session is meant. If both are in it, that waits for a review like any name that fits two.
+        requester's session is meant, or, if neither is in it, the one in another session of the requester. If both
+        are, they go on as candidates, like any name that fits two.
         """
-        parents_child = self._people_in(by_parent, session_cm_id)
-        found = {p.cm_id for p in parents_child}
-        others = [p for p in self._people_in(by_own_name, session_cm_id) if p.cm_id not in found]
-        if others and parents_child:
-            both = [*others, *parents_child]
-            return ResolutionResult(
-                candidates=both,
-                confidence=0.5,
-                method=by_own_name.method,
-                metadata={"ambiguity_reason": self._OWN_NAME_AND_PARENT, "match_count": len(both)},
-            )
-        return by_own_name if others or by_parent.is_ambiguous else by_parent
+        for sessions in ({session_cm_id}, self._open_sessions_of(requester_cm_id) - {session_cm_id}):
+            parents_children = self._people_in(by_parent, sessions)
+            found = {p.cm_id for p in parents_children}
+            others = [p for p in self._people_in(by_own_name, sessions) if p.cm_id not in found]
+            if others and parents_children:
+                both = [*others, *parents_children]
+                return ResolutionResult(
+                    candidates=both,
+                    confidence=0.5,
+                    method=by_own_name.method,
+                    metadata={"ambiguity_reason": self._OWN_NAME_AND_PARENT, "match_count": len(both)},
+                )
+            if others:
+                return by_own_name
+            if len(found) == 1 and by_parent.is_ambiguous:  # Her namesakes with such a parent are all elsewhere
+                return ResolutionResult(
+                    person=parents_children[0],
+                    confidence=_ONE_OF_SEVERAL_BY_PARENT,
+                    method=by_parent.method,
+                    metadata={"sub_method": "parent_surname_with_session"},
+                )
+            if parents_children:
+                return by_parent
+        return max(by_parent, by_own_name, key=lambda result: result.confidence)
 
     def _resolve_batch(self, requests: list[tuple[str, int, int | None, int | None]]) -> list[ResolutionResult]:
         """One pass of batch_resolve, each name in the session it came with."""
@@ -358,19 +375,16 @@ class ResolutionPipeline:
                         }
                     )
 
-                    # A parent's last name is a weaker sign than the child's own, so the other steps look first
-                    if session_cm_id and sub_method == "parent_surname":
-                        by_parent = by_parent or result
-                        if by_parent.is_resolved:
-                            continue
-                    # Found in the session by the written first name: a looser match on a parent raises no doubt
-                    elif (
-                        session_cm_id
-                        and by_parent
-                        and by_parent.is_resolved
-                        and "parent_surname" in (sub_method or "")
-                        and self._names_someone_in(by_parent, session_cm_id)
-                    ):
+                    # A parent's last name is a weaker sign than the child's own, so it is weighed after all steps.
+                    # The first such match counts. A looser one is for a name that has found nobody so far: no child
+                    # of the requester's sessions by her own name, and no child of this session by a parent's.
+                    if session_cm_id and "parent_surname" in (sub_method or ""):
+                        hers = {session_cm_id} | self._open_sessions_of(requester_cm_id)
+                        found = self._people_in(best_result, hers) or (
+                            by_parent and self._names_someone_in(by_parent, session_cm_id)
+                        )
+                        if not found and (by_parent is None or self._names_someone_in(result, session_cm_id)):
+                            by_parent = result
                         continue
 
                     # If we got a definitive match with high confidence, use it
@@ -404,7 +418,7 @@ class ResolutionPipeline:
                     continue
 
             if by_parent and session_cm_id:
-                best_result = self._weigh_parent_match(by_parent, best_result, session_cm_id)
+                best_result = self._weigh_parent_match(by_parent, best_result, session_cm_id, requester_cm_id)
 
             # Attach the per-request attempt log to the winning result so downstream
             # trace recorders can surface it on debug_pipeline_traces.phase2_resolution.

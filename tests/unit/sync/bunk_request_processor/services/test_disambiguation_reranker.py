@@ -64,6 +64,21 @@ class TestLastNameJwScore:
 
 
 class TestFullNameCases:
+    def test_a_child_written_with_a_parents_last_name_keeps_the_ais_rank(self):
+        """ "Maggie Castellanos" is Maggie Birdsong to the AI, whose father is a Castellanos: not the second pick."""
+        maggie = Person(
+            cm_id=1,
+            first_name="Maggie",
+            last_name="Birdsong",
+            parent_names=[{"first": "Desmond", "last": "Castellanos"}],
+        )
+        margaret = _make_person(2, "Margaret", "Castellanos")
+
+        result = rerank_disambiguation_candidates([(1, 0.95), (2, 0.88)], "Maggie Castellanos", [maggie, margaret])
+
+        assert result is not None
+        assert result.person.cm_id == 1
+
     def test_correct_candidate_passes_floor(self):
         """Juniper papadkis → picks Papadakis person (JW close enough)."""
         persons = [_make_person(1, "Juniper", "Papadakis")]
