@@ -7,14 +7,15 @@ import { useVelocityControls } from './useVelocityControls'
 const availableYears = [2022, 2023, 2024, 2025, 2026]
 const currentYear = 2026
 
-function renderControls(initialEntry: string, years = availableYears, year = currentYear) {
+type Entry = string | { search: string; state: unknown }
+function renderControls(initialEntry: Entry, years = availableYears, year = currentYear) {
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(MemoryRouter, { initialEntries: [initialEntry] }, children)
   return renderHook(
     () => {
       const controls = useVelocityControls(years, year)
       const location = useLocation()
-      return { ...controls, search: location.search }
+      return { ...controls, search: location.search, state: location.state as unknown }
     },
     { wrapper }
   )
@@ -47,6 +48,17 @@ describe('useVelocityControls', () => {
     const params = new URLSearchParams(result.current.search)
     expect(params.get('priors')).toBe('2025')
     expect(params.get('session')).toBe('5')
+  })
+
+  // The layout says which picked session the season did not run from it (#3513): a write of this page's own took it away
+  it('keeps what the address change before it left for the page to say', () => {
+    const state = { notRun: [1004] }
+    const { result } = renderControls({ search: '?session=5', state })
+    expect(result.current.search).toContain('priors=2025')
+    expect(result.current.state).toEqual(state)
+    act(() => result.current.togglePriorYear(2024))
+    act(() => result.current.setGenderBasis('identity'))
+    expect(result.current.state).toEqual(state)
   })
 
   it('does not write an empty priors while the year list is still loading', () => {

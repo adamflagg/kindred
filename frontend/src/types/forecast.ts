@@ -146,12 +146,12 @@ export interface ForecastResponse {
   section_totals: Record<string, SessionForecast>
   outside_rows?: Record<string, ForecastOutsideRow[]>
   /**
-   * At Camp by program length; null with a session picked, and with no camp sessions in scope. A length picked keeps
-   * its row alone, with no total.
+   * At Camp by program length; null with a session picked, and with no camp sessions in scope. Lengths picked keep
+   * their rows alone; one has no total.
    */
   lengths?: { rows: ForecastLengthRow[]; total: ForecastLengthRow | null } | null
-  /** The length picked: `sessions` and `lengths` hold only its rows, each as it is with none picked. */
-  duration?: DurationCategory | null
+  /** The lengths picked: `sessions` and `lengths` hold only their rows, each as it is with none picked. */
+  durations?: DurationCategory[]
   /** This year runs no camp session of the length picked, but a teen program that long: no length counts it. */
   length_teens_only?: boolean
 }
@@ -165,7 +165,7 @@ export interface WeekOption {
   opening?: Opening | null
   is_final?: boolean
   /** The openings in this week, newest first; the label has the date ("Early Reg · Dec 3"). */
-  openings?: { opening: Opening; label: string }[]
+  openings?: Array<{ opening: Opening; label: string }>
   /** The month a week starts in, which it is listed under. */
   month?: string | null
 }

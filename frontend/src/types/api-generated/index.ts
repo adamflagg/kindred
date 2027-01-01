@@ -18,6 +18,7 @@ export type {
   AddAidRequestsBulkApiFinancialAidRequestsYearAdditionsBulkPostErrors,
   AddAidRequestsBulkApiFinancialAidRequestsYearAdditionsBulkPostResponse,
   AddAidRequestsBulkApiFinancialAidRequestsYearAdditionsBulkPostResponses,
+  AddedInPart,
   AddedRequestOut,
   AdditionBulkCreate,
   AdditionBulkResult,

@@ -88,11 +88,10 @@ export default function GeoAnalysis() {
   const [pickedCategory, setPickedCategory] = useState<GeoCategoryExtended | null>(null)
 
   // Get session filter from context (unified selector is in MetricsTypeTabs)
-  const { selectedSessionCmId, activeSessionTypes, compareYear, durationParam, filterOptions } =
-    useMetricsSession()
+  const { activeSessionTypes, compareYear, durationParam, filterOptions } = useMetricsSession()
 
   // A picked session that runs in parts (a split) counts every part, as on Overview and Today
-  const allParts = selectedSessionCmId === null ? {} : { allParts: true }
+  const allParts = filterOptions.sessionCmId === undefined ? {} : { allParts: true }
   const pickedParts = usePickedParts()
 
   // Fetch registration data with geographic breakdowns + optional comparison
@@ -116,7 +115,7 @@ export default function GeoAnalysis() {
   // compares with, so a number and its list hold the same campers
   const otherSeason = useDrilldown({
     year: compareYear ?? currentYear,
-    sessionCmId: selectedSessionCmId ?? undefined,
+    sessionCmId: filterOptions.sessionCmId,
     sessionTypes: [...activeSessionTypes],
     statusFilter: DEFAULT_STATUS_FILTER,
     duration: durationParam,
@@ -126,7 +125,7 @@ export default function GeoAnalysis() {
   // Drilldown hook for modal functionality
   const { setFilter, drilldownModal } = useDrilldown({
     year: currentYear,
-    sessionCmId: selectedSessionCmId ?? undefined,
+    sessionCmId: filterOptions.sessionCmId,
     sessionTypes: [...activeSessionTypes],
     statusFilter: DEFAULT_STATUS_FILTER,
     duration: durationParam,

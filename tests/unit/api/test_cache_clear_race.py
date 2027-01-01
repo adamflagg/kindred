@@ -243,7 +243,7 @@ def _empty_person_ids() -> Iterator[None]:
 
 GEO_READS = {
     "active": lambda service: service._fetch_active_person_pb_ids(YEAR),
-    "duration": lambda service: service._fetch_duration_person_pb_ids(YEAR, Picked(duration="1-week")),
+    "duration": lambda service: service._fetch_duration_person_pb_ids(YEAR, Picked(lengths="1-week")),
 }
 
 

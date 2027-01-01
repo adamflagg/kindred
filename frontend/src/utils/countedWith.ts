@@ -1,3 +1,4 @@
+import type { OneOrMore } from './analyticsPick'
 import { lengthPhrase } from './noProgramIn'
 
 /**
@@ -8,8 +9,10 @@ export function countedWith(
   names: readonly string[],
   /** How long that row's session runs. */
   length: string | null | undefined,
-  picked: string | null | undefined
+  /** The length picked, or several; none of them is no pick. */
+  picked: OneOrMore<string> | null | undefined
 ): string {
-  const hidden = picked && length && length !== picked
+  const lengths = [picked ?? []].flat()
+  const hidden = lengths.length > 0 && length && !lengths.includes(length)
   return `counted with ${names.join(', ')}${hidden ? ` (${lengthPhrase(length)})` : ''}`
 }

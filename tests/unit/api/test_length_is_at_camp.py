@@ -72,13 +72,13 @@ def test_a_quest_and_a_teen_program_have_no_length() -> None:
 
 
 def test_the_length_filter_reads_camp_sessions_whatever_the_page_asks_for() -> None:
-    assert resolve_duration_sessions(SESSIONS, "2-week") == {1, 2}
-    assert resolve_duration_sessions(SESSIONS, "1-week") == {3}
+    assert resolve_duration_sessions(SESSIONS, ["2-week"]) == {1, 2}
+    assert resolve_duration_sessions(SESSIONS, ["1-week"]) == {3}
 
 
 def test_a_page_can_still_say_that_only_a_teen_program_ran_it() -> None:
-    assert season_ran_teens_of_length(SESSIONS, "2-week") is True
-    assert season_ran_teens_of_length(SESSIONS, "3-week") is False
+    assert season_ran_teens_of_length(SESSIONS, ["2-week"]) is True
+    assert season_ran_teens_of_length(SESSIONS, ["3-week"]) is False
 
 
 @pytest.mark.asyncio

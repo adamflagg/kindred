@@ -44,6 +44,7 @@ async def test_session_availability_uses_create_repository() -> None:
             session_types="main,embedded,ag,quest",
             session_cm_id=None,
             duration=None,
+            whole_types=None,
             user=_fake_user(),
         )
 
@@ -79,7 +80,7 @@ async def test_session_availability_reads_the_calendar_day_in_california() -> No
     ):
         mock_service_cls.return_value.calculate_availability = AsyncMock(return_value=object())
         await session_availability.get_session_availability(
-            year=2026, session_types=None, session_cm_id=None, duration=None, user=_fake_user()
+            year=2026, session_types=None, session_cm_id=None, duration=None, whole_types=None, user=_fake_user()
         )
         call = mock_service_cls.return_value.calculate_availability.await_args
 

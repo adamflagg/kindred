@@ -108,8 +108,8 @@ def test_every_answer_gets_what_is_picked_as_one_value(
     answer: tuple[str, dict[str, Any], type, str], asked: Callable[..., dict[str, Any]]
 ) -> None:
     assert asked(answer).get("picked") == Picked()
-    assert asked(answer, session_cm_id=1002)["picked"] == Picked(session_cm_id=1002)
-    assert asked(answer, duration="3-week")["picked"] == Picked(duration="3-week")
+    assert asked(answer, session_cm_id=1002)["picked"] == Picked(sessions=1002)
+    assert asked(answer, duration="3-week")["picked"] == Picked(lengths="3-week")
     if answer[0] in TAKES_PICKED_IN:
         assert asked(answer, session_cm_id=1002, picked_in=2025)["picked"] == Picked(1002, picked_in=2025)
     if answer[0] in TAKES_ALL_PARTS:
@@ -120,7 +120,7 @@ def test_every_answer_gets_what_is_picked_as_one_value(
 def test_no_answer_takes_part_of_a_pick_beside_it(answer: tuple[str, dict[str, Any], type, str]) -> None:
     takes = SIGNATURES[answer[0]].parameters
     assert "picked" in takes
-    assert not {"session_cm_id", "duration", "picked_in", "all_parts"} & takes.keys()
+    assert not {"session_cm_id", "duration", "whole_types", "picked_in", "all_parts"} & takes.keys()
 
 
 @pytest.mark.parametrize("answer", ANSWERS, ids=IDS)
@@ -133,7 +133,7 @@ def test_a_session_and_a_length_together_are_still_refused(
 
 def test_a_session_and_a_length_together_are_no_pick() -> None:
     with pytest.raises(HTTPException) as refused:
-        read_picked(1002, "3-week")
+        read_picked([1002], ["3-week"], None)
     assert refused.value.status_code == 422
 
 
@@ -141,12 +141,12 @@ def test_a_pick_keeps_the_season_it_was_made_in() -> None:
     assert Picked(1002).made_in(2027) == Picked(1002, picked_in=2027)
     assert Picked(1002, picked_in=2025).made_in(2027) == Picked(1002, picked_in=2025)
     # A length, or nothing, is the same in every season
-    assert Picked(duration="3-week").made_in(2027) == Picked(duration="3-week")
+    assert Picked(lengths="3-week").made_in(2027) == Picked(lengths="3-week")
 
     assert Picked(1002, picked_in=2027).from_another_season(2026)
     assert not Picked(1002, picked_in=2027).from_another_season(2027)
     assert not Picked(1002).from_another_season(2026)
-    assert not Picked(duration="3-week", picked_in=2027).from_another_season(2026)
+    assert not Picked(lengths="3-week", picked_in=2027).from_another_season(2026)
 
 
 # ---------------------------------------------------------------------------
@@ -200,7 +200,7 @@ def _scope(year: int, picked: Picked) -> set[int]:
 
 def test_nothing_picked_counts_every_session_and_a_length_its_own() -> None:
     assert scope_across_seasons(SEASONS, 2027, CAMP, Picked(), None) == (set(SEASONS[2027]), None)
-    assert scope_across_seasons(SEASONS, 2027, CAMP, Picked(duration="1-week"), None) == ({1001}, None)
+    assert scope_across_seasons(SEASONS, 2027, CAMP, Picked(lengths="1-week"), None) == ({1001}, None)
 
 
 def test_a_session_counts_every_part_in_its_own_season_and_what_was_added_to_it_in_another() -> None:

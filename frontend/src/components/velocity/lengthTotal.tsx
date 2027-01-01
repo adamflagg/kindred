@@ -1,3 +1,4 @@
+import type { OneOrMore } from '../../utils/analyticsPick'
 import { formatCount, formatSignedCount } from '../../utils/numberFormat'
 import { lengthRowName } from './addedIn'
 import type { SessionColumnDef } from './SessionBreakdownTable'
@@ -17,7 +18,7 @@ interface CompareCards {
  * by session (owner, 2026-12-22), so this row alone says how it stands against last year, by the cards' own figures.
  */
 export function lengthTotal(
-  duration: string,
+  duration: OneOrMore<string>,
   { current, currentWeekNumber, priorYear, priorAtWeek, priorFinal, delta }: CompareCards,
   ink: string
 ): Pick<SessionColumnDef, 'total'> {

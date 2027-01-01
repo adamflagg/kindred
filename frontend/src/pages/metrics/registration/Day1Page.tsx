@@ -26,7 +26,7 @@ import { formatShortDate } from '../../../kit/dates'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { KIT_TH_GREY } from '../../../kit/tokens'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
-import { csvFilename } from '../../../components/metrics/exportFilename'
+import { useCsvFilename } from '../../../hooks/useCsvFilename'
 import { formatCount, formatSignedCount } from '../../../utils/numberFormat'
 import { useMemo, type ComponentProps } from 'react'
 import { LoudCard, type LoudTone } from '../../../kit/Tiles'
@@ -147,6 +147,7 @@ interface ComparisonTableProps {
 }
 
 function ComparisonTable({ data, currentYear }: ComparisonTableProps) {
+  const csvFile = useCsvFilename()
   // A row per program the server lists, which is the picked scope (every tier and year lists the same).
   const rowCategories = useMemo(
     () => [
@@ -230,7 +231,7 @@ function ComparisonTable({ data, currentYear }: ComparisonTableProps) {
     <div>
       <div className="mb-2 flex justify-end">
         <TableExportButtons
-          filename={csvFilename(currentYear, 'Day 1 registration')}
+          filename={csvFile(currentYear, 'Day 1 registration')}
           headers={['Tier', 'Year', ...rowCategories.map((row) => row.label)]}
           rows={csvRows}
         />
@@ -305,12 +306,12 @@ function AddedInBySeason({ data }: { data: Day1Response }) {
 
 export default function Day1Page() {
   const { currentYear } = useCurrentYear()
-  const { sessionTypesParam, selectedSessionCmId, durationParam } = useMetricsSession()
+  const { sessionTypesParam, pickedSessions, durationParam } = useMetricsSession()
   const { data, isLoading, error, refetch, isPlaceholderData } = useDay1(
     currentYear,
     sessionTypesParam,
     {
-      sessionCmId: selectedSessionCmId ?? undefined,
+      sessionCmId: pickedSessions ?? undefined,
       duration: durationParam,
     }
   )

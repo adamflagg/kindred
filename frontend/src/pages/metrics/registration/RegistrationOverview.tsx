@@ -187,6 +187,8 @@ export default function RegistrationOverview() {
     filterOptions,
     viewMode,
     selectedTeenType,
+    several,
+    pick,
     sessionsRun,
     sessionsRunLoading,
     sessionsRunError,
@@ -198,7 +200,7 @@ export default function RegistrationOverview() {
 
   // A picked session that runs in parts (a split) counts every part, as Today does: one part is never set
   // against the whole of last year's session, and a picked merge reads each of last year's
-  const allParts = selectedSessionCmId === null ? {} : { allParts: true }
+  const allParts = filterOptions.sessionCmId === undefined ? {} : { allParts: true }
   const pickedParts = usePickedParts()
   // With none picked, the sessions a split or a merge links are counted as Today counts them (each camper once). Not
   // with a length picked: a linked or added session can be another length, whose campers the page leaves out
@@ -215,7 +217,7 @@ export default function RegistrationOverview() {
   // Drilldown state management
   const { setFilter, drilldownModal } = useDrilldown({
     year: currentYear,
-    sessionCmId: selectedSessionCmId ?? undefined,
+    sessionCmId: filterOptions.sessionCmId,
     sessionTypes: [...activeSessionTypes],
     statusFilter: [statusesParam],
     duration: durationParam,
@@ -368,7 +370,11 @@ export default function RegistrationOverview() {
   const lengthTable = (() => {
     // Camp sessions only (owner's rule, #3663): the Quests and Teens views, and a picked teen program, have no table
     if (compareYear === null || !compData || !sessionTable) return null
-    if ((viewMode !== 'sessions' && viewMode !== 'all') || selectedTeenType) return null
+    // Several things picked hold At Camp's lengths only while all of At Camp, or lengths of it, are among them
+    const campInView = several
+      ? pick.groups.includes('camp')
+      : viewMode === 'sessions' || viewMode === 'all'
+    if (!campInView || selectedTeenType) return null
     const rows = buildLengthComparisonData(
       data.by_session_length_by_session,
       compData.by_session_length_by_session,
@@ -379,9 +385,9 @@ export default function RegistrationOverview() {
     const merged = mergeDataForComparison(rows.primaryData, rows.compareData)
     if (merged.length < 2) return null
     // All Summer reads At Camp too: its lengths hold camp sessions only, as Forecast's table does
-    const label = 'At Camp'
+    const label = several?.lengths ? 'Total' : 'At Camp'
     // Total Enrolled and the session table count every program in All Summer, so only At Camp compares with them
-    const atCamp = viewMode === 'sessions'
+    const atCamp = several ? several.lengths === true : viewMode === 'sessions'
     return {
       ...rows,
       label,
@@ -513,7 +519,9 @@ export default function RegistrationOverview() {
             subtitle={
               selectedSessionCmId
                 ? `In ${pickedParts ?? 'selected session'}`
-                : `Active enrollments for ${currentYear}`
+                : several && !several.lengths
+                  ? `In ${pickedParts ?? several.names.join(' + ')}`
+                  : `Active enrollments for ${currentYear}`
             }
             onClick={() =>
               setFilter({

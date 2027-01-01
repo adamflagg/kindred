@@ -377,6 +377,12 @@ describe('todayNotes', () => {
       }).find((n) => n.key === 'same')?.text
     expect(same({ total: true })).toMatch(/today is day 91/)
     expect(same({ total: true })).toContain(' The total counts every session in both years. ')
+    // Several sessions picked (#3513): the total is theirs, and so is what the headline counts once
+    const several = same({ total: true, severalPicked: true })
+    expect(several).toContain(
+      ' The total adds up the picked sessions, and what each compares with. '
+    )
+    expect(several).toContain('with sessions picked, the headline counts each camper in them once.')
     expect(same({ total: true, byLength: true })).toContain(
       ' The total adds them up, with any 2026 session of that length not offered this year. '
     )
@@ -727,7 +733,7 @@ describe('a split', () => {
 
 describe('a length picked (2026-12-23): the headline and Pace compare the length, each session its own match', () => {
   const length = {
-    duration: '2-week',
+    durations: ['2-week' as const],
     prior: 402,
     counted: [
       { name: 'Session 4', prior: 231, folded: false },
@@ -736,7 +742,7 @@ describe('a length picked (2026-12-23): the headline and Pace compare the length
     ],
     missing_year: null,
   }
-  const none = { duration: '2.5-week', prior: null, counted: [], missing_year: 2026 }
+  const none = { durations: ['2.5-week' as const], prior: null, counted: [], missing_year: 2026 }
 
   it('says which season ran no session that long', () => {
     expect(noProgramWords(none)).toBe('No 2.5-week program in 2026')
@@ -746,7 +752,7 @@ describe('a length picked (2026-12-23): the headline and Pace compare the length
 
   it('says camp sessions did not run where a teen program of the length did', () => {
     const teens = {
-      duration: '4-week+',
+      durations: ['4-week+' as const],
       prior: null,
       counted: [],
       missing_year: 2027,

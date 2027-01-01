@@ -27,6 +27,7 @@ async def _velocity(metrics: Any) -> Any:
         gender_basis="field",
         metric="enrollment",
         duration=None,
+        whole_types=None,
         user=_user(),
     )
 
@@ -39,6 +40,7 @@ async def _forecast(metrics: Any, opening: str | None = None, day_offset: int | 
         day_offset=day_offset,
         opening=opening,
         duration=None,
+        whole_types=None,
         user=_user(),
     )
 
@@ -125,6 +127,7 @@ async def test_forecasts_programs_add_to_the_summer_forecast_the_page_already_re
             day_offset=20,
             opening=None,
             duration=None,
+            whole_types=None,
             user=_user(),
         )
         first = await _programs(metrics, day_offset=20)

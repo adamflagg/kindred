@@ -143,6 +143,38 @@ export type AddPrefillOut = {
 }
 
 /**
+ * AddedInPart
+ *
+ * An embedded session of an earlier season that was added to a picked session's match there.
+ */
+export type AddedInPart = {
+  /**
+   * Name
+   *
+   * The prior-year session's name
+   */
+  name: string
+  /**
+   * Prior
+   *
+   * Its prior-year figure, on the same basis as the folded figure
+   */
+  prior: number
+  /**
+   * Folded
+   *
+   * True for an embedded session added to the figure (#15); false for last year's matched session
+   */
+  folded: boolean
+  /**
+   * Added To
+   *
+   * The picked session it was added to: its CampMinder ID in the season it was picked in
+   */
+  added_to: number
+}
+
+/**
  * AddedRequestOut
  */
 export type AddedRequestOut = {
@@ -2817,7 +2849,7 @@ export type CancellationMetricsResponse = {
    *
    * With picked_in: the embedded sessions of this year added to the picked session's match, each with its own cancelled campers. The page's figures count each camper once across them
    */
-  added_in?: Array<TodayPriorPart>
+  added_in?: Array<AddedInPart>
   /**
    * Prior Basis
    *
@@ -4196,7 +4228,7 @@ export type Day1YearData = {
    *
    * With one session picked, the embedded sessions of this season added to its match (already in the counts), each with its own campers who applied in the first 24 hours of a phase
    */
-  added_in?: Array<TodayPriorPart>
+  added_in?: Array<AddedInPart>
 }
 
 /**
@@ -6003,15 +6035,15 @@ export type ForecastResponse = {
     [key: string]: Array<ForecastOutsideRow>
   }
   /**
-   * At Camp by program length; with a length picked, its row alone. None with a session picked, and in a scope with no camp sessions
+   * At Camp by program length; with lengths picked, their rows alone. None with a session picked (At Camp picked whole beside it keeps it), and in a scope with no camp sessions
    */
   lengths?: ForecastLengthTable | null
   /**
-   * Duration
+   * Durations
    *
-   * The length picked: `sessions` and `lengths` are the ones of that length, with the figures they have with none picked
+   * The lengths picked: `sessions` and `lengths` are the ones of those lengths, with the figures they have with none picked
    */
-  duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
+  durations?: Array<'1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+'>
   /**
    * Length Teens Only
    *
@@ -16798,7 +16830,7 @@ export type RegistrationMetricsResponse = {
    *
    * With picked_in: the embedded sessions of this year added to the picked session's match, each with its own campers. The page's figures count each camper once across them
    */
-  added_in?: Array<TodayPriorPart>
+  added_in?: Array<AddedInPart>
   /**
    * Prior Basis
    *
@@ -18403,7 +18435,7 @@ export type RetentionMetricsResponse = {
    *
    * With a session picked: the embedded sessions of the base year added to its match, each with its own campers among those followed. The page's figures count each camper once across them
    */
-  added_in?: Array<TodayPriorPart>
+  added_in?: Array<AddedInPart>
 }
 
 /**
@@ -22892,19 +22924,19 @@ export type TodayFlagsOut = {
 /**
  * TodayLengthComparison
  *
- * What the headline and Pace compare when a session length is picked: every session that long in each season.
+ * What the headline and Pace compare with session lengths picked: every session that long in each season.
  */
 export type TodayLengthComparison = {
   /**
-   * Duration
+   * Durations
    *
-   * The length this compares, as the ``duration`` filter names it
+   * The lengths this compares, as the ``duration`` filter names them
    */
-  duration: string
+  durations: Array<'1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+'>
   /**
    * Prior
    *
-   * Last year's enrolled camper-sessions, at the same registration day, in every session of the picked length, all-gender cabins included. None when a season ran none (`missing_year`)
+   * Last year's enrolled camper-sessions, at the same registration day, in every session of the picked lengths, all-gender cabins included. None when a season ran none (`missing_year`)
    */
   prior: number | null
   /**
@@ -22919,6 +22951,12 @@ export type TodayLengthComparison = {
    * The season that ran no session of the picked length, so there is no gain or loss to show
    */
   missing_year: number | null
+  /**
+   * Not Run
+   *
+   * The picked lengths last year ran no session of, while it ran another of them. Empty with one picked
+   */
+  not_run?: Array<'1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+'>
   /**
    * Teens Only
    *
@@ -23450,15 +23488,15 @@ export type TodaySessionsResponse = {
    */
   length?: TodayLengthComparison | null
   /**
-   * The camp sessions by program length; with a length picked, its row alone. None with a session picked, and where the scope has no camp session (Quests and teen programs have no length)
+   * The camp sessions by program length; with lengths picked, their rows alone. None with a session picked (At Camp picked whole beside it keeps them), and where the scope has no camp session (Quests and teen programs have no length)
    */
   lengths?: TodayLengths | null
   /**
-   * Duration
+   * Durations
    *
-   * The length picked: `rows` and `lengths` are the ones of that length, with the figures they have with none picked
+   * The lengths picked: `rows` and `lengths` are the ones of those lengths, with the figures they have with none picked
    */
-  duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
+  durations?: Array<'1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+'>
   /**
    * Length Teens Only
    *
@@ -24700,7 +24738,7 @@ export type WaitlistMetricsResponse = {
    *
    * With picked_in: the embedded sessions of this year added to the picked session's match, each with its own campers: waitlisted, plus accepted and declined unless offers_recorded is false. The page's figures count each camper once across them
    */
-  added_in?: Array<TodayPriorPart>
+  added_in?: Array<AddedInPart>
   /**
    * Length Not Run
    *
@@ -25423,7 +25461,7 @@ export type YearEnrollment = {
    *
    * With a session picked: the embedded sessions of this year added to its match, each with its own campers, as /historical names them. The first year here is one before /historical's: the first rate follows its campers
    */
-  added_in?: Array<TodayPriorPart>
+  added_in?: Array<AddedInPart>
 }
 
 /**
@@ -25483,7 +25521,7 @@ export type YearMetrics = {
    *
    * With a session picked: the embedded sessions of this year added to its match, each with its own campers, as Overview's compare year names them. Empty in the season it was picked in
    */
-  added_in?: Array<TodayPriorPart>
+  added_in?: Array<AddedInPart>
 }
 
 /**
@@ -27620,15 +27658,21 @@ export type GetRetentionMetricsApiMetricsRetentionGetData = {
     /**
      * Session Cm Id
      *
-     * Filter to specific session by CampMinder ID
+     * Filter to specific sessions (repeat it for several) by CampMinder ID
      */
-    session_cm_id?: number | null
+    session_cm_id?: Array<number> | null
     /**
      * Duration
      *
-     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+)
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+); repeat it for several
      */
-    duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
+    duration?: Array<'1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+'> | null
+    /**
+     * Whole Types
+     *
+     * Beside session_cm_id: comma-separated session types picked whole, each with every session it ran in either season
+     */
+    whole_types?: string | null
     /**
      * Include Teen Pipeline
      *
@@ -27730,15 +27774,21 @@ export type GetRegistrationMetricsApiMetricsRegistrationGetData = {
     /**
      * Session Cm Id
      *
-     * Filter to specific session by CampMinder ID. AG sessions with matching parent_id are included.
+     * Filter to specific sessions (repeat it for several) by CampMinder ID. AG sessions with matching parent_id are included.
      */
-    session_cm_id?: number | null
+    session_cm_id?: Array<number> | null
     /**
      * Duration
      *
-     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+)
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+); repeat it for several
      */
-    duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
+    duration?: Array<'1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+'> | null
+    /**
+     * Whole Types
+     *
+     * Beside session_cm_id: comma-separated session types picked whole, each with every session it ran in either season
+     */
+    whole_types?: string | null
     /**
      * Same Point Of
      *
@@ -27806,15 +27856,21 @@ export type GetHistoricalTrendsApiMetricsHistoricalGetData = {
     /**
      * Session Cm Id
      *
-     * Filter to specific session by CampMinder ID, picked from the newest year's list. Matched in each other year by its session lineage, plus the embedded sessions added to it (added_in names them).
+     * Filter to specific sessions (repeat it for several) by CampMinder ID, picked from the newest year's list. Matched in each other year by its session lineage, plus the embedded sessions added to it (added_in names them).
      */
-    session_cm_id?: number | null
+    session_cm_id?: Array<number> | null
     /**
      * Duration
      *
-     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+)
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+); repeat it for several
      */
-    duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
+    duration?: Array<'1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+'> | null
+    /**
+     * Whole Types
+     *
+     * Beside session_cm_id: comma-separated session types picked whole, each with every session it ran in either season
+     */
+    whole_types?: string | null
   }
   url: '/api/metrics/historical'
 }
@@ -27864,15 +27920,21 @@ export type GetRetentionTrendsApiMetricsRetentionTrendsGetData = {
     /**
      * Session Cm Id
      *
-     * Filter to specific session by CampMinder ID, picked from the newest year's list. Each season counts its match by session lineage, plus the embedded sessions added to it (/historical names them in added_in).
+     * Filter to specific sessions (repeat it for several) by CampMinder ID, picked from the newest year's list. Each season counts its match by session lineage, plus the embedded sessions added to it (/historical names them in added_in).
      */
-    session_cm_id?: number | null
+    session_cm_id?: Array<number> | null
     /**
      * Duration
      *
-     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+)
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+); repeat it for several
      */
-    duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
+    duration?: Array<'1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+'> | null
+    /**
+     * Whole Types
+     *
+     * Beside session_cm_id: comma-separated session types picked whole, each with every session it ran in either season
+     */
+    whole_types?: string | null
     /**
      * Include Teen Pipeline
      *
@@ -27922,15 +27984,21 @@ export type GetWaitlistMetricsApiMetricsWaitlistGetData = {
     /**
      * Session Cm Id
      *
-     * Filter to specific session by CampMinder ID
+     * Filter to specific sessions (repeat it for several) by CampMinder ID
      */
-    session_cm_id?: number | null
+    session_cm_id?: Array<number> | null
     /**
      * Duration
      *
-     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+)
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+); repeat it for several
      */
-    duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
+    duration?: Array<'1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+'> | null
+    /**
+     * Whole Types
+     *
+     * Beside session_cm_id: comma-separated session types picked whole, each with every session it ran in either season
+     */
+    whole_types?: string | null
     /**
      * Same Point Of
      *
@@ -27986,15 +28054,21 @@ export type GetCancellationMetricsApiMetricsCancellationsGetData = {
     /**
      * Session Cm Id
      *
-     * Filter to specific session by CampMinder ID
+     * Filter to specific sessions (repeat it for several) by CampMinder ID
      */
-    session_cm_id?: number | null
+    session_cm_id?: Array<number> | null
     /**
      * Duration
      *
-     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+)
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+); repeat it for several
      */
-    duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
+    duration?: Array<'1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+'> | null
+    /**
+     * Whole Types
+     *
+     * Beside session_cm_id: comma-separated session types picked whole, each with every session it ran in either season
+     */
+    whole_types?: string | null
     /**
      * Same Point Of
      *
@@ -28058,7 +28132,7 @@ export type GetDrilldownAttendeesApiMetricsDrilldownGetData = {
      *
      * Optional: Filter to specific session by CampMinder ID
      */
-    session_cm_id?: number | null
+    session_cm_id?: Array<number> | null
     /**
      * Session Types
      *
@@ -28080,9 +28154,15 @@ export type GetDrilldownAttendeesApiMetricsDrilldownGetData = {
     /**
      * Duration
      *
-     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+)
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+); repeat it for several
      */
-    duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
+    duration?: Array<'1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+'> | null
+    /**
+     * Whole Types
+     *
+     * Beside session_cm_id: comma-separated session types picked whole, each with every session it ran in either season
+     */
+    whole_types?: string | null
     /**
      * Include Teen Pipeline
      *
@@ -28158,9 +28238,9 @@ export type GetVelocityApiMetricsVelocityGetData = {
     /**
      * Session Cm Id
      *
-     * Filter to specific session
+     * Filter to specific sessions (repeat it for several)
      */
-    session_cm_id?: number | null
+    session_cm_id?: Array<number> | null
     /**
      * Session Types
      *
@@ -28188,9 +28268,15 @@ export type GetVelocityApiMetricsVelocityGetData = {
     /**
      * Duration
      *
-     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+)
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+); repeat it for several
      */
-    duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
+    duration?: Array<'1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+'> | null
+    /**
+     * Whole Types
+     *
+     * Beside session_cm_id: comma-separated session types picked whole, each with every session it ran in either season
+     */
+    whole_types?: string | null
   }
   url: '/api/metrics/velocity'
 }
@@ -28270,9 +28356,9 @@ export type GetForecastApiMetricsForecastGetData = {
     /**
      * Session Cm Id
      *
-     * Filter to specific session
+     * Filter to specific sessions (repeat it for several)
      */
-    session_cm_id?: number | null
+    session_cm_id?: Array<number> | null
     /**
      * Day Offset
      *
@@ -28288,9 +28374,15 @@ export type GetForecastApiMetricsForecastGetData = {
     /**
      * Duration
      *
-     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+)
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+); repeat it for several
      */
-    duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
+    duration?: Array<'1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+'> | null
+    /**
+     * Whole Types
+     *
+     * Beside session_cm_id: comma-separated session types picked whole, each with every session it ran in either season
+     */
+    whole_types?: string | null
   }
   url: '/api/metrics/forecast'
 }
@@ -28380,15 +28472,21 @@ export type GetTodaySessionsApiMetricsTodaySessionsGetData = {
     /**
      * Session Cm Id
      *
-     * One session (its AG cabins included)
+     * The sessions (AG cabins included); repeat it for several
      */
-    session_cm_id?: number | null
+    session_cm_id?: Array<number> | null
     /**
      * Duration
      *
-     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+)
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+); repeat it for several
      */
-    duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
+    duration?: Array<'1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+'> | null
+    /**
+     * Whole Types
+     *
+     * Beside session_cm_id: comma-separated session types picked whole, each with every session it ran in either season
+     */
+    whole_types?: string | null
   }
   url: '/api/metrics/today/sessions'
 }
@@ -28472,15 +28570,21 @@ export type GetTodayRecentApiMetricsTodayRecentGetData = {
     /**
      * Session Cm Id
      *
-     * One session (its AG cabins included)
+     * The sessions (AG cabins included); repeat it for several
      */
-    session_cm_id?: number | null
+    session_cm_id?: Array<number> | null
     /**
      * Duration
      *
-     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+)
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+); repeat it for several
      */
-    duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
+    duration?: Array<'1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+'> | null
+    /**
+     * Whole Types
+     *
+     * Beside session_cm_id: comma-separated session types picked whole, each with every session it ran in either season
+     */
+    whole_types?: string | null
   }
   url: '/api/metrics/today/recent'
 }
@@ -28524,15 +28628,21 @@ export type GetDay1ApiMetricsRegistrationDay1GetData = {
     /**
      * Session Cm Id
      *
-     * Filter to specific session by CampMinder ID
+     * Filter to specific sessions (repeat it for several) by CampMinder ID
      */
-    session_cm_id?: number | null
+    session_cm_id?: Array<number> | null
     /**
      * Duration
      *
-     * Filter by duration category (e.g., '1-week')
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+); repeat it for several
      */
-    duration?: string | null
+    duration?: Array<'1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+'> | null
+    /**
+     * Whole Types
+     *
+     * Beside session_cm_id: comma-separated session types picked whole, each with every session it ran in either season
+     */
+    whole_types?: string | null
   }
   url: '/api/metrics/registration/day1'
 }
@@ -28631,15 +28741,21 @@ export type GetSessionAvailabilityApiMetricsSessionAvailabilityGetData = {
     /**
      * Session Cm Id
      *
-     * Filter to specific session by CampMinder ID. AG sessions with matching parent_id are included.
+     * Filter to specific sessions (repeat it for several) by CampMinder ID. AG sessions with matching parent_id are included.
      */
-    session_cm_id?: number | null
+    session_cm_id?: Array<number> | null
     /**
      * Duration
      *
-     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+)
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+); repeat it for several
      */
-    duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
+    duration?: Array<'1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+'> | null
+    /**
+     * Whole Types
+     *
+     * Beside session_cm_id: comma-separated session types picked whole, each with every session it ran in either season
+     */
+    whole_types?: string | null
   }
   url: '/api/metrics/session-availability'
 }
@@ -34628,15 +34744,21 @@ export type GetGapsApiGeoGapsGetData = {
     /**
      * Session Cm Id
      *
-     * Specific session CampMinder ID
+     * Specific session CampMinder ID; repeat it for several
      */
-    session_cm_id?: number | null
+    session_cm_id?: Array<number> | null
     /**
      * Duration
      *
-     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+)
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+); repeat it for several
      */
-    duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
+    duration?: Array<'1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+'> | null
+    /**
+     * Whole Types
+     *
+     * Beside session_cm_id: comma-separated session types picked whole, each with every session it ran in either season
+     */
+    whole_types?: string | null
   }
   url: '/api/geo/gaps'
 }
@@ -34701,15 +34823,21 @@ export type SearchCanonicalsApiGeoCanonicalsGetData = {
     /**
      * Session Cm Id
      *
-     * Specific session CampMinder ID
+     * Specific session CampMinder ID; repeat it for several
      */
-    session_cm_id?: number | null
+    session_cm_id?: Array<number> | null
     /**
      * Duration
      *
-     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+)
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+); repeat it for several
      */
-    duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
+    duration?: Array<'1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+'> | null
+    /**
+     * Whole Types
+     *
+     * Beside session_cm_id: comma-separated session types picked whole, each with every session it ran in either season
+     */
+    whole_types?: string | null
   }
   url: '/api/geo/canonicals'
 }
@@ -34768,15 +34896,21 @@ export type GetSourcesApiGeoCanonicalsCanonicalNameSourcesGetData = {
     /**
      * Session Cm Id
      *
-     * Specific session CampMinder ID
+     * Specific session CampMinder ID; repeat it for several
      */
-    session_cm_id?: number | null
+    session_cm_id?: Array<number> | null
     /**
      * Duration
      *
-     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+)
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+); repeat it for several
      */
-    duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
+    duration?: Array<'1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+'> | null
+    /**
+     * Whole Types
+     *
+     * Beside session_cm_id: comma-separated session types picked whole, each with every session it ran in either season
+     */
+    whole_types?: string | null
   }
   url: '/api/geo/canonicals/{canonical_name}/sources'
 }

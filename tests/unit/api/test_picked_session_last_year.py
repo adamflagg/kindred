@@ -337,12 +337,12 @@ class TestRetention:
     async def test_a_length_that_leaves_a_session_out_does_not_name_it(self) -> None:
         """Only a hand-made link carries both picks. Two campers of Session 2 were in 2a or Starter Camp 2 as well."""
         length = session_length(SEASONS[2026][SECOND])
-        page = await self._retention(SECOND, duration=length)
+        page = await self._retention(SECOND, lengths=length)
         assert page.base_year_total == 7
         assert _added(page) == []
 
     async def test_with_no_session_picked_nothing_is_added_in(self) -> None:
-        for ask in ({}, {"duration": "3-week"}, {"picked_in": 2027}):
+        for ask in ({}, {"lengths": "3-week"}, {"picked_in": 2027}):
             assert (await self._retention(None, **ask)).added_in == []
 
     async def test_every_list_opens_on_the_campers_of_its_card(self) -> None:

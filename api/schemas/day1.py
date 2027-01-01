@@ -2,7 +2,7 @@
 
 from pydantic import BaseModel, Field
 
-from api.schemas.today import TodayPriorPart
+from api.schemas.today import AddedInPart
 
 
 class Day1CategoryCounts(BaseModel):
@@ -41,7 +41,7 @@ class Day1TierData(BaseModel):
 class Day1YearData(BaseModel):
     year: int
     tiers: list[Day1TierData]
-    added_in: list[TodayPriorPart] = Field(
+    added_in: list[AddedInPart] = Field(
         default_factory=list,
         description="With one session picked, the embedded sessions of this season added to its match (already in the "
         "counts), each with its own campers who applied in the first 24 hours of a phase",

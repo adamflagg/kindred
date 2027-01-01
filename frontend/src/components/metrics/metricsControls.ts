@@ -13,6 +13,7 @@
 
 import { isMainOrEmbedded, type MetricsViewMode } from '../../utils/sessionTypePredicates'
 import { getSessionLengthCategory, type DurationCategory } from '../../utils/sessionUtils'
+import type { SeveralWords } from '../../pages/metrics/scopeLine'
 import { lengthPhrase } from '../../utils/noProgramIn'
 import {
   REGISTRATION_SUB_NAV,
@@ -56,13 +57,17 @@ interface Inputs {
 
 const HIDDEN: ControlState = { shown: false, reason: null }
 
-const COMPARE_OFF = [
+/** Registration's pages with no Compare. */
+export const COMPARE_OFF = [
   '/analytics/registration/forecast',
   '/analytics/registration/availability',
   '/analytics/registration/day1',
 ]
 const EXPANDED_OFF = ['/analytics/trends/velocity', '/analytics/trends/cancellations']
-const UNFILTERED = ['/analytics/retention/bunks', '/analytics/retention/staff']
+/** Where a picked length only filters the session table: By program length, beside it, compares the length whole. */
+export const LENGTH_ONLY_FILTERS = ['/analytics/today', '/analytics/registration/forecast']
+
+export const UNFILTERED = ['/analytics/retention/bunks', '/analytics/retention/staff']
 
 /** The sub-nav label of the page at `pathname`, for "not on {page}". */
 function pageLabel(pathname: string): string {
@@ -77,7 +82,8 @@ interface LengthScopeInputs {
   selectedSession: { session_type: string; start_date: string; end_date: string } | undefined
   selectedTeenType: 'scit' | 'tli' | null
   selectedDuration: DurationCategory | null
-  viewMode: MetricsViewMode
+  viewMode: MetricsViewMode | null
+  several?: SeveralWords | null
 }
 
 /**
@@ -85,6 +91,8 @@ interface LengthScopeInputs {
  * length wins, then a length (counted as At Camp whatever view the link names), then the view.
  */
 export function lengthScopeOf(s: LengthScopeInputs): LengthScope {
+  // Several lengths are At Camp's; anything else picked together has no one length
+  if (s.several) return { kind: s.several.lengths ? 'camp' : 'other' }
   if (s.selectedSessionCmId !== null) {
     const session = s.selectedSession
     // Not loaded yet, or an id this season lacks: the Who picker reads At Camp then (scopeWho), so Length agrees.

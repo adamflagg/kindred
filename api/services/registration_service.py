@@ -181,7 +181,7 @@ class RegistrationService:
         sessions_all = sessions if session_types is None else await self.repo.fetch_sessions(year, None)
         lineages = await load_session_lineages(self.repo)
         pick = await read_picked_sessions(self.repo, year, sessions_all, session_types, picked, lineages)
-        duration_session_ids = resolve_duration_sessions(sessions, picked.duration) if picked.duration else None
+        duration_session_ids = resolve_duration_sessions(sessions, picked.lengths) if picked.lengths else None
 
         # Window-gate the cohort: off-season teens (fall CIT, Feb trips) excluded.
         # Only restrict when the caller specified session_types; the param-less path
@@ -338,7 +338,7 @@ class RegistrationService:
             prior_basis=prior_basis,
             prior_unavailable_reason=prior_unavailable_reason,
             length_not_run=length_not_run,
-            length_teens_only=length_not_run and season_ran_teens_of_length(sessions_all, picked.duration),
+            length_teens_only=length_not_run and season_ran_teens_of_length(sessions_all, picked.lengths),
             day_offset=day_offset,
             as_of_date=cutoff.isoformat() if cutoff is not None else None,
             by_age=by_age,

@@ -13,19 +13,20 @@ import type {
   WaitlistMetrics,
   CancellationMetrics,
 } from '../types/metrics'
+import { sendPick, type OneOrMore, type PickedSessions } from '../utils/analyticsPick'
 
 /**
  * Shared filter options for metrics hooks.
  *
  * sessionCmId and duration are mutually exclusive (#567):
- * - sessionCmId: filter to a single session by CampMinder ID
- * - duration: filter by session grouping (e.g., "1-week", "2-week", "at-camp", "quest")
+ * - sessionCmId: the session picked by CampMinder ID, or several, with the session types picked whole beside them
+ * - duration: the session length picked, or several (e.g., "1-week", "2-week")
  * The backend rejects requests with both set (422), and the UI prevents it,
  * but this type also enforces it at compile time.
  */
 export type MetricsFilterOptions =
-  | { sessionTypes?: string | undefined; sessionCmId: number; duration?: undefined }
-  | { sessionTypes?: string | undefined; sessionCmId?: undefined; duration: string }
+  | { sessionTypes?: string | undefined; sessionCmId: PickedSessions; duration?: undefined }
+  | { sessionTypes?: string | undefined; sessionCmId?: undefined; duration: OneOrMore<string> }
   | { sessionTypes?: string | undefined; sessionCmId?: undefined; duration?: undefined }
 
 /**
@@ -62,7 +63,7 @@ export type HistoricalFilterOptions = MetricsFilterOptions & { years?: string }
 /**
  * Build a properly-typed MetricsFilterOptions from loose params.
  *
- * Call sites typically have `sessionCmId: number | null` and `duration: string | undefined`
+ * Call sites typically have `sessionCmId: PickedSessions | null` and `duration: OneOrMore<string> | undefined`
  * from the MetricsSessionContext. This helper narrows those wide types into the
  * discriminated union, enforcing mutual exclusivity at runtime.
  *
@@ -70,8 +71,8 @@ export type HistoricalFilterOptions = MetricsFilterOptions & { years?: string }
  */
 export function metricsFilter(params: {
   sessionTypes?: string | undefined
-  sessionCmId?: number | null | undefined
-  duration?: string | null | undefined
+  sessionCmId?: PickedSessions | null | undefined
+  duration?: OneOrMore<string> | null | undefined
 }): MetricsFilterOptions {
   if (params.sessionCmId != null) {
     return { sessionTypes: params.sessionTypes, sessionCmId: params.sessionCmId }
@@ -119,12 +120,7 @@ export function useRetentionMetrics(
       if (options?.sessionTypes) {
         params.set('session_types', options.sessionTypes)
       }
-      if (options?.sessionCmId !== undefined) {
-        params.set('session_cm_id', options.sessionCmId.toString())
-      }
-      if (options?.duration) {
-        params.set('duration', options.duration)
-      }
+      sendPick(params, options ?? {})
       if (includeTeenPipeline) {
         params.set('include_teen_pipeline', 'true')
       }
@@ -176,12 +172,7 @@ export function useRegistrationMetrics(year: number, options?: RegistrationFilte
       if (options?.statuses) {
         params.set('statuses', options.statuses)
       }
-      if (options?.sessionCmId !== undefined) {
-        params.set('session_cm_id', options.sessionCmId.toString())
-      }
-      if (options?.duration) {
-        params.set('duration', options.duration)
-      }
+      sendPick(params, options ?? {})
       if (options?.samePointOf !== undefined) {
         params.set('same_point_of', options.samePointOf.toString())
       }
@@ -214,7 +205,7 @@ export function useRegistrationMetrics(year: number, options?: RegistrationFilte
  *
  * @param options.years - Comma-separated years (e.g., "2021,2022,2023")
  * @param options.sessionTypes - Comma-separated session types (e.g., "main,embedded,ag")
- * @param options.sessionCmId - Filter to specific session by CampMinder ID.
+ * @param options.sessionCmId - Filter to the picked session (or several) by CampMinder ID.
  *                      The server finds the same session in each year
  *                      through the session lineage table, so renamed
  *                      sessions show their earlier years.
@@ -237,12 +228,7 @@ export function useHistoricalTrends(options?: HistoricalFilterOptions) {
       if (options?.sessionTypes) {
         params.set('session_types', options.sessionTypes)
       }
-      if (options?.sessionCmId !== undefined) {
-        params.set('session_cm_id', options.sessionCmId.toString())
-      }
-      if (options?.duration) {
-        params.set('duration', options.duration)
-      }
+      sendPick(params, options ?? {})
 
       const url = params.toString()
         ? `/api/metrics/historical?${params}`
@@ -283,12 +269,7 @@ export function useWaitlistMetrics(year: number, options?: CompareFilterOptions)
       if (options?.sessionTypes) {
         params.set('session_types', options.sessionTypes)
       }
-      if (options?.sessionCmId !== undefined) {
-        params.set('session_cm_id', options.sessionCmId.toString())
-      }
-      if (options?.duration) {
-        params.set('duration', options.duration)
-      }
+      sendPick(params, options ?? {})
 
       if (options?.samePointOf !== undefined) {
         params.set('same_point_of', options.samePointOf.toString())
@@ -332,12 +313,7 @@ export function useCancellationMetrics(year: number, options?: CompareFilterOpti
       if (options?.sessionTypes) {
         params.set('session_types', options.sessionTypes)
       }
-      if (options?.sessionCmId !== undefined) {
-        params.set('session_cm_id', options.sessionCmId.toString())
-      }
-      if (options?.duration) {
-        params.set('duration', options.duration)
-      }
+      sendPick(params, options ?? {})
 
       if (options?.samePointOf !== undefined) {
         params.set('same_point_of', options.samePointOf.toString())

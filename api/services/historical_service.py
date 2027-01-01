@@ -21,7 +21,7 @@ from api.utils.session_metrics import (
     Picked,
     filter_attendees_by_session,
     lineage_row_map,
-    newest_year_with_session,
+    newest_year_with_sessions,
 )
 from bunking.gender_identity import NOT_GIVEN, identity_sort_key
 from bunking.logging_config import get_logger
@@ -79,9 +79,8 @@ class HistoricalService:
         # `years`. Every year finds "the same session" by its lineage, so a renamed session lines up (#3208 row 9).
         sessions_by_year = dict(zip(years, all_sessions, strict=True))
         lineages = await load_session_lineages(self.repo)
-        if picked.session_cm_id is not None:
-            picked_year = newest_year_with_session(sessions_by_year, picked.session_cm_id)
-            picked = picked.made_in(picked_year or max(years))
+        if picked.sessions:
+            picked = picked.made_in(newest_year_with_sessions(sessions_by_year, picked.sessions) or max(years))
 
         # Fetch enrolled attendees, persons and final-status cancellations for all years in parallel
         attendee_futures = [self.repo.fetch_attendees(y) for y in years]

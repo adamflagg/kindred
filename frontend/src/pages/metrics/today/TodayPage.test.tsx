@@ -14,6 +14,8 @@ import { useTodayRecent, useTodaySessions } from '../../../hooks/useToday'
 import { useVelocity } from '../../../hooks/useVelocity'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { DELTA_INK } from '../../../utils/deltaTokens'
+import { picked } from '../../../test/pickedContext'
+import type { MetricsSession } from '../../../hooks/useMetricsSessions'
 import { setSessionNames } from '../../../utils/sessionNameBook'
 import type { RegistrationMetrics } from '../../../types/metrics'
 import type { ApiRecentSignups, ApiTodaySessions } from '../../../types/api-types'
@@ -61,6 +63,14 @@ vi.mock('../../../hooks/useDrilldownAttendees', () => ({
   }),
 }))
 vi.mock('../../../hooks/useMetricsSession', () => ({ useMetricsSession: vi.fn() }))
+// Session 3 runs in two parts this season (a split)
+vi.mock('../../../hooks/useSessionLineages', async () => {
+  const { lineageMap, loadedLineages } = await import('../../../test/lineageFixtures')
+  const split = lineageMap(
+    [1000301, 1000302].map((cm_id) => ({ year: 2027, cm_id, key: 'SUM:three', role: 'part' }))
+  )
+  return { useSessionLineages: () => loadedLineages(split) }
+})
 
 function session(over: Record<string, unknown> = {}) {
   return {
@@ -361,6 +371,21 @@ describe('Today › hero (enrolled campers)', () => {
         countedTogether: 'Session 3 North and South Three',
       })
     })
+
+    it('with every part of a split beside the others when several are picked (#3513)', () => {
+      const season = [
+        { cm_id: 1000200, name: 'Session 2', year: 2027, session_type: 'main' },
+        { cm_id: 1000301, name: 'Session 3 North', year: 2027, session_type: 'main' },
+        { cm_id: 1000302, name: 'Session 3 South', year: 2027, session_type: 'main' },
+      ] as MetricsSession[]
+      vi.mocked(useMetricsSession).mockReturnValue(
+        session({ ...picked('?session=1000200,1000301', season), sessions: season })
+      )
+      renderPage()
+      const names = 'Session 2 + Session 3 North + Session 3 South'
+      expect(screen.getByText(`${names}, 2027`)).toBeInTheDocument()
+      expect(vi.mocked(useDrilldown).mock.lastCall?.[0]).toMatchObject({ countedTogether: names })
+    })
   })
 
   it('never shows a "started" pill (owner, 2026-10-14)', () => {
@@ -452,6 +477,27 @@ describe('Today › other statuses', () => {
       expect(within(hero()).queryByTestId('status-Waiting for approval')).toBeNull()
       expect(hero()).not.toHaveTextContent('could not be loaded')
     })
+  })
+
+  it('its links keep what is picked, and the season (#3513)', () => {
+    withHero({ applied: 3, incomplete: 2 })
+    renderPage('/analytics/today?year=2027&session=quests%2C1002&fill=max')
+    const analytics = screen
+      .getAllByRole('link')
+      .map((link) => link.getAttribute('href') ?? '')
+      .filter((href) => href.startsWith('/analytics/'))
+    expect(new Set(analytics.map((href) => href.split('?')[0]))).toEqual(
+      new Set([
+        '/analytics/registration/waitlist',
+        '/analytics/registration/cancellations',
+        '/analytics/registration/overview',
+        '/analytics/registration/availability',
+        '/analytics/trends/velocity',
+      ])
+    )
+    for (const href of analytics) {
+      expect(href.split('?')[1]).toBe('year=2027&session=quests%2C1002')
+    }
   })
 
   it('Waiting for approval and Incomplete link to Overview like Waitlisted and Cancelled (OQ-122)', () => {
@@ -966,10 +1012,10 @@ describe('Today › a length picked: a plain filter (owner, 2026-12-23)', () => 
   const LONG = SESSIONS.rows[1]!
   const byLength = (over: Partial<ApiTodaySessions>): ApiTodaySessions => ({
     ...SESSIONS,
-    duration: '2-week',
+    durations: ['2-week'],
     rows: [LONG],
     length: {
-      duration: '2-week',
+      durations: ['2-week'],
       prior: 302,
       counted: [
         { name: 'Session 4', prior: 201, folded: false },
@@ -1020,8 +1066,8 @@ describe('Today › a length picked: a plain filter (owner, 2026-12-23)', () => 
           .map((c) => c.textContent)
       )
   const NONE = byLength({
-    duration: '2.5-week',
-    length: { duration: '2.5-week', prior: null, counted: [], missing_year: 2026 },
+    durations: ['2.5-week'],
+    length: { durations: ['2.5-week'], prior: null, counted: [], missing_year: 2026 },
     lengths: {
       rows: [
         {
@@ -1128,9 +1174,9 @@ describe('Today › a length picked: a plain filter (owner, 2026-12-23)', () => 
     pick(
       '3-week',
       byLength({
-        duration: '3-week',
+        durations: ['3-week'],
         rows: [],
-        length: { duration: '3-week', prior: null, counted: [], missing_year: 2027 },
+        length: { durations: ['3-week'], prior: null, counted: [], missing_year: 2027 },
         lengths: {
           rows: [
             {
@@ -1184,7 +1230,7 @@ describe('Today › a length picked: a plain filter (owner, 2026-12-23)', () => 
   it('with no registration dates a length this year does not run still says so', () => {
     const none = {
       ...byLength({}),
-      duration: '3-week' as const,
+      durations: ['3-week' as const],
       prior_basis: null,
       prior_unavailable_reason: 'no_registration_anchor' as const,
       length: null,
@@ -1354,6 +1400,12 @@ describe('Today › by program length (owner, 2026-12-22)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Budget goal' }))
     expect(within(table()).getByRole('columnheader', { name: /Goal/ })).toBeInTheDocument()
     expect(total()[2]).toBe('415')
+  })
+
+  it('several lengths picked: the total is theirs, not At Camp (#3513)', () => {
+    show({ ...WITH_LENGTHS, durations: ['1-week', '2.5-week', '3-week'] })
+    expect(cells('Total').slice(0, 2)).toEqual(['Total', '386'])
+    expect(within(table()).queryByText('At Camp')).toBeNull()
   })
 
   it('one muted line makes the change add up', () => {

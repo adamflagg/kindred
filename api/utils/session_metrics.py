@@ -4,7 +4,7 @@ This module provides shared constants and functions for computing
 summer enrollment metrics across registration and retention services.
 """
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any, Literal, get_args
@@ -59,9 +59,12 @@ BUNK_SESSION_TYPES = ("main", "embedded", "ag")
 LENGTH_SESSION_TYPES = ("main", "embedded", "ag")
 
 # The session lengths, shortest first (get_session_length_category has the days). The `duration` filter of every summer
-# metrics endpoint takes one (Day 1's is still a plain string). Kept matched with DURATION_CATEGORIES in frontend/src/utils/sessionUtils.ts by a test.
+# metrics endpoint takes one or several. Kept matched with DURATION_CATEGORIES in frontend/src/utils/sessionUtils.ts by a test.
 SessionLength = Literal["1-week", "2-week", "2.5-week", "3-week", "4-week+"]
-DURATION_DESCRIPTION = f"Filter by session length ({', '.join(get_args(SessionLength))})"
+DURATION_DESCRIPTION = f"Filter by session length ({', '.join(get_args(SessionLength))}); repeat it for several"
+WHOLE_TYPES_DESCRIPTION = (
+    "Beside session_cm_id: comma-separated session types picked whole, each with every session it ran in either season"
+)
 
 # Canonical sort order for session length categories.
 # Used wherever length categories need consistent ordering.
@@ -209,7 +212,7 @@ class SessionPick:
 
     CampMinder reuses ids across seasons, so a bare id is ambiguous: ``(year, cm_id)`` names one session. The
     lineage resolver answers "the same session" in every other season (``docs/reference/session-lineages.md``).
-    A page's own pick is a ``Picked``; its ``session`` gives this.
+    A page's own pick is a ``Picked``; its ``each_session`` gives these.
     """
 
     year: int
@@ -217,39 +220,69 @@ class SessionPick:
     lineages: SessionLineages
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, init=False)
 class Picked:
-    """What is picked on an Analytics page: one session, one session length, or nothing (every session in view).
+    """What is picked on an Analytics page: sessions, session lengths, or nothing (every session in view).
 
-    Every Analytics answer takes this one value, read from its address by ``api.utils.validators.read_picked``. Which
-    sessions it counts in a season is worked out in ``api/services/season_pairing.py`` alone (``scope_across_seasons``,
-    ``picked_in_its_season``).
+    Several at once are one total, each camper counted once. Every Analytics answer takes this one value, read from its
+    address by ``api.utils.validators.read_picked``. Which sessions it counts in a season is worked out in
+    ``api/services/season_pairing.py`` alone (``scope_across_seasons``, ``picked_in_its_season``). Each part is kept in
+    one order and once, so the order of ticking makes no other answer.
     """
 
-    session_cm_id: int | None = None
-    duration: SessionLength | None = None
-    picked_in: int | None = None
-    """The season whose list ``session_cm_id`` was picked from. None: the season the page shows (``made_in``)."""
-    all_parts: bool = False
+    sessions: tuple[int, ...]
+    lengths: tuple[SessionLength, ...]
+    """Never together with ``sessions``."""
+    picked_in: int | None
+    """The season whose list ``sessions`` were picked from. None: the season the page shows (``made_in``)."""
+    all_parts: bool
     """Overview, Today and Geo: a picked session that runs in parts counts every part, not itself alone."""
+    kinds: tuple[str, ...]
+    """The session types picked whole beside ``sessions``: every session of theirs, in every season. A teen program
+    (SCIT, TLI) is one. With no session picked, the page's own session types already say it."""
+
+    def __init__(
+        self,
+        sessions: int | Iterable[int] | None = None,
+        lengths: SessionLength | Iterable[SessionLength] | None = None,
+        picked_in: int | None = None,
+        all_parts: bool = False,
+        kinds: Iterable[str] = (),
+    ) -> None:
+        def keep(field: str, value: object) -> None:
+            object.__setattr__(self, field, value)
+
+        keep("sessions", tuple(sorted({sessions} if isinstance(sessions, int) else set(sessions or ()))))
+        names = {lengths} if isinstance(lengths, str) else set(lengths or ())
+        keep(
+            "lengths", tuple(sorted(names, key=lambda name: SESSION_LENGTH_ORDER.get(name, len(SESSION_LENGTH_ORDER))))
+        )
+        keep("picked_in", picked_in)
+        keep("all_parts", all_parts)
+        keep("kinds", tuple(sorted(set(kinds))))
+
+    @property
+    def one_session(self) -> bool:
+        """One session and nothing beside it."""
+        return len(self.sessions) == 1 and not self.kinds
 
     def made_in(self, year: int) -> Picked:
         """The same pick, made in ``year`` unless the page said another season."""
-        if self.session_cm_id is None or self.picked_in is not None:
+        if not self.sessions or self.picked_in is not None:
             return self
         return replace(self, picked_in=year)
 
     def from_another_season(self, year: int) -> bool:
-        """A session picked in another season than ``year``: its id means nothing there, only what it compares with."""
-        return self.session_cm_id is not None and self.picked_in is not None and self.picked_in != year
+        """Sessions picked in another season than ``year``: their ids mean nothing there, only what they compare with."""
+        return bool(self.sessions) and self.picked_in is not None and self.picked_in != year
 
-    def session(self, lineages: SessionLineages | None) -> SessionPick | None:
-        """The picked session with the resolver that finds it in other seasons; None when no session is picked."""
-        if self.session_cm_id is None:
-            return None
+    def each_session(self, lineages: SessionLineages | None) -> list[SessionPick]:
+        """The picked sessions, each with the resolver that finds it in other seasons; none when no session is picked."""
+        if not self.sessions:
+            return []
         if self.picked_in is None or lineages is None:
-            raise ValueError("A picked session is read with its season (made_in) and the session lineages")
-        return SessionPick(year=self.picked_in, cm_id=self.session_cm_id, lineages=lineages)
+            raise ValueError("Picked sessions are read with their season (made_in) and the session lineages")
+        return [SessionPick(year=self.picked_in, cm_id=cm_id, lineages=lineages) for cm_id in self.sessions]
 
 
 def match_lineage_in_year(sessions: Mapping[int, Any], pick: SessionPick, year: int) -> set[int]:
@@ -289,7 +322,7 @@ def resolve_scope_ids(
     sessions: Mapping[int, Any],
     session_types: Sequence[str] | None,
     pick: SessionPick | None = None,
-    duration: str | None = None,
+    lengths: Collection[str] = (),
     *,
     year: int | None = None,
 ) -> set[int]:
@@ -301,7 +334,7 @@ def resolve_scope_ids(
     1. Type membership, restricted to ``DISPLAY_SESSION_TYPES`` (Family Camp and
        other non-summer programs never enter), with the teen summer window
        applied to SCIT/TLI (``resolve_cohort_session_ids``).
-    2. The duration category, when given.
+    2. The session lengths, when given.
     3. A picked session, when given: "the same session" in this year by its
        lineage, plus each match's AG cabins (:func:`match_with_cabins`). No
        match means an empty scope, never the whole year.
@@ -311,7 +344,7 @@ def resolve_scope_ids(
             ``main`` sessions, which define the teen summer window.
         session_types: Requested types; None means all summer.
         pick: Optional picked session (its own season and cm_id, with the resolver).
-        duration: Optional duration category ("1-week", ...).
+        lengths: Session lengths ("1-week", ...) to keep; none keeps every session.
         year: The season ``sessions`` belong to. Required with ``pick``.
     """
     if session_types is None:
@@ -322,8 +355,8 @@ def resolve_scope_ids(
             return set()
         scope = resolve_cohort_session_ids(dict(sessions), summer_types)
 
-    if duration:
-        scope &= resolve_duration_sessions(dict(sessions), duration)
+    if lengths:
+        scope &= resolve_duration_sessions(dict(sessions), lengths)
 
     if pick is not None:
         if year is None:
@@ -333,16 +366,14 @@ def resolve_scope_ids(
     return scope
 
 
-def newest_year_with_session(sessions_by_year: Mapping[int, Mapping[int, Any]], cm_id: int) -> int | None:
-    """The newest season in ``sessions_by_year`` whose sessions hold ``cm_id``, None when none does.
+def newest_year_with_sessions(sessions_by_year: Mapping[int, Mapping[int, Any]], cm_ids: Collection[int]) -> int | None:
+    """The newest season in ``sessions_by_year`` that holds most of ``cm_ids``, None when none holds any.
 
     For an endpoint that reads a span of seasons ending at the viewed one (Trends, Retention trends): the picker lists
-    the viewed season, so the newest season holding the id is the one it was picked in.
+    the viewed season, so the newest season holding the ids is the one they were picked in.
     """
-    for year in sorted(sessions_by_year, reverse=True):
-        if cm_id in sessions_by_year[year]:
-            return year
-    return None
+    held = {year: sum(cm_id in sessions for cm_id in cm_ids) for year, sessions in sessions_by_year.items()}
+    return max((year for year in held if held[year]), key=lambda year: (held[year], year), default=None)
 
 
 async def fetch_summer_windows(repo: Any, years: Iterable[int]) -> dict[int, tuple[str, str] | None]:
@@ -600,26 +631,15 @@ def _length_by_dates(session: Any) -> str:
     )
 
 
-def teen_sessions_as_long_as(sessions: Mapping[int, Any], duration: str) -> set[int]:
-    """The summer teen sessions that run as long as ``duration``, which no length counts, so a page can say so."""
+def teen_sessions_as_long_as(sessions: Mapping[int, Any], lengths: Collection[str]) -> set[int]:
+    """The summer teen sessions that run as long as one of ``lengths``, which no length counts, so a page can say so."""
     teens = resolve_cohort_session_ids(dict(sessions), list(SUMMER_TEEN_TYPES))
-    return {sid for sid in teens if _length_by_dates(sessions[sid]) == duration}
+    return {sid for sid in teens if _length_by_dates(sessions[sid]) in lengths}
 
 
-def resolve_duration_sessions(sessions: Mapping[int, Any], duration: str | None) -> set[int]:
-    """Resolve a duration category to a set of matching session cm_ids: camp sessions only (``session_length``).
-
-    Args:
-        sessions: Dictionary mapping session cm_id to session record.
-        duration: Duration category string (e.g., '1-week', '2-week', '3-week').
-            Returns empty set if None.
-
-    Returns:
-        Set of session cm_ids that match the duration category.
-    """
-    if not duration:
-        return set()
-    return {int(sid) for sid, session in sessions.items() if session_length(session) == duration}
+def resolve_duration_sessions(sessions: Mapping[int, Any], lengths: Collection[str]) -> set[int]:
+    """The cm_ids of the sessions as long as one of ``lengths``: camp sessions only (``session_length``)."""
+    return {int(sid) for sid, session in sessions.items() if session_length(session) in lengths}
 
 
 def _summer_record_year(record: Any, session: Any | None) -> int | None:

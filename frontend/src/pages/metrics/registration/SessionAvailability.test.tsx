@@ -132,6 +132,7 @@ describe('SessionAvailability', () => {
     // Default mock: all sessions view
     mockUseMetricsSession.mockReturnValue({
       selectedSessionCmId: null,
+      pickedSessions: null,
       sessionTypesParam: 'main,embedded,ag,quest',
       activeSessionTypes: ['main', 'embedded', 'ag', 'quest'],
       durationParam: undefined,
@@ -354,6 +355,7 @@ describe('SessionAvailability', () => {
   it('passes session_types from metrics session context to API', async () => {
     mockUseMetricsSession.mockReturnValue({
       selectedSessionCmId: null,
+      pickedSessions: null,
       sessionTypesParam: 'main,embedded,ag',
       activeSessionTypes: ['main', 'embedded', 'ag'],
       durationParam: undefined,
@@ -377,6 +379,7 @@ describe('SessionAvailability', () => {
   it('passes session_cm_id from metrics session context to API', async () => {
     mockUseMetricsSession.mockReturnValue({
       selectedSessionCmId: 1001,
+      pickedSessions: 1001,
       sessionTypesParam: 'main,embedded,ag,quest',
       activeSessionTypes: ['main', 'embedded', 'ag', 'quest'],
       durationParam: undefined,
@@ -400,6 +403,7 @@ describe('SessionAvailability', () => {
   it('does not include session_cm_id when null', async () => {
     mockUseMetricsSession.mockReturnValue({
       selectedSessionCmId: null,
+      pickedSessions: null,
       sessionTypesParam: 'main,embedded,ag,quest',
       activeSessionTypes: ['main', 'embedded', 'ag', 'quest'],
       durationParam: undefined,
@@ -861,6 +865,7 @@ describe('SessionAvailability', () => {
   it('renders Teen Programs section with SCIT and TLI rows', async () => {
     mockUseMetricsSession.mockReturnValue({
       selectedSessionCmId: null,
+      pickedSessions: null,
       sessionTypesParam: 'main,embedded,ag,quest,scit,tli',
       activeSessionTypes: ['main', 'embedded', 'ag', 'quest', 'scit', 'tli'],
       durationParam: undefined,
@@ -914,6 +919,7 @@ describe('SessionAvailability', () => {
   it('teen WL pill drilldown keys off teen type, not session_cm_id=0', async () => {
     mockUseMetricsSession.mockReturnValue({
       selectedSessionCmId: null,
+      pickedSessions: null,
       sessionTypesParam: 'main,embedded,ag,quest,scit,tli',
       activeSessionTypes: ['main', 'embedded', 'ag', 'quest', 'scit', 'tli'],
       durationParam: undefined,
@@ -962,6 +968,7 @@ describe('SessionAvailability', () => {
   it('teen table shows only 11th and 12th grade columns (not 2nd–10th)', async () => {
     mockUseMetricsSession.mockReturnValue({
       selectedSessionCmId: null,
+      pickedSessions: null,
       sessionTypesParam: 'scit,tli',
       activeSessionTypes: ['scit', 'tli'],
       durationParam: undefined,
@@ -1016,6 +1023,7 @@ describe('SessionAvailability', () => {
   it('renders AG (wider) and Teen (narrower) sections side-by-side', async () => {
     mockUseMetricsSession.mockReturnValue({
       selectedSessionCmId: null,
+      pickedSessions: null,
       sessionTypesParam: 'main,embedded,ag,quest,scit,tli',
       activeSessionTypes: ['main', 'embedded', 'ag', 'quest', 'scit', 'tli'],
       durationParam: undefined,
@@ -1075,6 +1083,7 @@ describe('SessionAvailability', () => {
   it('AG section spans full width when there are no teen programs', async () => {
     mockUseMetricsSession.mockReturnValue({
       selectedSessionCmId: null,
+      pickedSessions: null,
       sessionTypesParam: 'main,embedded,ag,quest',
       activeSessionTypes: ['main', 'embedded', 'ag', 'quest'],
       durationParam: undefined,
@@ -1170,6 +1179,7 @@ describe("SessionAvailability: today's layout, coloured by each session's one Ma
   async function show(over: object) {
     mockUseMetricsSession.mockReturnValue({
       selectedSessionCmId: null,
+      pickedSessions: null,
       sessionTypesParam: 'main,embedded,ag,quest,scit,tli',
       activeSessionTypes: ['main', 'embedded', 'ag', 'quest', 'scit', 'tli'],
       durationParam: undefined,

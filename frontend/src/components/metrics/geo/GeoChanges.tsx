@@ -10,7 +10,7 @@ import { Segmented } from '../../../kit/Segmented'
 import { ToolbarText } from '../../../kit/ToolbarParts'
 import { mergeDataForComparison } from '../../../utils/comparisonUtils'
 import { otherAnswersLast } from '../../../utils/otherAnswers'
-import { csvFilename } from '../exportFilename'
+import { useCsvFilename } from '../../../hooks/useCsvFilename'
 import { TableExportButtons } from '../TableExportButtons'
 import type { GeoDataItem } from './GeoMap'
 import {
@@ -75,6 +75,7 @@ export function GeoChanges({
   selectedItem,
   onPick,
 }: GeoChangesProps) {
+  const csvFile = useCsvFilename()
   const [order, setOrder] = useState<Order>('change')
   const all = useMemo(
     () => ({
@@ -131,7 +132,7 @@ export function GeoChanges({
         {rows.length > 0 && (
           <div className="ml-auto">
             <TableExportButtons
-              filename={csvFilename(year, plural)}
+              filename={csvFile(year, plural)}
               headers={[CATEGORY_LABELS[category], String(year), String(compareYear), 'Change']}
               rows={rows.map((row) => [row.name, row.now, row.then, row.now - row.then])}
             />

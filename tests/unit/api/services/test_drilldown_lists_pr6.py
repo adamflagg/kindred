@@ -558,7 +558,7 @@ class TestAllParts:
             YEAR,
             "returning_status",
             "new",
-            picked=Picked(short.cm_id, duration="1-week", all_parts=True),
+            picked=Picked(short.cm_id, lengths="1-week", all_parts=True),
             session_types=["main", "embedded", "ag"],
         )
         assert {r.person_id for r in listed} == {1}

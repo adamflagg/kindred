@@ -1,3 +1,4 @@
+import { picked } from '../../../test/pickedContext'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
@@ -377,6 +378,29 @@ describe('ForecastPage', () => {
 
     // The row the backend's grand_total fills
     expect(screen.getByText('Summer total')).toBeInTheDocument()
+  })
+
+  it('several picked: a total is named for what it adds up, never for a group picked in part (#3513)', async () => {
+    const row = (session_cm_id: number, session_name: string, session_type: string) =>
+      session({ session_cm_id, session_name, session_type, enrolled: 40 })
+    const rows = [
+      row(1001, 'Session 1', 'main'),
+      row(1002, 'Session 2', 'main'),
+      row(2001, 'River Quest', 'quest'),
+      row(2002, 'Ridge Quest', 'quest'),
+    ]
+    mockUseMetricsSession.mockReturnValue({
+      ...defaultMetricsSession(),
+      ...picked('?session=quests,1001,1002'),
+    })
+    setupMockFetch(mockResponse(rows, { enrolled: 160 }))
+    renderWithProviders(<ForecastPage />)
+    await screen.findByText('River Quest')
+    const names = screen
+      .getAllByRole('row')
+      .map((tr) => tr.firstElementChild?.textContent)
+      .filter((name) => !name?.startsWith('Session'))
+    expect(names).toEqual(['Total', 'Ridge Quest', 'River Quest', 'Quests', 'Everything picked'])
   })
 
   it('hides grand total when only 1 section visible', async () => {

@@ -296,7 +296,7 @@ class WaitlistService:
 
         total_waitlisted = len(seen_for_summary)
 
-        length_not_run = bool(picked.duration) and not season_ran_length(
+        length_not_run = bool(picked.lengths) and not season_ran_length(
             filtered_sessions, set(filtered_sessions), enrolled_attendees
         )
         return WaitlistMetricsResponse(
@@ -317,7 +317,7 @@ class WaitlistService:
             prior_basis=prior_basis,
             prior_unavailable_reason=prior_unavailable_reason,
             length_not_run=length_not_run,
-            length_teens_only=length_not_run and season_ran_teens_of_length(year_sessions, picked.duration),
+            length_teens_only=length_not_run and season_ran_teens_of_length(year_sessions, picked.lengths),
             offers_recorded=offers_recorded,
             added_in=compared.named(year_sessions, counted) if compared else [],
         )

@@ -9,6 +9,8 @@ import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegis
 import { useDrilldown } from '../../../hooks/useDrilldown'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { useOverviewPairs } from '../../../hooks/useOverviewPairs'
+import { picked } from '../../../test/pickedContext'
+import type { MetricsSession } from '../../../hooks/useMetricsSessions'
 import { setSessionNames } from '../../../utils/sessionNameBook'
 
 const session = (session_cm_id: number, session_name: string, count: number) => ({
@@ -69,25 +71,31 @@ vi.mock('../../../hooks/useDrilldown', () => ({
 vi.mock('../../../hooks/useMetricsSession', () => ({ useMetricsSession: vi.fn() }))
 vi.mock('../../../hooks/useOverviewPairs', () => ({ useOverviewPairs: vi.fn() }))
 
+const SESSIONS = Object.entries(NAMES).map(
+  ([id, name]) => ({ cm_id: Number(id), name, session_type: 'main', year: 2026 }) as MetricsSession
+)
+
 function show(
   pick: number | null,
   primary: object,
   comparison: object | null,
   pairs?: object[],
   pairsFor = 2025,
-  length?: string
+  length?: string,
+  search?: string
 ) {
   vi.mocked(useOverviewPairs).mockReturnValue({
     data: pairs && { year: 2026, prior_year: pairsFor, pairs },
   } as unknown as ReturnType<typeof useOverviewPairs>)
   vi.mocked(useMetricsSession).mockReturnValue({
     selectedSessionCmId: pick,
-    sessions: Object.entries(NAMES).map(([id, name]) => ({ cm_id: Number(id), name, year: 2026 })),
+    sessions: SESSIONS,
     activeSessionTypes: ['main', 'embedded', 'ag'],
     compareYear: comparison && 2025,
     isComparing: comparison !== null,
     durationParam: length,
     filterOptions: pick === null ? {} : { sessionCmId: pick },
+    ...(search === undefined ? {} : picked(search, SESSIONS)),
   } as unknown as ReturnType<typeof useMetricsSession>)
   vi.mocked(useComparisonRegistrationData).mockReturnValue({
     primary: { data: primary, isLoading: false, error: null },
@@ -221,6 +229,26 @@ describe('RegistrationOverview with no session picked, sessions a split or a mer
     ])
     expect(detail('Session 3 South').slice(-2)).toEqual(['—', 'counted with Session 3 North'])
     expect(detail('Session 6').slice(-2)).toEqual(['68', '−30'])
+  })
+
+  it('several sessions picked read as a group does, with every part of a split named (#3513)', () => {
+    show(null, current, prior, pairs, 2025, undefined, '?session=1000031,1000060')
+    expect(asked()).toEqual({
+      sessionTypes: 'main,embedded,ag,quest',
+      sessionCmId: [1000031, 1000060],
+      statuses: 'enrolled',
+      allParts: true,
+    })
+    const every = 'Session 3 North + Session 3 South + Session 6'
+    expect(listed()).toMatchObject({ sessionCmId: [1000031, 1000060], countedTogether: every })
+    expect(enrolledCard()).toHaveTextContent(`In ${every}`)
+    expect(useOverviewPairs).toHaveBeenLastCalledWith(2026, 2025, true)
+    expect(detail('Session 3 North').slice(-2)).toEqual([
+      '84',
+      '−480 together with Session 3 South',
+    ])
+    expect(detail('Session 6').slice(-2)).toEqual(['68', '−30'])
+    expect(screen.getByText('Session Enrollment Comparison')).toBeInTheDocument()
   })
 
   it('asks for the pairs only with no session picked and a comparison on', () => {

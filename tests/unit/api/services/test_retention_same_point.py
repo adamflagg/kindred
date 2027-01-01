@@ -323,7 +323,7 @@ class TestRetentionSamePoint:
         assert full.base_season_total == 6
         # A picked session nobody was in leaves the season as it is
         picked = await RetentionService(_repo(BASE_ROWS + PRIOR_ROWS)).calculate_retention(
-            BASE, PRIOR, picked=Picked(session_cm_id=999)
+            BASE, PRIOR, picked=Picked(sessions=999)
         )
         assert (picked.base_year_total, picked.base_season_total) == (0, 6)
 

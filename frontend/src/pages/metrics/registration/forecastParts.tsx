@@ -16,7 +16,7 @@ export interface ForecastRead {
   /** False at Day 1 of an opening last year did not have: there is no day to read last year at. */
   readonly hasPriorDay: boolean
   /** The session length picked. Rows of any other length are out of view. */
-  readonly picked: string | null
+  readonly picked: readonly string[]
   /** The short name of a session of `year` that the answer lists by name alone. */
   readonly short: (year: number) => (name: string) => string
 }

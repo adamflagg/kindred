@@ -1,3 +1,4 @@
+import type { OneOrMore } from '../../../utils/analyticsPick'
 import { formatLongDate } from '../../../kit/dates'
 import type { DefinitionNote } from '../../../kit/DefinitionNotes'
 import type { RegistrationMetrics } from '../../../types/metrics'
@@ -32,7 +33,7 @@ export function samePointUnavailable<T extends SamePointUnavailableFields>(
   comparison: T | undefined,
   /** With a length picked: a season that ran none of it has no comparison either (Today's words). */
   length?: {
-    duration: string | undefined
+    duration: OneOrMore<string> | undefined
     primary:
       { length_not_run?: boolean | undefined; length_teens_only?: boolean | undefined } | undefined
     compareYear: number | null

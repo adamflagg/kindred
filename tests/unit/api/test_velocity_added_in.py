@@ -403,7 +403,7 @@ class TestALength:
 
     async def test_no_session_is_matched_or_added_to_another(self) -> None:
         # 2026: 1a, Starter Camp 2, Bridge Camp, 5 First and 5a are the season's 1-week sessions
-        rows = _summaries(await _velocity(picked=Picked(duration="1-week")))
+        rows = _summaries(await _velocity(picked=Picked(lengths="1-week")))
         assert {n: s.enrolled_at_current_week for n, s in rows.items()} == {
             "Session 1a": 1,
             "Starter Camp 2": 3,
@@ -421,7 +421,7 @@ class TestALength:
         service = VelocityService(_repo(records, seasons=seasons, lineages=LINEAGES))
         for metric in ("enrollment", "cancellation"):
             ask: dict[str, Any] = {"session_types": CAMP, "today": DAY, "compare_years": [2026], "metric": metric}
-            result = await service.get_velocity(2027, picked=Picked(duration="2-week"), **ask)
+            result = await service.get_velocity(2027, picked=Picked(lengths="2-week"), **ask)
             [before] = result.prior_years
             assert (before.length_not_run, before.length_teens_only, result.length_not_run) == (True, False, False)
             assert (before.at_current_point, before.applications_at_current_point) == (None, None)
@@ -429,7 +429,7 @@ class TestALength:
             [cancelled] = result.prior_year_cancelled_to_date
             assert (cancelled.cancelled_at_current_week, cancelled.cancelled_final) == (None, None)
             assert (
-                not (await service.get_velocity(2027, picked=Picked(duration="3-week"), **ask))
+                not (await service.get_velocity(2027, picked=Picked(lengths="3-week"), **ask))
                 .prior_years[0]
                 .length_not_run
             )
@@ -447,7 +447,7 @@ class TestALength:
             for records, not_run in ((left, True), ([*left, *stayed], False)):
                 repo = _repo({2027: THIS_YEAR, 2026: records}, seasons=seasons, lineages=LINEAGES)
                 [before] = (
-                    await VelocityService(repo).get_velocity(2027, picked=Picked(duration="2-week"), **ask)
+                    await VelocityService(repo).get_velocity(2027, picked=Picked(lengths="2-week"), **ask)
                 ).prior_years
                 assert before.length_not_run is not_run, metric
 
@@ -455,7 +455,7 @@ class TestALength:
         teen = (1090, "SCIT", "scit", "06-05", "07-02", None)  # 4 weeks
         seasons = {**SEASONS, 2027: _season(2027, _ONE, _TWO, teen)}
         service = VelocityService(_repo({2027: THIS_YEAR}, seasons=seasons, lineages=()))
-        result = await service.get_velocity(2027, session_types=CAMP, today=DAY, picked=Picked(duration="4-week+"))
+        result = await service.get_velocity(2027, session_types=CAMP, today=DAY, picked=Picked(lengths="4-week+"))
         assert (result.length_not_run, result.length_teens_only) == (True, True)
         whole = await service.get_velocity(2027, session_types=CAMP, today=DAY)
         assert (whole.length_not_run, whole.length_teens_only) == (False, False)

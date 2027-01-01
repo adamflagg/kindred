@@ -27,7 +27,7 @@ import { KeyRow, KeySwatch } from '../../../kit/Legend'
 import { KIT_LINK_SM } from '../../../kit/tokens'
 import { formatCount } from '../../../utils/numberFormat'
 import type { VelocityResponse } from '../../../types/velocity'
-import { keepSeason } from '../../../utils/programUrls'
+import { keepPick } from '../../../utils/analyticsPick'
 import { CardHead } from '../../../kit/CardSurface'
 import { EmptyPanel } from '../../../kit/States'
 
@@ -226,7 +226,7 @@ export function PaceHead({ note }: { note: number | undefined }) {
         <Link
           data-app-chrome
           className={`${KIT_LINK_SM} ml-auto whitespace-nowrap`}
-          to={keepSeason('/analytics/trends/velocity', location.search)}
+          to={keepPick('/analytics/trends/velocity', location.search)}
         >
           Velocity ›
         </Link>

@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query
 
 from api.services.session_availability_service import SessionAvailabilityService
 from api.utils.pb_error import PocketBaseRoute
-from api.utils.session_metrics import DURATION_DESCRIPTION, SessionLength
+from api.utils.session_metrics import DURATION_DESCRIPTION, WHOLE_TYPES_DESCRIPTION, SessionLength
 from api.utils.validators import parse_summer_session_types, read_picked
 from bunking.auth_middleware import AuthUser, get_current_user
 from bunking.camp_time import pacific_today
@@ -25,11 +25,12 @@ async def get_session_availability(
         "main,embedded,ag,quest",
         description="Comma-separated session types to filter (default: summer camp sessions)",
     ),
-    session_cm_id: int | None = Query(
+    session_cm_id: list[int] | None = Query(
         None,
-        description="Filter to specific session by CampMinder ID. AG sessions with matching parent_id are included.",
+        description="Filter to specific sessions (repeat it for several) by CampMinder ID. AG sessions with matching parent_id are included.",
     ),
-    duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
+    duration: list[SessionLength] | None = Query(None, description=DURATION_DESCRIPTION),
+    whole_types: str | None = Query(None, description=WHOLE_TYPES_DESCRIPTION),
     user: AuthUser = Depends(get_current_user),
 ) -> SessionAvailabilityResponse:
     """Get session availability matrix.
@@ -37,7 +38,7 @@ async def get_session_availability(
     Returns per-session, per-gender enrollment counts, capacity,
     and availability status (open/limited/waitlist).
     """
-    picked = read_picked(session_cm_id, duration)
+    picked = read_picked(session_cm_id, duration, whole_types)
 
     type_filter = parse_summer_session_types(session_types)
     repository = _create_repository()

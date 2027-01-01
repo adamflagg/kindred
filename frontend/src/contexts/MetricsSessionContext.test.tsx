@@ -7,6 +7,14 @@ import { renderHook } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useSearchParams, useLocation } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
+import {
+  AT_CAMP_PICK,
+  PICK_GROUPS,
+  type AnalyticsPick,
+  type PickGroup,
+} from '../utils/analyticsPick'
+import type { MetricsViewMode } from '../utils/sessionTypePredicates'
+import type { DurationCategory } from '../utils/sessionUtils'
 import { MetricsSessionProvider } from './MetricsSessionContext'
 import { useMetricsSession } from '../hooks/useMetricsSession'
 import { CurrentYearContext, type CurrentYearContextType } from '../hooks/useCurrentYear'
@@ -84,11 +92,26 @@ function TestConsumer() {
   )
 }
 
+/** The picks these tests make, as the pickers make them. */
+const picked = {
+  session: (id: number | null): AnalyticsPick =>
+    id === null ? AT_CAMP_PICK : { groups: [], sessions: [id], lengths: [] },
+  view: (mode: MetricsViewMode): AnalyticsPick => ({
+    ...AT_CAMP_PICK,
+    groups: { sessions: ['camp'], quests: ['quests'], teens: ['scit', 'tli'], all: PICK_GROUPS }[
+      mode
+    ] as readonly PickGroup[],
+  }),
+  teen: (t: 'scit' | 'tli' | null): AnalyticsPick =>
+    t === null ? AT_CAMP_PICK : { ...AT_CAMP_PICK, groups: [t] },
+  length: (d: DurationCategory): AnalyticsPick => ({ ...AT_CAMP_PICK, lengths: [d] }),
+}
+
 // Test component that sets session via context
 function TestSetter({ sessionCmId }: { sessionCmId: number | null }) {
-  const { setSelectedSessionCmId } = useMetricsSession()
+  const { setPick } = useMetricsSession()
   return (
-    <button onClick={() => setSelectedSessionCmId(sessionCmId)} data-testid="set-session">
+    <button onClick={() => setPick(picked.session(sessionCmId))} data-testid="set-session">
       Set Session
     </button>
   )
@@ -96,9 +119,9 @@ function TestSetter({ sessionCmId }: { sessionCmId: number | null }) {
 
 // Test component that sets view mode
 function TestViewModeSetter({ mode }: { mode: 'sessions' | 'quests' | 'all' }) {
-  const { setViewMode } = useMetricsSession()
+  const { setPick } = useMetricsSession()
   return (
-    <button onClick={() => setViewMode(mode)} data-testid="set-view-mode">
+    <button onClick={() => setPick(picked.view(mode))} data-testid="set-view-mode">
       Set View Mode
     </button>
   )
@@ -106,9 +129,9 @@ function TestViewModeSetter({ mode }: { mode: 'sessions' | 'quests' | 'all' }) {
 
 // Test component that clears session
 function TestClearer() {
-  const { clearSession } = useMetricsSession()
+  const { setPick } = useMetricsSession()
   return (
-    <button onClick={clearSession} data-testid="clear-session">
+    <button onClick={() => setPick(AT_CAMP_PICK)} data-testid="clear-session">
       Clear
     </button>
   )
@@ -174,7 +197,7 @@ describe('MetricsSessionContext', () => {
     })
   })
 
-  describe('setSelectedSessionCmId', () => {
+  describe('picking a session', () => {
     it('should update selectedSessionCmId when called', async () => {
       render(
         <>
@@ -233,7 +256,7 @@ describe('MetricsSessionContext', () => {
     })
   })
 
-  describe('clearSession', () => {
+  describe('going back to At Camp', () => {
     it('should reset session to null', async () => {
       render(
         <>
@@ -482,7 +505,7 @@ describe('MetricsSessionContext viewMode', () => {
     })
   })
 
-  describe('setViewMode', () => {
+  describe('picking a group', () => {
     it('should update viewMode and URL param', async () => {
       render(
         <>
@@ -522,7 +545,7 @@ describe('MetricsSessionContext viewMode', () => {
     })
   })
 
-  describe('setSelectedSessionCmId clears view param', () => {
+  describe('picking a session clears view param', () => {
     it('should clear view param when specific session selected', async () => {
       function ViewParamViewer() {
         const [searchParams] = useSearchParams()
@@ -581,7 +604,7 @@ describe('MetricsSessionContext "all" viewMode', () => {
     })
   })
 
-  describe('setViewMode to all', () => {
+  describe('picking All Summer', () => {
     it('should update viewMode to "all" and set URL param', async () => {
       function ViewParamViewer() {
         const [searchParams] = useSearchParams()
@@ -765,22 +788,22 @@ describe('MetricsSessionProvider — teen features', () => {
   })
 
   describe('MetricsSessionProvider — view mode + teen session types', () => {
-    it("setViewMode('teens') → sessionTypesParam === 'scit,tli'", () => {
+    it("picking teens → sessionTypesParam === 'scit,tli'", () => {
       const { result } = renderHook(() => useMetricsSession(), { wrapper: makeTeenWrapper() })
-      act(() => result.current.setViewMode('teens'))
+      act(() => result.current.setPick(picked.view('teens')))
       expect(result.current.sessionTypesParam).toBe('scit,tli')
     })
 
-    it("setViewMode('all') → sessionTypesParam contains scit and tli", () => {
+    it('picking all → sessionTypesParam contains scit and tli', () => {
       const { result } = renderHook(() => useMetricsSession(), { wrapper: makeTeenWrapper() })
-      act(() => result.current.setViewMode('all'))
+      act(() => result.current.setPick(picked.view('all')))
       expect(result.current.sessionTypesParam).toContain('scit')
       expect(result.current.sessionTypesParam).toContain('tli')
     })
 
-    it("setViewMode('teens') writes view=teens to URL", () => {
+    it('picking teens writes view=teens to URL', () => {
       const { result } = renderHook(() => useMetricsSession(), { wrapper: makeTeenWrapper() })
-      act(() => result.current.setViewMode('teens'))
+      act(() => result.current.setPick(picked.view('teens')))
       expect(lastSearch).toContain('view=teens')
     })
   })
@@ -798,79 +821,79 @@ describe('MetricsSessionProvider — teen features', () => {
       expect(result.current.selectedTeenType).toBe('scit')
     })
 
-    it("setSelectedTeenType('scit') → sessionTypesParam === 'scit'", () => {
+    it("picking scit → sessionTypesParam === 'scit'", () => {
       const { result } = renderHook(() => useMetricsSession(), { wrapper: makeTeenWrapper() })
-      act(() => result.current.setSelectedTeenType('scit'))
+      act(() => result.current.setPick(picked.teen('scit')))
       expect(result.current.sessionTypesParam).toBe('scit')
     })
 
-    it("setSelectedTeenType('tli') → sessionTypesParam === 'tli'", () => {
+    it("picking tli → sessionTypesParam === 'tli'", () => {
       const { result } = renderHook(() => useMetricsSession(), { wrapper: makeTeenWrapper() })
-      act(() => result.current.setSelectedTeenType('tli'))
+      act(() => result.current.setPick(picked.teen('tli')))
       expect(result.current.sessionTypesParam).toBe('tli')
     })
 
-    it('setSelectedTeenType writes teen param to URL', () => {
+    it('picking a teen program writes teen param to URL', () => {
       const { result } = renderHook(() => useMetricsSession(), { wrapper: makeTeenWrapper() })
-      act(() => result.current.setSelectedTeenType('scit'))
+      act(() => result.current.setPick(picked.teen('scit')))
       expect(lastSearch).toContain('teen=scit')
     })
 
-    it('setSelectedTeenType(null) clears the teen param', () => {
+    it('going back from a teen program clears the teen param', () => {
       const { result } = renderHook(() => useMetricsSession(), {
         wrapper: makeTeenWrapper('/?teen=scit'),
       })
-      act(() => result.current.setSelectedTeenType(null))
+      act(() => result.current.setPick(picked.teen(null)))
       expect(lastSearch).not.toContain('teen=')
     })
   })
 
   describe('MetricsSessionProvider — mutual exclusion with teen param', () => {
-    it('setViewMode clears teen param', () => {
+    it('picking a group clears teen param', () => {
       const { result } = renderHook(() => useMetricsSession(), {
         wrapper: makeTeenWrapper('/?teen=scit'),
       })
-      act(() => result.current.setViewMode('sessions'))
+      act(() => result.current.setPick(picked.view('sessions')))
       expect(lastSearch).not.toContain('teen=')
     })
 
-    it('setSelectedTeenType clears view param', () => {
+    it('picking a teen program clears view param', () => {
       const { result } = renderHook(() => useMetricsSession(), {
         wrapper: makeTeenWrapper('/?view=teens'),
       })
-      act(() => result.current.setSelectedTeenType('tli'))
+      act(() => result.current.setPick(picked.teen('tli')))
       expect(lastSearch).not.toContain('view=')
     })
 
-    it('setSelectedTeenType clears session param', () => {
+    it('picking a teen program clears session param', () => {
       const { result } = renderHook(() => useMetricsSession(), {
         wrapper: makeTeenWrapper('/?session=1'),
       })
-      act(() => result.current.setSelectedTeenType('scit'))
+      act(() => result.current.setPick(picked.teen('scit')))
       expect(lastSearch).not.toContain('session=')
     })
 
-    it('setSelectedTeenType clears duration param', () => {
+    it('picking a teen program clears duration param', () => {
       const { result } = renderHook(() => useMetricsSession(), {
         wrapper: makeTeenWrapper('/?duration=3-week'),
       })
-      act(() => result.current.setSelectedTeenType('scit'))
+      act(() => result.current.setPick(picked.teen('scit')))
       expect(lastSearch).not.toContain('duration=')
     })
 
-    it('setSelectedDuration clears teen param', () => {
+    it('picking a length clears teen param', () => {
       const { result } = renderHook(() => useMetricsSession(), {
         wrapper: makeTeenWrapper('/?teen=scit'),
       })
-      act(() => result.current.setSelectedDuration('2-week'))
+      act(() => result.current.setPick(picked.length('2-week')))
       expect(lastSearch).not.toContain('teen=')
     })
 
-    it('setSelectedSessionCmId clears teen param', () => {
+    it('picking a session clears teen param', () => {
       const { result } = renderHook(() => useMetricsSession(), {
         wrapper: makeTeenWrapper('/?teen=scit'),
       })
-      act(() => result.current.setSelectedSessionCmId(1))
+      act(() => result.current.setPick(picked.session(1)))
       expect(lastSearch).not.toContain('teen=')
     })
   })

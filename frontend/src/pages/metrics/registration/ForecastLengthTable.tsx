@@ -5,8 +5,9 @@
  * alone, with no total.
  */
 import type { ReactNode } from 'react'
+import { andList } from '../../../utils/andList'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
-import { csvFilename } from '../../../components/metrics/exportFilename'
+import { useCsvFilename } from '../../../hooks/useCsvFilename'
 import { useTableSort } from '../../../hooks/useTableSort'
 import { useWaiting } from '../../../kit/waiting'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
@@ -166,6 +167,10 @@ function Counted({ row, read }: { row: ForecastLengthRow; read: ForecastRead }) 
   )
 }
 
+/** A length, or the total: At Camp's, or that of the lengths picked. */
+const lineName = (row: ForecastLengthRow, read: ForecastRead) =>
+  row.length === null && read.picked.length > 0 ? 'Total' : lengthWords(row.length)
+
 function LengthRow({
   row,
   read,
@@ -185,7 +190,7 @@ function LengthRow({
   return (
     <tr className={total ? LOOK.totalRow : LOOK.row}>
       <td className={`${LOOK.td} align-top ${total ? '' : 'font-medium'}`}>
-        {lengthWords(row.length)}
+        {lineName(row, read)}
       </td>
       <td className="px-2 py-2 align-top text-xs leading-5">
         {!total && <Counted row={row} read={read} />}
@@ -216,25 +221,20 @@ function LengthRow({
   )
 }
 
-/** "−14, −107 and −104" */
-function listed(items: readonly string[]): string {
-  return items.length > 1
-    ? `${items.slice(0, -1).join(', ')} and ${items.at(-1) ?? ''}`
-    : items.join('')
-}
-
 /** How the lines make the total's change, when a line with no match is part of it and so shows none of its own. */
 function totalNote(
   rows: readonly ForecastLengthRow[],
   total: ForecastLengthRow,
-  year: number
+  year: number,
+  /** Lengths are picked: the total is theirs, not At Camp's. */
+  picked: boolean
 ): ReactNode {
   if (total.participants_vs_prior_year == null) return null
   const gains = rows.filter((r) => !r.prior_sessions.length && r.enrolled > 0)
   const losses = rows.filter((r) => !r.sessions.length && (r.prior_year_count ?? 0) > 0)
   if (!gains.length && !losses.length) return null
   const parts = [
-    listed(
+    andList(
       rows.flatMap((r) =>
         r.participants_vs_prior_year == null ? [] : [fmtSigned(r.participants_vs_prior_year)]
       )
@@ -247,7 +247,8 @@ function totalNote(
   ].filter(Boolean)
   return (
     <>
-      <Term>At Camp</Term>: {parts.join(', ')}, make {fmtSigned(total.participants_vs_prior_year)}.
+      <Term>{picked ? 'Total' : 'At Camp'}</Term>: {parts.join(', ')}, make{' '}
+      {fmtSigned(total.participants_vs_prior_year)}.
     </>
   )
 }
@@ -273,6 +274,7 @@ export function ForecastLengthTable({
   /** A week of this season is picked: goals and Maxes are today's all the same. */
   pastWeek: boolean
 }) {
+  const csvFile = useCsvFilename()
   const { year, showPrior } = read
   const sort = useTableSort<LengthField>('length')
   const at = new Map(lengths.rows.map((row, i) => [row, i]))
@@ -285,7 +287,8 @@ export function ForecastLengthTable({
   )
 
   const lines = total ? [...rows, total] : rows
-  const made = showPrior && total ? totalNote(lengths.rows, total, year) : null
+  const made =
+    showPrior && total ? totalNote(lengths.rows, total, year, read.picked.length > 0) : null
   const maxShown = lines.some((r) => r.max != null)
   // Seasons from before staff typed a Max have none to show, so the column goes rather than say so on every line
   const showPriorMax = showPrior && lines.some((r) => r.prior_max != null)
@@ -354,7 +357,7 @@ export function ForecastLengthTable({
     ...(showPriorMax ? ['Prior Yr Max', 'Prior Yr % of Max'] : []),
   ]
   const csvRows = lines.map((r) => [
-    lengthWords(r.length),
+    lineName(r, read),
     csvList(r.sessions, read, 0),
     ...(showPrior
       ? [csvList(r.prior_sessions, read, 1), csvList(r.two_year_sessions, read, 2)]
@@ -376,7 +379,7 @@ export function ForecastLengthTable({
         compares={compares}
         right={
           <TableExportButtons
-            filename={csvFilename(year, 'Forecast by program length')}
+            filename={csvFile(year, 'Forecast by program length')}
             headers={csvHeaders}
             rows={csvRows}
           />

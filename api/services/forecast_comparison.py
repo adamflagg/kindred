@@ -19,7 +19,7 @@ length's row, compared with every session of that length, can end on a different
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import cached_property
 from typing import Any
@@ -319,13 +319,15 @@ def _compared(row: SessionForecast, update: dict[str, Any]) -> SessionForecast:
     return out
 
 
-def of_length(rows: Iterable[SessionForecast], sessions: Mapping[int, Any], length: str) -> list[SessionForecast]:
-    """The rows of one length, an all-gender cabin's with its session. A teen program's row is not one session, and no
+def of_lengths(
+    rows: Iterable[SessionForecast], sessions: Mapping[int, Any], lengths: Collection[str]
+) -> list[SessionForecast]:
+    """The rows of these lengths, an all-gender cabin's with its session. A teen program's row is not one session, and no
     length counts it."""
     return [
         r
         for r in rows
-        if (session := sessions.get(r.session_cm_id)) is not None and session_length(session, sessions) == length
+        if (session := sessions.get(r.session_cm_id)) is not None and session_length(session, sessions) in lengths
     ]
 
 
@@ -350,16 +352,16 @@ def not_offered(
     sessions: Mapping[int, Any],
     season: PriorSeason,
     section: str,
-    length: str | None = None,
+    lengths: Collection[str] = (),
 ) -> set[int]:
-    """The section's earlier sessions that none of its ``rows`` (every one, whatever length is picked) counts; with a
-    ``length``, those that ran that long."""
+    """The section's earlier sessions that none of its ``rows`` (every one, whatever length is picked) counts; with
+    ``lengths``, those that ran that long."""
     rest = season.scope - counted_by_rows(_in_section(rows, section), sessions, season)
     return {
         sid
         for sid in rest
         if SECTION_BY_TYPE.get(_type(season.sessions[sid])) == section
-        and (length is None or session_length(season.sessions[sid], season.sessions) == length)
+        and (not lengths or session_length(season.sessions[sid], season.sessions) in lengths)
     }
 
 
@@ -368,24 +370,27 @@ def total_priors(
     sessions: Mapping[int, Any],
     season: PriorSeason | None,
     *,
-    picked: bool,
-    length: str | None = None,
+    whole: Collection[str] | None,
+    lengths: Collection[str] = (),
 ) -> dict[str, int]:
     """By section, what a total compares with, on Forecast and on Today's Session fill: that season's whole scope. With
-    a session ``picked``, what its rows compare with; with a ``length``, that and the length's sessions not offered any
-    more. ``rows`` are the whole scope's."""
-    if season is None or (length is not None and season.pairing is None):
+    sessions picked, what their rows compare with and every session of the kinds picked ``whole`` beside them (none:
+    an empty ``whole``); with ``lengths``, what the rows compare with and the lengths' sessions not offered any more.
+    ``rows`` are the whole scope's. Where no row could be matched, only the whole scope compares."""
+    if season is None or (season.pairing is None and (lengths or whole is not None)):
         return {}
-    if not picked and length is None:
+    if whole is None and not lengths:
         return season.by_section(season.scope)
-    ids = counted_by_rows(rows if length is None else of_length(rows, sessions, length), sessions, season)
-    if not picked:
-        ids |= not_offered(rows, sessions, season, "camp", length)
+    ids = counted_by_rows(of_lengths(rows, sessions, lengths) if lengths else rows, sessions, season)
+    if whole is None:
+        ids |= not_offered(rows, sessions, season, "camp", lengths)
+    else:
+        ids |= {sid for sid in season.scope if _type(season.sessions[sid]) in whole}
     return season.by_section(ids)
 
 
 def compared_with_partners(rows: Sequence[SessionForecast], prior: PriorSeason | None) -> int:
-    """This year's side of the total of one length's ``rows``: their enrolled, unless a split runs in two lengths. Its
+    """This year's side of the total of the picked lengths' ``rows``: their enrolled, unless a split runs in two lengths. Its
     parts compare together on one row, so that row brings the parts out of view, and a part shown without it none."""
     enrolled = sum(r.enrolled for r in rows if r.parent_cm_id is None)
     by_id = {r.session_cm_id: r for r in rows}
@@ -405,12 +410,12 @@ def outside_rows(
     section_priors: Mapping[str, tuple[int | None, int | None]],
     teen_name: Callable[[str], str],
     *,
-    picked: bool,
-    length: str | None = None,
+    whole: Collection[str] | None,
+    lengths: Collection[str] = (),
 ) -> dict[str, list[ForecastOutsideRow]]:
     """By section, what its comparison counts beyond ``rows``, so that the rows on screen add up to its totals.
-    ``rows`` are the whole scope's; with a ``length``, only its own are on screen."""
-    shown_rows = rows if length is None else of_length(rows, sessions, length)
+    ``rows`` are the whole scope's; with ``lengths``, only their own are on screen. ``whole`` as in ``total_priors``."""
+    shown_rows = of_lengths(rows, sessions, lengths) if lengths else rows
     tops = [r for r in shown_rows if r.parent_cm_id is None]
     found: dict[str, dict[str, dict[str, Any]]] = {}
     for season, at, count_field, parts_field, total_at in (
@@ -426,10 +431,14 @@ def outside_rows(
             if section == "teen":
                 shown = {r.session_type for r in here}
                 gone = {
-                    teen_name(t): n for t, n in season.by_type().items() if t in SUMMER_TEEN_TYPES and t not in shown
+                    teen_name(t): n
+                    for t, n in season.by_type().items()
+                    if t in SUMMER_TEEN_TYPES and t not in shown and (whole is None or t in whole)
                 }
             else:
-                ids = set() if picked else not_offered(rows, sessions, season, section, length)
+                ids = not_offered(rows, sessions, season, section, lengths)
+                if whole is not None:
+                    ids = {sid for sid in ids if _type(season.sessions[sid]) in whole}
                 ran = sessions_that_ran(season.sessions, ids, season.places)
                 gone = {_name(season.sessions[sid]): 0 for sid in ran}
                 for sid, n in ran.items():
@@ -449,11 +458,11 @@ def outside_rows(
                 found.setdefault(section, {}).setdefault("repeats", {})[count_field] = repeats
     for section, (prior_total, _) in section_priors.items():
         split = [r for r in _in_section(tops, section) if r.split_with]
-        if length is not None and prior is not None and prior.pairing is not None:
+        if lengths and prior is not None and prior.pairing is not None:
             # A split with a part in another length has no second place here (``compared_with_partners``)
             shown_ids = {r.session_cm_id for r in tops}
-            whole = {sid for parts in prior.pairing.splits.values() if shown_ids.issuperset(parts) for sid in parts}
-            split = [r for r in split if r.session_cm_id in whole]
+            all_here = {sid for parts in prior.pairing.splits.values() if shown_ids.issuperset(parts) for sid in parts}
+            split = [r for r in split if r.session_cm_id in all_here]
         twice_now = sum(r.enrolled - (r.compared_enrolled or 0) for r in split)
         if prior_total is not None and twice_now:
             found.setdefault(section, {}).setdefault("repeats", {})["enrolled"] = twice_now
@@ -501,10 +510,11 @@ def length_table(
     prior: PriorSeason | None,
     two_year: PriorSeason | None,
     camp: SessionForecast,
-    picked: str | None = None,
+    picked: Collection[str] = (),
 ) -> ForecastLengthTable:
     """At Camp by program length. ``rows`` are the session table's and ``camp`` its total, which this table repeats.
-    With a length ``picked``, its row alone, as it is among the others, and so no total."""
+    With lengths ``picked``, their rows alone, each as it is among the others: one has no total, and several have the
+    total of those rows, every session of the lengths beside every earlier one."""
     now: dict[str, list[SessionForecast]] = {}
     for row in rows:
         session = sessions.get(row.session_cm_id)  # a teen program's row is not one session
@@ -564,11 +574,23 @@ def length_table(
                 }
             )
         )
-    if picked is not None:
-        return ForecastLengthTable(rows=[r for r in out if r.length == picked], total=None)
+    if picked:
+        out = [r for r in out if r.length in picked]
+        then, older = ({k: v for k, v in season.items() if k in picked} for season in (then, older))
+        camp = _compared(
+            camp,
+            {
+                "compared_enrolled": None,
+                "prior_year_count": _sum_known(r.prior_year_count for r in out),
+                "participants_vs_prior_year": None,
+                "two_year_prior_count": _sum_known(r.two_year_prior_count for r in out),
+            },
+        )
     return ForecastLengthTable(
         rows=out,
-        total=ForecastLengthRow(
+        total=None
+        if len(picked) == 1
+        else ForecastLengthRow(
             length=None,
             sessions=[],
             prior_sessions=[],

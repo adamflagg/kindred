@@ -1443,9 +1443,9 @@ class TestPersonIdCache:
 
         service = GeoService(mock_pb)
 
-        active_result = await service._fetch_active_person_pb_ids(2025, ["main"], Picked(duration="1-week"))
+        active_result = await service._fetch_active_person_pb_ids(2025, ["main"], Picked(lengths="1-week"))
         duration_result = await service._fetch_duration_person_pb_ids(
-            2025, Picked(duration="1-week"), session_types=["main"]
+            2025, Picked(lengths="1-week"), session_types=["main"]
         )
 
         # Each helper must produce its own result; cross-mode collision would serve the
@@ -1760,7 +1760,7 @@ class TestDurationFilteringWithoutActiveOnly:
             )
 
             # Request 1-week duration, active_only=False
-            result = await service.get_gaps("school", 2025, active_only=False, picked=Picked(duration="1-week"))
+            result = await service.get_gaps("school", 2025, active_only=False, picked=Picked(lengths="1-week"))
 
         # Only p1 is in a 1-week session, so only Riverside Elementary should appear
         all_gap_names = [g.name for g in result.non_canonical_ungrouped + result.non_canonical_grouped]
@@ -1807,7 +1807,7 @@ class TestDurationFilteringWithoutActiveOnly:
             )
 
             result = await service.search_canonicals(
-                "school", "park", 2025, active_only=False, picked=Picked(duration="1-week")
+                "school", "park", 2025, active_only=False, picked=Picked(lengths="1-week")
             )
 
         # Only p1 and p2 are in 1-week sessions, so camper_count should be 2
@@ -1841,7 +1841,7 @@ class TestDurationFilteringWithoutActiveOnly:
             ]
 
             result = await service.get_sources(
-                "school", "Riverside Elementary", 2025, active_only=False, picked=Picked(duration="1-week")
+                "school", "Riverside Elementary", 2025, active_only=False, picked=Picked(lengths="1-week")
             )
 
         # Only p1 and p2 are in 1-week sessions
@@ -1876,7 +1876,7 @@ class TestDurationFilteringWithoutActiveOnly:
             )
 
             # Request 1-week but only 2-week sessions exist
-            result = await service.get_gaps("school", 2025, active_only=False, picked=Picked(duration="1-week"))
+            result = await service.get_gaps("school", 2025, active_only=False, picked=Picked(lengths="1-week"))
 
         assert result.total_gaps == 0
 
@@ -1958,7 +1958,7 @@ class TestDurationFilteringRespectsSessionTypes:
 
         mock_pb.collection.side_effect = collection_router
 
-        await service._fetch_duration_person_pb_ids(2025, Picked(duration="1-week"), session_types=["main"])
+        await service._fetch_duration_person_pb_ids(2025, Picked(lengths="1-week"), session_types=["main"])
 
         # The attendee filter should only include session 1001 (main), not 1002 (quest)
         assert len(call_filters) == 1
@@ -1995,7 +1995,7 @@ class TestDurationFilteringRespectsSessionTypes:
 
         mock_pb.collection.side_effect = collection_router
 
-        await service._fetch_duration_person_pb_ids(2025, Picked(duration="1-week"))
+        await service._fetch_duration_person_pb_ids(2025, Picked(lengths="1-week"))
 
         assert len(call_filters) == 1
         assert "1001" in call_filters[0]
@@ -2034,7 +2034,7 @@ class TestDurationFilteringRespectsSessionTypes:
 
         clear_person_id_cache()
 
-        await service._fetch_duration_person_pb_ids(2025, Picked(1001, duration="1-week"))
+        await service._fetch_duration_person_pb_ids(2025, Picked(1001, lengths="1-week"))
 
         # Should only include session 1001, not 1002
         assert len(call_filters) == 1
@@ -3131,7 +3131,7 @@ class TestGeoSessionScopeUsesResolver:
         pb = MagicMock()
         filters = self._wire(pb)
         await GeoService(pb)._fetch_duration_person_pb_ids(
-            2025, Picked(1001, duration="3-week"), session_types=["main", "ag"]
+            2025, Picked(1001, lengths="3-week"), session_types=["main", "ag"]
         )
 
         assert self._ids(filters[0]) == {1001, 1101}
@@ -3144,7 +3144,7 @@ class TestGeoSessionScopeUsesResolver:
         filters = self._wire(pb)
         # 1302 is the only 1-week teen session and it is off-season: empty scope, no query.
         result = await GeoService(pb)._fetch_duration_person_pb_ids(
-            2025, Picked(duration="1-week"), session_types=["scit"]
+            2025, Picked(lengths="1-week"), session_types=["scit"]
         )
 
         assert result == set()

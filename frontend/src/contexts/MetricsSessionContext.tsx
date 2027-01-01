@@ -1,23 +1,16 @@
 /**
  * MetricsSessionProvider - URL-based session state for metrics module
  *
- * Provides a unified session filter that applies across all metrics tabs
- * (Registration, Retention, Trends). Session selection persists in URL
- * params (?session=<cm_id>) and survives tab navigation.
+ * Provides a unified session filter that applies across all metrics tabs (Registration, Retention, Trends). What is
+ * picked (`pick`) persists in the URL and survives tab navigation: single sessions, whole groups (At Camp, Quests, SCIT,
+ * TLI) or At Camp with lengths, one or several (`utils/analyticsPick.ts` reads and writes it). Default: At Camp.
  *
- * View mode (?view=) selects a session-type grouping: 'quests' (quest
- * sessions), 'teens' (SCIT/TLI), or 'all' (every summer type including teens).
- * Default (no view param) shows camp sessions only. Individual teen sessions
- * are selected via ?teen=<scit|tli>, never via ?session=<cm_id>.
- *
- * Duration filter (?duration=<category>) filters sessions by length category
- * (e.g., "1-week", "2-week"). Mutually exclusive with session selection --
- * setting one clears the other.
+ * A teen program is picked by its type, never by a session: a teen session in the address is read as its program.
  *
  * Pattern: Similar to CurrentYearContext - provider here, hook in useMetricsSession.ts
  */
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useLocation, useSearchParams } from 'react-router'
 import { useCurrentYear } from '../hooks/useCurrentYear'
 import { useMetricsSessions, type MetricsSession } from '../hooks/useMetricsSessions'
 import { metricsFilter } from '../hooks/useMetrics'
@@ -28,71 +21,53 @@ import {
   sortSessionsByDate,
   getSessionLengthCategory,
   groupSessionsByDuration,
-  type DurationCategory,
-  DURATION_CATEGORIES,
 } from '../utils/sessionUtils'
 import {
-  AT_CAMP_TYPES,
-  LENGTH_SESSION_TYPES,
-  QUEST_SESSION_TYPES,
-  SUMMER_CAMP_TYPES,
   TEEN_PROGRAM_TYPES,
   isQuestSession,
   isMainOrEmbedded,
-  type MetricsViewMode,
 } from '../utils/sessionTypePredicates'
+import {
+  groupOf,
+  pickTypes,
+  readPick,
+  samePick,
+  sentPick,
+  settlePick,
+  writePick,
+  type AnalyticsPick,
+} from '../utils/analyticsPick'
+import { fileWords, namedPick } from '../pages/metrics/scopeLine'
+import { UNFILTERED } from '../components/metrics/metricsControls'
+import { PickInFilesContext } from '../hooks/useCsvFilename'
 
 const SESSION_PARAM = 'session'
 const VIEW_PARAM = 'view'
 const COMPARE_PARAM = 'compare'
-const DURATION_PARAM = 'duration'
-const TEEN_PARAM = 'teen'
 const TEEN_PIPELINE_PARAM = 'teen_pipeline'
 
-/**
- * Parse session param from URL
- * Returns null for invalid/missing values
- */
-function parseSessionParam(param: string | null): number | null {
+/** A season from the URL; null for an invalid or missing one. */
+function parseYearParam(param: string | null): number | null {
   if (!param) return null
   const parsed = parseInt(param, 10)
   return isNaN(parsed) ? null : parsed
 }
 
 /**
- * Parse duration param from URL
- * Returns null for invalid/missing values
+ * What the address change that dropped a session leaves behind for the page to say (`notRun`), until a new pick or season.
+ * Every other setting kept in the address hands it on.
  */
-function parseDurationParam(param: string | null): DurationCategory | null {
-  if (param && (DURATION_CATEGORIES as readonly string[]).includes(param)) {
-    return param as DurationCategory
-  }
-  return null
+interface DroppedState {
+  notRun?: number[]
 }
-
-/**
- * Parse view param from URL
- * Returns 'sessions' for invalid/missing values
- */
-function parseViewParam(param: string | null): MetricsViewMode {
-  if (param === 'quests') return 'quests'
-  if (param === 'all') return 'all'
-  if (param === 'teens') return 'teens'
-  return 'sessions'
-}
-
-/**
- * Parse teen type param from URL
- * Returns null for invalid/missing values
- */
-function parseTeenTypeParam(param: string | null): 'scit' | 'tli' | null {
-  if (param === 'scit') return 'scit'
-  if (param === 'tli') return 'tli'
-  return null
-}
+const NONE: readonly number[] = []
 
 export function MetricsSessionProvider({ children }: { children: ReactNode }) {
   const [searchParams, setSearchParams] = useSearchParams()
+  const { pathname, state: historyState } = useLocation() as {
+    pathname: string
+    state: DroppedState | null
+  }
   const { currentYear } = useCurrentYear()
   const [expandedRetention, setExpandedRetention] = useState(false)
 
@@ -106,32 +81,24 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
   } = useMetricsSessions(currentYear)
   const sessions = useMemo(() => loadedSessions ?? [], [loadedSessions])
 
-  // Get session from URL param
-  const selectedSessionCmId = useMemo(() => {
-    return parseSessionParam(searchParams.get(SESSION_PARAM))
-  }, [searchParams])
-
-  // Get view mode from URL param
-  const viewMode = useMemo(() => {
-    return parseViewParam(searchParams.get(VIEW_PARAM))
-  }, [searchParams])
-
-  // Get duration from URL param
-  const selectedDuration = useMemo(() => {
-    return parseDurationParam(searchParams.get(DURATION_PARAM))
-  }, [searchParams])
+  // What the address picks, then the same against this season's own sessions.
+  const asked = useMemo(() => readPick(searchParams), [searchParams])
+  const pick = useMemo(() => settlePick(asked, sessions), [asked, sessions])
+  const {
+    several,
+    selectedSessionCmId,
+    selectedSession,
+    selectedDuration,
+    selectedTeenType,
+    viewMode,
+  } = useMemo(() => namedPick(pick, sessions), [pick, sessions])
 
   // Get compare year from URL param. The season on screen is no comparison (it would read 0 change everywhere): a
   // Season change keeps the URL's other params, so ?compare= can name it. The param stays, for going back.
   const compareYear = useMemo(() => {
-    const year = parseSessionParam(searchParams.get(COMPARE_PARAM))
+    const year = parseYearParam(searchParams.get(COMPARE_PARAM))
     return year === currentYear ? null : year
   }, [searchParams, currentYear])
-
-  // Get selected teen type from URL param
-  const selectedTeenType = useMemo(() => {
-    return parseTeenTypeParam(searchParams.get(TEEN_PARAM))
-  }, [searchParams])
 
   // Get includeTeenPipeline flag from URL param
   const includeTeenPipeline = useMemo(
@@ -141,101 +108,46 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
 
   const isComparing = compareYear !== null
 
-  // A ?session= the viewed year doesn't have (Season changed, or a stale
+  // A session in the address the viewed year doesn't have (Season changed, or a stale
   // bookmark) is mapped onto that year's session through the session lineage
-  // map, or dropped. Only judged once the list is this year's own, never
+  // map, or dropped (and the page says so: `notRun`). Only judged once the list is this year's own, never
   // keepPreviousData from the old year, and once the map has loaded: a loading
   // map would read a renamed session as gone. A map that failed to load drops
-  // the param rather than guess (there is no name matching).
-  const sessionIsStale =
-    selectedSessionCmId !== null &&
-    loadedSessions !== undefined &&
-    !isPlaceholderData &&
-    !loadedSessions.some((s) => s.cm_id === selectedSessionCmId)
+  // the session rather than guess (there is no name matching).
+  const listIsThisYears = loadedSessions !== undefined && !isPlaceholderData
   const { data: lineageMap, error: lineagesError } = useSessionLineages()
   const lineagesFailed = lineagesError !== null
 
-  // A teen program (scit/tli) is chosen by type (?view=teens&teen=<type>), never by ?session=:
-  // a picked session forces the summer camp types below, which would filter out every teen row.
-  // So a ?session= that is (or maps onto) a teen program becomes that teen view instead.
-  const teenTypeOf = useCallback(
-    (cmId: number | null): 'scit' | 'tli' | null => {
-      if (cmId === null) return null
-      return parseTeenTypeParam(sessions.find((s) => s.cm_id === cmId)?.session_type ?? null)
-    },
-    [sessions]
-  )
-
-  const showSessionOrTeenView = useCallback(
-    (cmId: number | null) => {
-      const teenType = teenTypeOf(cmId)
-      setSearchParams(
-        (prev) => {
-          const newParams = new URLSearchParams(prev)
-          if (cmId === null || teenType !== null) newParams.delete(SESSION_PARAM)
-          else newParams.set(SESSION_PARAM, cmId.toString())
-          if (teenType !== null) {
-            newParams.set(VIEW_PARAM, 'teens')
-            newParams.set(TEEN_PARAM, teenType)
-          }
-          return newParams
-        },
-        { replace: true }
-      )
-    },
-    [teenTypeOf, setSearchParams]
-  )
-
   useEffect(() => {
-    if (!sessionIsStale) return
-    if (!lineageMap && !lineagesFailed) return
-    const mapped = lineageMap
-      ? matchStaleSession(sessions, lineageMap, selectedSessionCmId, currentYear)
-      : null
-    showSessionOrTeenView(mapped)
-  }, [
-    sessionIsStale,
-    lineageMap,
-    lineagesFailed,
-    selectedSessionCmId,
-    sessions,
-    currentYear,
-    showSessionOrTeenView,
-  ])
+    if (!listIsThisYears) return
+    const isStale = (id: number) => !sessions.some((s) => s.cm_id === id)
+    const anyStale = asked.sessions.some(isStale)
+    if (anyStale && !lineageMap && !lineagesFailed) return
+    const notRun: number[] = []
+    const mapped = asked.sessions.flatMap((id) => {
+      if (!isStale(id)) return [id]
+      const match = lineageMap ? matchStaleSession(sessions, lineageMap, id, currentYear) : null
+      if (match === null) notRun.push(id)
+      return match ?? []
+    })
+    // A teen session (a hand-made address, or a stale one mapped onto it) is written as its program here.
+    const settled = settlePick({ ...asked, sessions: mapped }, sessions)
+    if (samePick(settled, asked)) return
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        // Nothing left of it: the rest of the address says what is picked, as if it had named no session.
+        if (settled.sessions.length + settled.groups.length === 0) next.delete(SESSION_PARAM)
+        else writePick(next, settled)
+        if (next.has('teen')) next.set(VIEW_PARAM, 'teens')
+        return next
+      },
+      { replace: true, ...(notRun.length > 0 ? { state: { notRun } satisfies DroppedState } : {}) }
+    )
+  }, [asked, listIsThisYears, lineageMap, lineagesFailed, sessions, currentYear, setSearchParams])
+  const notRun = historyState?.notRun ?? NONE
 
-  // A hand-made URL can name this season's teen session in ?session= (the picker never lists one).
-  const selectedTeenSessionType = teenTypeOf(selectedSessionCmId)
-  useEffect(() => {
-    if (selectedTeenSessionType !== null) showSessionOrTeenView(selectedSessionCmId)
-  }, [selectedTeenSessionType, selectedSessionCmId, showSessionOrTeenView])
-
-  // Find the selected session object
-  const selectedSession = useMemo(() => {
-    if (selectedSessionCmId === null) return undefined
-    return sessions.find((s) => s.cm_id === selectedSessionCmId)
-  }, [selectedSessionCmId, sessions])
-
-  // Derive active session types based on view mode and selection
-  const activeSessionTypes = useMemo(() => {
-    // SUMMER_CAMP_TYPES excludes scit/tli, and the backend applies session_types
-    // AND session_cm_id conjunctively. Teen programs are intentionally selected
-    // via selectedTeenType (type-based), NEVER via setSelectedSessionCmId. If a
-    // future change makes individual teen sessions cm_id-selectable, this branch
-    // MUST include the teen types or it will silently zero out the selected
-    // session's own attendees (session_type ∈ SUMMER_CAMP_TYPES filters them all out).
-    // A teen session in ?session= is rewritten to its teen view (effect above); until then it
-    // reads as its own type, never the summer camp types.
-    if (selectedTeenSessionType !== null) return [selectedTeenSessionType] as const
-    if (selectedSessionCmId !== null) return SUMMER_CAMP_TYPES
-    if (selectedTeenType) return [selectedTeenType] as const
-    // A length counts camp sessions only: a teen program changes length apart from camp's (27 days one season, 20 the
-    // next), so it would join a length in one season and not the next. Quests have their own view.
-    if (selectedDuration) return LENGTH_SESSION_TYPES
-    if (viewMode === 'all') return [...SUMMER_CAMP_TYPES, ...TEEN_PROGRAM_TYPES] as const
-    if (viewMode === 'teens') return TEEN_PROGRAM_TYPES
-    if (viewMode === 'quests') return QUEST_SESSION_TYPES
-    return AT_CAMP_TYPES
-  }, [selectedTeenSessionType, selectedSessionCmId, selectedTeenType, selectedDuration, viewMode])
+  const activeSessionTypes = useMemo(() => pickTypes(pick), [pick])
 
   // The sessions each season ran in this scope. keepPreviousData can hand back another season's list while one
   // loads: neither is used until both are their own.
@@ -252,14 +164,16 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
     const inScope = (s: MetricsSession) =>
       !s.retired_at &&
       types.includes(s.session_type) &&
-      (selectedDuration === null ||
-        getSessionLengthCategory(s.start_date, s.end_date) === selectedDuration)
+      (pick.lengths.length === 0 ||
+        pick.lengths.some((d) => d === getSessionLengthCategory(s.start_date, s.end_date)))
+    const isPicked = (s: MetricsSession) =>
+      pick.sessions.length === 0 ||
+      pick.sessions.includes(s.cm_id) ||
+      pick.groups.some((g) => g === groupOf(s.session_type))
     return {
-      current: loadedSessions.filter(
-        (s) => inScope(s) && (selectedSessionCmId === null || s.cm_id === selectedSessionCmId)
-      ),
+      current: loadedSessions.filter((s) => inScope(s) && isPicked(s)),
       prior: compareSessions.filter(inScope),
-      byLength: selectedDuration !== null,
+      byLength: pick.lengths.length > 0,
     }
   }, [
     compareYear,
@@ -268,8 +182,7 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
     compareSessions,
     compareIsPlaceholder,
     activeSessionTypes,
-    selectedDuration,
-    selectedSessionCmId,
+    pick,
   ])
   // Without both lists a session with nobody in one season would read NEW or GONE: the pages wait, or say so.
   const sessionsRunError =
@@ -311,104 +224,20 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
     return groupSessionsByDuration([...campSessions, ...teenSessions])
   }, [campSessions, teenSessions])
 
-  // Duration param for API calls
-  const durationParam = selectedDuration ?? undefined
-
   // Pre-built filter options for metrics hooks
   const filterOptions = useMemo(
-    () =>
-      metricsFilter({
-        sessionTypes: sessionTypesParam,
-        sessionCmId: selectedSessionCmId,
-        duration: durationParam,
-      }),
-    [sessionTypesParam, selectedSessionCmId, durationParam]
+    () => metricsFilter({ sessionTypes: sessionTypesParam, ...sentPick(pick) }),
+    [sessionTypesParam, pick]
   )
+  const pickedSessions = filterOptions.sessionCmId ?? null
+  const durationParam = filterOptions.duration
 
-  // Set duration filter (clears session, view, and teen params)
-  const setSelectedDuration = useCallback(
-    (duration: DurationCategory | null) => {
+  const setPick = useCallback(
+    (next: AnalyticsPick) => {
       setSearchParams(
         (prev) => {
           const newParams = new URLSearchParams(prev)
-          newParams.delete(SESSION_PARAM)
-          newParams.delete(VIEW_PARAM)
-          newParams.delete(TEEN_PARAM)
-          if (duration) {
-            newParams.set(DURATION_PARAM, duration)
-          } else {
-            newParams.delete(DURATION_PARAM)
-          }
-          return newParams
-        },
-        { replace: true }
-      )
-    },
-    [setSearchParams]
-  )
-
-  // Update URL param when session changes (clears view, duration, and teen params)
-  const setSelectedSessionCmId = useCallback(
-    (cmId: number | null) => {
-      setSearchParams(
-        (prev) => {
-          const newParams = new URLSearchParams(prev)
-          newParams.delete(DURATION_PARAM)
-          newParams.delete(TEEN_PARAM)
-          if (cmId === null) {
-            newParams.delete(SESSION_PARAM)
-          } else {
-            newParams.set(SESSION_PARAM, cmId.toString())
-            newParams.delete(VIEW_PARAM)
-          }
-          return newParams
-        },
-        { replace: true }
-      )
-    },
-    [setSearchParams]
-  )
-
-  // Set view mode (clears session, duration, and teen params)
-  const setViewMode = useCallback(
-    (mode: MetricsViewMode) => {
-      setSearchParams(
-        (prev) => {
-          const newParams = new URLSearchParams(prev)
-          newParams.delete(SESSION_PARAM)
-          newParams.delete(DURATION_PARAM)
-          newParams.delete(TEEN_PARAM)
-          if (mode === 'quests') {
-            newParams.set(VIEW_PARAM, 'quests')
-          } else if (mode === 'all') {
-            newParams.set(VIEW_PARAM, 'all')
-          } else if (mode === 'teens') {
-            newParams.set(VIEW_PARAM, 'teens')
-          } else {
-            newParams.delete(VIEW_PARAM)
-          }
-          return newParams
-        },
-        { replace: true }
-      )
-    },
-    [setSearchParams]
-  )
-
-  // Set teen sub-type (clears session, view, and duration params)
-  const setSelectedTeenType = useCallback(
-    (t: 'scit' | 'tli' | null) => {
-      setSearchParams(
-        (prev) => {
-          const newParams = new URLSearchParams(prev)
-          newParams.delete(SESSION_PARAM)
-          newParams.delete(VIEW_PARAM)
-          newParams.delete(DURATION_PARAM)
-          if (t) {
-            newParams.set(TEEN_PARAM, t)
-          } else {
-            newParams.delete(TEEN_PARAM)
-          }
+          writePick(newParams, next)
           return newParams
         },
         { replace: true }
@@ -430,10 +259,10 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
           }
           return newParams
         },
-        { replace: true }
+        { replace: true, state: historyState }
       )
     },
-    [setSearchParams]
+    [setSearchParams, historyState]
   )
 
   // Set teen pipeline inclusion flag (URL: teen_pipeline=1)
@@ -446,16 +275,11 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
           else newParams.delete(TEEN_PIPELINE_PARAM)
           return newParams
         },
-        { replace: true }
+        { replace: true, state: historyState }
       )
     },
-    [setSearchParams]
+    [setSearchParams, historyState]
   )
-
-  // Clear session filter
-  const clearSession = useCallback(() => {
-    setSelectedSessionCmId(null)
-  }, [setSelectedSessionCmId])
 
   // Every pick has the camp -> teen transition (owner, 2026-12-22, #3659): any summer program this year counts as a
   // return, so a tenth grader of an At Camp, Quests, length or one-session group can go on to a teen program, and the
@@ -468,10 +292,13 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
       selectedSession,
       sessions,
       isLoading,
-      setSelectedSessionCmId,
-      clearSession,
+      pick,
+      setPick,
+      several,
+      pickedSessions,
+      pickedLengths: pick.lengths,
+      notRun,
       viewMode,
-      setViewMode,
       activeSessionTypes,
       sessionTypesParam,
       campSessions,
@@ -480,9 +307,7 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
       hasScit,
       hasTli,
       selectedTeenType,
-      setSelectedTeenType,
       selectedDuration,
-      setSelectedDuration,
       durationParam,
       filterOptions,
       durationGroups,
@@ -504,10 +329,12 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
       selectedSession,
       sessions,
       isLoading,
-      setSelectedSessionCmId,
-      clearSession,
+      pick,
+      setPick,
+      several,
+      pickedSessions,
+      notRun,
       viewMode,
-      setViewMode,
       activeSessionTypes,
       sessionTypesParam,
       campSessions,
@@ -516,9 +343,7 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
       hasScit,
       hasTli,
       selectedTeenType,
-      setSelectedTeenType,
       selectedDuration,
-      setSelectedDuration,
       durationParam,
       filterOptions,
       durationGroups,
@@ -536,5 +361,11 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
     ]
   )
 
-  return <MetricsSessionContext value={value}>{children}</MetricsSessionContext>
+  return (
+    <MetricsSessionContext value={value}>
+      <PickInFilesContext value={UNFILTERED.includes(pathname) ? '' : fileWords(value)}>
+        {children}
+      </PickInFilesContext>
+    </MetricsSessionContext>
+  )
 }

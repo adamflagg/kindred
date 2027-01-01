@@ -162,6 +162,7 @@ export default function TrendsOverview() {
     includeTeenPipeline,
     setIncludeTeenPipeline,
     scopeHasTeens,
+    several,
   } = useMetricsSession()
   const { currentYear } = useCurrentYear()
   const pickedName = usePickedName()
@@ -326,7 +327,7 @@ export default function TrendsOverview() {
   // With a session or a length picked, the change reads from the first season that ran it (a gain from nothing is no change)
   const picked =
     filterOptions.sessionCmId !== undefined ? 'session' : filterOptions.duration ? 'length' : null
-  const change = trendChange(data.years, picked)
+  const change = trendChange(data.years, picked, Boolean(several))
 
   const changePercent =
     change.kind === 'change' && change.percentChange !== null

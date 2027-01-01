@@ -66,7 +66,7 @@ export function priorBasisOf(prior: { prior_basis?: string | null } | undefined)
  */
 export function noProgramWords(length: ApiTodayLengthComparison | null | undefined): string | null {
   return length?.missing_year
-    ? noProgramIn(length.duration, length.missing_year, length.teens_only === true)
+    ? noProgramIn(length.durations, length.missing_year, length.teens_only === true)
     : null
 }
 
@@ -317,8 +317,8 @@ export interface LengthFill {
   readonly note: string | null
   /** Session fill also lists a quest or a teen program, which no length counts. */
   readonly campOnly: boolean
-  /** The length picked: `rows` is its row alone, so the table has no total and nothing to add up. */
-  readonly picked: string | null
+  /** The lengths picked: `rows` are theirs alone. With one, the table has no total and nothing to add up. */
+  readonly picked: readonly string[]
 }
 
 /** The sum of a length's figures, or null while any session has none. */
@@ -335,7 +335,7 @@ export function lengthFill(data: {
   rows: readonly ApiTodaySessionRow[]
   lengths?: ApiTodayLengths | null | undefined
   session_types?: SessionTypes | undefined
-  duration?: string | null | undefined
+  durations?: readonly string[] | undefined
   year: number
 }): LengthFill | null {
   const lengths = data.lengths
@@ -378,11 +378,11 @@ export function lengthFill(data: {
   const ran = rows.flatMap((r) => (r.prior === null ? [] : [r.prior]))
   const fill = fillTotal(scopeRows(camp, false, types, year))
   const total = { ...fill, compared: fill.enrolled, prior: ran.length ? sum(ran) : null }
-  const picked = data.duration ?? null
+  const picked = data.durations ?? []
   return {
     rows,
     total,
-    note: picked ? null : lengthNote(rows, total, data.year),
+    note: picked.length === 1 ? null : lengthNote(rows, total, data.year),
     campOnly: camp.length < data.rows.length,
     picked,
   }
@@ -452,6 +452,8 @@ interface NoteInputs {
   readonly merge?: boolean
   /** A length is picked: the headline and Pace compare it whole, Session fill each session with its own match. */
   readonly byLength?: boolean
+  /** Several sessions or groups are picked together. */
+  readonly severalPicked?: boolean
   /** Session fill's total compares every session: not one picked, and there is a same day. */
   readonly total?: boolean
   /** The by-length table shows under Session fill. */
@@ -463,7 +465,7 @@ interface NoteInputs {
 /** The page's numbered notes (decision 11), in page order, only the ones that show; never on hover. */
 export function todayNotes(i: NoteInputs): TodayNote[] {
   const py = String(i.priorYear)
-  const fold = `A ${py} embedded session with no ${String(i.priorYear + 1)} match is added to the ${py} figure of the session whose dates contain it (dotted figures show the breakdown)${i.byLength ? '' : '; with one session picked, the headline counts each camper in them once'}.`
+  const fold = `A ${py} embedded session with no ${String(i.priorYear + 1)} match is added to the ${py} figure of the session whose dates contain it (dotted figures show the breakdown)${i.byLength ? '' : `; with ${i.severalPicked ? 'sessions' : 'one session'} picked, the headline counts each camper in them once`}.`
   const split = i.split
     ? ` When several ${String(i.priorYear + 1)} sessions continue one ${py} session, they compare with it together, each camper counted once.`
     : ''
@@ -474,7 +476,9 @@ export function todayNotes(i: NoteInputs): TodayNote[] {
     ? ''
     : i.byLength
       ? ` The total adds them up, with any ${py} session of that length not offered this year.`
-      : ` The total counts every session in both years.`
+      : i.severalPicked
+        ? ` The total adds up the picked sessions, and what each compares with.`
+        : ` The total counts every session in both years.`
   const lengths =
     i.lengths && !i.byLength
       ? ` By program length sets every session of a length in ${String(i.priorYear + 1)} beside every one in ${py}, all-gender cabins with their session.`
@@ -521,7 +525,7 @@ export function todayNotes(i: NoteInputs): TodayNote[] {
     ['fill', fill, i.fill !== null || !i.fillFailed],
     [
       'pace',
-      `Pace: camper-sessions enrolled on each day, from the day the office enrolled them until the day they cancelled. Today's point is Session fill's total. ${py} is who was enrolled on the same registration day, in every session ${i.byLength ? 'of that length' : 'that season ran'}.`,
+      `Pace: camper-sessions enrolled on each day, from the day the office enrolled them until the day they cancelled. Today's point is Session fill's total. ${py} is who was enrolled on the same registration day, in ${i.byLength ? 'every session of that length' : i.severalPicked ? 'the sessions the picked ones compare with' : 'every session that season ran'}.`,
       true,
     ],
     [

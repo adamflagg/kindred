@@ -363,7 +363,7 @@ class CancellationService:
             if int(getattr(get_session_from_expand(att), "cm_id", 0)) in valid_session_ids
         }
         total_re_enrolled = len(re_enrolled_persons & enrolled_in_scope)
-        length_not_run = bool(picked.duration) and not season_ran_length(
+        length_not_run = bool(picked.lengths) and not season_ran_length(
             filtered_sessions, set(filtered_sessions), enrolled_attendees
         )
         return CancellationMetricsResponse(
@@ -389,7 +389,7 @@ class CancellationService:
             prior_basis=prior_basis,
             prior_unavailable_reason=prior_unavailable_reason,
             length_not_run=length_not_run,
-            length_teens_only=length_not_run and season_ran_teens_of_length(year_sessions, picked.duration),
+            length_teens_only=length_not_run and season_ran_teens_of_length(year_sessions, picked.lengths),
             day_offset=day_offset,
             as_of_date=cutoff.isoformat() if cutoff is not None else None,
             added_in=compared.named(year_sessions, cancelled_attendees) if compared else [],

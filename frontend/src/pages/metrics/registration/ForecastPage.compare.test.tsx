@@ -235,6 +235,7 @@ beforeEach(() => {
   mockWeeks.data = []
   mockSession.mockReturnValue({
     selectedSessionCmId: null,
+    pickedSessions: null,
     selectedDuration: null,
     sessionTypesParam: 'main,embedded,ag',
     durationParam: undefined,
@@ -642,6 +643,13 @@ describe('Forecast by program length', () => {
     expect(screen.getByRole('heading', { name: 'By program length' })).toBeInTheDocument()
   })
 
+  it('several lengths picked: the total is theirs, not At Camp (#3513)', async () => {
+    show({ durations: ['2-week', '2.5-week', '3-week'] })
+    const rows = within(await lengthTable()).getAllByRole('row')
+    expect(rows.map((tr) => tr.firstElementChild?.textContent)).toContain('Total')
+    expect(rows.map((tr) => tr.firstElementChild?.textContent)).not.toContain('At Camp')
+  })
+
   it('names At Camp when Quests show too', async () => {
     const quest = row({
       session_cm_id: 9100500,
@@ -747,7 +755,7 @@ describe('Forecast while the office catches up with an opening', () => {
 describe('Forecast with a length picked: a plain filter (owner, 2026-12-23)', () => {
   const [weeks, half, only2026] = LENGTHS.rows
   const PICKED: Partial<ForecastResponse> = {
-    duration: '2-week',
+    durations: ['2-week'],
     sessions: [TWO, CABIN],
     section_totals: {
       camp: {
@@ -764,6 +772,7 @@ describe('Forecast with a length picked: a plain filter (owner, 2026-12-23)', ()
   const pickLength = (selectedDuration: string) =>
     mockSession.mockReturnValue({
       selectedSessionCmId: null,
+      pickedSessions: null,
       selectedDuration,
       sessionTypesParam: 'main,embedded,ag,scit,tli',
       durationParam: selectedDuration,
@@ -789,13 +798,18 @@ describe('Forecast with a length picked: a plain filter (owner, 2026-12-23)', ()
   })
 
   it.each([
-    ['a session', { selectedSessionCmId: 9100002 }, 'main,embedded,ag,quest'],
+    [
+      'a session',
+      { selectedSessionCmId: 9100002, pickedSessions: 9100002 },
+      'main,embedded,ag,quest',
+    ],
     ['a teen program', { selectedTeenType: 'scit' }, 'scit'],
   ])(
     'a link that names %s beside a length shows that, not the length',
     async (_what, pick, types) => {
       mockSession.mockReturnValue({
         selectedSessionCmId: null,
+        pickedSessions: null,
         selectedTeenType: null,
         selectedDuration: '2-week',
         durationParam: '2-week',
@@ -916,7 +930,7 @@ describe('Forecast with a length picked: a plain filter (owner, 2026-12-23)', ()
     pickLength('2.5-week')
     show({
       ...PICKED,
-      duration: '2.5-week',
+      durations: ['2.5-week'],
       sessions: [FOUR],
       section_totals: { camp: { ...TOTAL, enrolled: 30 } },
       lengths: { rows: [half!], total: null },
@@ -929,7 +943,7 @@ describe('Forecast with a length picked: a plain filter (owner, 2026-12-23)', ()
     pickLength('3-week')
     show({
       ...PICKED,
-      duration: '3-week',
+      durations: ['3-week'],
       sessions: [],
       section_totals: { camp: { ...TOTAL, enrolled: 0 } },
       lengths: { rows: [only2026!], total: null },
@@ -948,7 +962,7 @@ describe('Forecast with a length picked: a plain filter (owner, 2026-12-23)', ()
     }
     show({
       ...PICKED,
-      duration: '2.5-week',
+      durations: ['2.5-week'],
       sessions: [FOUR],
       section_totals: { camp: { ...TOTAL, enrolled: 30 } },
       lengths: {
@@ -970,7 +984,7 @@ describe('Forecast with a length picked: a plain filter (owner, 2026-12-23)', ()
     pickLength('3-week')
     show({
       ...PICKED,
-      duration: '3-week',
+      durations: ['3-week'],
       length_teens_only: true,
       sessions: [],
       section_totals: { camp: { ...TOTAL, enrolled: 0 } },
@@ -981,7 +995,7 @@ describe('Forecast with a length picked: a plain filter (owner, 2026-12-23)', ()
 
   it('a length no season ran has nothing to show', async () => {
     pickLength('4-week+')
-    show({ ...PICKED, duration: '4-week+', sessions: [], lengths: { rows: [], total: null } })
+    show({ ...PICKED, durations: ['4-week+'], sessions: [], lengths: { rows: [], total: null } })
     expect(await screen.findByText(/No forecast data available/)).toBeInTheDocument()
   })
 })

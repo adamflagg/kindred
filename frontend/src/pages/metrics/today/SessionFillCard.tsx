@@ -44,7 +44,7 @@ import {
   type FillBasis,
   type FillRow,
 } from './todayModel'
-import { keepSeason } from '../../../utils/programUrls'
+import { keepPick } from '../../../utils/analyticsPick'
 
 const LOOK = TABLE_LOOK.reportMid
 
@@ -84,7 +84,7 @@ export function SessionFillHead({ data, oneSession: picked, basis, onBasis, note
         {!byMax &&
           !goalsKnown &&
           ` · ${data.rows.length === 1 && data.rows[0] ? goalGap(data.rows[0], data.session_types ?? {}, data.year) : 'goal not set yet'}`}
-        {data.duration &&
+        {(data.durations ?? []).length > 0 &&
           data.rows.length > 0 &&
           priorBasisOf(data) === 'same_point' &&
           ` · each beside its own match in ${String(data.prior_year)}`}
@@ -106,7 +106,7 @@ export function SessionFillHead({ data, oneSession: picked, basis, onBasis, note
           <Link
             data-app-chrome
             className={`${KIT_LINK_SM} whitespace-nowrap`}
-            to={keepSeason('/analytics/registration/availability', location.search)}
+            to={keepPick('/analytics/registration/availability', location.search)}
           >
             Availability ›
           </Link>
@@ -114,7 +114,7 @@ export function SessionFillHead({ data, oneSession: picked, basis, onBasis, note
           <Link
             data-app-chrome
             className={`${KIT_LINK_SM} whitespace-nowrap`}
-            to={keepSeason('/analytics/registration/forecast', location.search)}
+            to={keepPick('/analytics/registration/forecast', location.search)}
           >
             Forecast ›
           </Link>
@@ -134,7 +134,8 @@ export function SessionFillTable({
   const rows = scopeRows(data.rows, oneSession !== null, data.session_types ?? {}, data.year)
   const total = fillTotal(rows, data.total)
   const groups = fillGroups(rows, data.total?.outside_rows)
-  const withTotal = !data.duration || groups.some((g) => g.rows.length + g.outside.length > 1)
+  const withTotal =
+    (data.durations ?? []).length === 0 || groups.some((g) => g.rows.length + g.outside.length > 1)
   const byMax = basis === 'max'
   const sessionMax = oneSession !== null ? (data.rows[0]?.max ?? null) : null
   const showMax = byMax && (rows.some((r) => r.max != null) || sessionMax != null)
@@ -196,7 +197,7 @@ export function SessionFillTable({
         <td className={TD_NUMBER}>
           {r.prior == null && r.splitWith ? (
             <span className={SPLIT_LINE}>
-              {countedWith(r.splitWith, r.splitLength, data.duration)}
+              {countedWith(r.splitWith, r.splitLength, data.durations)}
             </span>
           ) : (
             sameCell(
@@ -324,10 +325,10 @@ export function SessionFillTable({
               </td>
             </tr>
           )}
-          {rows.length === 0 && data.duration && (
+          {rows.length === 0 && (data.durations ?? []).length > 0 && (
             <tr>
               <td colSpan={colCount} className={LOOK.tdMuted}>
-                {noProgramIn(data.duration, data.year, data.length_teens_only)}
+                {noProgramIn(data.durations ?? [], data.year, data.length_teens_only)}
               </td>
             </tr>
           )}

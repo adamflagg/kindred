@@ -1,22 +1,18 @@
 /** The lines that name the sessions added in to a prior figure, on every page that adds them: never only on hover. */
+import { andList } from '../../utils/andList'
 import { Fragment } from 'react'
 import { formatCount } from '../../utils/numberFormat'
-import { namedAdded, type NamedCount } from './namedCount'
+import {
+  addedRows,
+  type AddedCount,
+  type AddedInRow,
+  type NamedCount,
+  type PickedName,
+} from './namedCount'
 
-/** One of this year's sessions and the sessions added to its prior figure. */
-export interface AddedInRow {
-  cmId: number
-  name: string
-  added: readonly NamedCount[]
-}
+export type { AddedInRow }
 
 const counted = (session: NamedCount) => `${session.name} (${formatCount(session.prior)})`
-
-function listed(items: readonly string[]): string {
-  return items.length < 2
-    ? items.join('')
-    : `${items.slice(0, -1).join(', ')} and ${String(items.at(-1))}`
-}
 
 /**
  * "To compare fairly, 2026’s **Session 2** also counts Session 1b (36), which ran during the same dates and isn’t offered
@@ -44,7 +40,7 @@ export function AddedInLine({
         <Fragment key={row.cmId}>
           {i > 0 && (i === rows.length - 1 ? ', and ' : ', ')}
           <b className="text-foreground font-medium">{row.name}</b>
-          {` also counts ${listed(row.added.map(counted))}`}
+          {` also counts ${andList(row.added.map(counted))}`}
         </Fragment>
       ))}
       {one
@@ -55,10 +51,10 @@ export function AddedInLine({
   )
 }
 
-/** What one earlier season added to the picked session. */
+/** What one earlier season added to the picked sessions. */
 export interface AddedInSeason {
   year: number
-  added: readonly NamedCount[]
+  added: readonly AddedCount[]
 }
 
 /**
@@ -71,34 +67,41 @@ export function AddedInSeasonsLine({
   seasons,
   note,
 }: {
-  name: string
+  name: PickedName
   year: number
   seasons: readonly AddedInSeason[]
   note?: string
 }) {
   const adding = seasons
     .filter((s) => s.added.length > 0)
-    .map((s) => ({ year: s.year, added: namedAdded(s.added, s.year) }))
+    .map((s) => ({ year: s.year, rows: addedRows(name, s.added, s.year) }))
     .sort((a, b) => b.year - a.year)
   const [first] = adding
   if (first === undefined) return null
   if (adding.length === 1) {
     return (
-      <AddedInLine
-        rows={[{ cmId: 0, name, added: first.added }]}
-        year={year}
-        priorYear={first.year}
-        note={note}
-        className=""
-      />
+      <AddedInLine rows={first.rows} year={year} priorYear={first.year} note={note} className="" />
     )
   }
-  const each = adding.map((s) => `${listed(s.added.map(counted))} in ${String(s.year)}`)
+  const hosts = new Set(adding.flatMap((s) => s.rows.map((row) => row.name)))
+  const [host] = hosts
+  const each = adding.map((s) => {
+    const rows = s.rows.map((row) => {
+      const added = andList(row.added.map(counted))
+      return hosts.size > 1 ? `${added} with ${row.name}` : added
+    })
+    return `${andList(rows)} in ${String(s.year)}`
+  })
   return (
     <p className="text-muted-foreground text-xs">
-      {'To compare fairly, earlier seasons of '}
-      <b className="text-foreground font-medium">{name}</b>
-      {` also count sessions that ran during the same dates and aren’t offered in ${String(year)}: ${each
+      {'To compare fairly, earlier seasons '}
+      {hosts.size === 1 && (
+        <>
+          {'of '}
+          <b className="text-foreground font-medium">{host}</b>{' '}
+        </>
+      )}
+      {`also count sessions that ran during the same dates and aren’t offered in ${String(year)}: ${each
         .slice(0, -1)
         .join(', ')}, and ${String(each.at(-1))}.`}
       {note && ` ${note}`}

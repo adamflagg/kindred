@@ -765,7 +765,7 @@ class TestSessionFillSamePoint:
         service = TodayService(_repo_for_fill(prior_dated, reg_dates, charges))
         service._availability = AsyncMock(return_value=_availability_2027())  # type: ignore[method-assign]
         result = await service.session_fill(
-            2027, ["main", "embedded", "ag"], picked=Picked(duration=duration), today=date(2026, 11, 21)
+            2027, ["main", "embedded", "ag"], picked=Picked(lengths=duration), today=date(2026, 11, 21)
         )
         if duration is None:
             assert next(r for r in result.rows if r.session_name == "Session 2").prior == 1
@@ -1404,7 +1404,7 @@ async def _fill(
     repo.fetch_attendees_with_persons = AsyncMock(return_value=enrolled)
     wire_session_lineages(repo, {**(older or {}), 2026: prior, 2027: current}, rows)
     return await TodayService(repo).session_fill(
-        2027, list(types), picked=Picked(pick, duration=duration), today=date(2026, 11, 21)
+        2027, list(types), picked=Picked(pick, lengths=duration), today=date(2026, 11, 21)
     )
 
 
@@ -1925,10 +1925,10 @@ class TestLengthPicked:
             result = await _fill_length(length, reg_dates=dates)
             assert result.rows == [r for r in whole.rows if length_of[r.session_cm_id] == length]
             assert result.lengths.rows == [r for r in whole.lengths.rows if r.length == length]
-            assert result.duration == length
+            assert result.durations == [length]
             seen += len(result.rows)
         assert seen == len(whole.rows)
-        assert whole.duration is None
+        assert whole.durations == []
 
     @pytest.mark.asyncio
     async def test_a_session_keeps_its_own_match_beside_the_lengths_figure(self) -> None:
@@ -2029,7 +2029,7 @@ class TestLengthPicked:
     async def test_the_answer_names_its_own_length(self) -> None:
         """The page holds one pick's answer on screen while the next loads, so the words come from the answer."""
         for length in ("2-week", "2.5-week"):
-            assert (await _fill_length(length)).length.duration == length
+            assert (await _fill_length(length)).length.durations == [length]
 
     @pytest.mark.asyncio
     async def test_a_session_campminder_no_longer_returns_did_not_run(self) -> None:

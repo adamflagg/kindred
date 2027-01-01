@@ -39,6 +39,10 @@ vi.mock('../../hooks/useDrilldown', () => ({
   useDrilldown: vi.fn(() => ({ setFilter: vi.fn(), drilldownModal: null })),
 }))
 vi.mock('../../hooks/useMetricsSession', () => ({ useMetricsSession: vi.fn() }))
+vi.mock('../../hooks/useSessionLineages', async () => {
+  const { loadedLineages } = await import('../../test/lineageFixtures')
+  return { useSessionLineages: vi.fn(() => loadedLineages()) }
+})
 
 function q<T>(data: T | undefined) {
   return { data, isLoading: false, error: null, refetch: vi.fn(), isPlaceholderData: false }

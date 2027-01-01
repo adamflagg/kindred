@@ -21,4 +21,14 @@ describe('countedWith', () => {
     )
     expect(countedWith(['Session 3 North'], null, '3-week')).toBe('counted with Session 3 North')
   })
+
+  it('with several lengths picked, says the length only when none of them is it', () => {
+    expect(countedWith(['Session 3 North'], '2-week', ['1-week', '3-week'])).toBe(
+      'counted with Session 3 North (2 weeks)'
+    )
+    expect(countedWith(['Session 3 North'], '3-week', ['1-week', '3-week'])).toBe(
+      'counted with Session 3 North'
+    )
+    expect(countedWith(['Session 3 North'], '3-week', [])).toBe('counted with Session 3 North')
+  })
 })

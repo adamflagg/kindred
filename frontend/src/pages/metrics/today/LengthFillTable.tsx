@@ -5,6 +5,7 @@
  * ran shows no change of its own, one muted line says how. A picked length is its row alone, with no total. Not shown
  * with a session picked; Quests and teen programs have no length.
  */
+import { lengthsInWords } from '../../../utils/noProgramIn'
 import { REPORT_NOTE } from '../../../kit/reportStyles'
 import { ReportTable } from '../../../kit/ReportTable'
 import {
@@ -110,7 +111,7 @@ export function LengthFillTable({
     key: 'total',
     kind: 'total',
     cells: [
-      { kind: 'text', value: 'At Camp' },
+      { kind: 'text', value: picked.length > 0 ? 'Total' : 'At Camp' },
       countValue(total.enrolled),
       ...(hasBasis
         ? basisCells(
@@ -150,7 +151,7 @@ export function LengthFillTable({
         compared ? { kind: 'text', value: '', display: against(r) } : BLANK,
       ],
     })),
-    ...(picked ? [] : [totalRow]),
+    ...(picked.length === 1 ? [] : [totalRow]),
   ]
 
   return (
@@ -166,8 +167,8 @@ export function LengthFillTable({
           basis: null,
         }}
         description={
-          picked
-            ? `every ${picked} session in ${String(data.year)}${compared ? ` beside every one in ${String(data.prior_year)}` : ''}`
+          picked.length > 0
+            ? `every ${lengthsInWords(picked)} session in ${String(data.year)}${compared ? ` beside every one in ${String(data.prior_year)}` : ''}`
             : `${String(rows.length)} ${rows.length === 1 ? 'length' : 'lengths'} · ${
                 campOnly ? 'camp sessions only' : 'the same sessions'
               }, grouped by how long they run`
@@ -179,7 +180,10 @@ export function LengthFillTable({
         footnote={
           compared && note ? (
             <p data-testid="length-sum">
-              <span className="text-foreground font-medium">At Camp</span>: {note}
+              <span className="text-foreground font-medium">
+                {picked.length > 0 ? 'Total' : 'At Camp'}
+              </span>
+              : {note}
             </p>
           ) : undefined
         }

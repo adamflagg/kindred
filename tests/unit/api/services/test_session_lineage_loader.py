@@ -141,16 +141,15 @@ async def test_a_picked_session_is_read_with_its_season_and_the_table_once() -> 
     )
     picked = Picked(9100002).made_in(2026)
 
-    pick = picked.session(await load_lineages_if_picked(repo, picked))
+    [pick] = picked.each_session(await load_lineages_if_picked(repo, picked))
 
-    assert pick is not None
     assert (pick.year, pick.cm_id) == (2026, 9100002)
     assert [(s.year, s.cm_id) for s in pick.lineages.same_session_in(2026, 9100002, 2025)] == [(2025, 9100001)]
     assert repo.calls == ["rows", "sessions"]
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("picked", [Picked(), Picked(duration="3-week")])
+@pytest.mark.parametrize("picked", [Picked(), Picked(lengths="3-week")])
 async def test_no_picked_session_reads_nothing(picked: Picked) -> None:
     repo = FakeRepo([], RENAME_SESSIONS)
 

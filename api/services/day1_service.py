@@ -164,19 +164,19 @@ class Day1Service:
         # and the sessions added to it. The param-less path keeps the historical At Camp + Quest scope.
         # Teens count whenever the resolver scopes the request, because its scope
         # includes them: only the param-less path keeps teens out.
-        one_session_or_length = picked.session_cm_id is not None or bool(picked.duration)
-        scoped = session_types is not None or one_session_or_length
+        sessions_or_lengths = bool(picked.sessions or picked.lengths)
+        scoped = session_types is not None or sessions_or_lengths
         count_teens = scoped
-        # What the request asks for is in scope even in a year that ran none of it. One session or a
-        # length asks for less than its types say, so there the sessions it resolves to decide.
+        # What the request asks for is in scope even in a year that ran none of it. Picked sessions or a length
+        # ask for less than their types say, so there the sessions they resolve to decide, and a kind picked whole.
         in_scope = _categories_of(session_types) if session_types is not None else {"at_camp", "quest"}
         compared = None
         if scoped:
             scope, compared = scope_across_seasons(
                 {**(seasons or {}), year: sessions}, year, session_types, picked, lineages
             )
-            if one_session_or_length:
-                in_scope = _categories_of(session_type_map[cm_id] for cm_id in scope)
+            if sessions_or_lengths:
+                in_scope = _categories_of([*(session_type_map[cm_id] for cm_id in scope), *picked.kinds])
             attendees = [
                 att
                 for att in attendees

@@ -9,7 +9,7 @@ import { RankList, type RankTone } from '../../../kit/RankList'
 import { Segmented } from '../../../kit/Segmented'
 import type { DrilldownFilter } from '../../../types/metrics'
 import { formatCount } from '../../../utils/numberFormat'
-import { csvFilename } from '../exportFilename'
+import { useCsvFilename } from '../../../hooks/useCsvFilename'
 import { TableExportButtons } from '../TableExportButtons'
 import type { GeoDataItem } from './GeoMap'
 import {
@@ -52,6 +52,7 @@ export function GeoRanking({
   onDrilldown,
   mapHeight,
 }: GeoRankingProps) {
+  const csvFile = useCsvFilename()
   const rows = data[category]
   const plural = CATEGORY_PLURALS[category]
   const pick =
@@ -100,7 +101,7 @@ export function GeoRanking({
       {rows.length > 0 && (
         <div className="flex justify-end">
           <TableExportButtons
-            filename={csvFilename(year, plural)}
+            filename={csvFile(year, plural)}
             headers={[CATEGORY_LABELS[category], 'Count', '%']}
             rows={rows.map((row) => [row.name, row.count, Math.round(row.percentage * 10) / 10])}
           />

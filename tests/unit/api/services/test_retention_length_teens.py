@@ -93,7 +93,7 @@ async def _card(
         ],
     )
     return await RetentionService(repo).calculate_retention(
-        2025, 2026, session_types=types, picked=Picked(session, duration=duration), include_teen_pipeline=pipeline
+        2025, 2026, session_types=types, picked=Picked(session, lengths=duration), include_teen_pipeline=pipeline
     )
 
 
@@ -194,14 +194,14 @@ class TestTrendsWithALength:
             current_year=2026,
             num_years=1,
             session_types=AT_CAMP,
-            picked=Picked(duration="3-week"),
+            picked=Picked(lengths="3-week"),
             include_teen_pipeline=True,
         )
         off = await RetentionTrendsService(_repo()).calculate_retention_trends(
             current_year=2026,
             num_years=1,
             session_types=AT_CAMP,
-            picked=Picked(duration="3-week"),
+            picked=Picked(lengths="3-week"),
             include_teen_pipeline=False,
         )
 
@@ -233,7 +233,7 @@ class TestDrilldownMatchesTheCardWithALength:
             breakdown_value="all",
             compare_year=2026,
             session_types=AT_CAMP,
-            picked=Picked(duration="3-week"),
+            picked=Picked(lengths="3-week"),
             include_teen_pipeline=True,
         )
 

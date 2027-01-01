@@ -33,4 +33,4 @@ async def load_session_lineages(repo: Any) -> SessionLineages:
 
 async def load_lineages_if_picked(repo: Any, picked: Picked) -> SessionLineages | None:
     """The resolver for a page that needs it only to find a picked session; None, with nothing read, when none is."""
-    return None if picked.session_cm_id is None else await load_session_lineages(repo)
+    return None if not picked.sessions else await load_session_lineages(repo)

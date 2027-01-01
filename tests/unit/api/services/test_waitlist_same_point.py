@@ -166,14 +166,14 @@ class TestWaitlistLengthNotRun:
     @pytest.mark.asyncio
     async def test_a_length_the_season_did_not_run_says_so(self) -> None:
         # The one session is 13 days: a 2-week session
-        result = await WaitlistService(_repo()).calculate_waitlist(2025, picked=Picked(duration="1-week"))
+        result = await WaitlistService(_repo()).calculate_waitlist(2025, picked=Picked(lengths="1-week"))
 
         assert result.length_not_run is True
 
     @pytest.mark.asyncio
     async def test_a_length_it_ran_does_not(self) -> None:
         assert (
-            await WaitlistService(_repo()).calculate_waitlist(2025, picked=Picked(duration="2-week"))
+            await WaitlistService(_repo()).calculate_waitlist(2025, picked=Picked(lengths="2-week"))
         ).length_not_run is False
 
     @pytest.mark.asyncio
@@ -191,7 +191,7 @@ class TestWaitlistLengthNotRun:
             return {k: v for k, v in both.items() if session_types is None or v.session_type in session_types}
 
         repo.fetch_sessions = AsyncMock(side_effect=with_teen)
-        result = await WaitlistService(repo).calculate_waitlist(2025, picked=Picked(duration="1-week"))
+        result = await WaitlistService(repo).calculate_waitlist(2025, picked=Picked(lengths="1-week"))
         assert (result.length_not_run, result.length_teens_only) == (True, True)
-        plain = await WaitlistService(_repo()).calculate_waitlist(2025, picked=Picked(duration="1-week"))
+        plain = await WaitlistService(_repo()).calculate_waitlist(2025, picked=Picked(lengths="1-week"))
         assert (plain.length_not_run, plain.length_teens_only) == (True, False)

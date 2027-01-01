@@ -99,6 +99,7 @@ vi.mock('../../../hooks/useMetricsSession', () => ({
     sessionTypesParam: 'main,embedded,ag',
     campSessions: [],
     questSessions: [],
+    filterOptions: {},
   })),
 }))
 
@@ -951,7 +952,7 @@ describe('WaitlistAnalysis: a list holds the campers its card counts', () => {
       compareYear: null,
       isComparing: false,
       durationParam: undefined,
-      filterOptions: {},
+      filterOptions: selectedSessionCmId === null ? {} : { sessionCmId: selectedSessionCmId },
     } as unknown as ReturnType<typeof useMetricsSession>)
 
   it('asks for every part of the picked program, as its cards count them', () => {

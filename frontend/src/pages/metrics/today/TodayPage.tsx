@@ -32,6 +32,7 @@ import { useDrilldown } from '../../../hooks/useDrilldown'
 import { useRegistrationMetrics } from '../../../hooks/useMetrics'
 import { useWaitingForApproval } from '../../../hooks/useWaitingForApproval'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
+import { usePickedParts } from '../../../hooks/usePickedParts'
 import { usePriorityRegDate } from '../../../hooks/useRegistrationDates'
 import { useTodayRecent, useTodaySessions } from '../../../hooks/useToday'
 import { useVelocity } from '../../../hooks/useVelocity'
@@ -60,7 +61,7 @@ import {
 } from './todayModel'
 import { LENGTH_SESSION_TYPES } from '../../../utils/sessionTypePredicates'
 import { DURATION_LABELS } from '../scopeLine'
-import { keepSeason } from '../../../utils/programUrls'
+import { keepPick } from '../../../utils/analyticsPick'
 import { pickedSessionName } from '../../../utils/sessionName'
 import { Card } from '../../../kit/CardSurface'
 import { WaitingLine, WaitingScope } from '../../../kit/WaitingLine'
@@ -120,7 +121,7 @@ function StatusRows({
           >
             {r.href ? (
               <Link
-                to={keepSeason(r.href, location.search)}
+                to={keepPick(r.href, location.search)}
                 className="text-foreground truncate font-semibold hover:underline"
               >
                 {r.label} ›
@@ -326,19 +327,20 @@ export default function TodayPage() {
     sessionTypesParam,
     selectedTeenType,
     selectedDuration,
+    durationParam: pickedLengths,
+    several,
     filterOptions: pickedOptions,
   } = useMetricsSession()
   // A length is camp sessions only on every page (the filter's own scope, MetricsSessionContext): a teen program's
   // length changes apart from camp's (27 days one season, 20 the next). Kept explicit here beside a session or teen link.
   // A link can name a session or a teen program beside a length; the filter's label reads that one, so the page does too
-  const length = selectedSessionCmId !== null || selectedTeenType ? null : selectedDuration
+  const length = selectedSessionCmId !== null || selectedTeenType ? undefined : pickedLengths
   const byLength = Boolean(length)
-  const durationParam = length ?? undefined
   const scopeTypes: readonly string[] = byLength ? LENGTH_SESSION_TYPES : activeSessionTypes
   const scopeTypesParam = byLength ? LENGTH_SESSION_TYPES.join(',') : sessionTypesParam
   const filterOptions = length
     ? { sessionTypes: scopeTypesParam, duration: length }
-    : selectedDuration && selectedTeenType
+    : pickedLengths && selectedTeenType
       ? { sessionTypes: scopeTypesParam }
       : pickedOptions
   const [params, setParams] = useSearchParams()
@@ -360,7 +362,7 @@ export default function TodayPage() {
 
   // A picked session that runs in parts (a split) counts every part here, as Session fill, Pace and Recent
   // sign-ups do for the same pick: one part is never set against the whole of last year's session
-  const allParts = selectedSessionCmId === null ? {} : { allParts: true }
+  const allParts = pickedOptions.sessionCmId === undefined ? {} : { allParts: true }
   const cardOptions = { ...filterOptions, ...allParts }
   const { primary, comparison } = useComparisonRegistrationData(
     year,
@@ -374,29 +376,30 @@ export default function TodayPage() {
   const sessions = useTodaySessions(year, filterOptions)
   const recent = useTodayRecent(year, filterOptions)
   const velocity = useVelocity(year, {
-    sessionCmId: selectedSessionCmId,
+    sessionCmId: pickedOptions.sessionCmId ?? null,
     compareYears: [priorYear],
     sessionTypes: scopeTypesParam,
-    duration: durationParam,
+    duration: length,
   })
   const priorityDate = usePriorityRegDate(year)
 
   // Null until Session fill answers: neither basis is drawn or described, so the page never jumps between them
   const fill = sessions.data ? fillBasisOf(askedFill, sessions.data) : askedFill
 
+  const severalParts = usePickedParts()
   // Named by the answer's own season: a kept answer is the last season's while another loads
   const answer = sessions.data
   const pickedParts = selectedSession
     ? answer?.picked_parts
         ?.map((name) => pickedSessionName({ name, year: answer.year }))
         .join(' and ')
-    : undefined
+    : (severalParts ?? undefined)
   const { setFilter, drilldownModal } = useDrilldown({
     year,
-    sessionCmId: selectedSessionCmId ?? undefined,
+    sessionCmId: pickedOptions.sessionCmId,
     sessionTypes: [...scopeTypes],
     statusFilter: ['enrolled'],
-    duration: durationParam,
+    duration: length,
     ...allParts,
     countedTogether: pickedParts,
   })
@@ -435,6 +438,7 @@ export default function TodayPage() {
     split: sessions.data?.rows.some((r) => r.split_with != null) ?? false,
     merge: sessions.data?.rows.some((r) => r.merged) ?? false,
     byLength,
+    severalPicked: Boolean(several) && !byLength,
     total: sessions.data?.total != null,
     lengths: sessions.data?.lengths != null,
     noProgram,
@@ -456,8 +460,8 @@ export default function TodayPage() {
   const heroReadsFill = oneSession !== null || byLength
   const title = selectedSession
     ? `${pickedParts ?? pickedSessionName(selectedSession)}, ${String(year)}`
-    : length
-      ? `${DURATION_LABELS[length]}, ${String(year)}`
+    : length || several
+      ? `${selectedDuration ? DURATION_LABELS[selectedDuration] : (severalParts ?? several?.names.join(' + ') ?? '')}, ${String(year)}`
       : `Summer ${String(year)}`
   const priorityLabel = priorityDate ? formatShortDate(priorityDate) : null
   const busyWhat = String(year)

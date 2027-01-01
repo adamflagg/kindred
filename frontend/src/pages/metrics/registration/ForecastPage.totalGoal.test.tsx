@@ -247,6 +247,7 @@ describe('ForecastPage: a total counts only the sessions whose goal is set', () 
           outside: [],
           total: CAMP_TOTAL,
           withTotal: true,
+          totalLabel: 'At Camp',
         },
       ],
       { year: 2026, withSection: false, grandTotal: null, showPrior: false }

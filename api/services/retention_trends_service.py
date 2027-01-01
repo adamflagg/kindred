@@ -30,7 +30,7 @@ from api.utils.session_metrics import (
     compute_first_summer_years,
     fetch_summer_windows,
     filter_attendees_by_session,
-    newest_year_with_session,
+    newest_year_with_sessions,
     resolve_scope_ids,
 )
 from bunking.gender_identity import NOT_GIVEN, identity_sort_key
@@ -112,9 +112,8 @@ class RetentionTrendsService:
         # The pick is (the newest year holding its id, the id): the picker lists the viewed season, `current_year`.
         # Every year finds "the same session" by its lineage, so a renamed session lines up (#3208 row 9).
         sessions_by_year = {y: data_by_year[y]["sessions"] for y in years}
-        if picked.session_cm_id is not None:
-            picked_year = newest_year_with_session(sessions_by_year, picked.session_cm_id)
-            picked = picked.made_in(picked_year or current_year)
+        if picked.sessions:
+            picked = picked.made_in(newest_year_with_sessions(sessions_by_year, picked.sessions) or current_year)
         lineages = await load_lineages_if_picked(self.repo, picked)
 
         # Scope each year through the one session resolver: type membership, the
@@ -129,7 +128,7 @@ class RetentionTrendsService:
             year_data["cohort_ids"] = cohort_ids
             # The view, length and picked session choose a year's group when it is the BASE of a transition.
             # Never when it is the year returned to: any summer program there counts as a return (owner, 2026-12-22).
-            returned_to_ids = resolve_scope_ids(sessions, None, None, None, year=year)
+            returned_to_ids = resolve_scope_ids(sessions, None)
             # cohort_ids: who the year enrolled (the charts by year), and whom a rate follows (the base).
             # returned_to_ids: where a base camper may have RETURNED to (the transition's compare year and the
             # same-point read).

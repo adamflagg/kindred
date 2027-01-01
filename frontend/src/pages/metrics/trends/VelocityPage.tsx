@@ -13,7 +13,7 @@
  * - Week by week, a table of every week
  */
 
-import { csvFilename } from '../../../components/metrics/exportFilename'
+import { useCsvFilename } from '../../../hooks/useCsvFilename'
 import { formatCount, formatSignedCount } from '../../../utils/numberFormat'
 import { useMemo, useState } from 'react'
 import { useVelocity } from '../../../hooks/useVelocity'
@@ -48,7 +48,7 @@ import type { SeasonView } from '../../../components/velocity/seasonView'
 import { useVelocityPace } from '../../../components/velocity/useVelocityPace'
 import { AddedInLine } from '../../../components/metrics/AddedInLine'
 import { ComparedWithLine } from '../../../components/velocity/ComparedWithLine'
-import { addedInRows, breakdownOf } from '../../../components/velocity/addedIn'
+import { addedInRows, breakdownOf, rowsAndPicked } from '../../../components/velocity/addedIn'
 import { velocitySessionName } from '../../../components/velocity/velocitySessionName'
 import type { PriorAt } from '../../../components/velocity/addedIn'
 import { lengthExport, lengthTotal } from '../../../components/velocity/lengthTotal'
@@ -86,7 +86,8 @@ function deltaColorClass(value: number | null): string {
 }
 
 export default function VelocityPage() {
-  const { selectedSessionCmId, sessionTypesParam, sessions, durationParam } = useMetricsSession()
+  const csvFile = useCsvFilename()
+  const { pickedSessions, sessionTypesParam, sessions, durationParam } = useMetricsSession()
   const { currentYear, availableYears } = useCurrentYear()
   const controls = useVelocityControls(availableYears, currentYear)
   const [count, setCount] = useState<VelocityCount>('applications')
@@ -94,7 +95,7 @@ export default function VelocityPage() {
   const { label: countLabel, note: countNote } = COUNTS[count]
 
   const { data, isLoading, error, refetch, isPlaceholderData } = useVelocity(currentYear, {
-    sessionCmId: selectedSessionCmId,
+    sessionCmId: pickedSessions,
     compareYears: controls.selectedPriorYears,
     sessionTypes: sessionTypesParam,
     splitByGender: controls.splitByGender,
@@ -282,12 +283,13 @@ export default function VelocityPage() {
   const addedIn =
     comparesSessions && comparisonYear != null
       ? addedInRows(
-          chartData.sortedBySession.length > 0 || selectedSessionCmId == null
-            ? chartData.sortedBySession
-            : // Picked, and nobody has applied to it yet: no row of its own, but last year's figures are on the cards
-              sessions
-                .filter((s) => chartData.priorSessionMap.has(s.cm_id))
-                .map((s) => ({ session_cm_id: s.cm_id, session_name: s.name, year: currentYear })),
+          rowsAndPicked(
+            chartData.sortedBySession,
+            pickedSessions,
+            sessions,
+            chartData.priorSessionMap,
+            currentYear
+          ),
           chartData.priorSessionMap,
           count,
           lineAt
@@ -542,7 +544,7 @@ export default function VelocityPage() {
               sortedBySession={chartData.sortedBySession}
               priorSessionMap={chartData.priorSessionMap}
               columns={sessionColumns}
-              exportFile={csvFilename(currentYear, 'Trends velocity by session')}
+              exportFile={csvFile(currentYear, 'Trends velocity by session')}
             />
             {paceUnavailableLine && comparisonYear != null && (
               <p className={`${KIT_SMALL} mt-2`}>{paceUnavailableLine}</p>
@@ -577,7 +579,7 @@ export default function VelocityPage() {
             columns={deltaColumns}
             firstWeeks={12}
             currentWeek={todayDayOffset != null ? latestWeek?.week_number : undefined}
-            exportFile={csvFilename(currentYear, 'Trends velocity weekly')}
+            exportFile={csvFile(currentYear, 'Trends velocity weekly')}
             phaseByWeek={phaseByWeek}
           />
         </Card>

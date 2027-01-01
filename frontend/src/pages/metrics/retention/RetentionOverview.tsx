@@ -74,7 +74,6 @@ import { EmptyPanel, LoadingBlock } from '../../../kit/States'
 export default function RetentionOverview() {
   const { currentYear } = useCurrentYear()
   const {
-    selectedSessionCmId,
     sessions,
     activeSessionTypes,
     durationParam,
@@ -94,7 +93,7 @@ export default function RetentionOverview() {
 
   const { setFilter, drilldownModal } = useDrilldown({
     year: priorYear,
-    sessionCmId: selectedSessionCmId ?? undefined,
+    sessionCmId: filterOptions.sessionCmId,
     sessionTypes: [...activeSessionTypes],
     statusFilter: ['enrolled'],
     duration: durationParam,

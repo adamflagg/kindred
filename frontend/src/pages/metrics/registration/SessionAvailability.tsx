@@ -22,7 +22,7 @@ import { useTableSort } from '../../../hooks/useTableSort'
 import { TableSortHeader } from '../../../kit/TableSortHeader'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
-import { csvFilename } from '../../../components/metrics/exportFilename'
+import { useCsvFilename } from '../../../hooks/useCsvFilename'
 import type { SortValue } from '../../../utils/tableSort'
 import { AVAIL_TONE } from '../../../kit/charts/chartLook'
 import { KeyRow, KeySwatch } from '../../../kit/Legend'
@@ -540,13 +540,14 @@ function SessionsTable({
 }
 
 export default function SessionAvailability() {
+  const csvFile = useCsvFilename()
   const { currentYear } = useCurrentYear()
-  const { selectedSessionCmId, sessionTypesParam, activeSessionTypes, durationParam } =
+  const { pickedSessions, sessionTypesParam, activeSessionTypes, durationParam } =
     useMetricsSession()
   const { data, isLoading, error, refetch, isPlaceholderData } = useSessionAvailability(
     currentYear,
     sessionTypesParam,
-    selectedSessionCmId ?? undefined,
+    pickedSessions ?? undefined,
     durationParam
   )
 
@@ -577,7 +578,7 @@ export default function SessionAvailability() {
     year: currentYear,
     sessionTypes: [...activeSessionTypes],
     statusFilter: ['waitlisted'],
-    sessionCmId: selectedSessionCmId ?? undefined,
+    sessionCmId: pickedSessions ?? undefined,
     duration: durationParam,
   })
 
@@ -701,7 +702,7 @@ export default function SessionAvailability() {
                 </p>
               </div>
               <TableExportButtons
-                filename={csvFilename(currentYear, 'Session Availability')}
+                filename={csvFile(currentYear, 'Session Availability')}
                 {...availabilityFile(
                   [
                     { label: 'Sessions', sessions: shownCamp },

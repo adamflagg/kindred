@@ -28,7 +28,7 @@ import {
 import { changeArrow, formatSignedPoints } from '../../utils/retentionCompare'
 import { TableSortHeader } from '../../kit/TableSortHeader'
 import { TableExportButtons } from './TableExportButtons'
-import { csvFilename } from './exportFilename'
+import { useCsvFilename } from '../../hooks/useCsvFilename'
 import { TABLE_LOOK } from '../../kit/tableLooks'
 import { Card } from '../../kit/CardSurface'
 
@@ -186,6 +186,7 @@ export function YearByYearTable({
   /** Trends' retention transitions (#3207 PR 11, ruling #90): adds Retention and Retention change. */
   retention?: RetentionTrendsResponse | undefined
 }) {
+  const csvFile = useCsvFilename()
   const hasRetention = retention !== undefined
   const noEnrollmentText = scoped ? 'None enrolled' : 'No camp'
   const liveN = liveNoteN(hasRetention)
@@ -238,7 +239,7 @@ export function YearByYearTable({
         <div className={LOOK.headBarSplit}>
           <h3 className="text-foreground text-base font-semibold">Year-by-Year Summary</h3>
           <TableExportButtons
-            filename={csvFilename(newest, 'Trends year-by-year')}
+            filename={csvFile(newest, 'Trends year-by-year')}
             headers={[
               'Year',
               'Total',

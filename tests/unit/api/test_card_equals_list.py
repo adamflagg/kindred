@@ -239,7 +239,7 @@ def _or_null(value: Any) -> str:
 def _every_part(pick: dict[str, Any]) -> dict[str, Any]:
     """Overview's and Waitlist's lists ask for every part of a picked session that runs in parts."""
     picked: Picked = pick["picked"]
-    return pick | {"picked": replace(picked, all_parts=picked.session_cm_id is not None)}
+    return pick | {"picked": replace(picked, all_parts=bool(picked.sessions))}
 
 
 async def _overview(repo: Any, pick: dict[str, Any]) -> Figures:
@@ -263,7 +263,7 @@ async def _overview(repo: Any, pick: dict[str, Any]) -> Figures:
         yield Click("years_at_camp", str(summers.summer_years), summers.count, ask)
     for first in page.by_first_summer_year:
         yield Click("first_summer_year", str(first.first_summer_year), first.count, ask)
-    if pick["picked"].session_cm_id is None:  # hidden with one session picked
+    if not pick["picked"].one_session:  # hidden with one session picked
         for row in page.by_session:
             yield Click("session", str(row.session_cm_id), row.count, ask)
         for length in page.by_session_length_by_session:
@@ -347,11 +347,20 @@ PICKS: dict[str, dict[str, Any]] = {
     "at camp": {"session_types": CAMP, "picked": Picked()},
     "quests": {"session_types": QUEST, "picked": Picked()},
     "teens": {"session_types": TEENS, "picked": Picked()},
-    "one week": {"session_types": CAMP, "picked": Picked(duration="1-week")},
-    "two weeks": {"session_types": CAMP, "picked": Picked(duration="2-week")},
+    "one week": {"session_types": CAMP, "picked": Picked(lengths="1-week")},
+    "two weeks": {"session_types": CAMP, "picked": Picked(lengths="2-week")},
     "a session with an all-gender cabin": {"session_types": [*CAMP, *QUEST], "picked": Picked(_sid(THIS, TWO))},
     "an embedded session": {"session_types": [*CAMP, *QUEST], "picked": Picked(_sid(THIS, TWO_A))},
     "one part of a session in two": {"session_types": [*CAMP, *QUEST], "picked": Picked(_sid(THIS, NORTH))},
+    "two sessions": {
+        "session_types": [*CAMP, *QUEST],
+        "picked": Picked((_sid(THIS, TWO), _sid(THIS, NORTH))),
+    },
+    "a session, the quests and a teen program": {
+        "session_types": [*CAMP, *QUEST, "scit"],
+        "picked": Picked(_sid(THIS, TWO), kinds=(*QUEST, "scit")),
+    },
+    "two lengths": {"session_types": CAMP, "picked": Picked(lengths=("1-week", "2-week"))},
 }
 PAGES = {
     "overview": (_overview, THIS),

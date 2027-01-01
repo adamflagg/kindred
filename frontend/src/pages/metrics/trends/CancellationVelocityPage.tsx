@@ -11,7 +11,7 @@
  */
 
 import { Chip } from '../../../kit/Chip'
-import { csvFilename } from '../../../components/metrics/exportFilename'
+import { useCsvFilename } from '../../../hooks/useCsvFilename'
 import { formatCount, formatSignedCount } from '../../../utils/numberFormat'
 import { useEffect, useMemo } from 'react'
 import { useVelocity } from '../../../hooks/useVelocity'
@@ -45,7 +45,7 @@ import type { SeasonView } from '../../../components/velocity/seasonView'
 import { useVelocityPace } from '../../../components/velocity/useVelocityPace'
 import { AddedInLine } from '../../../components/metrics/AddedInLine'
 import { ComparedWithLine } from '../../../components/velocity/ComparedWithLine'
-import { addedInRows, breakdownOf } from '../../../components/velocity/addedIn'
+import { addedInRows, breakdownOf, rowsAndPicked } from '../../../components/velocity/addedIn'
 import { velocitySessionName } from '../../../components/velocity/velocitySessionName'
 import type { PriorAt } from '../../../components/velocity/addedIn'
 import { lengthExport, lengthTotal } from '../../../components/velocity/lengthTotal'
@@ -66,12 +66,13 @@ function invertedDeltaColorClass(value: number | null): string {
 }
 
 export default function CancellationVelocityPage() {
-  const { selectedSessionCmId, sessionTypesParam, sessions, durationParam } = useMetricsSession()
+  const csvFile = useCsvFilename()
+  const { pickedSessions, sessionTypesParam, sessions, durationParam } = useMetricsSession()
   const { currentYear, availableYears } = useCurrentYear()
   const controls = useVelocityControls(availableYears, currentYear)
 
   const { data, isLoading, error, refetch, isPlaceholderData } = useVelocity(currentYear, {
-    sessionCmId: selectedSessionCmId,
+    sessionCmId: pickedSessions,
     compareYears: controls.selectedPriorYears,
     sessionTypes: sessionTypesParam,
     splitByGender: controls.splitByGender,
@@ -227,7 +228,18 @@ export default function CancellationVelocityPage() {
   const lineAt: PriorAt = data.prior_basis === 'final' ? 'final' : 'same_point'
   const addedIn =
     comparesSessions && comparisonYear != null
-      ? addedInRows(chartData.sortedBySession, chartData.priorSessionMap, 'enrolled', lineAt)
+      ? addedInRows(
+          rowsAndPicked(
+            chartData.sortedBySession,
+            pickedSessions,
+            sessions,
+            chartData.priorSessionMap,
+            currentYear
+          ),
+          chartData.priorSessionMap,
+          'enrolled',
+          lineAt
+        )
       : []
   const showBySession = chartData.sortedBySession.length > (durationParam ? 0 : 1)
   const sessionNow = (session: VelocityCurve) => session.weekly.at(-1)?.enrolled ?? 0
@@ -468,7 +480,7 @@ export default function CancellationVelocityPage() {
               sortedBySession={chartData.sortedBySession}
               priorSessionMap={chartData.priorSessionMap}
               columns={sessionColumns}
-              exportFile={csvFilename(currentYear, 'Trends cancellation velocity by session')}
+              exportFile={csvFile(currentYear, 'Trends cancellation velocity by session')}
             />
             {pace && comparisonYear != null && (
               <PaceLines
@@ -500,7 +512,7 @@ export default function CancellationVelocityPage() {
             columns={deltaColumns}
             firstWeeks={12}
             currentWeek={todayDayOffset != null ? latestWeek?.week_number : undefined}
-            exportFile={csvFilename(currentYear, 'Trends cancellation velocity weekly')}
+            exportFile={csvFile(currentYear, 'Trends cancellation velocity weekly')}
           />
         </Card>
       </div>

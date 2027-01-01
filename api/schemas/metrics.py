@@ -8,7 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from api.schemas.today import TodayPriorPart
+from api.schemas.today import AddedInPart
 
 # Every Analytics gender split reads CampMinder's Gender Identity first (#2898; epic #3207 decision 38), and a blank
 # answer counts by the binary field (owner ruling 58, api.services.extractors.IDENTITY_FALLS_BACK_TO_BINARY).
@@ -449,7 +449,7 @@ class RetentionMetricsResponse(BaseModel):
         default=None,
         description="Same-point reads: the last day (YYYY-MM-DD) the compare year was read through",
     )
-    added_in: list[TodayPriorPart] = Field(
+    added_in: list[AddedInPart] = Field(
         default_factory=list,
         description=(
             "With a session picked: the embedded sessions of the base year added to its match, each with its own campers "
@@ -507,7 +507,7 @@ class RegistrationMetricsResponse(BaseModel):
     by_first_summer_year: list[FirstSummerYearBreakdown] = Field(
         default_factory=list, description="Enrollment by first summer year (cohort analysis)"
     )
-    added_in: list[TodayPriorPart] = Field(
+    added_in: list[AddedInPart] = Field(
         default_factory=list,
         description=(
             "With picked_in: the embedded sessions of this year added to the picked session's match, each with its own "
@@ -594,7 +594,7 @@ class YearMetrics(BaseModel):
             "false only when the fetch failed -- consumers render 'no data', never a fabricated 0/0.0%."
         ),
     )
-    added_in: list[TodayPriorPart] = Field(
+    added_in: list[AddedInPart] = Field(
         default_factory=list,
         description="With a session picked: the embedded sessions of this year added to its match, each with its own "
         "campers, as Overview's compare year names them. Empty in the season it was picked in",
@@ -683,7 +683,7 @@ class YearEnrollment(BaseModel):
     by_city: list[CityEnrollment] = Field(default_factory=list, description="Enrollment by city")
     by_school: list[SchoolEnrollment] = Field(default_factory=list, description="Enrollment by school")
     by_synagogue: list[SynagogueEnrollment] = Field(default_factory=list, description="Enrollment by synagogue")
-    added_in: list[TodayPriorPart] = Field(
+    added_in: list[AddedInPart] = Field(
         default_factory=list,
         description="With a session picked: the embedded sessions of this year added to its match, each with its own campers, "
         "as /historical names them. The first year here is one before /historical's: the first rate follows its campers",
@@ -841,7 +841,7 @@ class WaitlistMetricsResponse(BaseModel):
             "recorded, and are no comparison"
         ),
     )
-    added_in: list[TodayPriorPart] = Field(
+    added_in: list[AddedInPart] = Field(
         default_factory=list,
         description=(
             "With picked_in: the embedded sessions of this year added to the picked session's match, each with its own "
@@ -951,7 +951,7 @@ class CancellationMetricsResponse(BaseModel):
         description="Campers in the gender split with no Gender Identity answer, counted by the binary Gender field "
         "(owner ruling 58): the number the split's note states",
     )
-    added_in: list[TodayPriorPart] = Field(
+    added_in: list[AddedInPart] = Field(
         default_factory=list,
         description=(
             "With picked_in: the embedded sessions of this year added to the picked session's match, each with its own "

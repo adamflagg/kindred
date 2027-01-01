@@ -43,6 +43,7 @@ function parsePriors(raw: string | null, options: number[]): number[] {
 
 export function useVelocityControls(availableYears: number[], currentYear: number) {
   const [searchParams, setSearchParams] = useSearchParams()
+  // Its state goes along with every write: the layout says from it which picked session this season did not run
   const location = useLocation()
   const [splitByGender, setSplitByGender] = useState(false)
 
@@ -100,9 +101,9 @@ export function useVelocityControls(availableYears: number[], currentYear: numbe
         newParams.set(PRIORS_PARAM, ownPriors)
         return newParams
       },
-      { replace: true }
+      { replace: true, state: location.state as unknown }
     )
-  }, [priorsAreDefault, ownPriors, priorsRaw, setSearchParams])
+  }, [priorsAreDefault, ownPriors, priorsRaw, setSearchParams, location.state])
 
   // Read-modify-write against the latest params, so consecutive updates compose.
   const updatePriors = useCallback(
@@ -116,10 +117,10 @@ export function useVelocityControls(availableYears: number[], currentYear: numbe
           newParams.set(PRIORS_PARAM, update(current).join(','))
           return newParams
         },
-        { replace: true }
+        { replace: true, state: location.state as unknown }
       )
     },
-    [setSearchParams, priorYearOptions]
+    [setSearchParams, location.state, priorYearOptions]
   )
 
   // Untick the default comparison year without it counting as a pick (it had nothing to compare with).
@@ -148,10 +149,10 @@ export function useVelocityControls(availableYears: number[], currentYear: numbe
           else newParams.delete(GENDER_BASIS_PARAM)
           return newParams
         },
-        { replace: true }
+        { replace: true, state: location.state as unknown }
       )
     },
-    [setSearchParams]
+    [setSearchParams, location.state]
   )
 
   const handleGenderToggle = (enabled: boolean) => {
