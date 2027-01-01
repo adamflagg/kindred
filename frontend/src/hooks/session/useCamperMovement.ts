@@ -83,9 +83,9 @@ export interface UseCamperMovementReturn {
   moveCamper: (camperId: string, bunkId: string | null) => Promise<boolean>
   /**
    * Move several campers in one request: everyone moves or nobody does
-   * (`moveFailureMessage` in `services/batchMove.ts` words a failure).
+   * (`moveFailureMessage` in `services/batchMove.ts` words a failure). Resolves like `moveCamper`.
    */
-  moveCampers: (moves: CamperMove[]) => Promise<void>
+  moveCampers: (moves: CamperMove[]) => Promise<boolean>
   /** Whether a move is in progress */
   isMoving: boolean
 }
@@ -207,8 +207,9 @@ export function useCamperMovement({
         fetchWithAuth
       )
     },
-    onSuccess: () => {
-      // Always invalidate queries to keep UI in sync
+    // After a failure too: a refusal can mean the board was out of date, and an
+    // unconfirmed save may have landed.
+    onSettled: () => {
       refreshAfterMove()
       onPendingMoveCleared?.()
     },
@@ -237,7 +238,7 @@ export function useCamperMovement({
         })
       })
 
-      await solverService.moveScenarioCampers(
+      return await solverService.moveScenarioCampers(
         scenarioId,
         parseInt(selectedSession, 10),
         currentYear,
@@ -245,8 +246,7 @@ export function useCamperMovement({
         fetchWithAuth
       )
     },
-    // After a failure too: a refusal can mean the board was out of date, and an
-    // unconfirmed save may have landed.
+    // After a failure too, as above.
     onSettled: () => {
       refreshAfterMove()
       onPendingMoveCleared?.()
@@ -259,8 +259,9 @@ export function useCamperMovement({
   }
 
   const moveCampers = async (moves: CamperMove[]) => {
-    if (moves.length === 0) return
-    await batchMutation.mutateAsync(moves)
+    if (moves.length === 0) return false
+    const { changed } = await batchMutation.mutateAsync(moves)
+    return changed !== false
   }
 
   return {

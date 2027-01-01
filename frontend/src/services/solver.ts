@@ -628,8 +628,8 @@ export const solverService = {
     year: number,
     moves: ScenarioAssignmentMove[],
     fetchWithAuth: FetchWithAuth
-  ): Promise<void> {
-    await sendBatchMove(
+  ): Promise<{ changed?: boolean }> {
+    const response = await sendBatchMove(
       () =>
         fetchWithAuth(`${SOLVER_API_URL}/scenarios/${scenarioId}/assignments/batch`, {
           method: 'PUT',
@@ -638,5 +638,7 @@ export const solverService = {
         }),
       'Failed to move campers'
     )
+    // Saved already: a reply that can't be read must not turn into "nobody was moved".
+    return (await response.json().catch(() => ({}))) as { changed?: boolean }
   },
 }

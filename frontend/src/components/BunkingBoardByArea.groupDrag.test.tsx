@@ -102,7 +102,7 @@ describe('BunkingBoardByArea — dragging a lock group', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
     onCamperMove.mockReset().mockResolvedValue(undefined)
-    onCampersMove.mockReset().mockResolvedValue(undefined)
+    onCampersMove.mockReset().mockResolvedValue(true)
     success = vi.spyOn(toast, 'success').mockReturnValue('mock-id')
     error = vi.spyOn(toast, 'error').mockReturnValue('mock-id')
     vi.spyOn(console, 'error').mockImplementation(() => {})

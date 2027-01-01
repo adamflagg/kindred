@@ -143,6 +143,19 @@ describe('useCamperMovement.moveCampers', () => {
     expect(invalidated).toContain(JSON.stringify(['campers', '1000001']))
   })
 
+  it('refetches the board after a failed single move too', async () => {
+    fetchWithAuth.mockResolvedValue(answer(502, { detail: 'Upstream service error' }))
+    const result = setup()
+    await failure(result.current.moveCamper('2001:1000001', 'bunk-10'))
+    expect(invalidated).toContain(JSON.stringify(['campers', '1000001']))
+  })
+
+  it('counts a save whose reply was cut off as moved: the 200 says it landed', async () => {
+    fetchWithAuth.mockResolvedValue(new Response('', { status: 200 }))
+    const result = setup()
+    expect(await act(() => result.current.moveCampers(MOVES))).toBe(true)
+  })
+
   it('sends nothing for no moves', async () => {
     const result = setup()
     await act(() => result.current.moveCampers([]))

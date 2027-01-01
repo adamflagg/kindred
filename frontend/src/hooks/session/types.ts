@@ -45,7 +45,7 @@ export interface SolverOperations {
  */
 export interface CamperMovement {
   /** Move camper to a new bunk (or null to unassign) */
-  moveCamper: (camperId: string, bunkId: string | null) => Promise<void>
+  moveCamper: (camperId: string, bunkId: string | null) => Promise<boolean>
   /** Whether a move is in progress */
   isMoving: boolean
   /** Pending move awaiting production confirmation */

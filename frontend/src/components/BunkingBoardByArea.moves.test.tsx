@@ -2,7 +2,7 @@
  * What a move on the board says and how many a cabin takes, with the real move hook behind the board: one action gets
  * one answer, a refusal carries the server's reason, and the limit counts everyone who is coming.
  */
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -67,6 +67,7 @@ vi.mock('../hooks/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: () => true }),
 }))
 
+let dragStart: (event: unknown) => void
 let dragEnd: (event: unknown) => Promise<void>
 vi.mock('@dnd-kit/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@dnd-kit/core')>()
@@ -74,14 +75,20 @@ vi.mock('@dnd-kit/core', async (importOriginal) => {
     ...actual,
     DndContext: ({
       children,
+      onDragStart,
       onDragEnd,
     }: {
       children: React.ReactNode
+      onDragStart: (event: unknown) => void
       onDragEnd: (event: unknown) => Promise<void>
     }) => {
+      dragStart = onDragStart
       dragEnd = onDragEnd
       return <>{children}</>
     },
+    DragOverlay: ({ children }: { children: React.ReactNode }) => (
+      <div data-testid="drag-picture">{children}</div>
+    ),
   }
 })
 
@@ -109,11 +116,11 @@ const camper = (cmId: number, cabin: string | undefined, session = MAIN, name = 
     expand: { session: { session_type: session === AG ? 'ag' : 'main' } },
   }) as unknown as Camper
 
-/** Emma (1), Olivia (2) and Riley (3) in G-9, and `count` others in G-10. */
+/** Pilar (1), Quiana (2) and Bianca (3) in G-9, and `count` others in G-10. */
 const withOthers = (count: number) => [
-  camper(1, 'g9', MAIN, 'Emma Johnson'),
-  camper(2, 'g9', MAIN, 'Olivia Chen'),
-  camper(3, 'g9', MAIN, 'Riley Sam'),
+  camper(1, 'g9', MAIN, 'Pilar Birdsong'),
+  camper(2, 'g9', MAIN, 'Quiana Voss'),
+  camper(3, 'g9', MAIN, 'Bianca Quesada'),
   ...Array.from({ length: count }, (_, i) => camper(100 + i, 'g10')),
 ]
 
@@ -173,15 +180,15 @@ beforeEach(() => {
 describe('one move, one message', () => {
   it('unassigning from the card', async () => {
     show(withOthers(0))
-    fireEvent.click(screen.getByText('Unassign Emma Johnson'))
+    fireEvent.click(screen.getByText('Unassign Pilar Birdsong'))
     await vi.waitFor(() => expect(said).not.toEqual([]))
-    expect(said).toEqual(['success: Unassigned Emma Johnson'])
+    expect(said).toEqual(['success: Unassigned Pilar Birdsong'])
   })
 
   it('unassigning from the card, when it fails', async () => {
     fetchWithAuth.mockResolvedValue(answer(502, { detail: 'Upstream service error' }))
     show(withOthers(0))
-    fireEvent.click(screen.getByText('Unassign Emma Johnson'))
+    fireEvent.click(screen.getByText('Unassign Pilar Birdsong'))
     await vi.waitFor(() => expect(said).not.toEqual([]))
     expect(said).toEqual(['error: Failed to unassign camper'])
   })
@@ -215,10 +222,26 @@ describe('one move, one message', () => {
     fetchWithAuth.mockImplementation(() => Promise.resolve(answer(200, { changed: false })))
     show(withOthers(0))
     await drag(`1:${MAIN}`, 'unassigned')
-    fireEvent.click(screen.getByText('Unassign Emma Johnson'))
+    fireEvent.click(screen.getByText('Unassign Pilar Birdsong'))
     await vi.waitFor(() => expect(fetchWithAuth).toHaveBeenCalledTimes(2))
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
     expect(said).toEqual([])
+  })
+
+  it('does nothing with a card that left the board during the drag', async () => {
+    show(withOthers(0))
+    await drag(`50:${MAIN}`, 'bunk-g10')
+    expect(fetchWithAuth).not.toHaveBeenCalled()
+    expect(said).toEqual([])
+  })
+
+  it('claims no group move when the server changed nothing', async () => {
+    group = [1, 2, 3]
+    fetchWithAuth.mockResolvedValue(answer(200, { changed: false }))
+    show(withOthers(0))
+    await drag(`1:${MAIN}`, 'unassigned')
+    expect(fetchWithAuth).toHaveBeenCalledTimes(1)
+    expect(said).toEqual(['note: Moving 3 campers as a group'])
   })
 
   it('a refused group, with the reason', async () => {
@@ -290,6 +313,15 @@ describe('the limit counts everyone who is coming', () => {
       },
     ])
     expect(said).toContain('success: 2 campers moved')
+  })
+
+  it('shows as many in the drag picture as will move', () => {
+    group = [1, 2]
+    show([camper(1, 'g9'), camper(2, 'g9'), camper(1, undefined, AG), camper(2, undefined, AG)])
+    act(() => dragStart({ active: { id: `1:${MAIN}` } }))
+    const picture = screen.getByTestId('drag-picture')
+    expect(within(picture).getAllByText(/^Camper /)).toHaveLength(2)
+    expect(within(picture).getByText('2')).toBeTruthy()
   })
 
   it('treats one camper as before: a warning on 13, refused on 14', async () => {

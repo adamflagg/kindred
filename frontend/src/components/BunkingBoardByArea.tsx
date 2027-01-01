@@ -53,8 +53,8 @@ interface BunkingBoardByAreaProps extends QueueOpenProps {
   onAreaChange: (area: 'all' | 'boys' | 'girls' | 'all-gender') => void
   /** Resolves false when there was nothing to change. Says nothing itself: the board words the result. */
   onCamperMove: (camperId: string, toBunkId: string | null) => Promise<boolean>
-  /** Move several campers in one save: everyone moves or nobody does (cabin swap, lock-group drag). */
-  onCampersMove: (moves: CamperMove[]) => Promise<void>
+  /** The same for several campers in one save: everyone moves or nobody does (cabin swap, lock-group drag). */
+  onCampersMove: (moves: CamperMove[]) => Promise<boolean>
   onCamperLockToggle?: (camperId: string, locked: boolean, reason?: string) => Promise<void>
   isProductionMode?: boolean
   defaultCapacity?: number
@@ -351,6 +351,25 @@ export default function BunkingBoardByArea(props: BunkingBoardByAreaProps) {
     }
   }
 
+  /**
+   * Who a drag of this card moves, the card itself first: a camper in a lock group brings the whole group. One card
+   * per person: someone enrolled in a main session and its all-gender one has two, and the one that goes is from the
+   * session of the card being dragged.
+   */
+  const cardsMovingWith = (dragged: Camper): Camper[] => {
+    const group =
+      getCamperLockState(dragged.person_cm_id) === 'locked'
+        ? getCamperLockGroup(dragged.person_cm_id)
+        : null
+    const moving = new Map<number, Camper>([[dragged.person_cm_id, dragged]])
+    for (const memberCmId of group ? getGroupMembers(group.id) : []) {
+      const cards = campers.filter((c) => c.person_cm_id === memberCmId)
+      const card = cards.find((c) => c.session_cm_id === dragged.session_cm_id) ?? cards[0]
+      if (card && !moving.has(memberCmId)) moving.set(memberCmId, card)
+    }
+    return [...moving.values()]
+  }
+
   const handleDragStart = (event: DragStartEvent) => {
     if (!canManage) return
     const { active } = event
@@ -359,21 +378,8 @@ export default function BunkingBoardByArea(props: BunkingBoardByAreaProps) {
 
     const camper = campers.find((c) => c.id === active.id)
     if (camper) {
-      // Check if camper is in a lock group - track all members for the overlay
-      const lockState = getCamperLockState(camper.person_cm_id)
-      if (lockState === 'locked') {
-        const group = getCamperLockGroup(camper.person_cm_id)
-        if (group) {
-          const memberCmIds = getGroupMembers(group.id)
-          // Get other group members (excluding the dragged camper)
-          const otherMembers = campers.filter(
-            (c) => memberCmIds.includes(c.person_cm_id) && c.id !== camper.id
-          )
-          setDraggedGroupMembers(otherMembers)
-        }
-      } else {
-        setDraggedGroupMembers([])
-      }
+      // The overlay shows everyone else who comes along
+      setDraggedGroupMembers(cardsMovingWith(camper).slice(1))
 
       setActiveDragItem({
         id: active.id as string,
@@ -457,23 +463,11 @@ export default function BunkingBoardByArea(props: BunkingBoardByAreaProps) {
       }
     }
 
-    // A camper in a lock group brings the whole group. One card per person: someone enrolled in a main session and
-    // its all-gender one has two, and the one that goes is from the session of the card being dragged.
+    // A refetch during the drag can take the card off the board: then none of the checks can be made.
     const sourceCamper = campers.find((c) => c.id === camperId)
-    const group =
-      sourceCamper && getCamperLockState(sourceCamper.person_cm_id) === 'locked'
-        ? getCamperLockGroup(sourceCamper.person_cm_id)
-        : null
-    const toMove = new Map<number, Camper>()
-    if (sourceCamper) toMove.set(sourceCamper.person_cm_id, sourceCamper)
-    if (sourceCamper && group) {
-      for (const memberCmId of getGroupMembers(group.id)) {
-        const cards = campers.filter((c) => c.person_cm_id === memberCmId)
-        const card = cards.find((c) => c.session_cm_id === sourceCamper.session_cm_id) ?? cards[0]
-        if (card && !toMove.has(memberCmId)) toMove.set(memberCmId, card)
-      }
-    }
-    const campersToMove = [...toMove.values()]
+    if (!sourceCamper) return
+
+    const campersToMove = cardsMovingWith(sourceCamper)
 
     // Check capacity: solver hard-caps at DEFAULT_BUNK_CAPACITY; staff manual
     // drag is allowed up to MAX_BUNK_CAPACITY by judgment call (warn at the
@@ -509,10 +503,10 @@ export default function BunkingBoardByArea(props: BunkingBoardByAreaProps) {
       })
       // One save for the whole group, so a failure can't split it across cabins.
       try {
-        await onCampersMove(
+        const moved = await onCampersMove(
           campersToMove.map((camper) => ({ camperId: camper.id, bunkId: targetBunkId }))
         )
-        toast.success(`${campersToMove.length} campers moved`)
+        if (moved) toast.success(`${campersToMove.length} campers moved`)
       } catch (error) {
         toast.error(withRefusalReason(moveFailureMessage('Group move', error), error))
         console.error('Error moving lock group:', error)
