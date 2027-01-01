@@ -7,12 +7,11 @@ from __future__ import annotations
 from collections.abc import Collection
 from dataclasses import replace
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
 
 import pytest
 
 from api.services.financial_aid_casework_service import CaseworkValidationError, FinancialAidCaseworkService
-from api.services.financial_aid_development_repository import DevelopmentRepository
+from api.services.financial_aid_development_repository import DevelopmentRepository, development_history_cache
 from api.services.financial_aid_form_intake import FormIntakeService
 from api.services.financial_aid_google_form import response_session
 from api.services.financial_aid_intake_repository import FinancialAidIntakeRepository
@@ -23,20 +22,18 @@ from api.services.financial_aid_session_resolver import resolve_session, session
 from api.services.season_facts_repository import SeasonFactsRepository
 from tests.unit.api.services.financial_aid_fakes import SESSIONS, YEAR, FakeAidStore, fa_row
 from tests.unit.api.services.pb_recording import RecordingPb
-from tests.unit.api.services.test_financial_aid_form_request_campminder_cancelled import FC3, _form_request, _row
 from tests.unit.api.services.test_financial_aid_form_intake import _d170_store
-from tests.unit.api.services.test_financial_aid_grants_service import _attendee, _read_repo, _service
+from tests.unit.api.services.test_financial_aid_form_request_campminder_cancelled import FC3, _form_request, _row
 from tests.unit.api.services.test_financial_aid_past_seasons_service import (
     FC4,
     FakeReads,
-    PILAR,
-    SESSIONS as PAST_SESSIONS,
     fee,
     person,
     posting,
     read,
     season_of,
 )
+from tests.unit.api.services.test_financial_aid_past_seasons_service import SESSIONS as PAST_SESSIONS
 from tests.unit.api.services.test_financial_aid_registration_ask import (
     EMMA,
     JOHNSON,
@@ -200,33 +197,35 @@ async def test_aid_campminder_posted_there_still_gets_its_request() -> None:
     assert [r.status for r in store.requests.values() if r.person_cm_id == riley] == [STATUS_ACTIVE]
 
 
-@pytest.mark.asyncio
-async def test_a_grant_is_never_offered_a_cancelled_session_and_keeps_the_one_it_has() -> None:
-    repo = _read_repo()
-    cancelled = _attendee(1001, 1000102)
-    cancelled.expand["session"].cancelled_at = MARKED
-    repo.fetch_enrollments = AsyncMock(return_value=[_attendee(1001, 1000101), cancelled, _attendee(1002, 1000101)])
-    out = await _service(repo)[0].read(2031)
-    (need,) = out.needs_camper
-    assert [s.session_cm_id for s in need.candidates[0].sessions] == [1000101]
-
-
 # -- a cancelled session is no season at camp --------------------------------------------------------------------------
 
 
 @pytest.mark.asyncio
-async def test_development_and_past_seasons_read_no_sign_up_of_a_cancelled_session() -> None:
+async def test_past_seasons_read_no_sign_up_of_a_cancelled_session() -> None:
     pb = RecordingPb()
-    development = DevelopmentRepository(pb)
-    await development.attendances(YEAR)
-    await development.earlier_attendance(2019, {EMMA}, set())
     await PastSeasonsRepository(pb).family(2024, 2025, {JOHNSON}, {EMMA})
-    asked = [query for name, query in pb.calls if name == "attendees"]
-    assert len(asked) == 4
-    assert [q for q in asked if "session.cancelled_at = ''" not in q] == []
-    pb.reset()
-    await development.registrants(YEAR)  # who the old sheet may name: their money was given
-    assert "cancelled_at" not in pb.calls[0][1]
+    (asked,) = [query for name, query in pb.calls if name == "attendees"]
+    assert "session.cancelled_at = ''" in asked
+
+
+@pytest.mark.asyncio
+async def test_development_never_counts_a_cancelled_session_as_an_earlier_season_and_marks_this_seasons() -> None:
+    def row(rid: str, year: int, mark: str) -> SimpleNamespace:
+        session = SimpleNamespace(cm_id=SESSION_2, session_type="main", start_date=f"{year}-06-20", cancelled_at=mark)
+        at = SimpleNamespace(household_id=JOHNSON)
+        return SimpleNamespace(
+            id=rid, person_id=EMMA, status_id=2, year=year, expand={"session": session, "person": at}
+        )
+
+    def repo(mark: str) -> DevelopmentRepository:
+        return DevelopmentRepository(RecordingPb({"attendees": [row("a", 2018, mark)]}))
+
+    assert [r.year for r in await repo("").earlier_attendance(2019, {EMMA}, set())] == [2018]
+    development_history_cache.invalidate_all()
+    assert await repo(MARKED).earlier_attendance(2019, {EMMA}, set()) == []
+    development_history_cache.invalidate_all()
+    assert [r.session_cancelled for r in await repo("").attendances(2018)] == [False]
+    assert [r.session_cancelled for r in await repo(MARKED).attendances(2018)] == [True]
 
 
 @pytest.mark.asyncio
@@ -237,7 +236,7 @@ async def test_a_weekend_cancelled_in_a_past_season_is_no_visit_and_its_aid_stil
             for s in PAST_SESSIONS
         ]
 
-    rows = FamilyRows(fees=[fee(2025, 900, person=0, session_cm_id=FC4, text="Family Camp 4")])
+    rows = FamilyRows(fees=[fee(2025, 900, person=0, session_cm_id=FC4, text="Family Camp 4 - Adult")])
     people = [person(y) for y in range(2022, 2028)]
 
     async def season(mark: str) -> tuple[int, float | None]:

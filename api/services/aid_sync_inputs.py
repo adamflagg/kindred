@@ -98,7 +98,7 @@ _HOUSEHOLD_RELATIONS: Final = ("household", "primary_childhood_household", "alte
 _PERSON_FIELDS: Final = ",".join(("*", *(f"expand.{r}.cm_id" for r in _HOUSEHOLD_RELATIONS)))
 # attendees: the person's own household_id (fetch_enrollment_states, enrollment_state), and the session columns
 # fetch_enrollments' callers read (the grants and ledger services, the March file).
-_SESSION_COLUMNS: Final = ("cm_id", "name", "session_type", "start_date", "end_date", "parent_id")
+_SESSION_COLUMNS: Final = ("cm_id", "name", "session_type", "start_date", "end_date", "parent_id", "cancelled_at")
 _ATTENDEE_FIELDS: Final = ",".join(
     ("*", "expand.person.household_id", *(f"expand.session.{c}" for c in _SESSION_COLUMNS))
 )

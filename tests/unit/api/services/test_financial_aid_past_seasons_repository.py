@@ -94,7 +94,7 @@ async def test_the_familys_rows_are_enrolled_registrations_live_fees_forms_and_t
     assert [(r.year, r.person_cm_id, r.amount) for r in rows.sheet] == [(2025, PILAR, Decimal("2200.00"))]
     seasons = "year >= 2022 && year <= 2025"
     assert pb.filters("attendees") == [
-        f"{seasons} && status_id = 2 && retired_at = '' && (person_id = {PILAR})",
+        f"{seasons} && status_id = 2 && retired_at = '' && session.cancelled_at = '' && (person_id = {PILAR})",
     ]
     assert pb.filters("financial_transactions") == [
         f"{seasons} && is_reversed = false && amount > 0 && (household_cm_id = {HOME} || person_cm_id = {PILAR})"

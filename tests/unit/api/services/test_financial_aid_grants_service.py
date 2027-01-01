@@ -693,6 +693,17 @@ async def test_register_rows_mark_a_pays_after_camp_aid_grantors_grants() -> Non
 
 
 @pytest.mark.asyncio
+async def test_a_grant_is_never_offered_a_cancelled_session() -> None:
+    repo = _read_repo()
+    cancelled = _attendee(1001, 1000102)
+    cancelled.expand["session"].cancelled_at = "2031-02-01 20:00:00.000Z"
+    repo.fetch_enrollments = AsyncMock(return_value=[_attendee(1001, 1000101), cancelled, _attendee(1002, 1000101)])
+    out = await _service(repo)[0].read(2031)
+    (need,) = out.needs_camper
+    assert [s.session_cm_id for s in need.candidates[0].sessions] == [1000101]
+
+
+@pytest.mark.asyncio
 async def test_needs_camper_candidates_include_an_attributed_person_from_another_household() -> None:
     """Ruling 2b: the suggestion's person is always a candidate when they're enrolled this season,
     even when their own household isn't the line's (Go's attribution can name someone

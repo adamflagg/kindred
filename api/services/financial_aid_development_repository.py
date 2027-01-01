@@ -49,6 +49,7 @@ from api.services.financial_aid_reported_recipients_repository import ReportedRe
 from api.services.financial_aid_repository import FinancialAidRepository
 from api.services.lodging_cache import cached_by_year
 from api.services.pb_read import pb_read
+from api.utils.cancelled import is_cancelled
 from api.utils.retired import LIVE_FILTER
 from bunking.camp_time import pacific_day
 from bunking.financial_aid.change_log import AidOperationResult, AidWrite, commit_aid_writes, race_conflict
@@ -65,7 +66,8 @@ ENROLLED: Final = 2
 CANCELLED_STATUS_IDS: Final = frozenset({32, 256})  # Go's aidCancelledStatusIDs
 _FIELDS: Final = (
     "id,person_id,status_id,enrollment_date,effective_date,year,"
-    "expand.person.household_id,expand.session.cm_id,expand.session.session_type,expand.session.start_date"
+    "expand.person.household_id,expand.session.cm_id,expand.session.session_type,expand.session.start_date,"
+    "expand.session.cancelled_at"
 )
 # What the past-seasons read depends on: the attendees it pages, the person each one expands to (its own household)
 # and the session (expand.session). A sync that writes one of these clears development_history_cache.
@@ -83,6 +85,8 @@ class AttendanceRecord:
     changed_on: date | None  # a cancelled row's day (CampMinder's PostDate); None otherwise
     year: int
     registered_on: date | None = None  # attendees.effective_date: the day the camper registered (Part C)
+    # Its session was cancelled (camp_sessions.cancelled_at): no time at camp, but aid that still stands there counts.
+    session_cancelled: bool = False
 
 
 @dataclass(frozen=True)
@@ -140,6 +144,7 @@ def attendance_record(record: Any) -> AttendanceRecord:
         changed_on=pacific_day(getattr(record, "enrollment_date", None)) if status in CANCELLED_STATUS_IDS else None,
         year=int(getattr(record, "year", 0) or 0),
         registered_on=_day(getattr(record, "effective_date", "")),
+        session_cancelled=is_cancelled(session),
     )
 
 
@@ -192,7 +197,8 @@ class _PastSeasons:
 
     @cached_by_year(development_history_cache, tables=DEVELOPMENT_HISTORY_TABLES)
     async def past_enrolled(self, year: int) -> tuple[AttendanceRecord, ...]:
-        """Every enrolled registration from 2017 to the season before `year`, parsed: the shared records are frozen,
+        """Every enrolled registration from 2017 to the season before `year`, parsed, a cancelled session's left out (it
+        was no season at camp, so it makes nobody a returning family): the shared records are frozen,
         and no SDK row is held. Each season is its own read and the seasons overlap (see the module docstring)."""
         seasons = await asyncio.gather(
             *(self._enrolled_in(season) for season in range(FIRST_HISTORY_SEASON, int(year)))
@@ -200,7 +206,8 @@ class _PastSeasons:
         # In id order across the window, as the single read's `sort: id` returned them.
         rows = sorted((row for season in seasons for row in season), key=lambda row: str(row.id))
         by_id = {str(row.id): row for row in rows}  # one record per attendee row, as the chunked read deduped
-        return tuple(attendance_record(row) for row in by_id.values())
+        found = (attendance_record(row) for row in by_id.values())
+        return tuple(r for r in found if not r.session_cancelled)
 
     async def _enrolled_in(self, season: int) -> list[Any]:
         rows: list[Any] = await pb_read(
@@ -229,7 +236,8 @@ class DevelopmentRepository:
 
     async def attendances(self, year: int) -> list[AttendanceRecord]:
         """The season's enrolled (2), cancelled (32) and withdrawn (256) registrations: a dated column needs the
-        cancelled ones to tell who was still enrolled on its date."""
+        cancelled ones to tell who was still enrolled on its date. A cancelled session's come too, marked: whether one
+        counts depends on the aid that stands there (financial_aid_development_service.attendance)."""
         rows = await self._page(
             {
                 "filter": f"year = {int(year)} && (status_id = 2 || status_id = 32 || status_id = 256) && {LIVE_FILTER}",

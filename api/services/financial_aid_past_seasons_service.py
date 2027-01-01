@@ -53,6 +53,7 @@ from api.services.financial_aid_reconciliation import page_scope
 from api.services.financial_aid_reports_facts import report_requests
 from api.services.financial_aid_reports_service import FIRST_REPORT_SEASON, FIRST_REQUEST_SEASON
 from api.services.financial_aid_session_resolver import PROGRAM_SESSION_TYPES
+from api.utils.cancelled import is_cancelled
 from bunking.financial_aid.payer import PayerIndex
 from bunking.financial_aid.reports.facts import REPORT_ROUNDS
 from bunking.financial_aid.reports.recipients import ReportedRecipient
@@ -294,11 +295,12 @@ class _Sessions:
 
     def weekends(self, year: int) -> dict[int, str]:
         """The season's Family Camp weekends. One CampMinder dropped can share its name with the one made in its
-        place, and fees are found by name, so it is left out."""
+        place, and fees are found by name, so it is left out. So is a cancelled one: what was billed for it is no
+        visit, and aid given there is still in the season's totals."""
         return {
             c: str(s.name)
             for (y, c), s in self._by_id.items()
-            if y == year and s.session_type == "family" and not s.retired_at
+            if y == year and s.session_type == "family" and not s.retired_at and not is_cancelled(s)
         }
 
     def adult_regs(self, year: int) -> dict[int, int]:
