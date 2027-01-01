@@ -43,7 +43,7 @@ const cases = JSON.parse(
 const card = (cabin: Pick<GradeGapCase, 'name' | 'gender' | 'grades'>, isLocked = false) => {
   const campers = cabin.grades.map((grade, i) => ({
     id: `${i}:1`,
-    name: 'Emma Johnson',
+    name: 'Pilar Birdsong',
     grade,
     person_cm_id: i + 1,
   })) as Camper[]
