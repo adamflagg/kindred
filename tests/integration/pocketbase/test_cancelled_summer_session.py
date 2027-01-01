@@ -371,9 +371,10 @@ def test_a_friend_only_on_a_cancelled_session_is_still_found_by_name(summer: Sum
     def ask() -> tuple[set[int], set[int]]:
         names = TemporalNameCache(summer.pb, YEAR)
         names.initialize()
+        # Other tests' campers of that name are in the same database.
         return (
-            {p.cm_id for p in names.find_by_name("Quiana", "Voss")},
-            {p.cm_id for p in names.find_by_first_name("Quiana")},
+            {p.cm_id for p in names.find_by_name("Quiana", "Voss")} & {friend, namesake},
+            {p.cm_id for p in names.find_by_first_name("Quiana")} & {friend, namesake},
         )
 
     both = ({friend, namesake}, {friend, namesake})
