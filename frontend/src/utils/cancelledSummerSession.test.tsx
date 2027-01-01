@@ -215,10 +215,10 @@ describe('the reads behind the Summer pages', () => {
   it('what a forced run would undo', async () => {
     const { useStaffCorrectionCount } = await import('../hooks/useStaffCorrectionCount')
     const last = () => db.filters.filter((f) => f.startsWith('bunk_requests')).at(-1)
-    const counted = () => useStaffCorrectionCount(true, YEAR, 'all', [])
+    const useCounted = () => useStaffCorrectionCount(true, YEAR, 'all', [])
     for (const marked of [false, true]) {
       db.marked = marked
-      const { result, unmount } = renderHook(counted, {
+      const { result, unmount } = renderHook(useCounted, {
         wrapper: ({ children }) => app(children),
       })
       await waitFor(() => expect(result.current.count).toBe(1))

@@ -10,14 +10,16 @@ export function useSavedScenarios(sessionCmId?: number, year?: number) {
   return useQuery<SavedScenario[]>({
     queryKey: queryKeys.savedScenarios(sessionCmId ?? 0, year),
     queryFn: async () => {
-      // Build filter parts. A cancelled session's plans stay saved and come back with it.
-      const filterParts = [`session.${RUNNING_FILTER}`]
+      // Build filter parts
+      const filterParts: string[] = []
       if (sessionCmId) {
         filterParts.push(`session.cm_id = ${sessionCmId}`)
       }
       if (year) {
         filterParts.push(`year = ${year}`)
       }
+      // A cancelled session's plans stay saved and come back with it.
+      filterParts.push(`session.${RUNNING_FILTER}`)
 
       const scenarios = await pb.collection<SavedScenario>('saved_scenarios').getFullList({
         sort: 'name',
