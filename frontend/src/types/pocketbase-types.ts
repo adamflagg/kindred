@@ -1296,6 +1296,7 @@ export const CampSessionsSessionTypeOptions = {
 export type CampSessionsSessionTypeOptions =
   (typeof CampSessionsSessionTypeOptions)[keyof typeof CampSessionsSessionTypeOptions]
 export type CampSessionsRecord = {
+  cancelled_at?: IsoDateString
   cm_id: number
   created: IsoAutoDateString
   description?: string
