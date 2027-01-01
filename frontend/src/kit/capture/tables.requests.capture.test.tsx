@@ -78,7 +78,7 @@ describe('RequestReviewPanel', () => {
     fireEvent.click(rows[1]!.querySelector<HTMLButtonElement>('button[aria-expanded]')!)
     await screen.findByTestId('request-row-expanded-content', undefined, CAPTURE_WAIT)
 
-    const head = document.querySelector('.request-table-grid')!.parentElement!
+    const head = document.querySelector('.request-table-grid')!
     const holder = document.createElement('div')
     holder.appendChild(head.cloneNode(true))
     const parts = [normalisedHtml(holder)]

@@ -99,7 +99,7 @@ describe('table call sites draw from TABLE_LOOK', () => {
         /import\s*\{[^}]*\bTABLE_LOOK\b[^}]*\}\s*from\s*'[^']*kit\/tableLooks'/
       )
       // Each look a page is listed with is the one it wears: nothing else says which of the two it is.
-      for (const look of site.looks) expect(source).toContain(`TABLE_LOOK.${look}`)
+      for (const look of site.looks) expect(source).toMatch(new RegExp(`TABLE_LOOK\\.${look}\\b`))
       const allow = new Set(site.allow ?? [])
       const offenders: string[] = []
       for (const look of site.looks) {

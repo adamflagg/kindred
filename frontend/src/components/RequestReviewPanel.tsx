@@ -49,6 +49,8 @@ import { useOverlayEscape } from '../hooks/useOverlayEscape'
 import { KIT_BTN, KIT_BTN2, KIT_BTN_DANGER } from '../kit/tokens'
 
 const LOOK = TABLE_LOOK.list
+/** A sort button over its whole heading cell (`relative`), padding and all. */
+const HEAD_BTN = 'hover:text-foreground after:absolute after:inset-0'
 
 interface RequestReviewPanelProps {
   sessionId: number
@@ -1208,8 +1210,8 @@ export default function RequestReviewPanel({
               label="Requester"
               direction={sortDirectionFor('requester')}
               onSort={() => handleSort('requester')}
-              className={LOOK.th}
-              buttonClassName="hover:text-foreground"
+              className={`${LOOK.th} relative`}
+              buttonClassName={HEAD_BTN}
               indicator={
                 sortBy === 'requester' ? (
                   sortOrder === 'asc' ? (
@@ -1225,8 +1227,8 @@ export default function RequestReviewPanel({
               label="Request"
               direction={sortDirectionFor('request')}
               onSort={() => handleSort('request')}
-              className={LOOK.th}
-              buttonClassName="hover:text-foreground"
+              className={`${LOOK.th} relative`}
+              buttonClassName={HEAD_BTN}
               indicator={
                 sortBy === 'request' ? (
                   sortOrder === 'asc' ? (
@@ -1243,8 +1245,8 @@ export default function RequestReviewPanel({
               label="Confidence"
               direction={sortDirectionFor('confidence')}
               onSort={() => handleSort('confidence')}
-              className={LOOK.thMid}
-              buttonClassName="hover:text-foreground justify-center"
+              className={`${LOOK.thMid} relative`}
+              buttonClassName={`${HEAD_BTN} justify-center`}
               indicator={
                 sortBy === 'confidence' ? (
                   sortOrder === 'asc' ? (
@@ -1260,8 +1262,8 @@ export default function RequestReviewPanel({
               label="Status"
               direction={sortDirectionFor('status')}
               onSort={() => handleSort('status')}
-              className={LOOK.thMid}
-              buttonClassName="hover:text-foreground justify-center"
+              className={`${LOOK.thMid} relative`}
+              buttonClassName={`${HEAD_BTN} justify-center`}
               indicator={
                 sortBy === 'status' ? (
                   sortOrder === 'asc' ? (

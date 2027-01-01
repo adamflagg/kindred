@@ -202,7 +202,7 @@ function GroupRows({
       )}
       {group.rows.map((row) => (
         <tr key={row.code} className={LOOK.rowMid}>
-          <td data-testid={`matrix-pin-${row.code}`} className={`${LOOK.td} ${PIN}`}>
+          <td data-testid={`matrix-pin-${row.code}`} className={`${LOOK.tdWrap} ${PIN}`}>
             <button
               type="button"
               className={

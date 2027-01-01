@@ -99,6 +99,14 @@ describe('RolesMatrix', () => {
     expect(screen.getByTestId('matrix-scroll').className).toMatch(/overflow-x-auto/)
   })
 
+  // The pinned column covers what scrolls under it, so a long permission wraps rather than widening it.
+  it('wraps a long permission in the pinned column', () => {
+    renderMatrix()
+    const pin = screen.getByTestId('matrix-pin-metrics.geo')
+    expect(pin).toHaveClass('whitespace-normal')
+    expect(pin).not.toHaveClass('whitespace-nowrap')
+  })
+
   it('a permission label jumps to the Permissions tab (R5)', async () => {
     const url = renderMatrix().url
     await userEvent.click(screen.getByRole('button', { name: 'Geographic data' }))

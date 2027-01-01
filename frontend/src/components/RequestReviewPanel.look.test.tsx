@@ -76,3 +76,14 @@ it('lights no row, as a click on one opens nothing, and washes the ticked one gr
     expect(grids[0]!.className).toContain('from-primary')
   })
 })
+
+// The padding is the cell's now, so the button stretches over it: a click above the word still sorts.
+it('sorts from anywhere on a heading, not only its word', async () => {
+  await rows()
+  const heads = screen.getAllByRole('columnheader')
+  expect(heads.map((h) => h.textContent)).toEqual(['Requester', 'Request', 'Confidence', 'Status'])
+  for (const head of heads) {
+    expect(head.className).toMatch(/(^| )relative( |$)/)
+    expect(head.querySelector('button')!.className).toContain('after:absolute after:inset-0')
+  }
+})
