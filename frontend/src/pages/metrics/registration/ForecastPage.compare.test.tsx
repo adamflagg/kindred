@@ -422,7 +422,7 @@ describe('Forecast by session', () => {
     expect(vi.mocked(downloadCsv).mock.calls[0]![0]).toMatch(/same camper"?,,,,,,,,,2,4,/)
   })
 
-  it("names a split's campers in the file as on screen, and only on the row that compares them", async () => {
+  it("says in the file what the screen says of a split's rows", async () => {
     const split = (over: Partial<SessionForecast> = {}) => [
       {
         ...FOUR,
@@ -442,14 +442,26 @@ describe('Forecast by session', () => {
     await sessionTable()
     expect((await csvNames()).slice(1, 3)).toEqual([
       'Session 3 North (44 together with Session 3 South)',
-      'Session 3 South',
+      'Session 3 South (counted with Session 3 North)',
     ])
     // With no prior year in the file there is nothing to compare, as on screen
     cleanup()
     vi.mocked(downloadCsv).mockClear()
     show({ sessions: split(), lengths: null, prior_basis: 'unavailable' })
     await sessionTable()
-    expect((await csvNames())[1]).toBe('Session 3 North')
+    expect((await csvNames()).slice(1, 3)).toEqual(['Session 3 North', 'Session 3 South'])
+  })
+
+  it('names the column when only the figure of two years back is on another row', async () => {
+    const south = row({
+      session_name: 'Session 3 South',
+      enrolled: 20,
+      prior_year_count: 18,
+      two_year_split_with: ['Session 3 North'],
+    })
+    show({ sessions: [south], lengths: null })
+    await sessionTable()
+    expect((await csvNames())[1]).toBe('Session 3 South (2yr Prior counted with Session 3 North)')
   })
 
   it("says whose campers only the total's change counts, when a session has no match", async () => {
@@ -895,7 +907,9 @@ describe('Forecast with a length picked: a plain filter (owner, 2026-12-23)', ()
     expect(rows[1]).toContain('counted with Session 3 North (1 week)')
     expect(rows.at(-1)![0]).toBe('Total90 compared')
     expect(rows.at(-1)!.slice(8, 10)).toEqual(['130', '−40'])
-    expect(await csvNames()).toContain('Total (90 compared)')
+    const names = await csvNames()
+    expect(names).toContain('Session 3 South (counted with Session 3 North (1 week))')
+    expect(names).toContain('Total (90 compared)')
   })
 
   it('a length last year did not run keeps "no match", and its session its own', async () => {

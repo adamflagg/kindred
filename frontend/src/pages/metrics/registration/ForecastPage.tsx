@@ -216,6 +216,7 @@ export default function ForecastPage() {
     showPrior,
     withInfants: withPrograms,
     short: read.short(currentYear),
+    picked: read.picked,
   }
 
   return (
