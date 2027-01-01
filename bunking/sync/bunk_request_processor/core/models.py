@@ -218,24 +218,6 @@ class Person:
                 last_names.add(last)
         return list(last_names)
 
-    @property
-    def parent_names_formatted(self) -> str | None:
-        """Format parent names for display/AI context.
-
-        Returns string like "Mother: Sarah Popescu, Father: David Popescu"
-        """
-        if not self.parents:
-            return None
-        parts = []
-        for parent in self.parents:
-            rel = parent.get("relationship", "Guardian")
-            first = parent.get("first", "")
-            last = parent.get("last", "")
-            name = f"{first} {last}".strip()
-            if name:
-                parts.append(f"{rel}: {name}")
-        return ", ".join(parts) if parts else None
-
 
 @dataclass
 class Camper(Person):

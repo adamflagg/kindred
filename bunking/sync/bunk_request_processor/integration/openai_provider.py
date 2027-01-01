@@ -611,8 +611,6 @@ class OpenAIProvider(AIProvider):
                     details.append(f"City: {candidate['city']}")
             if candidate.get("congregation"):
                 details.append(f"Congregation: {candidate['congregation']}")
-            if candidate.get("parents"):
-                details.append(f"Parents: {candidate['parents']}")
             if candidate.get("social_distance") is not None:
                 details.append(f"Social distance: {candidate['social_distance']}")
             if candidate.get("mutual_connections") is not None:

@@ -22,7 +22,7 @@ def _create_person(
     school: str = "Lincoln Elementary",
     preferred_name: str | None = None,
     birth_date: datetime | None = None,
-    parent_names: str | None = None,
+    parent_names: str | list[dict[str, str]] | None = None,
     city: str | None = None,
     state: str | None = None,
 ) -> Person:
@@ -395,59 +395,20 @@ class TestContextBuilderHelperMethods:
         assert formatted[0]["city"] == "Oakland"
         assert formatted[0]["state"] == "CA"
 
-    def test_format_candidates_includes_parent_names(self):
-        """Candidate formatting includes parent names when available"""
+    def test_format_candidates_never_includes_parent_names(self):
+        """Parents' names don't go to the AI (owner, 2027-01-01), whichever way they are stored"""
         import json
 
-        builder = ContextBuilder()
-        parent_data = [
-            {"first": "David", "last": "Popescu", "relationship": "Father", "is_primary": True},
-            {"first": "Sarah", "last": "Cohen", "relationship": "Mother", "is_primary": False},
-        ]
-        candidate = _create_person(
-            first_name="Emma",
-            last_name="Popescu",
-            parent_names=json.dumps(parent_data),
-        )
+        parent_data = [{"first": "Desmond", "last": "Castellanos", "relationship": "Father"}]
+        for parent_names in (parent_data, json.dumps(parent_data)):
+            candidate = _create_person(first_name="Pilar", last_name="Birdsong", parent_names=parent_names)
+            assert candidate.parent_last_names == ["Castellanos"]
 
-        formatted = builder._format_candidates([candidate])
+            [formatted] = ContextBuilder()._format_candidates([candidate])
 
-        assert formatted[0]["name"] == "Emma Popescu"
-        assert "parents" in formatted[0]
-        # Should be formatted as "Father: David Popescu, Mother: Sarah Cohen"
-        assert "David Popescu" in formatted[0]["parents"]
-        assert "Sarah Cohen" in formatted[0]["parents"]
-        assert "Father" in formatted[0]["parents"]
-        assert "Mother" in formatted[0]["parents"]
-
-    def test_format_candidates_omits_parents_when_not_available(self):
-        """Candidate formatting omits parents field when no parent data exists"""
-        builder = ContextBuilder()
-        candidate = _create_person(
-            first_name="Emma",
-            last_name="Smith",
-            parent_names=None,  # No parent data
-        )
-
-        formatted = builder._format_candidates([candidate])
-
-        assert formatted[0]["name"] == "Emma Smith"
-        # Should NOT have parents key when no parent data
-        assert "parents" not in formatted[0]
-
-    def test_format_candidates_handles_empty_parent_names(self):
-        """Candidate formatting handles empty parent_names string"""
-        builder = ContextBuilder()
-        candidate = _create_person(
-            first_name="Emma",
-            last_name="Smith",
-            parent_names="[]",  # Empty JSON array
-        )
-
-        formatted = builder._format_candidates([candidate])
-
-        # Should NOT have parents key when parent list is empty
-        assert "parents" not in formatted[0]
+            assert formatted["name"] == "Pilar Birdsong"
+            assert "Castellanos" not in str(formatted)
+            assert "Desmond" not in str(formatted)
 
     def test_calculate_age_from_birthdate(self):
         """Age calculation from birth date"""

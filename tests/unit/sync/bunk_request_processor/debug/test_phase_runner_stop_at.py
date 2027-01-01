@@ -214,6 +214,7 @@ class TestStopAtPhase:
 
         boosted_rr = MagicMock()
         boosted_rr.is_resolved = False  # still ambiguous so phase3 runs
+        boosted_rr.rests_on_a_parents_name = False
         verified_out = [(pr, [boosted_rr])]
 
         orch.phase2_service = MagicMock()

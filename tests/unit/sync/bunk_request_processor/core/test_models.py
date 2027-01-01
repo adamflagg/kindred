@@ -143,40 +143,6 @@ class TestPerson:
         assert len(last_names) == 1
         assert "Popescu" in last_names
 
-    def test_person_parent_names_formatted(self):
-        """Test formatted parent names string for AI disambiguation context."""
-        from bunking.sync.bunk_request_processor.core.models import Person
-
-        person = Person(
-            cm_id=12345,
-            first_name="Emma",
-            last_name="Johnson",
-            parent_names='[{"first": "Sarah", "last": "Popescu", "relationship": "Mother"}, {"first": "David", "last": "Johnson", "relationship": "Father"}]',
-        )
-
-        formatted = person.parent_names_formatted
-        assert formatted == "Mother: Sarah Popescu, Father: David Johnson"
-
-    def test_person_parent_names_formatted_none_when_no_parents(self):
-        """Test that parent_names_formatted returns None when no parent data."""
-        from bunking.sync.bunk_request_processor.core.models import Person
-
-        person = Person(cm_id=12345, first_name="John", last_name="Doe")
-
-        assert person.parent_names_formatted is None
-
-    def test_person_parent_names_formatted_handles_missing_relationship(self):
-        """Test that formatting handles missing relationship type."""
-        from bunking.sync.bunk_request_processor.core.models import Person
-
-        person = Person(
-            cm_id=12345, first_name="Emma", last_name="Johnson", parent_names='[{"first": "Sarah", "last": "Popescu"}]'
-        )
-
-        formatted = person.parent_names_formatted
-        # Should default to "Guardian" when relationship is missing
-        assert formatted == "Guardian: Sarah Popescu"
-
 
 class TestParsedRequest:
     """Test the ParsedRequest dataclass"""

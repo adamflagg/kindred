@@ -19,7 +19,8 @@ logger = get_logger(__name__)
 # "Noah D." is "Noah D": a first name and an initial. A longer ending ("Jr.") keeps its full stop.
 _FULL_STOP_AFTER_INITIAL_RE = re.compile(r"(\s[^\W\d_])\.\s*$")
 
-# Several children fit by a parent's last name and one of them is in the session: found, but staff look at it
+# Several children fit by a parent's last name and one of them is in the session. With the written first name she is
+# still taken without a review, as by her own name; found by a nickname she waits for staff.
 _ONE_OF_SEVERAL_BY_PARENT = 0.70
 
 
@@ -111,10 +112,10 @@ class ResolutionPipeline:
 
     def _people_in(self, result: ResolutionResult, session_cm_ids: set[int]) -> list[Person]:
         people = [result.person] if result.person else result.candidates or []
-        return [p for p in people if session_cm_ids.intersection((self._person_sessions or {}).get(p.cm_id, []))]
+        return [p for p in people if session_cm_ids.intersection((self._enrolled_sessions or {}).get(p.cm_id, []))]
 
     def _open_sessions_of(self, requester_cm_id: int) -> set[int]:
-        return set((self._person_sessions or {}).get(requester_cm_id, [])) - set(self._sessions_over)
+        return set((self._enrolled_sessions or {}).get(requester_cm_id, [])) - set(self._sessions_over)
 
     _OWN_NAME_AND_PARENT = "own_name_and_parent_surname_matches"
 

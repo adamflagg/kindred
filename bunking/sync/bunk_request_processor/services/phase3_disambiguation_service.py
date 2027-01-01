@@ -27,9 +27,10 @@ class DisambiguationCase:
         self.disambiguation_metadata: dict[str, Any] = {}
 
         # Identify which resolutions need disambiguation:
-        # any unresolved result with at least one candidate (includes single-candidate cases)
+        # any unresolved result with at least one candidate (includes single-candidate cases),
+        # unless it rests on a parent's last name, which the AI is not told
         for idx, rr in enumerate(resolution_results):
-            if not rr.is_resolved and rr.candidates:
+            if not rr.is_resolved and rr.candidates and not rr.rests_on_a_parents_name:
                 self.disambiguation_indices.append(idx)
 
     @property

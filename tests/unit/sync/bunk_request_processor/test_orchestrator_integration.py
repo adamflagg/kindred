@@ -209,6 +209,7 @@ class TestRequestOrchestratorInitialization:
             "person_sessions": {1000011: [1000002]},
             "all_person_sessions": {1000011: [1000002]},
             "sessions_over": set(),
+            "all_gender_sessions": set(),
             "stats": {"unique_persons": 1, "total_enrollments": 1, "filtered_count": 0, "multi_session_count": 0},
         }
 

@@ -428,7 +428,7 @@ If no fast path resolved the name, try strategies in order. First confident matc
 #### Strategy 1: Exact Match (`resolution/strategies/exact_match.py`)
 
 - First+Last name DB lookup (case-insensitive)
-- Parent surname fallback: "Emma Smith" matches "Emma Johnson" if parent is Smith. The later strategies still look for a child who fits by her own name ("Emily Smith"): the one in the requester's session is meant (else the one in another session of the requester), and if both are, both go on as candidates, like any name that fits two
+- Parent surname fallback: "Emma Smith" matches "Emma Johnson" if parent is Smith. The later strategies still look for a child who fits by her own name ("Emily Smith"): the one in the requester's session is meant (else the one in another session of the requester), and if both are, both stay as candidates for the friend graph, then staff (the AI is not asked)
 - Session validation:
 
 | Scenario | Confidence |
@@ -563,11 +563,16 @@ See the six parse prompt templates under `config/prompts/parse_*.txt` for the AI
 
 Only invoked for ambiguous results that have candidates but couldn't be uniquely resolved.
 
+A list that rests on a parent's last name (`ResolutionResult.rests_on_a_parents_name`: two children with such a parent, or one such child and one who fits by her own name) skips this phase. The AI is never told parents' names, so it can't know why those children fit. If the friend graph doesn't settle the name, it waits for staff (PENDING).
+
 ```text
 For each ambiguous resolution:
     │
     ├─ Build context (ContextBuilder.build_disambiguation_context):
     │   ├─ target_name and Phase 2's candidates cut to 10 (no second search)
+    │   ├─ Per candidate: name, school, grade, age. On a list of several, also the
+    │   │   friend-graph distance and friends in common; on a list with one child,
+    │   │   which skips the friend graph, her city and congregation. Never parents' names
     │   ├─ Requester name, school, and the name of the session the request is for
     │   │   ("Unknown" when there is none)
     │   ├─ The other names in the same answer

@@ -482,6 +482,7 @@ class SocialGraph:
                 school=candidate.school,
                 session_cm_id=candidate.session_cm_id,
                 gender=candidate.gender,
+                parent_names=candidate.parent_names,  # for the last-name check on the AI's pick; not sent to the AI
             )
 
             # Add social signals to metadata

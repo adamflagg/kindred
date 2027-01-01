@@ -62,7 +62,6 @@ def test_a_persons_parents_are_read_from_a_real_record(read):
     assert person is not None
     assert person.parents == PARENTS
     assert set(person.parent_last_names) == {"Birdsong", "Castellanos"}
-    assert person.parent_names_formatted == "Mother: Bianca Birdsong, Father: Desmond Castellanos"
 
 
 @pytest.mark.parametrize("read", [_from_cache, _from_repository])
@@ -72,7 +71,6 @@ def test_a_record_with_no_parents_has_none(read, empty):
 
     assert person is not None
     assert person.parents == []
-    assert person.parent_names_formatted is None
 
 
 def test_a_friend_written_with_a_parents_last_name_is_found():
@@ -112,11 +110,13 @@ def _maggie_castellanos(
     all_ask: bool = False,
     written: str = "Maggie",
     parents: Sequence[Mapping[str, object]] = PARENTS,
+    only_this_session: bool = False,
 ) -> ResolutionResult:
     """Look up "Maggie Castellanos": one Maggie has a Castellanos father, the others are given.
 
     `all_ask` puts a request of every child in the run, which tells the steps the children's sessions.
     `written` is another first name to do all this with, `parents` are other parents of Maggie.
+    `only_this_session` is a run of the one session, which knows the others only from the season's enrollments.
     """
     cache = TemporalNameCache(Mock(), year=YEAR)
     maggie = cache._map_to_person(_pilar_record(parents))
@@ -137,7 +137,8 @@ def _maggie_castellanos(
     pipeline = ResolutionPipeline(people, attendees)
     for step in (ExactMatchStrategy, FuzzyMatchStrategy, PhoneticMatchStrategy):
         pipeline.add_strategy(step(people, attendees))
-    pipeline.set_person_sessions(sessions)
+    in_the_run = {who: [s for s in theirs if s == SESSION or not only_this_session] for who, theirs in sessions.items()}
+    pipeline.set_person_sessions(in_the_run, (), sessions)
 
     asked: list[tuple[str, int, int | None, int | None]] = [(f"{written} Castellanos", REQUESTER, SESSION, YEAR)]
     if all_ask:
@@ -177,10 +178,13 @@ def test_a_nickname_and_a_parents_last_name_in_one_session_wait_for_a_review():
     assert result.confidence < 0.8
 
 
-def test_both_in_the_requesters_other_session_wait_for_a_review_too():
+@pytest.mark.parametrize("only_this_session", [False, True])
+def test_both_in_the_requesters_other_session_wait_for_a_review_too(only_this_session):
     margaret = _castellanos(MARGARET, "Margaret", ELSEWHERE)
 
-    result = _maggie_castellanos(ELSEWHERE, [margaret], requesters_sessions=(SESSION, ELSEWHERE))
+    result = _maggie_castellanos(
+        ELSEWHERE, [margaret], requesters_sessions=(SESSION, ELSEWHERE), only_this_session=only_this_session
+    )
 
     assert result.person is None
     assert {p.cm_id for p in result.candidates or []} == {MARGARET, PILAR}
@@ -251,10 +255,19 @@ def test_the_one_maggie_of_the_session_is_meant_not_her_namesake_or_a_margaret_e
 
 
 @pytest.mark.parametrize("all_ask", [False, True])
-def test_a_child_of_the_requesters_other_session_beats_a_parents_child_of_a_session_she_is_not_in(all_ask):
+@pytest.mark.parametrize("only_this_session", [False, True])
+def test_a_child_of_the_requesters_other_session_beats_a_parents_child_of_a_session_she_is_not_in(
+    only_this_session, all_ask
+):
     margaret = _castellanos(MARGARET, "Margaret", ELSEWHERE)
 
-    result = _maggie_castellanos(THIRD, [margaret], requesters_sessions=(SESSION, ELSEWHERE), all_ask=all_ask)
+    result = _maggie_castellanos(
+        THIRD,
+        [margaret],
+        requesters_sessions=(SESSION, ELSEWHERE),
+        all_ask=all_ask,
+        only_this_session=only_this_session,
+    )
 
     assert result.person is not None
     assert result.person.cm_id == MARGARET
