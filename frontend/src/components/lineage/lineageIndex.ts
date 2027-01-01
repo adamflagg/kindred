@@ -91,8 +91,4 @@ export function skippedSeasons(s: Session, priors: readonly Session[]): string |
   return from === undefined ? null : seasonSpan(from, skipped[skipped.length - 1] ?? from)
 }
 
-/** The first season the page shows. */
-export const firstSeason = (all: readonly Session[]): number =>
-  all.reduce((m, s) => Math.min(m, s.season), Infinity)
-
 export const byOrder = (a: Session, b: Session): number => a.order - b.order

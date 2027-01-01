@@ -61,6 +61,7 @@ import { EmptyPanel, LoadingBlock } from '../kit/States'
 import { LoadError, FailedLine } from '../kit/QueryGuard'
 import { PageBandFrame } from '../kit/PageBand'
 import { Card } from '../kit/CardSurface'
+import { RUNNING_FILTER } from '../utils/cancelled'
 import { ToolbarRow, ToolbarText } from '../kit/ToolbarParts'
 import { ToolbarSearch } from '../kit/ToolbarSearch'
 import { KIT_GLYPH_BTN, KIT_GLYPH_BTN_ON_GREEN, KIT_LINK_CELL } from '../kit/tokens'
@@ -154,7 +155,7 @@ export default function AllCampersView() {
         ...TEEN_PROGRAM_TYPES,
       ])
       const yearFilter = `year = ${currentYear}`
-      const filter = formatFilter(`${sessionTypeFilter} && ${yearFilter}`)
+      const filter = formatFilter(`${sessionTypeFilter} && ${yearFilter} && ${RUNNING_FILTER}`)
 
       return pb.collection<Session>('camp_sessions').getFullList({
         filter,
@@ -179,7 +180,7 @@ export default function AllCampersView() {
         ...TEEN_PROGRAM_TYPES,
       ])
       const yearFilter = `year = ${currentYear}`
-      const filter = formatFilter(`${sessionTypeFilter} && ${yearFilter}`)
+      const filter = formatFilter(`${sessionTypeFilter} && ${yearFilter} && ${RUNNING_FILTER}`)
 
       const validSessions = await pb.collection<Session>('camp_sessions').getFullList({
         filter,

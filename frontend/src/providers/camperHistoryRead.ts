@@ -1,5 +1,6 @@
 import type PocketBase from 'pocketbase'
 import type { CamperHistory } from '../contexts/CamperHistoryContext'
+import { isCancelled } from '../utils/cancelled'
 import { isAtCampSession } from '../utils/sessionTypePredicates'
 
 /** The one method the read uses, so tests can hand in a fake client. */
@@ -15,6 +16,7 @@ interface LastYearAssignment {
       session_type: string
       start_date: string
       end_date: string
+      cancelled_at?: string
     }
     bunk?: { name: string }
   }
@@ -96,9 +98,9 @@ export async function fetchLastYearHistory(
     const personCmId = cmIdByPersonId.get(assignment.person)
     const session = assignment.expand?.session
 
-    // Only include at-camp session types (main, embedded, ag), with a bunk;
+    // Only include at-camp session types (main, embedded, ag) camp did run, with a bunk;
     // a camper's first such row wins.
-    if (!personCmId || !session || !isAtCampSession(session)) {
+    if (!personCmId || !session || !isAtCampSession(session) || isCancelled(session.cancelled_at)) {
       continue
     }
     if (historyRecord[personCmId] || !assignment.expand?.bunk?.name) {

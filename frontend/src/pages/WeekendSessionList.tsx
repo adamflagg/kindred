@@ -13,24 +13,11 @@
  * work identical across all of them — a weekend with zero parties still took
  * ~3s — so `/api/lodging/summary` does that work once for the year.
  *
- * CANCELLATION IS READ-ONLY HERE (kindred#2092). This page BADGES a cancelled
- * weekend; it does not set the flag. That is done on Manage › Registration, with
- * every other session camp cancelled. And it badges rather than hides: a cancelled weekend
- * still holds lodging rows the sync deliberately cannot clean up, and its deep
- * link must keep resolving.
+ * A cancelled weekend is not in that answer, so it is not on this page (api/utils/cancelled.py).
  */
 import { ShortNamesLine } from '../components/ShortNamesLine'
 import { WEEKEND_NAMED } from '../components/shortNamesTypes'
-import {
-  AlertCircle,
-  Ban,
-  Calendar,
-  CheckCircle2,
-  Home,
-  PlayCircle,
-  Tent,
-  Users,
-} from 'lucide-react'
+import { AlertCircle, Calendar, CheckCircle2, Home, PlayCircle, Tent, Users } from 'lucide-react'
 import { useLocation } from 'react-router'
 
 import { formatDayRange } from '../kit/dateFormats'
@@ -95,24 +82,12 @@ const STATUS_STYLE: Record<
     text: 'text-stone-600 dark:text-stone-300',
     iconBg: 'bg-stone-100 dark:bg-stone-700',
   },
-  // Staff-owned, not derived — CampMinder has no field to read this from, so
-  // somebody ticked a box under Weekend › Setup. Amber rather than red:
-  // the weekend is off, which is information, not a system fault.
-  cancelled: {
-    label: 'Cancelled',
-    subtitle: 'Not running — nobody to place',
-    bg: 'bg-amber-50 dark:bg-amber-900/40',
-    border: 'border-amber-200 dark:border-amber-700',
-    text: 'text-amber-700 dark:text-amber-200',
-    iconBg: 'bg-amber-100 dark:bg-amber-800',
-  },
 }
 
 const STATUS_ICON: Record<WeekendStatus, typeof Tent> = {
   'in-progress': PlayCircle,
   upcoming: Tent,
   completed: CheckCircle2,
-  cancelled: Ban,
 }
 
 function StatusSectionHeader({ status, count }: { status: WeekendStatus; count: number }) {
@@ -130,12 +105,12 @@ function StatusSectionHeader({ status, count }: { status: WeekendStatus; count: 
 }
 
 /** The row link's extras: the hover pair, dimmed when there is nothing to do. */
-function weekendLinkClass(isMuted: boolean): string {
-  return `hover:bg-forest-50/50 dark:hover:bg-forest-800/40 ${isMuted ? 'opacity-70 hover:opacity-100' : ''}`
+function weekendLinkClass(isCompleted: boolean): string {
+  return `hover:bg-forest-50/50 dark:hover:bg-forest-800/40 ${isCompleted ? 'opacity-70 hover:opacity-100' : ''}`
 }
 
-function weekendTileClass(isMuted: boolean, isAdult: boolean): string {
-  if (isMuted) return 'bg-stone-100 dark:bg-stone-700/80'
+function weekendTileClass(isCompleted: boolean, isAdult: boolean): string {
+  if (isCompleted) return 'bg-stone-100 dark:bg-stone-700/80'
   if (isAdult) return 'bg-amber-100 dark:bg-amber-800/60'
   return 'bg-forest-100 dark:bg-forest-800/60'
 }
@@ -165,10 +140,6 @@ function WeekendRow({
 }) {
   const { search } = useLocation()
   const isCompleted = status === 'completed'
-  const isCancelled = status === 'cancelled'
-  // Both states mean "there is nothing to do here", and the row says so the
-  // same way: dimmed, stone-toned, and with the placement nag suppressed.
-  const isMuted = isCompleted || isCancelled
   const isAdult = session.session_type === 'adult'
   const dates = formatDayRange(session.start_date, session.end_date)
   const short = seasonNamer(siblings, 'short', year)(session)
@@ -180,12 +151,10 @@ function WeekendRow({
     <LanderRow
       variant="weekend"
       to={keepSeason(`/weekend/${weekendRef(session, siblings)}`, search)}
-      className={weekendLinkClass(isMuted)}
-      tileClass={weekendTileClass(isMuted, isAdult)}
+      className={weekendLinkClass(isCompleted)}
+      tileClass={weekendTileClass(isCompleted, isAdult)}
       icon={
-        isCancelled ? (
-          <Ban className="h-4 w-4 text-stone-500 sm:h-5 sm:w-5 dark:text-stone-400" />
-        ) : isCompleted ? (
+        isCompleted ? (
           <CheckCircle2 className="h-4 w-4 text-stone-500 sm:h-5 sm:w-5 dark:text-stone-400" />
         ) : isAdult ? (
           <Users className="h-4 w-4 text-amber-600 sm:h-5 sm:w-5 dark:text-amber-400" />
@@ -214,7 +183,7 @@ function WeekendRow({
             </LanderFigure>
 
             <LanderFigure column="needCabin">
-              {stats.unplaced > 0 && !isMuted && (
+              {stats.unplaced > 0 && !isCompleted && (
                 <Chip shape="row" tone="amber">
                   <AlertCircle className="h-3 w-3" />
                   {stats.unplaced} need a cabin
@@ -229,7 +198,7 @@ function WeekendRow({
         <div className="flex flex-wrap items-center gap-2">
           <h3
             className={`font-display group-hover:text-primary truncate text-base font-semibold transition-colors sm:text-lg ${
-              isMuted ? 'text-stone-600 dark:text-stone-400' : 'text-foreground'
+              isCompleted ? 'text-stone-600 dark:text-stone-400' : 'text-foreground'
             }`}
           >
             {short}
@@ -242,18 +211,9 @@ function WeekendRow({
               LIVE
             </Chip>
           )}
-          {/* The row carries the badge as well as the section header: a
-                deep-linked row read on its own must still say the weekend is
-                off, and the section header scrolls away on a long year. */}
-          {isCancelled && (
-            <Chip shape="pill" tone="amber">
-              CANCELLED
-            </Chip>
-          )}
           {/* OD-08: CampMinder no longer returns this weekend. Listed and marked, not
                 hidden: only the weekend switcher hides it. A deliberate divergence from
-                summer's SessionList, which hides a retired session: this lander already
-                badges rather than hides a cancelled weekend (header comment, #2092), and a
+                summer's SessionList, which hides a retired session: a
                 retired weekend still holds lodging rows and a deep link that must resolve
                 (owner-approved in the first scan of #3431). */}
           <RetiredMark retiredAt={session.retired_at} />
@@ -293,14 +253,10 @@ export default function WeekendSessionList() {
     0
   )
 
-  // Cancelled sits LAST, after completed: it is the section staff need least
-  // often, and putting it above the weekends they are actually planning would
-  // be the "hide it" outcome in reverse.
   const ordered: Array<[WeekendStatus, WeekendSession[]]> = [
     ['in-progress', groups.inProgress],
     ['upcoming', groups.upcoming],
     ['completed', groups.completed],
-    ['cancelled', groups.cancelled],
   ]
 
   return (

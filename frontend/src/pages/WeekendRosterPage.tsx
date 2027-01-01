@@ -311,29 +311,13 @@ export default function WeekendRosterPage() {
     showRequests
   )
 
-  // The switcher must not OFFER a cancelled weekend (kindred#2333) — it stays
-  // reachable by URL and still resolves `selectedSession` above from the full
-  // `sessions` list, this filters only what the picker lists as destinations.
-  //
-  // Two things this deliberately does NOT do:
-  //  - Filter on `status === 'active'`. `status` is staff-owned with no
-  //    CampMinder equivalent (kindred#2092); its absence IS "active" (the
-  //    migration seeds no row), so a positive check would empty the switcher
-  //    of every weekend nobody has ever touched the status page for.
-  //  - Drop `completed` weekends too. Staff plausibly switch into a finished
-  //    weekend to look something up, which isn't true of a cancelled one —
-  //    left visible on purpose, not an oversight.
-  //
-  // The weekend you are CURRENTLY viewing is the one exception: if it is
-  // itself cancelled it stays in this list, or the control would carry a
-  // `value` matching no `option` and read as "Weekend not found".
-  //
-  // A RETIRED weekend (CampMinder stopped returning it, OD-08) is hidden here the same
-  // way, and only here: the server returns it so its link and every slug still resolve.
+  // A RETIRED weekend (CampMinder stopped returning it, OD-08) is hidden in the switcher, and only
+  // there: the server returns it so its link and every slug still resolve. The one being viewed
+  // stays, or the control would carry a `value` matching no `option` and read as "Weekend not
+  // found". A completed one is offered: staff switch into it to look something up. A cancelled one
+  // is not in `sessions` at all, so its own link opens nothing.
   const switcherSessions = sessions.filter(
-    (session) =>
-      (session.status !== 'cancelled' && !isRetired(session.retired_at)) ||
-      session.session_cm_id === selectedCmId
+    (session) => !isRetired(session.retired_at) || session.session_cm_id === selectedCmId
   )
 
   // Memoised on the payload, not left to run per render. The `?? []` fallbacks
@@ -503,7 +487,7 @@ export default function WeekendRosterPage() {
             options={switcherSessions.map((session) => ({
               // Disambiguated against the FULL list, not `switcherSessions`
               // — a slug's uniqueness must not shift depending on which
-              // other weekends happen to be cancelled this season.
+              // other weekends happen to be retired this season.
               value: weekendRef(session, sessions),
               label: nameOf(session),
             }))}

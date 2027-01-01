@@ -24,7 +24,13 @@ interface Row {
   person: string
   year: number
   expand?: {
-    session?: { name: string; session_type: string; start_date: string; end_date: string }
+    session?: {
+      name: string
+      session_type: string
+      start_date: string
+      end_date: string
+      cancelled_at?: string
+    }
     bunk?: { name: string }
   }
 }
@@ -117,6 +123,32 @@ describe('fetchLastYearHistory', () => {
     const [assignmentsRead] = of('bunk_assignments')
     expect(assignmentsRead?.sort).toBe('-session,-bunk')
     expect(assignmentsRead?.expand).toBe('session,bunk')
+  })
+
+  it('does not take a cabin of a session that was cancelled', async () => {
+    const { client } = fakePb(
+      [EMMA],
+      [
+        {
+          id: 'a1',
+          person: EMMA.id,
+          year: LAST,
+          expand: {
+            session: { ...session('Session 3'), cancelled_at: '2025-04-01 12:00:00.000Z' },
+            bunk: { name: 'G-3' },
+          },
+        },
+        {
+          id: 'a2',
+          person: EMMA.id,
+          year: LAST,
+          expand: { session: { ...session('Session 2'), cancelled_at: '' }, bunk: { name: 'G-2' } },
+        },
+      ]
+    )
+    expect((await fetchLastYearHistory(client, [EMMA.cm_id], YEAR))[EMMA.cm_id]?.bunkName).toBe(
+      'G-2'
+    )
   })
 
   it('takes the first bunked at-camp row, skipping other programs and rows with no bunk', async () => {

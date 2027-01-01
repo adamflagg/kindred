@@ -208,15 +208,16 @@ describe('statusSentence (spec 4.10)', () => {
   })
 })
 
-describe('a link from before the first season shown', () => {
+describe('a link to a session the page leaves out', () => {
   const early = first(2022, 9100001, { name: 'Early' })
   const s = session(2027, 9100009, { prev: [], gap: true, link: 'hand', via: null })
   const all = [early, s]
 
-  it('says so, with the first season of the page', () => {
-    expect(statusSentence(s, all)).toBe('Continues a session from before 2022. Set by hand.')
-    expect(statusSentence(s, [session(2023, 9100002, { prev: [] }), s])).toBe(
-      'Continues a session from before 2023. Set by hand.'
+  it('says so: it is from before the first season shown, or it was cancelled', () => {
+    expect(statusSentence(s, all)).toBe('Continues a session that is not shown here. Set by hand.')
+    const lastYears = session(2026, 9100002, { prev: [], via: 'same_id' })
+    expect(statusSentence(lastYears, [early, lastYears])).toBe(
+      'Continues a session that is not shown here. By rule: same CampMinder id as 2025.'
     )
   })
 

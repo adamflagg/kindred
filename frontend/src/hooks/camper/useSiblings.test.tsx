@@ -76,6 +76,7 @@ describe('useSiblings', () => {
     const filter = String(mockAttendees.mock.calls[0]?.[0]?.filter ?? '')
     expect(filter).toContain('status_id = 2')
     expect(filter).toContain('retired_at = ""') // NG-02: a retired row reads as deleted
+    expect(filter).toContain('session.cancelled_at = ""')
     expect(filter).toContain('session.session_type = "family"')
     expect(filter).toContain('session.session_type = "tli"')
     expect(filter).not.toContain('"adult"')

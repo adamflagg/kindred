@@ -254,7 +254,7 @@ describe('a panel whose caller does not know the cabin (the graph windows, Reque
     expect((await strip()).getByText('Bunk Birch')).toBeInTheDocument()
     expect((await strip()).queryByText('Bunk Oak')).toBeNull()
     expect(world.filters).toEqual([
-      `scenario = "plan1" && person.cm_id = ${String(PILAR)} && year = 2026`,
+      `scenario = "plan1" && person.cm_id = ${String(PILAR)} && year = 2026 && session.cancelled_at = ""`,
     ])
   })
 

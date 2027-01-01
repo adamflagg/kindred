@@ -63,7 +63,7 @@ afterAll(() => {
 })
 
 describe('plan 13 capture: weekend', () => {
-  it('lander: the weekend list box, one weekend in each of the four statuses', () => {
+  it('lander: the weekend list box, one weekend in each of the three statuses', () => {
     summaryQuery.data = {
       year: 2026,
       weekends: [
@@ -97,18 +97,6 @@ describe('plan 13 capture: weekend', () => {
             session_type: 'adult',
             start_date: '2026-10-15 07:00:00.000Z',
             end_date: '2026-10-18 07:00:00.000Z',
-          },
-          counts,
-        },
-        {
-          session: {
-            session_id: 'sess_4',
-            session_cm_id: 1000004,
-            name: "Men's Weekend",
-            session_type: 'adult',
-            start_date: '2026-11-05 07:00:00.000Z',
-            end_date: '2026-11-08 07:00:00.000Z',
-            status: 'cancelled',
           },
           counts,
         },

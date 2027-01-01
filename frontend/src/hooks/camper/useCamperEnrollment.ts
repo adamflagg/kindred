@@ -15,6 +15,7 @@ import { normalizeGender } from '../../utils/genderUtils'
 import { schoolOf } from '../../utils/typedSchool'
 
 import { sortEnrolledFirst } from '../../utils/enrollmentSort'
+import { RUNNING_FILTER } from '../../utils/cancelled'
 import { filterEnrollmentsByStatus } from '../../utils/enrollmentFilter'
 import type { Camper } from '../../types/app-types'
 import type {
@@ -63,7 +64,7 @@ export function useCamperEnrollment(
       // Query attendees — source of truth for enrollment. Teen programs
       // (scit/tli) are included so a teen-only camper's page loads.
       const attendeeTypeFilter = buildCamperDetailSessionTypeFilter()
-      const filter = `person_id = ${personCmId} && year = ${currentYear} && retired_at = "" && (${attendeeTypeFilter})`
+      const filter = `person_id = ${personCmId} && year = ${currentYear} && retired_at = "" && (${attendeeTypeFilter}) && session.${RUNNING_FILTER}`
 
       const attendees = await pb.collection<AttendeesResponse>('attendees').getFullList({
         filter,
@@ -85,7 +86,7 @@ export function useCamperEnrollment(
       // (which sync but are out-of-scope for summer views) from leaking onto a
       // summer attendee row via the AG fallback below.
       const assignmentTypeFilter = buildSummerSessionTypeFilter()
-      const assignmentFilter = `person.cm_id = ${personCmId} && year = ${currentYear} && (${assignmentTypeFilter})`
+      const assignmentFilter = `person.cm_id = ${personCmId} && year = ${currentYear} && (${assignmentTypeFilter}) && session.${RUNNING_FILTER}`
       const personAssignments = await pb
         .collection<BunkAssignmentsResponse>('bunk_assignments')
         .getFullList({

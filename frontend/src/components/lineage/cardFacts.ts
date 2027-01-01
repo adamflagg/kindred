@@ -8,7 +8,6 @@ import {
   needsCheck,
   nightsText,
   priorsOf,
-  firstSeason,
   skippedSeasons,
   refOf,
   type EditRequest,
@@ -133,9 +132,7 @@ export function statusSentence(s: Session, all: readonly Session[]): string {
       : s.via === 'same_id'
         ? `By rule: same CampMinder id as ${sameId}.`
         : "By rule: it kept last season's CampMinder id, and that session's lineage continues here."
-  const names = priors.length
-    ? priors.map(named).join(' and ')
-    : `a session from before ${firstSeason(all)}`
+  const names = priors.length ? priors.map(named).join(' and ') : 'a session that is not shown here'
   return `Continues ${names}${skipped ? `, skipping ${skipped}` : ''}. ${how}`
 }
 
