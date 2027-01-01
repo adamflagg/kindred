@@ -214,7 +214,10 @@ func takeBack(kept *core.Record, metadata map[string]any, leaving []string) {
 		surest = max(surest, confidence)
 	}
 	kept.Set("confidence_score", surest)
-	if len(sources) == 1 { // its own: it is no longer joined with anything
+	if !slices.ContainsFunc(sources, func(source any) bool { // only its own: no longer joined with anything
+		answer, _ := source.(map[string]any)
+		return answer["source_field"] != kept.GetString("source_field")
+	}) {
 		for _, key := range writtenByAJoin {
 			delete(metadata, key)
 		}

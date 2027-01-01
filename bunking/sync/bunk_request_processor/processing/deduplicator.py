@@ -125,9 +125,13 @@ def take_apart(request: BunkRequest, with_own_request: set[str]) -> None:
     metadata = request.metadata
     sources = metadata.get("merged_sources") or []
     taken = metadata.get(BEFORE_JOIN) or {}
-    for source in sources:
-        if source.get("source_field") == request.source_field and source.get("confidence_score") is not None:
-            request.confidence_score = source["confidence_score"]
+    # More than one when the answer itself says it twice: the surer one counts.
+    own = [
+        s["confidence_score"]
+        for s in sources
+        if s.get("source_field") == request.source_field and s.get("confidence_score")
+    ]
+    request.confidence_score = max(own, default=request.confidence_score)
     for key in (*_WRITTEN_BY_A_JOIN, *taken.get("added", {})):
         metadata.pop(key, None)
     if name := taken.get("name"):

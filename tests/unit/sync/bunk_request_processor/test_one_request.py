@@ -202,6 +202,14 @@ def test_a_surer_note_makes_the_one_request_surer() -> None:
     assert metadata(of(store, FORM))["merged_sources"][0]["confidence_score"] == 0.7, "its own stays known"
 
 
+def test_a_friend_named_twice_in_one_answer_keeps_the_surer_reading() -> None:
+    store = _Store()
+    night(store, ask(FORM, confidence=0.9), ask(FORM, confidence=0.7), ask(NOTES, confidence=0.8))
+    night(store, ask(INTERNAL, confidence=0.85))
+    (one,) = live(store)
+    assert (one["confidence_score"], one["source_fields"]) == (0.9, STRONGEST_FIRST[:1] + [INTERNAL, NOTES])
+
+
 @pytest.mark.parametrize(("first", "second"), [(STAFF_NOT, FORM), (FORM, STAFF_NOT), (STAFF_NOT, NOTES)])
 def test_a_hard_staff_separation_stays_apart(first: str, second: str) -> None:
     store = _Store()
