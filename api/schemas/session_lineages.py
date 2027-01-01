@@ -54,6 +54,9 @@ class ExplorerSession(BaseModel):
     # Linked to its own id's last season, with a row. Usually a person confirmed that link; the row of a part can also
     # come from an edit of another session, and it does not say which, so this alone does not mean somebody checked it.
     kept: bool
+    # The page offers Unlink: a saved link to another id whose Unlink the planner takes. Always False for a kept link,
+    # without asking the planner, which would take a rare few: "Not the same session" is the edit that breaks those.
+    can_unlink: bool
     not_same: str | None  # marked new although its id ran last season: that session's name
     check: Literal["renamed", "inherited_offset"] | None  # linked, but nobody has looked since it changed
     role: str

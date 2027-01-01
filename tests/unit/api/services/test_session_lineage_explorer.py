@@ -4,6 +4,7 @@ The read rule has its own tests (tests/unit/test_session_lineage.py); these chec
 
 from __future__ import annotations
 
+import random
 from typing import Any
 
 import pytest
@@ -13,7 +14,7 @@ from api.services import session_lineage_explorer
 from api.services.financial_aid_program_labels import BMITZVAH_FALLBACK, FAMILY_WORDS
 from api.services.session_lineage_explorer import EXPLORER_FIRST_SEASON, explorer_payload
 from bunking.session_lineage import SCOPE_TYPES
-from bunking.session_lineage_edits import EditRefused, EditRequest, plan_edit
+from bunking.session_lineage_edits import Action, EditRefused, EditRequest, plan_edit
 from tests.unit.test_session_lineage_edits import after, r
 from tests.unit.test_session_lineage_edits import s as plain
 
@@ -221,6 +222,106 @@ def test_a_kept_link_breaks_with_new_and_never_with_unlink() -> None:
         plan_edit(rows, sessions, EditRequest("unlink", 2027, 9100001))
     apart = after(rows, plan_edit(rows, sessions, EditRequest("new", 2027, 9100001)))
     assert by_id(apart, sessions)["2027:9100001"].state == "new"
+
+
+def refuses_unlink(rows: list[Any], sessions: list[Any], session: ExplorerSession) -> bool:
+    try:
+        plan_edit(rows, sessions, EditRequest("unlink", session.year, session.cm_id))
+    except EditRefused:
+        return True
+    return False
+
+
+def test_a_link_by_rule_to_another_id_that_was_kept_cannot_be_unlinked() -> None:
+    """Last season's session with the same id is a duplicate, so the rule links to the one it copies. Keep the link
+    writes a row, and without that row the rule makes the same link again."""
+    sessions = [s(2026, 9100003, "Winter A"), s(2026, 9100004, "Winter B"), s(2027, 9100004, "Winter C")]
+    rows = [r(2026, 9100003, "SUM:winter"), r(2026, 9100004, "SUM:winter", "duplicate")]
+    by_rule = by_id(rows, sessions)["2027:9100004"]
+    assert (by_rule.link, by_rule.via, by_rule.can_unlink) == ("rule", "id_lineage", False)
+    rows = after(rows, plan_edit(rows, sessions, EditRequest("keep", 2027, 9100004)))
+    found = by_id(rows, sessions)["2027:9100004"]
+    assert (found.prev, found.link, found.kept) == (["2026:9100003"], "hand", False)
+    assert refuses_unlink(rows, sessions, found)
+    assert found.can_unlink is False
+    apart = after(rows, plan_edit(rows, sessions, EditRequest("new", 2027, 9100004)))
+    assert by_id(apart, sessions)["2027:9100004"].state == "new"
+
+
+def test_a_link_to_another_id_can_be_unlinked_and_a_kept_or_missing_link_cannot() -> None:
+    sessions = [
+        s(2026, 9100001, "Session A"),
+        s(2026, 9100002, "Session B"),
+        s(2027, 9100001, "Session A"),
+        s(2027, 9100003, "Session C"),
+        s(2027, 9100004, "Session D"),
+        s(2027, 9100005, "Session E"),
+    ]
+    rows: list[Any] = []
+    for edit in (
+        EditRequest("link", 2027, 9100003, (2026, 9100002)),
+        EditRequest("keep", 2027, 9100001),
+        EditRequest("new", 2027, 9100004),
+    ):
+        rows = after(rows, plan_edit(rows, sessions, edit))
+    found = by_id(rows, sessions)
+    assert {key for key, session in found.items() if session.can_unlink} == {"2027:9100003"}
+    assert not refuses_unlink(rows, sessions, found["2027:9100003"])
+
+
+def test_a_link_whose_place_in_its_old_history_is_taken_cannot_be_unlinked() -> None:
+    """The planner refuses this unlink for another reason: what follows the session would land on a taken place."""
+    sessions = [
+        s(2025, 9100001, "Session A"),
+        s(2026, 9100002, "Session B"),
+        s(2027, 9100002, "Session B"),
+        s(2027, 9100003, "Session C"),
+    ]
+    rows = [
+        r(2026, 9100002, "SUM:a"),
+        r(2025, 9100001, "SUM:a"),
+        r(2027, 9100003, "SUM:a"),
+        r(2027, 9100002, "ID:9100002"),
+    ]
+    found = by_id(rows, sessions)["2026:9100002"]
+    assert (found.link, found.kept) == ("hand", False)
+    with pytest.raises(EditRefused, match="Change one of them first"):
+        plan_edit(rows, sessions, EditRequest("unlink", 2026, 9100002))
+    assert found.can_unlink is False
+
+
+def test_can_unlink_is_what_the_planner_answers_in_any_table_edits_can_make() -> None:
+    """The page tries each link with only the ids joined to it; the planner reads the whole table."""
+    rng = random.Random(7)
+    actions: list[Action] = ["link", "link", "link", "keep", "new", "mark_duplicate", "set_season"]
+    seen = {True: 0, False: 0}
+    for _ in range(200):
+        sessions = [
+            s(year, cm_id, f"Session {cm_id % 10}{rng.choice(['', ' Plus'])}", start=start)
+            for year in range(2022, 2027)
+            for cm_id, start in ((9100001, "06-20"), (9100002, "06-20"), (9100003, "01-10"), (9100004, "06-20"))
+            if rng.random() < 0.8
+        ]
+        rows: list[Any] = []
+        for _ in range(6):
+            action = rng.choice(actions)
+            subject, target = rng.choice(sessions), rng.choice(sessions)
+            edit = EditRequest(
+                action,
+                subject.year,
+                subject.cm_id,
+                target=(target.year, target.cm_id) if action == "link" else None,
+                lineage_season=subject.year - 1 if action == "set_season" else None,
+            )
+            try:
+                rows = after(rows, plan_edit(rows, sessions, edit))
+            except EditRefused:
+                continue
+        for session in by_id(rows, sessions).values():
+            if session.link == "hand" and not session.kept:
+                assert session.can_unlink is not refuses_unlink(rows, sessions, session), session.id
+                seen[session.can_unlink] += 1
+    assert min(seen.values()) > 10
 
 
 def test_check_covers_a_rename_with_no_row_a_drifted_row_and_an_inherited_offset() -> None:

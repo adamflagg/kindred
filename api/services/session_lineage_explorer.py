@@ -32,7 +32,7 @@ from bunking.session_lineage import (
     _is_retired,
     session_order,
 )
-from bunking.session_lineage_edits import EditPlan, Ref, StoredRow, holder_ids, linked_to
+from bunking.session_lineage_edits import EditPlan, Ref, StoredRow, holder_ids, linked_to, unlinkable
 
 EXPLORER_FIRST_SEASON: Final = 2022
 
@@ -89,6 +89,15 @@ class _Explorer:
         """Last season's session with the same CampMinder id and type: the one the rule takes a history from."""
         before = self.live.get((ref[0] - 1, ref[1]))
         return before if before is not None and before.session_type == self.live[ref].session_type else None
+
+    def by_id(self, ref: Ref) -> bool:
+        """It is linked to the same id's own last season: what the rule itself would link to."""
+        before = self.last_season(ref)
+        return before is not None and _ref(before) in self.links[ref]
+
+    def to_another_id(self) -> list[Ref]:
+        """The sessions shown with a saved link that is not a kept one: the links the page can offer Unlink for."""
+        return [ref for ref in self.shown if self.state(ref) == "linked" and ref in self.rows and not self.by_id(ref)]
 
     # -- one session's facts -----------------------------------------------------------------------------------------
 
@@ -264,6 +273,7 @@ def explorer_payload(rows: Sequence[StoredRow], sessions: Sequence[Any]) -> Sess
     groups, riders = page.groups(order), _riders(sessions)
     seasons = list(range(EXPLORER_FIRST_SEASON, page.newest + 1))
     shown = set(page.shown)
+    can_unlink = unlinkable(rows, sessions, page.to_another_id())
     placed = dict.fromkeys(seasons, 0)
     served: list[ExplorerSession] = []
     for ref in order:
@@ -274,9 +284,7 @@ def explorer_payload(rows: Sequence[StoredRow], sessions: Sequence[Any]) -> Sess
         state = page.state(ref)
         linked = state == "linked"
         links = page.links[ref] if linked else ()
-        before = page.last_season(ref)
-        # The same id's own last season: what the rule itself would link to.
-        by_id = before is not None and _ref(before) in links
+        by_id = linked and page.by_id(ref)
         served.append(
             ExplorerSession(
                 id=_id(ref),
@@ -299,6 +307,7 @@ def explorer_payload(rows: Sequence[StoredRow], sessions: Sequence[Any]) -> Sess
                 state=state,
                 marker=page.marker(ref),
                 kept=row is not None and by_id,
+                can_unlink=ref in can_unlink,
                 not_same=page.not_same(ref) if state == "new" else None,
                 check=page.check(ref) if linked else None,
                 role=lineage.role,

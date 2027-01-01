@@ -25,6 +25,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, fields, replace
+from itertools import chain
 from typing import Any, Final, Literal
 
 from bunking.session_lineage import (
@@ -555,9 +556,48 @@ def _set_season(table: _Table, subject: Ref, season: int | None) -> None:
 def plan_edit(rows: Sequence[StoredRow], sessions: Sequence[Any], edit: EditRequest) -> EditPlan:
     """The row changes for one edit and everything else they move. `sessions` is every `camp_sessions` row, of every
     type and season. Raises `EditRefused` with the words staff read."""
-    subject: Ref = (edit.year, edit.cm_id)
     before = _Table(rows, sessions)
-    table = _Table(rows, sessions)
+    return _difference(before, _edited(before, edit), (edit.year, edit.cm_id), table_revision(rows))
+
+
+def unlinkable(rows: Sequence[StoredRow], sessions: Sequence[Any], refs: Iterable[Ref]) -> frozenset[Ref]:
+    """Those of `refs` whose Unlink `plan_edit` would take.
+
+    Each is tried with only the ids it can touch: an Unlink writes no new key, so nothing outside the ids joined to its
+    own by a row's key can change the answer. The whole table for every one would take seconds.
+    """
+    ids_of: dict[str, set[int]] = {}  # a key -> every id joined to it; joined keys share one set
+    for cm_id, key in chain(
+        ((int(s.cm_id), f"{ID_KEY_PREFIX}{int(s.cm_id)}") for s in sessions),
+        ((row.session_cm_id, row.lineage_key) for row in rows),
+    ):
+        ids = ids_of.setdefault(f"{ID_KEY_PREFIX}{cm_id}", {cm_id})
+        ids.add(cm_id)
+        others = ids_of.setdefault(key, ids)
+        if others is not ids:
+            ids |= others
+            ids_of.update({k: ids for k, found in ids_of.items() if found is others})
+
+    found: set[Ref] = set()
+    tables: dict[int, _Table] = {}
+    for ref in refs:
+        ids = ids_of[f"{ID_KEY_PREFIX}{ref[1]}"]
+        if (before := tables.get(id(ids))) is None:
+            before = tables[id(ids)] = _Table(
+                [row for row in rows if row.session_cm_id in ids], [s for s in sessions if int(s.cm_id) in ids]
+            )
+        try:
+            _edited(before, EditRequest("unlink", *ref))
+        except EditRefused:
+            continue
+        found.add(ref)
+    return frozenset(found)
+
+
+def _edited(before: _Table, edit: EditRequest) -> _Table:
+    """The table with the edit made, `before` left as it was. Raises `EditRefused`."""
+    subject: Ref = (edit.year, edit.cm_id)
+    table = _Table(list(before.stored.values()), before.sessions)
     was = before.lineages.lineage_of(*subject)
     marker_edit = edit.action in ("mark_placeholder", "mark_duplicate", "clear_marker")
     if subject not in table.live or (was is None and not marker_edit):
@@ -596,7 +636,7 @@ def plan_edit(rows: Sequence[StoredRow], sessions: Sequence[Any], edit: EditRequ
         raise EditRefused(_BY_RULE)
     if edit.action == "undo_new" and subject in table.rows and was and now and was.key == now.key:
         raise EditRefused(_NOT_NEW)
-    return _difference(before, table, subject, table_revision(rows))
+    return table
 
 
 def _difference(before: _Table, after: _Table, subject: Ref, revision: str) -> EditPlan:

@@ -5445,6 +5445,10 @@ export type ExplorerSession = {
    */
   kept: boolean
   /**
+   * Can Unlink
+   */
+  can_unlink: boolean
+  /**
    * Not Same
    */
   not_same: string | null
