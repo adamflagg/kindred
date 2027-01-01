@@ -74,8 +74,9 @@ var accessCollections = map[string]string{
 
 // managementAllowlist is every collection the Manage menu writes directly
 // through PocketBase (spec §4.2 step 5): `config` from the Configuration and
-// Registration tabs, a session's `cancelled_at` (migration 1500000306), and the
-// lodging registry from Family Camp Lodging (frontend/src/services/lodgingCrud.ts). A Go constant on purpose: changing
+// Registration tabs, a session's `cancelled_at` (migration 1500000306), and
+// the lodging registry from Family Camp Lodging
+// (frontend/src/services/lodgingCrud.ts). A Go constant on purpose: changing
 // it takes a PR, never a GUI setting (owner preference). TestManagementAllowlist
 // pins it; update both together.
 var managementAllowlist = []string{
