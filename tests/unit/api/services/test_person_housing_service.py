@@ -273,16 +273,16 @@ class TestTeenProgramCabins:
     async def test_a_teen_bunk_that_is_a_whole_building_counts_as_a_cabin(self) -> None:
         """The sync never places anybody by a `building` line, but a page may show it."""
         repo = _repo(
-            fetch_person_teen_assignments=[_teen_row(2025, SCIT, "scit", "Teen Village")],
+            fetch_person_teen_assignments=[_teen_row(2025, SCIT, "scit", "Larkspur Lodge")],
             fetch_all_units=[
-                SimpleNamespace(id="u8", code="teen-village", name="Teen Village", year=2026, parent_unit="")
+                SimpleNamespace(id="u8", code="larkspur-lodge", name="Larkspur Lodge", year=2026, parent_unit="")
             ],
-            fetch_name_meanings=[_line(2025, "teen village", "teen-village")],
+            fetch_name_meanings=[_line(2025, "larkspur lodge", "larkspur-lodge")],
         )
 
         result = await PersonHousingService(repo).build_person_housing(PERSON)
 
-        assert [t.cabin_name for t in result.teen_cabins] == ["Teen Village"]
+        assert [t.cabin_name for t in result.teen_cabins] == ["Larkspur Lodge"]
 
     @pytest.mark.asyncio
     async def test_a_program_group_the_registry_cannot_resolve_is_left_out(self) -> None:
