@@ -446,6 +446,29 @@ def test_a_mark_changes_no_stored_request(summer: Summer, monkeypatch: pytest.Mo
     assert reads(boy_and_girl) == ("declined", "boy_and_girl", summer.gone)
 
 
+def test_a_friend_who_left_the_session_that_runs_is_not_held_there_by_the_cancelled_one(
+    summer: Summer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without the mark the request would move to the other session they share. That one is cancelled, so it is
+    declined, as for any friend who left: an approved one would stay on the board for somebody who is not there."""
+    from bunking.sync.bunk_request_processor.orchestrator import target_enrollment_reconcile
+
+    monkeypatch.setattr(target_enrollment_reconcile, "pacific_today", lambda: date(YEAR, 3, 1))  # before the summer
+    one, _ = summer.camper("Pilar Birdsong", summer.runs_row, summer.gone_row)
+    friend, _ = summer.camper("Quiana Voss", summer.gone_row)  # was in both
+    left = summer.request(one, friend, summer.runs, disposition_reason="exact_match")
+    summer.mark()
+
+    target_enrollment_reconcile.run_target_reconcile_phase(summer.pb, YEAR)
+    row = summer.row("bunk_requests", left)
+    assert (row.status, row.disposition_reason, row.session_id) == ("declined", "target_not_attending", summer.runs)
+
+    summer.mark(on=False)
+    target_enrollment_reconcile.run_target_reconcile_phase(summer.pb, YEAR)
+    row = summer.row("bunk_requests", left)
+    assert (row.status, row.session_id) == ("pending", summer.gone)  # back for staff, where both are
+
+
 @pytest.mark.asyncio
 async def test_friends_from_a_cancelled_session_of_last_year_are_not_joined(summer: Summer) -> None:
     import networkx as nx

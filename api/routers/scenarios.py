@@ -96,8 +96,8 @@ def _expanded_session(scenario_record: Any) -> Any:
 
 
 async def _plan_of_a_running_session(scenario_id: str) -> Any:
-    """The plan, its session expanded. One of a cancelled session is not found, like the session itself: nothing may
-    change or delete it while the mark is on, or taking the mark off would not bring it back."""
+    """The plan, its session expanded. One of a cancelled session is not found, like the session itself: these
+    routes don't change or delete it while the mark is on, or taking the mark off would not bring it back."""
     scenario = await asyncio.to_thread(pb.collection(SAVED_SCENARIOS).get_one, scenario_id, {"expand": "session"})
     if is_cancelled(_expanded_session(scenario)):
         raise HTTPException(status_code=404, detail=f"Scenario {scenario_id} was not found")

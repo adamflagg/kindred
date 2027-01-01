@@ -347,7 +347,7 @@ def run_target_reconcile_phase(pb_client: Any, year: int) -> dict[str, int]:
 
     active_sessions_by_cm_id: dict[int, set[int]] = {}
     before_marks: dict[int, set[int]] = {}  # the same with the sessions staff marked cancelled
-    any_marked = False
+    marked: set[int] = set()
     bunking_session_ids: set[int] = set()
     sessions_over: set[int] = set()
     all_gender_sessions: set[int] = set()
@@ -362,7 +362,7 @@ def run_target_reconcile_phase(pb_client: Any, year: int) -> dict[str, int]:
             continue
         before_marks.setdefault(int(person_id), set()).add(session_cm_id)
         if is_cancelled(_session(a)):
-            any_marked = True
+            marked.add(session_cm_id)
         else:
             active_sessions_by_cm_id.setdefault(int(person_id), set()).add(session_cm_id)
         if person := get_person_from_expand(a):
@@ -410,10 +410,11 @@ def run_target_reconcile_phase(pb_client: Any, year: int) -> dict[str, int]:
         genders=genders,
         all_gender_sessions=all_gender_sessions,
     )
-    if any_marked:
+    if marked:
         # Marking a session cancelled changes no stored request, or taking the mark off could not bring back what
         # staff approved. So only what enrollment alone also changes is changed, and for the same reason: the two that
-        # say where the friend is not are alike here, as either comes back when the friend does.
+        # say where the friend is not are alike here, as either comes back when the friend does. Nothing moves into a
+        # cancelled session, so a friend who left this one is not held here by another they shared.
         def same_change(a: TargetReconcileAction) -> tuple[str, str, str]:
             return a.bunk_request_id, a.action, "" if a.reason in _REOPEN_ELIGIBLE_REASONS else a.reason
 
@@ -423,7 +424,7 @@ def run_target_reconcile_phase(pb_client: Any, year: int) -> dict[str, int]:
                 bunk_requests=br_dicts,
                 active_sessions_by_cm_id=before_marks,
                 bunking_session_ids=bunking_session_ids,
-                sessions_over=sessions_over,
+                sessions_over=sessions_over | marked,
                 genders=genders,
                 all_gender_sessions=all_gender_sessions,
             )
