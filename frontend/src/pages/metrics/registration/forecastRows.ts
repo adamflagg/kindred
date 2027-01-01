@@ -3,6 +3,7 @@ import type { useTableSort } from '../../../hooks/useTableSort'
 import type { ApiProgramForecast } from '../../../types/api-types'
 import type { ForecastOutsideRow, SessionForecast } from '../../../types/forecast'
 import type { ForecastSection } from '../../../utils/forecastUtils'
+import { formatCount } from '../../../utils/numberFormat'
 import { sessionName } from '../../../utils/sessionName'
 import type { SortValue } from '../../../utils/tableSort'
 import { vsPriorLabel, type PriorBasis } from './forecastFormat'
@@ -114,7 +115,7 @@ export type CsvFigures = Pick<
   | 'revenue_delta'
   | 'revenue_pct'
 > &
-  Pick<SessionForecast, 'max'>
+  Pick<SessionForecast, 'max' | 'compared_enrolled' | 'split_with'>
 export type CsvLine = Array<string | number | null>
 
 export interface CsvColumns {
@@ -122,10 +123,23 @@ export interface CsvColumns {
   readonly showPrior: boolean
   /** Set with the weekend programs in the file: only they have the column. */
   readonly withInfants: boolean
+  /** What a split session's line calls the ones it is compared together with; their own names without it. */
+  readonly short?: ((name: string) => string) | undefined
 }
 
+/** Whose campers the row's change counts, when not just its own; null when it is. */
+export const comparedWords = (
+  row: Pick<SessionForecast, 'compared_enrolled' | 'split_with'>,
+  short: (name: string) => string
+): string | null =>
+  row.compared_enrolled == null
+    ? null
+    : `${formatCount(row.compared_enrolled)} ${
+        row.split_with ? `together with ${row.split_with.map(short).join(' and ')}` : 'compared'
+      }`
+
 export function csvLine(
-  { withSection, showPrior, withInfants }: CsvColumns,
+  { withSection, showPrior, withInfants, short = (name) => name }: CsvColumns,
   section: string,
   name: string,
   /** Null: a line of prior figures alone. */
@@ -135,9 +149,10 @@ export function csvLine(
     'prior_year_count' | 'participants_vs_prior_year' | 'two_year_prior_count'
   > | null = now
 ): CsvLine {
+  const compared = showPrior && now ? comparedWords(now, short) : null
   return [
     ...(withSection ? [section] : []),
-    name,
+    compared ? `${name} (${compared})` : name,
     now?.participant_goal ?? null,
     now?.max ?? null,
     now?.enrolled ?? null,
@@ -205,6 +220,7 @@ export function forecastCsvRows(
     grandTotal: SessionForecast | null
     showPrior: boolean
     withInfants?: boolean
+    short?: CsvColumns['short']
   }
 ): CsvLine[] {
   const { year, grandTotal } = options

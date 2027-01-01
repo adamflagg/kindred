@@ -215,6 +215,7 @@ export default function ForecastPage() {
     withSection: showSectionHeadings || withPrograms,
     showPrior,
     withInfants: withPrograms,
+    short: read.short(currentYear),
   }
 
   return (

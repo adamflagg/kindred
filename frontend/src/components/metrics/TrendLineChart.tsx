@@ -86,9 +86,12 @@ export function TrendLineChart({
         return {
           ...base,
           cancelled: yearData.total_cancelled ?? 0,
-          // null = nobody enrolled that year: no rate, so no point on the line (a gap, not 0 or 100)
+          // null = nobody enrolled that year, or its cancellations could not be read: no rate, so no point on the
+          // line (a gap, not 0 or 100)
           cancellation_rate:
-            yearData.cancellation_rate === null ? null : (yearData.cancellation_rate ?? 0),
+            yearData.cancellation_rate === null || yearData.has_cancellation_data === false
+              ? null
+              : (yearData.cancellation_rate ?? 0),
         }
       }),
     [data, metric]

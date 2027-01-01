@@ -317,6 +317,13 @@ describe('actionsFor (spec 4.10)', () => {
     expect(actionsFor(s, [p, s])[1]!.request?.action).toBe('unlink')
   })
 
+  // The server refuses to unlink it: without its row, its CampMinder id makes the same link again.
+  it('linked by its own id and kept: Change link, Not the same session, never Unlink', () => {
+    const s = session(2027, 9100001, { prev: [p.id], link: 'hand', via: null, kept: true })
+    expect(labels(s)).toEqual(['Change link', 'Not the same session'])
+    expect(actionsFor(s, [p, s])[1]!.request?.action).toBe('new')
+  })
+
   it('linked by rule: Change link, Not the same session (a "new" request)', () => {
     const s = session(2027, 9100001, { prev: [p.id] })
     expect(labels(s)).toEqual(['Change link', 'Not the same session'])

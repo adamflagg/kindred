@@ -243,6 +243,26 @@ describe('TrendLineChart — cancellation rate axis and years with nobody enroll
     expect(capturedChartData.map((d) => d['cancellation_rate'])).toEqual([13, null, 30])
   })
 
+  it('leaves a year whose cancellations could not be read off the line: a gap, not a 0', () => {
+    const unread = { ...year(2025, 800, 0, 0), has_cancellation_data: false }
+    const data = [year(2024, 1000, 150, 12), unread, year(2026, 700, 90, 11)]
+    render(<TrendLineChart data={data} title="Cancellation Rate" metric="cancellation_rate" />)
+    expect(capturedChartData.map((d) => d['cancellation_rate'])).toEqual([12, null, 11])
+  })
+
+  it('keeps a measured 0, and a year that does not say whether it was read', () => {
+    const silent = year(2025, 800, 40, 4.8)
+    delete silent.has_cancellation_data
+    render(
+      <TrendLineChart
+        data={[year(2024, 1000, 0, 0), silent]}
+        title="Cancellation Rate"
+        metric="cancellation_rate"
+      />
+    )
+    expect(capturedChartData.map((d) => d['cancellation_rate'])).toEqual([0, 4.8])
+  })
+
   it("keeps the axis off the empty year's cancelled count", () => {
     const data = [year(2019, 1000, 150, 13), year(2020, 0, 1250, null)]
     render(<TrendLineChart data={data} title="Cancellation Rate" metric="cancellation_rate" />)

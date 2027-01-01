@@ -18,6 +18,7 @@ import { deltaColor, fmt, fmtPct, fmtSigned, pctColor, vsPriorLabel } from './fo
 import { ForecastFrame, ForecastSortHead, NoMax, type ForecastRead } from './forecastParts'
 import {
   cabinLabel,
+  comparedWords,
   outsideChange,
   outsideLabel,
   type ForecastField,
@@ -222,6 +223,7 @@ export function SessionRow({
   kind?: 'session' | 'cabin' | 'total'
 }) {
   const muted = kind === 'cabin'
+  const compared = read.showPrior ? comparedWords(row, read.short(read.year)) : null
   return (
     <FigureRow
       row={row}
@@ -229,14 +231,7 @@ export function SessionRow({
       name={
         <>
           {muted ? <span className="pl-2 text-xs">{name}</span> : name}
-          {row.compared_enrolled != null && read.showPrior && (
-            <span className={`${ROW_WORDS} block`}>
-              {formatCount(row.compared_enrolled)}{' '}
-              {row.split_with
-                ? `together with ${row.split_with.map(read.short(read.year)).join(' and ')}`
-                : 'compared'}
-            </span>
-          )}
+          {compared && <span className={`${ROW_WORDS} block`}>{compared}</span>}
         </>
       }
       max={row.max == null ? <NoMax /> : formatCount(row.max)}
