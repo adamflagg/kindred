@@ -830,8 +830,6 @@ func newQuestRegistrationsCreateOnlyFixture(t *testing.T) (core.App, createOnlyR
 }
 
 // TestQuestRegistrationsClosedSeasonCreatesButNeverUpdates: see the camper_dietary test.
-// This job has no comparison of its own, so a stored row that already matches is counted as
-// skipped rather than as an update left out.
 func TestQuestRegistrationsClosedSeasonCreatesButNeverUpdates(t *testing.T) {
 	t.Parallel()
 	for _, mode := range allCreateOnlyModes {
