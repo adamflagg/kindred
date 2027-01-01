@@ -5,12 +5,23 @@ The runs are the real ones over an in-memory PocketBase. Only the AI's reading o
 """
 
 from typing import Any
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from bunking.sync.bunk_request_processor.core.models import ParsedRequest, ParseRequest, ParseResult, RequestType
+from bunking.sync.bunk_request_processor.core.models import (
+    ParsedRequest,
+    ParseRequest,
+    ParseResult,
+    Person,
+    RequestType,
+)
+from bunking.sync.bunk_request_processor.resolution.interfaces import ResolutionResult
 from bunking.sync.bunk_request_processor.services.phase1_parse_service import Phase1ParseService
+from bunking.sync.bunk_request_processor.services.phase2_resolution_service import (
+    Phase2ResolutionService,
+    ResolutionCase,
+)
 from bunking.sync.bunk_request_processor.services.phase3_disambiguation_service import Phase3DisambiguationService
 
 from .test_changed_answers import (
@@ -76,7 +87,9 @@ def camp() -> _Camp:
 
 def _saved(camp: _Camp) -> list[tuple[int | None, str]]:
     """(friend, status) of every stored request; None for a name matched to nobody."""
-    return [(r["requestee_id"] if r["requestee_id"] > 0 else None, r["status"]) for r in camp.requests().values()]
+    return [
+        (r["requestee_id"] if (r["requestee_id"] or 0) > 0 else None, r["status"]) for r in camp.requests().values()
+    ]
 
 
 @pytest.mark.asyncio
@@ -127,7 +140,7 @@ async def test_she_is_found_in_the_campers_second_session(camp: _Camp) -> None:
         ("Quiana Vosse", 2, ""),
         ("Quiana Thistlewood-Voss", 2, ""),
         ("Quianna Voss", 2, ""),
-        ("Quiana Birdsong", 2, '[{"first": "Juno", "last": "Voss"}]'),
+        ("Quiana Birdsong", 2, '[{"first": "Greta", "last": "Voss"}]'),
     ],
     ids=[
         "waitlisted",
@@ -159,3 +172,40 @@ async def test_two_campers_of_that_name_are_matched_as_in_any_other_note(camp: _
     camp.answer(NOTE, FIGHT)
 
     assert await _run(camp, "Quiana Voss") == ["Quiana Voss"]
+
+
+@pytest.mark.asyncio
+async def test_a_note_that_quotes_its_own_camper_does_not_match_another_of_that_name(camp: _Camp) -> None:
+    camp.friend(QUIANA_VOSS, "Pilar Birdsong", FIRST)
+    camp.answer(NOTE, "Pilar Birdsong said they fight.")
+
+    await _run(camp, "Pilar Birdsong")
+
+    assert _saved(camp) == [(None, "pending")]
+
+
+def test_a_refused_near_match_still_shows_which_strategies_ran() -> None:
+    near = Person(cm_id=QUIANA_VOSS, first_name="Quiana", last_name="Vosse")
+    tried = [{"strategy": "exact_match"}]
+    found = ResolutionResult(person=near, confidence=0.9, method="exact_match")
+    found.metadata = {"pipeline_strategies_tried": tried}
+    pipeline = MagicMock()
+    pipeline.batch_resolve.return_value = [found]
+    service = Phase2ResolutionService(pipeline, staff_name_filter=lambda _: True, is_enrolled=lambda _: True)
+    parsed = ParsedRequest(
+        raw_text=FIGHT,
+        request_type=RequestType.NOT_BUNK_WITH,
+        target_name="Quiana Voss",
+        age_preference=None,
+        source_field=NOTE,
+        confidence=0.95,
+        csv_position=0,
+        metadata={},
+    )
+    case = ResolutionCase(ParseResult(parsed_requests=[parsed], is_valid=True, parse_request=MagicMock()))
+
+    service._resolve_batch([case])
+
+    [result] = case.resolution_results
+    assert (result.person, result.method) == (None, "staff_filtered")
+    assert result.metadata == {"filtered_name": "Quiana Voss", "pipeline_strategies_tried": tried}

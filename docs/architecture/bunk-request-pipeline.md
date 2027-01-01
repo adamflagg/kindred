@@ -393,7 +393,8 @@ Tried in order before the resolution pipeline. First match wins.
 ```text
 A. STAFF NAME FILTER
    └─ IF target is in detected staff/parent name set (notes fields only):
-       ├─ IF the pipeline finds only enrolled campers with exactly that full name: keep its result
+       ├─ IF the pipeline finds only enrolled campers with exactly that full name,
+       │      and it is not the requester's own name: keep its result
        └─ ELSE confidence=0.0, method="staff_filtered", no other fast path, no Phase 3
 
 B. PRIOR BUNKMATE RESOLUTION (if "last year" keywords detected)

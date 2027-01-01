@@ -323,6 +323,8 @@ class TestStripNaPrefix:
         assert strip_na_prefix("Na-Young Voss") is None
         assert strip_na_prefix("NA-younger") == "younger"
         assert strip_na_prefix("Na-younger") == "younger"
+        assert strip_na_prefix("Na-Older kids please") == "Older kids please"
+        assert strip_na_prefix("Na-Same age or older") == "Same age or older"
 
     def test_case_insensitive(self):
         from bunking.sync.bunk_request_processor.shared.constants import strip_na_prefix

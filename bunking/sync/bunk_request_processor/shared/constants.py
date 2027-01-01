@@ -155,8 +155,11 @@ def is_no_preference(text: str) -> bool:
 # Captures the text after the N/A prefix for continued processing
 # Examples: "N/A; their own grade/younger" -> "their own grade/younger"
 #           "N/A- same age or older" -> "same age or older"
-# Not a name: "Na-Young Voss" stays whole
-NA_PREFIX_PATTERN: Pattern[str] = re.compile(r"^(?!(?-i:Na-[A-Z]))n/?a\s*[;:\-\u2013\u2014,]\s*(.+)$", re.IGNORECASE)
+# A name stays whole: "Na-Young Voss", but not "Na-Older kids"
+NA_PREFIX_PATTERN: Pattern[str] = re.compile(
+    r"^(?!(?-i:Na-(?=[A-Z]))(?!(?:same|older|younger|their|own|any|no|none|prefer\w*)\b))n/?a\s*[;:\-\u2013\u2014,]\s*(.+)$",
+    re.IGNORECASE,
+)
 
 
 def strip_na_prefix(text: str) -> str | None:

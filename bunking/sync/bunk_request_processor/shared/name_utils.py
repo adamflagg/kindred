@@ -161,31 +161,36 @@ def normalize_name(name: str) -> str:
 # What joins the parts of one name: "Mary-Kate", "D'Angelo", "J.J.". Not a slash: "N/A" is no name.
 _NAME_JOINERS = "-\u2010\u2011'\u2018\u2019\u02bc`."
 _JOINERS_RE = re.compile(f"[{re.escape(_NAME_JOINERS)}]")
+_PLAIN_LETTERS = str.maketrans({"\u00f8": "o", "\u0142": "l", "\u0111": "d", "\u00e6": "ae"})  # no accent to take off
+_NOT_APPLICABLE_RE = re.compile(r"n\W*a\W*")
 _OTHER_PUNCTUATION_RE = re.compile(rf"[^\w\s{re.escape(_NAME_JOINERS)}]")
 
 
 def _fold(text: str) -> str:
     """Lowercase, without accents, and with " | " for all punctuation but what joins a name."""
     bare = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
-    return _OTHER_PUNCTUATION_RE.sub(" | ", bare.lower())
+    return _OTHER_PUNCTUATION_RE.sub(" | ", bare.lower().translate(_PLAIN_LETTERS))
 
 
 def is_name_in_text(name: str, text: str) -> bool:
     """Whether any part of the name stands in the text as a whole word, however either side punctuates it.
 
-    "Mary-Kate" is found in "Mary Kate" and "Marykate", "Anais" in "Anaïs", "J.J." in "JJ" and "J J". A part of
-    one letter proves nothing by itself ("a", "I"), so initials count only side by side.
+    "Mary-Kate" is found in "Mary Kate" and "Marykate", "Anais" in "Anaïs", "J.J." in "JJ" and "J J", and the other
+    way round. A part of one letter proves nothing by itself ("a", "I"), so initials count only side by side.
     """
-    folded_name, folded_text = _fold(name).replace("|", " "), _fold(text)
-    words = _JOINERS_RE.sub(" ", folded_text).split()  # the "|" stays: initials do not run across it
+    folded_name, folded_text = _fold(name).replace("|", " ").strip(), _fold(text)
+    words = _JOINERS_RE.sub(" ", folded_text).split()  # the "|" stays: a name does not run across it
+    if _NOT_APPLICABLE_RE.fullmatch(folded_name):
+        return folded_name in words  # "N/A" is no name, but "Na" may be one
     written = {*words, *(_JOINERS_RE.sub("", token) for token in folded_text.split())}
+    for size in (2, 3):
+        for i in range(len(words) - size + 1):
+            run = "".join(words[i : i + size])
+            if len(run) == size or len(run) > 4:  # initials, or too long to be "as a" read as "Asa"
+                written.add(run)
     for token in (*folded_name.split(), folded_name):
         parts = _JOINERS_RE.sub(" ", token).split()
         joined = "".join(parts)
-        if len(joined) < 2:
-            continue
-        if joined in written or any(len(part) > 1 and part in written for part in parts):
-            return True
-        if len(joined) == len(parts) and any(words[i : i + len(parts)] == parts for i in range(len(words))):
+        if len(joined) > 1 and (joined in written or any(len(part) > 1 and part in written for part in parts)):
             return True
     return False

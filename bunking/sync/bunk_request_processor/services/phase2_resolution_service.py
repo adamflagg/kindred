@@ -198,7 +198,13 @@ class Phase2ResolutionService:
                     and parsed.source_field in NOTES_FIELDS
                     and self.staff_name_filter(parsed.target_name)
                 ):
-                    if self.is_enrolled and parse_name(parsed.target_name).is_complete:
+                    if (
+                        self.is_enrolled
+                        and parse_name(parsed.target_name).is_complete
+                        # A note that quotes its own camper must not reach another camper of that name
+                        and normalize_name(parsed.target_name)
+                        != normalize_name(parse_result.parse_request.requester_name or "")
+                    ):
                         # "Quiana Voss said" flags a camper too. The matching below decides which she is; the paths
                         # in between also take near matches, which a parent or staff member must not reach.
                         staff_unless_camper.add((case_idx, req_idx))
@@ -369,7 +375,7 @@ class Phase2ResolutionService:
 
             if (case_idx, req_idx) in staff_unless_camper and not self._names_only_enrolled(parsed, result):
                 logger.debug(f"Filtered out staff name from request: {parsed.target_name}")
-                case.resolution_results[req_idx] = self._staff_filtered(parsed)
+                case.resolution_results[req_idx] = self._staff_filtered(parsed, result)
                 self._stats["staff_filtered"] += 1
                 continue
 
@@ -399,13 +405,12 @@ class Phase2ResolutionService:
         self._generate_disambiguation_candidates(cases)
 
     @staticmethod
-    def _staff_filtered(parsed: ParsedRequest) -> ResolutionResult:
-        return ResolutionResult(
-            person=None,
-            confidence=0.0,
-            method="staff_filtered",
-            metadata={"filtered_name": parsed.target_name},
-        )
+    def _staff_filtered(parsed: ParsedRequest, refused: ResolutionResult | None = None) -> ResolutionResult:
+        """A name left to staff. `refused` is the match that did not count; the debug page shows what was tried."""
+        metadata: dict[str, Any] = {"filtered_name": parsed.target_name}
+        if refused and refused.metadata and "pipeline_strategies_tried" in refused.metadata:
+            metadata["pipeline_strategies_tried"] = refused.metadata["pipeline_strategies_tried"]
+        return ResolutionResult(person=None, confidence=0.0, method="staff_filtered", metadata=metadata)
 
     def _names_only_enrolled(self, parsed: ParsedRequest, result: ResolutionResult) -> bool:
         """Whether everybody the match found is enrolled and has exactly the written name.
