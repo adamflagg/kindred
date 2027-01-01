@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Sequence
 from datetime import date
-from typing import Any, Protocol
+from typing import Protocol
 
 from api.schemas.season_facts import SeasonFactsOut, SessionPriceOut
 from api.services.season_facts_repository import dollars, inherited_prices, paired_adult_regs
@@ -68,13 +68,6 @@ def _check(
             )
 
 
-async def approved_not_running(rules_service: Any, year: int) -> frozenset[int]:
-    """The newest approved cost section's not-running session list; empty when the season has no approved cost.
-    `rules_service` is the RAW FinancialAidRulesService (no season facts)."""
-    cost = await rules_service.latest_approved(year, ["cost"])
-    return frozenset(cost.document.cost.not_running_session_cm_ids) if cost is not None else frozenset()
-
-
 class _Repository(Protocol):
     async def fetch(self, year: int) -> SeasonFacts: ...
 
@@ -96,19 +89,16 @@ class SeasonFactsService:
         self,
         repository: _Repository,
         invalidate: Callable[[], object] | None = None,
-        not_running: Callable[[int], Awaitable[frozenset[int]]] | None = None,
     ) -> None:
-        """`invalidate` clears every server cache that reads camp_sessions; the router passes the real one.
-        `not_running` reads the season's approved not-running session list (None: every row runs)."""
+        """`invalidate` clears every server cache that reads camp_sessions; the router passes the real one."""
         self._repo = repository
         self._invalidate = invalidate
-        self._not_running = not_running
 
     async def read(self, year: int) -> SeasonFactsOut:
         facts = await self._repo.fetch(year)
         refs = await self._repo.fetch_session_refs(year)
         # A placeholder/duplicate lineage row marks a holder session (it never takes a price, and is never listed).
-        # An AG session under a holder or a not-running main is one too (the rule the aid validation applies).
+        # An AG session under a holder is one too (the rule the aid validation applies).
         holders = with_ag_children_of(await self._repo.fetch_holder_cm_ids(year), refs)
         # An AG session shows its parent's fee, and names the parent (owner, 2026-12-18): the screen shows it read-only.
         # A paired Adult Reg does the same with its weekend (2026-12-23): the screen gives it no row.
@@ -116,8 +106,6 @@ class SeasonFactsService:
         prices = inherited_prices(sorted(await self._repo.fetch_prices(year), key=lambda p: p.cm_id), refs, adult_regs)
         ag_parents = {r.cm_id: r.parent_id for r in refs if r.session_type == AG_SESSION_TYPE}
         inherits_from = ag_parents | adult_regs
-        aid_not_running = await self._not_running(year) if self._not_running is not None else frozenset()
-        not_running = with_ag_children_of(aid_not_running, refs) - holders
         return SeasonFactsOut(
             year=year,
             application_deadline=facts.application_deadline,
@@ -128,7 +116,6 @@ class SeasonFactsService:
                     price=dollars(p.price),
                     family_rate_standard=dollars(p.family_rate_standard),
                     family_rate_infant=dollars(p.family_rate_infant),
-                    not_running=p.cm_id in not_running,
                     placeholder=p.cm_id in holders,
                     inherits_from=inherits_from.get(p.cm_id),
                 )

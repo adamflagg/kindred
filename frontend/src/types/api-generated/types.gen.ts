@@ -21272,10 +21272,6 @@ export type SessionPriceOut = {
    */
   family_rate_infant: number | null
   /**
-   * Not Running
-   */
-  not_running: boolean
-  /**
    * Placeholder
    */
   placeholder: boolean

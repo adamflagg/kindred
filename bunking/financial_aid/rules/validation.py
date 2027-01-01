@@ -121,8 +121,8 @@ def _paired_adult_regs(context: ValidationContext | None) -> frozenset[int]:
 
 
 def with_ag_children_of(listed: Iterable[int], sessions: Iterable[SessionRef]) -> frozenset[int]:
-    """`listed` plus the AG sessions whose parent is in it (spec §7.1: derived, never stored). The one rule for
-    "an AG session under a not-running main is not running", shared by validation and the season-facts read."""
+    """`listed` plus the AG sessions whose parent is in it (spec §7.1: derived, never stored). The one rule for "an AG
+    session goes with its main": a cancelled one in validation, a holder in validation and the season-facts read."""
     listed_set = set(listed)
     children = {r.cm_id for r in sessions if r.parent_id in listed_set and r.session_type == "ag"}
     return frozenset(listed_set | children)
