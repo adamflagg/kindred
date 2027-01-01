@@ -16,8 +16,8 @@ const noneOpen = (client: QueryClient) =>
 /**
  * Waits until every read the page makes has answered and is drawn, with the reads an answer leads to. For the first
  * page a test file draws: on a busy machine that drawing alone can use up the one second `findBy` and `waitFor` allow,
- * so they gave up on a page that was still on its way. This waits for the answers themselves, however long the drawing
- * takes. Not for a test that holds a read back: that one never answers.
+ * so they gave up on a page that was still on its way. This waits for the answers themselves, with no limit but the
+ * test's own. Not for a test that holds a read back: that one never answers.
  */
 export async function everyReadIn(client: QueryClient): Promise<void> {
   let heard = 0

@@ -1,7 +1,7 @@
 /**
  * PERSON-RETIRE (owner ruling OD-08 = a, "the mix"): the All Campers session dropdown is where staff CHOOSE, so a
  * session CampMinder no longer returns is not offered. The roster itself is untouched: a camper still enrolled in
- * it is still counted. Same harness as AllCampersView.test.tsx.
+ * it is still counted.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
