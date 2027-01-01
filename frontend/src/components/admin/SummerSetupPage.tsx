@@ -87,9 +87,12 @@ export function SummerSetupPage() {
 
   const handleResetToDefaults = async () => {
     if (
-      askConfirm(
-        'Reset ALL settings to factory defaults? This cannot be undone and will affect optimizer behavior.'
-      )
+      await askConfirm({
+        title: 'Reset ALL settings to factory defaults?',
+        message: 'This cannot be undone and will affect optimizer behavior.',
+        confirmLabel: 'Reset to Defaults',
+        danger: true,
+      })
     ) {
       try {
         await resetConfig.mutateAsync()

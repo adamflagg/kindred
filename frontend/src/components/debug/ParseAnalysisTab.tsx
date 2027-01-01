@@ -245,11 +245,20 @@ export function ParseAnalysisTab() {
     }
 
     const hasFilters = effectiveCmIds ?? sourceField
-    const confirmMessage = hasFilters
-      ? 'Are you sure you want to clear debug results for the current filtered view?'
-      : 'Are you sure you want to clear ALL debug parse analysis results?'
-
-    if (!askConfirm(confirmMessage)) return
+    const yes = await askConfirm({
+      ...(hasFilters
+        ? {
+            title: 'Clear debug results?',
+            message: 'This clears the debug results for the current filtered view.',
+          }
+        : {
+            title: 'Clear ALL debug results?',
+            message: 'This clears every parse analysis result.',
+          }),
+      confirmLabel: 'Clear Results',
+      danger: true,
+    })
+    if (!yes) return
 
     try {
       const result = await clearMutation.mutateAsync(scopedFilters)

@@ -105,14 +105,13 @@ export function LodgingAliasesPanel() {
    * the ingest queue is invalidated here as well as the alias list.
    */
   const handleDelete = async (alias: LodgingAliasRecord) => {
-    if (
-      !askConfirm(
-        `Delete the alias “${alias.alias_string}”? Any cabin name it resolved ` +
-          `returns to the unresolved queue.`
-      )
-    ) {
-      return
-    }
+    const yes = await askConfirm({
+      title: `Delete the alias “${alias.alias_string}”?`,
+      message: 'Any cabin name it resolved returns to the unresolved queue.',
+      confirmLabel: 'Delete Alias',
+      danger: true,
+    })
+    if (!yes) return
     try {
       await deleteLodgingAlias(alias.id)
       toast.success('Alias deleted')

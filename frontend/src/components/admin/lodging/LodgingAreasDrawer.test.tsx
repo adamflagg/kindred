@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { AskedWindow } from '../../../test/AskedWindow'
 import { CurrentYearContext, type CurrentYearContextType } from '../../../hooks/useCurrentYear'
 
 const reorderLodgingAreas = vi.fn()
@@ -40,9 +41,6 @@ beforeEach(() => {
   createLodgingArea.mockReset()
   deleteLodgingArea.mockReset().mockResolvedValue(undefined)
   listLodgingAreas.mockReset().mockResolvedValue(AREAS)
-  // jsdom has no confirm(); default to "the staffer clicked OK" so only the
-  // tests that care about cancelling have to say so.
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
 })
 
 // South Zone sits at 3, not 2: sort_order carries gaps as soon as anything is
@@ -84,6 +82,7 @@ function wrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <CurrentYearContext.Provider value={YEAR_CONTEXT}>{children}</CurrentYearContext.Provider>
+      <AskedWindow />
     </QueryClientProvider>
   )
 }
@@ -330,23 +329,30 @@ describe('LodgingAreasDrawer — deleting an area', () => {
 
     await user.click(screen.getByRole('button', { name: 'Delete North Zone' }))
 
-    expect(window.confirm).toHaveBeenCalled()
+    expect(screen.getByRole('dialog', { name: 'Delete the area “North Zone”?' })).toHaveTextContent(
+      'This cannot be undone.'
+    )
+    expect(deleteLodgingArea).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Delete Area' }))
     await waitFor(() => {
       expect(deleteLodgingArea).toHaveBeenCalledWith('a1')
     })
   })
 
-  it('deletes nothing when the staffer cancels', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(false)
+  it('deletes nothing when the staffer cancels, and keeps the drawer open', async () => {
     const user = userEvent.setup()
-    render(<LodgingAreasDrawer open onClose={vi.fn()} />, { wrapper })
+    const onClose = vi.fn()
+    render(<LodgingAreasDrawer open onClose={onClose} />, { wrapper })
     await waitFor(() => {
       expect(screen.getByDisplayValue('North Zone')).toBeInTheDocument()
     })
 
     await user.click(screen.getByRole('button', { name: 'Delete North Zone' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
 
+    expect(screen.queryByRole('dialog', { name: /^Delete the area/ })).toBeNull()
     expect(deleteLodgingArea).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
   })
 })
 

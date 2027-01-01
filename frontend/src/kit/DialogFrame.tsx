@@ -19,6 +19,8 @@ export type DialogFrameVariant =
   | 'bulk'
   | 'progress'
   | 'social-graph'
+  // A card on the page that grows into a window and back.
+  | 'grown'
 
 const ONE_LAYER: Readonly<Record<string, { outer: string; card: string }>> = {
   drilldown: {
@@ -77,6 +79,11 @@ const SOCIAL_CARD_NARROW =
   'h-full w-full sm:max-h-[95vh] sm:w-[calc(95vw-20rem)] md:w-[calc(95vw-26rem)]'
 const SOCIAL_CARD_WIDE = 'h-full w-full sm:max-h-[95vh] sm:w-[95vw]'
 
+const GROWN_CARD = 'flex flex-col overflow-hidden'
+// On the page, a toolbar's z-30 stays inside the card, or it covers the page's tabs as the page scrolls.
+const GROWN_ON_PAGE = 'card-lodge isolate'
+const GROWN_WINDOW = 'bg-card border-border shadow-lodge-xl relative flex-1 rounded-2xl border'
+
 export interface DialogFrameProps {
   variant: DialogFrameVariant
   children: ReactNode
@@ -87,7 +94,7 @@ export interface DialogFrameProps {
   'aria-modal'?: boolean
   'aria-labelledby'?: string
   cardRef?: Ref<HTMLDivElement>
-  /** `social-graph` only: scrim shown and Activity visible. */
+  /** `social-graph`: scrim shown and Activity visible. `grown`: a window; else a card on the page. */
   open?: boolean
   /** `social-graph` only: a camper panel is open, so the card takes the narrower width. */
   narrow?: boolean
@@ -135,6 +142,18 @@ export function DialogFrame({
           </div>
           {after}
         </Activity>
+      </div>
+    )
+  }
+
+  // One tree for both, so what it holds is never drawn again. No `data-kit-dialog`: its buttons are a toolbar's.
+  if (variant === 'grown') {
+    return (
+      <div className={open ? 'fixed inset-0 z-50 flex p-4' : 'contents'}>
+        {open && (
+          <div aria-hidden="true" className="absolute inset-0 bg-black/50" onClick={onScrimClick} />
+        )}
+        <div className={`${GROWN_CARD} ${open ? GROWN_WINDOW : GROWN_ON_PAGE}`}>{children}</div>
       </div>
     )
   }

@@ -22,6 +22,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react'
+import { hasOpenDialog } from './modalStack'
 import { useRoomUnderTabs } from './useRoomUnderTabs'
 
 /** Under this the list gives up its least height of 200px, so that its own head and filters still fit. */
@@ -223,8 +224,13 @@ export function FloatingQueueBadge<T>({
   // runs. The double-close this badge was part of (menu open inside the queue,
   // one press dismissed the menu AND collapsed the queue) is fixed from the
   // card's side.
+  //
+  // A `Modal` over the page (`askConfirm`'s question) listens in the bubble
+  // phase too, so either may hear the key first: before it the dialog is still
+  // open, after it the key is used up.
   const handleKeyDown = useCallback(
     (event: KeyboardEvent) => {
+      if (event.defaultPrevented || hasOpenDialog()) return
       if (event.key === 'Escape' && isExpanded) {
         if (trimmedSearchTerm) setSearchTerm('')
         else onClose()

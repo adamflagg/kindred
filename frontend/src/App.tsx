@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, useParams } from 'react-router'
 import { QueryClientProvider } from '@tanstack/react-query'
+import { ConfirmWindow } from './kit/ConfirmWindow'
 import { KitToaster } from './kit/Toaster'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { AuthProvider } from './contexts/AuthContext'
@@ -827,6 +828,7 @@ function App() {
                   </LockGroupProvider>
                 </ScenarioProvider>
               </CurrentYearProvider>
+              <ConfirmWindow />
             </BrowserRouter>
 
             <KitToaster />

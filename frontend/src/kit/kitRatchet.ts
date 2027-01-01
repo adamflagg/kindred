@@ -132,7 +132,6 @@ export const KIT_EXEMPT_REPLACEMENT: ExemptMap = {
   'kit/Tiles.tsx': { rawCard: 1 },
   'kit/ChartFrame.tsx': { rawCard: 2 },
   'kit/States.tsx': { rawSpinner: 1, rawCard: 2 },
-  'kit/confirm.ts': { windowConfirm: 1 },
   'kit/toast.ts': { toastImport: 1 },
   'kit/Toaster.tsx': { toastImport: 1 },
   // nativeCheck: the kit's own boxes (Checkbox and Radio, TickCheck, EditorCheck; DataTable's row selects above).
