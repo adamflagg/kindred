@@ -19,12 +19,13 @@ from api.schemas.session_lineages import LineagePlanRequest, LineagePlanResponse
 from api.services.metrics_sql_connection import run_in_metrics_thread
 from api.services.metrics_sql_repository import MetricsSQLRepository
 from api.services.session_lineage_explorer import explorer_payload, plan_response
+from api.utils.pb_error import PocketBaseRoute
 from bunking.auth_middleware import AuthUser
 from bunking.rbac.dependencies import require_any_permission
 from bunking.rbac.permissions import Permission
 from bunking.session_lineage_edits import EditRefused, EditRequest, StoredRow, plan_edit, stored_rows_from_records
 
-router = APIRouter(prefix="/api/session-lineages", tags=["session-lineages"])
+router = APIRouter(prefix="/api/session-lineages", tags=["session-lineages"], route_class=PocketBaseRoute)
 
 
 async def _read() -> tuple[list[StoredRow], list[Any]]:

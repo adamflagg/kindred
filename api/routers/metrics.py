@@ -47,6 +47,7 @@ from api.services.today_service import TodayService
 from api.services.velocity_service import VelocityService
 from api.services.waitlist_service import WaitlistService
 from api.services.warm_settle import SYNC_WARM_SETTLE_SECONDS
+from api.utils.pb_error import PocketBaseRoute
 from api.utils.session_metrics import DISPLAY_SESSION_TYPES, DURATION_DESCRIPTION, Picked, SessionLength
 from api.utils.validators import parse_summer_session_types, read_picked
 from bunking.auth_middleware import AuthUser, get_current_user
@@ -83,7 +84,7 @@ from ..schemas.overview_pairs import OverviewPairsResponse
 from ..schemas.today import RecentSignupsResponse, TodaySessionsResponse
 from ..schemas.velocity import GenderBasis, VelocityResponse
 
-router = APIRouter(prefix="/api/metrics", tags=["metrics"])
+router = APIRouter(prefix="/api/metrics", tags=["metrics"], route_class=PocketBaseRoute)
 
 
 def _create_repository() -> Any:

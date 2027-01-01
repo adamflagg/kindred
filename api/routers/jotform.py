@@ -16,13 +16,14 @@ from api.schemas.jotform import (
 )
 from api.services.jotform_admin_service import JotformAdminService, JotformNotFoundError, JotformValidationError
 from api.services.jotform_repository import JotformRepository
+from api.utils.pb_error import PocketBaseRoute
 from bunking.auth_middleware import AuthUser
 from bunking.rbac.dependencies import require_permission
 from bunking.rbac.permissions import Permission
 
 from ..dependencies import lodging_cache, pb
 
-router = APIRouter(prefix="/api/jotform", tags=["jotform"])
+router = APIRouter(prefix="/api/jotform", tags=["jotform"], route_class=PocketBaseRoute)
 _MANAGE = Depends(require_permission(Permission.BUNKING_MANAGE))
 
 

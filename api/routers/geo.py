@@ -18,7 +18,7 @@ from pocketbase.errors import ClientResponseError
 from starlette.responses import Response
 
 from api.constants.geo import GeoCategory
-from api.utils.pb_error import pb_error_to_http
+from api.utils.pb_error import PocketBaseRoute, pb_error_to_http
 from api.utils.session_metrics import DURATION_DESCRIPTION, SessionLength
 from api.utils.validators import parse_summer_session_types, read_picked
 from bunking.auth_middleware import AuthUser, get_current_user
@@ -48,7 +48,7 @@ from ..services.geo_service import GeoService
 from ..services.other_answers import places_for
 from ..services.season_facts_repository import Editor
 
-router = APIRouter(prefix="/api/geo", tags=["geo"])
+router = APIRouter(prefix="/api/geo", tags=["geo"], route_class=PocketBaseRoute)
 
 
 def _get_service() -> GeoService:

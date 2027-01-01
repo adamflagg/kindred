@@ -48,13 +48,13 @@ from ..constants.collections import (
 from ..dependencies import graph_cache, pb
 from ..services.session_context import SessionContext, build_session_context
 from ..services.sweep_input_snapshot import snapshot_session_input
-from ..utils.pb_error import batch_error_to_http, pb_error_to_http
+from ..utils.pb_error import PocketBaseRoute, batch_error_to_http, pb_error_to_http
 from ..utils.pb_filters import pb_escape
 from ..utils.session_metrics import get_session_from_expand
 
 logger = get_logger(__name__)
 
-router = APIRouter(prefix="/api/scenarios", tags=["scenarios"])
+router = APIRouter(prefix="/api/scenarios", tags=["scenarios"], route_class=PocketBaseRoute)
 
 # Every `get_full_list` call below pages through LIMIT/OFFSET without an
 # ORDER BY unless one is given, and SQLite may then return a different row

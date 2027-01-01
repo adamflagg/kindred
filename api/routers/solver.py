@@ -63,12 +63,12 @@ from ..services.summer_assignment_service import DraftWrite, SummerAssignmentSer
 from ..services.sweep_input_snapshot import snapshot_session_input
 from ..services.sweep_registry import sweep_registry
 from ..services.sweep_runner import _mark_remaining, run_sweep
-from ..utils.pb_error import batch_error_to_http, pb_error_to_http
+from ..utils.pb_error import PocketBaseRoute, batch_error_to_http, pb_error_to_http
 from ..utils.session_metrics import get_session_from_expand
 
 logger = get_logger(__name__)
 
-router = APIRouter(prefix="/api", tags=["solver"])
+router = APIRouter(prefix="/api", tags=["solver"], route_class=PocketBaseRoute)
 
 # Strong references to in-flight sweep orchestration tasks. asyncio.create_task
 # returns a weakly-held task which can be GC'd mid-flight if the handler
@@ -410,6 +410,10 @@ async def get_solver_run(
                 "localization": None,
                 "impossibility_report": None,
             }
+        except ClientResponseError as e:
+            if e.status == 404:
+                raise HTTPException(status_code=404, detail="Solver run not found") from e
+            raise pb_error_to_http(e) from e
         except Exception:
             raise HTTPException(status_code=404, detail="Solver run not found")
 
@@ -609,6 +613,10 @@ async def apply_solver_results(
                 session_cm_id = getattr(session_record, "cm_id", None)
 
             scenario = getattr(pb_run, "scenario", None)
+        except ClientResponseError as e:
+            if e.status == 404:
+                raise HTTPException(status_code=404, detail="Solver run not found") from e
+            raise pb_error_to_http(e) from e
         except Exception:
             raise HTTPException(status_code=404, detail="Solver run not found")
     else:

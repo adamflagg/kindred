@@ -62,6 +62,7 @@ from api.services.lodging_write_service import (
     WriteInRenameConflictError,
 )
 from api.services.person_housing_service import PersonHousingService
+from api.utils.pb_error import PocketBaseRoute
 from bunking.auth_middleware import AuthUser, get_current_user
 from bunking.pb_ids import PBRecordId
 from bunking.rbac.dependencies import require_manage_for_scenario, require_permission
@@ -69,7 +70,7 @@ from bunking.rbac.permissions import Permission
 
 from ..dependencies import pb
 
-router = APIRouter(prefix="/api/lodging", tags=["lodging"])
+router = APIRouter(prefix="/api/lodging", tags=["lodging"], route_class=PocketBaseRoute)
 
 
 def _service() -> LodgingRosterService:

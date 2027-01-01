@@ -30,6 +30,7 @@ from api.services.season_facts_service import (
     approved_not_running,
 )
 from api.services.session_names_service import SessionNamesRepository, SessionNamesService
+from api.utils.pb_error import PocketBaseRoute
 from bunking.auth_middleware import AuthUser
 from bunking.financial_aid.rules.season_facts import SessionPrice
 from bunking.rbac.dependencies import require_any_permission, require_permission
@@ -39,7 +40,7 @@ from bunking.session_names import Names, SessionNamesError
 from ..dependencies import pb
 from .metrics import invalidate_server_caches
 
-router = APIRouter(prefix="/api/season-facts", tags=["season-facts"])
+router = APIRouter(prefix="/api/season-facts", tags=["season-facts"], route_class=PocketBaseRoute)
 
 _Year = Annotated[int, Path(ge=2017, le=2100)]
 

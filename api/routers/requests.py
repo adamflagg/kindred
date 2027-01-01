@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pocketbase.errors import ClientResponseError
 from pydantic import BaseModel, field_validator
 
-from api.utils.pb_error import batch_error_to_http, pb_error_to_http
+from api.utils.pb_error import PocketBaseRoute, batch_error_to_http, pb_error_to_http
 from api.utils.pb_filters import pb_escape
 from bunking.auth_middleware import AuthUser
 from bunking.logging_config import get_logger
@@ -49,7 +49,7 @@ logger = get_logger(__name__)
 # pocketbase/bunk_requests/hooks.go). It is about that request alone: on another one, the job could later approve it.
 SESSION_MOVE_KEY = "before_session_move"
 
-router = APIRouter(prefix="/api", tags=["requests"])
+router = APIRouter(prefix="/api", tags=["requests"], route_class=PocketBaseRoute)
 
 
 # Dependency functions for repository injection (mockable in tests)

@@ -12,11 +12,12 @@ from fastapi import APIRouter, Depends, Query
 from api.schemas.camper_journey import CamperJourneyResponse
 from api.services.camper_journey_service import CamperJourneyService
 from api.services.lodging_repository import LodgingRepository
+from api.utils.pb_error import PocketBaseRoute
 from bunking.auth_middleware import AuthUser, get_current_user
 
 from ..dependencies import pb
 
-router = APIRouter(prefix="/api/campers", tags=["campers"])
+router = APIRouter(prefix="/api/campers", tags=["campers"], route_class=PocketBaseRoute)
 
 
 @router.get("/{person_cm_id}/journey", response_model=CamperJourneyResponse)

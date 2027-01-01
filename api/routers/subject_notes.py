@@ -29,6 +29,7 @@ from api.services.subject_note_service import (
     SubjectNoteScopeError,
     SubjectNoteService,
 )
+from api.utils.pb_error import PocketBaseRoute
 from bunking.auth_middleware import AuthUser
 from bunking.rbac.dependencies import require_permission
 from bunking.rbac.permissions import Permission
@@ -36,7 +37,7 @@ from bunking.rbac.permissions import Permission
 from ..dependencies import pb
 from ..utils.pb_error import pb_error_to_http
 
-router = APIRouter(prefix="/api/subject-notes", tags=["subject-notes"])
+router = APIRouter(prefix="/api/subject-notes", tags=["subject-notes"], route_class=PocketBaseRoute)
 
 _UNPROCESSABLE = (SubjectNoteScopeError, PromotedNoteTooLongError)
 _NOT_FOUND = (ScenarioNotFoundError, NothingToPromoteError)

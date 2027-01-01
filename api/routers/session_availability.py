@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Depends, Query
 
 from api.services.session_availability_service import SessionAvailabilityService
+from api.utils.pb_error import PocketBaseRoute
 from api.utils.session_metrics import DURATION_DESCRIPTION, SessionLength
 from api.utils.validators import parse_summer_session_types, read_picked
 from bunking.auth_middleware import AuthUser, get_current_user
@@ -14,7 +15,7 @@ from .metrics import _create_repository, compute_off_loop
 
 logger = get_logger(__name__)
 
-router = APIRouter(prefix="/api/metrics", tags=["metrics"])
+router = APIRouter(prefix="/api/metrics", tags=["metrics"], route_class=PocketBaseRoute)
 
 
 @router.get("/session-availability", response_model=SessionAvailabilityResponse)
