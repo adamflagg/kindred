@@ -96,13 +96,15 @@ class TestSplitEndpointSuccess:
     def test_split_restores_absorbed_request(
         self, store: FakeRequestStore, client: TestClient, merged: list[str]
     ) -> None:
-        """It comes back as it was, not as a new request."""
+        """It comes back as it was, not as a new request, and the sync is told not to join the two again."""
         form, note, _ = merged
         before = store.everything()["bunk_requests"][note]
 
         assert split(client, form, note).status_code == 200
 
-        assert store.row(note) == {**before, "merged_into": ""}
+        apart = {**(before["metadata"] or {}), "split_apart": True}
+        assert store.row(note) == {**before, "merged_into": "", "metadata": apart}
+        assert store.row(form)["metadata"]["split_apart"] is True
         assert store.live() == [form, note]
         assert len(store.rows("bunk_requests")) == 3
 

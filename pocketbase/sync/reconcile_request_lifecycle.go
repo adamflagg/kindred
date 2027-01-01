@@ -283,12 +283,17 @@ func requestKey(br *core.Record) string {
 	return fmt.Sprintf("%s|%s|%d", br.GetString("source_field"), br.GetString("request_type"), br.GetInt("requestee_id"))
 }
 
-// isStaffWork reports whether staff edited, made or merged the request by hand.
+// isStaffWork reports whether staff edited, made or merged the request by hand. One the processor itself
+// hid behind a stronger answer's is not (processing/stored_requests.py).
 func isStaffWork(br *core.Record) bool {
-	if br.GetBool("staff_touched") || br.GetString("merged_into") != "" || isHandMadeBunkRequest(br) {
+	if br.GetBool("staff_touched") || isHandMadeBunkRequest(br) {
 		return true
 	}
-	mergedFrom, _ := requestMetadata(br)["merged_from"].([]any)
+	metadata := requestMetadata(br)
+	if behind := br.GetString("merged_into"); behind != "" && metadata[bunkrequests.JoinedIntoKey] != behind {
+		return true
+	}
+	mergedFrom, _ := metadata["merged_from"].([]any)
 	return len(mergedFrom) > 0
 }
 

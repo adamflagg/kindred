@@ -660,7 +660,8 @@ func letWaitingAgesGo(app core.App, key answerKey, year int) error {
 	const resolved, directional = "resolved", "directional_preference"
 	for _, br := range rows {
 		metadata := requestMetadata(br)
-		if _, mergedOrSplit := metadata["merged_from"]; mergedOrSplit || isStaffWork(br) {
+		_, merged := metadata["merged_from"]
+		if _, split := metadata[bunkrequests.SplitApartKey]; split || merged || isStaffWork(br) {
 			continue
 		}
 		changed := false

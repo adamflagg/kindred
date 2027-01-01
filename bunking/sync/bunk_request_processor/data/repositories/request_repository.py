@@ -166,12 +166,18 @@ class RequestRepository:
             for row in rows
         ]
 
-    def save_joined(self, request: BunkRequest, was: BunkRequest) -> bool:
+    def save_joined(self, request: BunkRequest, was: BunkRequest) -> None:
         """Store what a join made of a request that was there already, if anything. Raises when it cannot be saved.
 
         Args:
             was: The request as stored
         """
+        if body := self.joined_changes(request, was):
+            self.pb.collection("bunk_requests").update(was.id, body)
+
+    @staticmethod
+    def joined_changes(request: BunkRequest, was: BunkRequest) -> dict[str, Any]:
+        """The columns a join, or taking one apart, changed."""
         body: dict[str, Any] = {
             column: value
             for column, value, before in (
@@ -179,20 +185,21 @@ class RequestRepository:
                 ("status", request.status.value, was.status.value),
                 ("disposition_reason", request.disposition_reason, was.disposition_reason),
                 ("merged_into", request.merged_into or "", was.merged_into or ""),
-                ("source_fields", request.source_fields or [request.source_field], was.source_fields),
+                # Left empty on a request that was never joined
+                (
+                    "source_fields",
+                    request.source_fields or [request.source_field],
+                    was.source_fields or [was.source_field],
+                ),
             )
             if value != before
         }
-        if "source_fields" in body and not was.source_fields and body["source_fields"] == [request.source_field]:
-            del body["source_fields"]  # older rows leave it empty when there is only their own
         if request.metadata != was.metadata:
             body["metadata"] = request.metadata
             for key, column in _METADATA_COLUMNS.items():
                 if request.metadata.get(key) != was.metadata.get(key):
                     body[column] = request.metadata.get(key)
-        if body:
-            self.pb.collection("bunk_requests").update(was.id, body)
-        return bool(body)
+        return body
 
     def clear_by_source_fields(
         self, requester_cm_id: int, source_fields: list[str], year: int, session_cm_ids: list[int] | None = None
@@ -551,14 +558,29 @@ class RequestRepository:
     # with `send_batch`, so it saves everything or nothing (api/routers/requests.py).
 
     @staticmethod
-    def absorb_write(record_id: str, merged_into_id: str) -> BatchRequest:
-        """Hide a request behind the one it was merged into. The row keeps all its data, so a split can bring it back."""
-        return BatchRequest.update("bunk_requests", record_id, {"merged_into": merged_into_id})
+    def absorb_write(request: BunkRequest, merged_into_id: str) -> BatchRequest:
+        """Hide a request behind the one it was merged into. The row keeps all its data, so a split can bring it back.
+
+        But for the mark of an earlier split: staff put the two together again.
+        """
+        body: dict[str, Any] = {"merged_into": merged_into_id}
+        if SPLIT_APART in request.metadata:
+            body["metadata"] = {key: value for key, value in request.metadata.items() if key != SPLIT_APART}
+        return BatchRequest.update("bunk_requests", str(request.id), body)
 
     @staticmethod
-    def restore_write(record_id: str) -> BatchRequest:
-        """Bring a merged-away request back, as it was."""
-        return BatchRequest.update("bunk_requests", record_id, {"merged_into": ""})
+    def restore_write(request: BunkRequest) -> BatchRequest:
+        """Bring a merged-away request back, as it was. Marked, so the sync does not join it again."""
+        metadata = {key: value for key, value in request.metadata.items() if key != JOINED_INTO}
+        return BatchRequest.update(
+            "bunk_requests", str(request.id), {"merged_into": "", "metadata": {**metadata, SPLIT_APART: True}}
+        )
+
+    @staticmethod
+    def split_write(request: BunkRequest, was: BunkRequest, source_field: str) -> BatchRequest:
+        """Update the request a split leaves in place: what it gave back, and the source that counts now."""
+        body = {**RequestRepository.joined_changes(request, was), "source_field": source_field}
+        return BatchRequest.update("bunk_requests", str(was.id), {**body, "source_fields": request.source_fields})
 
     @staticmethod
     def kept_request_write(

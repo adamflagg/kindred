@@ -136,3 +136,69 @@ func TestDeletingAMergedRequestFreesTheOther(t *testing.T) {
 		}
 	})
 }
+
+// A request the processor made of several answers gives back what it took from the one that goes, also
+// when it is itself behind another. test_one_request_comes_apart.py does the same with real runs.
+func TestDeletingAJoinedRequestTakesItsPartBack(t *testing.T) {
+	const top, middle, gone = "toprequest00001", "middlerequest01", "gonerequest0001"
+	source := func(field string, confidence float64) map[string]any {
+		return map[string]any{"source_field": field, "confidence_score": confidence}
+	}
+	all := []any{source("bunk_request_form", 0.7), source("bunking_notes", 0.8), source("internal_notes", 0.9)}
+	app := testapp.FromTemplate(testing.TB(t), "setupStaffWritableRequests", setupStaffWritableRequests)
+	wireHooks(app)
+	names := []string{"bunk_request_form", "bunking_notes", "internal_notes"}
+	saveMergeable(t, app, top, names[0], names, "")
+	saveMergeable(t, app, middle, names[1], names[1:], top)
+	saveMergeable(t, app, gone, names[2], names[2:], middle)
+	for id, metadata := range map[string]map[string]any{
+		top: {
+			"merged_sources": all, "parse_notes": "said there", "keywords_found": "kept",
+			BeforeJoinKey: map[string]any{"added": map[string]any{
+				"parse_notes": "internal_notes", "keywords_found": "bunking_notes",
+			}},
+		},
+		middle: {"merged_sources": all[1:], "is_merged_duplicate": true},
+		gone:   {},
+	} {
+		r, err := app.FindRecordById("bunk_requests", id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Set("metadata", metadata)
+		if err := app.Save(r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r, err := app.FindRecordById("bunk_requests", gone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := app.Delete(r); err != nil {
+		t.Fatal(err)
+	}
+
+	stored := func(id string) (fields []string, metadata map[string]any) {
+		r, err := app.FindRecordById("bunk_requests", id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := r.UnmarshalJSONField("metadata", &metadata); err != nil {
+			t.Fatal(err)
+		}
+		return sourceFields(r), metadata
+	}
+	if fields, metadata := stored(middle); len(fields) != 1 || len(metadata) != 0 {
+		t.Errorf("the one it was behind is %v with %v, want only its own answer and no trace of a join", fields, metadata)
+	}
+	fields, metadata := stored(top)
+	if !slices.Equal(fields, names[:2]) {
+		t.Errorf("the top one still counts %v", fields)
+	}
+	if sources, _ := metadata["merged_sources"].([]any); len(sources) != 2 {
+		t.Errorf("the top one still lists %v", metadata["merged_sources"])
+	}
+	if metadata["parse_notes"] != nil || metadata["keywords_found"] != "kept" {
+		t.Errorf("it keeps %v, want only what the staying answer brought", metadata)
+	}
+}

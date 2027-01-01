@@ -1160,3 +1160,28 @@ func TestReconcileRequestLifecycle_KeepsAStaffEditMadeDuringTheRun(t *testing.T)
 		t.Errorf("noted as %v, want what staff had just saved", note)
 	}
 }
+
+// The processor hides the weaker of two answers' requests itself. That is not staff's work, and a merge is.
+func TestIsStaffWork_OnlyAMergeByStaff(t *testing.T) {
+	col := core.NewBaseCollection("bunk_requests")
+	col.Fields.Add(&core.TextField{Name: "merged_into"}, &core.JSONField{Name: "metadata"},
+		&core.JSONField{Name: "source_fields"})
+	for name, c := range map[string]struct {
+		into     string
+		metadata map[string]any
+		want     bool
+	}{
+		"on its own":                       {"", nil, false},
+		"merged by staff":                  {"kept", nil, true},
+		"hidden by the processor":          {"kept", map[string]any{"joined_into": "kept"}, false},
+		"hidden once, then merged by hand": {"kept", map[string]any{"joined_into": "another"}, true},
+	} {
+		r := core.NewRecord(col)
+		r.Set("merged_into", c.into)
+		r.Set("metadata", c.metadata)
+		r.Set("source_fields", []string{"bunking_notes"})
+		if got := isStaffWork(r); got != c.want {
+			t.Errorf("%s: staff's work = %v", name, got)
+		}
+	}
+}

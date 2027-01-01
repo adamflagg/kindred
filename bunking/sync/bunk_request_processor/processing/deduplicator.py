@@ -131,7 +131,7 @@ def take_apart(request: BunkRequest, with_own_request: set[str]) -> None:
         metadata.pop(key, None)
     if name := taken.get("name"):
         metadata[FIRST_NAME_NOT_ENOUGH] = name["note"]
-        if [request.status.value, request.disposition_reason] == name["now"]:
+        if [request.status.value, request.disposition_reason] == name["now"] and not request.staff_touched:
             request.status, request.disposition_reason = RequestStatus(name["was"][0]), name["was"][1]
     gone = {request.source_field, *with_own_request}
     if only_noted := [source for source in sources if source.get("source_field") not in gone]:
@@ -260,7 +260,7 @@ class Deduplicator:
                 for primary, *duplicates in sides:
                     kept_requests.append(primary)
                     if duplicates:
-                        self._merge_metadata(primary, duplicates)
+                        self.join(primary, duplicates)
                         duplicate_groups.append(
                             DuplicateGroup(primary=primary, duplicates=duplicates, duplicate_key=key)
                         )
@@ -278,7 +278,7 @@ class Deduplicator:
             kept_requests=kept_requests, duplicate_groups=duplicate_groups, statistics=statistics
         )
 
-    def _merge_metadata(self, primary: BunkRequest, duplicates: list[BunkRequest]) -> None:
+    def join(self, primary: BunkRequest, duplicates: list[BunkRequest]) -> None:
         """Merge metadata from duplicate requests into the primary.
 
         Preserves full context from ALL source fields (e.g., when same request

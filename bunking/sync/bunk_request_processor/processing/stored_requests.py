@@ -19,7 +19,7 @@ from bunking.logging_config import get_logger
 
 from ..core.models import BunkRequest, RequestStatus, RequestType
 from ..data.repositories.request_repository import StoredRequest
-from ..shared.constants import JOINED_INTO
+from ..shared.constants import JOINED_INTO, SPLIT_APART
 from .deduplicator import (
     SOURCE_FIELD_PRIORITY,
     Deduplicator,
@@ -92,7 +92,12 @@ def _beside_stored(
     # Two with no camper named are not the same wish because of that.
     if not (key[1] or key[2] == RequestType.AGE_PREFERENCE):
         return asked
-    live = [s for s in stored if not s.request.merged_into and not s.split_apart]
+    live = [s for s in stored if not s.request.merged_into]
+    if any(s.split_apart for s in live):  # staff wanted these two apart, so a reworded one stays apart too
+        for request in asked:
+            request.metadata[SPLIT_APART] = True
+        result.kept += asked
+        return []
     if key[2] == RequestType.AGE_PREFERENCE:
         live = _asking_for_the_same_age(asked, live)
     if not live:

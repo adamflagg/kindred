@@ -118,6 +118,7 @@ func TestBunkRequestsSync_AnEmptiedDropdownLeavesStaffWorkAlone(t *testing.T) {
 	work := staffWork()
 	delete(work, "hand-made") // its own question, so it never waits for an answer
 	work["merged and split again"] = map[string]any{"metadata": map[string]any{"merged_from": []string{}}}
+	work["joined by the processor and split"] = map[string]any{"metadata": map[string]any{"split_apart": true}}
 	for name, extra := range work {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

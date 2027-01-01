@@ -1,7 +1,9 @@
 package bunkrequests
 
 import (
+	"bytes"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -10,9 +12,39 @@ import (
 	"github.com/pocketbase/pocketbase/core"
 )
 
+// Notes the processor keeps in a request's metadata when it makes one request of several answers
+// (JOINED_INTO, BEFORE_JOIN and SPLIT_APART in bunk_request_processor/shared/constants.py).
+const (
+	// JoinedIntoKey is on a hidden request: the one the processor itself hid it behind.
+	JoinedIntoKey = "joined_into"
+	// BeforeJoinKey is on the request that leads: what it took from the others.
+	BeforeJoinKey = "before_join"
+	// SplitApartKey is on both requests of a merge that staff split.
+	SplitApartKey = "split_apart"
+)
+
+// What the processor's join writes on the request that leads (_WRITTEN_BY_A_JOIN in deduplicator.py).
+var writtenByAJoin = []string{
+	"merged_sources", "is_merged_duplicate", "duplicate_sources", "confidence_boosted_from", BeforeJoinKey,
+}
+
+// The metadata keys a request also holds as a column (_METADATA_COLUMNS in request_repository.py).
+var metadataColumns = map[string]string{
+	"source_detail":   "source_detail",
+	"original_text":   "original_text",
+	"parse_notes":     "parse_notes",
+	"keywords_found":  "keywords_found",
+	"ai_p1_reasoning": "ai_p1_reasoning",
+	"ai_p3_reasoning": "ai_p3_reasoning",
+	"ai_parsed":       "ai_parsed",
+	"is_reciprocal":   "is_reciprocal",
+	"age_preference":  "age_preference_target",
+}
+
 // deleteFreeingMerged deletes a request and, in the same transaction, undoes its part in a merge.
-// Staff merge two requests by hiding one behind the other (merged_into). Either can then go on its
-// own, because the family changed or cleared its answer, while the other answer stands.
+// Staff merge two requests by hiding one behind the other (merged_into), and the processor does the
+// same when two answers ask for the same thing. Either can then go on its own, because the family
+// changed or cleared its answer, while the other answer stands.
 func deleteFreeingMerged(e *core.RecordEvent) error {
 	app := e.App
 	defer func() { e.App = app }()
@@ -65,21 +97,10 @@ func freeMerged(app core.App, gone *core.Record, behind []*core.Record) error {
 		}
 		moved = append(moved, r.Id)
 	}
-	still, err := mergedInto(app, keptID)
-	if err != nil {
-		return err
-	}
-	staying := []string{kept.GetString("source_field")}
-	for _, r := range still {
-		staying = append(staying, sourceFields(r)...)
-	}
-	leaving := sourceFields(gone)
-	kept.Set("source_fields", slices.DeleteFunc(sourceFields(kept), func(f string) bool {
-		return slices.Contains(leaving, f) && !slices.Contains(staying, f)
-	}))
-
-	metadata := map[string]any{}
-	if err := kept.UnmarshalJSONField("metadata", &metadata); err == nil && metadata["merged_from"] != nil {
+	if err := takeOff(app, kept, sourceFields(gone), func(metadata map[string]any) {
+		if metadata["merged_from"] == nil {
+			return
+		}
 		from, _ := metadata["merged_from"].([]any)
 		from = slices.DeleteFunc(from, func(id any) bool { return id == gone.Id })
 		for _, id := range moved {
@@ -88,10 +109,132 @@ func freeMerged(app core.App, gone *core.Record, behind []*core.Record) error {
 			}
 		}
 		metadata["merged_from"] = from
+	}); err != nil {
+		return fmt.Errorf("take deleted %s off request %s: %w", gone.Id, keptID, err)
+	}
+	return nil
+}
+
+// takeOff makes a request stop counting answers that left, unless another request still behind it, or
+// its own answer, says them too. When it is itself hidden, so does the one it is behind.
+func takeOff(app core.App, kept *core.Record, leaving []string, alsoChange func(metadata map[string]any)) error {
+	still, err := mergedInto(app, kept.Id)
+	if err != nil {
+		return err
+	}
+	staying := []string{kept.GetString("source_field")}
+	for _, r := range still {
+		staying = append(staying, sourceFields(r)...)
+	}
+	leaving = slices.DeleteFunc(slices.Clone(leaving), func(f string) bool { return slices.Contains(staying, f) })
+	kept.Set("source_fields", slices.DeleteFunc(sourceFields(kept), func(f string) bool {
+		return slices.Contains(leaving, f)
+	}))
+
+	metadata := map[string]any{}
+	if err := kept.UnmarshalJSONField("metadata", &metadata); err != nil || metadata == nil {
+		metadata = map[string]any{}
+	}
+	before, _ := json.Marshal(metadata)
+	takeBack(kept, metadata, leaving)
+	alsoChange(metadata)
+	if after, _ := json.Marshal(metadata); !bytes.Equal(before, after) {
 		kept.Set("metadata", metadata)
 	}
 	if err := app.Save(kept); err != nil {
-		return fmt.Errorf("take deleted %s off request %s: %w", gone.Id, keptID, err)
+		return err
+	}
+	if len(leaving) == 0 {
+		return nil
+	}
+	if err := unlink(app, kept.Id, leaving); err != nil {
+		return err
+	}
+	parent, err := app.FindRecordById("bunk_requests", kept.GetString("merged_into"))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return takeOff(app, parent, leaving, func(map[string]any) {})
+}
+
+// takeBack undoes what the request that leads took from the answers that leave it, as take_apart and
+// join do in deduplicator.py. On a request staff worked on only the list of answers gets shorter.
+func takeBack(kept *core.Record, metadata map[string]any, leaving []string) {
+	leaves := func(field any) bool {
+		name, _ := field.(string)
+		return slices.Contains(leaving, name)
+	}
+	sources, _ := metadata["merged_sources"].([]any)
+	sources = slices.DeleteFunc(sources, func(source any) bool {
+		answer, _ := source.(map[string]any)
+		return leaves(answer["source_field"])
+	})
+	if metadata["merged_sources"] != nil {
+		metadata["merged_sources"] = sources
+	}
+	if kept.GetBool("staff_touched") || metadata["merged_from"] != nil || len(sources) == 0 {
+		return
+	}
+
+	taken, _ := metadata[BeforeJoinKey].(map[string]any)
+	added, _ := taken["added"].(map[string]any)
+	for key, field := range added {
+		if !leaves(field) {
+			continue
+		}
+		delete(added, key)
+		delete(metadata, key)
+		if column := metadataColumns[key]; column != "" {
+			kept.Set(column, nil)
+		}
+	}
+	if leaves(taken["fuller_name_by"]) {
+		delete(taken, "fuller_name_by")
+		delete(metadata, "fuller_name")
+	}
+	if name, _ := taken["name"].(map[string]any); leaves(name["by"]) {
+		delete(taken, "name")
+		metadata["first_name_not_enough"] = name["note"]
+		was, _ := name["was"].([]any)
+		now, _ := name["now"].([]any)
+		// An enrollment job may have changed it since, and then that stands.
+		if len(was) == 2 && len(now) == 2 &&
+			kept.GetString("status") == now[0] && kept.GetString("disposition_reason") == now[1] {
+			kept.Set("status", was[0])
+			kept.Set("disposition_reason", was[1])
+		}
+	}
+	surest := 0.0
+	for _, source := range sources {
+		answer, _ := source.(map[string]any)
+		confidence, _ := answer["confidence_score"].(float64)
+		surest = max(surest, confidence)
+	}
+	kept.Set("confidence_score", surest)
+	if len(sources) == 1 { // its own: it is no longer joined with anything
+		for _, key := range writtenByAJoin {
+			delete(metadata, key)
+		}
+	}
+}
+
+// unlink removes the links to the answers that left. A request's own link stays.
+func unlink(app core.App, keptID string, leaving []string) error {
+	links, err := app.FindRecordsByFilter("bunk_request_sources",
+		"bunk_request = {:id} && is_primary = false", "", 0, 0, dbx.Params{"id": keptID})
+	if err != nil {
+		return fmt.Errorf("find the sources of request %s: %w", keptID, err)
+	}
+	for _, link := range links {
+		if !slices.Contains(leaving, link.GetString("source_field")) {
+			continue
+		}
+		if err := app.Delete(link); err != nil {
+			return fmt.Errorf("unlink source %s of request %s: %w", link.Id, keptID, err)
+		}
 	}
 	return nil
 }

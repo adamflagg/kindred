@@ -38,6 +38,12 @@ func setupStaffWritableRequests(t testing.TB, app core.App) {
 	if err := app.Save(col); err != nil {
 		t.Fatalf("add merged_into: %v", err)
 	}
+	links := core.NewBaseCollection("bunk_request_sources")
+	links.Fields.Add(&core.TextField{Name: "bunk_request"}, &core.TextField{Name: "source_field"},
+		&core.BoolField{Name: "is_primary"})
+	if err := app.Save(links); err != nil {
+		t.Fatalf("save bunk_request_sources: %v", err)
+	}
 	users, err := app.FindCollectionByNameOrId("users")
 	if err != nil {
 		t.Fatalf("find users: %v", err)
