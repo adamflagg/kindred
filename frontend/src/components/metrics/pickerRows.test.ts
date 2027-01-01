@@ -65,23 +65,6 @@ describe('the rows of the Sessions picker', () => {
     )
   })
 
-  it('leaves just one row with "only", the group or its session', () => {
-    const { onlyPick } = whoRows(pick({ groups: ['camp', 'quests'] }), SEASON)
-    expect(onlyPick('all')).toEqual(pick({ groups: [...PICK_GROUPS] }))
-    expect(onlyPick('camp')).toEqual(AT_CAMP_PICK)
-    expect(onlyPick('quests')).toEqual(pick({ groups: ['quests'] }))
-    expect(onlyPick('teens')).toEqual(pick({ groups: ['scit', 'tli'] }))
-    expect(onlyPick('tli')).toEqual(pick({ groups: ['tli'] }))
-    expect(onlyPick('1101')).toEqual(pick({ sessions: [1101] }))
-  })
-
-  it('keeps the one session of a group apart from the group itself', () => {
-    const season = { ...SEASON, quests: [s(1101, 'River Quest', 'quest')] }
-    const { onlyPick } = whoRows(AT_CAMP_PICK, season)
-    expect(onlyPick('1101')).toEqual(pick({ sessions: [1101] }))
-    expect(onlyPick('quests')).toEqual(pick({ groups: ['quests'] }))
-  })
-
   it('still offers a group with no session yet', () => {
     const { options, pickOf, values } = whoRows(pick({ groups: ['quests'] }), {
       ...SEASON,
@@ -108,12 +91,6 @@ describe('the rows of the Sessions picker', () => {
     expect(labels(rows)).toContain('Old')
     expect(rows.values).toEqual(['9'])
   })
-
-  it('keeps the length while At Camp stays the pick', () => {
-    const length = { ...AT_CAMP_PICK, lengths: ['2-week' as const] }
-    expect(whoRows(length, SEASON).onlyPick('camp')).toEqual(length)
-    expect(whoRows(length, SEASON).onlyPick('quests').lengths).toEqual([])
-  })
 })
 
 describe('the rows of the Length picker', () => {
@@ -126,13 +103,11 @@ describe('the rows of the Length picker', () => {
   })
 
   it('reads all of them as All lengths, else the ones ticked', () => {
-    const { pickOf, onlyPick } = lengthRows(AT_CAMP_PICK, OFFERED)
+    const { pickOf } = lengthRows(AT_CAMP_PICK, OFFERED)
     expect(pickOf(['3-week', '1-week', '2-week'])).toEqual(AT_CAMP_PICK)
     expect(pickOf(['3-week', '2-week'])).toEqual({
       ...AT_CAMP_PICK,
       lengths: ['2-week', '3-week'],
     })
-    expect(onlyPick('2-week')).toEqual({ ...AT_CAMP_PICK, lengths: ['2-week'] })
-    expect(onlyPick('all')).toEqual(AT_CAMP_PICK)
   })
 })

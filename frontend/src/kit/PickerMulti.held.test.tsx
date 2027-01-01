@@ -1,6 +1,6 @@
 /**
  * PickerMulti read when it closes (`held`; Analytics' session picker, #3513, owner's look 1): a click anywhere on a row
- * adds or removes it, a row that covers others ticks them all, "only" leaves one, the last can't go, Esc drops the ticks.
+ * adds or removes it, a row that covers others ticks them all or clears them, nothing ticked changes nothing, Esc drops the ticks.
  */
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -19,7 +19,6 @@ const OPTIONS: ReadonlyArray<PickerOption<string>> = [
   { value: 'b1', label: 'Third', level: 'indent' },
 ]
 const changed = vi.fn()
-const only = vi.fn()
 
 function Held({ start = ['a1', 'a2'] }: { start?: string[] }) {
   const [values, setValues] = useState(start)
@@ -30,7 +29,7 @@ function Held({ start = ['a1', 'a2'] }: { start?: string[] }) {
         look="analytics"
         values={values}
         options={OPTIONS}
-        held={{ face: (v) => `${String(v.length)} picked`, onOnly: only }}
+        held={{ face: (v) => `${String(v.length)} picked` }}
         onChange={(v) => {
           changed(v)
           setValues(v)
@@ -43,11 +42,15 @@ function Held({ start = ['a1', 'a2'] }: { start?: string[] }) {
 const button = () => screen.getByRole('button', { name: /^Sessions/ })
 const row = (name: string) => screen.getByRole('option', { name: new RegExp(`^.?${name}`) })
 const tick = (name: string) => within(row(name)).getByTestId('tick').textContent
+const ticks = () =>
+  screen
+    .getAllByRole('option')
+    .map((o) => o.textContent)
+    .flatMap((words) => (/^[✓–]/.test(words) ? [words.slice(1)] : []))
 const list = () => screen.queryByRole('listbox')
 
 beforeEach(() => {
   changed.mockClear()
-  only.mockClear()
 })
 
 describe('PickerMulti, held until it closes', () => {
@@ -109,25 +112,58 @@ describe('PickerMulti, held until it closes', () => {
     expect(changed).not.toHaveBeenCalled()
   })
 
-  it('keeps the last one, and says why', async () => {
-    render(<Held start={['a1']} />)
-    await userEvent.click(button())
-    expect(screen.getByText('Click rows to add or remove.')).toBeInTheDocument()
-    await userEvent.click(row('First'))
-    expect(tick('First')).toBe('✓')
-    expect(screen.getByText('One has to stay picked.')).toBeInTheDocument()
-    await userEvent.click(row('Second'))
-    expect(screen.queryByText('One has to stay picked.')).toBeNull()
-  })
-
-  it('leaves just one with "only", in one click', async () => {
+  it('clears everything with a click on the heading, so the next click picks a single row', async () => {
     render(<Held />)
     await userEvent.click(button())
+    await userEvent.click(row('Group A'))
+    expect(ticks()).toEqual([])
+    await userEvent.click(row('Second'))
+    expect(ticks()).toEqual(['Everything', 'Group A2', 'Second'])
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }))
+    expect(changed).toHaveBeenCalledExactlyOnceWith(['a2'])
+  })
+
+  it('goes from one row to another: untick, tick, close', async () => {
+    render(<Held start={['a1']} />)
+    await userEvent.click(button())
+    await userEvent.click(row('First'))
     await userEvent.click(row('Third'))
-    await userEvent.click(within(row('Second')).getByRole('button', { name: 'only' }))
-    expect(only).toHaveBeenCalledExactlyOnceWith('a2')
-    await waitFor(() => expect(list()).toBeNull())
-    expect(changed).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByText('elsewhere'))
+    expect(changed).toHaveBeenCalledExactlyOnceWith(['b1'])
+  })
+
+  it.each(['Done', 'elsewhere'])(
+    'changes nothing when it closes with nothing ticked (%s), and says so before',
+    async (way) => {
+      render(<Held start={['a1', 'a2', 'b1']} />)
+      await userEvent.click(button())
+      expect(screen.getByText('Click rows to add or remove.')).toBeInTheDocument()
+      await userEvent.click(row('Everything'))
+      expect(ticks()).toEqual([])
+      expect(screen.getByText('Tick one, or nothing changes.')).toBeInTheDocument()
+      // The button reads what closing now leaves
+      expect(button()).toHaveTextContent('3 picked')
+      expect(button()).toHaveAttribute('title', 'First, Second, Third')
+      await userEvent.click(screen.getByText(way))
+      await waitFor(() => expect(list()).toBeNull())
+      expect(changed).not.toHaveBeenCalled()
+      await userEvent.click(button())
+      expect(tick('Everything')).toBe('✓')
+      expect(screen.getByText('Click rows to add or remove.')).toBeInTheDocument()
+    }
+  )
+
+  it('has nothing on a row but its tick and its name, and its foot does not widen the list', async () => {
+    render(<Held />)
+    await userEvent.click(button())
+    for (const option of screen.getAllByRole('option'))
+      expect(within(option).queryByRole('button')).toBeNull()
+    expect(screen.getByText('Click rows to add or remove.').parentElement).toHaveClass(
+      'w-0',
+      'min-w-full'
+    )
+    // Nor does the button, which grows with each tick
+    expect(screen.getByRole('listbox')).not.toHaveClass('min-w-full')
   })
 
   it('drops the ticks on Esc', async () => {

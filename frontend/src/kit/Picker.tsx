@@ -73,11 +73,16 @@ const ANALYTICS_BUTTON =
   'listbox-button px-2.5 py-2 text-sm leading-5 font-medium disabled:cursor-not-allowed disabled:opacity-50'
 const ANALYTICS_LIST_BASE =
   'bg-card text-foreground border-border absolute top-[calc(100%+4px)] z-[70] max-h-[270px] w-max max-w-[320px] min-w-full overflow-auto rounded-[10px] border p-1 shadow-lg transition duration-200 ease-out focus:outline-none data-[closed]:-translate-y-1 data-[closed]:opacity-0'
-/** The list that is read when it closes shows every row it can: staff tick several, and its foot stays in view. */
+/**
+ * The list that is read when it closes shows every row it can: staff tick several, and its foot stays in view. Its rows
+ * alone set its width: the button grows with each tick, and a list as wide as it would move under the pointer.
+ */
 const HELD_LIST = ANALYTICS_LIST_BASE.replace(
   'max-h-[270px]',
   'flex max-h-[min(620px,calc(100vh-150px))] flex-col'
-).replace('overflow-auto', 'overflow-hidden')
+)
+  .replace('overflow-auto', 'overflow-hidden')
+  .replace('min-w-full ', '')
 const ANALYTICS_LIST = `${ANALYTICS_LIST_BASE} left-0`
 const ANALYTICS_LIST_END = `${ANALYTICS_LIST_BASE} right-0`
 
@@ -311,12 +316,11 @@ export function Picker<V extends string | number>({
 export interface HeldTicks<V extends string | number> {
   /** What the button reads while the list is open and the ticks are not read yet. */
   readonly face: (values: readonly V[]) => string
-  /** The row's small "only": leave just this one, and close. It may be a row that covers others. */
-  readonly onOnly: (value: V) => void
 }
 
-const ONLY =
-  'text-primary dark:text-forest-300 hover:bg-primary/10 -my-1 ml-auto flex-none cursor-pointer self-stretch rounded-md px-2.5 text-[11.5px] font-normal hover:underline'
+/** A row's name keeps the room it needs ticked (semibold), so the list doesn't change width under the pointer. */
+const STEADY =
+  'after:invisible after:block after:h-0 after:overflow-hidden after:font-semibold after:content-[attr(data-label)]'
 
 /** Says the list has closed, from the button, where Headless says whether it is open. */
 function OnClose({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -329,8 +333,8 @@ function OnClose({ open, onClose }: { open: boolean; onClose: () => void }) {
 }
 
 /**
- * `PickerMulti` with `held`: every row ticks, a row that `covers` others ticks them all, and nothing is read until the
- * list closes. Esc drops the ticks. One always stays picked.
+ * `PickerMulti` with `held`: every row ticks, a row that `covers` others ticks them all or clears them, and nothing is
+ * read until the list closes. Esc drops the ticks. Closed with nothing ticked, what was picked stays.
  */
 function HeldPickerMulti<V extends string | number>({
   label,
@@ -352,11 +356,11 @@ function HeldPickerMulti<V extends string | number>({
   readonly footnote?: string
 }) {
   const [ticks, setTicks] = useState<readonly V[] | null>(null)
-  const [stuck, setStuck] = useState(false)
   const list = useRef<HTMLElement>(null)
   const dropped = useRef(false)
   const ownEsc = useRef(false)
   const now = ticks ?? values
+  const none = ticks?.length === 0
   const rowsOf = (option: PickerOption<V>) => option.covers ?? [option.value]
   const isOn = (option: PickerOption<V>) => rowsOf(option).every((v) => now.includes(v))
   const isPart = (option: PickerOption<V>) => rowsOf(option).some((v) => now.includes(v))
@@ -369,28 +373,26 @@ function HeldPickerMulti<V extends string | number>({
     const own = rowsOf(option)
     const without = now.filter((v) => !own.includes(v))
     const after = isOn(option) ? without : [...without, ...own]
-    setStuck(after.length === 0)
     // In the options' order, so the order of ticking never shows
-    if (after.length > 0) setTicks(options.map((o) => o.value).filter((v) => after.includes(v)))
+    setTicks(options.map((o) => o.value).filter((v) => after.includes(v)))
   }
   const onClose = () => {
     const picked = ticks
     const drop = dropped.current
     dropped.current = false
     setTicks(null)
-    setStuck(false)
-    if (drop || picked === null) return
+    if (drop || picked === null || picked.length === 0) return
     if (picked.length !== values.length || picked.some((v) => !values.includes(v)))
       onChange([...picked])
   }
   // Headless gives a list no way to close itself but Esc
-  const close = (drop: boolean) => {
-    dropped.current = drop
+  const close = () => {
     ownEsc.current = true
     list.current?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     ownEsc.current = false
   }
-  const shown = ticks === null ? (faceText ?? held.face(values)) : held.face(ticks)
+  // With nothing ticked the button reads what closing now leaves
+  const shown = ticks === null || none ? (faceText ?? held.face(values)) : held.face(ticks)
 
   return (
     <Listbox
@@ -409,7 +411,7 @@ function HeldPickerMulti<V extends string | number>({
           shown={shown}
           title={
             namesOf(
-              now,
+              none ? values : now,
               options.filter((o) => o.covers === undefined)
             ) || shown
           }
@@ -443,41 +445,31 @@ function HeldPickerMulti<V extends string | number>({
                     >
                       {on ? '✓' : part ? '–' : ''}
                     </span>
-                    {option.label}
+                    <span className={STEADY} data-label={option.label}>
+                      {option.label}
+                    </span>
                     {option.count !== undefined && (
                       <span className="text-muted-foreground pl-1 text-[11px] font-normal tabular-nums">
                         {option.count}
                       </span>
                     )}
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      className={ONLY}
-                      onClick={(e) => {
-                        e.preventDefault()
-                        e.stopPropagation()
-                        close(true)
-                        held.onOnly(option.value)
-                      }}
-                    >
-                      only
-                    </button>
                   </ListboxOption>
                 )
               }}
             />
           </div>
+          {/* As wide as the rows make the list, never wider: in a narrow one Done goes under the words */}
           <div
-            className="border-border text-muted-foreground mx-1 mt-1 flex flex-none items-center gap-4 border-t px-1 pt-1.5 pb-0.5 text-[11.5px] leading-4"
+            className="border-border text-muted-foreground mt-1 flex w-0 min-w-full flex-none flex-wrap items-center gap-x-4 gap-y-1 border-t px-2 pt-1.5 pb-0.5 text-[11.5px] leading-4"
             role="presentation"
           >
-            <span className={`flex-1 ${stuck ? 'text-foreground font-semibold' : ''}`}>
-              {stuck ? 'One has to stay picked.' : 'Click rows to add or remove.'}
+            <span className={`flex-[1_1_120px] ${none ? 'text-foreground font-semibold' : ''}`}>
+              {none ? 'Tick one, or nothing changes.' : 'Click rows to add or remove.'}
             </span>
             <button
               type="button"
-              className="bg-primary text-primary-foreground hover:bg-primary/90 flex-none cursor-pointer rounded-md px-3 py-1 text-xs font-semibold"
-              onClick={() => close(false)}
+              className="bg-primary text-primary-foreground hover:bg-primary/90 ml-auto flex-none cursor-pointer rounded-md px-3 py-1 text-xs font-semibold"
+              onClick={close}
             >
               Done
             </button>
@@ -513,7 +505,7 @@ export function PickerMulti<V extends string | number>(
           readonly held?: never
         }
       | {
-          /** Read the ticks when the list closes, with a small "only" on each row: Analytics' session picker. */
+          /** Read the ticks when the list closes: Analytics' session picker. */
           readonly held: HeldTicks<V>
           /** Analytics' own button and list, the only dress a held list has. */
           readonly look: 'analytics'

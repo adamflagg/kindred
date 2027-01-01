@@ -35,8 +35,6 @@ export interface PickRows {
   values: string[]
   /** What a set of ticks picks. */
   pickOf: (ticked: readonly string[]) => AnalyticsPick
-  /** What a row's "only" picks: a heading its group, a session itself even where it is all its group has. */
-  onlyPick: (value: string) => AnalyticsPick
 }
 
 const ALL = 'all'
@@ -120,12 +118,8 @@ export function whoRows(pick: AnalyticsPick, sessions: PickerSessions): PickRows
       .map((r) => r.value)
   })
 
-  const settled = (groups: readonly PickGroup[], picked: readonly number[]): AnalyticsPick => {
-    // At Camp picked again keeps the length beside it
-    const campStays =
-      picked.length === 0 && groups.join() === 'camp' && pick.groups.join() === 'camp'
-    return sortedPick({ groups, sessions: picked, lengths: campStays ? pick.lengths : [] })
-  }
+  const settled = (groups: readonly PickGroup[], picked: readonly number[]): AnalyticsPick =>
+    sortedPick({ groups, sessions: picked, lengths: [] })
   const pickOf = (ticked: readonly string[]) => {
     if (leaves.every((v) => ticked.includes(v))) return settled(PICK_GROUPS, [])
     const parts = sections.map((s) => {
@@ -141,14 +135,7 @@ export function whoRows(pick: AnalyticsPick, sessions: PickerSessions): PickRows
       parts.flatMap((p) => p.sessions)
     )
   }
-  const onlyPick = (value: string) => {
-    if (value === ALL) return settled(PICK_GROUPS, [])
-    const section = sections.find((s) => s.value === value)
-    if (section) return settled(section.groups, [])
-    const row = sections.flatMap((s) => s.rows).find((r) => r.value === value)
-    return settled(row?.group ? [row.group] : [], row?.session === undefined ? [] : [row.session])
-  }
-  return { options, values, pickOf, onlyPick }
+  return { options, values, pickOf }
 }
 
 export function lengthRows(
@@ -182,6 +169,5 @@ export function lengthRows(
       const picked = lengths.filter((d) => ticked.includes(d))
       return picking(picked.length === lengths.length ? [] : picked)
     },
-    onlyPick: (value) => picking(lengths.filter((d) => d === value)),
   }
 }

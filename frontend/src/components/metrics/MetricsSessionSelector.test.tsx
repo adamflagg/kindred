@@ -5,7 +5,7 @@
  * with the kit Picker's heading level plus a session count (board 5, option i). Every row ticks (#3513, look 1), and
  * the list shows them all instead of about ten (board 7), because staff tick several.
  */
-import { render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { MetricsSessionSelector } from './MetricsSessionSelector'
@@ -95,16 +95,15 @@ const giveContext = (over: Partial<MetricsSessionContextType> = {}) => {
   const context = { ...baseMockContext, ...over }
   mockUseMetricsSession.mockReturnValue({ ...context, pick: over.pick ?? pickNamed(context) })
 }
-/** A row's own words, without its tick and its "only". */
-const wordsOf = (row: HTMLElement) => (row.textContent ?? '').replace(/^[✓–]|only$/g, '')
+/** A row's own words, without its tick. */
+const wordsOf = (row: HTMLElement) => (row.textContent ?? '').replace(/^[✓–]/, '')
 const rows = () => screen.getAllByRole('option').map(wordsOf)
 const row = (name: string) => {
   const found = screen.getAllByRole('option').find((o) => wordsOf(o) === name)
   if (!found) throw new Error(`no row ${name}`)
   return found
 }
-/** "only" on a row: what a click on the name picked before several could be. */
-const only = (name: string) => within(row(name)).getByRole('button', { name: 'only' })
+const done = () => screen.getByRole('button', { name: 'Done' })
 const ticked = () =>
   screen
     .getAllByRole('option')
@@ -149,22 +148,48 @@ describe('MetricsSessionSelector — the Who picker: presets as headings (2B, 5i
     expect(screen.getByRole('listbox')).toHaveClass('max-h-[min(620px,calc(100vh-150px))]')
   })
 
-  it('"only" on a heading picks the preset', async () => {
+  it.each([
+    ['another group', 'Teens2', picks({ groups: ['scit', 'tli'] })],
+    ['a teen program', 'SCIT', picks({ groups: ['scit'] })],
+  ])('a click on At Camp clears it, and one more picks %s', async (_n, name, pick) => {
     const user = await open()
-    await user.click(only('Teens2'))
-    expect(mockSetPick).toHaveBeenCalledExactlyOnceWith(picks({ groups: ['scit', 'tli'] }))
+    await user.click(row('At Camp1'))
+    expect(ticked()).toEqual([])
+    await user.click(row(name))
+    await user.click(done())
+    expect(mockSetPick).toHaveBeenCalledExactlyOnceWith(pick)
   })
 
-  it('"only" on SCIT picks that program', async () => {
+  it('from All Summer, a click on it clears every group, and one more picks a single session', async () => {
+    const [first] = baseMockContext.campSessions
+    giveContext({
+      viewMode: 'all',
+      campSessions: [first, { ...first, cm_id: 1002, name: 'Session 2' }],
+    } as Partial<MetricsSessionContextType>)
     const user = await open()
-    await user.click(only('SCIT'))
-    expect(mockSetPick).toHaveBeenCalledExactlyOnceWith(picks({ groups: ['scit'] }))
+    expect(ticked()).toHaveLength(rows().length)
+    await user.click(row('All Summer'))
+    expect(ticked()).toEqual([])
+    await user.click(row('Session 2'))
+    await user.click(done())
+    expect(mockSetPick).toHaveBeenCalledExactlyOnceWith(picks({ sessions: [1002] }))
   })
 
-  it('"only" on a session picks it', async () => {
+  it('keeps the pick when the list closes with nothing ticked', async () => {
     const user = await open()
-    await user.click(only('Session 1'))
-    expect(mockSetPick).toHaveBeenCalledExactlyOnceWith(picks({ sessions: [1001] }))
+    await user.click(row('At Camp1'))
+    expect(whoButton()).toHaveTextContent(/^At Camp$/)
+    await user.click(done())
+    expect(mockSetPick).not.toHaveBeenCalled()
+  })
+
+  it('keeps the length when At Camp is cleared and ticked again', async () => {
+    giveContext({ selectedDuration: '1-week' })
+    const user = await open()
+    await user.click(row('At Camp1'))
+    await user.click(row('At Camp1'))
+    await user.click(done())
+    expect(mockSetPick).not.toHaveBeenCalled()
   })
 
   it('clicking rows adds them and takes them away, and the page follows when the list closes', async () => {
@@ -221,14 +246,17 @@ describe('MetricsSessionSelector — the Who picker: presets as headings (2B, 5i
         given(1002, 'Quest H20', 'quest', 'River Quest'),
       ])
       giveContext({
-        ...{ campSessions: [first], questSessions: [quest] },
+        campSessions: [first],
+        questSessions: [quest, { ...quest, cm_id: 1003, name: 'Ridge Quest' }],
         ...{ selectedSessionCmId: 1001, selectedSession: first },
       })
       const user = await open()
       expect(whoButton()).toHaveTextContent(/^First Session$/)
       expect(row('First Session')).toBeInTheDocument()
       expect(rows().join()).not.toMatch(/Session 1|Quest H20/)
-      await user.click(only('River Quest'))
+      await user.click(row('First Session'))
+      await user.click(row('River Quest'))
+      await user.click(done())
       expect(mockSetPick).toHaveBeenCalledExactlyOnceWith(picks({ sessions: [1002] }))
     })
   })
@@ -306,18 +334,26 @@ describe('MetricsSessionSelector — the Length picker', () => {
     expect(screen.getByRole('listbox')).toHaveClass('right-0')
   })
 
-  it('"only" on a length picks it', async () => {
-    const user = await openLength()
-    await user.click(only('1 Week'))
+  const twoLengths: MetricsSessionContextType['durationGroups'] = new Map(
+    baseMockContext.durationGroups
+  ).set('2-week', baseMockContext.campSessions)
+
+  it('a click on All lengths clears them, and one more picks a length', async () => {
+    const user = await openLength({ durationGroups: twoLengths })
+    await user.click(row('All lengths'))
+    expect(ticked()).toEqual([])
+    await user.click(row('1 Week'))
+    await user.click(done())
     expect(mockSetPick).toHaveBeenCalledExactlyOnceWith(
       picks({ groups: ['camp'], lengths: ['1-week'] })
     )
   })
 
   it('picking All lengths while a length is picked goes back to At Camp', async () => {
-    const user = await openLength({ selectedDuration: '1-week' })
+    const user = await openLength({ selectedDuration: '1-week', durationGroups: twoLengths })
     expect(lengthButton()).toHaveTextContent('1 Week')
-    await user.click(only('All lengths'))
+    await user.click(row('All lengths'))
+    await user.click(done())
     expect(mockSetPick).toHaveBeenCalledExactlyOnceWith(picks({ groups: ['camp'] }))
   })
 

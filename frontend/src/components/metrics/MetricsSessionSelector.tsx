@@ -5,8 +5,8 @@
  * in it; Length (All lengths, 1 Week, 2 Week ...) works with At Camp only and is greyed, with its reason written inside,
  * for anything else. ?duration=3-week with no view means At Camp and 3 Week.
  *
- * Several at once (#3513, owner's look 1): every row ticks, a click adds or removes it, "only" leaves just that one, and
- * the page changes when the list closes. The rows and what they pick: pickerRows.ts.
+ * Several at once (#3513, owner's look 1): every row ticks, a click adds or removes it, and the page changes when the
+ * list closes. The rows and what they pick: pickerRows.ts.
  * - All Summer, then each group as a heading with its sessions under it: At Camp › camp sessions, Quests › quest
  *   sessions, Teens › SCIT / TLI. The headings carry a session count (board 5, option i).
  * - On a page that reads unfiltered data it shows disabled and says so (pick 4B).
@@ -68,7 +68,6 @@ export function MetricsSessionSelector({
           onChange={(ticked) => setPick(who.pickOf(ticked))}
           held={{
             face: (ticked) => scopeWho(namedPick(who.pickOf(ticked), sessions)),
-            onOnly: (value) => setPick(who.onlyPick(value)),
           }}
           disabled={isLoading || notUsedHere}
           // The scope line under the page title reads the same words (scopeLine.ts).
@@ -88,7 +87,6 @@ export function MetricsSessionSelector({
             onChange={(ticked) => setPick(lengths.pickOf(ticked))}
             held={{
               face: (ticked) => lengthFace(lengths.pickOf(ticked)),
-              onOnly: (value) => setPick(lengths.onlyPick(value)),
             }}
             disabled={isLoading || length.reason !== null}
             faceText={length.reason === null ? lengthFace(pick) : `Length: ${length.reason}`}
