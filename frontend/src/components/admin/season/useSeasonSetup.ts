@@ -79,6 +79,7 @@ type Part =
 export interface SaveOutcome {
   /** The cells that were written: the card forgets their edits. */
   cells: string[]
+  /** The parts written, the failed one too when some of its rows were. */
   saved: Part[]
   failed: { part: Part; message: string } | null
   /** A failed save left raised goals unwritten: they go last, so any failure stops them. */
@@ -168,15 +169,19 @@ export function useSeasonSetup(year: number) {
     })
     const names = nameWrites(namesShown(loaded.names, edits))
     const config = { written: false }
-    const writeRows = (rows: ConfigWrite[]) => async () => {
+    const markSaved = (part: Part) => {
+      if (!outcome.saved.includes(part)) outcome.saved.push(part)
+    }
+    const writeRows = (rows: ConfigWrite[]) => async (part: Part) => {
       for (const { id, payload, cells } of rows) {
         config.written = true
         if (id === undefined) await pb.collection('config').create(payload)
         else await pb.collection('config').update(id, payload)
         outcome.cells.push(...cells)
+        markSaved(part)
       }
     }
-    const parts: Array<[Part, boolean, () => Promise<unknown>]> = [
+    const parts: Array<[Part, boolean, (part: Part) => Promise<unknown>]> = [
       [
         'fees',
         writes.prices.length > 0,
@@ -211,8 +216,8 @@ export function useSeasonSetup(year: number) {
     for (const [part, changed, write] of parts) {
       if (!changed) continue
       try {
-        await write()
-        if (!outcome.saved.includes(part)) outcome.saved.push(part)
+        await write(part)
+        markSaved(part)
       } catch (error) {
         outcome.failed = { part, message: error instanceof Error ? error.message : 'Unknown error' }
         outcome.goalsLeft = writes.goals.length > 0

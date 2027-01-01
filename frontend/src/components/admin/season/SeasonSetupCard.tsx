@@ -52,7 +52,7 @@ const sentence = (words: string) => words.charAt(0).toUpperCase() + words.slice(
 /** "Goals not saved: <the server's words>. Saved: fees, registration dates." */
 function failureWords({ saved, failed, goalsLeft }: SaveOutcome): string {
   if (failed === null) return ''
-  // Goals are written in two goes, the lowered ones first
+  // One row at a time, so a part can fail with some of its rows written
   const partly = saved.includes(failed.part)
   const rest = saved
     .filter((part) => part !== failed.part)

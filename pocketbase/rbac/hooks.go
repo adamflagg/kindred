@@ -228,6 +228,8 @@ func RegisterHooks(app core.App) {
 	})
 	// A session's Max is never below its budget goal (session_max_guard.go)
 	registerSessionMaxGuard(app)
+	// A session's grades are a range (season_grade_guard.go)
+	registerSeasonGradeGuard(app)
 	// A setting stays inside its range (setting_range_guard.go)
 	registerSettingRangeGuard(app)
 

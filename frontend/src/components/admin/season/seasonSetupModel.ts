@@ -554,6 +554,18 @@ function feeProblem(row: Pick<ShownRow, 'values' | 'stored'>): string | null {
 }
 
 /**
+ * A lowest grade above the highest: refused when either was just picked. A pair already wrong stops no other save, and
+ * either may be blank. `season_grade_guard.go` refuses the same writes.
+ */
+function gradeProblem({ values, stored }: Pick<ShownRow, 'values' | 'stored'>): string | null {
+  const { min_grade: lowest, max_grade: highest } = values
+  if (lowest === stored.min_grade && highest === stored.max_grade) return null
+  return lowest !== null && highest !== null && lowest > highest
+    ? "The lowest grade can't be above the highest"
+    : null
+}
+
+/**
  * A Max below the goal (owner, 2026-12-23): refused when either was just typed. A pair already wrong stops no other
  * save, and a blank Max is always fine. A 0 reads as blank, except a cabin's, which is no places.
  * `session_max_guard.go` refuses the same writes.
@@ -594,7 +606,8 @@ export function shownRows(rows: readonly SetupRow[], edits: SeasonEdits): ShownR
     return {
       ...row,
       values: parent === undefined ? row.values : { ...row.values, price: parent.values.price },
-      problem: (row.feeFrom === null ? feeProblem(row) : null) ?? maxProblem(row),
+      problem:
+        (row.feeFrom === null ? feeProblem(row) : null) ?? gradeProblem(row) ?? maxProblem(row),
     }
   })
 }

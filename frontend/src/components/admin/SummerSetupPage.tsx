@@ -7,7 +7,7 @@ import { Save, RotateCcw, Search, TreePine, X } from 'lucide-react'
 import { FailedLine } from '../../kit/QueryGuard'
 import { EmptyPanel, ErrorPanel, LoadingBlock, Spinner } from '../../kit/States'
 import toast from '../../kit/toast'
-import { useSolverConfig } from '../../hooks/useSolverConfig'
+import { useSolverConfig, type ConfigWithMetadata } from '../../hooks/useSolverConfig'
 import { useUpdateSolverConfig, useResetSolverConfig } from '../../hooks/useSolverConfigMutation'
 import { SectionCard } from './SectionCard'
 import { ToolbarRow } from '../../kit/ToolbarParts'
@@ -71,30 +71,42 @@ export function SummerSetupPage() {
 
   const saveAllChanges = async () => {
     // The line under the box can be out of sight: a search or a closed section hides it, never the Save button.
-    for (const config of sections.flatMap((section) => section.configs)) {
+    const configs = sections.flatMap((section) => section.configs)
+    const nameOf = (config: ConfigWithMetadata) =>
+      config.metadata?.friendly_name ?? config.config_key
+    for (const config of configs) {
       const typed = editedValues[settingKey(config)]
       const problem = typed === undefined ? null : rangeProblem(typed, settingRange(config))
       if (problem) {
-        toast.error(
-          `Nothing saved. ${config.metadata?.friendly_name ?? config.config_key}: ${problem}`
-        )
+        toast.error(`Nothing saved. ${nameOf(config)}: ${problem}`)
         return
       }
     }
-    try {
-      for (const [key, value] of Object.entries(editedValues)) {
+    // One setting at a time, and the first one refused ends the save.
+    const saved: Record<string, string> = {}
+    let refused: { name: string; why: string } | null = null
+    for (const [key, value] of Object.entries(editedValues)) {
+      try {
         await updateConfig.mutateAsync({ key, value })
+        saved[key] = value
+      } catch (error) {
+        const config = configs.find((c) => settingKey(c) === key)
+        refused = {
+          name: config ? nameOf(config) : key,
+          why: error instanceof Error ? error.message : 'Unknown error',
+        }
+        break
       }
-      // What was typed while the save ran was not sent, so it stays.
-      setEditedValues((now) =>
-        Object.fromEntries(
-          Object.entries(now).filter(([key, value]) => value !== editedValues[key])
-        )
-      )
-      toast.success(`Saved ${Object.keys(editedValues).length} changes`)
-    } catch (error) {
-      toast.error(`Failed to save: ${error instanceof Error ? error.message : 'Unknown error'}`)
     }
+    // What was not stored stays: the refused setting, those after it, and what was typed while the save ran.
+    setEditedValues((now) =>
+      Object.fromEntries(Object.entries(now).filter(([key, value]) => value !== saved[key]))
+    )
+    const count = Object.keys(saved).length
+    const stored = `Saved ${count} ${count === 1 ? 'change' : 'changes'}`
+    if (refused === null) toast.success(stored)
+    else if (count === 0) toast.error(`Nothing saved. ${refused.name}: ${refused.why}`)
+    else toast.error(`${refused.name} not saved: ${refused.why.replace(/\.$/, '')}. ${stored}.`)
   }
 
   const handleDiscard = () => {
