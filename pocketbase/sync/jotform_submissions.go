@@ -156,7 +156,15 @@ func (s *JotformSubmissionsSync) Sync(ctx context.Context) error {
 
 func (s *JotformSubmissionsSync) pullForm(
 	ctx context.Context, fetcher JotformFetcher, form *core.Record, year int, history []jotform.ConfirmedWording,
-) error {
+) (err error) {
+	// Every move is saved on its own, so a pull that fails after one has to tell staff of it too: the next
+	// pull finds nothing left to move.
+	var moved movedFilings
+	defer func() {
+		if note := moved.summary(); err != nil && note != "" {
+			err = fmt.Errorf("%w · %s", err, note)
+		}
+	}()
 	formID := form.GetString("form_id")
 	// The definition first: a failure here writes nothing at all.
 	title, err := fetcher.FormTitle(ctx, formID)
@@ -192,19 +200,7 @@ func (s *JotformSubmissionsSync) pullForm(
 		byID[rec.GetString("submission_id")] = rec
 	}
 
-	seen := make(map[string]bool, len(subs))
-	var moved movedFilings
-	for i := range subs {
-		sub := &subs[i]
-		seen[sub.ID] = true
-		if upsertErr := s.upsertSubmission(form, year, sub, byID[sub.ID], &moved); upsertErr != nil {
-			return upsertErr
-		}
-	}
-	refused, err := s.markVanished(form, existing, seen)
-	if err != nil {
-		return err
-	}
+	refused := ""
 	record := func(status string) {
 		if note := moved.summary(); note != "" {
 			status += " · " + note
@@ -213,6 +209,22 @@ func (s *JotformSubmissionsSync) pullForm(
 			status = refused + " · " + status
 		}
 		s.recordStatus(form, status)
+	}
+
+	seen := make(map[string]bool, len(subs))
+	for i := range subs {
+		sub := &subs[i]
+		seen[sub.ID] = true
+		if upsertErr := s.upsertSubmission(form, year, sub, byID[sub.ID], &moved); errors.Is(upsertErr, errFormRepointed) {
+			record(fmt.Sprintf("stopped · %s; pull again", errFormRepointed))
+			return nil
+		} else if upsertErr != nil {
+			return upsertErr
+		}
+	}
+	refused, err = s.markVanished(form, existing, seen)
+	if err != nil {
+		return err
 	}
 
 	fieldMap, meta, err := s.saveMapping(form, title, questions, history)
@@ -427,6 +439,7 @@ func (s *JotformSubmissionsSync) upsertSubmission(
 	if status == "" {
 		status = "ACTIVE"
 	}
+	var took movedFilings // counted only once the move is saved
 	err := s.App.RunInTransaction(func(tx core.App) error {
 		if rec != nil {
 			fresh, err := tx.FindRecordById("jotform_submissions", rec.Id)
@@ -440,7 +453,7 @@ func (s *JotformSubmissionsSync) upsertSubmission(
 				return err
 			}
 			if left != nil {
-				if err := moved.take(tx, left, year, form.GetInt("session_cm_id")); err != nil {
+				if err := took.take(tx, left, year, form.GetInt("session_cm_id")); err != nil {
 					return err
 				}
 				rec = left
@@ -493,6 +506,7 @@ func (s *JotformSubmissionsSync) upsertSubmission(
 	if err != nil {
 		return fmt.Errorf("upserting submission %s: %w", sub.ID, err)
 	}
+	moved.add(took)
 	return nil
 }
 
@@ -513,6 +527,9 @@ type movedFilings struct {
 // It is nil when nothing is stored, and when the form is still on that weekend too: which of the two
 // a filing belongs to is then not ours to say. An earlier season's filing is that season's history
 // and is never taken.
+//
+// Both forms are read fresh: the pull's own copy is older than its read of Jotform, and a move undoes
+// staff links for good. errFormRepointed when staff took the form off this weekend since.
 func filingLeftBehind(tx core.App, form *core.Record, year int, submissionID string) (*core.Record, error) {
 	stored, err := findAllRecords(tx, "jotform_submissions",
 		"submission_id = {:id} && year = {:year} && form != {:form}",
@@ -522,6 +539,13 @@ func filingLeftBehind(tx core.App, form *core.Record, year int, submissionID str
 	}
 	if len(stored) == 0 {
 		return nil, nil //nolint:nilnil // nothing to move is the usual answer
+	}
+	here, err := tx.FindRecordById("jotform_forms", form.Id)
+	if err != nil {
+		return nil, fmt.Errorf("re-reading the form: %w", err)
+	}
+	if !here.GetBool("enabled") || here.GetString("form_id") != form.GetString("form_id") {
+		return nil, errFormRepointed
 	}
 	other, err := tx.FindRecordById("jotform_forms", stored[0].GetString("form"))
 	if err != nil {
@@ -560,6 +584,11 @@ func (m *movedFilings) take(tx core.App, rec *core.Record, year, sessionCMID int
 	case matchStatusWriteIn:
 		m.undone++
 	}
+	if m.undone > 0 {
+		slog.Info("Jotform link undone: its filing moves to another weekend", "submission", rec.GetString("submission_id"),
+			"from_session", rec.GetInt("session_cm_id"), "to_session", sessionCMID,
+			"match_status", rec.GetString("match_status"), "person_cm_id", rec.GetInt("person_cm_id"))
+	}
 	rec.Set("match_status", matchStatusUnmatched)
 	rec.Set("person_cm_id", 0)
 	rec.Set("match_tier", 0)
@@ -568,6 +597,12 @@ func (m *movedFilings) take(tx core.App, rec *core.Record, year, sessionCMID int
 	rec.Set("linked_by", "")
 	rec.Set("linked_at", "")
 	return nil
+}
+
+func (m *movedFilings) add(other movedFilings) {
+	m.total += other.total
+	m.undone += other.undone
+	m.ignored += other.ignored
 }
 
 // summary is the status line's words about the move, "" when nothing moved.

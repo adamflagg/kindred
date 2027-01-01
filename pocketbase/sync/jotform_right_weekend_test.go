@@ -287,3 +287,64 @@ func TestJotformFilingsStayWhereTheirFormStillIs(t *testing.T) {
 		})
 	}
 }
+
+// The pull decides with the form as it is now, not as it was when the pull began: a weekend staff took
+// the form off while Jotform was being read takes no filing, and no staff link is undone for it.
+func TestJotformFilingsStayWhenTheFormLeavesTheNewWeekendDuringThePull(t *testing.T) {
+	t.Parallel()
+	for name, edit := range map[string]map[string]any{
+		"switched off":             {"enabled": false},
+		"a different form instead": {"form_id": "261700000000002"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			app := newJotformTestApp(t)
+			first := seedWeekend(t, app)
+			seedRightWeekend(t, app)
+			sub := submission("6600000000000000001", "2026-08-03 09:00:00", "Em", "J", "")
+			pullOne(t, app, sub)
+			setFiling(t, app, sub.ID, map[string]any{"match_status": matchStatusStaff, "person_cm_id": 1000005})
+			updateJotformForm(t, app, first, map[string]any{"enabled": false})
+			second := putFormOnRightWeekend(t, app)
+			fake := &fakeJotform{
+				subs:    map[string][]jotform.Submission{jfFormID: {sub}},
+				onFetch: func() { updateJotformForm(t, app, second, edit) },
+			}
+			if _, err := runJotform(t, app, fake); err != nil {
+				t.Fatal(err)
+			}
+			if got := subRecord(t, app, sub.ID); got.GetString("form") != first ||
+				got.GetString("match_status") != matchStatusStaff || got.GetInt("person_cm_id") != 1000005 {
+				t.Errorf("the filing left its weekend: %v", got.PublicExport())
+			}
+			if got := pullStatus(t, app, second); got != "stopped · the form link changed during the pull; pull again" {
+				t.Errorf("last_pull_status = %q", got)
+			}
+		})
+	}
+}
+
+// A pull that fails after some filings moved still tells staff of them: the next pull has nothing left
+// to move and could not.
+func TestJotformFailedPullStillTellsOfTheFilingsItMoved(t *testing.T) {
+	t.Parallel()
+	app := newJotformTestApp(t)
+	wrong := seedWeekend(t, app)
+	seedRightWeekend(t, app)
+	moves := submission("6600000000000000001", "2026-08-03 09:00:00", "Em", "J", "")
+	fails := submission("6600000000000000002", "2026-08-04 09:00:00", "Ava", "Kim", "")
+	pullOne(t, app, moves, fails)
+	setFiling(t, app, moves.ID, map[string]any{"match_status": matchStatusStaff, "person_cm_id": 1000005})
+	setFiling(t, app, fails.ID, map[string]any{"year": jfYear - 1}) // an earlier season's is never taken
+	updateJotformForm(t, app, wrong, map[string]any{"enabled": false})
+	right := putFormOnRightWeekend(t, app)
+
+	_, err := runJotform(t, app, &fakeJotform{subs: map[string][]jotform.Submission{jfFormID: {moves, fails}}})
+	if err == nil {
+		t.Fatal("the pull should have failed on the second filing")
+	}
+	const note = "1 moved here from another weekend (1 links to its guests or write-ins undone)"
+	if got := pullStatus(t, app, right); !strings.HasPrefix(got, "error: ") || !strings.HasSuffix(got, note) {
+		t.Errorf("last_pull_status = %q, want the error and %q", got, note)
+	}
+}
