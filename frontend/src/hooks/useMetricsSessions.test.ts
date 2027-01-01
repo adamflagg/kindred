@@ -303,6 +303,7 @@ describe('useMetricsSessions retired sessions', () => {
     expect(byId.get(3)?.retired_at).toBe('')
     const callArg = mockGetFullList.mock.calls[0]?.[0] as { filter?: string } | undefined
     expect(callArg?.filter).not.toContain('retired_at')
+    expect(callArg?.filter).toContain('cancelled_at = ""') // a cancelled session is in no picker and no history
   })
 })
 

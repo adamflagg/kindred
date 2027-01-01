@@ -63,6 +63,8 @@ import {
 import { LENGTH_SESSION_TYPES } from '../../../utils/sessionTypePredicates'
 import { DURATION_LABELS } from '../scopeLine'
 import { keepPick } from '../../../utils/analyticsPick'
+import { NotComparedLine } from '../../../components/metrics/NotComparedLine'
+import { notComparedNote, nothingToCompare, type NotComparedNote } from '../../../utils/notCompared'
 import { pickedSessionName } from '../../../utils/sessionName'
 import { Card } from '../../../kit/CardSurface'
 import { WaitingLine, WaitingScope } from '../../../kit/WaitingLine'
@@ -72,6 +74,8 @@ interface StatusRow {
   /** Null when the count could not be loaded: a dash. */
   now: number | null
   prior: number | null
+  /** This year's side of the change, when last year cancelled a session `now` counts; null while it is on its way. */
+  compared?: number | null
   kind: DeltaKind
   href: string | null
 }
@@ -137,7 +141,12 @@ function StatusRows({
               {r.now === null ? '—' : formatCount(r.now)}
             </span>
             <span className="text-right">
-              <Change now={now} prior={r.prior} kind={r.kind} testId="status-change" />
+              <Change
+                now={r.compared ?? now}
+                prior={r.compared === null ? null : r.prior}
+                kind={r.kind}
+                testId="status-change"
+              />
               {r.prior == null && dashNote !== undefined && <DefRef n={dashNote} />}
               {r.prior != null && (
                 <span className="text-muted-foreground tabular-nums">
@@ -173,6 +182,9 @@ function Hero({
   current,
   prior,
   headlinePrior,
+  comparedNow,
+  comparedCancelled,
+  notCompared,
   applied,
   incomplete,
   waiting,
@@ -189,6 +201,11 @@ function Hero({
   prior: RegistrationMetrics | undefined
   /** #51: one session picked with embedded sessions folded in, its and their campers once each. */
   headlinePrior: number | null
+  /** This year's side of the headline's change, without what last year cancelled; null when it could not be read. */
+  comparedNow: number | null
+  /** The same for Cancelled. Undefined: everybody. */
+  comparedCancelled: number | null | undefined
+  notCompared: NotComparedNote | null
   /** Null when the count could not be loaded, and `incomplete` too. */
   applied: number | null
   incomplete: number | null
@@ -206,7 +223,10 @@ function Hero({
   const point = vs.replace(/^vs /, '')
   const enrolled = current.total_enrolled
   const priorEnrolled = basis === 'none' ? null : (headlinePrior ?? prior?.total_enrolled ?? null)
-  const behind = priorEnrolled != null && priorEnrolled > enrolled ? priorEnrolled - enrolled : 0
+  const behind =
+    priorEnrolled != null && comparedNow !== null && priorEnrolled > comparedNow
+      ? priorEnrolled - comparedNow
+      : 0
   const segments: HeroSegment[] = [
     {
       key: 'ret',
@@ -237,6 +257,7 @@ function Hero({
       label: 'Cancelled',
       now: current.total_cancelled,
       prior: prior?.total_cancelled ?? null,
+      ...(comparedCancelled === undefined ? {} : { compared: comparedCancelled }),
       kind: 'up-bad',
       href: '/analytics/registration/cancellations',
     },
@@ -271,13 +292,19 @@ function Hero({
           campers enrolled{notes.enrolled !== undefined && <DefRef n={notes.enrolled} />} ·{' '}
           {noProgram ?? (
             <>
-              <Change now={enrolled} prior={priorEnrolled} testId="hero-change" /> {vs}
+              <Change
+                now={comparedNow ?? enrolled}
+                prior={comparedNow === null ? null : priorEnrolled}
+                testId="hero-change"
+              />{' '}
+              {vs}
             </>
           )}
           {notes.same !== undefined && <DefRef n={notes.same} />}
         </>
       }
     >
+      <NotComparedLine note={notCompared} className="mb-1.5" />
       <HeroBar segments={segments} reveal />
       <HeroKeyRow>
         {(['ret', 'new'] as const).map((key) => {
@@ -409,8 +436,23 @@ export default function TodayPage() {
   // season did not run has none either, and says so (`noProgram`)
   const sameDay = priorBasisOf(comparison?.data)
   // Session fill and Pace read it off the answer they draw; the summer card only while a length is picked
-  const fillNoProgram = noProgramWords(sessions.data?.length)
-  const noProgram = byLength ? fillNoProgram : null
+  const told = sessions.data?.not_compared
+  const seasons = {
+    year: sessions.data?.year ?? year,
+    otherYear: sessions.data?.prior_year ?? priorYear,
+  }
+  // Camp cancelled all there is to compare with: said where a length no season ran is said, and it says more
+  const nothingLeft = nothingToCompare(told, seasons)
+  const lengthNotRun = noProgramWords(sessions.data?.length)
+  const fillNoProgram = nothingLeft ?? lengthNotRun
+  const noProgram = nothingLeft ?? (byLength ? lengthNotRun : null)
+  // Last year cancelled a session this year's figures keep: Cancelled compares without it, as the headline does
+  const apartHere = nothingLeft === null && (told?.this_year ?? []).length > 0
+  const withoutApart = useRegistrationMetrics(apartHere ? year : 0, {
+    ...cardOptions,
+    statuses: 'enrolled',
+    beside: priorYear,
+  })
   const basis: PriorBasis = noProgram !== null ? 'none' : sameDay
   const prior = basis === 'same_point' ? comparison?.data : undefined
   const appliedCount = statusCount(applied)
@@ -444,7 +486,7 @@ export default function TodayPage() {
     severalPicked: Boolean(several) && !byLength,
     total: sessions.data?.total != null,
     lengths: sessions.data?.lengths != null,
-    noProgram,
+    noProgram: nothingLeft === null ? noProgram : null,
     datesUnread: datesUnread(comparison?.data),
   })
   const n = {
@@ -488,7 +530,8 @@ export default function TodayPage() {
               neverLoaded(comparison) || (heroReadsFill && neverLoaded(sessions))
                 ? undefined
                 : primary.data,
-            isLoading: primary.isLoading || (heroReadsFill && sessions.isLoading),
+            // Every change waits for Session fill, which knows what last year cancelled
+            isLoading: primary.isLoading || sessions.isLoading,
             // ti:P-36: the one-session or one-length headline reads Session fill, so its failure is the hero's
             // (never last year's unfolded count in its place); with neither picked the hero does not read it
             error:
@@ -510,6 +553,24 @@ export default function TodayPage() {
               current={current}
               prior={prior}
               headlinePrior={headlinePrior}
+              comparedNow={
+                sessions.data ? (sessions.data.headline_compared ?? current.total_enrolled) : null
+              }
+              comparedCancelled={
+                sessions.data && !apartHere
+                  ? undefined
+                  : withoutApart.data && !withoutApart.isPlaceholderData
+                    ? withoutApart.data.total_cancelled
+                    : null
+              }
+              notCompared={
+                nothingLeft === null
+                  ? notComparedNote('today', told, {
+                      ...seasons,
+                      total: formatCount(current.total_enrolled),
+                    })
+                  : null
+              }
               applied={appliedCount}
               incomplete={incompleteCount}
               waiting={waiting}

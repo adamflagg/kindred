@@ -1,3 +1,6 @@
+import { FileNotes } from './fileNotes'
+import { notComparedInFiles, notComparedNote } from '../../utils/notCompared'
+import { NotComparedLine } from './NotComparedLine'
 import { formatShortDate } from '../../kit/dates'
 import { Fragment } from 'react'
 import type { RetentionTrendsResponse, YearMetrics } from '../../types/metrics'
@@ -233,7 +236,19 @@ export function YearByYearTable({
     />
   )
 
-  return (
+  // One line per cancelled session or season, however many years it stands beside
+  const notes = new Map(
+    years.flatMap((y) => {
+      const note = notComparedNote('trends', y.not_compared, {
+        year: y.year,
+        otherYear: y.year - 1,
+      })
+      return note ? [[note.text, note] as const] : []
+    })
+  )
+  const count = (r: YearRow, n: number) => (r.cancelledInView ? '—' : formatCount(n))
+
+  const table = (
     <>
       <Card className="overflow-hidden" tour="trends-table">
         <div className={LOOK.headBarSplit}>
@@ -256,16 +271,16 @@ export function YearByYearTable({
             ]}
             rows={rows.map((r) => [
               r.year,
-              r.total,
+              r.cancelledInView ? null : r.total,
               r.change,
               oneDecimal(r.changePct),
               r.basis,
-              r.newCount,
-              r.returning,
-              oneDecimal(r.newPct),
-              ...tableGroups.map((g) => r.groups[g] ?? 0),
-              r.cancelled,
-              oneDecimal(r.cancelPct),
+              r.cancelledInView ? null : r.newCount,
+              r.cancelledInView ? null : r.returning,
+              r.cancelledInView ? null : oneDecimal(r.newPct),
+              ...tableGroups.map((g) => (r.cancelledInView ? null : (r.groups[g] ?? 0))),
+              r.cancelledInView ? null : r.cancelled,
+              r.cancelledInView ? null : oneDecimal(r.cancelPct),
               ...(hasRetention
                 ? [
                     oneDecimal(r.retention),
@@ -324,25 +339,23 @@ export function YearByYearTable({
                       <DefRef n={genderN} />
                     )}
                   </td>
-                  <td className={TD.num}>{formatCount(r.total)}</td>
+                  <td className={TD.num}>{count(r, r.total)}</td>
                   <td className={TD.delta}>
                     <ChangeCell row={r} liveN={liveN} />
                   </td>
-                  <td className={TD.num}>{formatCount(r.newCount)}</td>
-                  <td className={TD.num}>{formatCount(r.returning)}</td>
-                  <td className={TD.muted}>{formatPercent(r.newPct)}</td>
+                  <td className={TD.num}>{count(r, r.newCount)}</td>
+                  <td className={TD.num}>{count(r, r.returning)}</td>
+                  <td className={TD.muted}>{r.cancelledInView ? '—' : formatPercent(r.newPct)}</td>
                   {tableGroups.map((g) => (
                     <td key={g} className={TD.num}>
-                      {formatCount(r.groups[g] ?? 0)}
+                      {count(r, r.groups[g] ?? 0)}
                     </td>
                   ))}
-                  <td className={TD.num}>
-                    {r.cancelled === null ? '—' : formatCount(r.cancelled)}
-                  </td>
+                  <td className={TD.num}>{r.cancelled === null ? '—' : count(r, r.cancelled)}</td>
                   <td className={TD.muted}>
-                    {r.noEnrollment
+                    {r.noEnrollment && !r.cancelledInView
                       ? noEnrollmentText
-                      : r.cancelPct === null
+                      : r.cancelPct === null || r.cancelledInView
                         ? '—'
                         : formatPercent(r.cancelPct)}
                   </td>
@@ -350,7 +363,7 @@ export function YearByYearTable({
                     <td className={TD.figure}>
                       {r.retention !== null
                         ? formatPercent(r.retention)
-                        : r.noEnrollment
+                        : r.noEnrollment && !r.cancelledInView
                           ? noEnrollmentText
                           : '—'}
                     </td>
@@ -366,6 +379,9 @@ export function YearByYearTable({
           </table>
         </div>
         <div className="px-4 pb-3">
+          {[...notes.values()].map((note) => (
+            <NotComparedLine key={note.text} note={note} className="mt-2" />
+          ))}
           {/* Every label, not the table's groups: the line says who each group holds */}
           <AnotherIdentityLine
             counts={years.map((y) =>
@@ -380,4 +396,5 @@ export function YearByYearTable({
       <DefinitionNotes notes={yearNotes(live, fallbackSeasons, retention)} boldTerm />
     </>
   )
+  return <FileNotes value={notComparedInFiles(...notes.values())}>{table}</FileNotes>
 }

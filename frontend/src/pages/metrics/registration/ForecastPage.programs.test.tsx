@@ -768,3 +768,52 @@ describe('a part that could not be read', () => {
     expect(screen.getAllByText(new RegExp(words))).toHaveLength(1)
   })
 })
+
+describe('beside a season that cancelled a program (owner, Jan 1, 2027)', () => {
+  const sweet = (campers: number, name = "Women's Weekend", cm_id = 3010) => ({
+    cm_id,
+    name,
+    session_type: 'adult',
+    campers,
+  })
+  const withTold = (not_compared: NonNullable<ApiForecastPrograms['weekend']['not_compared']>) => ({
+    ...PROGRAMS,
+    weekend: {
+      ...PROGRAMS.weekend,
+      rows: [
+        program({}),
+        { ...WOMENS, prior_year_count: null, participants_vs_prior_year: null, prior_names: null },
+      ],
+      not_compared,
+    },
+  })
+
+  it('says it under its table, and that the row of every program leaves it out too', async () => {
+    serve(withTold({ this_year: [sweet(20)], prior: [], two_year: [] }))
+    show()
+    await table('Family Camp 1')
+    expect(notes('weekend')).toContain(
+      "Not compared: Women's Weekend was cancelled in 2026, so its 20 count in Enrolled but not in the change."
+    )
+    expect(screen.getByTestId('forecast-all-notes')).toHaveTextContent(
+      'Not compared: what a season cancelled, named above, is not in this change either.'
+    )
+  })
+
+  it('says what last year leaves out', async () => {
+    serve(withTold({ this_year: [], prior: [sweet(14, 'Quiet Weekend', 3011)], two_year: [] }))
+    show()
+    await table('Family Camp 1')
+    expect(notes('weekend')).toContain(
+      'Not compared: Quiet Weekend was cancelled in 2027, so 2026 (14) leaves it out too.'
+    )
+  })
+
+  it('marks it in the file', async () => {
+    serve(withTold({ this_year: [sweet(20)], prior: [], two_year: [] }))
+    show()
+    await table('Family Camp 1')
+    await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }))
+    expect(downloads.csv.mock.calls.at(-1)![0]).toContain("Women's Weekend (cancelled in 2026)")
+  })
+})

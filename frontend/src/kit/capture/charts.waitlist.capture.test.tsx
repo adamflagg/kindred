@@ -7,6 +7,7 @@ import { describe, it, vi } from 'vitest'
 import WaitlistAnalysis from '../../pages/metrics/registration/WaitlistAnalysis'
 import { normalisedOuterHtml } from './renderSnapshot'
 import { expectFixture } from './fixture'
+import { nothingCancelled } from '../../test/nothingCancelled'
 
 process.env['TZ'] = 'UTC'
 
@@ -54,6 +55,11 @@ vi.mock('../../hooks/useSessionLineages', async () => {
   const { loadedLineages } = await import('../../test/lineageFixtures')
   return { useSessionLineages: vi.fn(() => loadedLineages()) }
 })
+vi.mock('../../hooks/useNotCompared', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../hooks/useNotCompared')>()),
+  useNotCompared: () => nothingCancelled,
+}))
+
 vi.mock('../../hooks/useMetrics', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../hooks/useMetrics')>()),
   useRegistrationMetrics: vi.fn(() => ({ data: null, isLoading: false, error: null })),

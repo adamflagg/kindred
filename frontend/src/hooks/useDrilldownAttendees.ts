@@ -32,6 +32,8 @@ interface UseDrilldownAttendeesOptions {
   allParts?: boolean | undefined
   /** Geographic's compare year: city, school and synagogue lists only */
   otherSeason?: OtherSeason | undefined
+  /** The season the list's figure is read beside: a session cancelled there is not in the list either */
+  beside?: number | undefined
 }
 
 export function useDrilldownAttendees({
@@ -43,6 +45,7 @@ export function useDrilldownAttendees({
   duration,
   allParts,
   otherSeason,
+  beside,
 }: UseDrilldownAttendeesOptions) {
   const { fetchWithAuth, isAuthLoading } = useApiWithAuth()
   const { includeTeenPipeline } = useMetricsSession()
@@ -70,7 +73,8 @@ export function useDrilldownAttendees({
       allParts,
       returnedOnly,
       asOf,
-      pickedIn
+      pickedIn,
+      beside
     ),
     queryFn: async (): Promise<DrilldownAttendee[]> => {
       if (!filter) {
@@ -104,6 +108,9 @@ export function useDrilldownAttendees({
       }
       if (pickedIn) {
         params.set('picked_in', String(pickedIn))
+      }
+      if (beside) {
+        params.set('beside', String(beside))
       }
       sendPick(params, { duration })
 

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { FileNotes } from './fileNotes'
 import { TableExportButtons } from './TableExportButtons'
 
 const download = vi.hoisted(() => vi.fn())
@@ -41,5 +42,23 @@ describe('TableExportButtons', () => {
       )
     )
     expect(await screen.findByText(/Copied/)).toBeInTheDocument()
+  })
+
+  it("ends with what the page's note says, in the copy and the file", async () => {
+    render(
+      <FileNotes value={['Not compared: Taste of Camp, 2025.']}>
+        <TableExportButtons {...props} />
+      </FileNotes>
+    )
+    fireEvent.click(screen.getByRole('button', { name: /download csv/i }))
+    expect(download.mock.lastCall?.[0]).toMatch(
+      /\nTotal,312,0\n"Not compared: Taste of Camp, 2025\."$/
+    )
+    fireEvent.click(screen.getByRole('button', { name: /^copy/i }))
+    await waitFor(() =>
+      expect(vi.mocked(navigator.clipboard.writeText).mock.lastCall?.[0]).toMatch(
+        /\nTotal\t312\t0\nNot compared: Taste of Camp, 2025\.$/
+      )
+    )
   })
 })

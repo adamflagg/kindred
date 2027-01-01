@@ -50,6 +50,7 @@ import { GENDER_DISPLAY_COLORS } from '../../../components/metrics/genderColors'
 import { DefinitionNotes, DefRef } from '../../../kit/DefinitionNotes'
 import { usePickedName } from '../../../hooks/useAddedIn'
 import { useSessionLineages } from '../../../hooks/useSessionLineages'
+import { FollowsNote } from '../../../components/metrics/FollowsNote'
 import { AddedInSeasonsLine } from '../../../components/metrics/AddedInLine'
 import { formatSignedCount } from '../../../utils/numberFormat'
 import { RetentionChange } from '../../../components/metrics/RetentionChange'
@@ -283,6 +284,8 @@ export default function RetentionOverview() {
             <AddedInSeasonsLine name={pickedName ?? ''} year={currentYear} seasons={seasonsAdded} />
           </div>
         )}
+
+        <FollowsNote year={currentYear} priorYear={priorYear} view={filterOptions} />
 
         {/* Summary Cards */}
         <div

@@ -36,9 +36,12 @@ export function waitlistCompareView(
     duration: OneOrMore<string> | undefined
     primary:
       { length_not_run?: boolean | undefined; length_teens_only?: boolean | undefined } | undefined
-  }
+  },
+  /** `nothingToCompare`: a cancellation leaves nothing of the comparison. It says more than the other reasons. */
+  cancelled: string | null = null
 ): WaitlistCompareView {
   if (compareYear === null) return { comparable: false, offersComparable: false, line: null }
+  if (cancelled !== null) return { comparable: false, offersComparable: false, line: cancelled }
   const none = lengthNotRunLine(length?.duration, {
     primary: {
       year: season,

@@ -1,4 +1,4 @@
-import type { ApiTodayPriorPart } from './api-types'
+import type { ApiSeasonsNotCompared, ApiTodayPriorPart } from './api-types'
 
 export interface Day1CategoryCounts {
   count: number
@@ -26,6 +26,10 @@ export interface Day1YearData {
   tiers: Day1TierData[]
   /** With one session picked: the embedded sessions added to its match that season, each with its own count. */
   added_in?: ApiTodayPriorPart[]
+  /** The season shown without the sessions this one cancelled: its side of the change. Absent: everybody. */
+  this_year?: Day1TierData[] | null
+  /** What the two seasons leave out of their change, because one of them cancelled it. */
+  not_compared?: ApiSeasonsNotCompared | null
 }
 
 export interface Day1Response {

@@ -10,4 +10,6 @@ export {
   vsPriorSamePoint,
   priorSameWeek,
   priorWeeksToDate,
+  cancelledIn,
+  comparedLatest,
 } from './velocityCompare'

@@ -1,4 +1,5 @@
 /** Types for registration velocity API response */
+import type { ApiSeasonsNotCompared } from './api-types'
 
 export interface DailyDataPoint {
   date: string
@@ -69,6 +70,8 @@ export interface PriorYearCancelledSummary {
   cancelled_final: number | null
   /** False exactly when cancelled_final is null because the year has no registration records. */
   has_cancellation_data?: boolean
+  /** The season shown's cancelled so far without the sessions this year cancelled; null when it is the same. */
+  beside?: number | null
 }
 
 /** A prior session's figures: enrolled (or cancelled) and applied, on the same registration day and at the end. */
@@ -106,6 +109,16 @@ interface LengthRan {
   length_teens_only?: boolean
 }
 
+/**
+ * The season shown, counted without the sessions an earlier one cancelled: what a change against that season reads. The
+ * season's own line keeps them.
+ */
+export interface ThisYearBeside {
+  daily: DailyDataPoint[]
+  weekly: WeeklyDataPoint[]
+  by_gender: VelocityCurve[]
+}
+
 export interface PriorYearVelocity extends LengthRan {
   year: number
   daily: DailyDataPoint[]
@@ -114,6 +127,8 @@ export interface PriorYearVelocity extends LengthRan {
   at_current_point?: number | null
   /** Campers who had applied by that day; null on the cancellation metric. */
   applications_at_current_point?: number | null
+  /** Null when this year cancelled nothing the season shown runs: both sides count everyone. */
+  beside?: ThisYearBeside | null
 }
 
 /** Cancellation Velocity split by gender: how much of a season's total the gender lines cannot show. */
@@ -134,6 +149,8 @@ export interface VelocityResponse extends LengthRan {
   by_session: VelocityCurve[]
   by_gender: VelocityCurve[]
   prior_years: PriorYearVelocity[]
+  /** By compared season, what the change leaves out because it was cancelled. One with nothing left has no line. */
+  not_compared?: Record<number, ApiSeasonsNotCompared>
   prior_year_by_gender: VelocityCurve[]
   /** Which gender `by_gender` reads; absent from older responses = the Gender field. */
   gender_basis?: GenderBasis

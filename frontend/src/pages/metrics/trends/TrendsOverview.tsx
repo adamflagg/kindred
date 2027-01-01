@@ -334,7 +334,12 @@ export default function TrendsOverview() {
   // With a session or a length picked, the change reads from the first season that ran it (a gain from nothing is no change)
   const picked =
     filterOptions.sessionCmId !== undefined ? 'session' : filterOptions.duration ? 'length' : null
-  const change = trendChange(data.years, picked, Boolean(several))
+  const change = trendChange(
+    // A season camp cancelled whole is no start and no end to count from
+    data.years.filter((y) => !y.cancelled_in_view),
+    picked,
+    Boolean(several)
+  )
 
   const changePercent =
     change.kind === 'change' && change.percentChange !== null

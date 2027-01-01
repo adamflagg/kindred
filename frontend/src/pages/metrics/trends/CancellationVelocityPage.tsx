@@ -11,6 +11,8 @@
  */
 
 import { Chip } from '../../../kit/Chip'
+import { FileNotes } from '../../../components/metrics/fileNotes'
+import { notComparedInFiles } from '../../../utils/notCompared'
 import { useCsvFilename } from '../../../hooks/useCsvFilename'
 import { formatCount, formatSignedCount } from '../../../utils/numberFormat'
 import { useEffect, useMemo } from 'react'
@@ -26,6 +28,8 @@ import {
   priorSessionCount,
   priorWeeksToDate,
   vsPriorSamePoint,
+  cancelledIn,
+  comparedLatest,
 } from '../../../components/velocity'
 import type {
   PriorYearSessionSummary,
@@ -40,7 +44,7 @@ import {
 } from '../../../components/velocity/velocityGenderSeries'
 import { VelocitySeasons } from '../../../components/velocity/VelocitySeasons'
 import { PaceChips, PaceLines, SessionChange } from '../../../components/velocity/SessionPace'
-import { hasNoHistory } from '../../../components/velocity/seasonView'
+import { hasNoHistory, notComparedNotes } from '../../../components/velocity/seasonView'
 import type { SeasonView } from '../../../components/velocity/seasonView'
 import { useVelocityPace } from '../../../components/velocity/useVelocityPace'
 import { AddedInLine } from '../../../components/metrics/AddedInLine'
@@ -87,13 +91,18 @@ export default function CancellationVelocityPage() {
     selectedPriorYears: controls.selectedPriorYears,
   })
   const { comparisonYear } = chartData
+  const isApart = useMemo(
+    () => (data ? cancelledIn(data, comparisonYear, sessions) : () => false),
+    [data, comparisonYear, sessions]
+  )
   const pace = useVelocityPace(
     data,
     chartData.sortedBySession,
     chartData.priorSessionMap,
     comparisonYear,
     durationParam,
-    'cancelled'
+    'cancelled',
+    isApart
   )
 
   // #2898 answer #78: Boys / Girls on the Gender field, one line and column per identity group on identity,
@@ -150,7 +159,7 @@ export default function CancellationVelocityPage() {
     // No fallback to the curve (#3209 row 22): a year with no records reads '—', not 0.
     const priorAtWeek = priorCancelledSummary?.cancelled_at_current_week ?? null
     const priorFinal = priorCancelledSummary?.cancelled_final ?? null
-    const delta = vsPriorSamePoint(currentCancelled, priorAtWeek)
+    const delta = vsPriorSamePoint(comparedLatest(data, comparisonYear, 'cancelled'), priorAtWeek)
 
     return {
       currentCancelled,
@@ -268,7 +277,8 @@ export default function CancellationVelocityPage() {
   const sessionColumns: SessionColumnDef[] = [
     {
       header: 'Session',
-      value: velocitySessionName,
+      value: (session) =>
+        `${velocitySessionName(session)}${comparesSessions && isApart(session.session_cm_id) ? ` (cancelled in ${String(comparisonYear)})` : ''}`,
       accessor: velocitySessionName,
       className: 'text-left',
       ...(durationParam && summaryCards
@@ -339,6 +349,7 @@ export default function CancellationVelocityPage() {
             accessor: (session, priorSession) => {
               // A session the comparison year has no match for is new, not missing data. A year
               // with no records has no sessions to match, so its rows read '—' (ruling 6).
+              if (!priorSession && isApart(session.session_cm_id)) return '—'
               if (!priorSession && comparisonYear != null && !summaryCards?.noHistory) {
                 return (
                   <Chip shape="pill" tone="stone" className="ml-1.5">
@@ -421,7 +432,7 @@ export default function CancellationVelocityPage() {
       : []),
   ]
 
-  return (
+  const page = (
     <Busy
       busy={isPlaceholderData}
       what={String(currentYear)}
@@ -518,6 +529,7 @@ export default function CancellationVelocityPage() {
       </div>
     </Busy>
   )
+  return <FileNotes value={notComparedInFiles(...notComparedNotes(seasonView))}>{page}</FileNotes>
 }
 
 /**

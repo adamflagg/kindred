@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, it, vi } from 'vitest'
 import type { CancellationSessionBreakdown } from '../../types/metrics'
 import { expectFixture } from './fixture'
 import { tablesOf } from './tablesOf'
+import { nothingCancelled } from '../../test/nothingCancelled'
 
 const mockData = {
   year: 2026,
@@ -149,6 +150,11 @@ vi.mock('../../hooks/useMetricsSession', () => ({
     filterOptions: {},
   })),
 }))
+vi.mock('../../hooks/useNotCompared', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../hooks/useNotCompared')>()),
+  useNotCompared: () => nothingCancelled,
+}))
+
 vi.mock('../../hooks/useMetrics', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../hooks/useMetrics')>()
   return {

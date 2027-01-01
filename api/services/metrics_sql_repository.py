@@ -14,6 +14,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from api.services.camp_calendar import REGISTRATION_PHASE_KEYS
+from api.utils.cancelled import RUNNING_FILTER
 from api.utils.session_metrics import parse_teen_config_key
 from bunking.session_fees import (
     FeeSession,
@@ -22,7 +23,7 @@ from bunking.session_fees import (
     inherit_ag_fees,
     inherit_weekend_fees,
 )
-from bunking.session_lineage import SCOPE_TYPES
+from bunking.session_lineage import LINEAGE_READ_TYPES
 
 from .geo_saved_names import saves_for
 from .home_towns import HouseholdAddress, NamedTown, has_no_name_yet, name_towns, set_countries
@@ -44,6 +45,8 @@ from .metrics_sql_connection import get_connection
 # season's enrollment CampMinder stopped returning and stamps `retired_at` ('' while live) instead of deleting it, so a
 # metric reads it as the deleted row it used to be. COALESCE: a NULL reads as live.
 _LIVE_ATTENDEE = " AND COALESCE(a.retired_at, '') = ''"
+# No cancelled session's sign-ups (api/utils/cancelled.py), on every read that lists people by session (`cs`).
+_RUNNING = f" AND cs.{RUNNING_FILTER}"
 _BLANK_AS_NONE = frozenset({"preferred_name", "address_state", "birthdate", "primary_childhood_household"})
 
 
@@ -186,7 +189,7 @@ class MetricsSQLRepository:
                 SELECT {columns}
                 FROM attendees a
                 {joins}
-                WHERE a.year = ?{_LIVE_ATTENDEE}
+                WHERE a.year = ?{_LIVE_ATTENDEE}{_RUNNING}
             """
         params: list[Any] = [year]
 
@@ -285,12 +288,12 @@ class MetricsSQLRepository:
         year: int,
         session_types: list[str] | None = None,
     ) -> dict[int, Any]:
-        """Fetch sessions as dict keyed by cm_id (int). Includes PB 'id'.
+        """Fetch sessions as dict keyed by cm_id (int). Includes PB 'id'. A cancelled one is left out.
 
         `retired_at` is '' while live: a session CampMinder no longer returns, with nobody in it, did not run."""
-        sql = """SELECT id, cm_id, name, session_type, parent_id,
+        sql = f"""SELECT id, cm_id, name, session_type, parent_id,
                         start_date, end_date, retired_at
-                 FROM camp_sessions WHERE year = ?"""
+                 FROM camp_sessions WHERE year = ? AND {RUNNING_FILTER}"""
         params: list[Any] = [year]
 
         if session_types:
@@ -339,12 +342,13 @@ class MetricsSQLRepository:
         ]
 
     async def fetch_lineage_sessions(self) -> list[Any]:
-        """Every `camp_sessions` row of a lineage scope type, ALL seasons (inheritance walks back through earlier
+        """Every `camp_sessions` row of a lineage scope type, and Hebrew, ALL seasons (inheritance walks back through earlier
         seasons, so it is never narrowed by year). A retired row comes back with its `retired_at`; the resolver drops
-        it. The columns are `metrics_repository.LINEAGE_SESSION_FIELDS`."""
-        types = sorted(SCOPE_TYPES)
+        it. A cancelled one comes back with its `cancelled_at` and stays in its lineage: `season_pairing.left_out` asks
+        it whether a session's match was cancelled. The columns are `metrics_repository.LINEAGE_SESSION_FIELDS`."""
+        types = sorted(LINEAGE_READ_TYPES)
         rows = self._query(
-            f"""SELECT year, cm_id, name, session_type, start_date, end_date, retired_at
+            f"""SELECT year, cm_id, name, session_type, start_date, end_date, retired_at, cancelled_at
                 FROM camp_sessions WHERE session_type IN ({",".join("?" for _ in types)})
                 ORDER BY year, cm_id""",
             types,
@@ -358,6 +362,7 @@ class MetricsSQLRepository:
                 start_date=r["start_date"],
                 end_date=r["end_date"],
                 retired_at=r["retired_at"] or "",
+                cancelled_at=r["cancelled_at"] or "",
             )
             for r in rows
         ]
@@ -392,7 +397,7 @@ class MetricsSQLRepository:
     async def fetch_bunk_assignments(self, year: int) -> list[Any]:
         """Fetch bunk assignments with person, session, bunk expansion."""
         rows = self._query(
-            """SELECT ba.year,
+            f"""SELECT ba.year,
                       p.cm_id  AS _person_cm_id,
                       p.first_name AS _person_first_name,
                       p.last_name  AS _person_last_name,
@@ -406,7 +411,7 @@ class MetricsSQLRepository:
                JOIN persons p ON ba.person = p.id
                JOIN camp_sessions cs ON ba.session = cs.id
                JOIN bunks b ON ba.bunk = b.id
-               WHERE ba.year = ?""",
+               WHERE ba.year = ?{_RUNNING}""",
             (year,),
         )
         return [
@@ -462,7 +467,7 @@ class MetricsSQLRepository:
                     FROM attendees a
                     JOIN camp_sessions cs ON a.session = cs.id
                     WHERE a.person_id IN ({placeholders})
-                      AND a.status_id = 2{_LIVE_ATTENDEE}
+                      AND a.status_id = 2{_LIVE_ATTENDEE}{_RUNNING}
                       AND a.year <= ?""",
                 [*batch, max_year],
             )
@@ -516,6 +521,7 @@ class MetricsSQLRepository:
                  JOIN persons p ON a.person = p.id
                  WHERE a.year = ?"""
             + _LIVE_ATTENDEE
+            + _RUNNING
         )
         params: list[Any] = [year]
 
@@ -570,7 +576,7 @@ class MetricsSQLRepository:
         new_statuses: list[str] | None = None,
     ) -> list[Any]:
         """Fetch status history with session/person expansion."""
-        sql = """SELECT ash.person_id, ash.old_status, ash.new_status,
+        sql = f"""SELECT ash.person_id, ash.old_status, ash.new_status,
                         ash.detected_at, ash.year,
                         cs.cm_id AS _session_cm_id, cs.name AS _session_name,
                         cs.session_type AS _session_type,
@@ -585,7 +591,7 @@ class MetricsSQLRepository:
                  FROM attendee_status_history ash
                  JOIN camp_sessions cs ON ash.session = cs.id
                  JOIN persons p ON ash.person = p.id
-                 WHERE ash.year = ?"""
+                 WHERE ash.year = ?{_RUNNING}"""
         params: list[Any] = [year]
 
         if old_status is not None:
@@ -647,7 +653,7 @@ class MetricsSQLRepository:
                             cs.end_date AS _session_end_date{person_cols}
                      FROM attendees a
                      JOIN camp_sessions cs ON a.session = cs.id{person_join}
-                     WHERE a.year = ?{_LIVE_ATTENDEE}
+                     WHERE a.year = ?{_LIVE_ATTENDEE}{_RUNNING}
                        AND (a.enrollment_date IS NOT NULL AND a.enrollment_date != ''
                             OR a.effective_date IS NOT NULL AND a.effective_date != '')"""
 
@@ -891,7 +897,8 @@ class MetricsSQLRepository:
         """Check if any attendees have enrollment dates before the anchor."""
         rows = self._query(
             f"""SELECT 1 FROM attendees a
-               WHERE a.year = ?{_LIVE_ATTENDEE}
+               JOIN camp_sessions cs ON a.session = cs.id
+               WHERE a.year = ?{_LIVE_ATTENDEE}{_RUNNING}
                  AND ((effective_date != '' AND effective_date < ?)
                       OR (effective_date = '' AND enrollment_date != '' AND enrollment_date < ?))
                LIMIT 1""",

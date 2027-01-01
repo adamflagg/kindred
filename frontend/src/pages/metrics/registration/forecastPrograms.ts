@@ -50,6 +50,10 @@ export const sectionsOf = (data: ApiForecastPrograms): ProgramSectionInView[] =>
     .map((key) => ({ key, ...data[key] }))
     .filter((s) => s.rows.length > 0 || s.not_offered != null)
 
+/** Whether last year cancelled this row's program, so that nothing stands beside it. */
+const cancelledLastYear = (section: ApiForecastProgramSection, row: ApiProgramForecast) =>
+  (section.not_compared?.this_year ?? []).some((s) => row.session_cm_ids?.includes(s.cm_id))
+
 /** The day a section's last-year figures are read at: "final" once every program compared has started. Summer's basis
  * when it compares none. */
 export function basisOf({ rows }: ApiForecastProgramSection, summers: PriorBasis): PriorBasis {
@@ -76,7 +80,14 @@ export function programCsvRows(data: ApiForecastPrograms, columns: CsvColumns): 
     const gone = section.not_offered
     const nameOf = programNamer(section.rows, data.year)
     return [
-      ...section.rows.map((r) => line(nameOf(r), r)),
+      ...section.rows.map((r) =>
+        line(
+          columns.showPrior && cancelledLastYear(section, r)
+            ? `${nameOf(r)} (cancelled in ${String(data.year - 1)})`
+            : nameOf(r),
+          r
+        )
+      ),
       ...(gone && columns.showPrior
         ? [
             csvLine(columns, section.total.name, outsideLabel('not_offered', data.year), null, {

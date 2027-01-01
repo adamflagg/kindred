@@ -37,9 +37,12 @@ export function samePointUnavailable<T extends SamePointUnavailableFields>(
     primary:
       { length_not_run?: boolean | undefined; length_teens_only?: boolean | undefined } | undefined
     compareYear: number | null
-  }
+  },
+  /** `nothingToCompare`: a cancellation leaves nothing of the comparison. It says more than the other reasons. */
+  cancelled: string | null = null
 ): { line: string | null; comparison: T | undefined } {
   const line =
+    cancelled ??
     samePointUnavailableLine(season, comparison) ??
     lengthNotRunLine(length?.duration, {
       primary: {

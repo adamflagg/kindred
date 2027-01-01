@@ -10,6 +10,10 @@ const FLOW = [
   { source: 'Session 2', target: 'Did Not Return', value: 3 },
 ]
 let flow: object[] = FLOW
+vi.mock('../../../hooks/useNotCompared', async () => {
+  const { nothingCancelled } = await import('../../../test/nothingCancelled')
+  return { useNotCompared: () => nothingCancelled }
+})
 vi.mock('../../../hooks/useMetrics', () => ({
   useRetentionMetrics: () => ({
     data: { session_flow: flow, added_in: [] },

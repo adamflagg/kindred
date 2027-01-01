@@ -3,10 +3,12 @@
  * page compares with, the same-point "vs" value, and the small labels around them.
  */
 
+import { isApart } from '../../utils/notCompared'
 import type {
   PriorSessionFigures,
   PriorYearSessionSummary,
   VelocityCurve,
+  VelocityResponse,
   WeeklyDataPoint,
 } from '../../types/velocity'
 
@@ -107,6 +109,32 @@ export function priorWeeksToDate(
     enrolled: priorAtCurrentPoint,
     delta: priorAtCurrentPoint - before,
   })
+}
+
+/** This season's latest count as its change against `year` reads it: without what that year cancelled. */
+export function comparedLatest(
+  data: VelocityResponse,
+  year: number | null,
+  count: SeasonCount
+): number | null {
+  const beside = data.prior_years.find((py) => py.year === year)?.beside
+  const latest = (beside?.weekly ?? data.combined.weekly).at(-1)
+  return latest ? countOf(latest, count) : null
+}
+
+/** Whether a row of this season is one `year` cancelled, so nothing stands beside it: a dash, never "new". */
+export function cancelledIn(
+  data: VelocityResponse,
+  year: number | null,
+  sessions: ReadonlyArray<{ cm_id: number; session_type: string }>
+): (cmId: number | null) => boolean {
+  const told = year === null ? undefined : data.not_compared?.[year]
+  return (cmId) =>
+    cmId !== null &&
+    isApart(told, {
+      session_cm_id: cmId,
+      session_type: sessions.find((s) => s.cm_id === cmId)?.session_type ?? '',
+    })
 }
 
 /** The 1-based week a day offset falls in, matching the weekly charts' x-axis. */

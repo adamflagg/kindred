@@ -1219,7 +1219,8 @@ def lineage_db(sql_db: sqlite3.Connection) -> sqlite3.Connection:
         ],
     )
     sql_db.executemany(
-        "INSERT INTO camp_sessions VALUES (?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO camp_sessions (id, cm_id, name, session_type, parent_id, start_date, end_date, year, retired_at)"
+        " VALUES (?,?,?,?,?,?,?,?,?)",
         [
             ("ses_a25", 9100001, "Session A", "main", None, "2025-06-20", "2025-07-17", 2025, ""),
             ("ses_b26", 9100002, "Session B", "main", None, "2026-06-21", "2026-07-18", 2026, ""),
@@ -1240,7 +1241,6 @@ def lineage_db(sql_db: sqlite3.Connection) -> sqlite3.Connection:
             ("ses_ad25", 9100011, "Adult Reg 1", "family_adult", None, "2025-05-23", "2025-05-26", 2025, ""),
         ],
     )
-    sql_db.execute("ALTER TABLE camp_sessions ADD COLUMN cancelled_at TEXT NOT NULL DEFAULT ''")
     sql_db.execute("UPDATE camp_sessions SET cancelled_at = '2026-05-01 12:00:00.000Z' WHERE cm_id = 9100003")
     sql_db.commit()
     return sql_db
@@ -1316,10 +1316,10 @@ class TestFetchLineageSessions:
 
     @pytest.mark.asyncio
     async def test_returns_scope_types_across_years(self, lineage_db: sqlite3.Connection) -> None:
-        from bunking.session_lineage import SCOPE_TYPES
+        from bunking.session_lineage import LINEAGE_READ_TYPES
 
         sessions = await _make_repo(lineage_db).fetch_lineage_sessions()
-        assert {s.session_type for s in sessions} <= SCOPE_TYPES
+        assert {s.session_type for s in sessions} <= LINEAGE_READ_TYPES
         assert {s.year for s in sessions} == {2024, 2025, 2026}
         assert {9100001, 9100002, 9100010} <= {s.cm_id for s in sessions}
 
@@ -1327,8 +1327,8 @@ class TestFetchLineageSessions:
     async def test_excludes_fold_and_out_of_scope_types(self, lineage_db: sqlite3.Connection) -> None:
         sessions = await _make_repo(lineage_db).fetch_lineage_sessions()
         types = {s.session_type for s in sessions}
-        assert not types & {"ag", "family_adult", "hebrew", "school", "other"}
-        assert not {9100003, 9100004, 9100011} & {s.cm_id for s in sessions}
+        assert not types & {"ag", "family_adult", "school", "other"}
+        assert not {9100003, 9100011} & {s.cm_id for s in sessions}
 
     @pytest.mark.asyncio
     async def test_carries_the_fields_the_resolver_reads(self, lineage_db: sqlite3.Connection) -> None:

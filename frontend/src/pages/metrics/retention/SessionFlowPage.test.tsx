@@ -9,6 +9,10 @@ import { setSessionNames } from '../../../utils/sessionNameBook'
 import SessionFlowPage from './SessionFlowPage'
 
 const read = vi.hoisted((): { added: object[]; flow: object[] } => ({ added: [], flow: [] }))
+vi.mock('../../../hooks/useNotCompared', async () => {
+  const { nothingCancelled } = await import('../../../test/nothingCancelled')
+  return { useNotCompared: () => nothingCancelled }
+})
 vi.mock('../../../hooks/useMetrics', () => ({
   useRetentionMetrics: () => ({
     data: { session_flow: read.flow, added_in: read.added },

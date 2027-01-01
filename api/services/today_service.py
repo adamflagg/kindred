@@ -58,6 +58,7 @@ from api.services.day_enrolled import enrolled_on, fetch_by_day_enrolled
 from api.services.extractors import is_new_camper
 from api.services.forecast_comparison import (
     PriorSeason,
+    apart_enrolled,
     compared_with_partners,
     of_lengths,
     outside_rows,
@@ -76,6 +77,7 @@ from api.services.season_pairing import (
     folded_into,
     is_row_session,
     matched_prior_ids,
+    own_count,
     pair_season,
     picked_in_its_season,
     prior_breakdown,
@@ -84,6 +86,7 @@ from api.services.season_pairing import (
     read_season,
     scope_across_seasons,
     season_ran_teens_of_length,
+    seasons_not_compared,
     sessions_that_ran,
     split_lead_length,
     split_partners,
@@ -390,9 +393,10 @@ def build_total(
     scope's."""
     every = [SessionForecast.model_validate(r.model_dump() | {"prior_year_count": r.prior}) for r in rows]
     priors = total_priors(every, sessions, prior, whole=whole, lengths=lengths)
+    shown = of_lengths(every, sessions, lengths) if lengths else every
     return TodayTotal(
         prior=sum(priors.values()) if priors else None,
-        compared_enrolled=compared_with_partners(of_lengths(every, sessions, lengths) if lengths else every, prior),
+        compared_enrolled=compared_with_partners(shown, prior) - apart_enrolled(shown, sessions, prior),
         outside_rows=outside_rows(
             every,
             sessions,
@@ -718,11 +722,18 @@ class TodayService:
         # A pick counts every part: each one's match, a split's being on whichever part's row carries it
         lead_of = pairing.lead_of
         leads = {lead_of.get(sid, sid) for sid in picked_rows}
+        # Of this year's sessions in view, the ones last year cancelled are in the headline and in no change
+        alone = scope.intersection(pairing.alone) & (
+            scope if not picked.lengths else resolve_scope_ids(current_sessions, None, lengths=picked.lengths)
+        )
+        now = await self.repo.fetch_attendees(year) if alone else []
+        here_now, here_then = count_prior_by_session(now), count_prior_by_session(campers.each_session)
         hosts = sorted({prior_sid for sid in leads for prior_sid in matched.get(sid, ())})
         folded = folded_into(hosts, folds)
         types = session_types if session_types is not None else list(DEFAULT_SUMMER_SESSION_TYPES)
-        prior_in_view = resolve_scope_ids(prior_sessions, types)
+        prior_in_view = resolve_scope_ids(prior_sessions, types) - pairing.off.keys()
         prior_whole = {sid for sid in prior_in_view if prior_sessions[sid].session_type in picked.kinds}
+        prior_whole -= pairing.off.keys()
         if folded or leads & pairing.counted_once:
             # #51: the campers in the pick's sessions last year and those folded into them, once each
             headline_prior = count_campers_once(
@@ -735,7 +746,8 @@ class TodayService:
                 rows=every_row,
                 current_sessions=current_sessions,
                 prior_sessions=prior_sessions,
-                prior_scope=resolve_scope_ids(prior_sessions, [t for t in types if t in LENGTH_SESSION_TYPES]),
+                prior_scope=resolve_scope_ids(prior_sessions, [t for t in types if t in LENGTH_SESSION_TYPES])
+                - pairing.off.keys(),
                 prior_enrolled=campers.each_session,
             ),
         )
@@ -756,6 +768,21 @@ class TodayService:
             day_offset=point.day_offset,
             as_of_date=cutoff.isoformat(),
             headline_prior=headline_prior,
+            headline_compared=None
+            if not alone
+            # A length counts a camper in each of its sessions, as its rows do; anything else counts each camper once
+            else sum(r.enrolled for r in rows if r.session_cm_id not in alone)
+            if picked.lengths
+            else count_campers_once(now, scope - alone),
+            not_compared=seasons_not_compared(
+                {year: current_sessions, prior_year: prior_sessions},
+                year,
+                prior_year,
+                types,
+                picked,
+                lineages,
+                lambda season, sid: own_count(here_now if season == year else here_then, sid),
+            ),
             picked_parts=picked_parts,
             length=None
             if not picked.lengths
@@ -766,8 +793,9 @@ class TodayService:
                 current_scope=resolve_scope_ids(current_sessions, types, lengths=picked.lengths),
                 current_enrolled=sum(row.enrolled for row in rows),
                 prior_sessions=prior_sessions,
-                prior_scope=resolve_scope_ids(prior_sessions, types, lengths=picked.lengths),
+                prior_scope=resolve_scope_ids(prior_sessions, types, lengths=picked.lengths) - pairing.off.keys(),
                 prior_enrolled=campers.each_session,
+                alone=alone,
             ),
             lengths=lengths,
             durations=list(picked.lengths),

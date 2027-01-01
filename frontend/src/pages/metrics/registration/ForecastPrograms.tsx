@@ -9,6 +9,7 @@ import { formatLongDate } from '../../../kit/dates'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { useWaiting } from '../../../kit/waiting'
 import type { ApiForecastPrograms, ApiProgramForecast } from '../../../types/api-types'
+import { notComparedNote } from '../../../utils/notCompared'
 import { formatCount } from '../../../utils/numberFormat'
 import { deltaColor, fmt, fmtSigned, vsPriorLabel, type PriorBasis } from './forecastFormat'
 import {
@@ -252,6 +253,23 @@ function notOfferedNote({ not_offered: gone }: ProgramSectionInView, year: numbe
   ]
 }
 
+/** The programs a season cancelled, in summer's words. */
+function notComparedNotes({ not_compared }: ProgramSectionInView, year: number): Note[] {
+  const note = notComparedNote('forecast', not_compared, { year, otherYear: year - 1 })
+  return note
+    ? [
+        {
+          key: 'not-compared',
+          text: (
+            <>
+              <Term>{note.label}</Term> {note.text}
+            </>
+          ),
+        },
+      ]
+    : []
+}
+
 /** What a total's Goal, % Goal, vs Budget and revenue change count, when that is not everyone (summer's rule). */
 function goalNote(
   total: ApiProgramForecast,
@@ -329,15 +347,34 @@ function moneyNotes(section: ProgramSectionInView, first: boolean, year: number)
 export function ForecastPrograms({
   data,
   summerBasis,
+  summerLeavesOut = false,
 }: {
   data: ApiForecastPrograms
   summerBasis: PriorBasis
+  /** A summer session this season keeps and last year cancelled: the row of every program has its campers, not its change. */
+  summerLeavesOut?: boolean
 }) {
   const sections = sectionsOf(data)
   // MG-8: a season whose registration dates can't be used has no comparison, as in the summer tables
   const showPrior = data.prior_unavailable_reason == null
   const { year, all_programs: all } = data
   if (sections.length === 0) return null
+  const leavesOut =
+    summerLeavesOut || sections.some((s) => (s.not_compared?.this_year ?? []).length > 0)
+  const allLeavesOut: Note[] =
+    showPrior && leavesOut
+      ? [
+          {
+            key: 'not-compared',
+            text: (
+              <>
+                <Term>Not compared:</Term> what a season cancelled, named above, is not in this
+                change either.
+              </>
+            ),
+          },
+        ]
+      : []
   return (
     <>
       {sections.map((section, i) => {
@@ -362,7 +399,11 @@ export function ForecastPrograms({
               ]
             : []),
           ...(showPrior
-            ? [...priorNotes(section, basis, above, year), ...notOfferedNote(section, year)]
+            ? [
+                ...notComparedNotes(section, year),
+                ...priorNotes(section, basis, above, year),
+                ...notOfferedNote(section, year),
+              ]
             : []),
           ...moneyNotes(section, sections.findIndex(noGoals) === i, year),
         ]
@@ -420,7 +461,10 @@ export function ForecastPrograms({
             />
           </tbody>
         </ForecastFrame>
-        <ForecastNotes testId="forecast-all-notes" notes={goalNote(all, [], year)} />
+        <ForecastNotes
+          testId="forecast-all-notes"
+          notes={[...allLeavesOut, ...goalNote(all, [], year)]}
+        />
       </div>
     </>
   )

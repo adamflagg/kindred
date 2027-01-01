@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from api.schemas.not_compared import SeasonsNotCompared
+
 # #2898 owner answer #78: Velocity's split reads the Gender field (cabin pacing, the default) or gender identity.
 GenderBasis = Literal["field", "identity"]
 
@@ -76,6 +78,15 @@ class LengthRan(BaseModel):
     )
 
 
+class ThisYearBeside(BaseModel):
+    """The season shown, counted without the sessions an earlier one cancelled: what a change against that season reads
+    in place of the season's own line, which keeps them."""
+
+    daily: list[DailyDataPoint]
+    weekly: list[WeeklyDataPoint]
+    by_gender: list[VelocityCurve] = Field(default_factory=list)
+
+
 class PriorYearVelocity(LengthRan):
     year: int
     daily: list[DailyDataPoint] = Field(default_factory=list)
@@ -90,6 +101,9 @@ class PriorYearVelocity(LengthRan):
     )
     applications_at_current_point: int | None = Field(
         None, description="Campers who had applied by that same day; None on the cancellation metric"
+    )
+    beside: ThisYearBeside | None = Field(
+        None, description="Set when this season cancelled a session in view that the season shown runs"
     )
 
 
@@ -128,6 +142,10 @@ class PriorYearCancelledSummary(BaseModel):
     )
     has_cancellation_data: bool = Field(
         True, description="False exactly when cancelled_final is None because the year has no registration records"
+    )
+    beside: int | None = Field(
+        None,
+        description="The season shown's cancelled_to_date without the sessions this year cancelled. None when it is the same",
     )
 
 
@@ -232,6 +250,11 @@ class VelocityResponse(LengthRan):
             "Cancellation metric split by gender only: one entry for this season, then each compared prior season "
             "in request order, saying how many cancellations the gender lines cannot show"
         ),
+    )
+    not_compared: dict[int, SeasonsNotCompared] = Field(
+        default_factory=dict,
+        description="By compare year, what the two seasons leave out of their change because it was cancelled. A year "
+        "with nothing left to compare (nothing_left) has no line and no figures",
     )
     prior_years: list[PriorYearVelocity]
     prior_year_by_gender: list[VelocityCurve] = Field(default_factory=list, description="Prior year gender curves")

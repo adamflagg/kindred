@@ -718,3 +718,82 @@ describe('cancellations', () => {
     )
   })
 })
+
+describe('beside a season that cancelled a session this one runs (owner, Jan 1, 2027)', () => {
+  // 10 of the 60 applied for the session 2026 cancelled, and 8 of the 45 are in it
+  const apart = (over: Partial<VelocityResponse> = {}) => {
+    const data = answer(over)
+    return answer({
+      ...over,
+      prior_years: data.prior_years.map((py) => ({
+        ...py,
+        beside: {
+          daily: [day(0, 33, 25), day(1, 42, 31), day(2, 50, 37)],
+          weekly: [week({ gross_enrolled: 50, enrolled: 37 })],
+          by_gender: [
+            curve({
+              gender: 'F',
+              daily: [day(1, 20, 16), day(2, 24, 18)],
+              weekly: [week({ gross_enrolled: 24, enrolled: 18 })],
+            }),
+          ],
+        },
+      })),
+    })
+  }
+
+  it('keeps everyone in the figure and compares without it, on any day', () => {
+    expect(figures(runningRows(view({ data: apart() }), 2))).toEqual([
+      ['2027', 60, undefined, 2, undefined],
+      ['2026', 48, 2, 4, 95],
+    ])
+    expect(figures(runningRows(view({ data: apart(), count: 'enrolled' }), 2))[1]).toEqual([
+      '2026',
+      37,
+      0,
+      4,
+      84,
+    ])
+    expect(runningRows(view({ data: apart() }), 1)[1]).toMatchObject({ value: 41, change: 1 })
+    expect(runningRows(view({ data: apart() }), 3)[1]).toMatchObject({ value: 90, change: null })
+  })
+
+  it('says it first and draws it', () => {
+    expect(headline(view({ data: apart() }))).toBe(
+      '60 campers have applied, 2 more than 2026 on the same registration day'
+    )
+    expect(gapDays(view({ data: apart() })).map((r) => r['gap'])).toEqual([-2, 1, 3, null])
+  })
+
+  it('compares a gender without it too', () => {
+    const girls = { key: 'girls', label: 'Girls', gender: 'F', color: 'red' }
+    const data = apart({ by_gender: [curve({ gender: 'F', weekly: [week({ enrolled: 22 })] })] })
+    const split = view({
+      data,
+      count: 'enrolled',
+      split: true,
+      genderSeries: [girls] as unknown as SeasonView['genderSeries'],
+      daily: [1, 2].map((offset) => ({
+        day_offset: offset,
+        enrolled_girls: 20 + offset,
+        enrolled_girls_2026: 15,
+      })),
+    })
+    const change = (at: number) =>
+      runningRows(split, at).find((r) => r.name === 'Girls 2026')?.change
+    expect([change(1), change(2)]).toEqual([1, 3])
+  })
+
+  it('counts a group with nobody left in it as none on Cancellations by identity', () => {
+    const other = { key: 'other', label: 'Another identity', gender: 'X', color: 'red' }
+    const data = apart({ gender_basis: 'identity' })
+    const split = view({
+      data,
+      count: 'cancelled',
+      split: true,
+      genderSeries: [other] as unknown as SeasonView['genderSeries'],
+      daily: [{ day_offset: 2, cancelled_other: 4, cancelled_other_2026: 1 }],
+    })
+    expect(runningRows(split, 2).find((r) => r.name === 'Another identity 2026')?.change).toBe(-1)
+  })
+})

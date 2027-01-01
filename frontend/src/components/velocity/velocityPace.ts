@@ -51,6 +51,8 @@ interface PaceInput {
   basis: PaceBasis
   /** The count the page is on. */
   count: SeasonCount
+  /** A session the comparison year cancelled: compared with nothing, and not new. */
+  isApart?: (cmId: number | null) => boolean
 }
 
 export function buildPaceModel({
@@ -59,6 +61,7 @@ export function buildPaceModel({
   summaries,
   basis,
   count,
+  isApart = () => false,
 }: PaceInput): PaceModel {
   const rows: PaceRow[] = []
   const claimed = new Set<PriorYearSessionSummary>()
@@ -66,7 +69,7 @@ export function buildPaceModel({
   for (const session of sessions) {
     const summary = sessionPriorOf(session, priorSessionMap)
     if (!summary) {
-      fresh += 1
+      if (!isApart(session.session_cm_id)) fresh += 1
       continue
     }
     claimed.add(summary)

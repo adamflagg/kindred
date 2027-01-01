@@ -17,6 +17,14 @@ import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegis
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { usePickedParts } from '../../../hooks/usePickedParts'
 import { useAddedIn } from '../../../hooks/useAddedIn'
+import {
+  listedBeside,
+  nothingToCompare,
+  notComparedInFiles,
+  notComparedNote,
+} from '../../../utils/notCompared'
+import { FileNotes } from '../../../components/metrics/fileNotes'
+import { formatCount } from '../../../utils/numberFormat'
 import { useDrilldown } from '../../../hooks/useDrilldown'
 import {
   GeoMap,
@@ -97,7 +105,7 @@ export default function GeoAnalysis() {
   // Fetch registration data with geographic breakdowns + optional comparison
   // PM-8 A: the compare year is read at the same registration day while this season is live, at its
   // final after (Overview's rule and grammar)
-  const { primary, comparison } = useComparisonRegistrationData(
+  const { primary, comparison, notCompared, whole } = useComparisonRegistrationData(
     currentYear,
     compareYear,
     { ...filterOptions, ...allParts, statuses: 'enrolled' },
@@ -109,8 +117,16 @@ export default function GeoAnalysis() {
   const { line: unavailableLine, comparison: compData } = samePointUnavailable(
     currentYear,
     comparison?.data,
-    { duration: durationParam, primary: data, compareYear }
+    { duration: durationParam, primary: data, compareYear },
+    nothingToCompare(notCompared, { year: currentYear, otherYear: compareYear ?? currentYear - 1 })
   )
+  const notComparedLine = compData
+    ? notComparedNote('compare', notCompared, {
+        year: currentYear,
+        otherYear: compareYear ?? currentYear - 1,
+        total: whole && `${formatCount(whole.total_enrolled)} campers`,
+      })
+    : null
   // The compare year's own lists: who had a spot on the day its numbers are counted at, in the sessions the pick
   // compares with, so a number and its list hold the same campers
   const otherSeason = useDrilldown({
@@ -119,12 +135,14 @@ export default function GeoAnalysis() {
     sessionTypes: [...activeSessionTypes],
     statusFilter: DEFAULT_STATUS_FILTER,
     duration: durationParam,
+    beside: listedBeside(notCompared, currentYear),
     otherSeason: { pickedIn: currentYear, asOf: compData?.as_of_date ?? null },
   })
 
   // Drilldown hook for modal functionality
   const { setFilter, drilldownModal } = useDrilldown({
     year: currentYear,
+    beside: listedBeside(notCompared, compareYear),
     sessionCmId: filterOptions.sessionCmId,
     sessionTypes: [...activeSessionTypes],
     statusFilter: DEFAULT_STATUS_FILTER,
@@ -197,12 +215,13 @@ export default function GeoAnalysis() {
       basis={compareBasis}
       unavailableLine={unavailableLine}
       addedIn={addedIn}
+      notCompared={notComparedLine}
       year={currentYear}
       compareYear={compareYear}
     />
   )
 
-  return (
+  const page = (
     <div className="space-y-3">
       {/* Beside one season's map the tick boxes hold no count, so they sit out here, clear of the busy cue */}
       <PageTitle
@@ -303,4 +322,5 @@ export default function GeoAnalysis() {
       {otherSeason.drilldownModal}
     </div>
   )
+  return <FileNotes value={notComparedInFiles(notComparedLine)}>{page}</FileNotes>
 }

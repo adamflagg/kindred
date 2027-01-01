@@ -22,6 +22,7 @@ import { KIT_LINK_SM, KIT_SMALL, KIT_TOOLBAR_PAGE } from '../../kit/tokens'
 import { deltaInk } from '../../utils/deltaTokens'
 import { formatCount, formatSignedCount } from '../../utils/numberFormat'
 import type { GenderBasis } from '../../types/velocity'
+import { NotComparedLine } from '../metrics/NotComparedLine'
 import { GenderBasisPicker } from './GenderBasisPicker'
 import {
   canCompare,
@@ -29,6 +30,7 @@ import {
   gapDays,
   headline,
   newKeyOf,
+  notComparedNotes,
   nothingToCompare,
   openingMarks,
   openingRings,
@@ -247,6 +249,7 @@ export function VelocitySeasons({
     .filter((year) => !controls.selectedPriorYears.includes(year))
   const oneMost = split && controls.selectedPriorYears.length > 0
   const calendars = weekly || !compares || nothing ? null : differentCalendarsLine(view)
+  const notCompared = notComparedNotes(view)
   // The rings are on the running total
   const rings = chart === 'total' ? ringNote(view) : null
   // By gender the names are long: "Another identity 2026"
@@ -408,6 +411,11 @@ export function VelocitySeasons({
                 )}
               </p>
             )}
+            {notCompared.map((note) => (
+              <div key={note.text} className="border-border mt-4 border-t pt-3">
+                <NotComparedLine note={note} />
+              </div>
+            ))}
             {addedIn && <div className="border-border mt-4 border-t pt-3">{addedIn}</div>}
           </div>
         </div>

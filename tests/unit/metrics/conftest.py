@@ -450,10 +450,11 @@ def _seed_data(conn: sqlite3.Connection) -> None:
 
 def _add_retired_columns(conn: sqlite3.Connection) -> None:
     """persons.retired_at, camp_sessions.retired_at and attendees.retired_at, which PocketBase migrations 1500000252,
-    1500000261 and 1500000265 added to tables that already existed: '' while live. Added after the seed, whose rows
-    insert by position."""
+    1500000261 and 1500000265 added to tables that already existed: '' while live. And camp_sessions.cancelled_at
+    (1500000306), '' while the session runs. Added after the seed, whose rows insert by position."""
     conn.execute("ALTER TABLE persons ADD COLUMN retired_at TEXT NOT NULL DEFAULT ''")
     conn.execute("ALTER TABLE camp_sessions ADD COLUMN retired_at TEXT NOT NULL DEFAULT ''")
+    conn.execute("ALTER TABLE camp_sessions ADD COLUMN cancelled_at TEXT NOT NULL DEFAULT ''")
     conn.execute("ALTER TABLE attendees ADD COLUMN retired_at TEXT NOT NULL DEFAULT ''")
     conn.execute("ALTER TABLE attendees ADD COLUMN created TEXT NOT NULL DEFAULT ''")
     conn.commit()

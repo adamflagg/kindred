@@ -13,6 +13,7 @@ import { useAddedIn } from '../../../hooks/useAddedIn'
 import { useSessionOrder } from '../../../hooks/useSessionOrder'
 import { sessionFlowToSankeyData } from '../../../utils/retentionTransforms'
 import { pickedSessionName } from '../../../utils/sessionName'
+import { FollowsNote } from '../../../components/metrics/FollowsNote'
 import { AddedInLine } from '../../../components/metrics/AddedInLine'
 import { SessionDatesFailed } from '../../../components/metrics/SessionDatesFailed'
 import { SessionFlowSankey } from '../../../components/metrics/SessionFlowSankey'
@@ -78,6 +79,7 @@ export default function SessionFlowPage() {
               <SessionDatesFailed last={last} now={now} />
               {/* Each added session is a box of its own on last year's side: say why it is there */}
               <AddedInLine rows={addedIn} year={currentYear} priorYear={priorYear} className="" />
+              <FollowsNote year={currentYear} priorYear={priorYear} view={filterOptions} />
               <div data-tour="retention-flow-sankey">
                 <SessionFlowSankey
                   data={sankeyData}

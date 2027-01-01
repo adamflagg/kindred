@@ -48,6 +48,7 @@ READS = {
     "/api/metrics/forecast/programs": "year=2026",
     "/api/metrics/today/sessions": "year=2026",
     "/api/metrics/session-pairs": "year=2026&compare_year=2025",
+    "/api/metrics/not-compared": "year=2026&compare_year=2025",
     "/api/metrics/today/recent": "year=2026",
     "/api/metrics/registration/day1": "year=2026",
     "/api/metrics/session-lineages": "",

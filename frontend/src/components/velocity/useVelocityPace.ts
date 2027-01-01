@@ -16,7 +16,8 @@ export function useVelocityPace(
   priorSessionMap: ReadonlyMap<number, PriorYearSessionSummary>,
   comparisonYear: number | null,
   duration: OneOrMore<string> | undefined,
-  count: SeasonCount
+  count: SeasonCount,
+  isApart: (cmId: number | null) => boolean
 ): PaceModel | null {
   return useMemo(() => {
     // MG-8: a season whose registration dates can't be used has no pace to compare (the page says so)
@@ -31,7 +32,8 @@ export function useVelocityPace(
       summaries,
       basis,
       count,
+      isApart,
     })
     return model.rows.length > 0 ? model : null
-  }, [data, sortedBySession, priorSessionMap, comparisonYear, duration, count])
+  }, [data, sortedBySession, priorSessionMap, comparisonYear, duration, count, isApart])
 }

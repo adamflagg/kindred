@@ -15,6 +15,8 @@ export interface LiveCompare {
 export interface YearRow {
   year: number
   total: number
+  /** Camp cancelled every session in view: the row's figures are dashes. */
+  cancelledInView: boolean
   /** Total minus the year before's final, or minus last year at the same point on the live row. */
   change: number | null
   changePct: number | null
@@ -77,10 +79,17 @@ export function buildYearRows(
         : null
     const prev = ordered[i - 1]
     const isLive = year.year === live?.year
-    const lastYear = isLive ? live.priorTotal : (prev?.total_enrolled ?? null)
+    // What either season cancelled is in neither side of their change; the same-day figure leaves it out already
+    const nothingLeft = year.not_compared?.nothing_left === true
+    const lastYear = isLive
+      ? live.priorTotal
+      : (year.beside_last?.last_year ?? prev?.total_enrolled ?? null)
     const base =
-      withheld || year.year === changeWaitsYear || (onePick && lastYear === 0) ? null : lastYear
-    const change = base === null ? null : year.total_enrolled - base
+      withheld || nothingLeft || year.year === changeWaitsYear || (onePick && lastYear === 0)
+        ? null
+        : lastYear
+    const change =
+      base === null ? null : (year.beside_last?.this_year ?? year.total_enrolled) - base
     const hasCancel = year.has_cancellation_data !== false
     // The server withholds the rate of a year with nobody enrolled (PM-4: 'No camp', never 100.0%). Its
     // cancelled count is real and stays.
@@ -88,6 +97,7 @@ export function buildYearRows(
     return {
       year: year.year,
       total: year.total_enrolled,
+      cancelledInView: year.cancelled_in_view === true,
       change,
       changePct: change === null || !base ? null : (change / base) * 100,
       basis: change === null ? null : isLive ? 'same point' : 'final',

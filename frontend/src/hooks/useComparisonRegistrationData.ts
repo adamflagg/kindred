@@ -12,6 +12,7 @@
 
 import { useRegistrationMetrics } from './useMetrics'
 import type { RegistrationFilterOptions } from './useMetrics'
+import { leavesOutHere, pairSeasons, useNotCompared } from './useNotCompared'
 
 export function useComparisonRegistrationData(
   primaryYear: number,
@@ -19,7 +20,7 @@ export function useComparisonRegistrationData(
   options?: RegistrationFilterOptions,
   { samePoint = false }: { samePoint?: boolean | 'allYear' } = {}
 ) {
-  const primary = useRegistrationMetrics(primaryYear, options)
+  const whole = useRegistrationMetrics(primaryYear, options)
 
   // Pass 0 to disable the query when not comparing (enabled: year > 0)
   // The picked session's id belongs to the primary year: the server finds the compare year's sessions for it
@@ -34,9 +35,18 @@ export function useComparisonRegistrationData(
         : compareOptions
   )
 
-  return {
-    primary,
+  // Overview and Geographic: a session the compare year cancelled is in neither year, so this season is then read a second
+  // time, without it. Today keeps it in this season's figures (its own answer says so), and reads once
+  const bothLeaveOut = samePoint === true ? compareYear : null
+  const told = useNotCompared(primaryYear, bothLeaveOut, options)
+  const beside = useRegistrationMetrics(
+    bothLeaveOut !== null && leavesOutHere(told, comparison) ? primaryYear : 0,
+    { ...options, ...(bothLeaveOut === null ? {} : { beside: bothLeaveOut }) }
+  )
+  return pairSeasons({
+    whole,
+    beside,
     comparison: compareYear ? comparison : null,
-    isComparing: compareYear !== null,
-  }
+    told: bothLeaveOut === null ? null : told,
+  })
 }

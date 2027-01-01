@@ -3,10 +3,16 @@ import { renderHook } from '@testing-library/react'
 import { useComparisonRegistrationData } from './useComparisonRegistrationData'
 import { useComparisonWaitlistData } from './useComparisonWaitlistData'
 import { useComparisonCancellationData } from './useComparisonCancellationData'
+import { nothingCancelled } from '../test/nothingCancelled'
 
 const reg = vi.fn()
 const wait = vi.fn()
 const canc = vi.fn()
+
+vi.mock('./useNotCompared', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./useNotCompared')>()),
+  useNotCompared: () => nothingCancelled,
+}))
 
 vi.mock('./useMetrics', () => ({
   useRegistrationMetrics: (...a: unknown[]) => reg(...a),

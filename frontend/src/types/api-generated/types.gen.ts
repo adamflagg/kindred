@@ -851,6 +851,34 @@ export type AnswersReadNowResponse = {
 }
 
 /**
+ * ApartSession
+ *
+ * A session whose match in the other season was cancelled. SCIT, TLI and Hebrew are one each.
+ */
+export type ApartSession = {
+  /**
+   * Cm Id
+   */
+  cm_id: number
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Session Type
+   *
+   * As on the rows, so the page names it as it names them
+   */
+  session_type: string
+  /**
+   * Campers
+   *
+   * Its campers as the page counts them, its all-gender cabins' and those of a session added in to it included; null where the page gives no count
+   */
+  campers?: number | null
+}
+
+/**
  * ApiVersionResponse
  */
 export type ApiVersionResponse = {
@@ -1945,6 +1973,22 @@ export type BelowTheLineOut = {
   outside_budget_posted: number | null
   outside_grants_requests?: CountOut | null
   campminder_aid_off_requests?: AidOnNoRequestOut | null
+}
+
+/**
+ * BesideLastSeason
+ *
+ * A season's enrolled and the season before's, each without what the other cancelled: what their change reads.
+ */
+export type BesideLastSeason = {
+  /**
+   * This Year
+   */
+  this_year: number
+  /**
+   * Last Year
+   */
+  last_year: number
 }
 
 /**
@@ -4243,6 +4287,16 @@ export type Day1YearData = {
    * With one session picked, the embedded sessions of this season added to its match (already in the counts), each with its own campers who applied in the first 24 hours of a phase
    */
   added_in?: Array<AddedInPart>
+  /**
+   * This Year
+   *
+   * The season shown, counted without the sessions this one cancelled: what a change against this season sets beside its `tiers`. None when that is everybody
+   */
+  this_year?: Array<Day1TierData> | null
+  /**
+   * What the two seasons leave out of their change, because it was cancelled
+   */
+  not_compared?: SeasonsNotCompared | null
 }
 
 /**
@@ -5866,6 +5920,12 @@ export type ForecastLengthRow = {
    * When last year ran none of this length: each session's own comparison instead
    */
   by_session?: Array<LengthOwnComparison> | null
+  /**
+   * Not Compared
+   *
+   * The sessions of `sessions` that camp cancelled last year: in enrolled, and in no comparison
+   */
+  not_compared?: Array<LengthSession>
 }
 
 /**
@@ -5931,6 +5991,10 @@ export type ForecastProgramSection = {
    */
   rows: Array<ProgramForecast>
   not_offered?: ProgramsNotOffered | null
+  /**
+   * The programs in no comparison, because the other season cancelled them; None without one
+   */
+  not_compared?: NotCompared | null
   total: ProgramForecast
 }
 
@@ -6060,6 +6124,20 @@ export type ForecastResponse = {
   outside_rows?: {
     [key: string]: Array<ForecastOutsideRow>
   }
+  /**
+   * Not Compared
+   *
+   * By section, what is in no comparison with the earlier seasons; a section with nothing is absent
+   */
+  not_compared?: {
+    [key: string]: NotCompared
+  }
+  /**
+   * Cancelled Seasons
+   *
+   * Of this season and last, the ones with every summer session cancelled: no comparison at all
+   */
+  cancelled_seasons?: Array<number>
   /**
    * At Camp by program length; with lengths picked, their rows alone. None with a session picked (At Camp picked whole beside it keeps it), and in a scope with no camp sessions
    */
@@ -12293,6 +12371,32 @@ export type NotBuiltOut = {
 }
 
 /**
+ * NotCompared
+ *
+ * What a season beside one or two earlier ones leaves out.
+ */
+export type NotCompared = {
+  /**
+   * This Year
+   *
+   * This season's, cancelled last year: in this season's own figures, and in no change
+   */
+  this_year?: Array<ApartSession>
+  /**
+   * Prior
+   *
+   * Last year's, cancelled this season: in none of last year's figures
+   */
+  prior?: Array<ApartSession>
+  /**
+   * Two Year
+   *
+   * The same of two years back, on a page that shows it
+   */
+  two_year?: Array<ApartSession>
+}
+
+/**
  * NotRebuiltOut
  *
  * A figure a past-date read leaves empty, and why; `requests` names the requests that cause it
@@ -15452,6 +15556,12 @@ export type PriorYearCancelledSummary = {
    * False exactly when cancelled_final is None because the year has no registration records
    */
   has_cancellation_data?: boolean
+  /**
+   * Beside
+   *
+   * The season shown's cancelled_to_date without the sessions this year cancelled. None when it is the same
+   */
+  beside?: number | null
 }
 
 /**
@@ -15550,6 +15660,10 @@ export type PriorYearVelocity = {
    * Campers who had applied by that same day; None on the cancellation metric
    */
   applications_at_current_point?: number | null
+  /**
+   * Set when this season cancelled a session in view that the season shown runs
+   */
+  beside?: ThisYearBeside | null
 }
 
 /**
@@ -20149,6 +20263,44 @@ export type SeasonSessionOut = {
 }
 
 /**
+ * SeasonsNotCompared
+ *
+ * The same for two seasons in one view of a page (its session types and what is picked).
+ */
+export type SeasonsNotCompared = {
+  /**
+   * This Year
+   *
+   * This season's, cancelled last year: in this season's own figures, and in no change
+   */
+  this_year?: Array<ApartSession>
+  /**
+   * Prior
+   *
+   * Last year's, cancelled this season: in none of last year's figures
+   */
+  prior?: Array<ApartSession>
+  /**
+   * Two Year
+   *
+   * The same of two years back, on a page that shows it
+   */
+  two_year?: Array<ApartSession>
+  /**
+   * Cancelled Seasons
+   *
+   * Of the two, a season whose every summer session was cancelled
+   */
+  cancelled_seasons?: Array<number>
+  /**
+   * Nothing Left
+   *
+   * One of the two has no session left to compare, because of a cancellation: the page shows no comparison, never one with 0
+   */
+  nothing_left?: boolean
+}
+
+/**
  * SectionSaveIn
  *
  * One section editor's save: the section's whole JSON, and the rules draft version the editor opened.
@@ -22494,6 +22646,27 @@ export type TeenSessionAvailability = {
 }
 
 /**
+ * ThisYearBeside
+ *
+ * The season shown, counted without the sessions an earlier one cancelled: what a change against that season reads
+ * in place of the season's own line, which keeps them.
+ */
+export type ThisYearBeside = {
+  /**
+   * Daily
+   */
+  daily: Array<DailyDataPoint>
+  /**
+   * Weekly
+   */
+  weekly: Array<WeeklyDataPoint>
+  /**
+   * By Gender
+   */
+  by_gender?: Array<VelocityCurve>
+}
+
+/**
  * TickedOut
  */
 export type TickedOut = {
@@ -23507,6 +23680,16 @@ export type TodaySessionsResponse = {
    */
   headline_prior?: number | null
   /**
+   * Headline Compared
+   *
+   * This year's side of the headline's change when last year cancelled a session in view: the campers in the others. None when the change compares everybody the headline counts
+   */
+  headline_compared?: number | null
+  /**
+   * What last year or this year cancelled, so no change counts it. None with no comparison at all
+   */
+  not_compared?: SeasonsNotCompared | null
+  /**
    * Picked Parts
    *
    * With a session picked that runs in parts (by its session lineage): the parts' names, in date order, which the page counts together. None for any other scope
@@ -24487,6 +24670,14 @@ export type VelocityResponse = {
    * Cancellation metric split by gender only: one entry for this season, then each compared prior season in request order, saying how many cancellations the gender lines cannot show
    */
   gender_history_gaps?: Array<GenderHistoryGap>
+  /**
+   * Not Compared
+   *
+   * By compare year, what the two seasons leave out of their change because it was cancelled. A year with nothing left to compare (nothing_left) has no line and no figures
+   */
+  not_compared?: {
+    [key: string]: SeasonsNotCompared
+  }
   /**
    * Prior Years
    */
@@ -25547,6 +25738,20 @@ export type YearMetrics = {
    * With a session picked: the embedded sessions of this year added to its match, each with its own campers, as Overview's compare year names them. Empty in the season it was picked in
    */
   added_in?: Array<AddedInPart>
+  /**
+   * Cancelled In View
+   *
+   * Nothing to count, because camp cancelled every session in view: no figure, never 0
+   */
+  cancelled_in_view?: boolean
+  /**
+   * What this season and the one before leave out of their change, because it was cancelled. None for the first season shown
+   */
+  not_compared?: SeasonsNotCompared | null
+  /**
+   * Set when not_compared leaves something out: the change is not one total less the other
+   */
+  beside_last?: BesideLastSeason | null
 }
 
 /**
@@ -27855,6 +28060,12 @@ export type GetRegistrationMetricsApiMetricsRegistrationGetData = {
      * The season session_cm_id was picked in, when it is not this year. This year is then read for the sessions the pick compares with: its match by session lineage, every part, plus the embedded sessions added to it (added_in names them). all_parts then has nothing to add
      */
     picked_in?: number | null
+    /**
+     * Beside
+     *
+     * The season shown beside this one (Compare on). A session it cancelled is then in no figure of this year either, so the two seasons count the same sessions. same_point_of says it already for the earlier season
+     */
+    beside?: number | null
   }
   url: '/api/metrics/registration'
 }
@@ -28053,6 +28264,12 @@ export type GetWaitlistMetricsApiMetricsWaitlistGetData = {
      * The season session_cm_id was picked in (default year). In another season this reads the sessions it compares with: its match by session lineage, plus the embedded sessions added to it, each camper once. added_in names what was added
      */
     picked_in?: number | null
+    /**
+     * Beside
+     *
+     * The season shown beside this one (Compare on). A session it cancelled is then in no figure of this year either, so the two seasons count the same sessions. same_point_of says it already for the earlier season
+     */
+    beside?: number | null
   }
   url: '/api/metrics/waitlist'
 }
@@ -28123,6 +28340,12 @@ export type GetCancellationMetricsApiMetricsCancellationsGetData = {
      * The season session_cm_id was picked in, when it is not this year. This year is then read for the sessions the pick compares with: its match by session lineage, every part, plus the embedded sessions added to it (added_in names them)
      */
     picked_in?: number | null
+    /**
+     * Beside
+     *
+     * The season shown beside this one (Compare on). A session it cancelled is then in no figure of this year either, so the two seasons count the same sessions. same_point_of says it already for the earlier season
+     */
+    beside?: number | null
   }
   url: '/api/metrics/cancellations'
 }
@@ -28235,6 +28458,12 @@ export type GetDrilldownAttendeesApiMetricsDrilldownGetData = {
      * Geographic's other season (city, school and synagogue lists only): the season session_cm_id was picked in, when it is not this year. The list then reads the sessions the pick compares with, as the number does
      */
     picked_in?: number | null
+    /**
+     * Beside
+     *
+     * The season shown beside this one (Compare on). A session it cancelled is then in no figure of this year either, so the two seasons count the same sessions. same_point_of says it already for the earlier season
+     */
+    beside?: number | null
   }
   url: '/api/metrics/drilldown'
 }
@@ -28592,6 +28821,70 @@ export type GetSessionPairsApiMetricsSessionPairsGetResponses = {
 
 export type GetSessionPairsApiMetricsSessionPairsGetResponse =
   GetSessionPairsApiMetricsSessionPairsGetResponses[keyof GetSessionPairsApiMetricsSessionPairsGetResponses]
+
+export type GetNotComparedApiMetricsNotComparedGetData = {
+  body?: never
+  path?: never
+  query: {
+    /**
+     * Year
+     *
+     * The season shown
+     */
+    year: number
+    /**
+     * Compare Year
+     *
+     * The season beside it
+     */
+    compare_year: number
+    /**
+     * Session Types
+     *
+     * The page's session types
+     */
+    session_types?: string | null
+    /**
+     * Session Cm Id
+     *
+     * The sessions picked in `year`, by CampMinder ID
+     */
+    session_cm_id?: Array<number> | null
+    /**
+     * Duration
+     *
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+); repeat it for several
+     */
+    duration?: Array<'1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+'> | null
+    /**
+     * Whole Types
+     *
+     * Beside session_cm_id: comma-separated session types picked whole, each with every session it ran in either season
+     */
+    whole_types?: string | null
+  }
+  url: '/api/metrics/not-compared'
+}
+
+export type GetNotComparedApiMetricsNotComparedGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type GetNotComparedApiMetricsNotComparedGetError =
+  GetNotComparedApiMetricsNotComparedGetErrors[keyof GetNotComparedApiMetricsNotComparedGetErrors]
+
+export type GetNotComparedApiMetricsNotComparedGetResponses = {
+  /**
+   * Successful Response
+   */
+  200: SeasonsNotCompared
+}
+
+export type GetNotComparedApiMetricsNotComparedGetResponse =
+  GetNotComparedApiMetricsNotComparedGetResponses[keyof GetNotComparedApiMetricsNotComparedGetResponses]
 
 export type GetTodayRecentApiMetricsTodayRecentGetData = {
   body?: never

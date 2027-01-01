@@ -193,6 +193,8 @@ interface DrillDownModalProps {
   allParts?: boolean | undefined
   countedTogether?: string | undefined
   otherSeason?: OtherSeason | undefined
+  /** The season its figure is read beside (`useDrilldown`) */
+  beside?: number | undefined
   onClose: () => void
 }
 
@@ -221,6 +223,7 @@ export function DrillDownModal({
   allParts,
   countedTogether,
   otherSeason,
+  beside,
   onClose,
 }: DrillDownModalProps) {
   const csvFile = useCsvFilename()
@@ -299,6 +302,7 @@ export function DrillDownModal({
     statusFilter,
     duration,
     allParts,
+    beside,
     otherSeason,
   })
   const attendees = data ?? NOBODY

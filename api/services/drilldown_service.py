@@ -33,7 +33,7 @@ from api.services.extractors import (
     is_returning_camper,
 )
 from api.services.reconstruction import who_left
-from api.services.season_pairing import read_picked_sessions, scope_across_seasons
+from api.services.season_pairing import left_out, read_picked_sessions, scope_across_seasons
 from api.services.session_lineage_loader import load_lineages_if_picked, load_session_lineages
 from api.services.waitlist_service import DECLINED_STATUSES
 from api.utils.location_label import person_city_state_for_display
@@ -266,6 +266,7 @@ class DrilldownService:
         include_teen_pipeline: bool = False,
         returned_only: bool = False,
         as_of: date | None = None,
+        beside: int | None = None,
     ) -> list[DrilldownAttendee]:
         """Get attendees matching a specific breakdown criteria (see ``_list_attendees``).
 
@@ -283,6 +284,7 @@ class DrilldownService:
             include_teen_pipeline=include_teen_pipeline,
             returned_only=returned_only,
             as_of=as_of,
+            beside=beside,
         )
         return await self._with_person_fields(year, rows)
 
@@ -349,6 +351,7 @@ class DrilldownService:
         include_teen_pipeline: bool = False,
         returned_only: bool = False,
         as_of: date | None = None,
+        beside: int | None = None,
     ) -> list[DrilldownAttendee]:
         """Get attendees matching a specific breakdown criteria.
 
@@ -371,6 +374,8 @@ class DrilldownService:
                 list holds only them. Needs compare_year.
             as_of: Geographic's other season (``PLACE_BREAKDOWNS`` only): list who had a spot on this day, as that season's
                 number counts them (RegistrationService's same-point read), not who has one now.
+            beside: The season shown beside ``year``, when the number the list opens from was read beside it: a session
+                that season cancelled is in neither (``left_out``).
 
         Returns:
             List of DrilldownAttendee records matching the criteria.
@@ -385,6 +390,8 @@ class DrilldownService:
 
         sessions = await self.repo.fetch_sessions(year, session_types)
         season = sessions if session_types is None else await self.repo.fetch_sessions(year, None)
+        gone = ({} if beside is None else left_out(season, year, beside, await load_session_lineages(self.repo))).keys()
+        sessions = {sid: s for sid, s in sessions.items() if sid not in gone}
         # A picked session belongs to another season than the list's in two cases: Geographic's other season
         # (picked_in), and every Retention list, which holds last year's campers and is picked from this year's
         # sessions. Both read what the page reads there (pick_in_season).
@@ -396,6 +403,8 @@ class DrilldownService:
         # off-season teen session (a February trip, a fall CIT) never reaches a list either.
         # With no types asked for it keeps every attendee, as RegistrationService does.
         cohort_session_ids = None if session_types is None else resolve_cohort_session_ids(season, session_types)
+        if gone:
+            cohort_session_ids = (set(season) if cohort_session_ids is None else cohort_session_ids) - gone
         duration_ids = resolve_duration_sessions(sessions, picked.lengths) if picked.lengths else None
         if cohort_session_ids is None:
             scope_session_ids = duration_ids

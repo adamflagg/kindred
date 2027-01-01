@@ -302,6 +302,14 @@ export const queryKeys = {
   metricsSessions: (year: number) => ['metrics', 'sessions', year] as const,
   // Does a season have any countable summer attendee rows? Drives Analytics' empty state (PR 4).
   metricsSeasonRows: (year: number) => ['metrics', 'season-rows', year] as const,
+  /** What two seasons beside each other leave out of a view, because camp cancelled it in one of them. */
+  notCompared: (
+    year: number,
+    compareYear: number,
+    sessionTypes?: string,
+    sessionCmId?: PickedSessions,
+    duration?: OneOrMore<string>
+  ) => ['metrics', 'not-compared', year, compareYear, sessionTypes, sessionCmId, duration] as const,
   /** Root prefix for invalidating every Overview read at once: its Session Details show each session's Max. */
   registrationRoot: () => ['metrics', 'registration'] as const,
   registration: (
@@ -313,7 +321,8 @@ export const queryKeys = {
     samePointOf?: number,
     samePointAllYear?: boolean,
     allParts?: boolean,
-    pickedIn?: number
+    pickedIn?: number,
+    beside?: number
   ) =>
     [
       'metrics',
@@ -327,6 +336,7 @@ export const queryKeys = {
       samePointAllYear,
       allParts,
       pickedIn,
+      beside,
     ] as const,
   historical: (
     years?: string,
@@ -358,7 +368,8 @@ export const queryKeys = {
     sessionCmId?: PickedSessions,
     duration?: OneOrMore<string>,
     samePointOf?: number,
-    pickedIn?: number
+    pickedIn?: number,
+    beside?: number
   ) =>
     [
       'metrics',
@@ -369,6 +380,7 @@ export const queryKeys = {
       duration,
       samePointOf,
       pickedIn,
+      beside,
     ] as const,
   cancellations: (
     year: number,
@@ -376,7 +388,8 @@ export const queryKeys = {
     sessionCmId?: PickedSessions,
     duration?: OneOrMore<string>,
     samePointOf?: number,
-    pickedIn?: number
+    pickedIn?: number,
+    beside?: number
   ) =>
     [
       'metrics',
@@ -387,6 +400,7 @@ export const queryKeys = {
       duration,
       samePointOf,
       pickedIn,
+      beside,
     ] as const,
   drilldown: (
     year: number,
@@ -401,7 +415,8 @@ export const queryKeys = {
     allParts?: boolean,
     returnedOnly?: boolean,
     asOf?: string,
-    pickedIn?: number
+    pickedIn?: number,
+    beside?: number
   ) =>
     [
       'metrics',
@@ -418,6 +433,7 @@ export const queryKeys = {
       returnedOnly,
       asOf,
       pickedIn,
+      beside,
       includeTeenPipeline,
     ] as const,
 

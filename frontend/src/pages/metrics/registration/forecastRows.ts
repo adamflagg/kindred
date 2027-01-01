@@ -5,6 +5,7 @@ import type { ForecastOutsideRow, SessionForecast } from '../../../types/forecas
 import { countedWith } from '../../../utils/countedWith'
 import type { ForecastSection } from '../../../utils/forecastUtils'
 import { formatCount } from '../../../utils/numberFormat'
+import { isApart } from '../../../utils/notCompared'
 import { sessionName } from '../../../utils/sessionName'
 import type { SortValue } from '../../../utils/tableSort'
 import { vsPriorLabel, type PriorBasis } from './forecastFormat'
@@ -139,6 +140,8 @@ export interface CsvColumns {
   readonly short?: ((name: string) => string) | undefined
   /** The session length picked, as a split's other row can then be out of the file. */
   readonly picked?: ForecastRead['picked'] | undefined
+  /** By section, what a season cancelled: such a session's line says why nothing stands beside it. */
+  readonly notCompared?: ForecastRead['notCompared'] | undefined
 }
 
 /** Whose campers the row's change counts, when not just its own; null when it is. */
@@ -259,6 +262,7 @@ export function forecastCsvRows(
     withInfants?: boolean
     short?: CsvColumns['short']
     picked?: CsvColumns['picked']
+    notCompared?: CsvColumns['notCompared']
   }
 ): CsvLine[] {
   const { year, grandTotal, grandName = SUMMER_TOTAL } = options
@@ -266,7 +270,8 @@ export function forecastCsvRows(
   const out: CsvLine[] = []
   for (const section of sections) {
     for (const { session, cabins } of section.groups) {
-      const name = sessionName(session.session_name, 'short', year)
+      const apart = options.showPrior && isApart(options.notCompared?.[section.key], session)
+      const name = `${sessionName(session.session_name, 'short', year)}${apart ? ` (cancelled in ${String(year - 1)})` : ''}`
       out.push(csvLine(columns, section.label, name, session))
       for (const cabin of cabins)
         out.push(csvLine(columns, section.label, cabinLabel(cabin, year), cabin))

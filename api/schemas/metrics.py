@@ -8,6 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from api.schemas.not_compared import SeasonsNotCompared
 from api.schemas.today import AddedInPart
 
 # Every Analytics gender split reads CampMinder's Gender Identity first (#2898; epic #3207 decision 38), and a blank
@@ -569,6 +570,13 @@ class RegistrationMetricsResponse(BaseModel):
 # ============================================================================
 
 
+class BesideLastSeason(BaseModel):
+    """A season's enrolled and the season before's, each without what the other cancelled: what their change reads."""
+
+    this_year: int
+    last_year: int
+
+
 class YearMetrics(BaseModel):
     """Summary metrics for a single year in historical trends."""
 
@@ -605,6 +613,17 @@ class YearMetrics(BaseModel):
         default_factory=list,
         description="With a session picked: the embedded sessions of this year added to its match, each with its own "
         "campers, as Overview's compare year names them. Empty in the season it was picked in",
+    )
+    cancelled_in_view: bool = Field(
+        False, description="Nothing to count, because camp cancelled every session in view: no figure, never 0"
+    )
+    not_compared: SeasonsNotCompared | None = Field(
+        None,
+        description="What this season and the one before leave out of their change, because it was cancelled. None for "
+        "the first season shown",
+    )
+    beside_last: BesideLastSeason | None = Field(
+        None, description="Set when not_compared leaves something out: the change is not one total less the other"
     )
 
 

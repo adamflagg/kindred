@@ -20,8 +20,9 @@ import type {
 } from '../../kit/charts/seasonChartTypes'
 import { CHART_FOREGROUND } from '../../kit/charts/chartLook'
 import { formatCount } from '../../utils/numberFormat'
+import { notComparedNote, type NotComparedNote } from '../../utils/notCompared'
 import { lengthNotRunLine } from '../../utils/samePointUnavailable'
-import { countOf, todayWeekNumber, vsPriorSamePoint } from './velocityCompare'
+import { comparedLatest, countOf, todayWeekNumber, vsPriorSamePoint } from './velocityCompare'
 import type { SeasonCount } from './velocityCompare'
 import { cancelledShade } from './velocityGenderSeries'
 import type { VelocityGenderSeries } from './velocityGenderSeries'
@@ -189,12 +190,15 @@ interface SeasonFigures {
 /** One season's figures, by gender or in all. */
 type FiguresOf = (year: number, series: VelocityGenderSeries | null) => SeasonFigures
 
+/** This season's figure as its change against `year` reads it, by gender or in all. */
+type ComparedOf = (year: number, series: VelocityGenderSeries | null) => number | null
+
 /** The rows, this season's first. Split by gender, each season ends with its Total. */
 function rowsOf(
   view: SeasonView,
   date: (year: number) => string,
   figures: FiguresOf,
-  compares: boolean
+  compared: ComparedOf | null
 ): SeasonRow[] {
   const { data, split } = view
   const series = split ? view.genderSeries : []
@@ -205,7 +209,7 @@ function rowsOf(
     const parts: Array<VelocityGenderSeries | null> = [...series, null]
     return parts.map((part, i) => {
       const own = figures(year, part)
-      const mine = now || !compares ? undefined : figures(data.year, part).value
+      const mine = now || !compared ? undefined : compared(year, part)
       return {
         id: `${String(year)}-${part?.key ?? 'total'}`,
         year,
@@ -311,7 +315,17 @@ export function runningRows(view: SeasonView, at: number): SeasonRow[] {
       final,
     }
   }
-  const rows = rowsOf(view, (year) => seasonDate(startOf(view, year), at), figures, true)
+  // Without what that season cancelled, where it cancelled something this one runs
+  const compared: ComparedOf = (year, part) => {
+    const beside = data.prior_years.find((py) => py.year === year)?.beside
+    if (!beside) return figures(data.year, part).value
+    const line = part ? beside.by_gender.find((c) => c.gender === part.gender) : beside
+    if (!line) return noneInGroup ? 0 : null
+    if (resting) return lastCount(line.weekly, count)
+    const point = line.daily.find((p) => p.day_offset === at)
+    return point ? countOf(point, count) : null
+  }
+  const rows = rowsOf(view, (year) => seasonDate(startOf(view, year), at), figures, compared)
   // At rest the answer's own figures are for the same real day, before opening too
   if (isSameDay(at) || resting) return rows
   return rows.map((r) => (r.change === undefined ? r : { ...r, change: null }))
@@ -329,8 +343,18 @@ export function weeklyRows(view: SeasonView, at: number): SeasonRow[] {
       final: undefined,
     }
   }
-  return rowsOf(view, (year) => weekDates(startOf(view, year), at), figures, false)
+  return rowsOf(view, (year) => weekDates(startOf(view, year), at), figures, null)
 }
+
+/** What each ticked season leaves out because it was cancelled: each is compared by itself. */
+export const notComparedNotes = ({
+  data,
+  selectedYears,
+}: Pick<SeasonView, 'data' | 'selectedYears'>): NotComparedNote[] =>
+  newestFirst(selectedYears).flatMap(
+    (year) =>
+      notComparedNote('line', data.not_compared?.[year], { year: data.year, otherYear: year }) ?? []
+  )
 
 /** What the page says first: how many, and against the comparison year at the same point. */
 export function headline(view: SeasonView): string {
@@ -344,7 +368,7 @@ export function headline(view: SeasonView): string {
   }[count]
   const prior = data.prior_years.find((py) => py.year === comparisonYear)
   const then = prior ? sameDayCount(view, prior.year) : null
-  const change = vsPriorSamePoint(n, then)
+  const change = prior ? vsPriorSamePoint(comparedLatest(data, prior.year, count), then) : null
   if (!prior || change === null) return who
   const ended = over && then === lastCount(prior.weekly, count)
   const than = `${String(prior.year)} ${ended ? 'by the end of the season' : 'on the same registration day'}`
@@ -484,13 +508,17 @@ export function ringNote(view: SeasonView): string | null {
 }
 
 /** The days with how far this season is ahead of the compared one: null where the two have no figure for the same day. */
-export function gapDays({ daily, count, comparisonYear }: SeasonView): ChartRow[] {
+export function gapDays({ data, daily, count, comparisonYear }: SeasonView): ChartRow[] {
   const key = totalKeyOf(count)
+  const beside = data.prior_years.find((py) => py.year === comparisonYear)?.beside
+  const without = beside && new Map(beside.daily.map((p) => [p.day_offset, countOf(p, count)]))
+  const mine = (row: ChartRow) =>
+    without ? without.get(numberAt(row, 'day_offset') ?? 0) : numberAt(row, key)
   return daily.map((row) => ({
     ...row,
     gap:
       comparisonYear !== null && isSameDay(numberAt(row, 'day_offset') ?? 0)
-        ? vsPriorSamePoint(numberAt(row, key), numberAt(row, `${key}_${String(comparisonYear)}`))
+        ? vsPriorSamePoint(mine(row), numberAt(row, `${key}_${String(comparisonYear)}`))
         : null,
   }))
 }

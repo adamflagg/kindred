@@ -10,6 +10,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from api.utils.cancelled import RUNNING_FILTER
+
 
 @dataclass
 class MockRecord:
@@ -439,7 +441,8 @@ class TestMetricsRepositorySessionTypeEscaping:
         await MetricsRepository(mock_pb).fetch_sessions(2025, ["main", 'x" || year != "0'])
 
         filter_str = mock_collection.get_full_list.call_args[1]["query_params"]["filter"]
-        assert filter_str == '(year = 2025) && (session_type = "main" || session_type = "x\\" || year != \\"0")'
+        asked = '(session_type = "main" || session_type = "x\\" || year != \\"0")'
+        assert filter_str == f"(year = 2025 && {RUNNING_FILTER}) && {asked}"  # no cancelled session
 
 
 class TestMetricsRepositoryFetchRegistrationDates:
@@ -489,7 +492,7 @@ class TestMetricsRepositorySessionLineages:
     @pytest.mark.asyncio
     async def test_the_lineage_sessions_filter_to_scope_types_in_every_year(self) -> None:
         from api.services.metrics_repository import MetricsRepository
-        from bunking.session_lineage import SCOPE_TYPES
+        from bunking.session_lineage import LINEAGE_READ_TYPES
 
         mock_pb = MagicMock()
         mock_collection = MagicMock()
@@ -501,9 +504,9 @@ class TestMetricsRepositorySessionLineages:
         mock_pb.collection.assert_called_once_with("camp_sessions")
         params = mock_collection.get_full_list.call_args.kwargs["query_params"]
         filter_str = params["filter"]
-        for session_type in SCOPE_TYPES:
+        for session_type in LINEAGE_READ_TYPES:
             assert f'session_type = "{session_type}"' in filter_str
-        for left_out in ("ag", "family_adult", "hebrew", "school", "other"):
+        for left_out in ("ag", "family_adult", "school", "other"):
             assert f'session_type = "{left_out}"' not in filter_str
         assert "year" not in filter_str  # every season: inheritance walks back through all of them
         assert "retired_at" not in filter_str  # retired rows come back marked; the resolver drops them
@@ -520,7 +523,16 @@ class TestMetricsRepositorySessionLineages:
         await MetricsRepository(mock_pb).fetch_lineage_sessions()
 
         fields = set(mock_collection.get_full_list.call_args.kwargs["query_params"]["fields"].split(","))
-        assert fields == {"year", "cm_id", "name", "session_type", "start_date", "end_date", "retired_at"}
+        assert fields == {
+            "cancelled_at",
+            "year",
+            "cm_id",
+            "name",
+            "session_type",
+            "start_date",
+            "end_date",
+            "retired_at",
+        }
 
     @pytest.mark.asyncio
     async def test_the_lineage_sessions_are_the_records_the_collection_returns(self) -> None:

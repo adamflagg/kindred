@@ -147,6 +147,12 @@ def session_order(session: Any) -> tuple[str, int, int]:
     return (start.isoformat() if start else _NO_DATE, int(session.cm_id), int(session.year))
 
 
+# A program matched by its type instead, every session of it together, on top of SCIT and TLI: it has no lineage.
+TYPED_PROGRAMS: Final[frozenset[str]] = frozenset({"hebrew"})
+# What a season beside another one reads to find a session's match, or that it was cancelled.
+LINEAGE_READ_TYPES: Final[frozenset[str]] = SCOPE_TYPES | TYPED_PROGRAMS
+
+
 class SessionLineages:
     """Resolves lineages from rows plus every scope session of every season.
 
@@ -156,16 +162,23 @@ class SessionLineages:
     """
 
     def __init__(self, rows: Iterable[LineageRow], sessions: Iterable[Any]) -> None:
+        sessions = list(sessions)
         self._rows: dict[tuple[int, int], LineageRow] = {(r.year, r.session_cm_id): r for r in rows}
         self._sessions: dict[tuple[int, int], Any] = {
             (int(s.year), int(s.cm_id)): s
             for s in sessions
             if getattr(s, "session_type", None) in SCOPE_TYPES and not _is_retired(s)
         }
+        self._typed = [s for s in sessions if getattr(s, "session_type", None) in TYPED_PROGRAMS and not _is_retired(s)]
         self._by_year: dict[int, list[Any]] = {}
         for session in self._sessions.values():
             self._by_year.setdefault(int(session.year), []).append(session)
         self._memo: dict[tuple[int, int], Lineage] = {}
+
+    def filed_in(self, year: int) -> list[Any]:
+        """Every session filed in `year` that is not retired, a cancelled one included: the scope types', and those of
+        the programs matched by their type (`TYPED_PROGRAMS`)."""
+        return [*self._by_year.get(year, ()), *(s for s in self._typed if int(s.year) == year)]
 
     def live_sessions(self) -> list[Any]:
         """Every session the resolver reads (scope type, not retired), by year then cm_id."""

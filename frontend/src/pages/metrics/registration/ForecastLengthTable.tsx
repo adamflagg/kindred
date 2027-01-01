@@ -129,19 +129,27 @@ function OwnComparison({
   )
 }
 
+/** A row's sessions that last year cancelled: nothing compares them, so they are no "no match" either. */
+const cancelledLastYear = (row: ForecastLengthRow) => row.not_compared ?? []
+
 /** The sessions each season counts in this length, the season on screen first. */
 function Counted({ row, read }: { row: ForecastLengthRow; read: ForecastRead }) {
+  const cancelled = cancelledLastYear(row).map((s) => s.name)
+  const gone = <>{andList(cancelled.map(read.short(read.year)))} cancelled</>
   const line = (back: number, sessions: readonly ForecastLengthSession[], always: boolean) =>
     sessions.length || always ? (
       <div className={back ? MUTED : ''}>
         <span className={`${MUTED} tabular-nums`}>{String(read.year - back)}</span>{' '}
-        {sessions.length ? (
+        {sessions.length || (back === 1 && cancelled.length) ? (
           <Joined
-            items={sessions.map((s) => (
-              <>
-                {read.short(read.year - back)(s.name)} <Figure>{formatCount(s.count)}</Figure>
-              </>
-            ))}
+            items={[
+              ...sessions.map((s) => (
+                <>
+                  {read.short(read.year - back)(s.name)} <Figure>{formatCount(s.count)}</Figure>
+                </>
+              )),
+              ...(back === 1 && cancelled.length ? [gone] : []),
+            ]}
             mark=" ·"
           />
         ) : back && !read.hasPriorDay ? (
@@ -151,7 +159,10 @@ function Counted({ row, read }: { row: ForecastLengthRow; read: ForecastRead }) 
         )}
       </div>
     ) : null
-  const own = read.showPrior && read.hasPriorDay ? (row.by_session ?? []) : []
+  const own =
+    read.showPrior && read.hasPriorDay
+      ? (row.by_session ?? []).filter((o) => !cancelled.includes(o.session_name))
+      : []
   return (
     <>
       {line(0, row.sessions, true)}
@@ -186,7 +197,8 @@ function LengthRow({
   const strong = `${total ? LOOK.tdNum : LOOK.tdStrong} ${TOP}`
   const ran = total || row.sessions.length > 0
   const change = row.participants_vs_prior_year
-  const oneSided = read.hasPriorDay && !total && (row.prior_year_count == null) !== !ran
+  const compares = row.sessions.length > cancelledLastYear(row).length
+  const oneSided = read.hasPriorDay && !total && (row.prior_year_count == null) === compares
   return (
     <tr className={total ? LOOK.totalRow : LOOK.row}>
       <td className={`${LOOK.td} align-top ${total ? '' : 'font-medium'}`}>
@@ -230,7 +242,13 @@ function totalNote(
   picked: boolean
 ): ReactNode {
   if (total.participants_vs_prior_year == null) return null
-  const gains = rows.filter((r) => !r.prior_sessions.length && r.enrolled > 0)
+  const gains = rows
+    .filter((r) => !r.prior_sessions.length)
+    .map((r) => ({
+      length: r.length,
+      enrolled: r.enrolled - cancelledLastYear(r).reduce((n, s) => n + s.count, 0),
+    }))
+    .filter((r) => r.enrolled > 0)
   const losses = rows.filter((r) => !r.sessions.length && (r.prior_year_count ?? 0) > 0)
   if (!gains.length && !losses.length) return null
   const parts = [
@@ -360,7 +378,15 @@ export function ForecastLengthTable({
     lineName(r, read),
     csvList(r.sessions, read, 0),
     ...(showPrior
-      ? [csvList(r.prior_sessions, read, 1), csvList(r.two_year_sessions, read, 2)]
+      ? [
+          [
+            csvList(r.prior_sessions, read, 1),
+            ...cancelledLastYear(r).map((s) => `${read.short(year)(s.name)} cancelled`),
+          ]
+            .filter(Boolean)
+            .join('; '),
+          csvList(r.two_year_sessions, read, 2),
+        ]
       : []),
     r.length === null || r.sessions.length ? r.enrolled : null,
     ...(showPrior

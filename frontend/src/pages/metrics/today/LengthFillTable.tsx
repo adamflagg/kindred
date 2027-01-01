@@ -72,11 +72,15 @@ export function LengthFillTable({
         ]
 
   const against = (r: LengthFillRow) => {
-    const names = r.priorSessions || `no ${r.length} program`
+    const names =
+      [r.priorSessions, r.cancelled && `${r.cancelled} cancelled`].filter(Boolean).join(' · ') ||
+      `no ${r.length} program`
     const line = <span className={SPLIT_LINE}>{`${String(data.prior_year)}: ${names}`}</span>
-    if (r.ran && r.prior !== null)
+    // With every session of it cancelled last year there is nothing beside it, which is not "no match"
+    const onlyCancelled = r.cancelled !== '' && r.prior === null && r.apart === r.enrolled
+    if (r.ran && (r.prior !== null || onlyCancelled))
       return (
-        <SameDay now={r.enrolled} prior={r.prior} parts={r.priorParts} data={data}>
+        <SameDay now={r.enrolled - r.apart} prior={r.prior} parts={r.priorParts} data={data}>
           {line}
         </SameDay>
       )

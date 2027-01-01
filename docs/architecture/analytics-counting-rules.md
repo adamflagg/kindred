@@ -87,6 +87,7 @@ cancellations, or that compares one season with another.
   uses its registration day; otherwise it opened the day of that application. When either year had an opening of its own, last year is
   read as many days after its own opening. Until someone applies, both years use the season's registration day.
 - **Compare the right sessions.** See "What a pick compares with" below.
+- **A cancelled session counts nowhere, and its match in the other season is not compared.** See "A cancelled session" below.
 - **No exception on an opening date.** Last year is read on the same day there too, never through the next day.
 - **While the office catches up, say so.** For a day or so after an opening, this year waits for approvals last year already had. Today,
   Overview and Forecast show "N waiting for approval, so this will rise" beside the comparison while more than 25 campers wait
@@ -94,6 +95,34 @@ cancellations, or that compares one season with another.
   turn grey. Cancelled keeps its colour: approvals don't move it.
 - **Past seasons are not special.** If a season's data can't support the rule, say so on the page. Don't switch rules for that season.
 - The number of days between openings differs by season. Lining seasons up by opening is a separate, later piece of work.
+
+### A cancelled session
+
+Staff mark a session cancelled on Manage > Registration (`cancelled_at`, owner, Jan 1, 2027). It and its sign-ups then count
+nowhere in its own season: no list, picker, total, goal or revenue, on every date asked for. Both metrics repositories leave them
+out. Only the lineage reads keep the session, so its match can still be found.
+
+**Beside another season, the match of a cancelled session is not compared.** One place decides it, `left_out(season, year,
+other_year, lineages)` in `api/services/season_pairing.py`: the sessions of one season whose every match in the other was
+cancelled. A guard test (`tests/unit/api/services/test_left_out.py`) fails on a second one.
+
+- Last year's match leaves last year's figure. This year's stays in this year's figure and leaves only the change.
+- A match is the session lineage's, by its own season. SCIT and TLI match by program, Hebrew as one program. All-gender cabins and
+  an Adult Registration go with their main session, and so does a session added in to one that is left out.
+- A session that ran in parts is left out only when every part was cancelled.
+- A session that is new, or no longer offered, was not cancelled: it counts in the change as ever.
+- A season with nothing left gives no comparison, in either direction. Never a 0, and no gain from zero.
+- Retention and Session Flow follow people, who can return to another session: nobody is left out there. Only a note.
+
+| | Pages | This year's figure | Last year's figure | Change |
+|---|---|---|---|---|
+| **Always comparing** | Forecast, Today, Velocity, Trends > Cancellations, Day 1, Trends > Overview's change beside each year | whole | without the match | like for like, so the three numbers do not always subtract |
+| **Compare switched on** | Overview, Geographic, Waitlist, Registration > Cancellations | without the match | without the match | one column less the other |
+
+Each page says which sessions, and why, in one note (`frontend/src/utils/notCompared.ts`). The server gives it the facts: in the
+page's own answer on Forecast, Today, Velocity, Day 1 and Trends, and from `GET /api/metrics/not-compared` on the rest. On a page
+with Compare, this year's answer is asked with `beside=<the other season>`; `same_point_of` says it already for the earlier
+season. A list staff open from a figure is asked with the same `beside`, so it is as long as the figure.
 
 ## What a pick compares with
 

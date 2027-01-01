@@ -11,13 +11,14 @@
 
 import { useCancellationMetrics } from './useMetrics'
 import type { MetricsFilterOptions } from './useMetrics'
+import { leavesOutHere, pairSeasons, useNotCompared } from './useNotCompared'
 
 export function useComparisonCancellationData(
   primaryYear: number,
   compareYear: number | null,
   options?: MetricsFilterOptions
 ) {
-  const primary = useCancellationMetrics(primaryYear, options)
+  const whole = useCancellationMetrics(primaryYear, options)
 
   // Pass 0 to disable the query when not comparing (enabled: year > 0)
   // The picked session's id belongs to the primary year: the server finds the compare year's sessions for it
@@ -27,9 +28,17 @@ export function useComparisonCancellationData(
     samePointOf: primaryYear,
   })
 
-  return {
-    primary,
+  // A session the compare year cancelled is in neither year: this season is then read a second time, without it
+  const told = useNotCompared(primaryYear, compareYear, options)
+  const beside = useCancellationMetrics(leavesOutHere(told, comparison) ? primaryYear : 0, {
+    ...options,
+    ...(compareYear === null ? {} : { beside: compareYear }),
+  })
+
+  return pairSeasons({
+    whole,
+    beside,
     comparison: compareYear ? comparison : null,
-    isComparing: compareYear !== null,
-  }
+    told,
+  })
 }

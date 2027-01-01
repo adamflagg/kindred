@@ -19,6 +19,9 @@ reads the same sessions of an earlier season, as one count (``pick_in_season``).
 season's sessions by the pick's lineage. The pages that list the picked session itself read ``picked_in_its_season`` for
 its own season (``read_picked_sessions`` is Overview's, Geo's and their lists' reading, for any season).
 
+A session cancelled in one season leaves the other one's match in no comparison (``left_out``): out of last year's figure,
+and this year's out of the change. ``pair_season`` and ``scope_across_seasons`` apply it, and nothing else decides it.
+
 With a session length instead (``compare_length``, and Forecast's length table), every session of that length counts
 under its own length, whatever its lineage: nothing is matched and nothing is added to another session.
 """
@@ -28,11 +31,14 @@ from __future__ import annotations
 from collections.abc import Callable, Collection, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date
+from functools import partial
 from typing import Any, Literal
 
+from api.schemas.not_compared import ApartSession, SeasonsNotCompared
 from api.schemas.today import AddedInPart, TodayLengthComparison, TodayPriorPart
 from api.services.reconstruction import get_enrollment_date, people_once
 from api.services.session_lineage_loader import load_lineages_if_picked
+from api.utils.cancelled import is_cancelled
 from api.utils.retired import is_retired
 from api.utils.session_metrics import (
     DISPLAY_SESSION_TYPES,
@@ -47,9 +53,10 @@ from api.utils.session_metrics import (
     resolve_cohort_session_ids,
     resolve_scope_ids,
     session_length,
+    teen_display_name,
     teen_sessions_as_long_as,
 )
-from bunking.session_lineage import SessionLineages
+from bunking.session_lineage import FOLD_TYPES, TYPED_PROGRAMS, SessionLineages
 
 # The breakdown line that takes off campers who held more than one of the sessions it lists
 REPEATS_NAME = "in more than one"
@@ -186,7 +193,8 @@ def as_int(value: Any) -> int | None:
         return None
 
 
-def _count(counts: Mapping[tuple[int, str], int], sid: int, gender: str | None = None) -> int:
+def own_count(counts: Mapping[tuple[int, str], int], sid: int, gender: str | None = None) -> int:
+    """One session's own campers in ``count_prior_by_session``'s counts."""
     if gender is not None:
         return counts.get((sid, gender), 0)
     return sum(n for (s, _g), n in counts.items() if s == sid)
@@ -227,6 +235,75 @@ def fold_embedded_sessions(prior_sessions: Mapping[int, Any], matched_prior_ids:
     return {host: [sid for _start, sid in sorted(items)] for host, items in folds.items()}
 
 
+def _filed_program(program: str, year: int, lineages: SessionLineages) -> list[Any]:
+    """A program matched by its type (SCIT, TLI, Hebrew) in ``year``, cancelled sessions included."""
+    filed = _filed(year, lineages)
+    return [filed[sid] for sid in resolve_cohort_session_ids(filed, [program])]
+
+
+def match_in(year: int, sid: int, session: Any, other_year: int, lineages: SessionLineages) -> list[Any]:
+    """What a session of ``year`` is in ``other_year``, cancelled or not: by its lineage's own season, so a winter filed
+    a year late finds the right one, or by program."""
+    kind = getattr(session, "session_type", "")
+    if kind in SUMMER_TEEN_TYPES or kind in TYPED_PROGRAMS:
+        return _filed_program(kind, other_year, lineages)
+    lineage = lineages.lineage_of(year, sid)
+    return [] if lineage is None else lineages.same_session_in(year, sid, lineage.position + other_year - year)
+
+
+def left_out(season: Mapping[int, Any], year: int, other_year: int, lineages: SessionLineages) -> dict[int, int]:
+    """THE rule for a cancelled session's match: the sessions of ``season`` (the whole of ``year``, which holds no
+    cancelled one itself) that are not compared with ``other_year``, because every match they have there was cancelled.
+    Each one → the session it goes with, itself for the match's own.
+
+    Each takes its all-gender cabins or its Adult Registration along. In the earlier season, so does an embedded session
+    that is added in to one (``fold_embedded_sessions``). A session with no match at all, new or not offered any more,
+    was not cancelled: it is compared as ever.
+    """
+    if not any(is_cancelled(s) for filed in (-1, 0, 1) for s in lineages.filed_in(other_year + filed)):
+        return {}
+    matches = {
+        int(sid): match_in(year, int(sid), session, other_year, lineages)
+        for sid, session in season.items()
+        if getattr(session, "session_type", "") not in FOLD_TYPES
+    }
+    out = {sid: sid for sid, found in matches.items() if found and all(map(is_cancelled, found))}
+    if year < other_year:
+        folds = fold_embedded_sessions(season, {sid for sid, found in matches.items() if found})
+        out |= {sid: host for host in tuple(out) for sid in folds.get(host, ())}
+    parents = {
+        int(sid): as_int(getattr(session, "parent_id", None))
+        for sid, session in season.items()
+        if getattr(session, "session_type", "") in FOLD_TYPES
+    }
+    return out | {sid: out[parent] for sid, parent in parents.items() if parent in out}
+
+
+def apart_sessions(
+    gone: Mapping[int, int], sessions: Mapping[int, Any], campers: Callable[[int], int] | None = None
+) -> list[ApartSession]:
+    """``left_out``'s sessions as a page names them, in date order: cabins and a session added in with their session, a
+    teen program and Hebrew once. ``campers`` counts one session by itself."""
+    found: dict[int | str, ApartSession] = {}
+    for sid in sorted(gone, key=lambda sid: (sid != gone[sid], str(_session_day(sessions[sid], "start_date")), sid)):
+        lead = sessions[gone[sid]]
+        kind = str(getattr(lead, "session_type", ""))
+        one_program = kind in SUMMER_TEEN_TYPES or kind in TYPED_PROGRAMS
+        name = teen_display_name(kind) if kind in SUMMER_TEEN_TYPES else str(getattr(lead, "name", "") or "")
+        apart = found.setdefault(
+            kind if one_program else gone[sid],
+            ApartSession(
+                cm_id=gone[sid],
+                name="Hebrew" if kind == "hebrew" else name,
+                session_type=kind,
+                campers=None if campers is None else 0,
+            ),
+        )
+        if campers is not None:
+            apart.campers = (apart.campers or 0) + campers(sid)
+    return list(found.values())
+
+
 def own_figure(
     cm_id: int,
     prior_sessions: Mapping[int, Any],
@@ -236,10 +313,10 @@ def own_figure(
     """One prior session's figure: its own campers (of one gender for a part) and, with no part, its AG cabins."""
     ag = ag_children(prior_sessions, cm_id)
     if part == "AG":
-        return sum(_count(prior_counts, a) for a in ag)
+        return sum(own_count(prior_counts, a) for a in ag)
     if part is not None:
-        return _count(prior_counts, cm_id, part)
-    return _count(prior_counts, cm_id) + sum(_count(prior_counts, a) for a in ag)
+        return own_count(prior_counts, cm_id, part)
+    return own_count(prior_counts, cm_id) + sum(own_count(prior_counts, a) for a in ag)
 
 
 def prior_figure_for_session(
@@ -408,12 +485,14 @@ def compare_length(
     prior_scope: set[int],
     prior_enrolled: Iterable[Any],
     prior_year: int | None = None,
+    alone: Collection[int] = (),
 ) -> TodayLengthComparison:
     """The comparison with session lengths picked, one total: the scopes are each season's sessions of those lengths.
 
     ``prior_enrolled`` are last year's records at the same registration day. A camper in two of the sessions counts in
     each, as the rows count this year's (``current_enrolled``, their total). With no such session in either season there
-    is nothing to compare. A picked length last year did not run, beside one it did, is named (``not_run``).
+    is nothing to compare. A picked length last year did not run, beside one it did, is named (``not_run``), unless
+    it was to run it and cancelled it (``alone``: this year's sessions that are not compared, ``left_out``).
     """
     ran = sessions_that_ran(prior_sessions, prior_scope, count_prior_by_session(prior_enrolled))
     if not current_enrolled and not sessions_that_ran(current_sessions, current_scope, {}):
@@ -439,6 +518,7 @@ def compare_length(
     counted.sort(key=lambda part: (-part.prior, part.name))
     prior = sum(part.prior for part in counted)
     ran_at = {session_length(prior_sessions[sid], prior_sessions) for sid in ran}
+    ran_at |= {session_length(current_sessions[sid], current_sessions) for sid in alone}
     not_run = [length for length in lengths if length not in ran_at]
     return TodayLengthComparison(
         durations=list(lengths), prior=prior, counted=counted, missing_year=None, not_run=not_run
@@ -455,7 +535,7 @@ def prior_figure_for_program(
     ids = resolve_cohort_session_ids(dict(prior_sessions), [teen_type])
     if not ids:
         return None
-    return sum(_count(prior_counts, sid) for sid in ids)
+    return sum(own_count(prior_counts, sid) for sid in ids)
 
 
 def count_prior_by_session(attendees: Iterable[Any]) -> dict[tuple[int, str], int]:
@@ -495,6 +575,11 @@ class SeasonPairing:
     """The row that carries a split's comparison → every part of the split this year."""
     folds: dict[int, list[int]]
     """A main session of that season → the embedded sessions added to it."""
+    off: dict[int, int] = field(default_factory=dict)
+    """That season's sessions in no comparison, all-gender cabins too: their match this year was cancelled
+    (``left_out``). They are in none of its figures."""
+    alone: dict[int, int] = field(default_factory=dict)
+    """This year's the same way: in this year's figures, and in no change."""
 
     @property
     def counted_once(self) -> set[int]:
@@ -528,7 +613,15 @@ def pair_season(
         lineages,
         year,
     )
-    return SeasonPairing(matched, splits, fold_embedded_sessions(prior_sessions, matched_prior_ids(matched)))
+    off = left_out(prior_sessions, prior_year, year, lineages)
+    folds = fold_embedded_sessions(prior_sessions, matched_prior_ids(matched) | off.keys())
+    return SeasonPairing(
+        matched,
+        splits,
+        {host: added for host, added in folds.items() if host not in off},
+        off,
+        left_out(current, year, prior_year, lineages),
+    )
 
 
 @dataclass(frozen=True)
@@ -600,24 +693,35 @@ def scope_across_seasons(
     session_types: Sequence[str] | None,
     picked: Picked,
     lineages: SessionLineages | None,
+    *,
+    beside: int | None = None,
 ) -> tuple[set[int], PickedSessions | None]:
     """The sessions ``year`` counts for ``picked``, and what sessions picked in another season compare with there.
 
     The season the pick was made in (``year`` when it does not say) reads each session by its lineage: every part of its
     program, and nothing for a session no lineage reaches. Any other reads ``pick_in_season``: what Registration >
     Overview reads for that season. A kind picked whole counts every session it ran in either. ``sessions_by_year``
-    holds whole seasons, the pick's own included. ``lineages`` is needed only with a session picked.
+    holds whole seasons, the pick's own included. ``lineages`` is needed only with a session picked or with ``beside``.
+
+    ``beside`` is the season ``year`` is set against: the sessions whose match there was cancelled are in neither answer
+    (``left_out``). A page that compares gives it for BOTH seasons, or one of them alone counts such a session.
     """
     sessions = sessions_by_year[year]
     picked = picked.made_in(year)
     in_view = resolve_scope_ids(sessions, session_types, lengths=picked.lengths)
+    gone: set[int] = set()
+    if beside is not None:
+        if lineages is None:
+            raise ValueError("A season is read beside another one with the session lineages")
+        gone = set(left_out(sessions, year, beside, lineages))
+    in_view -= gone
     if not picked.sessions:
         return in_view, None
-    picks, whole = picked.each_session(lineages), _whole_kinds(sessions, picked)
+    picks, whole = picked.each_session(lineages), _whole_kinds(sessions, picked) - gone
     picked_season = None if picked.picked_in == year else sessions_by_year.get(picked.picked_in or year)
     if picked_season is None:
         each = (resolve_scope_ids(sessions, session_types, pick, year=year) for pick in picks)
-        return (in_view & whole).union(*each), None
+        return in_view & whole.union(*each), None
     compared = _picks_in_season(picks, picked_season, sessions, year)
     compared = replace(compared, ids=compared.ids | whole)
     return in_view & compared.ids, compared
@@ -642,6 +746,67 @@ def picked_in_its_season(
     if lineages is not None:
         ids |= scope_across_seasons({year: season}, year, session_types, picked, lineages)[0]
     return ids
+
+
+def _filed(year: int, lineages: SessionLineages) -> dict[int, Any]:
+    return {int(s.cm_id): s for s in lineages.filed_in(year)}
+
+
+def season_cancelled(year: int, lineages: SessionLineages | None) -> bool:
+    """Whether camp cancelled every summer session of ``year``."""
+    filed = {} if lineages is None else _filed(year, lineages)
+    summer = resolve_scope_ids(filed, None)
+    return bool(summer) and all(is_cancelled(filed[sid]) for sid in summer)
+
+
+def cancelled_in_view(
+    sessions_by_year: Mapping[int, Mapping[int, Any]],
+    year: int,
+    session_types: Sequence[str] | None,
+    picked: Picked,
+    lineages: SessionLineages,
+) -> bool:
+    """Whether a page's view of ``year`` holds no session because camp cancelled what was in it."""
+    if scope_across_seasons(sessions_by_year, year, session_types, picked, lineages)[0]:
+        return False
+    if not picked.sessions:
+        filed = _filed(year, lineages)
+        kinds = resolve_scope_ids(filed, session_types, lengths=picked.lengths)
+        return any(is_cancelled(filed[sid]) for sid in kinds)
+    made_in = picked.made_in(year).picked_in or year
+    season = sessions_by_year.get(made_in, {})
+    found = [match_in(made_in, sid, season[sid], year, lineages) for sid in picked.sessions if sid in season]
+    return any(match and all(map(is_cancelled, match)) for match in found)
+
+
+def seasons_not_compared(
+    sessions_by_year: Mapping[int, Mapping[int, Any]],
+    year: int,
+    other_year: int,
+    session_types: Sequence[str] | None,
+    picked: Picked,
+    lineages: SessionLineages,
+    campers: Callable[[int, int], int] | None = None,
+) -> SeasonsNotCompared:
+    """What ``year`` beside ``other_year`` leaves out of a page's view (its types, and what is picked), as the page's note
+    says it. ``campers`` counts one session (its season, its id) the way the page does."""
+
+    def in_view(season: int, beside: int) -> tuple[dict[int, int], bool]:
+        """(the sessions in view that are left out, whether a cancellation leaves no session in view)."""
+        sessions = sessions_by_year[season]
+        scope = scope_across_seasons(sessions_by_year, season, session_types, picked, lineages)[0]
+        gone = {sid: lead for sid, lead in left_out(sessions, season, beside, lineages).items() if sid in scope}
+        if scope:
+            return gone, len(gone) == len(scope)
+        return gone, cancelled_in_view(sessions_by_year, season, session_types, picked, lineages)
+
+    (mine, none_here), (theirs, none_there) = in_view(year, other_year), in_view(other_year, year)
+    return SeasonsNotCompared(
+        this_year=apart_sessions(mine, sessions_by_year[year], campers and partial(campers, year)),
+        prior=apart_sessions(theirs, sessions_by_year[other_year], campers and partial(campers, other_year)),
+        cancelled_seasons=[y for y in (year, other_year) if season_cancelled(y, lineages)],
+        nothing_left=none_here or none_there,
+    )
 
 
 async def read_picked_sessions(

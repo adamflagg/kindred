@@ -58,6 +58,10 @@ describe('seasonRowsFilter', () => {
     expect(f).toContain('retired_at = ""')
   })
 
+  it('leaves out the sign-ups of a cancelled session', () => {
+    expect(f).toContain('session.cancelled_at = ""')
+  })
+
   it('leaves out status 1 (none) and 512 (incomplete), but keeps cancelled rows', () => {
     expect(f).toContain('status_id != 1')
     expect(f).toContain('status_id != 512')
@@ -88,6 +92,25 @@ describe('useSeasonHasRows', () => {
     mockGetList.mockResolvedValue({ totalItems: 1569, items: [{ id: 'x' }] })
     const { result } = renderHook(() => useSeasonHasRows(2020), { wrapper: createWrapper() })
     await waitFor(() => expect(result.current.hasRows).toBe(true))
+  })
+
+  it.each([
+    { cancelled: 9, running: 0, all: true },
+    { cancelled: 1, running: 8, all: false },
+    { cancelled: 0, running: 0, all: false },
+  ])('tells an empty season that camp cancelled whole from one still to come: %o', async (camp) => {
+    mockGetList.mockImplementation((_page, _per, { filter }: { filter: string }) =>
+      Promise.resolve({
+        totalItems: filter.includes('status_id')
+          ? 0
+          : filter.includes('cancelled_at != ""')
+            ? camp.cancelled
+            : camp.running,
+      })
+    )
+    const { result } = renderHook(() => useSeasonHasRows(2020), { wrapper: createWrapper() })
+    await waitFor(() => expect(result.current.hasRows).toBe(false))
+    expect(result.current.allCancelled).toBe(camp.all)
   })
 
   it('is undefined while loading, so callers never flash the empty state', () => {

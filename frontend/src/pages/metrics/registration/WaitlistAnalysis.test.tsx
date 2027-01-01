@@ -14,6 +14,7 @@ import { useSessionLineages } from '../../../hooks/useSessionLineages'
 import type { WaitlistSessionBreakdown } from '../../../types/metrics'
 import { lineageMap, loadedLineages, type LineageSpec } from '../../../test/lineageFixtures'
 import { SESSION_LABEL_WIDTH } from '../../../kit/charts/chartUtils'
+import { nothingCancelled } from '../../../test/nothingCancelled'
 
 // Mock data matching the WaitlistMetrics interface
 const mockWaitlistData = {
@@ -63,6 +64,11 @@ const mockWaitlistData = {
 
 // Mock hooks
 const mockUseWaitlistMetrics = vi.fn()
+vi.mock('../../../hooks/useNotCompared', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../hooks/useNotCompared')>()),
+  useNotCompared: () => nothingCancelled,
+}))
+
 vi.mock('../../../hooks/useMetrics', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../hooks/useMetrics')>()
   return {

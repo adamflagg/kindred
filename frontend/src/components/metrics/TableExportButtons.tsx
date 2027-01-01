@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { buildCsvContent, downloadCsv } from '../../utils/csvExport'
 import { CopyButton, CsvButton } from '../../kit/CsvButton'
+import { FileNotes } from './fileNotes'
 
 export type ExportCell = string | number | null | undefined
 
@@ -28,7 +29,8 @@ export function TableExportButtons({
 }) {
   const [copied, setCopied] = useState(false)
   const waiting = waitingFor ? `Waiting for ${waitingFor}` : undefined
-  const body = rows.map((row) => row.map(cellText))
+  const notes = useContext(FileNotes)
+  const body = [...rows.map((row) => row.map(cellText)), ...notes.map((note) => [note])]
 
   const copy = async () => {
     const tsv = [headers, ...body]
