@@ -328,6 +328,11 @@ export default function TrendsOverview() {
     filterOptions.sessionCmId !== undefined ? 'session' : filterOptions.duration ? 'length' : null
   const change = trendChange(data.years, picked)
 
+  const changePercent =
+    change.kind === 'change' && change.percentChange !== null
+      ? formatSignedPercent(change.percentChange)
+      : undefined
+
   // What each earlier season adds to the picked session. The oldest row's retention follows the campers of the season
   // before it, which has no row here, so that season comes from the retention read: not while that still shows the last
   // pick, nor when the oldest row has no rate.
@@ -378,13 +383,16 @@ export default function TrendsOverview() {
               <MetricCard
                 title="Total Change"
                 value={formatSignedCount(change.totalChange)}
-                subtitle={`${formatSignedPercent(change.percentChange)} ${
+                subtitle={[
+                  changePercent,
                   change.since === null
                     ? `over ${String(change.seasons)} years`
-                    : `since ${String(change.since)}`
-                }`}
+                    : `since ${String(change.since)}`,
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
                 trend={trendDirection(change.totalChange)}
-                trendValue={formatSignedPercent(change.percentChange)}
+                trendValue={changePercent}
               />
               <MetricCard
                 title="Avg. Annual Growth"

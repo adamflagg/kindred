@@ -813,6 +813,12 @@ describe('TrendsOverview — summary cards for a length that did not run in ever
     expect(card('Total Change')).toHaveTextContent('over 4 years')
     expect(card('Avg. Annual Growth')).toHaveTextContent('+25')
   })
+
+  it('gives no percent for a change from a season with nobody in it', () => {
+    show([0, 0, 0, 76])
+    expect(card('Total Change')).toHaveTextContent('over 4 years')
+    expect(card('Total Change')).not.toHaveTextContent('%')
+  })
 })
 
 describe('TrendsOverview, "Other answers" (ruling 219)', () => {

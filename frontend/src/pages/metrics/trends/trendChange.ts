@@ -18,7 +18,8 @@ export type TrendChange =
       /** Seasons from there to the newest, both included. */
       seasons: number
       totalChange: number
-      percentChange: number
+      /** Null for a gain from nobody: it has no percent. */
+      percentChange: number | null
       avgGrowth: number
     }
   | { kind: 'none'; reason: string }
@@ -43,8 +44,9 @@ export function trendChange(years: readonly Season[], picked: TrendPick): TrendC
   const first = years[startIndex]
   const seasons = years.length - startIndex
   const totalChange = first && last ? last.total_enrolled - first.total_enrolled : 0
+  const fromNobody = totalChange === 0 ? 0 : null
   const percentChange =
-    first && first.total_enrolled > 0 ? (totalChange / first.total_enrolled) * 100 : 0
+    first && first.total_enrolled > 0 ? (totalChange / first.total_enrolled) * 100 : fromNobody
   return {
     kind: 'change',
     since: picked && first ? first.year : null,

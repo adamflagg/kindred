@@ -127,6 +127,13 @@ function length(over: Partial<ForecastLengthRow>): ForecastLengthRow {
   }
 }
 
+/** The Session column of the file the page offers, header first. */
+async function csvNames() {
+  fireEvent.click((await screen.findAllByRole('button', { name: /CSV/ }))[0]!)
+  const csv = vi.mocked(downloadCsv).mock.calls.at(-1)![0]
+  return csv.split('\n').map((l) => l.split(',')[0]!.replaceAll('"', '').trim())
+}
+
 const LENGTHS: NonNullable<ForecastResponse['lengths']> = {
   rows: [
     length({
@@ -413,6 +420,48 @@ describe('Forecast by session', () => {
     )
     fireEvent.click(screen.getAllByRole('button', { name: /CSV/ })[0]!)
     expect(vi.mocked(downloadCsv).mock.calls[0]![0]).toMatch(/same camper"?,,,,,,,,,2,4,/)
+  })
+
+  it("says in the file what the screen says of a split's rows", async () => {
+    const split = (over: Partial<SessionForecast> = {}) => [
+      {
+        ...FOUR,
+        session_name: 'Session 3 North',
+        compared_enrolled: 44,
+        split_with: ['Session 3 South'],
+        ...over,
+      },
+      row({
+        session_cm_id: 9100032,
+        session_name: 'Session 3 South',
+        enrolled: 20,
+        split_with: ['Session 3 North'],
+      }),
+    ]
+    show({ sessions: split(), lengths: null })
+    await sessionTable()
+    expect((await csvNames()).slice(1, 3)).toEqual([
+      'Session 3 North (44 together with Session 3 South)',
+      'Session 3 South (counted with Session 3 North)',
+    ])
+    // With no prior year in the file there is nothing to compare, as on screen
+    cleanup()
+    vi.mocked(downloadCsv).mockClear()
+    show({ sessions: split(), lengths: null, prior_basis: 'unavailable' })
+    await sessionTable()
+    expect((await csvNames()).slice(1, 3)).toEqual(['Session 3 North', 'Session 3 South'])
+  })
+
+  it('names the column when only the figure of two years back is on another row', async () => {
+    const south = row({
+      session_name: 'Session 3 South',
+      enrolled: 20,
+      prior_year_count: 18,
+      two_year_split_with: ['Session 3 North'],
+    })
+    show({ sessions: [south], lengths: null })
+    await sessionTable()
+    expect((await csvNames())[1]).toBe('Session 3 South (2yr Prior counted with Session 3 North)')
   })
 
   it("says whose campers only the total's change counts, when a session has no match", async () => {
@@ -858,6 +907,9 @@ describe('Forecast with a length picked: a plain filter (owner, 2026-12-23)', ()
     expect(rows[1]).toContain('counted with Session 3 North (1 week)')
     expect(rows.at(-1)![0]).toBe('Total90 compared')
     expect(rows.at(-1)!.slice(8, 10)).toEqual(['130', '−40'])
+    const names = await csvNames()
+    expect(names).toContain('Session 3 South (counted with Session 3 North (1 week))')
+    expect(names).toContain('Total (90 compared)')
   })
 
   it('a length last year did not run keeps "no match", and its session its own', async () => {

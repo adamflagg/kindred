@@ -180,6 +180,8 @@ export function actionsFor(s: Session, all: readonly Session[]): Action[] {
     ]
   }
   if (s.state === 'first') return []
+  // A kept link is its own CampMinder id's: the server never unlinks it, as the id would make the same link again.
+  const canUnlink = s.link === 'hand' && !s.kept
   if (needsCheck(s)) {
     const keep: Action = {
       kind: 'keep',
@@ -189,7 +191,7 @@ export function actionsFor(s: Session, all: readonly Session[]): Action[] {
       primary: true,
     }
     // "Not the same session" says "even with the same CampMinder id", which a link with a row need not have.
-    if (s.link === 'hand' && !s.kept) {
+    if (canUnlink) {
       return [
         keep,
         change,
@@ -242,7 +244,7 @@ export function actionsFor(s: Session, all: readonly Session[]): Action[] {
       },
     ]
   }
-  if (s.link === 'hand') {
+  if (canUnlink) {
     return [
       { ...change, primary: true },
       { kind: 'unlink', label: 'Unlink', short: 'Unlink', request: send('unlink') },

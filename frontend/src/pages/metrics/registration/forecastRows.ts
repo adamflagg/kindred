@@ -2,10 +2,13 @@
 import type { useTableSort } from '../../../hooks/useTableSort'
 import type { ApiProgramForecast } from '../../../types/api-types'
 import type { ForecastOutsideRow, SessionForecast } from '../../../types/forecast'
+import { countedWith } from '../../../utils/countedWith'
 import type { ForecastSection } from '../../../utils/forecastUtils'
+import { formatCount } from '../../../utils/numberFormat'
 import { sessionName } from '../../../utils/sessionName'
 import type { SortValue } from '../../../utils/tableSort'
 import { vsPriorLabel, type PriorBasis } from './forecastFormat'
+import type { ForecastRead } from './forecastParts'
 
 export type ForecastField =
   | 'name'
@@ -114,7 +117,15 @@ export type CsvFigures = Pick<
   | 'revenue_delta'
   | 'revenue_pct'
 > &
-  Pick<SessionForecast, 'max'>
+  Pick<
+    SessionForecast,
+    | 'max'
+    | 'compared_enrolled'
+    | 'split_with'
+    | 'split_length'
+    | 'two_year_split_with'
+    | 'two_year_split_length'
+  >
 export type CsvLine = Array<string | number | null>
 
 export interface CsvColumns {
@@ -122,10 +133,44 @@ export interface CsvColumns {
   readonly showPrior: boolean
   /** Set with the weekend programs in the file: only they have the column. */
   readonly withInfants: boolean
+  /** What a split session's line calls the ones it is compared together with; their own names without it. */
+  readonly short?: ((name: string) => string) | undefined
+  /** The session length picked, as a split's other row can then be out of the file. */
+  readonly picked?: ForecastRead['picked'] | undefined
+}
+
+/** Whose campers the row's change counts, when not just its own; null when it is. */
+export const comparedWords = (
+  row: Pick<SessionForecast, 'compared_enrolled' | 'split_with'>,
+  short: (name: string) => string
+): string | null =>
+  row.compared_enrolled == null
+    ? null
+    : `${formatCount(row.compared_enrolled)} ${
+        row.split_with ? `together with ${row.split_with.map(short).join(' and ')}` : 'compared'
+      }`
+
+/** Why a split's other part has no prior figures of its own: the row that has them. Null when it is not one. */
+function elsewhereWords(
+  row: CsvFigures,
+  short: (name: string) => string,
+  picked: CsvColumns['picked']
+): string | null {
+  const words = (
+    figure: number | null | undefined,
+    names: string[] | null | undefined,
+    length: string | null | undefined
+  ) => (figure == null && names ? countedWith(names.map(short), length, picked) : null)
+  const prior = words(row.prior_year_count, row.split_with, row.split_length)
+  const older = words(row.two_year_prior_count, row.two_year_split_with, row.two_year_split_length)
+  return (
+    [prior, older !== null && older !== prior && `2yr Prior ${older}`].filter(Boolean).join(', ') ||
+    null
+  )
 }
 
 export function csvLine(
-  { withSection, showPrior, withInfants }: CsvColumns,
+  { withSection, showPrior, withInfants, short = (name) => name, picked }: CsvColumns,
   section: string,
   name: string,
   /** Null: a line of prior figures alone. */
@@ -135,9 +180,11 @@ export function csvLine(
     'prior_year_count' | 'participants_vs_prior_year' | 'two_year_prior_count'
   > | null = now
 ): CsvLine {
+  const said =
+    showPrior && now ? (comparedWords(now, short) ?? elsewhereWords(now, short, picked)) : null
   return [
     ...(withSection ? [section] : []),
-    name,
+    said ? `${name} (${said})` : name,
     now?.participant_goal ?? null,
     now?.max ?? null,
     now?.enrolled ?? null,
@@ -205,6 +252,8 @@ export function forecastCsvRows(
     grandTotal: SessionForecast | null
     showPrior: boolean
     withInfants?: boolean
+    short?: CsvColumns['short']
+    picked?: CsvColumns['picked']
   }
 ): CsvLine[] {
   const { year, grandTotal } = options

@@ -22,8 +22,15 @@ describe('trendChange with nothing picked', () => {
       since: null,
       seasons: 3,
       totalChange: 76,
-      percentChange: 0,
+      percentChange: null, // a gain from nobody has no percent
       avgGrowth: 38,
+    })
+  })
+
+  it('is 0% when neither end has anyone', () => {
+    expect(trendChange(seasons(0, 50, 0), null)).toMatchObject({
+      totalChange: 0,
+      percentChange: 0,
     })
   })
 

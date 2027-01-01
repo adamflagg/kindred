@@ -14,7 +14,7 @@ from api.services.financial_aid_program_labels import BMITZVAH_FALLBACK, FAMILY_
 from api.services.session_lineage_explorer import EXPLORER_FIRST_SEASON, explorer_payload
 from bunking.session_lineage import SCOPE_TYPES
 from bunking.session_lineage_edits import EditRefused, EditRequest, plan_edit
-from tests.unit.test_session_lineage_edits import r
+from tests.unit.test_session_lineage_edits import after, r
 from tests.unit.test_session_lineage_edits import s as plain
 
 
@@ -210,6 +210,17 @@ def test_kept_is_a_row_that_confirms_the_same_id() -> None:
     assert found["2027:9100002"].kept is False
     by_hand = by_id([r(2027, 9100002, "ID:9100001")], sessions)
     assert (by_hand["2027:9100002"].kept, by_hand["2027:9100001"].kept) == (False, False)
+
+
+def test_a_kept_link_breaks_with_new_and_never_with_unlink() -> None:
+    """The page's buttons read `kept` for this (cardFacts.ts actionsFor)."""
+    sessions = [s(2026, 9100001, "Session A"), s(2027, 9100001, "Session A2")]
+    rows = after([], plan_edit([], sessions, EditRequest("keep", 2027, 9100001)))
+    assert by_id(rows, sessions)["2027:9100001"].kept is True
+    with pytest.raises(EditRefused, match='Use "Not the same session"'):
+        plan_edit(rows, sessions, EditRequest("unlink", 2027, 9100001))
+    apart = after(rows, plan_edit(rows, sessions, EditRequest("new", 2027, 9100001)))
+    assert by_id(apart, sessions)["2027:9100001"].state == "new"
 
 
 def test_check_covers_a_rename_with_no_row_a_drifted_row_and_an_inherited_offset() -> None:
