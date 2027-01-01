@@ -267,3 +267,83 @@ describe('useSpaceSwap', () => {
     expect(swapSpaces).not.toHaveBeenCalled()
   })
 })
+
+describe('a swap made just before another plan is opened', () => {
+  const HERE = { year: YEAR, sessionCmId: SESSION, scenario: SCENARIO }
+  const ELSEWHERE = { ...HERE, scenario: 'scnotherplan001' }
+  const DRAG = {
+    kind: 'place' as const,
+    party: placed(1000001, 'Johnson', cedar),
+    unitId: 'u2',
+    unitCode: 'birch',
+    unitName: 'Birch',
+  }
+
+  function renderBoth() {
+    return renderHook(
+      (board: typeof HERE) => ({ ...useSpaceSwap(board), ...useLodgingPlacement(board) }),
+      { wrapper, initialProps: HERE }
+    )
+  }
+
+  it.each(['drag', 'swap'])(
+    'is saved in its own plan, as is the %s before it, and the plan goes on saving',
+    async (first) => {
+      let saved: () => void = () => undefined
+      swapSpaces.mockResolvedValue(undefined)
+      placeParty.mockResolvedValue(undefined)
+      ;(first === 'swap' ? swapSpaces : placeParty).mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          saved = resolve
+        })
+      )
+      const { result, rerender } = renderBoth()
+      const plans = () =>
+        [...placeParty.mock.calls, ...swapSpaces.mock.calls].map(
+          (call) => (call[1] as typeof HERE).scenario
+        )
+
+      act(() => {
+        const both = [() => result.current.move(DRAG), () => result.current.swap(INTENT)]
+        for (const save of first === 'drag' ? both : both.reverse()) void save()
+      })
+      await waitFor(() => {
+        expect(plans()).toHaveLength(1)
+      })
+      rerender(ELSEWHERE)
+      act(() => {
+        saved()
+      })
+      await waitFor(() => {
+        expect(plans()).toEqual([SCENARIO, SCENARIO])
+      })
+
+      rerender(HERE)
+      await act(() => result.current.move(DRAG))
+      expect(plans()).toEqual([SCENARIO, SCENARIO, SCENARIO])
+    }
+  )
+
+  it('is undone in its own plan when it is refused', async () => {
+    let refuse: (error: Error) => void = () => undefined
+    swapSpaces.mockReturnValue(
+      new Promise<void>((_resolve, reject) => {
+        refuse = reject
+      })
+    )
+    const { result, rerender } = renderBoth()
+    let swapping: Promise<void> = Promise.resolve()
+    act(() => {
+      swapping = result.current.swap(INTENT)
+    })
+    await waitFor(() => {
+      expect(where()).toEqual(SWAPPED)
+    })
+    rerender(ELSEWHERE)
+    await act(async () => {
+      refuse(new BatchMoveError('boom', 500))
+      await swapping
+    })
+    expect(where()).toEqual(UNTOUCHED)
+  })
+})

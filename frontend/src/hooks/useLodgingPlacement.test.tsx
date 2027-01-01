@@ -300,3 +300,80 @@ describe('useLodgingPlacement', () => {
     expect(cachedParty('')).toBeUndefined()
   })
 })
+
+// The board stays open while staff switch plan, weekend or season, so a save can still be waiting or running.
+describe('a drag made just before another board is opened', () => {
+  const HERE = { year: YEAR, sessionCmId: SESSION, scenario: SCENARIO }
+  const ELSEWHERE = { ...HERE, scenario: 'scnotherplan001' }
+  const garcia = party({ household_cm_id: 102, display_name: 'Garcia', sort_name: 'Garcia' })
+
+  function renderSwitchable() {
+    return renderHook((board: typeof HERE) => useLodgingPlacement(board), {
+      wrapper,
+      initialProps: HERE,
+    })
+  }
+
+  it.each([
+    ['plan', ELSEWHERE],
+    ['weekend', { ...HERE, sessionCmId: 1000002 }],
+    ['season', { ...HERE, year: YEAR - 1 }],
+  ])('is saved where it was made when another %s is opened first', async (_, next) => {
+    let saved: () => void = () => undefined
+    placeParty.mockResolvedValue(undefined).mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        saved = resolve
+      })
+    )
+    client.setQueryData(rosterKey(), roster([party(), garcia]))
+    const { result, rerender } = renderSwitchable()
+
+    let moves: Array<Promise<void>> = []
+    act(() => {
+      moves = [result.current.move(PLACE), result.current.move({ ...PLACE, party: garcia })]
+    })
+    await waitFor(() => {
+      expect(placeParty).toHaveBeenCalledTimes(1)
+    })
+    rerender(next)
+    await act(async () => {
+      saved()
+      await Promise.all(moves)
+    })
+
+    expect(placeParty.mock.calls.map((call) => call[1] as unknown)).toEqual([
+      expect.objectContaining({ ...HERE, grain: { household_cm_id: 101 } }),
+      expect.objectContaining({ ...HERE, grain: { household_cm_id: 102 } }),
+    ])
+  })
+
+  it('is undone and read again on its own board when it is refused', async () => {
+    let refuse: (error: Error) => void = () => undefined
+    placeParty.mockReturnValue(
+      new Promise<void>((_resolve, reject) => {
+        refuse = reject
+      })
+    )
+    const otherKey = rosterKey(ELSEWHERE.scenario)
+    client.setQueryData(otherKey, roster([party()]))
+    const { result, rerender } = renderSwitchable()
+
+    let moving: Promise<void> = Promise.resolve()
+    act(() => {
+      moving = result.current.move(PLACE).catch(() => undefined)
+    })
+    await waitFor(() => {
+      expect(cachedParty()).toMatchObject({ unit_code: 'cedar-1' })
+    })
+    rerender(ELSEWHERE)
+    await act(async () => {
+      refuse(new Error('refused'))
+      await moving
+    })
+
+    expect(cachedParty()).toMatchObject({ unit_code: '' })
+    expect(client.getQueryState(rosterKey())?.isInvalidated).toBe(true)
+    expect(client.getQueryState(otherKey)?.isInvalidated).toBe(false)
+    expect(toastError).toHaveBeenCalledWith('refused')
+  })
+})

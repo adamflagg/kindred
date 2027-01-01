@@ -84,6 +84,9 @@ export function useLodgingPlacement({
   // trips `no-invalid-void-type`, and React Query already infers TContext from
   // what `onMutate` returns — which is where the rollback value comes from.
   const mutation = useMutation({
+    // Names the board this save belongs to. Without it React Query hands a waiting or running save the options of
+    // the board on screen now, so it lands in (or refreshes) the plan, weekend or season staff opened since.
+    mutationKey: ['lodging-placement', year, sessionCmId, scenario],
     scope: weekendMoveScope(scenario),
     mutationFn: async (intent: PlacementIntent) => {
       const base = {

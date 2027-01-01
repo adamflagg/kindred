@@ -192,7 +192,12 @@ export function useCamperMovement({
     invalidateAssignmentDerivedQueries(queryClient)
   }
 
+  // The board a move belongs to. Without it React Query hands a waiting or running save the options of the board on
+  // screen now, so it lands in (or refreshes) the plan or session staff opened since.
+  const board = [currentYear, selectedSession, currentScenario?.id ?? null]
+
   const mutation = useMutation({
+    mutationKey: ['camper-move', ...board],
     mutationFn: async ({ camperId, bunkId }: CamperMove) => {
       const scenarioId = requireScenario(currentScenario)
       const { personCmId, sessionCmId } = await resolveCamperIds(camperId)
@@ -216,6 +221,7 @@ export function useCamperMovement({
   })
 
   const batchMutation = useMutation({
+    mutationKey: ['camper-batch-move', ...board],
     mutationFn: async (moves: CamperMove[]) => {
       const scenarioId = requireScenario(currentScenario)
       const bunkIds = [...new Set(moves.flatMap(({ bunkId }) => (bunkId ? [bunkId] : [])))]

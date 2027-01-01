@@ -186,6 +186,8 @@ export function useUnitAvailability({
   const queryClient = useQueryClient()
 
   const mutation = useMutation({
+    // The board it belongs to: see `useLodgingPlacement`.
+    mutationKey: ['unit-availability', year, sessionCmId, scenario],
     mutationFn: async (intent: AvailabilityIntent) => {
       const { jotform } = await setUnitAvailability(fetchWithAuth, {
         year,
@@ -256,6 +258,7 @@ export function useUnitAvailability({
    * to merge them.
    */
   const removal = useMutation({
+    mutationKey: ['write-in-removal', year, sessionCmId, scenario],
     mutationFn: async (intent: WriteInRemovalIntent) => {
       await deleteWriteIn(fetchWithAuth, {
         year,

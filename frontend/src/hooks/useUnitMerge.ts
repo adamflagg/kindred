@@ -61,6 +61,8 @@ export function useUnitMerge({ year, sessionCmId, scenario }: UseUnitMergeOption
   const queryClient = useQueryClient()
 
   const mutation = useMutation({
+    // The board it belongs to: see `useLodgingPlacement`.
+    mutationKey: ['unit-merge', year, sessionCmId, scenario],
     mutationFn: async (vars: { unitId: string; unitName: string; combined: boolean }) =>
       setSlotMerge(fetchWithAuth, {
         year,
