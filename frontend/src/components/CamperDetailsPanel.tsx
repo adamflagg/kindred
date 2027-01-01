@@ -843,8 +843,8 @@ export default function CamperDetailsPanel({
   // JSDoc on the 4-state SatisfactionStatus.
   //
   // A request filed for the camper's other session gets no mark: this board does not hold that session's cabins, and
-  // the server answers only for its own. Its all-gender sessions are on it. A session the read does not know, or an
-  // all-gender one without a stored main session (the board finds those by name), is judged here.
+  // the server answers only for its own. Its all-gender sessions are on it, and an all-gender one without a stored main
+  // session (the board finds those by name) is judged here. A session the read does not have was cancelled: no mark.
   const { data: yearSessions } = useQuery({
     ...boardYearSessionsQuery(currentYear),
     enabled: hasClientView && bunkRequests.some((r) => r.session_id !== openedFromSessionCmId),
@@ -856,6 +856,7 @@ export default function CamperDetailsPanel({
     for (const req of bunkRequests) {
       const its = yearSessions?.find((s) => s.cm_id === req.session_id)
       const board = { cm_id: openedFromSessionCmId ?? req.session_id }
+      if (yearSessions && !its && req.session_id !== board.cm_id) continue
       const noParent = its && isAgSession(its) && agParentCmId(its) === undefined
       if (its && its.cm_id !== board.cm_id && !isAgChildOf(its, board) && !noParent) continue
       const targetBunkCmId =

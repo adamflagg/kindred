@@ -405,6 +405,15 @@ describe("a request filed for the camper's other session", () => {
     await waitFor(() => expect(screen.getAllByText('Unmet')).toHaveLength(1))
   })
 
+  it('is listed without a mark also when that session was cancelled, which the board does not read', async () => {
+    world.sessions = [SESSION_2, AG_2]
+    enrol(SESSION_2)
+    world.requests = [friendRequest('here', 1002), friendRequest('there', 1003)]
+    openPanel(onBoard)
+    expect(await screen.findAllByText('Emma Johnson')).toHaveLength(2)
+    await waitFor(() => expect(screen.getAllByText('Unmet')).toHaveLength(1))
+  })
+
   it("is marked when it is the board's own all-gender session", async () => {
     enrol(AG_2)
     world.requests = [friendRequest('ag', 1020)]
