@@ -47,6 +47,8 @@ import { Chip } from '../../../kit/Chip'
 const LOOK = TABLE_LOOK.lodgingStatus
 
 interface StatusWrite {
+  /** The season on screen at the click: a save held while offline runs with the latest render's values. */
+  year: number
   session: WeekendSession
   status: WeekendSessionStatusValue
 }
@@ -67,8 +69,8 @@ export function WeekendStatusPanel() {
   const yearReady = currentYear > 0
 
   const write = useMutation({
-    mutationFn: ({ session, status }: StatusWrite) =>
-      setWeekendSessionStatus(currentYear, session.session_cm_id, status),
+    mutationFn: ({ year, session, status }: StatusWrite) =>
+      setWeekendSessionStatus(year, session.session_cm_id, status),
     onSuccess: (_result, { session, status }) => {
       // NOT just this panel's own read. The status is projected into
       // /api/lodging/sessions AND /api/lodging/summary, whose queries inherit
@@ -165,6 +167,7 @@ export function WeekendStatusPanel() {
                             disabled={write.isPending}
                             onClick={() => {
                               write.mutate({
+                                year: currentYear,
                                 session,
                                 status: isCancelled ? 'active' : 'cancelled',
                               })
