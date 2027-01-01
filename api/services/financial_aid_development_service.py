@@ -66,6 +66,7 @@ from api.services.financial_aid_decisions_service import (
     PricingRules,
     RegisterSource,
     Season,
+    as_of_instant,
 )
 from api.services.financial_aid_development_repository import (
     AttendanceRecord,
@@ -77,6 +78,7 @@ from api.services.financial_aid_development_repository import (
 from api.services.financial_aid_grants_register import PROGRAM_FAMILY_BY_SESSION_TYPE, RegisterRow, camp_day
 from api.services.financial_aid_intake_types import RequestRecord, SessionRow
 from api.services.financial_aid_ledger_service import as_of_cutoff, money, parse_pb_datetime
+from api.services.financial_aid_reconciliation import SeasonLedger, live_net
 from api.services.financial_aid_reported_recipients_repository import StoredRecipient
 from api.services.financial_aid_reports_facts import report_requests
 from api.services.financial_aid_reports_service import ReportsRefusedError, ReportsStore
@@ -504,6 +506,15 @@ def attended_on(record: AttendanceRecord, as_of: date | None) -> bool:
     return record.changed_on is not None and record.changed_on > as_of
 
 
+def held_in_campminder(season: Season, as_of: date | None) -> frozenset[str]:
+    """The live requests CampMinder holds camp aid on, now or by the end of `as_of`, marked Posted or not."""
+    if as_of is None:
+        ledger, at = season.ledger, None
+    else:
+        ledger, at = season.past_ledger or SeasonLedger(), as_of_instant(as_of)
+    return frozenset(rid for rid, lines in ledger.by_request.items() if live_net(lines, at) > 0)
+
+
 def _nothing_stands(_: AttendanceRecord) -> bool:
     return False
 
@@ -516,11 +527,13 @@ def aid_that_stands(
     grants: Iterable[GrantMoney],
     *,
     as_of: date | None = None,
+    held: Collection[str] = frozenset(),
 ) -> Callable[[AttendanceRecord], bool]:
     """Whether a cancelled session's registration still counts as attended: only while aid given there was not taken
     back. RULED (owner, 373): "aid should be refunded, presumably ... but if it didn't we should reflect it". A line
     naming no session counts there when its camper (or household) was at nothing else, in the group its program names
-    when it names one: a grant for another program is no money for this session."""
+    when it names one: a grant for another program is no money for this session. `held`: the requests CampMinder holds
+    aid on (`held_in_campminder`), which stands before anyone marks it Posted."""
     off = {s.cm_id for s in sessions if s.cancelled}
     if not off:
         return _nothing_stands
@@ -533,7 +546,8 @@ def aid_that_stands(
     money += [(g, g.amount) for g in grants]
     for line, amount in money:
         person, household, session = line.person_cm_id, line.household_cm_id, line.session_cm_id
-        if amount <= 0 or (session > 0 and session not in off):
+        stays = amount > 0 or (isinstance(line, ReportRequest) and line.request_id in held)
+        if not stays or (session > 0 and session not in off):
             continue
         if session <= 0 and (person in campers_elsewhere if person > 0 else household in homes_elsewhere):
             continue
@@ -993,7 +1007,15 @@ class FinancialAidDevelopmentService:
             report_requests(season, received={}, corrections=corrections, document=document), grouping_
         )
         grants, incentive_sources = _outside_grants(lines, grouping_, payers, season.year, as_of=as_of)
-        stands = aid_that_stands(records, grouping_, season.sessions.values(), requests, grants, as_of=as_of)
+        stands = aid_that_stands(
+            records,
+            grouping_,
+            season.sessions.values(),
+            requests,
+            grants,
+            as_of=as_of,
+            held=held_in_campminder(season, as_of),
+        )
         attended = attendance(records, grouping_, as_of=as_of, stands=stands)
         kinds = {g.key: g.kind for g in grouping_.groups}
         summer_people = {a.person_cm_id for a in attended if kinds.get(a.group) == "summer"}

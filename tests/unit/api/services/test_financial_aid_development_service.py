@@ -187,6 +187,22 @@ async def test_a_cancelled_session_is_no_season_at_camp_but_aid_still_standing_t
     assert sum(row.campers for row in (await service.zip_codes(YEAR, "camp_pool")).every_camper.rows) == 1
 
 
+@pytest.mark.parametrize(
+    ("taken_back", "asked"), [(None, [4000.0]), (datetime(2027, 3, 20, 18, 0, tzinfo=UTC), [2000.0])]
+)
+async def test_aid_campminder_holds_that_nobody_marked_posted_yet_still_stands(
+    taken_back: datetime | None, asked: list[float]
+) -> None:
+    """Liam's aid is in CampMinder and tonight's run has not marked it: he counts as he did before the mark, and no
+    more once CampMinder takes it back."""
+    off = [replace(went(EMMA, 1000001), session_cancelled=True), replace(went(LIAM, 1000002), session_cancelled=True)]
+    store = _called_off(1000101)
+    store.requests["reqemma00000001"] = replace(store.requests["reqemma00000001"], ask=2000.0)
+    seed_line(store, 9001, "1100", household=1000002, person=LIAM, reversed_at=taken_back)
+    out = await _service(_development(registrations=off), store=store).development(YEAR)
+    assert _row(out, "total_requests", "camp_pool").values == asked
+
+
 async def test_an_outside_grant_nobody_placed_still_counts_for_a_family_whose_only_session_was_cancelled() -> None:
     off = replace(went(LIAM, 1000002, 1000104), session_cancelled=True)
     development = _development(registrations=[went(EMMA, 1000001), off])

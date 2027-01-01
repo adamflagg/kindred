@@ -74,17 +74,21 @@ from api.services.financial_aid_intake_types import (
 from api.services.financial_aid_payer_shares import PayerShareError, split_award
 from api.services.financial_aid_session_resolver import counted_session
 from bunking.financial_aid.calculator import CalcIssue
+from bunking.financial_aid.calculator.engine import SESSION_NOT_RUNNING, session_not_running
 from bunking.financial_aid.decisions import (
     DecisionEvent,
     PricedRequest,
+    RequestToPrice,
     RoundLedger,
     RoundState,
     RoundStatus,
     RoundView,
+    price_request,
 )
 from bunking.financial_aid.decisions.budget import counted_part
 from bunking.financial_aid.decisions.rounds import ADDED_AT_CAMPMINDER
 from bunking.financial_aid.money import ZERO, dollars
+from bunking.financial_aid.rules import AidRules
 from bunking.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -700,6 +704,36 @@ def clawback_eligible(status: str, *, cancelled: bool) -> bool:
     return cancelled or status not in (STATUS_ACTIVE, STATUS_UNMATCHED, STATUS_DUPLICATE_PENDING)
 
 
+def session_cancelled(request: RequestRecord, sessions: Mapping[int, SessionRow], rules: AidRules | None) -> bool:
+    """The request's session (or an AG session's parent) was cancelled, as pricing reads it. CampMinder taking its
+    money back is then a refund, with no repost to wait for, so the clawback reads it as on a cancelled request."""
+    session = sessions.get(request.session_cm_id)
+    parent = session.parent_cm_id if session is not None and session.session_type == "ag" else 0
+    return rules is not None and session_not_running(rules, request.session_cm_id, parent or None)
+
+
+def money_on_cancelled_sessions(
+    ledger: SeasonLedger,
+    items: dict[str, RequestToPrice],
+    priced: dict[str, PricedRequest],
+    rules: AidRules | None,
+    at: datetime | None = None,
+) -> None:
+    """Each request held because its session was cancelled, priced again knowing what CampMinder holds on it, in place:
+    that money keeps counting (owner, 377). Every other request stays as priced. The live season, a past date (`at`)
+    and To place's preview all run it on the ledger they placed, before the grant hold and the clawback."""
+    for request_id, item in items.items():
+        if not any(hold.code == SESSION_NOT_RUNNING for hold in priced[request_id].holds):
+            continue
+        lines = ledger.lines(request_id)
+        items[request_id] = replace(
+            item,
+            in_campminder=_live_net(lines, at),
+            match_lines=_live_net((line for line in lines if line.camp_fund_key), at),
+        )
+        priced[request_id] = price_request(items[request_id], rules)
+
+
 def apply_clawback(
     priced: PricedRequest,
     rounds: Mapping[int, RoundState],
@@ -839,9 +873,9 @@ def _live_net(lines: Iterable[CampLine], at: datetime | None = None) -> Decimal:
     return sum((line.amount for line in lines if line.live(at)), ZERO)
 
 
-def live_net(lines: Iterable[CampLine]) -> Decimal:
-    """The net of the live lines: what CampMinder holds now (main spec §11)."""
-    return _live_net(lines)
+def live_net(lines: Iterable[CampLine], at: datetime | None = None) -> Decimal:
+    """The net of the live lines: what CampMinder holds now, or held at `at` (main spec §11)."""
+    return _live_net(lines, at)
 
 
 def lowered_on(lines: Sequence[CampLine], at_least: Decimal) -> date | None:

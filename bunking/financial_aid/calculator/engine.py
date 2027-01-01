@@ -144,6 +144,7 @@ class _Work:
         )
 
 
+SESSION_NOT_RUNNING: Final = "session_not_running"
 NOT_RUNNING_MESSAGE: Final = "This session was cancelled: cancel the request or move it to a session that runs"
 
 
@@ -161,7 +162,7 @@ def calculate(application: ApplicationInputs, request: RequestInputs, rules: Aid
 
     if session_not_running(rules, request.session_cm_id, request.ag_parent_cm_id):
         # First, so it is the reason staff read even when the program is unknown or closed (CodeRabbit on #3059).
-        work.issue("session_not_running", "hold", NOT_RUNNING_MESSAGE, "cost")
+        work.issue(SESSION_NOT_RUNNING, "hold", NOT_RUNNING_MESSAGE, "cost")
     program = rules.programs.get(request.program_key)
     if program is None:
         work.issue(

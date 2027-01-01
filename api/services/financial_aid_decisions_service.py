@@ -241,12 +241,14 @@ from api.services.financial_aid_reconciliation import (
     locked_total,
     lowered_on,
     money_not_marked,
+    money_on_cancelled_sessions,
     override_placement,
     override_split,
     pending_text,
     placeable,
     request_scope,
     round_ledger,
+    session_cancelled,
     stop_text,
     undone_late_matches,
     undone_rounds,
@@ -2598,6 +2600,7 @@ class FinancialAidDecisionsService:
             _posted_ids(rounds),
             splits=splits,
         )
+        money_on_cancelled_sessions(ledger, items, priced, document)
         # CS-30: a grant the family had before its Round 1 offer, on no one, holds the offer. Priced once without it
         # (a $0 Round 1 has nothing to lower), then again for each request it holds; UNRELEASABLE, so no release lifts it.
         # A scenario priced as if nothing were posted still holds by the real posts (lead default 2026-12-17, the
@@ -2616,7 +2619,10 @@ class FinancialAidDecisionsService:
                 priced[request.id],
                 rounds.get(request.id, {}),
                 lines,
-                eligible=clawback_eligible(request.status, cancelled=request.id in cancellations),
+                eligible=clawback_eligible(
+                    request.status,
+                    cancelled=request.id in cancellations or session_cancelled(request, session_map, document),
+                ),
                 family_lines=ledger.family_lines(scope),
             )
             if day is not None:
@@ -3087,6 +3093,7 @@ class FinancialAidDecisionsService:
             """CS-30, as live: the dated register's lines and the dated ledger's unplaced lines, live by then, hold
             the rebuilt requests, before the clawback reads them. A request that keeps 3c-1's figures is left out,
             and so is its post: the family's first post can only come later, so the hold errs toward holding."""
+            money_on_cancelled_sessions(ledger, items, priced, document, at)
             offers = grant_offers(
                 [requests[rid] for rid in items], items, priced, rounds, in_kindred, session_map, document
             )
@@ -3108,7 +3115,8 @@ class FinancialAidDecisionsService:
                 # As live's cancellations_by_request and _past_cancellations: a Kindred cancellation counts
                 # only on a request live then, so a pending duplicate's money stays Posted on both reads.
                 cancelled=frozenset(r for r in in_kindred if r in requests and requests[r].status in _LIVE)
-                | cancelled_now,
+                | cancelled_now
+                | {rid for rid, r in requests.items() if session_cancelled(r, session_map, document)},
                 notes=year >= FIRST_TICKED_SEASON,
                 hold=hold_offers,
             )

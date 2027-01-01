@@ -52,8 +52,10 @@ from api.services.financial_aid_reconciliation import (
     ledger_ticks,
     live_net,
     locked_total,
+    money_on_cancelled_sessions,
     placeable,
     request_scope,
+    session_cancelled,
 )
 from api.services.financial_aid_reconciliation import (
     page_scope as _page_scope,
@@ -406,8 +408,12 @@ def reclaw(season: Season, ledger: SeasonLedger, request_ids: Iterable[str]) -> 
     """These requests priced again against `ledger`: the season marked a request clawed back (D54) from
     the money as it was placed before; placing a live line on it can lift that."""
     out: list[PricedRequest] = []
+    document = season.rules.document if season.rules is not None else None
     for request_id in request_ids:
-        priced = season.priced[request_id]
+        again = {request_id: season.priced[request_id]}
+        if request_id in season.inputs:  # money placed on a cancelled session stands there, as the live read prices it
+            money_on_cancelled_sessions(ledger, {request_id: season.inputs[request_id]}, again, document)
+        priced = again[request_id]
         fresh = replace(priced, rounds=tuple(replace(v, clawed_back=False) for v in priced.rounds))
         scope = request_scope(season.requests[request_id], season.shares.get(request_id, ()))
         item, _ = apply_clawback(
@@ -415,7 +421,9 @@ def reclaw(season: Season, ledger: SeasonLedger, request_ids: Iterable[str]) -> 
             season.rounds.get(request_id, {}),
             ledger.lines(request_id),
             eligible=clawback_eligible(
-                season.requests[request_id].status, cancelled=request_id in season.cancellations
+                season.requests[request_id].status,
+                cancelled=request_id in season.cancellations
+                or session_cancelled(season.requests[request_id], season.sessions, document),
             ),
             family_lines=ledger.family_lines(scope),
         )
