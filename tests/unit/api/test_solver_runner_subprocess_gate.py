@@ -40,7 +40,7 @@ def _base_patches(mock_runs: dict[str, dict[str, Any]], *, subprocess_on: bool) 
         ),
         "hist": patch.object(sr_module, "fetch_historical_bunking", new_callable=AsyncMock, return_value=[]),
         "prep": patch.object(sr_module, "prepare_direct_solver_input", return_value=solver_input),
-        "config": patch.object(sr_module, "ConfigLoader"),
+        "config": patch.object(sr_module, "current_settings"),
         "pb": patch.object(sr_module, "create_task_pb_client"),
         "settings": patch.object(sr_module, "get_settings", return_value=settings),
         "runs": patch.object(sr_module, "solver_runs", mock_runs),
@@ -62,14 +62,13 @@ async def test_gate_on_snapshots_config_and_runs_subprocess() -> None:
         patches["settings"],
         patches["runs"],
         patches["tag"],
-        patch.object(sr_module, "snapshot_config", return_value={"k": 1}) as snap,
+        patch.object(sr_module, "snapshot_config", return_value={"k": 1}),
         patch.object(sr_module, "run_solve_in_subprocess", new_callable=AsyncMock, return_value=outcome) as sub,
         patch.object(sr_module, "solve_and_diagnose") as in_thread,
     ):
         pb_cls.return_value.collection.return_value.create.return_value = MagicMock(id="rec_1")
         await sr_module.run_solver_task_v2(run_id="r1", session_cm_id=1, year=2026, time_limit=60)
 
-    snap.assert_called_once()
     sub.assert_awaited_once()
     in_thread.assert_not_called()
     assert sub.await_args is not None
@@ -79,7 +78,7 @@ async def test_gate_on_snapshots_config_and_runs_subprocess() -> None:
 
 
 @pytest.mark.asyncio
-async def test_gate_off_runs_in_thread_with_live_config() -> None:
+async def test_gate_off_runs_in_thread_with_the_runs_copy_of_the_settings() -> None:
     mock_runs: dict[str, dict[str, Any]] = {"r1": {}}
     patches = _base_patches(mock_runs, subprocess_on=False)
     outcome = SolveOutcome(result=_mock_result())
@@ -87,7 +86,7 @@ async def test_gate_off_runs_in_thread_with_live_config() -> None:
         patches["fetch"],
         patches["hist"],
         patches["prep"],
-        patches["config"] as config_cls,
+        patches["config"] as current_settings,
         patches["pb"] as pb_cls,
         patches["settings"],
         patches["runs"],
@@ -100,8 +99,7 @@ async def test_gate_off_runs_in_thread_with_live_config() -> None:
 
     sub.assert_not_awaited()
     in_thread.assert_called_once()
-    # The live (singleton) ConfigLoader is what reaches the in-thread path.
-    assert in_thread.call_args.args[3] is config_cls.get_instance.return_value
+    assert in_thread.call_args.args[3] is current_settings.return_value
     assert mock_runs["r1"]["status"] == "completed"
 
 

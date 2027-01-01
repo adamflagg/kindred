@@ -14,13 +14,14 @@ from typing import Any
 from pocketbase.errors import ClientResponseError
 
 from api.utils.pb_filters import pb_escape
-from bunking.config import ConfigLoader, snapshot_config
+from bunking.config import ConfigLoader, current_settings, snapshot_config
 from bunking.logging_config import get_logger
 from pocketbase import PocketBase
 
 from ..constants.collections import CAMP_SESSIONS, SOLVER_RUNS
 from ..dependencies import authenticate_task_pb, create_task_pb_client, prune_solver_runs, solver_runs
 from ..settings import get_settings
+from .config_snapshot import record_settings
 from .data_fetcher import (
     fetch_historical_bunking,
     fetch_lock_groups,
@@ -125,8 +126,8 @@ async def run_solver_task_v2(
     # git_sha + source_label + source_kind (no PocketBase needed) so failed
     # sweep children render the same column set as their successful siblings
     # in the impact-analysis sweep view — not blank rows alongside.
-    # session_attendee_count remains None until prepare_direct_solver_input
-    # runs; it is patched in below the moment that data lands.
+    # session_attendee_count and config_snapshot are filled in below, as soon
+    # as the run has its campers and its settings.
     minimal_details: dict[str, Any] = compose_minimal_run_details(
         # Raw cm_id form matches _lookup_session_short_name's PB-failure
         # fallback, so failed-run rows align with successful siblings in the
@@ -181,6 +182,8 @@ async def run_solver_task_v2(
                 historical_bunking=historical_bunking,
             )
 
+        minimal_details["session_attendee_count"] = len(solver_input.persons)
+
         # Fetch lock groups if running in scenario mode (skip if frozen_input
         # was passed — the sweep snapshotter is responsible for including them).
         if scenario and frozen_input is None:
@@ -215,13 +218,9 @@ async def run_solver_task_v2(
             f"Running direct solver with {len(solver_input.persons)} persons and {len(solver_input.requests)} requests"
         )
 
-        # Initialize ConfigLoader for solver
-        logger.info("Initializing ConfigLoader for solver")
-        if frozen_config is not None:
-            config_service = frozen_config
-        else:
-            ConfigLoader.forget_kept_values()
-            config_service = ConfigLoader.get_instance()
+        # One copy for the whole run, and the record is of that copy: a setting saved while it solves is for the next.
+        config_service = frozen_config or await asyncio.to_thread(current_settings)
+        minimal_details["config_snapshot"] = record_settings(config_service)
 
         # Run solver (main + AG sessions are automatically fetched together).
         # The compute block (solve + failure diagnostics) lives in
@@ -231,7 +230,7 @@ async def run_solver_task_v2(
         # back to the legacy in-thread path — still off the event loop, which
         # must stay responsive for status polls / health checks.
         if settings.solver_subprocess:
-            config_values = await asyncio.to_thread(snapshot_config, config_service)
+            config_values = snapshot_config(config_service)
             logger.info(f"Running solver in subprocess ({len(config_values)} config keys snapshotted)")
             outcome = await run_solve_in_subprocess(solver_input, time_limit, debug_constraints, config_values)
         else:
@@ -322,6 +321,7 @@ async def run_solver_task_v2(
                 session_attendee_count=len(solver_input.persons),
                 sweep_id=sweep_id,
                 sweep_label=sweep_label,
+                config_snapshot=minimal_details["config_snapshot"],
             )
         except Exception as tag_error:
             logger.warning(f"Run tagging failed: {tag_error}")

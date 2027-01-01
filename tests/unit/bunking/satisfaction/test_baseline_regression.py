@@ -87,20 +87,16 @@ def test_solver_score_baseline(
     when that one was removed: both gave the same request score, penalty and
     total here. The age_preference row is not counted, as in the solver.
     """
-    from bunking.config import ConfigLoader
     from bunking.solver.objective_evaluator import evaluate_objective
 
     minimal = _MinimalConfig()
-    # min_occupancy_penalty() reads via ConfigLoader.get_instance(), so install
-    # our _MinimalConfig there in addition to passing it as `config=`.
-    with ConfigLoader.use(minimal):  # type: ignore[arg-type]
-        breakdown = evaluate_objective(
-            assignments={a["person_cm_id"]: a["bunk_cm_id"] for a in synthetic_assignments},
-            requests=synthetic_requests,
-            persons=synthetic_persons,
-            bunks=synthetic_bunks,
-            config=minimal,  # type: ignore[arg-type]
-        )
+    breakdown = evaluate_objective(
+        assignments={a["person_cm_id"]: a["bunk_cm_id"] for a in synthetic_assignments},
+        requests=synthetic_requests,
+        persons=synthetic_persons,
+        bunks=synthetic_bunks,
+        config=minimal,  # type: ignore[arg-type]
+    )
     # Snapshot the full ObjectiveBreakdown — partial snapshots let parts of the
     # solver contract regress silently (#16).
     _save_or_compare("solver_score", asdict(breakdown))

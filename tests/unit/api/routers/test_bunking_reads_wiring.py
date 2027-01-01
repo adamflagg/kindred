@@ -88,9 +88,10 @@ async def test_the_score_is_worked_out_on_what_the_solver_is_given(scenario_id: 
     with (
         patch("api.routers.scenarios.pb", pb),
         patch("api.routers.scenarios.snapshot_session_input", snapshot),
+        patch("api.routers.scenarios.current_settings", return_value="settings"),
         patch("api.routers.scenarios.evaluate_solver_input", evaluate),
     ):
         await evaluate_score(session_id=SESSION, year=YEAR, scenario_id=scenario_id, user=MagicMock())
 
     snapshot.assert_awaited_once_with(pb, SESSION, YEAR, scenario_id)
-    evaluate.assert_called_once_with("solver input")
+    evaluate.assert_called_once_with("solver input", "settings")

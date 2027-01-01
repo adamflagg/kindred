@@ -37,7 +37,7 @@ def _patches(mock_runs: dict[str, dict[str, object]], solver_input: DirectSolver
         patch.object(sr_module, "fetch_session_data_v2", new_callable=AsyncMock, return_value=([], [], [], [], [])),
         patch.object(sr_module, "fetch_historical_bunking", new_callable=AsyncMock, return_value=[]),
         patch.object(sr_module, "prepare_direct_solver_input", return_value=solver_input),
-        patch.object(sr_module, "ConfigLoader"),
+        patch.object(sr_module, "current_settings"),
         patch.object(sr_module, "solve_and_diagnose"),
         patch.object(sr_module, "create_task_pb_client"),
         patch.object(sr_module, "get_settings"),
@@ -93,7 +93,7 @@ async def test_solver_solve_does_not_block_event_loop() -> None:
             _solver_runs_patch,
         ) = contexts
 
-        mock_cfg.get_instance.return_value = MagicMock()
+        mock_cfg.return_value = MagicMock()
 
         mock_solver_cls.side_effect = blocking_solve
 

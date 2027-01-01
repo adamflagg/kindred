@@ -16,7 +16,6 @@ from typing import Any
 from bunking.logging_config import get_logger
 from bunking.session_name import shown_name
 
-from .config_snapshot import snapshot_solver_config
 from .git_sha import get_git_sha
 
 logger = get_logger(__name__)
@@ -88,11 +87,11 @@ def compose_minimal_run_details(
 ) -> dict[str, Any]:
     """Synchronous, no-PocketBase version of :func:`build_run_details`.
 
-    Used as the fallback dict when the solver fails before run-tagging can
-    fetch the config snapshot — keeps failure-path rows from showing blank
-    git_sha / source_label / source_kind columns alongside their successful
-    siblings in the impact-analysis sweep view. ``config_snapshot`` is
-    intentionally ``{}`` since we can't reach PocketBase here.
+    Used as the fallback dict when the solver or the run-tagging fails: keeps
+    failure-path rows from showing blank git_sha / source_label / source_kind
+    columns alongside their successful siblings in the impact-analysis sweep
+    view. ``config_snapshot`` is ``{}`` until the run has its settings; the
+    solver runner fills it in then.
     """
     source_label, source_kind = _compose_source_label(session_label, scenario_id, scenario_name)
     return {
@@ -117,13 +116,14 @@ async def build_run_details(
     session_attendee_count: int,
     sweep_id: str | None,
     sweep_label: str | None,
+    config_snapshot: dict[str, str],
 ) -> dict[str, Any]:
     """Return the dict written to ``solver_runs.details`` for one run.
 
     Takes session_cm_id + year (instead of pre-formatted session_label) so it
     can look up the friendly short name from PB and compose ``S2 · CM``.
+    ``config_snapshot`` is the settings the run solved with (``record_settings``).
     """
-    config_snapshot = await snapshot_solver_config(pb)
     short = await _lookup_session_short_name(pb, session_cm_id, year)
     source_label, source_kind = _compose_source_label(short, scenario_id, scenario_name)
 

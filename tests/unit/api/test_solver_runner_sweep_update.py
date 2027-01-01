@@ -31,7 +31,7 @@ def _patches() -> dict[str, _patch[Any]]:
         "fetch_historical_bunking": patch.object(sr_module, "fetch_historical_bunking", new_callable=AsyncMock),
         "prepare_direct_solver_input": patch.object(sr_module, "prepare_direct_solver_input"),
         "fetch_lock_groups": patch.object(sr_module, "fetch_lock_groups", new_callable=AsyncMock),
-        "ConfigLoader": patch.object(sr_module, "ConfigLoader"),
+        "current_settings": patch.object(sr_module, "current_settings"),
         "solve_and_diagnose": patch.object(sr_module, "solve_and_diagnose"),
         "PocketBase": patch.object(sr_module, "create_task_pb_client"),
         "get_settings": patch.object(sr_module, "get_settings"),
@@ -65,7 +65,7 @@ def _configure_solver(mocks: dict[str, Any], solver_input: DirectSolverInput, su
     mocks["fetch_session_data_v2"].return_value = ([], [], [], [], [])
     mocks["fetch_historical_bunking"].return_value = []
     mocks["prepare_direct_solver_input"].return_value = solver_input
-    mocks["ConfigLoader"].get_instance.return_value = MagicMock()
+    mocks["current_settings"].return_value = MagicMock()
     if succeeds:
         result = MagicMock()
         result.assignments = []
@@ -93,7 +93,7 @@ class TestSweepChildUpdatesPreCreatedRow:
             patches["fetch_historical_bunking"] as m2,
             patches["prepare_direct_solver_input"] as m3,
             patches["fetch_lock_groups"] as m4,
-            patches["ConfigLoader"] as m5,
+            patches["current_settings"] as m5,
             patches["solve_and_diagnose"] as m6,
             patches["PocketBase"] as m7,
             patches["get_settings"] as m8,
@@ -103,7 +103,7 @@ class TestSweepChildUpdatesPreCreatedRow:
                 "fetch_historical_bunking": m2,
                 "prepare_direct_solver_input": m3,
                 "fetch_lock_groups": m4,
-                "ConfigLoader": m5,
+                "current_settings": m5,
                 "solve_and_diagnose": m6,
                 "PocketBase": m7,
                 "get_settings": m8,
@@ -142,7 +142,7 @@ class TestSweepChildUpdatesPreCreatedRow:
             patches["fetch_historical_bunking"] as m2,
             patches["prepare_direct_solver_input"] as m3,
             patches["fetch_lock_groups"] as m4,
-            patches["ConfigLoader"] as m5,
+            patches["current_settings"] as m5,
             patches["solve_and_diagnose"] as m6,
             patches["PocketBase"] as m7,
             patches["get_settings"] as m8,
@@ -152,7 +152,7 @@ class TestSweepChildUpdatesPreCreatedRow:
                 "fetch_historical_bunking": m2,
                 "prepare_direct_solver_input": m3,
                 "fetch_lock_groups": m4,
-                "ConfigLoader": m5,
+                "current_settings": m5,
                 "solve_and_diagnose": m6,
                 "PocketBase": m7,
                 "get_settings": m8,
@@ -186,7 +186,7 @@ class TestSweepChildUpdatesPreCreatedRow:
             patches["fetch_historical_bunking"] as m2,
             patches["prepare_direct_solver_input"] as m3,
             patches["fetch_lock_groups"] as m4,
-            patches["ConfigLoader"] as m5,
+            patches["current_settings"] as m5,
             patches["solve_and_diagnose"] as m6,
             patches["PocketBase"] as m7,
             patches["get_settings"] as m8,
@@ -196,7 +196,7 @@ class TestSweepChildUpdatesPreCreatedRow:
                 "fetch_historical_bunking": m2,
                 "prepare_direct_solver_input": m3,
                 "fetch_lock_groups": m4,
-                "ConfigLoader": m5,
+                "current_settings": m5,
                 "solve_and_diagnose": m6,
                 "PocketBase": m7,
                 "get_settings": m8,
@@ -236,7 +236,7 @@ class TestSweepChildUpdatesPreCreatedRow:
             patches["fetch_historical_bunking"] as m2,
             patches["prepare_direct_solver_input"] as m3,
             patches["fetch_lock_groups"] as m4,
-            patches["ConfigLoader"] as m5,
+            patches["current_settings"] as m5,
             patches["solve_and_diagnose"] as m6,
             patches["PocketBase"] as m7,
             patches["get_settings"] as m8,
@@ -246,7 +246,7 @@ class TestSweepChildUpdatesPreCreatedRow:
                 "fetch_historical_bunking": m2,
                 "prepare_direct_solver_input": m3,
                 "fetch_lock_groups": m4,
-                "ConfigLoader": m5,
+                "current_settings": m5,
                 "solve_and_diagnose": m6,
                 "PocketBase": m7,
                 "get_settings": m8,

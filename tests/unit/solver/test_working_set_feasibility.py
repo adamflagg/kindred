@@ -26,7 +26,6 @@ Source-field confirmation
                       material_parent_unmet is raised.
 """
 
-from bunking.config import ConfigLoader
 from bunking.models_v2 import (
     DirectBunk,
     DirectBunkRequest,
@@ -34,7 +33,7 @@ from bunking.models_v2 import (
     DirectSolverInput,
 )
 from bunking.solver.direct_solver import DirectBunkingSolver
-from tests.unit.solver.test_working_set_integration import _make_cfg, _ZeroPenaltyLoader
+from tests.unit.solver.test_working_set_integration import _make_cfg
 
 # ---------------------------------------------------------------------------
 # Shared helpers
@@ -112,8 +111,7 @@ def test_staff_not_bunk_with_inside_locked_cabin_is_feasible() -> None:
         locked_bunks={3001: [1, 2]},
     )
 
-    with ConfigLoader.use(_ZeroPenaltyLoader()):  # type: ignore[arg-type]
-        out = DirectBunkingSolver(inp, _make_cfg()).solve(time_limit_seconds=5)
+    out = DirectBunkingSolver(inp, _make_cfg()).solve(time_limit_seconds=5)
 
     assert out is not None, (
         "INFEASIBLE — reduction did not remove the locked campers from the model; "
@@ -156,8 +154,7 @@ def test_material_bunk_with_into_locked_cabin_is_feasible_and_reported() -> None
         locked_bunks={3001: [1, 2]},
     )
 
-    with ConfigLoader.use(_ZeroPenaltyLoader()):  # type: ignore[arg-type]
-        out = DirectBunkingSolver(inp, _make_cfg()).solve(time_limit_seconds=5)
+    out = DirectBunkingSolver(inp, _make_cfg()).solve(time_limit_seconds=5)
 
     assert out is not None, (
         "INFEASIBLE — cross-boundary bunk_with request was NOT dropped during "

@@ -41,7 +41,7 @@ def test_failure_branch_stores_localization_and_impossibility_report() -> None:
         patch.object(sr_module, "fetch_session_data_v2", new_callable=AsyncMock) as m_fetch,
         patch.object(sr_module, "fetch_historical_bunking", new_callable=AsyncMock) as m_hist,
         patch.object(sr_module, "prepare_direct_solver_input", return_value=mock_solver_input),
-        patch.object(sr_module, "ConfigLoader") as m_config,
+        patch.object(sr_module, "current_settings") as m_config,
         patch.object(sx_module, "DirectBunkingSolver", return_value=mock_solver),
         patch.object(sr_module, "create_task_pb_client") as m_pb,
         patch.object(sr_module, "get_settings") as m_settings,
@@ -50,7 +50,7 @@ def test_failure_branch_stores_localization_and_impossibility_report() -> None:
     ):
         m_fetch.return_value = ([], [], [], [], [])
         m_hist.return_value = []
-        m_config.get_instance.return_value = MagicMock()
+        m_config.return_value = MagicMock()
         # Gate off: route through the real in-thread solve_and_diagnose so this
         # stays an integration test of runner + executor diagnostics.
         m_settings.return_value = MagicMock(

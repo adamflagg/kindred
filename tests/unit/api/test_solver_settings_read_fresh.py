@@ -16,7 +16,7 @@ import api.routers.scenarios as scenarios_module
 import api.services.solver_runner as sr_module
 import api.services.sweep_runner as sweep_module
 from api.services.sweep_registry import SweepRegistry
-from bunking.config import ConfigLoader, StaticConfigService
+from bunking.config import ConfigLoader, StaticConfigService, current_settings
 from bunking.models_v2 import DirectSolverInput
 
 PENALTY = "constraint.cabin_minimum_occupancy.penalty"
@@ -140,19 +140,25 @@ def test_a_value_forgotten_while_it_is_read_is_no_error() -> None:
 async def test_a_score_uses_the_setting_saved_a_moment_ago() -> None:
     """And off the event loop: the settings are read one by one, and each read waits for PocketBase."""
     used: list[int] = []
-    scored_on: list[threading.Thread] = []
+    worked_on: list[threading.Thread] = []
 
-    def score(_: DirectSolverInput) -> Any:
-        used.append(ConfigLoader.get_instance().get_int(PENALTY))
-        scored_on.append(threading.current_thread())
+    def read() -> StaticConfigService:
+        worked_on.append(threading.current_thread())
+        return current_settings()
+
+    def score(_: DirectSolverInput, config: ConfigLoader) -> Any:
+        used.append(config.get_int(PENALTY))
+        worked_on.append(threading.current_thread())
         return MagicMock()
 
     with (
         ConfigLoader.use(_loader_that_kept(4, saved_since=6)),
         patch.object(scenarios_module, "snapshot_session_input", AsyncMock(return_value=EMPTY)),
+        patch.object(scenarios_module, "current_settings", read),
         patch.object(scenarios_module, "evaluate_solver_input", side_effect=score),
     ):
         await scenarios_module.evaluate_score(session_id=1, year=2026)
 
     assert used == [6]
-    assert scored_on != [threading.current_thread()]
+    assert len(worked_on) == 2
+    assert threading.current_thread() not in worked_on

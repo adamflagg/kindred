@@ -10,14 +10,12 @@ Verifies DirectBunkingSolver.solve()'s user-visible branches:
 """
 
 from collections import Counter
-from collections.abc import Generator
-from typing import Any, ClassVar
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
 from ortools.sat.python import cp_model
 
-from bunking.config import ConfigLoader
 from bunking.direct_solver import DirectBunkingSolver
 from bunking.models_v2 import DirectBunkAssignment
 from bunking.solver.constants import DEFAULT_BUNK_CAPACITY
@@ -29,23 +27,8 @@ from tests.unit.bunking.solver.conftest import (
 )
 
 
-class _PenaltyStubLoader:
-    _values: ClassVar[dict[str, int]] = {
-        "constraint.cabin_minimum_occupancy.penalty": 0,
-        "constraint.grade_spread.penalty": 0,
-    }
-
-    def get_int(self, key: str, default: int | None = None) -> int:
-        v = self._values.get(key)
-        return int(v) if v is not None else (default if default is not None else 0)
-
-    def get_float(self, key: str, default: float | None = None) -> float:
-        v = self._values.get(key)
-        return float(v) if v is not None else (default if default is not None else 0.0)
-
-
 @pytest.fixture
-def mock_config() -> Generator[Any]:
+def mock_config() -> Any:
     cfg = MagicMock()
 
     def _get_constraint(constraint_type: str, param: str, default: Any = None) -> Any:
@@ -60,8 +43,7 @@ def mock_config() -> Generator[Any]:
     cfg.get_bool.side_effect = lambda key, default=None: default if default is not None else False
     cfg.get_soft_constraint_weight.side_effect = lambda name: 0
 
-    with ConfigLoader.use(_PenaltyStubLoader()):  # type: ignore[arg-type]
-        yield cfg
+    return cfg
 
 
 class TestSmartOverflowOrchestration:

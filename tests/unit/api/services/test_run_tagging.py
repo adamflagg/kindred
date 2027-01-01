@@ -3,21 +3,6 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
-from pocketbase.models.record import Record
-
-
-def _config_row(category: str, subcategory: str | None, config_key: str, value: object) -> Record:
-    """Real `pocketbase.Record` shaped per migration 1500000011_config.js."""
-    return Record(
-        {
-            "id": f"cfg_{category}_{config_key}",
-            "category": category,
-            "subcategory": subcategory,
-            "config_key": config_key,
-            "value": value,
-        }
-    )
-
 
 # ---------------------------------------------------------------------------
 # _lookup_session_short_name — async PB helper (Steps 7-10)
@@ -91,26 +76,24 @@ async def test_build_run_details_production_short_label() -> None:
     from api.services.run_tagging import build_run_details
 
     pb = _mock_pb_returning("Session 2 (Grades 6-8)")
-    pb.collection.return_value.get_full_list = MagicMock(
-        return_value=[_config_row("constraint", "grade_spread", "max", 2)]
-    )
     with patch("api.services.run_tagging.get_git_sha", return_value="abc1234"):
-        with patch("api.services.run_tagging.snapshot_solver_config", return_value={}):
-            details = await build_run_details(
-                pb=pb,
-                session_cm_id=940000004,
-                year=2026,
-                scenario_id=None,
-                scenario_name=None,
-                session_attendee_count=100,
-                sweep_id=None,
-                sweep_label=None,
-            )
+        details = await build_run_details(
+            pb=pb,
+            session_cm_id=940000004,
+            year=2026,
+            scenario_id=None,
+            scenario_name=None,
+            session_attendee_count=100,
+            sweep_id=None,
+            sweep_label=None,
+            config_snapshot={"constraint.grade_spread.max": "2"},
+        )
 
     assert details["source_label"] == "S2 · CM"
     assert details["source_kind"] == "production"
     assert details["git_sha"] == "abc1234"
     assert details["session_attendee_count"] == 100
+    assert details["config_snapshot"] == {"constraint.grade_spread.max": "2"}
 
 
 @pytest.mark.asyncio
@@ -118,19 +101,18 @@ async def test_build_run_details_scenario_short_label() -> None:
     from api.services.run_tagging import build_run_details
 
     pb = _mock_pb_returning("Session 2 (Grades 6-8)")
-    pb.collection.return_value.get_full_list = MagicMock(return_value=[])
     with patch("api.services.run_tagging.get_git_sha", return_value="def5678"):
-        with patch("api.services.run_tagging.snapshot_solver_config", return_value={}):
-            details = await build_run_details(
-                pb=pb,
-                session_cm_id=940000004,
-                year=2026,
-                scenario_id="scen_xyz",
-                scenario_name="what-if-strict-grades",
-                session_attendee_count=100,
-                sweep_id=None,
-                sweep_label=None,
-            )
+        details = await build_run_details(
+            pb=pb,
+            session_cm_id=940000004,
+            year=2026,
+            scenario_id="scen_xyz",
+            scenario_name="what-if-strict-grades",
+            session_attendee_count=100,
+            sweep_id=None,
+            sweep_label=None,
+            config_snapshot={},
+        )
 
     assert details["source_label"] == "S2 · what-if-strict-grades"
     assert details["source_kind"] == "scenario"
@@ -141,19 +123,18 @@ async def test_build_run_details_scenario_no_name_falls_back_to_id() -> None:
     from api.services.run_tagging import build_run_details
 
     pb = _mock_pb_returning("Session 2 (Grades 6-8)")
-    pb.collection.return_value.get_full_list = MagicMock(return_value=[])
     with patch("api.services.run_tagging.get_git_sha", return_value="abc"):
-        with patch("api.services.run_tagging.snapshot_solver_config", return_value={}):
-            details = await build_run_details(
-                pb=pb,
-                session_cm_id=940000004,
-                year=2026,
-                scenario_id="scen_xyz",
-                scenario_name=None,
-                session_attendee_count=50,
-                sweep_id=None,
-                sweep_label=None,
-            )
+        details = await build_run_details(
+            pb=pb,
+            session_cm_id=940000004,
+            year=2026,
+            scenario_id="scen_xyz",
+            scenario_name=None,
+            session_attendee_count=50,
+            sweep_id=None,
+            sweep_label=None,
+            config_snapshot={},
+        )
 
     assert details["source_label"] == "S2 · scen_xyz"
 
@@ -165,19 +146,18 @@ async def test_build_run_details_scenario_long_name_truncates() -> None:
 
     long_name = "what-if-strict-grades-and-very-long-suffix"  # 42 chars
     pb = _mock_pb_returning("Session 2 (Grades 6-8)")
-    pb.collection.return_value.get_full_list = MagicMock(return_value=[])
     with patch("api.services.run_tagging.get_git_sha", return_value="abc"):
-        with patch("api.services.run_tagging.snapshot_solver_config", return_value={}):
-            details = await build_run_details(
-                pb=pb,
-                session_cm_id=940000004,
-                year=2026,
-                scenario_id="scen_xyz",
-                scenario_name=long_name,
-                session_attendee_count=50,
-                sweep_id=None,
-                sweep_label=None,
-            )
+        details = await build_run_details(
+            pb=pb,
+            session_cm_id=940000004,
+            year=2026,
+            scenario_id="scen_xyz",
+            scenario_name=long_name,
+            session_attendee_count=50,
+            sweep_id=None,
+            sweep_label=None,
+            config_snapshot={},
+        )
 
     # Label format: "{short} · {truncated_name}". Body must end with the
     # ellipsis marker and the total displayed scenario name must not exceed

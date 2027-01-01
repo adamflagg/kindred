@@ -1563,15 +1563,6 @@ class TestMaterialOnlyStatsAggregates:
         """
         from unittest.mock import MagicMock
 
-        from bunking.config import ConfigLoader
-
-        class _StubLoader:
-            def get_int(self, key: str, default: int | None = None) -> int:
-                return default if default is not None else 0
-
-            def get_float(self, key: str, default: float | None = None) -> float:
-                return default if default is not None else 0.0
-
         requests = [
             DirectBunkRequest(
                 id="req-bunk-with",
@@ -1609,12 +1600,11 @@ class TestMaterialOnlyStatsAggregates:
         cfg.get_priority.side_effect = lambda *a: 4
         cfg.get_soft_constraint_weight.side_effect = lambda *a: 0
 
-        with ConfigLoader.use(_StubLoader()):  # type: ignore[arg-type]
-            solver = DirectBunkingSolver(
-                input_data=self._make_input(requests),
-                config_service=cfg,
-            )
-            result = solver.solve(time_limit_seconds=10)
+        solver = DirectBunkingSolver(
+            input_data=self._make_input(requests),
+            config_service=cfg,
+        )
+        result = solver.solve(time_limit_seconds=10)
 
         assert result is not None
         # Only bunk_with is material; socialize_with must be excluded from total.
@@ -1631,15 +1621,6 @@ class TestMaterialOnlyStatsAggregates:
         """
         from unittest.mock import MagicMock
 
-        from bunking.config import ConfigLoader
-
-        class _StubLoader:
-            def get_int(self, key: str, default: int | None = None) -> int:
-                return default if default is not None else 0
-
-            def get_float(self, key: str, default: float | None = None) -> float:
-                return default if default is not None else 0.0
-
         requests = [
             DirectBunkRequest(
                 id="req-bunk-with",
@@ -1677,12 +1658,11 @@ class TestMaterialOnlyStatsAggregates:
         cfg.get_priority.side_effect = lambda *a: 4
         cfg.get_soft_constraint_weight.side_effect = lambda *a: 0
 
-        with ConfigLoader.use(_StubLoader()):  # type: ignore[arg-type]
-            solver = DirectBunkingSolver(
-                input_data=self._make_input(requests),
-                config_service=cfg,
-            )
-            result = solver.solve(time_limit_seconds=10)
+        solver = DirectBunkingSolver(
+            input_data=self._make_input(requests),
+            config_service=cfg,
+        )
+        result = solver.solve(time_limit_seconds=10)
 
         assert result is not None
         # satisfied_request_count must never exceed the 1 material request.
