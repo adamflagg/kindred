@@ -9,7 +9,7 @@ import (
 // A cancelled session is on no tab of the season's workbook, nor are its sign-ups and cabin assignments. Taking the
 // mark off brings every row back.
 func TestTheExportLeavesACancelledSessionOut(t *testing.T) {
-	t.Setenv("CAMPMINDER_SEASON_ID", "2025")
+	t.Parallel()
 	app, writer := newExportSchemaApp(t), NewMockSheetsWriter()
 	cancelled := ""
 	for _, name := range []string{"Session 2", "Session 3"} {

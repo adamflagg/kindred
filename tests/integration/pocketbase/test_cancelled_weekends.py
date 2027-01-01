@@ -225,4 +225,5 @@ async def test_jotform_leaves_a_cancelled_weekend_out(scratch_pocketbase: Scratc
     _mark(weekend, "")
     assert await look() == (True, 1, 4)
     assert await jotform.build_queue(2026, session_cm_id=weekend.cm_id) == own
-    assert weekend.pb.collection("jotform_submissions").get_one(filing).match_status == "unmatched"
+    stored: Any = weekend.pb.collection("jotform_submissions").get_one(filing)
+    assert stored.match_status == "unmatched"
