@@ -138,6 +138,33 @@ describe('the medical endpoint', () => {
 })
 
 describe('the Party cell', () => {
+  it('lays the open control over the whole cell, not only over the words', () => {
+    // A row stands as tall as its tallest cell, so the words can end well above
+    // the cell's bottom edge. The control is `absolute inset-0`: it fills the
+    // nearest positioned ancestor, which has to be the cell itself.
+    const { party: cell } = draw(party())
+    const open = within(cell).getByRole('button', { name: 'Quiana Voss · Jasper Voss' })
+    expect(open).toHaveClass('absolute', 'inset-0')
+    expect(open.parentElement?.closest('.relative, .absolute, .fixed, .sticky')).toBe(cell)
+  })
+
+  it('keeps the focus ring round the words, where the hover wash is', () => {
+    const { party: cell } = draw(party())
+    const open = within(cell).getByRole('button', { name: 'Quiana Voss · Jasper Voss' })
+    const wash = cell.querySelector(':scope > .hover\\:bg-muted\\/30')
+    expect(open.parentElement).toBe(wash)
+    expect(open).not.toHaveClass('focus-visible:ring-2')
+    // Only the control's own focus, not a mark's inside the words.
+    expect(wash).toHaveClass('has-[>button:focus-visible]:ring-2')
+  })
+
+  it('stands over the next row while its control has the focus, so the ring is whole', () => {
+    // The ring reaches 1px past the cell's bottom line. The next row's Party cell
+    // is positioned and opaque too, and comes later, so it would paint over it.
+    const { party: cell } = draw(party())
+    expect(cell).toHaveClass('has-[>div>button:focus-visible]:z-[1]')
+  })
+
   it.each([
     [true, 'Returning family'],
     [false, 'First-time family'],
