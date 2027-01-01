@@ -112,6 +112,7 @@ vi.mock('../../hooks/useSyncCompletionToasts', () => ({
 vi.mock('../../components/admin/SessionLineageAuditLine', () => ({
   SessionLineageAuditLine: () => null,
 }))
+vi.mock('../../components/admin/MissingCabinsLine', () => ({ MissingCabinsLine: () => null }))
 vi.mock('../../hooks/useRunIndividualSync', () => ({
   useRunIndividualSync: () => mut('individual'),
 }))

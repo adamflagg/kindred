@@ -23,6 +23,7 @@ vi.mock('../../hooks/useSyncCompletionToasts', () => ({
 vi.mock('../../components/admin/SessionLineageAuditLine', () => ({
   SessionLineageAuditLine: () => <div>lineage audit lines</div>,
 }))
+vi.mock('../../components/admin/MissingCabinsLine', () => ({ MissingCabinsLine: () => null }))
 
 const notPending = { mutate: vi.fn(), isPending: false }
 vi.mock('../../hooks/useRunIndividualSync', () => ({ useRunIndividualSync: () => notPending }))

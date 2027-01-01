@@ -27,6 +27,7 @@ import {
 } from '../../hooks/useSyncStatusAPI'
 import { useSyncCompletionToasts } from '../../hooks/useSyncCompletionToasts'
 import { QuestionRenameLines, QuestionRenameMark } from './QuestionRenames'
+import { MissingCabinsLine } from './MissingCabinsLine'
 import { SessionLineageAuditLine } from './SessionLineageAuditLine'
 import { useSyncFinishInvalidation } from '../../hooks/useSyncFinishInvalidation'
 import { queryKeys } from '../../utils/queryKeys'
@@ -545,6 +546,8 @@ export function SyncTab() {
           )}
           {/* Outside the run branch: the not-loaded warning matters most before the first run. */}
           {syncType.id === 'sessions' && <SessionLineageAuditLine />}
+          {/* Every season's, whichever one is picked. */}
+          {syncType.id === 'bunk_assignments' && <MissingCabinsLine />}
         </div>
 
         {/* Run button - special handling for process_requests, and none at all for jobs

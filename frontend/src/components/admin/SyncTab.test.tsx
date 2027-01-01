@@ -98,6 +98,10 @@ vi.mock('../../hooks/useSyncCompletionToasts', () => ({
 vi.mock('./SessionLineageAuditLine', () => ({
   SessionLineageAuditLine: () => <div>lineage audit lines</div>,
 }))
+// So has the Assignments card's line on summers with no cabins.
+vi.mock('./MissingCabinsLine', () => ({
+  MissingCabinsLine: () => <div>missing cabins lines</div>,
+}))
 
 const notPending = { mutate: vi.fn(), isPending: false }
 
@@ -1128,6 +1132,22 @@ describe('SyncTab Sessions card lineage audit', () => {
     const card = getCard('Sessions')
     expect(within(card).getByText('Not run yet')).toBeInTheDocument()
     expect(within(card).getByText('lineage audit lines')).toBeInTheDocument()
+  })
+})
+
+describe('SyncTab Assignments card, summers with no cabins', () => {
+  afterEach(() => {
+    seasonStatusFields = {}
+  })
+
+  // The line is about every season, so it stands whatever this season's own card says.
+  it('shows the lines on an Assignments card that has not run yet, and nowhere else', () => {
+    seasonStatusFields = { bunk_assignments: idleStatus }
+    renderSyncTab()
+    const card = getCard('Assignments')
+    expect(within(card).getByText('Not run yet')).toBeInTheDocument()
+    expect(within(card).getByText('missing cabins lines')).toBeInTheDocument()
+    expect(screen.getAllByText('missing cabins lines')).toHaveLength(1)
   })
 })
 
