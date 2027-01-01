@@ -28,7 +28,16 @@ NORTH, SOUTH, WHOLE = 1031, 1032, 1003  # this year's halves of one session, and
 JOINED, FIRST, SECOND = 1053, 1051, 1052  # this year's one session, and last year's two
 EMBEDDED, RETIRED = 1021, 1022
 AG_2 = 1102  # a second all-gender cabin of Session 2, in one test
-STATUS = {1: "none", 2: "enrolled", 4: "applied", 8: "waitlisted", 16: "left_early", 32: "cancelled", 256: "withdrawn"}
+STATUS = {
+    1: "none",
+    2: "enrolled",
+    4: "applied",
+    8: "waitlisted",
+    16: "left_early",
+    32: "cancelled",
+    64: "dismissed",
+    256: "withdrawn",
+}
 LAST_DAY = 41 * 7 - 1  # a finished season's last chart day
 
 Records = dict[int, list[Any]]
@@ -181,9 +190,9 @@ class TestWhoIsEnrolledOnADay:
         assert _applied(points) == {0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1}
         assert _enrolled(points) == {0: 0, 1: 0, 2: 0, 3: 1, 4: 1, 5: 1}
 
-    @pytest.mark.parametrize("status_id", [1, 4, 8, 16])
+    @pytest.mark.parametrize("status_id", [1, 4, 8, 16, 64])
     async def test_a_camper_without_a_confirmed_spot_never_counts(self, status_id: int) -> None:
-        """Cleared, waiting for approval, waitlisted, or home from camp early: Session fill counts none of them."""
+        """Cleared, waiting for approval, waitlisted, home from camp early, or dismissed: Session fill counts none of them."""
         last = (await _velocity([_app(1, 0, status_id=status_id)], on=5)).daily[-1]
         assert (last.gross_enrolled, last.enrolled, last.cancelled) == (1, 0, 0)
 

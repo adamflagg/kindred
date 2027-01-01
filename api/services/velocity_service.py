@@ -44,6 +44,7 @@ from api.services.extractors import counted_by_binary_field, extract_gender, ext
 from api.services.reconstruction import (
     CANCELLATION_STATUSES,
     ENROLLMENT_STATUSES,
+    LEFT_STATUSES,
     cancelled_day,
     get_enrollment_date,
     parse_date_only,
@@ -1124,7 +1125,8 @@ class VelocityService:
 
         Never the nightly snapshots or the status history: they start in 2026, so a line drawn from them began
         mid-season with a jump and no season before it had one. A person counts once per row and a move within a
-        program is no cancellation (``people_once``), as in Velocity. None when there is nothing to draw: nobody
+        program is no cancellation (``people_once``), as in Velocity. Left = cancelled, withdrawn or dismissed
+        (``LEFT_STATUSES``), as on Registration > Cancellations. None when there is nothing to draw: nobody
         registered, or registration has not opened.
         """
         season_start = ctx.season_start.date()
@@ -1134,17 +1136,19 @@ class VelocityService:
         cancelled: list[_Cancellation] = []
         rows: set[int] = set()
         for record in people_once(
-            await self.repo.fetch_attendees_with_dates(ctx.year, expand_person=expand_person), row_of
+            await self.repo.fetch_attendees_with_dates(ctx.year, expand_person=expand_person),
+            row_of,
+            left=LEFT_STATUSES,
         ):
             session = get_session_from_expand(record)
             status_id = getattr(record, "status_id", 0) or 0
-            if not session or status_id not in ENROLLMENT_STATUSES:
+            if not session or not (status_id in ENROLLMENT_STATUSES or status_id in LEFT_STATUSES):
                 continue
             row = row_of.get(int(session.cm_id), int(session.cm_id))
             if row not in sessions:
                 continue
             rows.add(row)
-            day = _cancelled_on(record, ctx.today) if status_id in CANCELLATION_STATUSES else None
+            day = _cancelled_on(record, ctx.today) if status_id in LEFT_STATUSES else None
             if day is not None and day < season_end:
                 cancelled.append(
                     _Cancellation(

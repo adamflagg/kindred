@@ -40,7 +40,7 @@ from tests.unit.api.test_velocity_enrolled import (
 )
 
 OPENS = {"priority_reg_date": 0, "early_reg_date": 7, "open_reg_date": 14}
-CANCELLED = 32
+CANCELLED, WITHDRAWN, DISMISSED = 32, 256, 64
 PAGES = (
     "today",
     "overview",
@@ -229,6 +229,36 @@ async def test_who_had_cancelled_last_year_by_the_same_day_is_one_count(day: int
 @pytest.mark.asyncio
 async def test_who_has_cancelled_this_year_is_one_count() -> None:
     assert await _cancelled_per_session(2027, 21) == {key: {S1: 1, S2: 0} for key in CANCELLED_PAGES}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status_id", [CANCELLED, WITHDRAWN, DISMISSED])
+@pytest.mark.parametrize(
+    ("year", "day", "left"),
+    [
+        pytest.param(2026, 7, 0, id="last year, the day before"),
+        pytest.param(2026, 8, 1, id="last year, the evening it happened"),
+        pytest.param(2027, 21, 1, id="this year"),
+    ],
+)
+async def test_both_cancellations_pages_count_everyone_who_left(status_id: int, year: int, day: int, left: int) -> None:
+    """Cancelled, withdrawn or dismissed, out of Session 1. Overview and Trends > Overview count the cancelled only."""
+
+    def season(of: int) -> list[Any]:
+        app = _evening(_app(1, 0, year=of, status_id=status_id), 8, of)
+        app.expand["session"] = SESSIONS[of][S1]
+        return [app]
+
+    counts = await _cancelled_per_session(year, day, season)
+
+    only_cancelled = left if status_id == CANCELLED else 0
+    assert {page: of_session[S1] for page, of_session in counts.items()} == {
+        "overview": only_cancelled,
+        "cancellations": left,
+        "cancellations_by_session": left,
+        "trends_cancellations": left,
+        "trends_overview": only_cancelled,
+    }
 
 
 def _season_of_moves(year: int) -> list[Any]:

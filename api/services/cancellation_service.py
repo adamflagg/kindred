@@ -28,7 +28,7 @@ from api.services.breakdown_calculator import calculate_percentage, compute_regi
 from api.services.camp_calendar import camp_day, pacific_day
 from api.services.day_enrolled import enrolled_on, fetch_by_day_enrolled
 from api.services.extractors import count_binary_fallbacks, extract_gender_identity, extract_grade
-from api.services.reconstruction import who_left
+from api.services.reconstruction import LEFT_STATUSES, who_left
 from api.services.same_point import (
     SamePointUnavailableReason,
     read_live_same_point,
@@ -56,8 +56,8 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
-# Statuses that indicate cancellation
-CANCELLED_STATUSES = ["cancelled", "withdrawn", "dismissed"]
+# Statuses that indicate cancellation, the same ones Trends > Cancellations counts
+CANCELLED_STATUSES = list(LEFT_STATUSES.values())
 
 # Prior statuses grouped into categories
 _ENROLLED_STATUS = "enrolled"

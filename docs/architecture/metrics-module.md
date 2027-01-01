@@ -61,7 +61,7 @@ Three sections via `MetricsLayout.tsx` with sticky two-level navigation. Above e
 | Retention | `attendees` + `persons` + `bunk_assignments` + `camp_sessions` |
 | Registration | `attendees` + `persons` + `bunk_plans` |
 | Velocity, Day 1 | `attendees` for every season, with the day applied from `attendees.created`, the time an unfinished form was sent in (`attendee_status_history`) or the registration form's time (`applications.py`); never the nightly `enrollment_snapshots`. Velocity's Enrolled view: also each camper-session's first charge in `financial_transactions` (`day_enrolled.py`) |
-| Cancellation Velocity (Trends > Cancellations) | `attendees` for every season: a cancelled or withdrawn record's `enrollment_date`; never the snapshots or status history, which start in 2026 |
+| Cancellation Velocity (Trends > Cancellations) | `attendees` for every season: a cancelled, withdrawn or dismissed record's `enrollment_date` (`LEFT_STATUSES` in `reconstruction.py`, as Registration > Cancellations); never the snapshots or status history, which start in 2026 |
 | Waitlist/Cancellations | `attendee_status_history` + `attendees`. Cancellations' days to cancellation and registration month: the day applied, as Velocity and Day 1 read it, with the first charge in `financial_transactions` (`applications.py`). Its lists show that same day as Registered (`CancellationService.applied_days`) |
 | Trends (yearly Cancelled, Cancel %) | `attendees` final status `cancelled`, the same count as Overview (decision 10, #3207); never status history, which starts in 2026. A move inside a session is not one (`who_left`) |
 | Forecast | `attendees` + `financial_transactions` (the day a camper was enrolled) + `bunk_plans` + `config` (budget goals, session fees) |
@@ -273,7 +273,7 @@ Only the most recent ring has words; the line under the table says what a ring i
   pages together (`tests/unit/api/test_velocity_enrolled.py`).
 - **A program's row and the total:** a camper is one stretch per row (`people_once`), so a move within a program is not
   a cancellation, and Cancelled is Trends › Cancellations' figure (one dated after a finished season's last chart day
-  aside: see below). A camper enrolled in two parts of a program counts once
+  aside: see below; and a dismissed camper, who never counts as enrolled here, so gives up no spot). A camper enrolled in two parts of a program counts once
   on its row and twice in the total, as Session fill and Forecast add them up (`_further_places`). The days between
   leaving a session and joining it again come off Enrolled only (`_times_away`), except between a program's parts.
 - **Week by week** (`weekly_new`, `weekly_enrolled`, `weekly_cancelled`): New is applications in one view and newly
