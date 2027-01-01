@@ -40,10 +40,9 @@ describe('the Summer › Setup address', () => {
 })
 
 describe('the Summer › Setup tabs', () => {
-  it('are Bunk Optimizer and Request Processing, each with its settings', () => {
-    expect(SUMMER_SETUP_TABS.map(({ id, label, category }) => [id, label, category])).toEqual([
-      ['optimizer', 'Bunk Optimizer', 'solver'],
-      ['requests', 'Request Processing', 'processing'],
+  it('are Bunk Optimizer alone: nothing on Request Processing did anything', () => {
+    expect(SUMMER_SETUP_TABS.map(({ id, label }) => [id, label])).toEqual([
+      ['optimizer', 'Bunk Optimizer'],
     ])
   })
 

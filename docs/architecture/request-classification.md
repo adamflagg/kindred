@@ -39,7 +39,7 @@ When they coincide it's because the staff lead happens to want "X-as-a-category"
 | bunk_request_form | bunk_with | MATERIAL_PARENT | ✅ | HARD_MSO | share_bunk_with |
 | bunk_request_form | not_bunk_with | MATERIAL_PARENT | ✅ | HARD_MSO | do_not_share_with |
 | bunk_request_form | age_preference | MATERIAL_PARENT | ✅ | HARD_MSO | share_bunk_with |
-| socialize_with | age_preference | IMMATERIAL_PARENT | ❌ | SOFT | socialize_preference |
+| socialize_with | age_preference | IMMATERIAL_PARENT | ❌ | SOFT | — *(→1.0)* |
 | staff_not_bunk_with | not_bunk_with | STAFF | ✅ | HARD_MNT | do_not_share_with |
 | bunking_notes | bunk_with | STAFF | ✅ | SOFT | bunking_notes |
 | bunking_notes | not_bunk_with | STAFF | ✅ | SOFT | bunking_notes |

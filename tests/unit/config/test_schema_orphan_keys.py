@@ -77,3 +77,19 @@ def test_age_spread_preferred_bonus_still_in_migration():
     text = MAIN_MIGRATION.read_text()
     assert "'constraint.age_spread.preferred_bonus':" in text
     assert '"constraint.age_spread.preferred_bonus":' in text
+
+
+def test_the_settings_that_are_left():
+    """Seventeen settings left Summer > Setup with migration 1500000305: they did nothing, or are constants now.
+
+    The API refuses to start when one of these keys has no row, so the schema and the rows change together.
+    """
+    assert set(CONFIG_SCHEMA) == {
+        "constraint.age_spread.preferred_bonus",
+        "constraint.cabin_minimum_occupancy.penalty",
+        "objective.mutual_request_boost",
+        "objective.source_multipliers.bunking_notes",
+        "objective.source_multipliers.do_not_share_with",
+        "objective.source_multipliers.internal_notes",
+        "objective.source_multipliers.share_bunk_with",
+    }

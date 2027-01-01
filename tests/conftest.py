@@ -183,8 +183,6 @@ TEST_CONFIG = {
     # Solver constraints
     "constraint.age_spread.penalty": 1500,
     "constraint.must_satisfy_one.penalty": 100000,
-    "constraint.level_progression.no_regression": 1,
-    "constraint.level_progression.no_regression_penalty": 800,
     "constraint.cabin_capacity.max": 14,
     "constraint.cabin_capacity.standard": 12,
     "constraint.cabin_capacity.mode": "hard",
@@ -196,23 +194,10 @@ TEST_CONFIG = {
     "objective.source_multipliers.do_not_share_with": 1.5,
     "objective.source_multipliers.bunking_notes": 1.0,
     "objective.source_multipliers.internal_notes": 1.0,
-    "objective.source_multipliers.socialize_preference": 0.6,
     "objective.enable_diminishing_returns": 1,
     "objective.first_request_multiplier": 10,
     "objective.second_request_multiplier": 5,
     "objective.third_plus_request_multiplier": 1,
-    # Solver settings
-    "solver.auto_apply_enabled": 1,
-    "solver.auto_apply_timeout": 0,
-    # Smart local resolution
-    "smart_local_resolution.enabled": 1,
-    "smart_local_resolution.significant_connection_threshold": 5,
-    "smart_local_resolution.min_connections_for_auto_resolve": 3,
-    "smart_local_resolution.connection_score_weight": 0.7,
-    "smart_local_resolution.min_confidence_for_auto_resolve": 0.85,
-    "smart_local_resolution.mutual_request_bonus": 10,
-    "smart_local_resolution.common_friends_weight": 1.0,
-    "smart_local_resolution.historical_bunking_weight": 0.8,
 }
 
 
@@ -254,7 +239,7 @@ class MockConfigLoader:
 
     def get_soft_constraint_weight(self, constraint_name: str) -> int:
         weight_mappings = {
-            # level_progression removed - uses no_regression_penalty, not progression_weight
+            # level_progression removed - LEVEL_REGRESSION_PENALTY constant
             # age_grade_flow / grade_cohesion removed in Grade Ratio Phase 2
             "age_spread": "constraint.age_spread.penalty",
             "must_satisfy_one": "constraint.must_satisfy_one.penalty",
@@ -289,7 +274,7 @@ def mock_config():
             # mock_config is already active via context manager
             from bunking.config import ConfigLoader
             config = ConfigLoader.get_instance()
-            assert config.get_int("smart_local_resolution.enabled") == 1
+            assert config.get_float("objective.source_multipliers.share_bunk_with") == 1.75
     """
     from bunking.config import ConfigLoader
 

@@ -157,7 +157,7 @@ describe('useSolverOperations — apply path must invalidate postCheck via inval
     qc = buildQcWithPostCheckCache()
   })
 
-  it('marks postCheck stale after solver results are applied (auto-apply path)', async () => {
+  it('marks postCheck stale after solver results are applied', async () => {
     const applyResults = async (client: QueryClient, selectedSession: string) => {
       await Promise.all([
         client.invalidateQueries({ queryKey: ['campers', selectedSession] }),

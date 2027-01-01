@@ -86,8 +86,8 @@ class TestDirectSolverCanonicalKeys:
         """#1530: when the config has no row for the key, fall back to the
         canonical per-key default in `_WEIGHT_DEFAULTS` — same as the
         evaluator via `weight_for` (PR #1552). The pre-fix generic
-        `default=1.0` diverged from the evaluator for socialize_preference
-        (registry default 0.6) and `do_not_share_with` (1.5)."""
+        `default=1.0` diverged from the evaluator for `do_not_share_with`
+        (registry default 1.5)."""
         from bunking.models_v2 import DirectBunkRequest
         from bunking.solver.direct_solver import DirectBunkingSolver
 
@@ -99,23 +99,19 @@ class TestDirectSolverCanonicalKeys:
         solver = DirectBunkingSolver.__new__(DirectBunkingSolver)
         solver.config = config
 
-        # socialize_preference source paired with age_preference type → registry
-        # row exists with weight_key=objective.source_multipliers.socialize_preference,
-        # which has _WEIGHT_DEFAULTS = 0.6.
         request = DirectBunkRequest(
-            id="req-soc",
+            id="req-apart",
             requester_person_cm_id=1000001,
-            requested_person_cm_id=None,
-            request_type="age_preference",
+            requested_person_cm_id=1000002,
+            request_type="not_bunk_with",
             session_cm_id=1000001,
             year=2025,
-            source_field=SourceField.SOCIALIZE_WITH,
-            age_preference_target="younger",
+            source_field=SourceField.STAFF_NOT_BUNK_WITH,
         )
 
         multiplier = solver._get_csv_field_multiplier(request)
-        # Pre-fix: 1.0 (generic default). Post-fix: 0.6 (registry-aware default).
-        assert multiplier == 0.6
+        # Pre-fix: 1.0 (generic default). Post-fix: 1.5 (registry-aware default).
+        assert multiplier == 1.5
 
     def test_multiplier_off_axis_combo_falls_back_to_neutral(self, caplog):
         """An off-axis (source, type) combo not in the 14-row registry falls back

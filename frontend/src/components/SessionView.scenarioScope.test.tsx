@@ -49,9 +49,6 @@ vi.mock('../hooks/session', () => ({
   useLockedBunks: () => ({ lockedBunkCmIds: new Set<number>(), unlockAll: vi.fn() }),
   useResetPartialResolveOnSessionChange: () => undefined,
 }))
-vi.mock('../hooks/useSolverConfig', () => ({
-  useSolverConfigValue: (_key: string, fallback: unknown) => fallback,
-}))
 vi.mock('../services/socialGraph', () => ({ socialGraphService: { getSessionSocialGraph } }))
 vi.mock('./SolverProgressModal', () => ({ default: () => null, useSolverProgress: () => ({}) }))
 vi.mock('./SolverDiagnosticsModal', () => ({ default: () => null }))

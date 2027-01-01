@@ -118,6 +118,7 @@ async def run_solver_task_v2(
     sweep_id: str | None = None,
     sweep_label: str | None = None,
     frozen_input: Any = None,
+    frozen_config: ConfigLoader | None = None,
 ) -> None:
     """Background task to run the solver with direct bunk_requests data."""
     # Minimal details available even if the run fails before tagging. Includes
@@ -216,7 +217,11 @@ async def run_solver_task_v2(
 
         # Initialize ConfigLoader for solver
         logger.info("Initializing ConfigLoader for solver")
-        config_service = ConfigLoader.get_instance()
+        if frozen_config is not None:
+            config_service = frozen_config
+        else:
+            ConfigLoader.forget_kept_values()
+            config_service = ConfigLoader.get_instance()
 
         # Run solver (main + AG sessions are automatically fetched together).
         # The compute block (solve + failure diagnostics) lives in
@@ -226,7 +231,7 @@ async def run_solver_task_v2(
         # back to the legacy in-thread path — still off the event loop, which
         # must stay responsive for status polls / health checks.
         if settings.solver_subprocess:
-            config_values = snapshot_config(config_service)
+            config_values = await asyncio.to_thread(snapshot_config, config_service)
             logger.info(f"Running solver in subprocess ({len(config_values)} config keys snapshotted)")
             outcome = await run_solve_in_subprocess(solver_input, time_limit, debug_constraints, config_values)
         else:

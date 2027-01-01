@@ -64,6 +64,34 @@ TYPE_ROW_NAME = {**TEEN_DISPLAY_NAMES, "bmitzvah": "B*Mitzvah", "hebrew": "Hebre
 FORMER_CASEWORK = "financial_aid.casework"
 CALLED_BEFORE_THE_JOIN = {Permission.FINANCIAL_AID_VIEW: "Family detail", FORMER_CASEWORK: "Casework"}
 
+# The settings that left Summer > Setup with migration 1500000305, by what the page called them, and which were switches.
+# Their rows are gone, and the lines about them stay.
+SETTINGS_THAT_LEFT = {
+    "constraint.level_progression.no_regression": "Prevent Level Regression",
+    "constraint.level_progression.no_regression_penalty": "Regression Penalty",
+    "objective.enable_first_boost": "Enable First-Pick Boost",
+    "objective.source_multipliers.socialize_preference": "Socialize Preference Importance",
+    "solver.auto_apply_enabled": "Auto-Apply Results",
+    "solver.auto_apply_timeout": "Auto-Apply Delay (seconds)",
+    "solver.time_limit.seconds": "Solver Time Limit",
+    "soft.grade_spread.penalty": "Soft Grade Spread Penalty",
+    "soft.age_spread.penalty": "Soft Age Spread Penalty",
+    "smart_local_resolution.enabled": "Enable Smart Name Resolution",
+    "smart_local_resolution.significant_connection_threshold": "Significant Connection Threshold",
+    "smart_local_resolution.min_connections_for_auto_resolve": "Min Connections for Auto-Resolution",
+    "smart_local_resolution.connection_score_weight": "Connection Score Weight",
+    "smart_local_resolution.min_confidence_for_auto_resolve": "Min Confidence for Auto-Resolution",
+    "smart_local_resolution.mutual_request_bonus": "Mutual Request Bonus",
+    "smart_local_resolution.common_friends_weight": "Common Friends Weight",
+    "smart_local_resolution.historical_bunking_weight": "Historical Bunking Weight",
+}
+SWITCHES_THAT_LEFT = {
+    "constraint.level_progression.no_regression",
+    "objective.enable_first_boost",
+    "solver.auto_apply_enabled",
+    "smart_local_resolution.enabled",
+}
+
 # `before` and `after` hold families' data and can be 20 KB a side, so only the parts that choose a sentence's words
 # are asked for, and none of them is kept but a setting's own value.
 COLUMNS = ",".join(
@@ -191,8 +219,8 @@ def read_names(pb: Any, items: Iterable[AuditLogEntry]) -> Names:
             },
         )
         sessions |= {(int(row.year), int(row.cm_id)): row.name for row in rows if row.name}
-    settings: dict[str, str] = {}
-    switches: set[str] = set()
+    settings = dict(SETTINGS_THAT_LEFT)
+    switches = set(SWITCHES_THAT_LEFT)
     if any(_is_setting(item) and not season_code(item) for item in items):
         # Without the rows that are a season's (`season_code`): those have no name of their own.
         rows = pb.collection(CONFIG).get_full_list(

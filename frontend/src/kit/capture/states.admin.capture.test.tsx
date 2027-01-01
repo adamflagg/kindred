@@ -48,6 +48,7 @@ const SOLVER_DATA = {
       configs: [
         {
           id: 'cfg_test_key',
+          category: 'objective',
           config_key: 'test_key',
           value: '10',
           description: 'A test config',

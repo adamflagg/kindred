@@ -35,13 +35,9 @@ export function LodgingMovedRedirect() {
   return <Navigate to={{ pathname, search, hash }} replace />
 }
 
-/**
- * Manage › Configuration moved to Summer › Setup (#3511), and its category ids became the tabs' own. The two
- * categories that held no setting (`history`, `general`) were dropped: their links open Bunk Optimizer.
- */
+/** Manage › Configuration moved to Summer › Setup (#3511). Whatever category a link names, one tab is left. */
 export function ConfigMovedRedirect() {
-  const { category } = useParams<{ category?: string }>()
   const { search, hash } = useLocation()
-  const tab = SUMMER_SETUP_TABS.find((entry) => entry.category === category) ?? SUMMER_SETUP_TABS[0]
-  return <Navigate to={{ pathname: `${SUMMER_SETUP_PATH}/${tab.id}`, search, hash }} replace />
+  const pathname = `${SUMMER_SETUP_PATH}/${SUMMER_SETUP_TABS[0].id}`
+  return <Navigate to={{ pathname, search, hash }} replace />
 }

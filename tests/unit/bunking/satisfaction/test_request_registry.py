@@ -46,7 +46,7 @@ EXPECTED: dict[tuple[str, str], tuple[RequestBucket, bool, SolverRule, str | Non
         RequestBucket.IMMATERIAL_PARENT,
         False,
         SolverRule.SOFT,
-        "socialize_preference",
+        None,
     ),
     (SourceField.STAFF_NOT_BUNK_WITH, RequestType.NOT_BUNK_WITH.value): (
         RequestBucket.STAFF,
@@ -183,13 +183,12 @@ class _StubConfig:
 
 # Per-combo expected default multiplier, keyed by the weight_key suffix from
 # EXPECTED. Mirrors the fallback defaults the solver and the objective
-# evaluator had hardcoded; None suffix (manual) → neutral 1.0.
+# evaluator had hardcoded; None suffix (manual, socialize) → neutral 1.0.
 _DEFAULT_BY_SUFFIX: dict[str | None, float] = {
     "share_bunk_with": 1.75,
     "do_not_share_with": 1.5,
     "bunking_notes": 1.0,
     "internal_notes": 1.0,
-    "socialize_preference": 0.6,
     None: 1.0,
 }
 
@@ -250,7 +249,6 @@ def test_weight_defaults_match_evaluator_fallbacks() -> None:
         "objective.source_multipliers.do_not_share_with": 1.5,
         "objective.source_multipliers.bunking_notes": 1.0,
         "objective.source_multipliers.internal_notes": 1.0,
-        "objective.source_multipliers.socialize_preference": 0.6,
     }
 
 

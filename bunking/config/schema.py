@@ -55,24 +55,9 @@ CONFIG_SCHEMA: dict[str, ConfigKey] = {
     # =========================================================================
     # SOLVER CONSTRAINTS - Level Progression
     # =========================================================================
-    "constraint.level_progression.no_regression": ConfigKey(
-        key="constraint.level_progression.no_regression",
-        config_type=ConfigType.INT,
-        required=True,
-        description="Prevent campers from regressing to lower cabins (1=enabled)",
-        min_value=0,
-        max_value=1,
-    ),
-    "constraint.level_progression.no_regression_penalty": ConfigKey(
-        key="constraint.level_progression.no_regression_penalty",
-        config_type=ConfigType.INT,
-        required=True,
-        description="Flat penalty for cabin regression (any amount)",
-        min_value=0,
-    ),
-    # NOTE: prefer_progression and progression_weight removed - the scaled bonus
-    # caused campers to skip past correct grade placements. Regression is now
-    # handled by flat penalty only (no_regression + no_regression_penalty).
+    # No setting: a step down costs LEVEL_REGRESSION_PENALTY (=800) in
+    # bunking/solver/constants.py, always. constraint.level_progression
+    # .{no_regression, no_regression_penalty} left with migration 1500000305.
     # =========================================================================
     # SOLVER CONSTRAINTS - Cabin Capacity
     # =========================================================================
@@ -150,30 +135,6 @@ CONFIG_SCHEMA: dict[str, ConfigKey] = {
         min_value=0.0,
         max_value=10.0,
     ),
-    "objective.source_multipliers.socialize_preference": ConfigKey(
-        key="objective.source_multipliers.socialize_preference",
-        config_type=ConfigType.FLOAT,
-        required=True,
-        description="Multiplier for socialize_preference requests",
-        min_value=0.0,
-        max_value=10.0,
-    ),
-    # =========================================================================
-    # OBJECTIVE FUNCTION - First-pick boost (debug toggle)
-    # =========================================================================
-    "objective.enable_first_boost": ConfigKey(
-        key="objective.enable_first_boost",
-        config_type=ConfigType.INT,
-        required=True,
-        description=(
-            "When true, the family's first-pick request (is_first_requested=true) "
-            "lands in slot 0 of the diminishing-returns stack and gets the 10x boost. "
-            "When false, slot 0 falls to insertion order — A/B-test handle for the "
-            "solver-debug UI."
-        ),
-        min_value=0,
-        max_value=1,
-    ),
     # =========================================================================
     # OBJECTIVE FUNCTION - Mutual-request boost (Stream 4 / #1382)
     # =========================================================================
@@ -191,88 +152,6 @@ CONFIG_SCHEMA: dict[str, ConfigKey] = {
         # reciprocated requests vs. one-way ones, the opposite of the
         # feature's intent. Disable is "set to 1.0", not "set to 0.0".
         min_value=1.0,
-        max_value=10.0,
-    ),
-    # =========================================================================
-    # SOLVER SETTINGS
-    # =========================================================================
-    "solver.auto_apply_enabled": ConfigKey(
-        key="solver.auto_apply_enabled",
-        config_type=ConfigType.INT,
-        required=True,
-        description="Auto-apply solver results (1=enabled)",
-        min_value=0,
-        max_value=1,
-    ),
-    "solver.auto_apply_timeout": ConfigKey(
-        key="solver.auto_apply_timeout",
-        config_type=ConfigType.INT,
-        required=True,
-        description="Timeout before auto-applying in seconds (0=immediate)",
-        min_value=0,
-    ),
-    # =========================================================================
-    # SMART LOCAL RESOLUTION (NetworkX-based name resolution)
-    # =========================================================================
-    "smart_local_resolution.enabled": ConfigKey(
-        key="smart_local_resolution.enabled",
-        config_type=ConfigType.INT,
-        required=True,
-        description="Enable smart local resolution (1=enabled)",
-        min_value=0,
-        max_value=1,
-    ),
-    "smart_local_resolution.significant_connection_threshold": ConfigKey(
-        key="smart_local_resolution.significant_connection_threshold",
-        config_type=ConfigType.INT,
-        required=True,
-        description="Minimum connections for significant relationship",
-        min_value=0,
-    ),
-    "smart_local_resolution.min_connections_for_auto_resolve": ConfigKey(
-        key="smart_local_resolution.min_connections_for_auto_resolve",
-        config_type=ConfigType.INT,
-        required=True,
-        description="Minimum connections for automatic resolution",
-        min_value=0,
-    ),
-    "smart_local_resolution.connection_score_weight": ConfigKey(
-        key="smart_local_resolution.connection_score_weight",
-        config_type=ConfigType.FLOAT,
-        required=True,
-        description="Weight for connection score in resolution",
-        min_value=0.0,
-        max_value=1.0,
-    ),
-    "smart_local_resolution.min_confidence_for_auto_resolve": ConfigKey(
-        key="smart_local_resolution.min_confidence_for_auto_resolve",
-        config_type=ConfigType.FLOAT,
-        required=True,
-        description="Minimum confidence for automatic resolution",
-        min_value=0.0,
-        max_value=1.0,
-    ),
-    "smart_local_resolution.mutual_request_bonus": ConfigKey(
-        key="smart_local_resolution.mutual_request_bonus",
-        config_type=ConfigType.INT,
-        required=True,
-        description="Bonus score for mutual requests",
-        min_value=0,
-    ),
-    "smart_local_resolution.common_friends_weight": ConfigKey(
-        key="smart_local_resolution.common_friends_weight",
-        config_type=ConfigType.FLOAT,
-        required=True,
-        description="Weight for common friends in resolution",
-        min_value=0.0,
-        max_value=10.0,
-    ),
-    "smart_local_resolution.historical_bunking_weight": ConfigKey(
-        key="smart_local_resolution.historical_bunking_weight",
-        config_type=ConfigType.FLOAT,
-        required=True,
-        description="Weight for historical bunking in resolution",
-        min_value=0.0,
         max_value=10.0,
     ),
 }

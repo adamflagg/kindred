@@ -18,15 +18,13 @@ from bunking.sync.bunk_request_processor.shared.constants import SourceField
 
 
 class _StubConfig:
-    """The keys the evaluator reads, with the first-pick boost pinned on."""
+    """The keys the evaluator reads."""
 
     _values: ClassVar[dict[str, int | float]] = {
-        "objective.enable_first_boost": 1,
         "objective.source_multipliers.share_bunk_with": 1.75,
         "objective.source_multipliers.do_not_share_with": 1.5,
         "objective.source_multipliers.bunking_notes": 1.0,
         "objective.source_multipliers.internal_notes": 1.0,
-        "objective.source_multipliers.socialize_preference": 0.6,
         "constraint.cabin_minimum_occupancy.penalty": 50,
     }
 

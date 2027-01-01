@@ -21,30 +21,13 @@ vi.mock('../../hooks/useSolverConfig', () => ({
           configs: [
             {
               id: 'cfg_test_key',
+              category: 'objective',
               config_key: 'test_key',
               value: '10',
               description: 'A test config',
               metadata: {
                 friendly_name: 'Test Setting',
                 business_category: 'solver',
-                component_type: 'number',
-              },
-            },
-          ],
-        },
-        {
-          id: 'processing-section',
-          name: 'Processing Section',
-          description: 'Processing',
-          configs: [
-            {
-              id: 'cfg_proc_key',
-              config_key: 'proc_key',
-              value: '5',
-              description: 'A processing config',
-              metadata: {
-                friendly_name: 'Processing Setting',
-                business_category: 'processing',
                 component_type: 'number',
               },
             },

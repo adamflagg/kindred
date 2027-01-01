@@ -47,7 +47,6 @@ import {
   ClearAssignmentsDialog,
   type BunkArea,
 } from './session'
-import { useSolverConfigValue } from '../hooks/useSolverConfig'
 import { DEFAULT_BUNK_CAPACITY } from '../utils/capacityConstants'
 import BoardMarksFailed from './BoardMarksFailed'
 import { BunkRequestProvider } from '../providers/BunkRequestProvider'
@@ -132,9 +131,6 @@ export default function SessionView() {
     setQueueOpen(false)
   }
 
-  // Fetch solver config values
-  const autoApplyEnabled = useSolverConfigValue('solver.auto_apply_enabled', true) as boolean
-  const autoApplyTimeout = useSolverConfigValue('solver.auto_apply_timeout', 0) as number
   // Hardcoded constant (Phase 2 cabin-capacity cleanup); previously read
   // `constraint.cabin_capacity.standard` from the config table.
   const defaultBunkCapacity = DEFAULT_BUNK_CAPACITY
@@ -228,8 +224,6 @@ export default function SessionView() {
     currentYear,
     currentScenario,
     scenarios,
-    autoApplyEnabled,
-    autoApplyTimeout,
     fetchWithAuth,
     respectLocks,
     lockedBunkCmIds: lockedBunkCmIdsArray,
@@ -292,7 +286,6 @@ export default function SessionView() {
           assignments_changed: result.stats?.assignments_changed,
           new_assignments: result.stats?.new_assignments,
           request_validation: result.stats?.request_validation,
-          saved: result.saved,
           skipped_campers: result.skipped,
           staff_keep_aparts_broken: nameBrokenKeepAparts(
             validation?.staff_separations_broken?.filter(

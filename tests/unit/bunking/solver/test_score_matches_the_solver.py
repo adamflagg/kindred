@@ -32,6 +32,7 @@ from bunking.solver.direct_solver import (
     DirectBunkingSolver,
 )
 from bunking.solver.objective_evaluator import ObjectiveBreakdown, evaluate_solver_input
+from bunking.sync.bunk_request_processor.shared.constants import SourceField
 from tests.unit.bunking.solver.conftest import MinimalConfigLoader, create_bunk, create_person, is_optimal_or_feasible
 
 PEOPLE = json.loads((Path(__file__).parents[3] / "fixtures" / "fictional_people.json").read_text())["people"]
@@ -50,13 +51,22 @@ def _person(cm_id: int, gender: str, grade: int, session: int = SESSION, birthda
     return create_person(cm_id, first, last, gender, grade, session, birthdate or (YOUNGER if grade == 5 else OLDER))
 
 
-def _wish(request_id: str, requester: int, requestee: int, *, first: bool = False, kind: str = "bunk_with") -> Any:
+def _wish(
+    request_id: str,
+    requester: int,
+    requestee: int,
+    *,
+    first: bool = False,
+    kind: str = "bunk_with",
+    source: str | None = None,
+) -> Any:
     return DirectBunkRequest(
         id=request_id,
         requester_person_cm_id=requester,
         requested_person_cm_id=requestee,
         request_type=kind,
         is_first_requested=first,
+        source_field=source,
         session_cm_id=SESSION,
         year=2026,
         status="resolved",
@@ -342,3 +352,56 @@ def test_a_camper_without_a_cabin_still_counts_in_the_target_grades(monkeypatch:
     solved, _ = _compare(monkeypatch, _session(), placement)
 
     assert 1 not in solved.placement
+
+
+SHIPPED_SETTINGS: dict[str, Any] = {
+    "objective.source_multipliers.share_bunk_with": 1.75,
+    "objective.source_multipliers.do_not_share_with": 1.5,
+    "objective.source_multipliers.bunking_notes": 1.0,
+    "objective.source_multipliers.internal_notes": 1.0,
+    "objective.mutual_request_boost": 2.0,
+    "constraint.cabin_minimum_occupancy.penalty": 2000,
+    "constraint.age_spread.preferred_bonus": 500,
+}
+
+# Rows a database from before 1500000305 still holds, set to what none of them may do any more.
+RETIRED_SETTINGS: dict[str, Any] = {
+    "constraint.level_progression.no_regression": 0,
+    "constraint.level_progression.no_regression_penalty": 5,
+    "objective.enable_first_boost": 0,
+    "objective.source_multipliers.socialize_preference": 3.0,
+}
+
+
+@pytest.mark.parametrize("stored", [{}, RETIRED_SETTINGS], ids=["rows gone", "old rows still there"])
+def test_every_part_of_the_score_at_the_shipped_settings(
+    monkeypatch: pytest.MonkeyPatch, stored: dict[str, Any]
+) -> None:
+    """One session with every part in it, in the numbers it had while level progression and the first pick were settings."""
+    form, notes, staff_notes = SourceField.BUNK_REQUEST_FORM, SourceField.BUNKING_NOTES, SourceField.INTERNAL_NOTES
+    session = _session(
+        [
+            _wish("from-notes", 12, 13, source=notes),
+            _wish("first-pick", 12, 14, first=True, source=form),
+            _wish("from-staff-notes", 12, 15, source=staff_notes),
+            _wish("back", 14, 12, source=form),
+            _wish("apart", 101, 110, kind="not_bunk_with", source=form),
+        ],
+        historical_bunking=[HistoricalBunkingRecord(person_cm_id=2, bunk_name="B-2", year=2025)],  # now in B-1: down
+    )
+    session.persons[0] = _person(1, "M", 5, birthdate="2017-06-15")
+    placement = _by_grade() | {10: B2, 11: B1}
+    config = MinimalConfigLoader({**SHIPPED_SETTINGS, **stored})
+
+    solved, score = _compare(monkeypatch, session, placement, config)
+
+    # First pick 40 x 1.75 x 2 x 10, notes 40 x 5, staff notes 40; the wish back 1,400; the keep-apart 40 x 1.5 x 10.
+    assert solved.requests == 1400 + 200 + 40 + 1400 + 600
+    assert score.penalties == {
+        "under_occupancy": 3 * 2000,
+        "grade_ratio": 2 * GRADE_RATIO_PENALTY,
+        "edge_age_overflow": EDGE_AGE_OVERFLOW_PENALTY,
+        "level_regression": 800,
+    }
+    assert score.age_spread_bonus == 3 * 500
+    assert solved.total == -16371  # taken from the solver before the settings became constants

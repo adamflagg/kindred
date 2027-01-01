@@ -1,4 +1,4 @@
-/** Summer › Setup: the two tabs that were Manage › Configuration (#3511). The tab comes from the address. */
+/** Summer › Setup: what is left of Manage › Configuration (#3511). The tab comes from the address. */
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router'
 import { afterEach, describe, it, expect, vi } from 'vitest'
@@ -18,6 +18,7 @@ vi.mock('../../hooks/useSolverConfig', () => ({
           configs: [
             {
               id: 'cfg_test_key',
+              category: 'objective',
               config_key: 'test_key',
               value: '10',
               description: 'A test config',
@@ -30,20 +31,17 @@ vi.mock('../../hooks/useSolverConfig', () => ({
           ],
         },
         {
-          id: 'processing-section',
-          name: 'Processing Section',
-          description: 'Processing',
+          // Season rows live in the same table. They carry no metadata, so they fall under Other Settings.
+          id: 'other',
+          title: 'Other Settings',
           configs: [
             {
-              id: 'cfg_proc_key',
-              config_key: 'proc_key',
-              value: '5',
-              description: 'A processing config',
-              metadata: {
-                friendly_name: 'Processing Setting',
-                business_category: 'processing',
-                component_type: 'number',
-              },
+              id: 'cfg_limited',
+              category: 'session_availability',
+              subcategory: '2026',
+              config_key: 'limited_threshold',
+              value: 80,
+              metadata: null,
             },
           ],
         },
@@ -98,18 +96,14 @@ describe('SummerSetupPage', () => {
     expect(screen.getByRole('heading', { name: 'Summer Setup' })).toBeInTheDocument()
   })
 
-  it('has two tabs, once each, and neither of the empty categories', () => {
+  it('has one tab: Request Processing is gone', () => {
     open('optimizer')
     expect(
       tabs()
         .getAllByRole('link')
         .map((link) => [link.textContent, link.getAttribute('href')])
-    ).toEqual([
-      ['Bunk Optimizer', '/summer/setup/optimizer'],
-      ['Request Processing', '/summer/setup/requests'],
-    ])
-    expect(screen.queryByText('Data & History')).toBeNull()
-    expect(screen.queryByText('General')).toBeNull()
+    ).toEqual([['Bunk Optimizer', '/summer/setup/optimizer']])
+    expect(screen.queryByText(/request processing/i)).toBeNull()
   })
 
   it('keeps the settings on screen under one line when a later refresh fails', () => {
@@ -134,47 +128,37 @@ describe('SummerSetupPage', () => {
 
   it('keeps the season on its tabs', () => {
     open('optimizer', '?year=2025')
-    expect(tabs().getByRole('link', { name: 'Request Processing' })).toHaveAttribute(
+    expect(tabs().getByRole('link', { name: 'Bunk Optimizer' })).toHaveAttribute(
       'href',
-      '/summer/setup/requests?year=2025'
+      '/summer/setup/optimizer?year=2025'
     )
   })
 
-  it('shows the optimizer settings on Bunk Optimizer', () => {
+  it("shows the solver's settings, and none of a season's own", () => {
     open('optimizer')
     expect(lit()).toEqual(['Bunk Optimizer'])
     expect(screen.getByText('Test Setting')).toBeInTheDocument()
-    expect(screen.queryByText('Processing Setting')).toBeNull()
+    expect(screen.queryByText('limited_threshold')).toBeNull()
+    expect(screen.queryByText('Other Settings')).toBeNull()
   })
 
-  it('shows the processing settings on Request Processing', () => {
-    open('requests')
-    expect(lit()).toEqual(['Request Processing'])
-    expect(screen.getByText('Processing Setting')).toBeInTheDocument()
-    expect(screen.queryByText('Test Setting')).toBeNull()
+  it('finds no season row in a search either', () => {
+    open('optimizer')
+    fireEvent.change(screen.getByPlaceholderText('Search settings...'), {
+      target: { value: 'limited' },
+    })
+    expect(screen.getByText('No settings found')).toBeInTheDocument()
   })
 
-  it('offers the Scales panel only where settings carry a word', () => {
-    const view = open('optimizer')
+  it('offers the Scales panel', () => {
+    open('optimizer')
     expect(screen.getByLabelText('Toggle scale guide')).toBeInTheDocument()
-    view.unmount()
-    open('requests')
-    expect(screen.queryByLabelText('Toggle scale guide')).toBeNull()
   })
 
-  it('opens Bunk Optimizer for an address that names no tab of its own', () => {
-    open('no-such-tab')
+  it.each(['requests', 'no-such-tab'])('opens Bunk Optimizer for /summer/setup/%s', (tab) => {
+    open(tab)
     expect(lit()).toEqual(['Bunk Optimizer'])
     expect(screen.getByText('Test Setting')).toBeInTheDocument()
-  })
-
-  it('keeps an unsaved change when you look at the other tab', () => {
-    open('optimizer')
-    fireEvent.change(screen.getByDisplayValue('10'), { target: { value: '11' } })
-    fireEvent.click(tabs().getByRole('link', { name: 'Request Processing' }))
-    expect(screen.getByRole('button', { name: 'Save 1' })).toBeInTheDocument()
-    fireEvent.click(tabs().getByRole('link', { name: 'Bunk Optimizer' }))
-    expect(screen.getByDisplayValue('11')).toBeInTheDocument()
   })
 
   it('keeps its heading and tabs while the settings load, and offers no reset yet', () => {
@@ -185,12 +169,12 @@ describe('SummerSetupPage', () => {
     } as unknown as ReturnType<typeof useSolverConfig>)
     open('optimizer')
     expect(screen.getByRole('heading', { name: 'Summer Setup' })).toBeInTheDocument()
-    expect(tabs().getAllByRole('link')).toHaveLength(2)
+    expect(tabs().getAllByRole('link')).toHaveLength(1)
     expect(screen.queryByRole('button', { name: 'Reset to Defaults' })).toBeNull()
   })
 
   it('keeps Reset to Defaults at the end of the tab row', () => {
-    open('requests')
+    open('optimizer')
     expect(tabs().getByRole('button', { name: 'Reset to Defaults' })).toBeInTheDocument()
   })
 })

@@ -84,8 +84,9 @@ _REGISTRY: dict[tuple[str, str], RequestClass] = {
     (SourceField.BUNK_REQUEST_FORM, _BW): RequestClass(_MP, True, SolverRule.HARD_MSO, f"{_MULT}.share_bunk_with"),
     (SourceField.BUNK_REQUEST_FORM, _NBW): RequestClass(_MP, True, SolverRule.HARD_MSO, f"{_MULT}.do_not_share_with"),
     (SourceField.BUNK_REQUEST_FORM, _AGE): RequestClass(_MP, True, SolverRule.HARD_MSO, f"{_MULT}.share_bunk_with"),
-    # Parent socialize-with dropdown — strict age_preference, informational.
-    (SourceField.SOCIALIZE_WITH, _AGE): RequestClass(_IMP, False, SolverRule.SOFT, f"{_MULT}.socialize_preference"),
+    # Parent socialize-with dropdown — strict age_preference, informational. No
+    # multiplier: the objective takes no age preference (direct_solver.py, add_objective).
+    (SourceField.SOCIALIZE_WITH, _AGE): RequestClass(_IMP, False, SolverRule.SOFT, None),
     # Staff "do not bunk with" — strict not_bunk_with. HARD_MNT = deferred target.
     (SourceField.STAFF_NOT_BUNK_WITH, _NBW): RequestClass(
         _STAFF, True, SolverRule.HARD_MNT, f"{_MULT}.do_not_share_with"
@@ -132,7 +133,6 @@ _WEIGHT_DEFAULTS: dict[str, float] = {
     f"{_MULT}.do_not_share_with": 1.5,
     f"{_MULT}.bunking_notes": 1.0,
     f"{_MULT}.internal_notes": 1.0,
-    f"{_MULT}.socialize_preference": 0.6,
 }
 
 # Invariant (enforced at import, like the report_group projection above): every
@@ -228,7 +228,7 @@ def weight_for(source_field: str, request_type: str, config: ConfigLoader) -> fl
     via `classify()` if the combo is not in the registry — the 14 rows are the
     universe and off-axis data (a strict source paired with a request_type it
     doesn't admit) is a pipeline-hygiene bug we want to fail loudly. Returns
-    neutral 1.0 for valid combos with no weight_key (manual rows).
+    neutral 1.0 for valid combos with no weight_key (manual and socialize rows).
     """
     rc = classify(source_field, request_type)
     if rc.weight_key is None:

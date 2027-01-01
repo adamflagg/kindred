@@ -678,12 +678,8 @@ class DirectBunkingSolver:
                 # home for any future non-MP modeling. #1433.
 
         # Apply diminishing returns to the satisfaction variables.
-        # When `objective.enable_first_boost` is true, sort so that the
-        # family's first-pick request (is_first_requested=true) lands in
-        # slot 0 of the diminishing-returns stack. When false, slot 0
-        # falls to natural iteration order — useful for A/B-testing the
-        # boost in the solver-debug UI.
-        enable_first_boost = bool(self.config.get_int("objective.enable_first_boost", default=1))
+        # The family's first-pick request (is_first_requested=true) is sorted
+        # into slot 0 of the diminishing-returns stack.
 
         # Stream 4 (#1382): boost reciprocated bunk_with pairs. Always on;
         # set to 1.0 to disable in-place without removing the code path.
@@ -697,10 +693,9 @@ class DirectBunkingSolver:
             if not request_satisfactions:
                 continue
 
-            if enable_first_boost:
-                # Stable sort by is_first_requested DESC — True (1) before
-                # False (0), insertion order preserved among ties.
-                request_satisfactions.sort(key=lambda x: x[0].is_first_requested, reverse=True)
+            # Stable sort by is_first_requested DESC — True (1) before
+            # False (0), insertion order preserved among ties.
+            request_satisfactions.sort(key=lambda x: x[0].is_first_requested, reverse=True)
 
             for i, (request, satisfied_var) in enumerate(request_satisfactions):
                 base_weight = float(BASE_REQUEST_WEIGHT)

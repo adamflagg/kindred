@@ -66,9 +66,6 @@ vi.mock('../hooks/session', () => ({
 vi.mock('../hooks/session/useLastUploadSummary', () => ({
   useLastUploadSummary: () => ({ runId: null, session: null, global: null }),
 }))
-vi.mock('../hooks/useSolverConfig', () => ({
-  useSolverConfigValue: (_key: string, fallback: unknown) => fallback,
-}))
 vi.mock('../services/socialGraph', () => ({
   socialGraphService: { getSessionSocialGraph: () => Promise.resolve(null) },
 }))
@@ -138,7 +135,6 @@ it('names the campers a finished save skipped', async () => {
 it('names the staff keep-aparts a run did not keep, and the campers it left out', async () => {
   outcome.current = {
     success: true,
-    saved: true,
     stats: {
       request_validation: {
         impossible_requests: 0,
@@ -162,7 +158,6 @@ it('names the staff keep-aparts a run did not keep, and the campers it left out'
 it('does not say a camper the save skipped is in the cabin the solver picked', async () => {
   outcome.current = {
     success: true,
-    saved: true,
     skipped: [{ person_cm_id: 2, name: 'Odette Fairweather', reason: 'cabin G-2 was not found' }],
     stats: {
       request_validation: {
@@ -189,7 +184,6 @@ it('does not say a camper the save skipped is in the cabin the solver picked', a
 
 const RUN_WITH_PARENT_YIELD = {
   success: true,
-  saved: true,
   stats: {
     request_validation: {
       impossible_requests: 0,

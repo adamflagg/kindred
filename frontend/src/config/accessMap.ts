@@ -177,7 +177,7 @@ export const ADMIN_ROWS: readonly AccessRow[] = [
   {
     key: 'summer-setup',
     name: 'Summer setup',
-    does: 'Change how the bunk optimizer and request reading work.',
+    does: 'Change how the bunk optimizer works.',
     screens: [{ name: 'Summer › Setup', path: SUMMER_SETUP_PATH }],
     pages: [`${SUMMER_SETUP_PATH}/:tab`],
   },

@@ -89,19 +89,15 @@ describe('the old /manage/lodging addresses', () => {
 })
 
 describe('the old /manage/config addresses', () => {
-  it.each([
-    ['/solver', 'optimizer'],
-    ['/processing', 'requests'],
-    // Two categories that held no setting. The owner dropped them, and their links open Bunk Optimizer.
-    ['/history', 'optimizer'],
-    ['/general', 'optimizer'],
-    ['', 'optimizer'],
-    ['/no-such-category', 'optimizer'],
-  ])('/manage/config%s opens the %s tab', (category, tab) => {
-    expect(landsOn(`/manage/config${category}`)).toBe(`/summer/setup/${tab}`)
-  })
+  // Bunk Optimizer is the one tab left; Request Processing and two categories before it held nothing that worked.
+  it.each(['/solver', '/processing', '/history', '/general', '', '/no-such-category'])(
+    '/manage/config%s opens Bunk Optimizer',
+    (category) => {
+      expect(landsOn(`/manage/config${category}`)).toBe('/summer/setup/optimizer')
+    }
+  )
 
   it('keeps the season in the link', () => {
-    expect(landsOn('/manage/config/processing?year=2025')).toBe('/summer/setup/requests?year=2025')
+    expect(landsOn('/manage/config/processing?year=2025')).toBe('/summer/setup/optimizer?year=2025')
   })
 })

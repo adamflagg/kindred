@@ -14,8 +14,8 @@ Usage:
     config = ConfigLoader.get_instance()
 
     # Typed accessors
-    enabled = config.get_int("smart_local_resolution.enabled")
-    weight = config.get_float("smart_local_resolution.connection_score_weight")
+    bonus = config.get_int("constraint.age_spread.preferred_bonus")
+    boost = config.get_float("objective.mutual_request_boost")
 """
 
 from .errors import (
@@ -27,7 +27,7 @@ from .errors import (
 )
 from .loader import ConfigLoader
 from .schema import CONFIG_SCHEMA, get_all_required_keys
-from .static_service import StaticConfigService, snapshot_config
+from .static_service import StaticConfigService, current_settings, snapshot_config
 from .types import ConfigKey, ConfigType
 
 __all__ = [
@@ -44,6 +44,7 @@ __all__ = [
     "StaticConfigService",
     "UnknownKeyError",
     "ValidationError",
+    "current_settings",
     "get_all_required_keys",
     "snapshot_config",
 ]

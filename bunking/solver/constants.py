@@ -47,6 +47,11 @@ the three constants below. ``constraint.grade_ratio.max_percentage`` →
 a confirmed orphan (no constraint module, evaluator, validator, or frontend ever
 read it) and was deleted outright — no constant.
 
+Level progression (migration 1500000305): ``constraint.level_progression
+.{no_regression,no_regression_penalty}`` became ``LEVEL_REGRESSION_PENALTY`` below,
+always charged. The first-pick boost (``objective.enable_first_boost``) became plain
+behaviour of ``DirectBunkingSolver.add_objective`` in the same change.
+
 If per-bunk variance is ever needed (e.g., a smaller specialty cabin), add a
 real ``max_size`` integer column on the ``bunks`` PocketBase collection with a
 sync path that populates it. That's a feature, not a refactor.
@@ -150,3 +155,9 @@ Read by both the solver objective (``age_grade_flow.py``) and the post-solve
 mirror (``objective_evaluator._calculate_age_grade_flow``) — same constant so
 the displayed score can't drift from what the solver optimized. Bonus-only, no
 infeasibility risk. Never tuned at runtime."""
+
+LEVEL_REGRESSION_PENALTY = 800
+"""Points lost for each camper placed in a lower cabin level than last year, however
+many levels down. A cost, not a rule: it can still happen. Above a parent's one-way
+first wish (700), below a mutual one (1,400). Read by the solver
+(``constraints/level_progression.py``) and by the score (``objective_evaluator.py``)."""

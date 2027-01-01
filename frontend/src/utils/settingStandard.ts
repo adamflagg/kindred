@@ -70,10 +70,6 @@ export const SETTING_MEANINGS: Partial<Record<string, SettingMeaning>> = {
     'lost for each camper a cabin in use is short of 10.',
     'a cabin short of 10 campers loses no points.'
   ),
-  'constraint.level_progression.no_regression_penalty': pointsFor(
-    'lost for each camper put in a lower cabin than last year, while Prevent Level Regression is on. That makes it less likely, not impossible.',
-    'a lower cabin than last year loses no points.'
-  ),
   'constraint.age_spread.preferred_bonus': pointsFor(
     'won for each cabin whose campers are within 18 months of each other.',
     'a cabin of close ages wins no points.'

@@ -235,7 +235,7 @@ describe('SectionCard chip and "?" tip', () => {
 
   it('has no chip, bar or tip on a setting whose number it cannot explain', () => {
     const { container } = renderRow(
-      setting(['solver', '', 'auto_apply_timeout'], 5, {
+      setting(['objective', '', 'made_up_setting'], 5, {
         min_value: 0,
         max_value: 30,
         default_value: 0,

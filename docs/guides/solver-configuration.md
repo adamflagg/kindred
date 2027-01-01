@@ -16,20 +16,12 @@ Do not add a knob to expose a number nobody will tune. The cleanup deleted most 
 Authoritative list: `CONFIG_SCHEMA`. As of this writing the solver-facing keys are:
 
 ### Request weighting (objective)
-- **Source multipliers**: `objective.source_multipliers.share_bunk_with`, `.do_not_share_with`, `.bunking_notes`, `.internal_notes`, `.socialize_preference` (float, 0.0-10.0). Each request's source selects one of these through the request registry (`docs/architecture/request-classification.md`); a source with no key (admin-UI `manual`) uses 1.0.
-- **First-pick boost**: `objective.enable_first_boost` (0 or 1). When on, the request flagged `is_first_requested` takes slot 0 of the diminishing-returns stack and gets the first-pick boost.
+- **Source multipliers**: `objective.source_multipliers.share_bunk_with`, `.do_not_share_with`, `.bunking_notes`, `.internal_notes` (float, 0.0-10.0). Each request's source selects one of these through the request registry (`docs/architecture/request-classification.md`); a source with no key (admin-UI `manual`, and `socialize_with`, which the objective never takes) uses 1.0.
 - **Mutual boost**: `objective.mutual_request_boost` (float, 1.0-10.0). Multiplier on `bunk_with` requests filed in both directions; 1.0 turns it off. It stacks with the source multiplier.
 
 ### Cabin shape
 - **Age spread bonus**: `constraint.age_spread.preferred_bonus` (int). Bonus for cabins within the preferred age spread. The 24-month cap itself is hard and hardcoded.
-- **Level progression**: `constraint.level_progression.no_regression` (0 or 1) and `constraint.level_progression.no_regression_penalty` (int). Discourage moving a returning camper to a lower-level cabin.
 - **Minimum occupancy**: `constraint.cabin_minimum_occupancy.penalty` (int). Penalty for a cabin below the preferred occupancy.
-
-### Applying results
-- `solver.auto_apply_enabled` (0 or 1) and `solver.auto_apply_timeout` (seconds, 0 is immediate). Auto-apply still only lands in a scenario's draft assignments; production is read-only for the solver.
-
-### Name resolution (not solver)
-`smart_local_resolution.*` keys tune name resolution in the request pipeline, not the solver. They appear in the same admin screen under the Processing category.
 
 ## Hardcoded Constants
 
@@ -43,17 +35,20 @@ These live in `bunking/solver/constants.py` (read the file for the current value
 | `MAX_AGE_SPREAD_MONTHS` (24), `PREFERRED_AGE_SPREAD_MONTHS` (18), `EDGE_AGE_OVERFLOW_PENALTY` | Age spread cap (hard for middle cabins; edge cabins get a soft escape hatch) and the preferred target |
 | `MAX_SINGLE_GRADE_PERCENTAGE` (67), `GRADE_RATIO_PENALTY` | Grade ratio limit and penalty |
 | `AGE_GRADE_FLOW_WEIGHT` | Encourages age progression across cabin numbers |
+| `LEVEL_REGRESSION_PENALTY` (800) | Points lost for each returning camper placed in a lower cabin level than last year |
+
+Two more things are plain behaviour, with no number to set: the request flagged `is_first_requested` always takes slot 0 of the diminishing-returns stack, and Optimize saves its result into the scenario's draft as soon as the solver is done (production is read-only for the solver).
 
 The parent-paramount constraint (every camper with a possible Material-Parent request gets one honored) and staff/manual separation requests are hard constraints, not tunable. See `docs/architecture/solver-internals.md`.
 
 ## Accessing Configuration
 
 ### Summer > Setup (`/summer/setup/<tab>`)
-Admin only. The page reads the `config` and `config_sections` collections straight from PocketBase and groups values by the `business_category` in each row's metadata: `solver` rows (and rows with no category) are on Bunk Optimizer, `processing` rows on Request Processing. The tabs are `frontend/src/config/summerSetup.ts`.
-1. Pick a tab: `optimizer` or `requests` (the bare `/summer/setup` opens `optimizer`; the old `/manage/config` addresses redirect)
+Admin only. The page reads the `config` and `config_sections` collections straight from PocketBase and shows the rows whose `category` is `constraint` or `objective`, under the heading each row's metadata names. The other rows of `config` belong to a season and are edited in Manage. There is one tab, Bunk Optimizer (`frontend/src/config/summerSetup.ts`).
+1. Open `/summer/setup` (it goes to `/summer/setup/optimizer`; the old `/manage/config` addresses redirect there)
 2. Search or scroll the section cards
 3. Edit a value and save it (writes the `config` row's `value`)
-4. "Reset to Defaults" writes each row's `metadata.default_value` back, on both tabs at once
+4. "Reset to Defaults" writes each row's `metadata.default_value` back
 
 There is no separate Settings page for the bunking team.
 
@@ -62,7 +57,7 @@ There is no separate Settings page for the bunking team.
 All runtime values live in the `config` collection (migration `1500000011_config.js`):
 - `category`, `subcategory`, `config_key`: the dotted key split into parts, unique together
 - `value`: the stored value
-- `metadata`: data type, default value, valid range and `business_category` for the GUI
+- `metadata`: data type, default value, valid range, and the name, words, heading and control the GUI shows
 - `description`: human-readable text
 
 An admin can create and update any row except the aid application deadline, which only the API writes (migration `1500000275`). The `registration.manage` permission can write only what Manage > Registration saves: rows whose `category` is `registration`, `budget` or `session_availability` (`pocketbase/rbac/hooks.go`). Any signed-in user can read.
@@ -105,7 +100,7 @@ Walk all four surfaces together; the `solver-config-it` skill does exactly this 
 
 1. Declare it in `CONFIG_SCHEMA` (`bunking/config/schema.py`)
 2. Seed it with a PocketBase migration (`docs/reference/pocketbase-migrations.md`); to remove a key, a migration drops the row
-3. Make sure the GUI shows it (Summer > Setup picks up rows by `business_category`; a row in any other category shows nowhere)
+3. Make sure the GUI shows it (Summer > Setup shows the rows whose `category` is `constraint` or `objective`)
 4. Read it in code with `ConfigLoader.get_*`
 
 If a number is never going to be tuned, prefer a constant in `bunking/solver/constants.py` over a key.

@@ -66,7 +66,6 @@ const completedWithBrokenKeepAparts: SolverProgressState = {
     total_requests: 220,
     duration_seconds: 60,
     new_assignments: 100,
-    saved: true,
     staff_keep_aparts_broken: [
       { names: ['Pilar Birdsong', 'Odette Fairweather'], cabin: 'G-2' },
       { names: ['Tariq Castellanos', 'Bruno Rook'], cabin: 'B-5', gaveWayFor: 'Bruno' },
@@ -134,13 +133,6 @@ describe('SolverProgressModal staff keep-aparts that were not kept', () => {
     expect(screen.queryByText('Optimization finished!')).not.toBeInTheDocument()
     expect(screen.getByText('To fix one, move a camper on the board.')).toBeInTheDocument()
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['', 'Done'])
-  })
-
-  it('does not say Saved, or point at the board, when nothing was saved', () => {
-    show({ saved: false })
-    expect(screen.getByText('2 staff keep-aparts were not kept.')).toBeInTheDocument()
-    expect(screen.queryByText(/^Saved/)).not.toBeInTheDocument()
-    expect(screen.queryByText(/move a camper on the board/)).not.toBeInTheDocument()
   })
 
   it('says one keep-apart, not one keep-aparts', () => {

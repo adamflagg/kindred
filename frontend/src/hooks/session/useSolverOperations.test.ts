@@ -18,64 +18,6 @@ vi.mock('react-hot-toast', () => ({
 // The actual hook uses solverService which is mocked in tests
 
 describe('useSolverOperations', () => {
-  // Test the auto-apply flow
-  describe('auto-apply behavior', () => {
-    it('should apply results automatically when auto-apply is enabled and timeout is 0', async () => {
-      const mockSolverService = {
-        runSolver: vi.fn().mockResolvedValue({
-          id: 'run-1',
-          status: 'completed',
-          results: {
-            stats: { satisfied_request_count: 10, total_requests: 12 },
-          },
-        }),
-        applySolverResults: vi.fn().mockResolvedValue({ success: true }),
-      }
-
-      // Simulate the auto-apply logic
-      const autoApplyEnabled = true as boolean
-      const autoApplyTimeout = 0 as number
-
-      const solverRun = await mockSolverService.runSolver('1234', 2025, null, vi.fn())
-
-      expect(solverRun.status).toBe('completed')
-
-      if (solverRun.status === 'completed' && autoApplyEnabled) {
-        if (autoApplyTimeout === 0) {
-          await mockSolverService.applySolverResults(solverRun.id, vi.fn())
-        }
-      }
-
-      expect(mockSolverService.applySolverResults).toHaveBeenCalledWith(
-        'run-1',
-        expect.any(Function)
-      )
-    })
-
-    it('should not auto-apply when auto-apply is disabled', async () => {
-      const mockSolverService = {
-        runSolver: vi.fn().mockResolvedValue({
-          id: 'run-1',
-          status: 'completed',
-          results: {
-            stats: { satisfied_request_count: 10, total_requests: 12 },
-          },
-        }),
-        applySolverResults: vi.fn().mockResolvedValue({ success: true }),
-      }
-
-      const autoApplyEnabled = false as boolean
-
-      const solverRun = await mockSolverService.runSolver('1234', 2025, null, vi.fn())
-
-      if (solverRun.status === 'completed' && autoApplyEnabled) {
-        await mockSolverService.applySolverResults(solverRun.id, vi.fn())
-      }
-
-      expect(mockSolverService.applySolverResults).not.toHaveBeenCalled()
-    })
-  })
-
   describe('error handling', () => {
     it('should handle solver failure gracefully', async () => {
       const mockSolverService = {
@@ -224,8 +166,6 @@ describe('useSolverOperations diagnostics passthrough (#1638)', () => {
           currentYear: 2026,
           currentScenario: null,
           scenarios: [],
-          autoApplyEnabled: false,
-          autoApplyTimeout: 0,
           fetchWithAuth: vi.fn(),
           respectLocks: true,
           lockedBunkCmIds: [],
@@ -262,8 +202,6 @@ describe('useSolverOperations diagnostics passthrough (#1638)', () => {
           currentYear: 2026,
           currentScenario: null,
           scenarios: [],
-          autoApplyEnabled: false,
-          autoApplyTimeout: 0,
           fetchWithAuth: vi.fn(),
           respectLocks: true,
           lockedBunkCmIds: [],
@@ -302,8 +240,6 @@ describe('useSolverOperations locked bunks (#1609)', () => {
           currentYear: 2026,
           currentScenario: null,
           scenarios: [],
-          autoApplyEnabled: false,
-          autoApplyTimeout: 0,
           fetchWithAuth: vi.fn(),
           respectLocks: true,
           lockedBunkCmIds: [2001, 2002],
@@ -349,8 +285,6 @@ describe('useSolverOperations overflow notification (Stream C)', () => {
           currentYear: 2026,
           currentScenario: null,
           scenarios: [],
-          autoApplyEnabled: false,
-          autoApplyTimeout: 0,
           fetchWithAuth: vi.fn(),
           respectLocks: true,
           lockedBunkCmIds: [],
@@ -389,8 +323,6 @@ describe('useSolverOperations overflow notification (Stream C)', () => {
           currentYear: 2026,
           currentScenario: null,
           scenarios: [],
-          autoApplyEnabled: false,
-          autoApplyTimeout: 0,
           fetchWithAuth: vi.fn(),
           respectLocks: true,
           lockedBunkCmIds: [],
