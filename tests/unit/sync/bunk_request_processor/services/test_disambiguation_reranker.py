@@ -64,6 +64,14 @@ class TestLastNameJwScore:
 
 
 class TestFullNameCases:
+    def test_a_last_name_like_a_parents_does_not_pass(self):
+        """The AI is not told parents' names, so "Hollins" for a Voss whose parent is a Holland is a guess."""
+        quiana = Person(
+            cm_id=1, first_name="Quiana", last_name="Voss", parent_names=[{"first": "Desmond", "last": "Holland"}]
+        )
+
+        assert rerank_disambiguation_candidates([(1, 0.93)], "Quiana Hollins", [quiana]) is None
+
     def test_correct_candidate_passes_floor(self):
         """Juniper papadkis → picks Papadakis person (JW close enough)."""
         persons = [_make_person(1, "Juniper", "Papadakis")]

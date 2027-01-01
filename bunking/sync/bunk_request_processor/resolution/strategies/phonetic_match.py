@@ -318,6 +318,11 @@ class PhoneticMatchStrategy(BaseMatchStrategy):
                 if person_pref not in first_variations:
                     continue
 
+            # Her own last name sounds like the written one (and so, usually, does a parent's): hers is meant. Only
+            # the first name differs then, which is for the AI to judge.
+            if last_soundex == self._soundex(person.last_name) or last_metaphone == self._metaphone(person.last_name):
+                continue
+
             # Check if any parent surname phonetically matches
             for parent_surname in person.parent_last_names:
                 parent_soundex = self._soundex(parent_surname)

@@ -194,6 +194,29 @@ class TestRequestOrchestratorInitialization:
         assert orchestrator.phase2_service is not None
         assert orchestrator.phase3_service is not None
 
+    @patch(
+        "bunking.sync.bunk_request_processor.data.repositories.attendee_repository.AttendeeRepository.build_person_session_mappings"
+    )
+    @patch("bunking.sync.bunk_request_processor.orchestrator.orchestrator.ProviderFactory")
+    @patch("bunking.sync.bunk_request_processor.orchestrator.orchestrator.SocialGraph")
+    def test_phase2_ranks_candidates_with_the_loaded_sessions(self, mock_social_graph, mock_factory, mock_mappings):
+        """Phase 2 puts the requester's session first, so it needs the season's camper-to-sessions map."""
+        from bunking.sync.bunk_request_processor.orchestrator.orchestrator import (
+            RequestOrchestrator,
+        )
+
+        mock_mappings.return_value = {
+            "person_sessions": {1000011: [1000002]},
+            "all_person_sessions": {1000011: [1000002]},
+            "sessions_over": set(),
+            "all_gender_sessions": set(),
+            "stats": {"unique_persons": 1, "total_enrollments": 1, "filtered_count": 0, "multi_session_count": 0},
+        }
+
+        orchestrator = RequestOrchestrator(pb=_create_mock_pocketbase(), year=2026)
+
+        assert orchestrator.phase2_service._person_sessions == {1000011: [1000002]}
+
     @patch("bunking.sync.bunk_request_processor.orchestrator.orchestrator.ProviderFactory")
     @patch("bunking.sync.bunk_request_processor.orchestrator.orchestrator.SocialGraph")
     def test_orchestrator_stats_start_at_zero(self, mock_social_graph, mock_factory):

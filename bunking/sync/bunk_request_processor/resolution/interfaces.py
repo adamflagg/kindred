@@ -50,6 +50,15 @@ class ResolutionResult:
         """Check if multiple candidates were found"""
         return len(self.candidates or []) > 1
 
+    @property
+    def rests_on_a_parents_name(self) -> bool:
+        """Whether children are on this list because a parent's last name fits.
+
+        The AI is never told parents' names, so it can't know why they fit and would settle for another child, or
+        for nobody. The friend graph may still settle it, otherwise staff do.
+        """
+        return not self.is_resolved and "parent_surname" in str((self.metadata or {}).get("ambiguity_reason"))
+
 
 class ResolutionStrategy(ABC):
     """Base class for name resolution strategies"""

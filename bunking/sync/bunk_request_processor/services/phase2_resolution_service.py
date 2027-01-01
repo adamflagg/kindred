@@ -11,6 +11,7 @@ from ..resolution.resolution_pipeline import ResolutionPipeline
 from ..shared.constants import NOTES_FIELDS
 from ..shared.name_utils import normalize_name, parse_name
 from ..shared.nickname_groups import find_nickname_variations, names_match_via_nicknames
+from ..social.social_graph import MAX_CANDIDATES
 
 logger = get_logger(__name__)
 
@@ -101,6 +102,7 @@ class Phase2ResolutionService:
         self.attendee_repository = attendee_repository
         self.person_repository = person_repository
         self.is_enrolled = is_enrolled
+        self._person_sessions: dict[int, list[int]] = {}
 
         self._stats = {
             "total_processed": 0,
@@ -117,6 +119,10 @@ class Phase2ResolutionService:
             "ai_hallucinations_detected": 0,
             "smart_resolved": 0,
         }
+
+    def set_person_sessions(self, person_sessions: dict[int, list[int]]) -> None:
+        """Set the camper-to-sessions map, which puts the requester's session first in a list of candidates."""
+        self._person_sessions = person_sessions
 
     async def batch_resolve(self, parse_results: list[ParseResult]) -> list[tuple[ParseResult, list[ResolutionResult]]]:
         """Resolve names using all local strategies.
@@ -439,10 +445,13 @@ class Phase2ResolutionService:
         3. Family/household — extract last-name tokens, search by last name
 
         Candidates are searched across all attendees for the year (no session
-        filter) and capped at 10.
+        filter), ranked with the requester's session and then whoever asked for
+        the requester in front, and capped at 10.
         """
         if not self.person_repository:
             return
+
+        asked_for = self._build_asked_for_lookup(cases)
 
         for case in cases:
             if not case.resolution_results or not case.parse_result.parse_request:
@@ -516,8 +525,17 @@ class Phase2ResolutionService:
                 if not candidates:
                     continue
 
-                # Cap at 10 candidates
-                candidates = candidates[:10]
+                # Rank, then cap: the children of other sessions stay, lower (#866), and the requester herself last
+                session = parse_request.session_cm_id
+                asked_back = asked_for.get(parse_request.requester_cm_id, set())
+                candidates.sort(
+                    key=lambda p: (
+                        p.cm_id == parse_request.requester_cm_id,
+                        session not in self._person_sessions.get(p.cm_id, []),
+                        p.cm_id not in asked_back,
+                    )
+                )
+                candidates = candidates[:MAX_CANDIDATES]
 
                 # Replace the unresolved result with an ambiguous result
                 case.resolution_results[idx] = ResolutionResult(
@@ -635,9 +653,36 @@ class Phase2ResolutionService:
         Returns:
             Dict mapping requester_cm_id → set of cm_ids that also requested them
         """
-        # Build forward map: requester → set of resolved targets (person-referencing types only).
-        # Intentionally session-agnostic: cross-session mutuals (A→B in session 1, B→A in
-        # session 2) are valid identity confirmation signals for disambiguation.
+        forward = self._settled_targets(cases)
+
+        # Find mutual pairs
+        mutual: dict[int, set[int]] = {}
+        for a, targets in forward.items():
+            for b in targets:
+                if b in forward and a in forward[b]:
+                    mutual.setdefault(a, set()).add(b)
+                    mutual.setdefault(b, set()).add(a)
+
+        return mutual
+
+    def _build_asked_for_lookup(self, cases: list[ResolutionCase]) -> dict[int, set[int]]:
+        """Map each camper to everyone whose own settled request names them.
+
+        For a name that is not settled yet, where the mutual lookup, which needs both names settled, is
+        always empty. Whoever asked for the requester is the likelier one of several children who fit.
+        """
+        asked_for: dict[int, set[int]] = {}
+        for requester, targets in self._settled_targets(cases).items():
+            for target in targets:
+                asked_for.setdefault(target, set()).add(requester)
+        return asked_for
+
+    def _settled_targets(self, cases: list[ResolutionCase]) -> dict[int, set[int]]:
+        """Map each requester to the campers their settled requests name (person-referencing types only).
+
+        Intentionally session-agnostic: cross-session mutuals (A→B in session 1, B→A in
+        session 2) are valid identity confirmation signals for disambiguation.
+        """
         forward: dict[int, set[int]] = {}
 
         for case in cases:
@@ -656,15 +701,7 @@ class Phase2ResolutionService:
                     continue
                 forward.setdefault(requester, set()).add(rr.person.cm_id)
 
-        # Find mutual pairs
-        mutual: dict[int, set[int]] = {}
-        for a, targets in forward.items():
-            for b in targets:
-                if b in forward and a in forward[b]:
-                    mutual.setdefault(a, set()).add(b)
-                    mutual.setdefault(b, set()).add(a)
-
-        return mutual
+        return forward
 
     async def _enhance_with_networkx(self, cases: list[ResolutionCase]) -> None:
         """Enhance ambiguous cases with NetworkX social graph analysis.
@@ -689,6 +726,7 @@ class Phase2ResolutionService:
 
         # Build mutual request lookup from resolved cases
         mutual_lookup = self._build_mutual_request_lookup(cases)
+        asked_for = self._build_asked_for_lookup(cases)
 
         logger.info(f"Enhancing {len(ambiguous_items)} ambiguous resolutions with NetworkX")
 
@@ -708,11 +746,13 @@ class Phase2ResolutionService:
         for case, req_idx, resolution in ambiguous_items:
             if case.parse_result.parse_request is None:
                 continue
+            asked_back = asked_for.get(case.parse_result.parse_request.requester_cm_id, set())
             try:
                 enhanced_result = await self.networkx_analyzer.enhance_resolution(
                     resolution=resolution,
                     requester_cm_id=case.parse_result.parse_request.requester_cm_id,
                     session_cm_id=case.parse_result.parse_request.session_cm_id,
+                    asked_back_cm_ids=asked_back,
                 )
                 self._stats["networkx_enhanced"] += 1
 
@@ -739,6 +779,7 @@ class Phase2ResolutionService:
                         mutual_request_cm_ids=mutual_lookup.get(req_cm_id, set()),
                         requester_gender=requester_gender,
                         is_ag_session=is_ag,
+                        asked_back_cm_ids=asked_back,
                     )
 
                     if auto_result:

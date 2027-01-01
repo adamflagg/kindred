@@ -138,8 +138,8 @@ class ContextBuilder:
     def _format_candidates(self, candidates: list[Person]) -> list[dict[str, Any]]:
         """Format candidate information for AI disambiguation.
 
-        Includes parent/guardian names when available to help disambiguate
-        campers who might be referred to by their parents' last names.
+        Parents' names are never sent (owner, 2027-01-01). City and congregation are sent where the candidate still
+        has them: on a list with one child, not on one the friend graph has ranked.
         """
         formatted = []
 
@@ -157,13 +157,6 @@ class ContextBuilder:
                 "state": candidate.state,
                 "congregation": candidate.congregation,
             }
-
-            # Add parent/guardian names if available
-            # This helps AI disambiguate when requests use parent surnames
-            # Format: "Mother: Sarah Popescu, Father: David Smith"
-            parent_names = candidate.parent_names_formatted
-            if parent_names:
-                candidate_data["parents"] = parent_names
 
             # Add social signals if available in metadata
             if hasattr(candidate, "metadata") and candidate.metadata:

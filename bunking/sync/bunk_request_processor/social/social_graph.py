@@ -4,6 +4,7 @@ Provides social network analysis for bunk request processing with support for
 family and school relationships. All edges are informational only - used for
 confidence scoring and name disambiguation, not for creating new requests."""
 
+from collections.abc import Collection
 from enum import Enum
 from itertools import batched
 from typing import Any
@@ -21,6 +22,9 @@ from ..data.repositories.session_repository import SessionRepository
 from ..resolution.interfaces import ResolutionResult
 
 logger = get_logger(__name__)
+
+# How many candidates for one name go on to the AI. Rank first, then cut.
+MAX_CANDIDATES = 10
 
 
 class RelationshipType(Enum):
@@ -200,10 +204,12 @@ class SocialGraph:
                 person_cm_id = person.cm_id
                 attendee_data[person_cm_id] = attendee
 
+                # Every child of the session is a node, with or without ties: the ranking reads "in this session" from it
+                graph.add_node(person_cm_id)
                 # Store gender on graph node for gender-aware filtering
                 gender = getattr(person, "gender", None)
                 if gender:
-                    graph.add_node(person_cm_id, gender=gender)
+                    graph.nodes[person_cm_id]["gender"] = gender
 
                 # Group by household (from expanded person)
                 household_id = getattr(person, "household_id", None)
@@ -428,14 +434,21 @@ class SocialGraph:
         self._stats[session_cm_id] = stats
 
     async def enhance_resolution(
-        self, resolution: ResolutionResult, requester_cm_id: int, session_cm_id: int
+        self,
+        resolution: ResolutionResult,
+        requester_cm_id: int,
+        session_cm_id: int,
+        asked_back_cm_ids: Collection[int] = (),
     ) -> ResolutionResult:
         """Enhance an ambiguous resolution using social graph analysis.
+
+        Every candidate is ranked, the children of this session in front, and then the first ten are kept.
 
         Args:
             resolution: The ambiguous resolution result
             requester_cm_id: The person making the request
             session_cm_id: The session context
+            asked_back_cm_ids: Children whose own settled requests name the requester, ranked first in their session
 
         Returns:
             Enhanced resolution result with social signals
@@ -455,7 +468,7 @@ class SocialGraph:
         # Analyze each candidate
         enhanced_candidates = []
 
-        for candidate in resolution.candidates[:10]:  # Top 10 — cross-session candidates now included
+        for candidate in resolution.candidates:  # cross-session candidates included (#866)
             social_signals = self.get_social_signals(requester_cm_id, candidate.cm_id, session_cm_id)
 
             # Create enhanced person with social metadata
@@ -481,11 +494,13 @@ class SocialGraph:
         requester_gender = graph.nodes[requester_cm_id].get("gender") if requester_cm_id in graph.nodes else None
         is_ag = self.session_types.get(session_cm_id) == "ag"
 
-        def _sort_key(p: Person) -> tuple[int, int, int, float]:
+        def _sort_key(p: Person) -> tuple[bool, bool, int, int, int, float]:
             gender_penalty = 0
             if requester_gender and not is_ag and p.gender:
                 gender_penalty = 0 if p.gender == requester_gender else 1
             return (
+                p.cm_id not in graph,
+                p.cm_id not in asked_back_cm_ids,
                 gender_penalty,
                 p.metadata.get("social_distance", 999),
                 -p.metadata.get("mutual_connections", 0),
@@ -495,7 +510,7 @@ class SocialGraph:
         enhanced_candidates.sort(key=_sort_key)
 
         # Update resolution with enhanced candidates
-        resolution.candidates = enhanced_candidates
+        resolution.candidates = enhanced_candidates[:MAX_CANDIDATES]
 
         # Add enhancement metadata
         if not resolution.metadata:
@@ -727,6 +742,7 @@ class SocialGraph:
         mutual_request_cm_ids: set[int],
         requester_gender: str | None = None,
         is_ag_session: bool = False,
+        asked_back_cm_ids: Collection[int] = (),
     ) -> tuple[tuple[int, float, str] | None, list[Person]]:
         """Attempt to auto-resolve ambiguous candidates using social signals.
 
@@ -752,11 +768,13 @@ class SocialGraph:
             mutual_request_cm_ids: Set of candidate cm_ids that have mutual requests
             requester_gender: Requester's gender ("M"/"F"/"Other") for gender-aware scoring
             is_ag_session: True if this is an all-gender session (skip gender filtering)
+            asked_back_cm_ids: Children whose own settled requests name the requester. They go first in their
+                session on the list; no score, so asking back never settles a name without review
 
         Returns:
             Tuple of:
             - auto_result: (resolved_cm_id, confidence, method) if auto-resolved, else None
-            - ranked_candidates: All candidates sorted by social score (highest first)
+            - ranked_candidates: All candidates, this session's first, then who asked back, then by social score
         """
         # Check if enabled
         if not config.get("enabled", True):
@@ -815,10 +833,11 @@ class SocialGraph:
             return ((best_candidate.cm_id, confidence, "social_graph_auto"), sorted_candidates)
 
         # Can't auto-resolve - needs AI disambiguation
-        # But still return ranked candidates so Phase 3 gets TOP 5 by relevance
+        # But still return ranked candidates so Phase 3 gets them by relevance, this session's in front
         logger.debug(
             f"Smart resolution skipped for '{name}': "
             f"score={best_score:.1f}, diff={score_diff:.1f}, conf={confidence:.2f} "
             f"(needs: diff>={threshold}, score>={min_connections}, conf>={min_confidence})"
         )
-        return (None, sorted_candidates)
+        graph = self.graphs.get(session_cm_id) or ()
+        return (None, sorted(sorted_candidates, key=lambda c: (c.cm_id not in graph, c.cm_id not in asked_back_cm_ids)))

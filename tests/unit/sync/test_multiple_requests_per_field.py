@@ -65,6 +65,7 @@ class TestMultipleRequestsPerField:
         result.metadata = {}
         result.is_ambiguous = len(result.candidates) > 1
         result.is_resolved = result.person is not None
+        result.rests_on_a_parents_name = False
         # Ignore is_ambiguous in kwargs as it's computed
         if "is_ambiguous" in kwargs:
             kwargs.pop("is_ambiguous")

@@ -428,7 +428,7 @@ If no fast path resolved the name, try strategies in order. First confident matc
 #### Strategy 1: Exact Match (`resolution/strategies/exact_match.py`)
 
 - First+Last name DB lookup (case-insensitive)
-- Parent surname fallback: "Emma Smith" matches "Emma Johnson" if parent is Smith
+- Parent surname fallback: "Emma Smith" matches "Emma Johnson" if parent is Smith. The later strategies still look for a child who fits by her own name ("Emily Smith"): the one in the requester's session is meant (else the one in another session of the requester), and if both are, both stay as candidates for the friend graph, then staff (the AI is not asked). A parent's name that only sounds alike (phonetic step) counts for a child of the requester's own sessions only, and not for a child whose own last name sounds like it
 - Session validation:
 
 | Scenario | Confidence |
@@ -493,7 +493,7 @@ For cases still ambiguous after the pipeline, if NetworkX analyzer is configured
 
 - Analyze social connections between requester and candidates
 - Smart resolve if connection strength margin ≥ 0.1 between candidates
-- Otherwise rank candidates by social score (Phase 3 shows the model the top 10)
+- Otherwise rank all candidates, the requester's session in front, then whoever asked for the requester, then by social score, and only then keep ten for the model. Children of other sessions stay, lower (#866). Phase 2's own first-name lists are cut the same way, with the requester herself last. Having asked back only moves a child up the list; it adds no score, so it never settles a name without review
 
 ### Disposition Rules
 
@@ -563,11 +563,16 @@ See the six parse prompt templates under `config/prompts/parse_*.txt` for the AI
 
 Only invoked for ambiguous results that have candidates but couldn't be uniquely resolved.
 
+A list that rests on a parent's last name (`ResolutionResult.rests_on_a_parents_name`: two children with such a parent, or one such child and one who fits by her own name) skips this phase. The AI is never told parents' names, so it can't know why those children fit. If the friend graph doesn't settle the name, it waits for staff (PENDING).
+
 ```text
 For each ambiguous resolution:
     │
     ├─ Build context (ContextBuilder.build_disambiguation_context):
     │   ├─ target_name and Phase 2's candidates cut to 10 (no second search)
+    │   ├─ Per candidate: name, school, grade, age. On a list of several, also the
+    │   │   friend-graph distance and friends in common; on a list with one child,
+    │   │   which skips the friend graph, her city and congregation. Never parents' names
     │   ├─ Requester name, school, and the name of the session the request is for
     │   │   ("Unknown" when there is none)
     │   ├─ The other names in the same answer
@@ -792,7 +797,7 @@ Known resolution gaps (unchanged from prior analysis):
 - **Input normalization**: " Noah Johnson" (leading whitespace), "EMMA CHEN" (all-caps).
 - **AI misparses from notes**: "AG-identified campers" — staff shorthand parsed as person names.
 - **NOT_BUNK_WITH misparses**: categorical exclusions (demographic or trait references) parsed as person target names from bunking_notes. These are category references, not individuals. Addressed by PR #891: now emitted as a single PENDING staff-review record with `ambiguity_reason="no_named_individual"` rather than an invented target name.
-- **Parent surname index empty**: no surnames were loaded in the v3.11 run. The parent surname fallback path in ExactMatchStrategy is effectively dead code. Likely a cache initialization bug.
+- ~~**Parent surname index empty**~~: fixed. It was no cache bug: `parent_names` is a JSON column, so PocketBase's client returns a list, and `Person.parents` read only JSON text and answered "no parents" for every child. Test it from a real SDK `Record`, not from a JSON string.
 
 ---
 

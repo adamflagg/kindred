@@ -627,6 +627,49 @@ class TestMutualRequestWiring:
 
         assert mutual_ids == set()
 
+    @pytest.mark.asyncio
+    async def test_a_child_who_asked_back_is_passed_on_for_an_unsettled_name(self):
+        """100 wrote "Marlowe" and two fit; 300's own settled request names 100.
+
+        The mutual lookup needs both names settled, so it cannot help here.
+        """
+        candidate1 = _create_person(cm_id=300, first_name="Marlowe", last_name="Vukovic")
+        candidate2 = _create_person(cm_id=400, first_name="Marlowe", last_name="Voss")
+        unsettled = ResolutionCase(
+            _create_parse_result(
+                parsed_requests=[_create_parsed_request(target_name="Marlowe", request_type=RequestType.BUNK_WITH)],
+                parse_request=_create_parse_request(requester_cm_id=100, session_cm_id=1000),
+            )
+        )
+        unsettled.resolution_results = [
+            _create_resolution_result(person=None, confidence=0.0, candidates=[candidate1, candidate2])
+        ]
+        asked_back = ResolutionCase(
+            _create_parse_result(
+                parsed_requests=[_create_parsed_request(target_name="Person 100", request_type=RequestType.BUNK_WITH)],
+                parse_request=_create_parse_request(requester_cm_id=300, session_cm_id=1000),
+            )
+        )
+        asked_back.resolution_results = [
+            _create_resolution_result(person=_create_person(cm_id=100), confidence=0.95, method="exact_match")
+        ]
+
+        networkx_analyzer = Mock()
+        networkx_analyzer.enhance_resolution = AsyncMock(side_effect=lambda resolution, **kw: resolution)
+        networkx_analyzer.smart_resolve_candidates = Mock(return_value=(None, [candidate1, candidate2]))
+        networkx_analyzer.graphs = {}
+        networkx_analyzer.session_types = {}
+        service = Phase2ResolutionService(resolution_pipeline=Mock(), networkx_analyzer=networkx_analyzer)
+
+        await service._enhance_with_networkx([unsettled, asked_back])
+
+        ranking = networkx_analyzer.enhance_resolution.call_args.kwargs
+        smart = networkx_analyzer.smart_resolve_candidates.call_args.kwargs
+        assert ranking.get("asked_back_cm_ids") == {300}
+        assert smart.get("asked_back_cm_ids") == {300}
+        # Only the order: the mutual bonus could settle the name without review
+        assert smart["mutual_request_cm_ids"] == set()
+
 
 class TestPhase2ResolutionServiceMetadata:
     """Tests for metadata preservation"""

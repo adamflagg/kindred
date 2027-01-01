@@ -183,9 +183,10 @@ def _phase3_reasoning_text(p3_reasoning: Any) -> str | None:
 def needs_phase3(rr: ResolutionResult) -> bool:
     """Return True if this resolution result should proceed to Phase 3 disambiguation.
 
-    Age-preference requests are excluded — they are staff-reviewed, not AI-resolved.
+    Age-preference requests are excluded — they are staff-reviewed, not AI-resolved. So are names that fit by a
+    parent's last name, which the AI is not told.
     """
-    return not rr.is_resolved and rr.method != RequestType.AGE_PREFERENCE.value
+    return not rr.is_resolved and rr.method != RequestType.AGE_PREFERENCE.value and not rr.rests_on_a_parents_name
 
 
 class EnrollmentLoadError(RuntimeError):
@@ -657,6 +658,7 @@ class RequestOrchestrator:
         self.resolution_pipeline.set_person_sessions(
             self._person_sessions, self._sessions_over, self._enrolled_sessions
         )
+        self.phase2_service.set_person_sessions(self._person_sessions)
         self.conflict_detector.set_enrolled_sessions(self._enrolled_sessions)
         self.request_builder.all_gender_sessions = self._all_gender_sessions
 
@@ -1382,7 +1384,7 @@ class RequestOrchestrator:
                             }
                             for c in (rr.candidates or [])
                         ]
-                        if ran_phase3
+                        if ran_phase3 and not rr.rests_on_a_parents_name
                         else []
                     )
                     # Phase 3 metadata: ai_confidence, reason, candidates_considered
