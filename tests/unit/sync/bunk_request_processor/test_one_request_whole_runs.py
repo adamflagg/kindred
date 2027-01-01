@@ -5,12 +5,11 @@ from typing import Any
 
 import pytest
 
-from .test_first_name_alone_waits import (
-    FORM,
-    QUIANA,
-    _no_ai,  # noqa: F401 -- autouse here too
+from .test_changed_answers import _no_ai  # noqa: F401 -- autouse here too
+from .test_first_name_alone_waits import QUIANA, _Summer
+from .test_form_and_dropdown_age import FORM
+from .test_friend_in_second_session import (
     _run,
-    _Summer,
     _the_ai_reads_one_name_per_line,  # noqa: F401 -- autouse here too
 )
 

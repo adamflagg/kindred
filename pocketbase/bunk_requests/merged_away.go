@@ -132,7 +132,7 @@ func takeOff(app core.App, kept *core.Record, leaving []string, alsoChange func(
 	}))
 
 	metadata := map[string]any{}
-	if err := kept.UnmarshalJSONField("metadata", &metadata); err != nil || metadata == nil {
+	if readErr := kept.UnmarshalJSONField("metadata", &metadata); readErr != nil || metadata == nil {
 		metadata = map[string]any{}
 	}
 	before, _ := json.Marshal(metadata)
@@ -141,21 +141,21 @@ func takeOff(app core.App, kept *core.Record, leaving []string, alsoChange func(
 	if after, _ := json.Marshal(metadata); !bytes.Equal(before, after) {
 		kept.Set("metadata", metadata)
 	}
-	if err := app.Save(kept); err != nil {
-		return err
+	if saveErr := app.Save(kept); saveErr != nil {
+		return fmt.Errorf("save request %s: %w", kept.Id, saveErr)
 	}
 	if len(leaving) == 0 {
 		return nil
 	}
-	if err := unlink(app, kept.Id, leaving); err != nil {
-		return err
+	if unlinkErr := unlink(app, kept.Id, leaving); unlinkErr != nil {
+		return unlinkErr
 	}
 	parent, err := app.FindRecordById("bunk_requests", kept.GetString("merged_into"))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
-		return err
+		return fmt.Errorf("find the request %s is behind: %w", kept.Id, err)
 	}
 	return takeOff(app, parent, leaving, func(map[string]any) {})
 }
@@ -197,15 +197,7 @@ func takeBack(kept *core.Record, metadata map[string]any, leaving []string) {
 	}
 	if name, _ := taken["name"].(map[string]any); leaves(name["by"]) {
 		delete(taken, "name")
-		metadata["first_name_not_enough"] = name["note"]
-		was, _ := name["was"].([]any)
-		now, _ := name["now"].([]any)
-		// An enrollment job may have changed it since, and then that stands.
-		if len(was) == 2 && len(now) == 2 &&
-			kept.GetString("status") == now[0] && kept.GetString("disposition_reason") == now[1] {
-			kept.Set("status", was[0])
-			kept.Set("disposition_reason", was[1])
-		}
+		waitAgain(kept, metadata, name)
 	}
 	surest := 0.0
 	for _, source := range sources {
@@ -221,6 +213,19 @@ func takeBack(kept *core.Record, metadata map[string]any, leaving []string) {
 		for _, key := range writtenByAJoin {
 			delete(metadata, key)
 		}
+	}
+}
+
+// waitAgain gives a request written with a first name alone its own status back: the answer with the fuller
+// name is gone. An enrollment job may have changed it since, and then that stands.
+func waitAgain(kept *core.Record, metadata, name map[string]any) {
+	metadata["first_name_not_enough"] = name["note"]
+	was, _ := name["was"].([]any)
+	now, _ := name["now"].([]any)
+	if len(was) == 2 && len(now) == 2 &&
+		kept.GetString("status") == now[0] && kept.GetString("disposition_reason") == now[1] {
+		kept.Set("status", was[0])
+		kept.Set("disposition_reason", was[1])
 	}
 }
 

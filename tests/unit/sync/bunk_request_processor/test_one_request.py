@@ -89,7 +89,8 @@ def night(store: _Store, *requests: BunkRequest) -> Any:
 
 def metadata(row: dict[str, Any]) -> dict[str, Any]:
     value = row["metadata"]
-    return json.loads(value) if isinstance(value, str) else value
+    decoded: dict[str, Any] = json.loads(value) if isinstance(value, str) else value
+    return decoded
 
 
 def live(store: _Store) -> list[dict[str, Any]]:
@@ -507,7 +508,7 @@ def test_a_request_that_could_not_be_hidden_is_joined_by_the_next_run() -> None:
     def refuse(*_: Any) -> Any:
         raise RuntimeError("busy")
 
-    table.update = refuse  # type: ignore[method-assign]
+    table.update = refuse  # type: ignore[method-assign, assignment]
     try:
         run = night(store, ask(FORM))
     finally:

@@ -1163,6 +1163,7 @@ func TestReconcileRequestLifecycle_KeepsAStaffEditMadeDuringTheRun(t *testing.T)
 
 // The processor hides the weaker of two answers' requests itself. That is not staff's work, and a merge is.
 func TestIsStaffWork_OnlyAMergeByStaff(t *testing.T) {
+	t.Parallel()
 	col := core.NewBaseCollection("bunk_requests")
 	col.Fields.Add(&core.TextField{Name: "merged_into"}, &core.JSONField{Name: "metadata"},
 		&core.JSONField{Name: "source_fields"})
