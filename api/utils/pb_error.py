@@ -130,5 +130,10 @@ def _is_outage(error: Exception) -> bool:
         return all(_is_outage(inner) for inner in error.exceptions)
     if isinstance(error, ClientResponseError):
         return pb_error_to_http(error).status_code == 502
-    # The settings loader's own name for a read that failed.
-    return isinstance(error, DatabaseUnavailableError)
+    if isinstance(error, DatabaseUnavailableError):
+        # The settings loader gives every failure of its read this name, a refusal and a bug included, so its cause
+        # decides. A 404 there means the loader could not sign in yet; for a setting that is missing it raises another.
+        cause = error.__cause__
+        never_signed_in = isinstance(cause, ClientResponseError) and cause.status == 404
+        return never_signed_in or not isinstance(cause, Exception) or _is_outage(cause)
+    return False

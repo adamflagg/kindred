@@ -88,16 +88,39 @@ def test_a_run_that_could_not_be_read_is_not_called_missing(method: str, path: s
         assert resp.json() == {"detail": "Solver run not found"}
 
 
-def test_the_score_answers_502_when_the_settings_cannot_be_read() -> None:
+def _unreadable_settings(cause: Exception | None) -> DatabaseUnavailableError:
+    """What the settings loader raises: it gives every failure of its read this one name, with the real one as cause."""
+    error = DatabaseUnavailableError("down")
+    error.__cause__ = cause
+    return error
+
+
+@pytest.mark.parametrize(
+    ("cause", "answer"),
+    [
+        (None, 502),
+        (_error(500), 502),
+        (_error(0), 502),
+        # The loader never managed to sign in, so PocketBase showed it an empty table.
+        (_unreadable_settings(_error(404)), 502),
+        (_error(400), 500),
+        (_error(403), 500),
+        (ValueError("a bug of ours"), 500),
+    ],
+    ids=["no-cause", "500", "no-answer", "never-signed-in", "400", "403", "bug"],
+)
+def test_the_score_answers_502_only_when_an_outage_kept_the_settings_from_being_read(
+    cause: Exception | None, answer: int
+) -> None:
     from api.routers.scenarios import router
 
     with (
         patch("api.routers.scenarios.snapshot_session_input", AsyncMock(return_value=SimpleNamespace())),
-        patch("api.routers.scenarios.current_settings", side_effect=DatabaseUnavailableError("down")),
+        patch("api.routers.scenarios.current_settings", side_effect=_unreadable_settings(cause)),
     ):
         resp = _client(router).get("/api/scenarios/score", params={"session_id": 1000001, "year": 2026})
 
-    assert resp.status_code == 502, resp.text
+    assert resp.status_code == answer, resp.text
 
 
 def _roster(error: Exception) -> Any:
