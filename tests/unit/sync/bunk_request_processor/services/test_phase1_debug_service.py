@@ -175,13 +175,14 @@ class TestPhase1DebugServiceParseSelectedRecords:
         ]
         mock_dependencies["debug_repo"].save_result.return_value = "debug_new"
 
-        # Delete old cached result before saving new
         mock_dependencies["debug_repo"].delete_by_original_request.return_value = True
 
         await debug_service.parse_selected_records(["orig_req_1"], force_reparse=True)
 
-        # Verify old cache was deleted
-        mock_dependencies["debug_repo"].delete_by_original_request.assert_called_once_with("orig_req_1")
+        # Verify old cache was deleted, and only that
+        mock_dependencies["debug_repo"].delete_by_original_request.assert_called_once_with(
+            "orig_req_1", keep="debug_new"
+        )
 
         # Verify Phase 1 was called
         mock_dependencies["phase1_service"].batch_parse.assert_called_once()
@@ -190,7 +191,7 @@ class TestPhase1DebugServiceParseSelectedRecords:
     async def test_reparse_goes_on_when_an_old_result_could_not_be_deleted(
         self, debug_service: Phase1DebugService, mock_dependencies: dict[str, Mock]
     ) -> None:
-        """The results deleted before the failure are gone, so stopping there would lose them for nothing."""
+        """The new result is saved by then: stopping there would leave the next answer unsaved for nothing."""
         from bunking.sync.bunk_request_processor.core.models import ParseResult
 
         ids = ["orig_req_1", "orig_req_2"]

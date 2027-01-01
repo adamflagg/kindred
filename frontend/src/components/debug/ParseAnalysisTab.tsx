@@ -34,7 +34,7 @@ import { ParseAnalysisFilters } from './ParseAnalysisFilters'
 import { ParseAnalysisGroupedList } from './ParseAnalysisGroupedList'
 import { ParseAnalysisDetail } from './ParseAnalysisDetail'
 import { SOURCE_FIELD_LABELS } from './types'
-import type { SourceFieldType, FieldParseResult } from './types'
+import type { CamperGroupedRequests, SourceFieldType, FieldParseResult } from './types'
 import { askConfirm } from '../../kit/confirm'
 
 interface Session {
@@ -44,6 +44,11 @@ interface Session {
   session_type?: string
   parent_id?: number | null
 }
+
+/** Once each, as the server reads them: one AI call per answer. */
+const answerIdsOf = (campers: CamperGroupedRequests[]) => [
+  ...new Set(campers.flatMap((camper) => camper.fields.map((f) => f.original_request_id))),
+]
 
 export function ParseAnalysisTab() {
   const currentYear = useYear()
@@ -152,33 +157,36 @@ export function ParseAnalysisTab() {
     setSelectedCamperCmId(cmId)
   }
 
-  // Handle camper-level reparse (reparses all visible fields for that camper)
-  const handleReparseCamper = async (cmId: number) => {
-    const camper = groupedData?.items.find((c) => c.requester_cm_id === cmId)
-    if (!camper) return
-
-    // Get fields to reparse (already filtered by sourceField from API)
-    const ids = camper.fields.map((f) => f.original_request_id)
+  // Reads these answers again and says how many were read, and how many were not. The server leaves the rest
+  // out when the AI is away, so a failed one is any that did not come back read.
+  const reparse = async (campers: CamperGroupedRequests[], noun: 'field' | 'request') => {
+    const cmIds = campers.map((c) => c.requester_cm_id)
+    const ids = answerIdsOf(campers)
     if (ids.length === 0) return
 
-    setReparsingCmIds((prev) => new Set(prev).add(cmId))
-
+    setReparsingCmIds((prev) => new Set([...prev, ...cmIds]))
     try {
-      await parsePhase1Mutation.mutateAsync({
+      const { results } = await parsePhase1Mutation.mutateAsync({
         original_request_ids: ids,
         force_reparse: true,
       })
-      toast.success(`Reparsed ${ids.length} field${ids.length !== 1 ? 's' : ''}`)
+      const read = results.filter((r) => r.is_valid).length
+      const failed = ids.length - read
+      const words = `Reparsed ${read} ${noun}${read !== 1 ? 's' : ''}`
+      if (failed > 0) toast.error(`${words}, ${failed} failed`)
+      else toast.success(words)
       await refetchGrouped()
     } catch {
-      toast.error('Failed to reparse')
+      toast.error(`Failed to reparse ${noun}s`)
     } finally {
-      setReparsingCmIds((prev) => {
-        const next = new Set(prev)
-        next.delete(cmId)
-        return next
-      })
+      setReparsingCmIds((prev) => new Set([...prev].filter((id) => !cmIds.includes(id))))
     }
+  }
+
+  // Handle camper-level reparse (reparses all visible fields for that camper)
+  const handleReparseCamper = async (cmId: number) => {
+    const camper = groupedData?.items.find((c) => c.requester_cm_id === cmId)
+    if (camper) await reparse([camper], 'field')
   }
 
   // Handle camper-level clear (clears all debug results for that camper's visible fields)
@@ -217,21 +225,11 @@ export function ParseAnalysisTab() {
     () => filterByRequesterName(groupedData?.items ?? [], searchQuery),
     [groupedData?.items, searchQuery]
   )
-  // Once each, as the server reads them, so the count is the number of AI calls
-  const listedAnswerIds = useMemo(
-    () => [
-      ...new Set(
-        listedCampers.flatMap((camper) => camper.fields.map((f) => f.original_request_id))
-      ),
-    ],
-    [listedCampers]
-  )
+  // The number of AI calls, for the button and the question
+  const listedCount = useMemo(() => answerIdsOf(listedCampers).length, [listedCampers])
 
   // Handle bulk reparse (the answers of the campers listed). It asks first: with nothing picked that is the whole season
   const handleReparseAll = async () => {
-    const ids = listedAnswerIds
-    if (ids.length === 0) return
-
     const search = searchQuery.trim()
     const picked = [
       sessionCmId === null
@@ -241,26 +239,13 @@ export function ParseAnalysisTab() {
       ...(search ? [`search “${search}”`] : []),
     ].join(', ')
     const yes = await askConfirm({
-      title: `Reparse ${ids.length} answer${ids.length !== 1 ? 's' : ''}?`,
+      title: `Reparse ${listedCount} answer${listedCount !== 1 ? 's' : ''}?`,
       message: `For ${currentYear}: ${picked}. The AI reads each answer again, one AI call per answer.`,
       confirmLabel: 'Reparse Answers',
     })
     if (!yes) return
 
-    setReparsingCmIds(new Set(listedCampers.map((c) => c.requester_cm_id)))
-
-    try {
-      await parsePhase1Mutation.mutateAsync({
-        original_request_ids: ids,
-        force_reparse: true,
-      })
-      toast.success(`Reparsed ${ids.length} requests`)
-      await refetchGrouped()
-    } catch {
-      toast.error('Failed to reparse requests')
-    } finally {
-      setReparsingCmIds(new Set())
-    }
+    await reparse(listedCampers, 'request')
   }
 
   // Handle scoped clear (visible items only)
@@ -320,7 +305,7 @@ export function ParseAnalysisTab() {
         onClearAll={handleClearAll}
         isReparsing={parsePhase1Mutation.isPending}
         isClearing={clearMutation.isPending}
-        selectedCount={listedAnswerIds.length}
+        selectedCount={listedCount}
       />
 
       {/* Two-panel layout: Camper list (left) + Detail (right) */}

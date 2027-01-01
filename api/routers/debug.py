@@ -1362,13 +1362,16 @@ async def run_phase1(
     try:
         debug_service = await get_phase1_debug_service()
         results = await debug_service.parse_selected_records(body.original_request_ids)
+        # With the AI away it stops early, so a failed one is any that did not come back read
+        parsed = {r["original_request_id"] for r in results if r["is_valid"]}
 
         return PhaseRunResponse(
             success=True,
             phase="phase1",
             dry_run=True,
             results={
-                "parsed_count": len(results),
+                "parsed_count": len(parsed),
+                "failed_count": len(set(body.original_request_ids) - parsed),
                 "total_tokens": sum(r.get("token_count", 0) or 0 for r in results),
             },
         )
