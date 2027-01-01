@@ -144,9 +144,7 @@ class _Work:
         )
 
 
-NOT_RUNNING_MESSAGE: Final = (
-    "This session was cancelled this season: cancel the request or move it to a session that runs"
-)
+NOT_RUNNING_MESSAGE: Final = "This session was cancelled: cancel the request or move it to a session that runs"
 
 
 def session_not_running(rules: AidRules, session_cm_id: int | None, ag_parent_cm_id: int | None = None) -> bool:

@@ -1184,8 +1184,8 @@ def _cancellation_out(c: Cancellation) -> CancellationOut:
 
 def _candidates(request: RequestRecord, sessions: Mapping[int, SessionRow]) -> list[SessionCandidateOut]:
     """Session not settled (§6.2; read 4): the sessions intake found for an unmatched request, each once, named from
-    the season's sessions ("Session <id>" for one the season lacks). A settled request lists none, whatever its old
-    flag still says."""
+    the season's sessions ("Session <id>" for one the season lacks), less any cancelled since. A settled request lists
+    none, whatever its old flag still says."""
     if request.status != STATUS_UNMATCHED:
         return []
     ids: list[int] = []
@@ -1199,7 +1199,7 @@ def _candidates(request: RequestRecord, sessions: Mapping[int, SessionRow]) -> l
         if not isinstance(candidates, list):
             continue
         ids.extend(c for c in candidates if isinstance(c, int) and not isinstance(c, bool))
-    found = list(dict.fromkeys(ids))
+    found = [i for i in dict.fromkeys(ids) if i not in sessions or not sessions[i].cancelled]
     # The Camperships session order (owner Q8); a session the season lacks sits last.
     ordered = session_order([sessions[i] for i in found if i in sessions]) + [i for i in found if i not in sessions]
     return [

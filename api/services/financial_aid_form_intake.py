@@ -636,7 +636,9 @@ class _Explainer:
             rounds,
             cancelled=request.id in self.cancelled,
         )
-        candidates = _candidates(request) if request.status == STATUS_UNMATCHED else []
+        candidates = (
+            [c for c in _candidates(request) if c not in self.called_off] if request.status == STATUS_UNMATCHED else []
+        )
         status: BecameStatus = _STATUS_WORDS.get(request.status, "withdrawn")
         if request.status in _LIVE and request.id in self.cancelled:
             status = "cancelled"

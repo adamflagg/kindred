@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import pytest
 
 from api.services.financial_aid_casework_service import CaseworkValidationError, FinancialAidCaseworkService
+from api.services.financial_aid_decisions_service import _candidates
 from api.services.financial_aid_development_repository import DevelopmentRepository, development_history_cache
 from api.services.financial_aid_form_intake import FormIntakeService
 from api.services.financial_aid_google_form import response_session
@@ -148,6 +149,23 @@ async def test_staff_cannot_settle_or_add_a_request_on_a_cancelled_session() -> 
         await casework.resolve_session(_form_request(store).id, STARTER_1, "Family moved", "registrar@example.com")
     with pytest.raises(CaseworkValidationError, match="that session was cancelled"):
         await casework.add_request(YEAR, JOHNSON, EMMA, STARTER_1, 600.0, "Second program", "registrar@example.com")
+
+
+@pytest.mark.asyncio
+async def test_a_session_cancelled_since_the_last_intake_is_no_choice_for_an_unsettled_request() -> None:
+    store = make_store()
+    store.fa_rows = [summer(EMMA, JOHNSON, "Not sure yet", 2500.0)]
+    register(store, EMMA, JOHNSON, SESSION_2, day="2026-10-05")
+    register(store, EMMA, JOHNSON, STARTER_1, day="2026-10-05")
+    await build(store)
+    request = _form_request(store)
+    (became,) = (await _row(store, EMMA)).became
+    assert sorted(became.candidate_session_cm_ids) == [SESSION_2, STARTER_1]
+    cancel(store, STARTER_1)
+    (became,) = (await _row(store, EMMA)).became
+    assert became.candidate_session_cm_ids == [SESSION_2]
+    offered = _candidates(request, {s.cm_id: s for s in store.sessions})
+    assert [c.session_cm_id for c in offered] == [SESSION_2]
 
 
 @pytest.mark.asyncio
