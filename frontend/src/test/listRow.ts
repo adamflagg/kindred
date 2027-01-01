@@ -8,8 +8,9 @@ export function listRowOf(el: HTMLElement): HTMLElement {
 }
 
 /** Each of these stands in one and the same row, in this order from left to right. */
-export function expectOneRow(...els: HTMLElement[]): void {
-  const row = listRowOf(els[0]!)
+export function expectOneRow(first: HTMLElement, ...rest: HTMLElement[]): void {
+  const row = listRowOf(first)
+  const els = [first, ...rest]
   els.forEach((el, i) => {
     expect(listRowOf(el)).toBe(row)
     const before = els[i - 1]
