@@ -28,6 +28,8 @@ Routers should be thin. If a router accumulates logic, extract to `bunking/` and
 
 **Never use `raise HTTPException(status_code=500, detail=str(e))`** — that leaks internals to clients. Let the global handler catch it.
 
+**A new router says `APIRouter(..., route_class=PocketBaseRoute)`** (`api/utils/pb_error.py`): PocketBase being down then answers 502 instead of 500, and the browser tries a read again only on 502, 503 and 504. `financial_aid` and `internal` are left out on purpose; `tests/unit/api/routers/test_failed_read_answers_502.py` says why and fails for a router that forgets.
+
 ## Routing
 
 Caddy uses an **inverse routing pattern**: specific PocketBase paths (`/api/collections/*`, `/api/files/*`, `/api/realtime`, `/api/custom/*`, `/api/settings`, `/api/logs/*`, `/api/backups/*`, `/api/batch`, `/api/oauth2-redirect`) go to PocketBase; `/api/internal/*` is answered 403 at the edge (service-to-service only, and the auth middleware requires the shared `X-Kindred-Internal-Secret` header there: `INTERNAL_API_SECRET`, held only by the PocketBase and API containers; unset answers 503, wrong or missing 401; Go callers build requests with `fastapi.NewInternalRequest`; `start_dev.sh` generates a local value into `.env`); everything else under `/api/*` goes to FastAPI. New FastAPI endpoints automatically work — no Caddy enumeration needed.

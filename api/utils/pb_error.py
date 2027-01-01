@@ -33,10 +33,14 @@ redirect that wouldn't fix the underlying problem.
 """
 
 import logging
+from collections.abc import Callable, Coroutine
+from typing import Any
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Request, Response
+from fastapi.routing import APIRoute
 from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
+from bunking.config.errors import DatabaseUnavailableError
 from bunking.pocketbase_batch import (
     BatchError,
     BatchRequestFailedError,
@@ -93,3 +97,38 @@ def _status_to_http(status: int) -> HTTPException:
     # Fallback for unexpected statuses (e.g. 429 rate-limited, other non-standard codes)
     logger.warning("PocketBase answered an unexpected status %d", status)
     return HTTPException(status_code=502, detail="Upstream service error")
+
+
+class PocketBaseRoute(APIRoute):
+    """Answers 502 when PocketBase fails under an endpoint that did not handle it, so the browser asks a read once more.
+
+    `frontend/src/utils/queryRetry.ts` retries a read on 502, 503 and 504; the global handler's 500 is final. A 4xx
+    nobody mapped stays that 500: it is a fault in our own query, which asking again does not mend, and a 403 or 404
+    would tell staff they may not see the page, or that it does not exist.
+
+    Use it as `APIRouter(route_class=PocketBaseRoute)`.
+    """
+
+    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
+        handler = super().get_route_handler()
+
+        async def answer(request: Request) -> Response:
+            try:
+                return await handler(request)
+            except (ClientResponseError, DatabaseUnavailableError, ExceptionGroup) as error:
+                if not _is_outage(error):
+                    raise
+                logger.exception("PocketBase failed on %s %s", request.method, request.url.path)
+                raise _status_to_http(502) from error
+
+        return answer
+
+
+def _is_outage(error: Exception) -> bool:
+    """Whether PocketBase failing is all that went wrong. A TaskGroup wraps what its reads raise in a group."""
+    if isinstance(error, ExceptionGroup):
+        return all(_is_outage(inner) for inner in error.exceptions)
+    if isinstance(error, ClientResponseError):
+        return pb_error_to_http(error).status_code == 502
+    # The settings loader's own name for a read that failed.
+    return isinstance(error, DatabaseUnavailableError)

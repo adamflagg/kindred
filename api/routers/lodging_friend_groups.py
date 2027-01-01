@@ -35,6 +35,7 @@ from api.services.lodging_friend_group_service import (
 )
 from api.services.lodging_repository import LodgingRepository
 from api.services.lodging_roster_service import SessionNotFoundError
+from api.utils.pb_error import PocketBaseRoute
 from bunking.auth_middleware import AuthUser, get_current_user
 from bunking.pb_ids import PBRecordId
 from bunking.rbac.dependencies import require_permission
@@ -42,7 +43,7 @@ from bunking.rbac.permissions import Permission
 
 from ..dependencies import pb
 
-router = APIRouter(prefix="/api/lodging/friend-groups", tags=["lodging"])
+router = APIRouter(prefix="/api/lodging/friend-groups", tags=["lodging"], route_class=PocketBaseRoute)
 
 
 def _service() -> LodgingFriendGroupService:

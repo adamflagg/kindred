@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends
 from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
 from api.constants.paging import PB_PAGE_SIZE
+from api.utils.pb_error import PocketBaseRoute
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
 from bunking.auth_middleware import AuthUser
@@ -58,7 +59,7 @@ from ..utils.session_metrics import get_person_from_expand, get_session_from_exp
 
 logger = get_logger(__name__)
 
-router = APIRouter(prefix="/api", tags=["validation"])
+router = APIRouter(prefix="/api", tags=["validation"], route_class=PocketBaseRoute)
 
 
 @dataclass

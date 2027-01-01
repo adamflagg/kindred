@@ -14,6 +14,7 @@ from typing import Annotated, Any
 import networkx as nx
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 
+from api.utils.pb_error import PocketBaseRoute
 from bunking.auth_middleware import AuthUser, get_current_user
 from bunking.graph.bunk_cross_scope import collect_bunk_cross_scope
 from bunking.graph.optimized_graph_builder import OptimizedSocialGraphBuilder
@@ -43,7 +44,7 @@ logger = get_logger(__name__)
 _settings = get_settings()
 GRAPH_RANDOM_SEED = _settings.graph_random_seed
 
-router = APIRouter(tags=["social-graph"])
+router = APIRouter(tags=["social-graph"], route_class=PocketBaseRoute)
 
 # The persons columns the node labels read. A column missing here comes back
 # absent and reads as None, so add one only alongside the code that reads it.

@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, Query
 
 from api.dependencies import pb
 from api.services.session_context import build_session_context
+from api.utils.pb_error import PocketBaseRoute
 from bunking.auth_middleware import AuthUser, get_current_user
 from bunking.logging_config import get_logger
 from bunking.rbac.dependencies import require_manage_for_scenario
@@ -23,7 +24,7 @@ from bunking.satisfaction.api_shape import SatisfactionResponse
 
 logger = get_logger(__name__)
 
-router = APIRouter(tags=["satisfaction"])
+router = APIRouter(tags=["satisfaction"], route_class=PocketBaseRoute)
 
 
 @router.get("/api/satisfaction", response_model=SatisfactionResponse)

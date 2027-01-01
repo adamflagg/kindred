@@ -15,12 +15,13 @@ from api.schemas.admin_audit_log import (
 )
 from api.services.admin_audit_log_lines import AuditLogLines
 from api.services.admin_audit_log_service import AdminAuditLogService
+from api.utils.pb_error import PocketBaseRoute
 from bunking.auth_middleware import AuthUser
 from bunking.rbac.dependencies import require_admin
 
 from ..dependencies import pb
 
-router = APIRouter(prefix="/api/admin/audit-log", tags=["admin-audit-log"])
+router = APIRouter(prefix="/api/admin/audit-log", tags=["admin-audit-log"], route_class=PocketBaseRoute)
 
 # Kept between requests, so only the first search reads the whole log.
 _LINES = AuditLogLines()

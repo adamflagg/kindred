@@ -10,6 +10,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
+from api.utils.pb_error import PocketBaseRoute
 from bunking.auth_middleware import AuthUser
 from bunking.logging_config import get_logger
 from bunking.pb_ids import PBRecordId
@@ -100,7 +101,7 @@ from ..utils.session_metrics import get_person_from_expand, get_session_from_exp
 
 logger = get_logger(__name__)
 
-router = APIRouter(prefix="/api/debug", tags=["debug"])
+router = APIRouter(prefix="/api/debug", tags=["debug"], route_class=PocketBaseRoute)
 
 
 def _build_parsed_intent(intent: dict[str, Any]) -> ParsedIntent:
