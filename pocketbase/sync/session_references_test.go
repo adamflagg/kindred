@@ -87,24 +87,25 @@ func TestASessionStaffNamedIsReferenced(t *testing.T) {
 	const year = 2027
 	type fields = map[string]any
 	for _, tc := range []struct {
-		name       string
-		stored     fields
-		logged     []fields // the "after" of each of the session's Audit Log entries
-		wantRetire bool
+		name    string
+		stored  fields
+		logged  []fields // the "after" of each of the session's Audit Log entries
+		wantRef string   // the field that keeps the session; "" means it is deleted
 	}{
-		{"a typed short name", fields{"short_name": "Session Two"}, []fields{{"short_name": "Session Two"}}, true},
-		{"a typed tiny name", fields{"tiny_name": "S2"}, []fields{{"tiny_name": "S2"}}, true},
+		{"a typed short name", fields{"short_name": "Session Two"},
+			[]fields{{"short_name": "Session Two"}}, "camp_sessions.short_name"},
+		{"a typed tiny name", fields{"tiny_name": "S2"}, []fields{{"tiny_name": "S2"}}, "camp_sessions.tiny_name"},
 		{"carried names, the tiny one typed over", fields{"short_name": "Session Two", "tiny_name": "S2"},
-			[]fields{{"tiny_name": "S2"}}, true},
+			[]fields{{"tiny_name": "S2"}}, "camp_sessions.tiny_name"},
 		{"typed, then the other one cleared", fields{"short_name": "Session Two"},
-			[]fields{{"short_name": "Session Two", "tiny_name": "S2"}, {"tiny_name": nil}}, true},
-		{"carried names", fields{"short_name": "Session Two", "tiny_name": "S2"}, nil, false},
+			[]fields{{"short_name": "Session Two", "tiny_name": "S2"}, {"tiny_name": nil}}, "camp_sessions.short_name"},
+		{"carried names", fields{"short_name": "Session Two", "tiny_name": "S2"}, nil, ""},
 		{"carried names staff said still fit", fields{"short_name": "Session Two"},
-			[]fields{{"names_given_for": "Session 2"}}, false},
+			[]fields{{"names_given_for": "Session 2"}}, ""},
 		{"carried names, the tiny one cleared", fields{"short_name": "Session Two"},
-			[]fields{{"tiny_name": nil}}, false},
+			[]fields{{"tiny_name": nil}}, ""},
 		{"typed, then cleared", fields{"names_given_for": "Session 2"},
-			[]fields{{"short_name": "Session Two"}, {"short_name": nil}}, false},
+			[]fields{{"short_name": "Session Two"}, {"short_name": nil}}, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -121,7 +122,7 @@ func TestASessionStaffNamedIsReferenced(t *testing.T) {
 			}
 
 			s := sweepSessions(t, app, year, 1001)
-			if !tc.wantRetire {
+			if tc.wantRef == "" {
 				if s.Stats.Deleted != 1 || existsByCMID(t, app, "camp_sessions", 1002, year) {
 					t.Error("a session with no name a person typed is a draft and must be deleted")
 				}
@@ -140,8 +141,8 @@ func TestASessionStaffNamedIsReferenced(t *testing.T) {
 				}
 			}
 			where, err := findSessionReference(app, got)
-			if err != nil || where != "camp_sessions.short_name" {
-				t.Errorf("findSessionReference = %q, %v, want camp_sessions.short_name", where, err)
+			if err != nil || where != tc.wantRef {
+				t.Errorf("findSessionReference = %q, %v, want %s", where, err, tc.wantRef)
 			}
 		})
 	}

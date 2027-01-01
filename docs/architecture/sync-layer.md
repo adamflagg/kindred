@@ -605,11 +605,12 @@ nightly sync stops deleting what CampMinder stops returning.
   and plans, scenarios, the lodging tables...) or a listed CampMinder-id field of the same season
   (aid requests and postings, bunk requests, financial transactions, lodging, Jotform...). A fee on
   the session counts too, and so does a short or tiny name a person typed, told by its Audit Log entry:
-  a name carried over from last season has none and keeps nothing. Rows the sync writes on its own do not count: a debug trace, and an enrollment snapshot that counted
-  nobody (the nightly snapshot writes one for every session, enrolled or not). A session nothing
-  references is a season-setup draft and is still deleted. If the reference check itself
-  fails, the session is retired. `TestSessionReferenceListCoversTheBootedSchema` (CI's "Session
-  reference list agreement" step) fails a new session-id field the list does not classify.
+  a name carried over from last season has none and keeps nothing. Rows the sync writes on its own do
+  not count: a debug trace, and an enrollment snapshot that counted nobody (the nightly snapshot writes
+  one for every session, enrolled or not). A session nothing references is a season-setup draft and is
+  still deleted. If the reference check itself fails, the session is retired.
+  `TestSessionReferenceListCoversTheBootedSchema` (CI's "Session reference list agreement" step) fails a
+  new session-id field the list does not classify.
 - **Un-retire is automatic.** A run that sees the row again clears `retired_at`, in an open season
   and a closed one alike (the closed-season freeze passes `retired_at` through).
 - The runs that keep their orphans (hourly, a replay of a season that is not closed) neither delete
@@ -672,6 +673,9 @@ they are written, whose own database read or write fails also fails the run: the
 the same "orphan sweep refused" heading, the rest as a failed database operation. Refresh Bunking and
 Refresh Housing stop at the first failed job, so a refused clean-up stops them. The hourly run doesn't
 sweep, so its next success replaces a failure of `attendees` on the page; `sync_runs` keeps both.
+
+The two form pulls (Jotform, the adult aid form) refuse in the same way but don't fail the run: the form's own
+last-pull line says what was refused (`massVanish` in `sync/aid_google_form_responses.go`).
 
 **The short lists have the same guard** (`sweepList`, `sync/base_sync.go`): tags, custom field definitions,
 program areas, organizational categories, positions, financial categories, payment methods, divisions,

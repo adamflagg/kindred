@@ -163,6 +163,17 @@ func (s *JotformSubmissionsSync) pullForm(
 	if err != nil {
 		return fmt.Errorf("reading the form's questions: %w", err)
 	}
+	if len(questions) == 0 {
+		// An "ok" with nothing in it, as markVanished refuses for filings. The board reads a filing's name and
+		// requests through the map resolved from these: keep what the last pull stored, or every filing goes blank.
+		stored, readErr := readQuestions(form)
+		if readErr != nil {
+			return readErr
+		}
+		if len(stored) > 0 {
+			questions = stored
+		}
+	}
 	subs, err := fetcher.FormSubmissions(ctx, formID)
 	if err != nil {
 		// Nothing written, nothing marked deleted.

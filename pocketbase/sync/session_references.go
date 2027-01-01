@@ -123,12 +123,12 @@ func findSessionReference(app core.App, session *core.Record) (string, error) {
 	if sessionIsPriced(session) {
 		return "camp_sessions.price", nil
 	}
-	named, err := sessionNamedByStaff(app, session)
+	typed, err := nameTypedByStaff(app, session)
 	if err != nil {
 		return "", err
 	}
-	if named {
-		return "camp_sessions.short_name", nil
+	if typed != "" {
+		return "camp_sessions." + typed, nil
 	}
 	collections, err := app.FindAllCollections()
 	if err != nil {
@@ -198,45 +198,41 @@ func sessionIsPriced(session *core.Record) bool {
 	return false
 }
 
-// sessionNamedByStaff reports whether the session's short or tiny name is one a person typed: work
-// nobody should lose, like a fee. The session alone does not tell. A new season's session takes last
-// season's names by itself (carry in api/services/session_names_service.py), and the past seasons were
-// filled by a script; counting those would keep every dropped draft. Those writes are nobody's, while a
-// person's save leaves an Audit Log entry holding the names it changed (seasonfacts/names.go). The log is
-// append-only, so a stored name that one of the session's entries wrote is a typed one.
-func sessionNamedByStaff(app core.App, session *core.Record) (bool, error) {
-	stored := map[string]string{}
-	for _, f := range []string{"short_name", "tiny_name"} {
-		if name := session.GetString(f); name != "" {
-			stored[f] = name
-		}
-	}
-	if len(stored) == 0 {
-		return false, nil
+// nameTypedByStaff returns which of the session's two names, short_name or tiny_name, a person typed,
+// or "" for neither. A typed one is work nobody should lose, like a fee.
+// The session alone does not tell. A new season's session takes last season's names by itself (carry in
+// api/services/session_names_service.py), and the past seasons were filled by a script; counting those
+// would keep every dropped draft. Those writes are nobody's, while a person's save leaves an Audit Log
+// entry holding the names it changed (seasonfacts/names.go). The log is append-only, so a stored name that
+// one of the session's entries wrote is a typed one.
+func nameTypedByStaff(app core.App, session *core.Record) (string, error) {
+	nameFields := []string{"short_name", "tiny_name"}
+	if session.GetString(nameFields[0]) == "" && session.GetString(nameFields[1]) == "" {
+		return "", nil
 	}
 	if _, err := app.FindCachedCollectionByNameOrId(audit.CollectionName); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return false, nil // a database without the log has no entry in it
+			return "", nil // a database without the log has no entry in it
 		}
-		return false, fmt.Errorf("finding %s: %w", audit.CollectionName, err)
+		return "", fmt.Errorf("finding %s: %w", audit.CollectionName, err)
 	}
 	entries, err := app.FindAllRecords(audit.CollectionName,
 		dbx.HashExp{"collection": "camp_sessions", "record_id": session.Id})
 	if err != nil {
-		return false, fmt.Errorf("reading the session's audit log: %w", err)
+		return "", fmt.Errorf("reading the session's audit log: %w", err)
 	}
 	for _, entry := range entries {
 		var after map[string]any
 		if err := entry.UnmarshalJSONField("after", &after); err != nil {
-			return false, fmt.Errorf("reading audit log entry %s: %w", entry.Id, err)
+			return "", fmt.Errorf("reading audit log entry %s: %w", entry.Id, err)
 		}
-		for f, name := range stored {
-			if after[f] == name {
-				return true, nil
+		for _, f := range nameFields {
+			if name := session.GetString(f); name != "" && after[f] == name {
+				return f, nil
 			}
 		}
 	}
-	return false, nil
+	return "", nil
 }
 
 func anyRow(app core.App, query string, params dbx.Params) (bool, error) {

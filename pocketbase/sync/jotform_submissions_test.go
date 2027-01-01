@@ -425,35 +425,82 @@ func TestJotformAnswerMissingMostFilingsMarksNothingDeleted(t *testing.T) {
 	}
 }
 
-// The guard holds for as long as Jotform answers with nothing, its questions too: the first such pull stores an empty
-// question list, which must not read as "never pulled" to the next. Filings already marked DELETED are not counted.
+// The guard holds for as long as Jotform answers with nothing, its questions too, and a form whose stored question
+// list is empty is not one "never pulled". Filings already marked DELETED are not counted.
 func TestJotformEmptyAnswersInARowMarkNothingDeleted(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name      string
+		questions []jotform.FormQuestion
+	}{
+		{"a form with its questions stored", defaultQuestions()},
+		{"a form with an empty question list stored", []jotform.FormQuestion{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			app := newJotformTestApp(t)
+			form := seedWeekend(t, app)
+			fake := &fakeJotform{
+				subs:      map[string][]jotform.Submission{jfFormID: filings(0, 4)},
+				questions: map[string][]jotform.FormQuestion{jfFormID: tc.questions},
+			}
+			pull := func() {
+				t.Helper()
+				if _, err := runJotform(t, app, fake); err != nil {
+					t.Fatal(err)
+				}
+			}
+			pull()
+			fake.subs[jfFormID] = filings(0, 3) // one really deleted
+			pull()
+			fake.subs[jfFormID] = nil
+			fake.questions[jfFormID] = []jotform.FormQuestion{}
+			pull()
+			pull()
+			if n := countRows(t, app, "jotform_submissions", "jotform_status = 'DELETED'"); n != 1 {
+				t.Errorf("%d filings marked deleted, want only the one before the empty answers", n)
+			}
+			rec, err := app.FindRecordById("jotform_forms", form)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := rec.GetString("last_pull_status"); !strings.HasPrefix(got, "deletes refused: 3 of 3 filings missing · ") {
+				t.Errorf("status = %q, want it to refuse 3 of 3", got)
+			}
+		})
+	}
+}
+
+// The board reads a kept filing's name and requests through the form's field map, which is resolved from its
+// questions: an answer with no questions must leave both as the last pull stored them, or every filing goes blank.
+func TestJotformAnswerWithNoQuestionsKeepsTheMapping(t *testing.T) {
 	t.Parallel()
 	app := newJotformTestApp(t)
 	form := seedWeekend(t, app)
-	fake := &fakeJotform{subs: map[string][]jotform.Submission{jfFormID: filings(0, 4)}}
-	pull := func() {
+	fake := &fakeJotform{subs: map[string][]jotform.Submission{jfFormID: filings(0, 3)}}
+	stored := func() (questions, fieldMap string) {
 		t.Helper()
 		if _, err := runJotform(t, app, fake); err != nil {
 			t.Fatal(err)
 		}
+		rec, err := app.FindRecordById("jotform_forms", form)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rec.GetString("questions"), rec.GetString("field_map")
 	}
-	pull()
-	fake.subs[jfFormID] = filings(0, 3) // one really deleted
-	pull()
+	wantQuestions, wantMap := stored()
+	if !strings.Contains(wantMap, `"bunking_request":"21"`) {
+		t.Fatalf("field_map = %s, want the bunking request mapped before the empty answer", wantMap)
+	}
 	fake.subs[jfFormID] = nil
 	fake.questions = map[string][]jotform.FormQuestion{jfFormID: {}}
-	pull()
-	pull()
-	if n := countRows(t, app, "jotform_submissions", "jotform_status = 'DELETED'"); n != 1 {
-		t.Errorf("%d filings marked deleted, want only the one before the empty answers", n)
+	questions, fieldMap := stored()
+	if questions != wantQuestions {
+		t.Errorf("questions = %s, want %s kept", questions, wantQuestions)
 	}
-	rec, err := app.FindRecordById("jotform_forms", form)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := rec.GetString("last_pull_status"); !strings.HasPrefix(got, "deletes refused: 3 of 3 filings missing · ") {
-		t.Errorf("status = %q, want it to refuse 3 of 3", got)
+	if fieldMap != wantMap {
+		t.Errorf("field_map = %s, want %s kept", fieldMap, wantMap)
 	}
 }
 
