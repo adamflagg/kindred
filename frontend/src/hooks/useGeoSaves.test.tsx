@@ -3,7 +3,7 @@
  * and a rename says when Analytics follows.
  */
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -114,6 +114,82 @@ describe.each(Object.entries(SAVES))('saving %s', (_name, useSave) => {
     expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/Try again in a minute\.$/))
     expect(toast.success).not.toHaveBeenCalled()
   })
+})
+
+describe('a save pressed without a connection', () => {
+  interface Place {
+    category: string
+    year: number
+  }
+  const HERE: Place = { category: 'school', year: 2026 }
+  const PRESSES: Array<[string, (place: Place) => () => Promise<unknown>]> = [
+    [
+      'auto-fill',
+      function useSave({ category, year }) {
+        const { mutateAsync } = useBatchResolveCoords(category, year)
+        return () => mutateAsync(undefined)
+      },
+    ],
+    [
+      'a merge',
+      function useSave({ category, year }) {
+        const { mutateAsync } = useMergeCanonical(category, year)
+        return () => mutateAsync({ canonicalName: 'Oakwod', target: 'Oakwood Academy' })
+      },
+    ],
+    [
+      'an approval',
+      function useSave({ category, year }) {
+        const { mutateAsync } = useApproveSuggested(category, year)
+        return () => mutateAsync({ canonicalName: 'Oakwood Academy' })
+      },
+    ],
+    [
+      'a rejection',
+      function useSave({ category, year }) {
+        const { mutateAsync } = useRejectSuggested(category, year)
+        return () => mutateAsync({ canonicalName: 'Oakwood Academy' })
+      },
+    ],
+  ]
+  const CASES = PRESSES.flatMap(([what, useSave]) => [
+    { what, useSave, other: 'season', next: { ...HERE, year: 2025 } },
+    { what, useSave, other: 'category', next: { ...HERE, category: 'city' } },
+  ])
+
+  it.each(CASES)(
+    '$what stays where it was pressed when another $other is open once it is back',
+    async ({ useSave, next }) => {
+      fetchWithAuth.mockImplementation(() =>
+        Promise.resolve(Response.json({ resolved: 0, not_placed: [], no_answer: [] }))
+      )
+      const client = new QueryClient()
+      const wrapper = ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      )
+      onlineManager.setOnline(false)
+      let saving: Promise<unknown> = Promise.resolve()
+      try {
+        const { result, rerender } = renderHook(useSave, { wrapper, initialProps: HERE })
+        act(() => {
+          saving = result.current()
+        })
+        await waitFor(() => expect(client.isMutating()).toBe(1))
+        rerender(next)
+        expect(fetchWithAuth).not.toHaveBeenCalled()
+      } finally {
+        await act(async () => {
+          onlineManager.setOnline(true)
+          await saving
+        })
+      }
+      expect(fetchWithAuth).toHaveBeenCalledTimes(1)
+      const [url, init] = fetchWithAuth.mock.calls[0] ?? ['']
+      const asked = `${url} ${String(init?.body)}`
+      expect(asked).toContain('2026')
+      expect(asked).toContain('school')
+    }
+  )
 })
 
 describe('a save the server refuses for good', () => {

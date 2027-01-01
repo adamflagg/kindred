@@ -11,7 +11,7 @@
  * Fictional households throughout (tests/CLAUDE.md).
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -717,6 +717,42 @@ describe('membership add/remove (kindred#1913 half 2, Option A)', () => {
           household_cm_ids: [2000001, 2000002, 2000004],
         })
       })
+    })
+
+    it('leaves the families alone that staff picked on a weekend opened before it was saved', async () => {
+      const user = userEvent.setup()
+      groupsResult = {
+        data: { groups: [grp1, grp2] },
+        isLoading: false,
+        isPending: false,
+        error: null,
+      }
+      let saved: () => void = () => undefined
+      updateGroupAsync.mockReturnValue(
+        new Promise<void>((resolve) => {
+          saved = resolve
+        })
+      )
+      const parties = [JOHNSON, GARCIA, CHEN, SAM]
+      const { rerender } = renderTab({ parties })
+      await user.click(householdToggle(/Sam/))
+      await user.click(screen.getByRole('button', { name: /^add to group$/i }))
+      await user.click(screen.getByRole('option', { name: /Garcia, Johnson/ }))
+      await waitFor(() => expect(updateGroupAsync).toHaveBeenCalledTimes(1))
+
+      rerender(
+        <WeekendFriendGroups
+          year={2026}
+          sessionCmId={1000002}
+          parties={parties}
+          canManage
+          sessionType="family"
+        />
+      )
+      await user.click(householdToggle(/Chen/))
+      await act(async () => saved())
+
+      expect(householdToggle(/Chen/)).toHaveAttribute('aria-pressed', 'true')
     })
 
     it('clears the selection once every write resolves', async () => {

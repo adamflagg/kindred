@@ -311,8 +311,9 @@ export const AppLayout = () => {
   // Refresh bunking mutation
   const refreshBunkingMutation = useMutation({
     // The season on screen: the one the press names, and the one the board reloads.
-    mutationFn: () =>
-      syncService.refreshBunking(fetchWithAuth, seasonToSync(queryClient, currentYear)),
+    // It comes with the press: one held while offline runs with the latest render's values.
+    mutationFn: (year: number) =>
+      syncService.refreshBunking(fetchWithAuth, seasonToSync(queryClient, year)),
     onError: (error: Error) => {
       // Nothing started, so the detector must not sit armed waiting for a
       // cutover that will never come.
@@ -669,7 +670,7 @@ export const AppLayout = () => {
                       duration: 2000,
                     })
                     void bunkingRun.start()
-                    refreshBunkingMutation.mutate()
+                    refreshBunkingMutation.mutate(currentYear)
                   }}
                   // `POST /refresh-bunking` answers in milliseconds while the
                   // chain runs for ~4.7 s, so `isPending` drops long before

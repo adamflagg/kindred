@@ -306,7 +306,7 @@ describe('a save that is refused partway', () => {
     await user.click(saveButton())
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
-        'Fees not saved: Round 1 has posted: session prices are locked.'
+        'Season 2027: Fees not saved: Round 1 has posted: session prices are locked.'
       )
     )
     expect(configWrites()).toEqual([])
@@ -329,7 +329,7 @@ describe('a save that is refused partway', () => {
     await retype(user, 'Session 3 Goal', '120')
     await user.click(saveButton())
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith('Some goals not saved: Not allowed.')
+      expect(toast.error).toHaveBeenCalledWith('Season 2027: Some goals not saved: Not allowed.')
     )
     expect(screen.getByText('1 change not saved')).toBeInTheDocument()
   })
@@ -352,7 +352,9 @@ describe('a save that is refused partway', () => {
     await retype(user, 'Session 3 Goal', '120')
     await user.click(saveButton())
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith('Grades not saved: Not allowed. Saved: some goals.')
+      expect(toast.error).toHaveBeenCalledWith(
+        'Season 2027: Grades not saved: Not allowed. Saved: some goals.'
+      )
     )
     expect(screen.getByText('2 changes not saved')).toBeInTheDocument()
   })
@@ -373,7 +375,7 @@ describe('a save that is refused partway', () => {
     await retype(user, 'Session 3 Max', '96')
     await user.click(saveButton())
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith('Some grades not saved: Not allowed.')
+      expect(toast.error).toHaveBeenCalledWith('Season 2027: Some grades not saved: Not allowed.')
     )
     expect(screen.getByText('1 change not saved')).toBeInTheDocument()
   })
@@ -393,7 +395,7 @@ describe('a save that is refused partway', () => {
     await user.click(saveButton())
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
-        'Goals not saved: Not allowed. Saved: fees, registration dates.'
+        'Season 2027: Goals not saved: Not allowed. Saved: fees, registration dates.'
       )
     )
     expect(screen.getByText('1 change not saved')).toBeInTheDocument()

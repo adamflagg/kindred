@@ -256,7 +256,7 @@ describe('SeasonSetupCard: short names', () => {
     await userEvent.click(saveButton())
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith(
-        'Short names not saved: Session 9: another session is already "Family Camp 5".'
+        'Season 2028: Short names not saved: Session 9: another session is already "Family Camp 5".'
       )
     })
     expect(box(`${FC5} Short name`)).toHaveValue('Family Camp 5')

@@ -239,6 +239,12 @@ function AddMemberPicker({
   )
 }
 
+interface Board {
+  scenarioId: string
+  sessionPbId: string
+  year: number
+}
+
 function LockGroupPanel({
   isOpen = false,
   onClose = () => {},
@@ -410,12 +416,33 @@ function LockGroupPanel({
     }, 0)
   }, [filteredGroups, membersByGroup])
 
+  // The board each save below belongs to comes with the click: one that ends after staff opened another plan, session
+  // or season would otherwise read that one again, and leave its own as it was.
+  const board: Board = { scenarioId, sessionPbId, year: currentYear }
+  const readGroupsAgain = ({ scenarioId, sessionPbId, year }: Board) => {
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.lockedGroups(scenarioId, sessionPbId, year),
+    })
+    void queryClient.invalidateQueries({
+      queryKey: ['locked-groups-panel', scenarioId, sessionPbId, year],
+    })
+  }
+  const readMembersAgain = ({ scenarioId, sessionPbId }: Board) => {
+    void queryClient.invalidateQueries({
+      queryKey: ['locked-group-members', scenarioId, sessionPbId],
+    })
+    void queryClient.invalidateQueries({
+      queryKey: ['locked-group-members-panel', scenarioId, sessionPbId],
+    })
+  }
+
   // Update group color mutation
   const updateGroupMutation = useMutation({
     mutationFn: async ({
       groupId,
       updates,
     }: {
+      board: Board
       groupId: string
       updates: Partial<LockedGroupsResponse>
     }) => {
@@ -425,13 +452,8 @@ function LockGroupPanel({
       console.error('Failed to update group:', error)
       toast.error('Failed to save the friend group change')
     },
-    onSettled: () => {
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.lockedGroups(scenarioId, sessionPbId, currentYear),
-      })
-      void queryClient.invalidateQueries({
-        queryKey: ['locked-groups-panel', scenarioId, sessionPbId, currentYear],
-      })
+    onSettled: (_data, _error, { board }) => {
+      readGroupsAgain(board)
     },
   })
 
@@ -448,15 +470,16 @@ function LockGroupPanel({
       confirmLabel: 'Delete Group',
       danger: true,
     })
-    if (yes) deleteGroupMutation.mutate(group.id)
+    if (yes) deleteGroupMutation.mutate({ board, groupId: group.id })
   }
 
   // Delete group mutation
   const deleteGroupMutation = useMutation({
     // Its members go with it: PocketBase cascades the delete.
-    mutationFn: (groupId: string) => pb.collection('locked_groups').delete(groupId),
-    onSuccess: (_data, deletedGroupId) => {
-      if (deletedGroupId === selectedGroupId) {
+    mutationFn: ({ groupId }: { board: Board; groupId: string }) =>
+      pb.collection('locked_groups').delete(groupId),
+    onSuccess: (_data, { groupId }) => {
+      if (groupId === selectedGroupId) {
         onGroupSelect?.(null)
       }
     },
@@ -465,43 +488,29 @@ function LockGroupPanel({
       toast.error('Failed to delete friend group')
     },
     // After a failure too: a lost connection does not say whether the delete landed.
-    onSettled: () => {
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.lockedGroups(scenarioId, sessionPbId, currentYear),
-      })
-      void queryClient.invalidateQueries({
-        queryKey: ['locked-groups-panel', scenarioId, sessionPbId, currentYear],
-      })
-      void queryClient.invalidateQueries({
-        queryKey: ['locked-group-members', scenarioId, sessionPbId],
-      })
-      void queryClient.invalidateQueries({
-        queryKey: ['locked-group-members-panel', scenarioId, sessionPbId],
-      })
+    onSettled: (_data, _error, { board }) => {
+      readGroupsAgain(board)
+      readMembersAgain(board)
     },
   })
 
   // Remove member from group mutation
   const removeMemberMutation = useMutation({
-    mutationFn: async (memberId: string) => {
+    mutationFn: async ({ memberId }: { board: Board; memberId: string }) => {
       return await pb.collection('locked_group_members').delete(memberId)
     },
     onError: (error) => {
       console.error('Failed to remove group member:', error)
       toast.error('Failed to remove the camper from the friend group')
     },
-    onSettled: () => {
-      void queryClient.invalidateQueries({
-        queryKey: ['locked-group-members', scenarioId, sessionPbId],
-      })
-      void queryClient.invalidateQueries({
-        queryKey: ['locked-group-members-panel', scenarioId, sessionPbId],
-      })
+    onSettled: (_data, _error, { board }) => {
+      readMembersAgain(board)
     },
   })
 
   const handleColorChange = (groupId: string, color: string) => {
     updateGroupMutation.mutate({
+      board,
       groupId,
       updates: { color },
     })
@@ -705,6 +714,7 @@ function LockGroupPanel({
                                 const newName = e.target.value.trim()
                                 if (newName !== (group.name || '')) {
                                   updateGroupMutation.mutate({
+                                    board,
                                     groupId: group.id,
                                     updates: { name: newName }, // Empty string clears the name
                                   })
@@ -767,7 +777,9 @@ function LockGroupPanel({
                                       </p>
                                     </div>
                                     <button
-                                      onClick={() => removeMemberMutation.mutate(member.id)}
+                                      onClick={() =>
+                                        removeMemberMutation.mutate({ board, memberId: member.id })
+                                      }
                                       className={KIT_GLYPH_BTN}
                                       title="Remove from group"
                                     >

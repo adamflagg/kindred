@@ -2,8 +2,8 @@
  * The shell and the season on screen: the top bar's "Assignments synced" line dates the viewed season's own run,
  * and the ways into Debug and Manage keep a season that came with a link. The mocks mirror AppLayout.aid.test.tsx's.
  */
-import { fireEvent, render, screen } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -87,6 +87,7 @@ vi.mock('../components/FeedbackModal', () => ({ FeedbackModal: () => null }))
 vi.mock('../components/ViewAsSwitcher', () => ({ ViewAsSwitcher: () => null }))
 vi.mock('../hooks/useCanViewAs', () => ({ useCanViewAs: () => false }))
 import { forgetStaleRefetches } from '../hooks/useStaleSync'
+import { syncService } from '../services/sync'
 import { AppLayout } from './AppLayout'
 
 function Where() {
@@ -136,6 +137,31 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe("Summer's bar is about the season on screen", () => {
+  it('Refresh Bunking pressed without a connection refreshes the season it was pressed in', async () => {
+    year = 2026
+    const client = new QueryClient()
+    const page = () => (
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/summer/sessions']}>
+          <AppLayout />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    const { rerender } = render(page())
+    onlineManager.setOnline(false)
+    try {
+      fireEvent.click(screen.getByRole('button', { name: /Refresh Bunking/ }))
+      await act(async () => {})
+      year = 2025
+      rerender(page())
+      expect(syncService.refreshBunking).not.toHaveBeenCalled()
+    } finally {
+      await act(async () => onlineManager.setOnline(true))
+    }
+    await waitFor(() => expect(syncService.refreshBunking).toHaveBeenCalledTimes(1))
+    expect(syncService.refreshBunking).toHaveBeenCalledWith(expect.anything(), 2026)
+  })
+
   it("dates last season's assignments by last season's run, not by this season's newer one", () => {
     year = 2026
     open('/summer/sessions?year=2026')

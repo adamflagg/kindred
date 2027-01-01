@@ -77,7 +77,7 @@ import { Chip } from '../../kit/Chip'
 import { EmptyPanel, StateLine } from '../../kit/States'
 import { Trash2, X } from 'lucide-react'
 import clsx from 'clsx'
-import { Fragment, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 
 import { QueryGuard } from '../../kit/QueryGuard'
 import { useFriendGroupMutations, useWeekendFriendGroups } from '../../hooks/useWeekendFriendGroups'
@@ -457,6 +457,11 @@ export function WeekendFriendGroups({
     setName('')
     setColor(null)
   }
+  // For a save that ends later: whether its weekend is still the one on screen.
+  const weekendShown = useRef(weekend)
+  useEffect(() => {
+    weekendShown.current = weekend
+  }, [weekend])
 
   // Rotates by how many groups the weekend already has, exactly as summer's
   // does, until staff pick one. At component scope rather than inside the
@@ -602,7 +607,7 @@ export function WeekendFriendGroups({
         // Only once every household staff picked actually landed — summer
         // clears pending on `allSucceeded` for the same reason: a partial
         // add with the selection thrown away leaves nothing to retry from.
-        if (allConfirmed) clearSelection()
+        if (allConfirmed && weekendShown.current === weekend) clearSelection()
       } catch {
         // Leave the selection intact on failure, exactly as "keeps the
         // selection when the create FAILS" does above — the mutation's own

@@ -230,7 +230,7 @@ describe('SeasonSetupCard: the season line', () => {
       await user.click(saveButton())
       await waitFor(() =>
         expect(toast.error).toHaveBeenCalledWith(
-          'Aid deadline not saved: Round 1 has posted: the deadline is locked.'
+          'Season 2026: Aid deadline not saved: Round 1 has posted: the deadline is locked.'
         )
       )
       expect(await date('Aid deadline')).toHaveValue('2026-12-20')

@@ -738,9 +738,13 @@ export default function RequestReviewPanel({
     mutationFn: async ({
       ids,
       updates,
+      requests,
     }: {
       ids: string[]
       updates: Partial<BunkRequestsResponse>
+      /** As listed at the click, with their names: staff can open another session before the save runs or ends. */
+      requests: BunkRequestsResponse[]
+      nameOf: (requesterId: number) => string
     }) => {
       // A→A skip: bulk actions select rows en masse, and the selection may
       // include rows already in the target state (e.g. bulk-approve over a
@@ -763,24 +767,28 @@ export default function RequestReviewPanel({
         ({ id }) => pb.collection('bunk_requests').update(id, { ...updates, staff_touched: true })
       )
     },
-    onSuccess: ({ saved, failed }) => {
+    onSuccess: ({ saved, failed }, { ids, requests, nameOf }) => {
       // Refresh even when some failed: the others are saved.
       invalidateRequestQueries(queryClient)
-      // What failed stays selected, so the same button tries it again.
-      setSelectedRequests(new Set(failed))
+      // Only what is done is unticked, so what failed or was left out stays, and another session's ticks are not touched.
+      const done = new Set(ids.filter((id) => !failed.includes(id)))
+      setSelectedRequests((ticked) => new Set([...ticked].filter((id) => !done.has(id))))
       if (failed.length === 0) {
         toast.success('Requests updated')
         return
       }
       const names = failed.map((id) => {
         const requesterId = requests.find((r: BunkRequestsResponse) => r.id === id)?.requester_id
-        return requesterId === undefined ? 'a request' : requesterNameOf(requesterId)
+        return requesterId === undefined ? 'a request' : nameOf(requesterId)
       })
       const shown = names.slice(0, MAX_FAILED_NAMES).join(', ')
       const more = names.length - MAX_FAILED_NAMES
       toast.error(
         `${failed.length} of ${saved.length + failed.length} requests not updated: ` +
-          `${shown}${more > 0 ? ` and ${more} more` : ''}. Still selected, so you can try again.`
+          `${shown}${more > 0 ? ` and ${more} more` : ''}.` +
+          (failed.every((id) => selectedRequests.has(id))
+            ? ' Still selected, so you can try again.'
+            : '')
       )
     },
   })
@@ -839,7 +847,7 @@ export default function RequestReviewPanel({
     })
 
   const handleBulkConfirm = useCallback(
-    (action: 'approve' | 'decline', ids: string[], leftOut: string[]) => {
+    (action: 'approve' | 'decline', ids: string[]) => {
       if (ids.length === 0) return
       const priors = requests.filter((r: BunkRequestsResponse) => ids.includes(r.id))
       // Bulk decline writes `status: 'declined'` only — `disposition_reason`
@@ -848,10 +856,9 @@ export default function RequestReviewPanel({
         action === 'approve' ? { status: 'resolved' } : { status: 'declined' }
       const labelVerb = action === 'approve' ? 'approval' : 'decline'
       bulkUpdateMutation.mutate(
-        { ids, updates },
+        { ids, updates, requests, nameOf: requesterNameOf },
         {
-          onSuccess: ({ saved, failed }) => {
-            if (leftOut.length > 0) setSelectedRequests(new Set([...failed, ...leftOut]))
+          onSuccess: ({ saved }) => {
             // Only what this action changed. A row that failed, or already had the status, has nothing to undo.
             const undo = priors.filter((r) => saved.includes(r.id))
             if (undo.length === 0) return
@@ -868,7 +875,7 @@ export default function RequestReviewPanel({
         }
       )
     },
-    [requests, bulkUpdateMutation, undoStack, queryClient]
+    [requests, requesterNameOf, bulkUpdateMutation, undoStack, queryClient]
   )
 
   // Handlers
@@ -1794,7 +1801,7 @@ export default function RequestReviewPanel({
               <button
                 type="button"
                 onClick={() => {
-                  handleBulkConfirm(bulkConfirm.action, bulkConfirm.ids, bulkConfirm.leftOut)
+                  handleBulkConfirm(bulkConfirm.action, bulkConfirm.ids)
                   setBulkConfirm(null)
                 }}
                 className={bulkConfirm.action === 'approve' ? KIT_BTN : KIT_BTN_DANGER}

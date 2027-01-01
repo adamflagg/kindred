@@ -40,8 +40,8 @@ import {
 import { flagsMissingNames } from '../../shortNamesTypes'
 import { ShortNames } from './ShortNames'
 import { editNames, nameChanges, namesShown, withTypedNames } from './shortNamesModel'
-import { useCopyFromLastYear, type CopyGroup } from './useCopyFromLastYear'
-import { useSeasonSetup, type SaveOutcome } from './useSeasonSetup'
+import { useCopyFromLastYear, type CopyGroup, type CopyOutcome } from './useCopyFromLastYear'
+import { useSeasonSetup } from './useSeasonSetup'
 
 const NO_EDITS: SeasonEdits = {}
 const AID_DEADLINE_TITLE =
@@ -49,17 +49,22 @@ const AID_DEADLINE_TITLE =
 
 const sentence = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
 
-/** "Goals not saved: <the server's words>. Saved: fees, registration dates." */
-function failureWords({ saved, failed, goalsLeft }: SaveOutcome): string {
+/** "Season 2027: Goals not saved: <the server's words>. Saved: fees, registration dates." */
+function failureWords(
+  year: number,
+  done: 'saved' | 'copied',
+  { saved, failed }: Pick<CopyOutcome, 'saved' | 'failed'>,
+  goalsLeft = false
+): string {
   if (failed === null) return ''
   // One row at a time, so a part can fail with some of its rows written
   const partly = saved.includes(failed.part)
   const rest = saved
     .filter((part) => part !== failed.part)
     .map((part) => (part === 'goals' && goalsLeft ? 'some goals' : part))
-  const refused = `${partly ? `Some ${failed.part}` : sentence(failed.part)} not saved: ${failed.message}`
+  const refused = `Season ${String(year)}: ${partly ? `Some ${failed.part}` : sentence(failed.part)} not ${done}: ${failed.message}`
   if (rest.length === 0) return refused
-  return `${refused.replace(/\.$/, '')}. Saved: ${rest.join(', ')}.`
+  return `${refused.replace(/\.$/, '')}. ${sentence(done)}: ${rest.join(', ')}.`
 }
 
 export function SeasonSetupCard() {
@@ -112,7 +117,7 @@ export function SeasonSetupCard() {
       const outcome = await save(edits)
       setEdits((held) => dropCells(held, edits, outcome.cells))
       if (outcome.failed === null) toast.success(`Season ${String(year)} saved`)
-      else toast.error(failureWords(outcome))
+      else toast.error(failureWords(year, 'saved', outcome, outcome.goalsLeft))
     } finally {
       setBusy(null)
     }
@@ -121,13 +126,20 @@ export function SeasonSetupCard() {
   const handleCopy = async (groups: ReadonlySet<CopyGroup>) => {
     setBusy('copying')
     try {
-      const copied = await lastYear.copy(groups)
+      const outcome = await lastYear.copy(groups)
+      if (outcome.failed !== null) {
+        toast.error(failureWords(year, 'copied', outcome))
+        return
+      }
+      const { values } = outcome
       toast.success(
-        `Copied ${String(copied)} ${copied === 1 ? 'value' : 'values'} from ${String(year - 1)}`
+        `Copied ${String(values)} ${values === 1 ? 'value' : 'values'} from ${String(year - 1)}`
       )
       setCopyYear(null)
     } catch (e) {
-      toast.error(`Failed to copy: ${e instanceof Error ? e.message : 'Unknown error'}`)
+      toast.error(
+        `Season ${String(year)}: Failed to copy: ${e instanceof Error ? e.message : 'Unknown error'}`
+      )
     } finally {
       setBusy(null)
     }
