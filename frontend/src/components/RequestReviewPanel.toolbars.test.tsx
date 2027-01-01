@@ -111,6 +111,22 @@ describe('the row with Undo on it', () => {
     expect(searchBox().style.width).toBe('120px')
   })
 
+  // Every filter that is on adds a tick, 16px: with Undo beside three of them the row went over onto a second line and
+  // pushed the whole list down, so the next click landed on another request. The search gives the room instead.
+  it('lets the search give way to the ticks of the filters, and does not start a second line for it', async () => {
+    await renderPanel()
+    const group = searchBox().parentElement!
+    const gives = () => {
+      expect(searchBox().style.minWidth).toBe('40px')
+      expect(searchBox()).not.toHaveClass('flex-none')
+      expect(group.style.minWidth).toBe('min(300px, 100%)')
+      expect(group).not.toHaveClass('flex-wrap')
+    }
+    gives()
+    await approveOne()
+    gives()
+  })
+
   // The group stands at the row's right end, so whatever comes last in it keeps its place on screen. Undo after
   // Create pushed Create aside, and a click meant for it took the decision back.
   it('puts Undo before the count, so Create and the end of the search stay where they were', async () => {

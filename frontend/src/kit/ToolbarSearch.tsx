@@ -18,7 +18,7 @@ interface SearchLook {
 
 const TOOLBAR_SEARCHES: Record<ToolbarSearchSize, SearchLook> = {
   small: {
-    wrap: 'relative max-w-full flex-none',
+    wrap: 'relative max-w-full',
     icon: 'text-muted-foreground pointer-events-none absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2',
     input: KIT_SEARCH_INPUT,
     clear:
@@ -40,6 +40,7 @@ const TOOLBAR_SEARCHES: Record<ToolbarSearchSize, SearchLook> = {
 export function ToolbarSearch({
   size = 'small',
   width = 220,
+  minWidth,
   ref,
   clear,
   form,
@@ -48,6 +49,8 @@ export function ToolbarSearch({
   readonly size?: ToolbarSearchSize
   /** `small` only: wide enough for its hint. `big` fills its row. */
   readonly width?: number
+  /** `small` only: gives way down to this where its row is short of room (`ToolbarRow`'s `rightMin`). */
+  readonly minWidth?: number
   readonly ref?: Ref<HTMLInputElement>
   /** Passed only while the clear button shows; its own attributes (onClick, type, title, aria-label). */
   readonly clear?:
@@ -56,7 +59,13 @@ export function ToolbarSearch({
   readonly form?: Omit<FormHTMLAttributes<HTMLFormElement>, 'className' | 'children' | 'style'>
 } & Omit<InputHTMLAttributes<HTMLInputElement>, 'className' | 'form' | 'size' | 'width'>) {
   const look = TOOLBAR_SEARCHES[size]
-  const box = { className: look.wrap, ...(size === 'small' ? { style: { width } } : {}) }
+  const box =
+    size === 'small'
+      ? {
+          className: `${look.wrap} ${minWidth === undefined ? 'flex-none' : 'shrink'}`,
+          style: { width, minWidth },
+        }
+      : { className: look.wrap }
   const children = (
     <>
       <Search className={look.icon} />

@@ -54,6 +54,7 @@ export function ToolbarRow({
   variant,
   className,
   right,
+  rightMin,
   children,
   ...rest
 }: {
@@ -62,6 +63,8 @@ export function ToolbarRow({
   readonly className?: string | undefined
   /** The row's right end: counts, the search, then buttons. */
   readonly right?: ReactNode
+  /** For a row whose filters grow: `right` keeps one line down to this many px, its search (with a `minWidth`) giving way. */
+  readonly rightMin?: number
   readonly children?: ReactNode
 } & Omit<HTMLAttributes<HTMLDivElement>, 'className' | 'children'>) {
   const levels = TOOLBAR_ROWS[variant]
@@ -69,7 +72,16 @@ export function ToolbarRow({
     <>
       {children}
       {right !== undefined && (
-        <div className="ml-auto flex min-w-0 flex-wrap items-center gap-2.5">{right}</div>
+        <div
+          {...(rightMin === undefined
+            ? { className: 'ml-auto flex min-w-0 flex-wrap items-center gap-2.5' }
+            : {
+                className: 'ml-auto flex flex-1 items-center justify-end gap-2.5',
+                style: { minWidth: `min(${rightMin}px, 100%)` },
+              })}
+        >
+          {right}
+        </div>
       )}
     </>
   )

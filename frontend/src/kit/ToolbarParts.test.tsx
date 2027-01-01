@@ -108,6 +108,17 @@ describe('ToolbarRow', () => {
     expect(group.nextElementSibling).toBeNull()
   })
 
+  it('starts a second line for `right` only when `rightMin` no longer fits, and keeps it at the right end', () => {
+    const { container } = render(
+      <ToolbarRow variant="list" right={<i />} rightMin={310}>
+        <b />
+      </ToolbarRow>
+    )
+    const group = container.querySelector('i')!.parentElement!
+    expect(group.className).toBe('ml-auto flex flex-1 items-center justify-end gap-2.5')
+    expect(group.style.minWidth).toBe('min(310px, 100%)')
+  })
+
   it('draws no right group when nothing goes there', () => {
     const { container } = render(<ToolbarRow variant="list">x</ToolbarRow>)
     expect(container.firstElementChild?.childElementCount).toBe(0)

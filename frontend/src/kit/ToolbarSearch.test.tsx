@@ -55,6 +55,14 @@ describe('ToolbarSearch', () => {
     expect((big.container.firstElementChild as HTMLElement).style.width).toBe('')
   })
 
+  it('gives way down to `minWidth` where its row is short of room', () => {
+    const { container } = render(<ToolbarSearch width={170} minWidth={50} />)
+    const wrap = container.firstElementChild as HTMLElement
+    expect(wrap.className).toBe('relative max-w-full shrink')
+    expect(wrap.style.width).toBe('170px')
+    expect(wrap.style.minWidth).toBe('50px')
+  })
+
   it.each(SIZES)('shows the %s clear button only when given, with its attributes', (size) => {
     const look = LOOKS[size]
     const none = render(<ToolbarSearch size={size} />)

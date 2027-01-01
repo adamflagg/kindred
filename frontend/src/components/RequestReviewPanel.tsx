@@ -1076,6 +1076,7 @@ export default function RequestReviewPanel({
         {/* One row: the name and the filters, then how many, the search and the buttons */}
         <ToolbarRow
           variant="listCard"
+          rightMin={300}
           right={
             <>
               {/* Undo comes and goes, so it stands first. The group ends at the row's right end: after Undo, Create and
@@ -1113,6 +1114,7 @@ export default function RequestReviewPanel({
 
               <ToolbarSearch
                 width={undoStack.canUndo ? 120 : 170}
+                minWidth={40}
                 type="text"
                 placeholder="Search..."
                 value={filters.searchQuery}
