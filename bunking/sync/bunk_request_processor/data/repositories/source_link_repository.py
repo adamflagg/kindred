@@ -101,6 +101,19 @@ class SourceLinkRepository:
             for row in rows
         ]
 
+    def move_links(self, from_request_id: str, to_request_id: str) -> bool:
+        """Move a request's links to the one it is hidden behind, as non-primary. Returns whether it had any."""
+        links = self.get_links(from_request_id)
+        there = {link.original_request_id for link in self.get_links(to_request_id)} if links else set()
+        for link in links:
+            if link.original_request_id in there:
+                self.pb.collection(COLLECTION_NAME).delete(link.id)
+            else:
+                self.pb.collection(COLLECTION_NAME).update(
+                    link.id, {"bunk_request": to_request_id, "is_primary": False}
+                )
+        return bool(links)
+
     @staticmethod
     def new_link_write(
         bunk_request_id: str,

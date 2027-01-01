@@ -58,6 +58,7 @@ from ..processing.batch_signals import detect_batch_signals
 from ..processing.deduplicator import Deduplicator
 from ..processing.one_name_read_as_two import find_only_child, join_names_read_as_two
 from ..processing.staffs_field_answers import names_in_full, one_name, requests_for_staff
+from ..processing.stored_requests import hidden_behind, join_with_stored
 from ..resolution.interfaces import ResolutionResult
 from ..resolution.resolution_pipeline import ResolutionPipeline
 from ..resolution.strategies.exact_match import ExactMatchStrategy
@@ -348,6 +349,8 @@ class RequestOrchestrator:
         # run, and the ids among them whose request could not be saved.
         self._source_request_ids: dict[tuple[int, str], str] = {}
         self._failed_source_request_ids: set[str] = set()
+        # The requests of earlier runs that this one joins with its own, as they are in the database
+        self._stored_as: dict[str, BunkRequest] = {}
 
     def _load_ai_config(self) -> dict[str, Any]:
         """Load AI provider/model settings from env via ConfigLoader.
@@ -2385,10 +2388,11 @@ class RequestOrchestrator:
     def _save_bunk_requests(self, validated_requests: list[BunkRequest]) -> list[BunkRequest]:
         """Save validated bunk requests to the database.
 
-        Each request ends one of three ways:
+        Each request ends one of four ways, and takes those in its `behind` with it:
         - Created: counted in the run's stats and returned.
         - Already there (the unique index holds it): skipped and counted as skipped. The request
           is in place, so the source answer behind it is done.
+        - Joined: an earlier run saved it, and what this run joined with it is stored. Not returned, as it is not new.
         - Not saved: counted as an error, and the source answer behind it is remembered so the
           caller leaves it unprocessed and the next run retries it.
 
@@ -2403,11 +2407,13 @@ class RequestOrchestrator:
 
         for bunk_request in validated_requests:
             try:
-                # Create new request with primary source link. Cross-run DB merge is
-                # intentionally unsupported: duplicate avoidance is handled upstream. The import
-                # marks an answer whose text changed, and _clear_changed_answers removes what the
-                # old text made, so the deduplicator never flags a DB match to merge.
-                outcome = self._save_new_request_with_source_link(bunk_request)
+                if bunk_request.id:  # an earlier run saved it, and this one joined something with it
+                    self.request_repository.save_joined(bunk_request, self._stored_as[bunk_request.id])
+                    outcome = CreateOutcome.EXISTS
+                else:
+                    outcome = self._save_new_request_with_source_link(bunk_request)
+                if bunk_request.behind:
+                    self._hide_behind(bunk_request)
             except Exception as e:
                 logger.error(f"Failed to save bunk request: {e}")
                 outcome = CreateOutcome.FAILED
@@ -2418,7 +2424,7 @@ class RequestOrchestrator:
             if outcome is CreateOutcome.CREATED:
                 saved_requests.append(bunk_request)
             elif outcome is CreateOutcome.EXISTS:
-                self._stats["requests_skipped_existing"] += 1
+                self._stats["requests_skipped_existing"] += 0 if bunk_request.id else 1
             else:
                 logger.warning(f"Failed to save bunk request for {bunk_request.requester_cm_id}")
                 self._record_save_failure(bunk_request)
@@ -2480,11 +2486,15 @@ class RequestOrchestrator:
                 self._failed_source_request_ids.add(source_id)
 
     def _record_save_failure(self, request: BunkRequest) -> None:
-        """Count a refused save and hold its source answer back from being marked processed."""
+        """Count a refused save and hold its source answers back from being marked processed.
+
+        With a request goes what was to be hidden behind it: the next run reads those answers again and joins them.
+        """
         self._stats["requests_save_failed"] += 1
-        source_id = self._source_request_ids.get((request.requester_cm_id, request.source_field))
-        if source_id:
-            self._failed_source_request_ids.add(source_id)
+        for unsaved in (request, *request.behind):
+            source_id = self._source_request_ids.get((unsaved.requester_cm_id, unsaved.source_field))
+            if source_id:
+                self._failed_source_request_ids.add(source_id)
 
     def _save_new_request_with_source_link(self, request: BunkRequest) -> CreateOutcome:
         """Create a new bunk request with primary source link.
@@ -2511,6 +2521,30 @@ class RequestOrchestrator:
 
         return CreateOutcome.CREATED
 
+    def _hide_behind(self, leader: BunkRequest) -> None:
+        """Keep each weaker answer's own request, hidden behind the one that leads, as a staff merge does.
+
+        So a split, or a change of the leading answer, brings it back. Raises when one cannot be saved.
+        """
+        if not leader.id:
+            raise ValueError("The request to hide the others behind was not saved")
+        for request in leader.behind:
+            hidden_behind(request, leader.id)
+            if request.id:
+                was = self._stored_as[request.id]
+                self.request_repository.save_joined(request, was)
+                if was.merged_into == leader.id or self.source_link_repository.move_links(request.id, leader.id):
+                    continue
+            elif self.request_repository.create(request) is CreateOutcome.FAILED:
+                raise ValueError(f"The {request.source_field} request was not saved")
+            if original_request_id := request.metadata.get("original_request_id"):
+                self.source_link_repository.add_source_link(
+                    bunk_request_id=leader.id,
+                    original_request_id=original_request_id,
+                    is_primary=False,
+                    source_field=request.source_field,
+                )
+
     def _apply_validation_pipeline(
         self, requests: list[BunkRequest]
     ) -> tuple[list[BunkRequest], set[tuple[int, int | None, str]]]:
@@ -2518,7 +2552,7 @@ class RequestOrchestrator:
 
         This pipeline runs in order:
         1. Self-reference validation (mark and modify, keep for staff review)
-        2. Deduplication (remove duplicate requests, keep highest priority)
+        2. Joining (the same wish in several answers, also of earlier runs, becomes one request)
 
         Args:
             requests: List of BunkRequest objects to validate
@@ -2571,19 +2605,18 @@ class RequestOrchestrator:
         if self_ref_count > 0:
             logger.info(f"Marked {self_ref_count} self-referential request(s) for staff review")
 
-        # Step 2: Deduplicate requests (in-batch only - Go clears DB before reprocessing)
-        dedup_result = self.deduplicator.deduplicate_batch(validated_requests)
-        deduplicated_requests = dedup_result.kept_requests
+        # Step 2: One wish, one request: join what several answers ask for alike, with the requests of earlier runs too
+        joined = join_with_stored(validated_requests, self.request_repository.stored_requests, self.deduplicator)
+        self._stored_as = joined.stored_as
+        for request in joined.unread:
+            self._record_save_failure(request)
 
         # Build set of deduped-out request keys for trace accuracy
         # Key includes requested_cm_id to avoid collisions when different targets
         # share the same name (#788)
-        deduped_keys: set[tuple[int, int | None, str]] = set()
-        for group in dedup_result.duplicate_groups:
-            for dup in group.duplicates:
-                deduped_keys.add((dup.requester_cm_id, dup.requested_cm_id, dup.requested_name or ""))
+        deduped_keys = {(r.requester_cm_id, r.requested_cm_id, r.requested_name or "") for r in joined.absorbed}
 
-        duplicates_removed = dedup_result.statistics.get("duplicates_removed", 0)
+        duplicates_removed = len(joined.absorbed)
         self._stats["duplicates_removed"] = duplicates_removed
 
         if duplicates_removed > 0:
@@ -2592,7 +2625,7 @@ class RequestOrchestrator:
         # Reciprocal detection now happens in batch_signals stage before request building.
         # Stats are recorded there.
 
-        return deduplicated_requests, deduped_keys
+        return joined.kept, deduped_keys
 
     async def close(self) -> None:
         """Clean up resources held by the orchestrator.

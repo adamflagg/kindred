@@ -51,6 +51,8 @@ class _Table:
                 rows = [r for r in rows if r["request_type"] == kind[1]]
             if fields := re.findall(r"source_field = '(\w+)'", text):
                 rows = [r for r in rows if r["source_field"] in fields]
+        if self.name == "bunk_request_sources" and (behind := re.search(r'bunk_request = "(\w+)"', text)):
+            rows = [r for r in rows if r["bunk_request"] == behind[1]]
         if self.name == "attendees":
             if "status = 'enrolled'" in text:
                 rows = [r for r in rows if r["status_id"] == 2]
@@ -83,7 +85,7 @@ class _Table:
             not_unique = {f: {"code": "validation_not_unique", "message": "Value must be unique."} for f in UNIQUE}
             raise ClientResponseError("not unique", status=400, data={"data": not_unique})
         # PocketBase answers with every column, also those the writer left out.
-        unset = {"merged_into": "", "staff_touched": False, "source_fields": None}
+        unset = {"merged_into": "", "staff_touched": False, "source_fields": None, "age_preference_target": ""}
         row = {**(unset if self.name == "bunk_requests" else {}), **data, "id": f"new{next(self.store.new_ids)}"}
         self.rows[row["id"]] = row
         return SimpleNamespace(**row)
