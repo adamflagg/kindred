@@ -64,8 +64,8 @@ from ..disposition.boy_and_girl import REASON as BOY_AND_GIRL
 from ..disposition.boy_and_girl import are_boy_and_girl
 from ..disposition.disposition_rules import NOT_BUNK_WITH_THRESHOLD, determine_disposition
 from ..disposition.first_name_alone import BOY_AND_GIRL as FIRST_NAME_BOY_AND_GIRL
+from ..disposition.first_name_alone import FULLER_NAME_KEY, is_first_name_alone
 from ..disposition.first_name_alone import METADATA_KEY as FIRST_NAME_NOT_ENOUGH
-from ..disposition.first_name_alone import is_first_name_alone
 from ..shared.constants import ENROLLED_STATUS_ID, SourceField
 from ..shared.request_session import session_is_over, session_to_count_in
 
@@ -171,15 +171,11 @@ def compute_target_reconcile_actions(
             session = filed
         here = session in enrolled
         target = _TargetEnrollment(here=here, elsewhere=not here and bool(enrolled & bunking), anywhere=bool(enrolled))
-        action = _action_for_declined(br, target) if br.get("status") == "declined" else _action_for_live(br, target)
-        if (
-            here
-            and requester
-            and requester_here
-            and session not in sessions_over
-            and {requester, requestee} <= known.keys()
-        ):
-            apart = session not in all_gender_sessions and are_boy_and_girl(known[requester], known[requestee])
+        read = bool(requester) and {requester, requestee} <= known.keys()
+        apart = session not in all_gender_sessions and are_boy_and_girl(known.get(requester or 0), known.get(requestee))
+        declined = br.get("status") == "declined"
+        action = _action_for_declined(br, target, apart) if declined else _action_for_live(br, target)
+        if here and read and requester_here and session not in sessions_over:
             action = _action_for_boy_and_girl(br, apart, action)
         if session != filed and (action or br.get("status") != "declined"):
             action = action or TargetReconcileAction(
@@ -208,8 +204,8 @@ class _TargetEnrollment:
     anywhere: bool  # in anything, a family weekend included
 
 
-def _action_for_declined(br: dict[str, Any], target: _TargetEnrollment) -> TargetReconcileAction | None:
-    """Bring back a request that was declined only for where the other camper was."""
+def _action_for_declined(br: dict[str, Any], target: _TargetEnrollment, apart: bool) -> TargetReconcileAction | None:
+    """Bring back a request that was declined only for where the other camper was. `apart`: a boy and a girl."""
     if (br.get("disposition_reason") or "") not in _REOPEN_ELIGIBLE_REASONS:
         return None
     # Requester back again: that job still puts the request back as it stood, staff's
@@ -225,7 +221,8 @@ def _action_for_declined(br: dict[str, Any], target: _TargetEnrollment) -> Targe
     if target.elsewhere and br.get("request_type") == "not_bunk_with":
         metadata = _metadata(br)
         merged = metadata.get("merged_from")  # staff's work: they look again, as for any merged one
-        if not merged and (waits := metadata.get(FIRST_NAME_NOT_ENOUGH)):
+        now = FIRST_NAME_BOY_AND_GIRL if apart and _only_a_first_name(metadata) else None
+        if not merged and (waits := metadata.get(FIRST_NAME_NOT_ENOUGH) or now):
             return TargetReconcileAction(br["id"], "reopen", waits)
         if not merged and (br.get("confidence_score") or 0) >= NOT_BUNK_WITH_THRESHOLD:
             return TargetReconcileAction(br["id"], "reopen", "cross_session_satisfied", "resolved")
@@ -260,7 +257,7 @@ def _action_for_boy_and_girl(
     if not apart:
         fits_again = declined and reason == BOY_AND_GIRL
         return TargetReconcileAction(br["id"], "reopen", "needs_review") if fits_again else action
-    if is_first_name_alone(metadata.get("target_name")):  # for staff: somebody else was probably meant
+    if _only_a_first_name(metadata):  # for staff: somebody else was probably meant
         return TargetReconcileAction(br["id"], "update", FIRST_NAME_BOY_AND_GIRL) if approved else action
     if br.get("request_type") != "bunk_with":
         return action
@@ -282,6 +279,11 @@ def _would_be_declined(br: dict[str, Any]) -> bool:
         boy_and_girl=True,
     )
     return today.status == RequestStatus.DECLINED
+
+
+def _only_a_first_name(metadata: dict[str, Any]) -> bool:
+    """Whether no answer behind this request says more than a first name, a staff note's that it was joined with too."""
+    return is_first_name_alone(metadata.get(FULLER_NAME_KEY) or metadata.get("target_name"))
 
 
 def _metadata(br: dict[str, Any]) -> dict[str, Any]:

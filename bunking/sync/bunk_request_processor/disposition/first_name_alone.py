@@ -22,6 +22,9 @@ BOY_AND_GIRL = "first_name_boy_and_girl"
 # Where a stored request keeps the reason, for the sweep that brings a declined one back without reading the children
 METADATA_KEY = "first_name_not_enough"
 
+# What another answer about the same child wrote, when it says more than a first name and matching was sure of it
+FULLER_NAME_KEY = "fuller_name"
+
 
 def is_first_name_alone(written: str | None) -> bool:
     name = parse_name(written or "")

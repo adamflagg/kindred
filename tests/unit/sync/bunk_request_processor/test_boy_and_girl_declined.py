@@ -404,6 +404,62 @@ async def test_the_field_changing_leaves_what_staff_approved(staff: dict[str, An
 
 
 @pytest.mark.asyncio
+async def test_a_keep_apart_her_full_name_settled_stays_approved() -> None:
+    """The form's "Quiana" is the request that is kept, and the staff note said which one."""
+    camp = _Summer()
+    camp.child(QUIANA, "Quiana Voss", gender="M")
+    camp.child(NAMESAKE, "Quiana Huckaby", SECOND)
+    camp.says("not Quiana Voss", field="bunking_notes")
+    assert (await _stored(camp, "not Quiana"))["disposition_reason"] == "auto_resolved"
+
+    await _run(camp)
+
+    assert camp.pilars() == [(QUIANA, "resolved", "auto_resolved")]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("note", "becomes"),
+    [
+        ("Quiana Voss", DECLINED),
+        ("Quiana V", (QUIANA, "pending", "first_name_boy_and_girl")),  # matching is not sure of that one either
+    ],
+)
+async def test_the_field_changing_goes_by_the_fuller_name_when_matching_was_sure_of_it(
+    note: str, becomes: tuple[int, str, str]
+) -> None:
+    camp = _Summer()
+    quiana = camp.child(QUIANA, "Quiana Voss")
+    camp.child(NAMESAKE, "Quiana Huckaby", SECOND)
+    camp.says(note, field="bunking_notes")
+    assert (await _stored(camp, "Quiana"))["status"] == "resolved"
+    quiana.gender = "M"
+
+    await _run(camp)
+
+    assert camp.pilars() == [becomes]
+
+
+@pytest.mark.asyncio
+async def test_a_keep_apart_sent_to_staff_is_not_approved_when_the_other_moves_session() -> None:
+    """She cancels and then enrolls in another session: apart already, but still maybe not who was meant."""
+    camp = _Summer()
+    quiana = camp.child(QUIANA, "Quiana Voss")
+    camp.child(NAMESAKE, "Quiana Huckaby", SECOND)
+    await _stored(camp, "not Quiana")
+    quiana.gender = "M"
+    await _run(camp)
+    del camp.tables["attendees"][f"p{QUIANA} in {FIRST}"]
+    await _run(camp)
+    assert camp.pilars() == [(QUIANA, "declined", "target_not_attending")]
+    camp.enroll(quiana, SECOND)
+
+    await _run(camp)
+
+    assert camp.pilars() == [(QUIANA, "pending", "first_name_boy_and_girl")]
+
+
+@pytest.mark.asyncio
 async def test_a_first_name_alone_keeps_waiting() -> None:
     camp = _Summer()
     camp.child(QUIANA, "Quiana Voss", gender="M")
