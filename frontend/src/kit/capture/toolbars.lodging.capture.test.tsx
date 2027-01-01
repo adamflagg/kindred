@@ -25,7 +25,6 @@ vi.mock('../../services/lodgingCrud', () => ({
   confirmLodgingUnits: vi.fn(),
   createLodgingUnit: vi.fn(),
   updateLodgingUnit: vi.fn(),
-  setWeekendSessionStatus: vi.fn(),
 }))
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('../../components/admin/lodging/LodgingAreasDrawer', () => ({

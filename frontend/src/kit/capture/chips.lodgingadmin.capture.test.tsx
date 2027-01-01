@@ -1,5 +1,4 @@
 // Capture proof for family `chip` (03b, commit A): Manage › Family Camp Lodging chips.
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
@@ -11,7 +10,6 @@ import { JotformFormCard } from '../../components/admin/lodging/JotformFormCard'
 import { JotformQueue } from '../../components/admin/lodging/JotformQueue'
 import { SessionAttributionRow } from '../../components/admin/lodging/SessionAttributionRow'
 import { UnitAreaGroup } from '../../components/admin/lodging/UnitAreaGroup'
-import { WeekendStatusPanel } from '../../components/admin/lodging/WeekendStatusPanel'
 import type { AreaGroup } from '../../components/admin/lodging/unitSort'
 import { CabinWeekendModal } from '../../components/weekend/CabinWeekendModal'
 import type { SessionAttributionQueueItem } from '../../hooks/useSessionAttributionQueue'
@@ -30,17 +28,8 @@ vi.mock('../../hooks/useJotformAdmin', () => ({
   useJotformPull: () => ({ pull: vi.fn(), isPulling: false }),
 }))
 
-vi.mock('../../services/lodgingCrud', () => ({
-  setWeekendSessionStatus: vi.fn(),
-}))
-
 vi.mock('../../hooks/useCurrentYear', () => ({
   useCurrentYear: () => ({ currentYear: 2026, setCurrentYear: vi.fn(), isYearReady: true }),
-}))
-
-const sessionsQuery = { data: undefined as unknown, isLoading: false, error: null as Error | null }
-vi.mock('../../hooks/useWeekendRoster', () => ({
-  useWeekendSessions: () => sessionsQuery,
 }))
 
 const useSessionAttributionQueue = vi.fn()
@@ -51,29 +40,6 @@ vi.mock('../../hooks/useSessionAttributionQueue', () => ({
 const SESSION = 1000002
 
 beforeEach(() => {
-  sessionsQuery.data = {
-    year: 2026,
-    sessions: [
-      {
-        session_id: 'sess_1',
-        session_cm_id: 1000001,
-        name: 'Family Camp 1',
-        session_type: 'family',
-        start_date: '2026-05-22 07:00:00.000Z',
-        end_date: '2026-05-25 07:00:00.000Z',
-        status: 'active',
-      },
-      {
-        session_id: 'sess_2',
-        session_cm_id: 1000002,
-        name: "Women's Weekend",
-        session_type: 'adult',
-        start_date: '2026-10-15 07:00:00.000Z',
-        end_date: '2026-10-18 07:00:00.000Z',
-        status: 'cancelled',
-      },
-    ],
-  }
   queue.data = {
     year: 2026,
     session_cm_id: SESSION,
@@ -185,16 +151,6 @@ function PickerHarness({ initial }: { initial: string[] }) {
 }
 
 describe('chip capture 03b: lodging admin', () => {
-  it('components/admin/lodging/WeekendStatusPanel.tsx:148 cancelled and running', () => {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    const { container } = render(
-      <QueryClientProvider client={client}>
-        <WeekendStatusPanel />
-      </QueryClientProvider>
-    )
-    expectFixture('chip', 'weekend-status-panel-cancelled-running', normalisedHtml(container))
-  })
-
   it('components/admin/lodging/UnitAreaGroup.tsx:77 count, building, inactive, unconfirmed', () => {
     const lodge = unit('lodge', 'Pine Lodge', { is_container: true, sleeps: 12 })
     const group: AreaGroup = {

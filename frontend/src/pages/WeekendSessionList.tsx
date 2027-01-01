@@ -14,10 +14,8 @@
  * ~3s — so `/api/lodging/summary` does that work once for the year.
  *
  * CANCELLATION IS READ-ONLY HERE (kindred#2092). This page BADGES a cancelled
- * weekend; it does not set the flag. The write surface is at
- * Weekend › Setup › Weekend status, beside the registry and the season roll-forward and
- * behind the same permission gate, because every other season-grain fact
- * already lives there. And it badges rather than hides: a cancelled weekend
+ * weekend; it does not set the flag. That is done on Manage › Registration, with
+ * every other session camp cancelled. And it badges rather than hides: a cancelled weekend
  * still holds lodging rows the sync deliberately cannot clean up, and its deep
  * link must keep resolving.
  */

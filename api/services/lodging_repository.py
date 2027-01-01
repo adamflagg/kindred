@@ -479,9 +479,8 @@ class LodgingRepository:
         nothing.
 
         Deliberately NOT cached, for the same reason as `fetch_units` above:
-        this collection is written straight to PocketBase from the browser by
-        the admin panel (`setWeekendSessionStatus` in
-        frontend/src/services/lodgingCrud.ts), never through this API, so a
+        PocketBase lets staff write this collection directly, not only through
+        this API (Manage > Registration's cancellation mode), so a
         cache hit would keep reporting a weekend as running for the whole TTL
         after staff cancelled it -- to buy back a read of at most a dozen rows.
         """

@@ -13,7 +13,6 @@ import { LodgingAreasDrawer } from '../../components/admin/lodging/LodgingAreasD
 import { LodgingUnitRow } from '../../components/admin/lodging/LodgingUnitRow'
 import { amenitiesOf } from '../../components/admin/lodging/unitAmenities'
 import { UnitAmenityFieldset } from '../../components/admin/lodging/UnitAmenityFieldset'
-import { WeekendStatusPanel } from '../../components/admin/lodging/WeekendStatusPanel'
 import { GridEditorRow } from '../../components/camperships/requests/GridEditorRow'
 import { ROW_OLIVIA } from '../../components/camperships/requests/gridFixtures'
 import type { WalkEditorProps } from '../../components/camperships/editor/useEditorWalk'
@@ -37,7 +36,6 @@ vi.mock('../../services/lodgingCrud', () => ({
   updateLodgingArea: vi.fn(),
   deleteLodgingArea: vi.fn(),
   reorderLodgingAreas: vi.fn(),
-  setWeekendSessionStatus: vi.fn(),
 }))
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('../../hooks/useCurrentYear', async (importActual) => ({
@@ -227,15 +225,6 @@ describe('button capture 12a: lodging admin action links and outline buttons', (
   it('admin/lodging/BedInventoryEditor.tsx:119 add bed', () => {
     render(<BedInventoryEditor beds={[]} onChange={vi.fn()} />)
     expectFixture('button', 'bed-inventory-editor-119', snip(byText('Add bed')))
-  })
-
-  it('admin/lodging/WeekendStatusPanel.tsx:179 cancel and reinstate', () => {
-    render(wrap(<WeekendStatusPanel />))
-    expectFixture(
-      'button',
-      'weekend-status-panel-179',
-      snip([...byText('Cancel'), ...byText('Reinstate')])
-    )
   })
 
   it('admin/lodging/JotformQueue.tsx:228,:260,:460,:510 link, link write-in, unlink, link row', () => {

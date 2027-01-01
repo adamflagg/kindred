@@ -31,7 +31,6 @@ vi.mock('./CabinWeekendsQueue', () => ({
 vi.mock('./SeasonRollForwardPanel', () => ({
   SeasonRollForwardPanel: () => <div>SEASON PANEL</div>,
 }))
-vi.mock('./WeekendStatusPanel', () => ({ WeekendStatusPanel: () => <div>STATUS PANEL</div> }))
 const names = vi.hoisted(() => ({ data: undefined as unknown[] | undefined }))
 vi.mock('../../../hooks/useUnresolvedNames', () => ({ useUnresolvedNames: () => names }))
 vi.mock('./JotformPanel', () => ({ JotformPanel: () => <div>JOTFORM PANEL</div> }))
@@ -143,12 +142,10 @@ describe('WeekendSetupPage', () => {
     expect(screen.getByText('SEASON PANEL')).toBeInTheDocument()
   })
 
-  it('renders the weekend status section', () => {
-    // kindred#2092. The WRITE surface for the cancellation flag lives here,
-    // beside the registry and the roll-forward and behind the same
-    // bunking.manage gate — the weekend lander only badges it.
+  it('has no Weekend status section: Manage > Registration marks a cancelled weekend', () => {
     renderAt('/weekend/setup/status')
-    expect(screen.getByText('STATUS PANEL')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Weekend status' })).toBeNull()
+    expect(screen.getByText('UNITS PANEL')).toBeInTheDocument()
   })
 
   it('falls back to units for an unknown section rather than rendering nothing', () => {
@@ -182,7 +179,6 @@ describe('WeekendSetupPage', () => {
       ['Cabin Weekends', '/weekend/setup/attribution'],
       ['Cabin conflicts', '/weekend/setup/conflicts'],
       ['Season', '/weekend/setup/season'],
-      ['Weekend status', '/weekend/setup/status'],
       ['Jotform', '/weekend/setup/jotform'],
     ]
     for (const [name, href] of expected) {

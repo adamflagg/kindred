@@ -840,7 +840,7 @@ const movedDateEntries: KitEntry[] = [
     status: 'provisional',
     origin: [
       s('pages/WeekendSessionList.tsx'),
-      LODGING('WeekendStatusPanel'),
+      s('components/admin/season/cancellationModel.ts'),
       s('hooks/useSessionAttributionQueue.ts'),
     ],
     nearest: [finalId('formatLongDate')],

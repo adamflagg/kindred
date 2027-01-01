@@ -122,7 +122,6 @@ export const entries: KitEntry[] = [
     [
       'frontend/src/components/admin/users/UsersTable.tsx',
       'frontend/src/components/admin/users/RolesMatrix.tsx',
-      'frontend/src/components/admin/lodging/WeekendStatusPanel.tsx',
       'frontend/src/components/admin/season/CopyPanel.tsx',
       'frontend/src/components/RequestReviewPanel.tsx',
       'frontend/src/components/RequestRowDesktop.tsx',
