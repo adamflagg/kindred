@@ -5948,6 +5948,12 @@ export type ForecastProgramsResponse = {
    * Why no program is compared: the season's registration dates could not be read or are not set
    */
   prior_unavailable_reason?: 'season_dates_unreadable' | 'no_registration_anchor' | null
+  /**
+   * Not Loaded
+   *
+   * What could not be read, so its columns are blank for that reason and the page says so: prior (last season), two_year (the season before), pairing (which of their sessions match this season's). Never maxes: no program has one
+   */
+  not_loaded?: Array<'prior' | 'two_year' | 'pairing' | 'maxes'>
 }
 
 /**
@@ -6000,6 +6006,12 @@ export type ForecastResponse = {
    * Set with prior_basis 'unavailable': why the comparison cannot be worked out
    */
   prior_unavailable_reason?: 'season_dates_unreadable' | 'no_registration_anchor' | null
+  /**
+   * Not Loaded
+   *
+   * What could not be read, so its columns are blank for that reason and the page says so: prior (last season), two_year (the season before), pairing (which of their sessions match this season's), maxes
+   */
+  not_loaded?: Array<'prior' | 'two_year' | 'pairing' | 'maxes'>
   /**
    * Opening
    *
@@ -16840,9 +16852,10 @@ export type RegistrationMetricsResponse = {
   /**
    * Prior Unavailable Reason
    *
-   * Why prior_basis is 'unavailable'
+   * Why prior_basis is 'unavailable'. 'registration_dates_unreadable': this year's own dates, on an all_year read only (any other read fails)
    */
-  prior_unavailable_reason?: 'season_dates_unreadable' | 'no_registration_anchor' | null
+  prior_unavailable_reason?:
+    'registration_dates_unreadable' | 'season_dates_unreadable' | 'no_registration_anchor' | null
   /**
    * Length Not Run
    *
@@ -18414,7 +18427,7 @@ export type RetentionMetricsResponse = {
   /**
    * Prior Unavailable Reason
    *
-   * Set with prior_basis 'unavailable': why the comparison cannot be worked out. 'registration_dates_unreadable': the compare year's dates could not be read; 'season_dates_unreadable' / 'no_registration_anchor': the season being viewed has dates that could not be read, or none set, so there is no day to compare at (MG-8)
+   * Set with prior_basis 'unavailable': why the comparison cannot be worked out. 'registration_dates_unreadable': the compare year's dates could not be read; 'season_dates_unreadable' / 'no_registration_anchor': the season being viewed has dates that could not be read, or none set, so there is no day to compare at (MG-8). Without same_point_of, only 'season_dates_unreadable': why season_live is not known
    */
   prior_unavailable_reason?:
     'registration_dates_unreadable' | 'season_dates_unreadable' | 'no_registration_anchor' | null
@@ -18533,9 +18546,10 @@ export type RetentionTrendsResponse = {
   /**
    * Prior Unavailable Reason
    *
-   * Set with prior_basis 'unavailable': why the comparison cannot be worked out
+   * Set with prior_basis 'unavailable': why the comparison cannot be worked out. 'season_dates_unreadable' is the newest season's dates, 'registration_dates_unreadable' those of a season it is compared with
    */
-  prior_unavailable_reason?: 'season_dates_unreadable' | 'no_registration_anchor' | null
+  prior_unavailable_reason?:
+    'registration_dates_unreadable' | 'season_dates_unreadable' | 'no_registration_anchor' | null
   /**
    * Day Offset
    *
@@ -23456,9 +23470,10 @@ export type TodaySessionsResponse = {
   /**
    * Prior Unavailable Reason
    *
-   * Why there is no comparison: this season or last has no registration anchor to read a day from
+   * Why there is no comparison: this season or last has no registration anchor to read a day from, or this season's ('season_dates_unreadable') or last's ('registration_dates_unreadable') could not be read
    */
-  prior_unavailable_reason?: 'no_registration_anchor' | null
+  prior_unavailable_reason?:
+    'registration_dates_unreadable' | 'season_dates_unreadable' | 'no_registration_anchor' | null
   /**
    * Day Offset
    *

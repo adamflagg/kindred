@@ -33,6 +33,7 @@ redirect that wouldn't fix the underlying problem.
 """
 
 import logging
+import sqlite3
 from collections.abc import Callable, Coroutine
 from typing import Any
 
@@ -49,6 +50,21 @@ from bunking.pocketbase_batch import (
 )
 
 logger = logging.getLogger(__name__)
+
+# What SQLite says when Analytics could not read the database file itself. The others are faults in our own query.
+_FILE_UNREADABLE = frozenset(
+    {
+        sqlite3.SQLITE_BUSY,
+        sqlite3.SQLITE_LOCKED,
+        sqlite3.SQLITE_NOMEM,
+        sqlite3.SQLITE_READONLY,
+        sqlite3.SQLITE_IOERR,
+        sqlite3.SQLITE_CORRUPT,
+        sqlite3.SQLITE_CANTOPEN,
+        sqlite3.SQLITE_PROTOCOL,
+        sqlite3.SQLITE_NOTADB,
+    }
+)
 
 
 def pb_error_to_http(error: ClientResponseError) -> HTTPException:
@@ -100,7 +116,8 @@ def _status_to_http(status: int) -> HTTPException:
 
 
 class PocketBaseRoute(APIRoute):
-    """Answers 502 when PocketBase fails under an endpoint that did not handle it, so the browser asks a read once more.
+    """Answers 502 when the database fails under an endpoint that did not handle it, so the browser asks a read once
+    more.
 
     `frontend/src/utils/queryRetry.ts` retries a read on 502, 503 and 504; the global handler's 500 is final. A 4xx
     nobody mapped stays that 500: it is a fault in our own query, which asking again does not mend, and a 403 or 404
@@ -115,7 +132,7 @@ class PocketBaseRoute(APIRoute):
         async def answer(request: Request) -> Response:
             try:
                 return await handler(request)
-            except (ClientResponseError, DatabaseUnavailableError, ExceptionGroup) as error:
+            except (ClientResponseError, DatabaseUnavailableError, sqlite3.DatabaseError, ExceptionGroup) as error:
                 if not _is_outage(error):
                     raise
                 logger.exception("PocketBase failed on %s %s", request.method, request.url.path)
@@ -130,6 +147,8 @@ def _is_outage(error: Exception) -> bool:
         return all(_is_outage(inner) for inner in error.exceptions)
     if isinstance(error, ClientResponseError):
         return pb_error_to_http(error).status_code == 502
+    if isinstance(error, sqlite3.DatabaseError):  # Analytics reads the file directly (MetricsSQLRepository)
+        return getattr(error, "sqlite_errorcode", 0) & 0xFF in _FILE_UNREADABLE  # the low byte of an extended code
     if isinstance(error, DatabaseUnavailableError):
         # The settings loader gives every failure of its read this name, a refusal and a bug included, so its cause
         # decides. A 404 there means the loader could not sign in yet; for a setting that is missing it raises another.

@@ -39,7 +39,6 @@ from api.utils.session_metrics import (
 )
 from bunking.camp_time import pacific_day
 from bunking.gender_identity import NOT_GIVEN, identity_sort_key
-from bunking.logging_config import get_logger
 
 # Back-compat alias as an explicit module export (shared default lives in session_metrics).
 SUMMER_SESSION_TYPES = DEFAULT_SUMMER_SESSION_TYPES
@@ -47,7 +46,6 @@ SUMMER_SESSION_TYPES = DEFAULT_SUMMER_SESSION_TYPES
 if TYPE_CHECKING:
     from .metrics_repository import MetricsRepository
 
-logger = get_logger(__name__)
 
 # Statuses that indicate a camper declined placement
 DECLINED_STATUSES = ["cancelled", "withdrawn", "dismissed"]
@@ -328,11 +326,7 @@ class WaitlistService:
         Both are read from status history: a season with none has nothing to count, and one whose history starts
         after its registration did is only part recorded (the same rule as Cancellations' status figures).
         """
-        try:
-            anchor = registration_anchor(await self.repository.fetch_registration_dates(year))
-        except Exception:
-            logger.warning("Failed to read the %d registration dates", year, exc_info=True)
-            return False
+        anchor = registration_anchor(await self.repository.fetch_registration_dates(year))
         return await status_history_covers_registration(self.repository, year, anchor)
 
     def _filter_to_sessions(

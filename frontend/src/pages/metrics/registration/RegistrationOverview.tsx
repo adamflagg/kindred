@@ -94,7 +94,7 @@ import type {
 import type { SessionDateLookup, SessionTypeLookup } from '../../../utils/sessionUtils'
 import { CATEGORY_PALETTE, CHART_GREY } from '../../../kit/charts/chartLook'
 import { failedReads } from '../../../utils/failedReads'
-import { Busy, LoadError } from '../../../kit/QueryGuard'
+import { Busy, FailedLine, LoadError } from '../../../kit/QueryGuard'
 import { EmptyPanel, LoadingBlock } from '../../../kit/States'
 import { Card } from '../../../kit/CardSurface'
 
@@ -1100,6 +1100,14 @@ export default function RegistrationOverview() {
               />
             )}
           </div>
+        )}
+
+        {/* Without them each session below is set against one of last year's */}
+        {compData && linksSessions && !samePairs && sessionPairs.error && (
+          <FailedLine className="" onRetry={() => void sessionPairs.refetch()}>
+            Which sessions split, merged or were added since {compareYear} could not be loaded, so
+            Session Details compares each session with one of {compareYear}&apos;s.
+          </FailedLine>
         )}
 
         {/* Session Details Table */}

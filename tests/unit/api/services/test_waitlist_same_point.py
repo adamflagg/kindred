@@ -55,10 +55,33 @@ class TestWaitlistSamePoint:
         assert result.prior_unavailable_reason is None
 
     @pytest.mark.asyncio
+    async def test_the_compared_years_unreadable_dates_fail_the_read(self) -> None:
+        """It used to read as offers that were never recorded."""
+        repo = _repo()
+        dates = repo.fetch_registration_dates.side_effect
+
+        async def fails(year: int, *, strict: bool = False) -> dict[str, str]:
+            if year == 2025:
+                raise RuntimeError("config unavailable")
+            return dict(await dates(year))
+
+        repo.fetch_registration_dates.side_effect = fails
+
+        with pytest.raises(RuntimeError, match="config unavailable"):
+            await WaitlistService(repo).calculate_waitlist(2025, same_point_of=2026, today=date(2026, 8, 30))
+
+    @pytest.mark.asyncio
     async def test_unreadable_dates_say_why_there_is_no_comparison(self) -> None:
         """MG-8: not 'final': the season's dates could not be read, so nothing says it is over."""
         repo = _repo()
-        repo.fetch_registration_dates.side_effect = RuntimeError("config unavailable")
+        dates = repo.fetch_registration_dates.side_effect
+
+        async def fails(year: int) -> dict[str, str]:
+            if year == 2026:
+                raise RuntimeError("config unavailable")
+            return dict(await dates(year))
+
+        repo.fetch_registration_dates.side_effect = fails
 
         result = await WaitlistService(repo).calculate_waitlist(2025, same_point_of=2026, today=date(2026, 8, 30))
 

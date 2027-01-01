@@ -297,7 +297,8 @@ export interface RegistrationMetrics {
    * all-year read (PM-8 A) is never 'final': 'unavailable' when there is no anchor to read a day from.
    */
   prior_basis?: 'same_point' | 'final' | 'unavailable' | null
-  prior_unavailable_reason?: 'season_dates_unreadable' | 'no_registration_anchor' | null
+  prior_unavailable_reason?:
+    'registration_dates_unreadable' | 'season_dates_unreadable' | 'no_registration_anchor' | null
   /** A length was asked for and this season ran no camp session of it: no program, no gain or loss against it. */
   length_not_run?: boolean
   /** With `length_not_run`: a teen program as long as the length ran, so it was camp sessions that did not. */
@@ -417,8 +418,9 @@ export interface RetentionTrendYear {
 export interface RetentionTrendsResponse {
   years: RetentionTrendYear[]
   prior_basis?: 'same_point' | 'final' | 'unavailable' | null
-  /** Set with prior_basis 'unavailable' (MG-8): the season's dates could not be read, or none are set. */
-  prior_unavailable_reason?: 'season_dates_unreadable' | 'no_registration_anchor' | null
+  /** Set with prior_basis 'unavailable' (MG-8): this season's or an earlier one's dates could not be read, or none are set. */
+  prior_unavailable_reason?:
+    'registration_dates_unreadable' | 'season_dates_unreadable' | 'no_registration_anchor' | null
   day_offset?: number | null
   as_of_date?: string | null
   enrollment_by_year?: YearEnrollment[]

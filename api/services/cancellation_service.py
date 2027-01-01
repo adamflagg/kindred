@@ -46,7 +46,6 @@ from api.utils.session_metrics import (
 )
 from api.utils.session_swap import detect_session_swaps
 from bunking.gender_identity import NOT_GIVEN, identity_sort_key
-from bunking.logging_config import get_logger
 
 # Back-compat alias as an explicit module export (shared default lives in session_metrics).
 SUMMER_SESSION_TYPES = DEFAULT_SUMMER_SESSION_TYPES
@@ -54,7 +53,6 @@ SUMMER_SESSION_TYPES = DEFAULT_SUMMER_SESSION_TYPES
 if TYPE_CHECKING:
     from .metrics_repository import MetricsRepository
 
-logger = get_logger(__name__)
 
 # Statuses that indicate cancellation, the same ones Trends > Cancellations counts
 CANCELLED_STATUSES = list(LEFT_STATUSES.values())
@@ -396,12 +394,8 @@ class CancellationService:
         )
 
     async def fetch_anchor(self, year: int) -> date | None:
-        """This year's registration anchor; None (read as it stands) when unset or unreadable."""
-        try:
-            return registration_anchor(await self.repository.fetch_registration_dates(year))
-        except Exception:
-            logger.warning("Failed to read the %d registration dates, reading it as it stands", year, exc_info=True)
-            return None
+        """This year's registration anchor; None (read as it stands) when unset."""
+        return registration_anchor(await self.repository.fetch_registration_dates(year))
 
     @staticmethod
     def _detected_by(record: Any, cutoff: date) -> bool:

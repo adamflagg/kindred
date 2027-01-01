@@ -808,6 +808,28 @@ class TestSessionFillSamePoint:
         assert result.headline_prior is None
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("broken", "reason"), [(2027, "season_dates_unreadable"), (2026, "registration_dates_unreadable")]
+    )
+    async def test_dates_that_could_not_be_read_are_not_called_unset(self, broken: int, reason: str) -> None:
+        dates = {2027: {"priority_reg_date": "2026-11-11"}, 2026: {"priority_reg_date": "2025-11-12"}}
+        repo = _repo_for_fill([_prior_attendee(1000001, 1000200, "2025-11-12")], dates)
+
+        async def fails(year: int, *, strict: bool = False) -> dict[str, str]:
+            if year == broken:
+                raise RuntimeError("config unavailable")
+            return dates[year]
+
+        repo.fetch_registration_dates = AsyncMock(side_effect=fails)
+        service = TodayService(repo)
+        service._availability = AsyncMock(return_value=_availability_2027())  # type: ignore[method-assign]
+        result = await service.session_fill(2027, ["main", "embedded", "ag", "quest"], today=date(2026, 11, 21))
+
+        assert result.prior_unavailable_reason == reason
+        assert result.rows
+        assert all(r.prior is None for r in result.rows)
+
+    @pytest.mark.asyncio
     async def test_last_years_missing_anchor_has_no_comparison_either(self) -> None:
         repo = _repo_for_fill(
             [_prior_attendee(1000001, 1000200, "2025-11-12")], {2027: {"priority_reg_date": "2026-11-11"}}

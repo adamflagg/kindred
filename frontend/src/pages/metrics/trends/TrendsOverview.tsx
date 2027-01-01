@@ -48,7 +48,8 @@ import {
 import { groupCounts } from '../../../components/metrics/genderNotes'
 import { genderGroupSegments } from '../../../components/metrics/genderColors'
 import { CHART_GREY, YEAR_PALETTE } from '../../../kit/charts/chartLook'
-import { Busy, LoadError } from '../../../kit/QueryGuard'
+import { Busy, FailedLine, LoadError } from '../../../kit/QueryGuard'
+import { andList } from '../../../utils/andList'
 import { EmptyPanel, LoadingBlock } from '../../../kit/States'
 import { Checkbox } from '@/kit/Checkbox'
 
@@ -243,10 +244,14 @@ export default function TrendsOverview() {
     return (trendsData?.years ?? []).slice(-numYearsDisplay)
   }, [trendsData?.years, numYearsDisplay])
 
+  // An earlier season's dates: only retention reads them all, so this season's enrollment change stands without them
+  const retentionDatesUnread =
+    trendsData?.prior_unavailable_reason === 'registration_dates_unreadable'
   // A finished season has no same day to wait for, but only this season's own read can say it is finished (or that its
   // registration dates can't be used)
   const samePointNeeded =
     trendsIsLastPick ||
+    retentionDatesUnread ||
     (trendsData?.prior_basis !== 'final' && trendsData?.prior_basis !== 'unavailable')
   const failed = failedReads({
     main: historyRead,
@@ -289,6 +294,8 @@ export default function TrendsOverview() {
     samePointUnavailableLine(currentYear, retention) ??
     samePointUnavailableLine(currentYear, samePointData) ??
     lengthLine
+  // Their Cancelled and Cancel % are dashes: not counted, rather than none
+  const cancellationsUnread = data.years.filter((y) => y.has_cancellation_data === false)
   // Until last year's same day is in, the live row has no change to show
   const samePointPending =
     samePointData === undefined && (trendsIsLastPick || retention?.prior_basis !== 'final')
@@ -363,6 +370,18 @@ export default function TrendsOverview() {
       failedWords={failed.words}
       onRetry={failed.retry}
     >
+      {cancellationsUnread.length > 0 && (
+        <FailedLine onRetry={() => void historyRead.refetch()}>
+          The cancellations of {andList(cancellationsUnread.map((y) => String(y.year)))} could not
+          be loaded.
+        </FailedLine>
+      )}
+      {retentionDatesUnread && (
+        <FailedLine onRetry={() => void trendsRead.refetch()}>
+          No retention comparison: an earlier season&apos;s registration dates couldn&apos;t be
+          read.
+        </FailedLine>
+      )}
       <div className="space-y-6">
         {/* Summary Cards */}
         <div
@@ -456,7 +475,7 @@ export default function TrendsOverview() {
         </div>
 
         {unavailableLine && <p className="text-muted-foreground text-sm">{unavailableLine}</p>}
-        {retention?.prior_basis && !unavailableLine && (
+        {retention?.prior_basis && !unavailableLine && !retentionDatesUnread && (
           <p className="text-muted-foreground text-sm">
             {samePoint ? (
               <>

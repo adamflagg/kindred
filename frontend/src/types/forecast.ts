@@ -136,6 +136,8 @@ export interface ForecastResponse {
   prior_basis: 'same_point' | 'final' | 'unavailable'
   /** Set with prior_basis 'unavailable' (MG-8): the season's dates could not be read, or none are set. */
   prior_unavailable_reason?: 'season_dates_unreadable' | 'no_registration_anchor' | null
+  /** What could not be read, so its columns are blank: the page says so (`forecastNotLoaded`). */
+  not_loaded?: Array<'prior' | 'two_year' | 'pairing' | 'maxes'>
   /** Set when Day 1 of an opening was asked for: each season is read at the end of the day after its own. */
   opening?: Opening | null
   /** A past read: the day whose end this season is counted at. */

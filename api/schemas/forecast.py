@@ -13,6 +13,10 @@ from api.utils.session_metrics import SessionLength
 Opening = Literal["priority", "early", "open"]
 """A registration opening (``camp_calendar.REGISTRATION_TIERS``)."""
 
+ForecastPart = Literal["prior", "two_year", "pairing", "maxes"]
+"""A part of the forecast that could not be read: last season, the one before, which of their sessions this season's match,
+the typed Maxes."""
+
 
 class WeekOpening(BaseModel):
     opening: Opening
@@ -229,6 +233,13 @@ class ForecastResponse(BaseModel):
     prior_unavailable_reason: Literal["season_dates_unreadable", "no_registration_anchor"] | None = Field(
         None, description="Set with prior_basis 'unavailable': why the comparison cannot be worked out"
     )
+    not_loaded: list[ForecastPart] = Field(
+        default_factory=list,
+        description=(
+            "What could not be read, so its columns are blank for that reason and the page says so: prior (last "
+            "season), two_year (the season before), pairing (which of their sessions match this season's), maxes"
+        ),
+    )
     opening: Opening | None = Field(
         None,
         description=(
@@ -378,4 +389,11 @@ class ForecastProgramsResponse(BaseModel):
     as_of_date: str | None = Field(None, description="A past read: the day whose end this season is counted at")
     prior_unavailable_reason: Literal["season_dates_unreadable", "no_registration_anchor"] | None = Field(
         None, description="Why no program is compared: the season's registration dates could not be read or are not set"
+    )
+    not_loaded: list[ForecastPart] = Field(
+        default_factory=list,
+        description=(
+            "What could not be read, so its columns are blank for that reason and the page says so: prior (last "
+            "season), two_year (the season before), pairing (which of their sessions match this season's). Never maxes: no program has one"
+        ),
     )

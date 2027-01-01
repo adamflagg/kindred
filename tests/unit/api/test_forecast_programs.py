@@ -596,6 +596,12 @@ class TestLastYear:
         weekend = row(page.weekend, "Family Camp 1: Memorial Day")
         assert (weekend.prior_year_count, weekend.two_year_prior_count) == (None, 1)
         assert (page.weekend.total.prior_year_count, page.weekend.total.two_year_prior_count) == (None, 1)
+        assert page.not_loaded == ["prior"]
+
+    async def test_what_summer_could_not_read_is_missing_from_the_row_of_every_program_too(self) -> None:
+        partial = summer().model_copy(update={"not_loaded": ["two_year", "maxes"]})
+        page = await Seasons({2027: [app(1, FC1, "2026-11-03")]}).programs(summer=partial)
+        assert page.not_loaded == ["two_year"]  # these sections have no Max
 
 
 @pytest.mark.asyncio

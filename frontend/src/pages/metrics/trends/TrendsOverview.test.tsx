@@ -230,6 +230,28 @@ describe('TrendsOverview — no-coverage years render em-dash, not fabricated ze
     expect(cells.at(-1)).toBe('—')
   })
 
+  it('says whose cancellations could not be loaded, and asks for them again', () => {
+    const refetch = vi.fn()
+    vi.mocked(useHistoricalTrends).mockReturnValue({
+      data: {
+        years: [2024, 2025, 2026].map((year) => ({
+          ...mockHistoricalYear,
+          year,
+          has_cancellation_data: year === 2026,
+        })),
+      },
+      isLoading: false,
+      error: null,
+      refetch,
+    } as unknown as ReturnType<typeof useHistoricalTrends>)
+
+    renderWithClient()
+
+    const line = screen.getByText(/The cancellations of 2024 and 2025 could not be loaded\./)
+    fireEvent.click(within(line).getByRole('button', { name: 'Try again' }))
+    expect(refetch).toHaveBeenCalledOnce()
+  })
+
   it('renders the real numbers when has_cancellation_data is true', () => {
     vi.mocked(useHistoricalTrends).mockReturnValue({
       data: {
@@ -432,6 +454,34 @@ describe('TrendsOverview — while a read is still on its way', () => {
 
   const FAILED =
     "Couldn't load 2025 at the same registration day, so 2026's enrollment change is not shown."
+
+  const NO_RETENTION =
+    /No retention comparison: an earlier season's registration dates couldn't be read\./
+  const datesUnread = (refetch = vi.fn()) => ({
+    data: {
+      ...mockRetentionTrends.data,
+      prior_basis: 'unavailable',
+      prior_unavailable_reason: 'registration_dates_unreadable',
+    },
+    refetch,
+  })
+
+  it("keeps this season's change when only retention lacks an earlier season's dates, and asks for it again", () => {
+    const refetch = vi.fn()
+    show({ data: SAME_DAY, error: null }, datesUnread(refetch))
+    expect(row()).toHaveTextContent('▼ −20')
+    fireEvent.click(
+      within(screen.getByText(NO_RETENTION)).getByRole('button', { name: 'Try again' })
+    )
+    expect(refetch).toHaveBeenCalledOnce()
+  })
+
+  it("says both when last year's same day could not be read either", () => {
+    show({ data: undefined, error: new Error('timed out') }, datesUnread())
+    expect(row()).not.toHaveTextContent(/▼|▲/)
+    expect(screen.getByText(new RegExp(FAILED))).toBeInTheDocument()
+    expect(screen.getByText(NO_RETENTION)).toBeInTheDocument()
+  })
 
   it('says so when it fails, and Try again asks only for that read', () => {
     const [sameDay, retention] = [vi.fn(), vi.fn()]

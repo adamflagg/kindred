@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any, Final, Literal, cast
 
 from api.schemas.forecast import (
     ForecastLengthTable,
+    ForecastPart,
     ForecastResponse,
     Opening,
     SessionForecast,
@@ -108,6 +109,7 @@ def _page_row_compare(a: Any, b: Any) -> int:
 # counted on its weekend's row
 WEEKEND_TYPES: Final = ("family", "family_adult", "adult", "teen")
 BAY_AREA_TYPES: Final = ("bmitzvah", "hebrew")
+EARLIER_SEASONS: Final[dict[int, ForecastPart]] = {1: "prior", 2: "two_year"}  # by how many years back
 
 
 def first_day(session: Any) -> date | None:
@@ -378,7 +380,8 @@ class ForecastService:
 
         # The whole season, so a session paired by another out of view is still paired; the scope narrows it
         season = await self.repository.fetch_sessions(year, list(DISPLAY_SESSION_TYPES))
-        lineages = await self._load_lineages()
+        unread: set[ForecastPart] = set()
+        lineages = await self._load_lineages(unread)
         # The whole scope even with a length picked: that only chooses among the rows below, so none of them moves
         scope = resolve_scope_ids(season, session_types)
         # A picked session that runs in parts lists every part, as Today does. A pick lists sessions, never a teen
@@ -424,7 +427,7 @@ class ForecastService:
                 prior_basis = "same_point"
         # The offset becomes a date here, one per earlier season
         prior_days = await asyncio.gather(
-            *(self._prior_read_day(year - back, prior_offset, week0_window, opening) for back in (1, 2))
+            *(self._prior_read_day(year, back, prior_offset, week0_window, opening, unread) for back in (1, 2))
         )
 
         enrolled_attendees: list[Any]
@@ -519,10 +522,11 @@ class ForecastService:
             *(
                 self._read_prior_season(
                     year,
-                    year - back,
+                    back,
                     session_types,
                     day,
                     pair,
+                    unread,
                     with_max=by_length and back == 1,
                 )
                 for back, day in enumerate(prior_days, start=1)
@@ -554,7 +558,7 @@ class ForecastService:
                 prior_by_type=prior.by_type() if prior else None,
                 two_year_by_type=two_year.by_type() if two_year else None,
             )
-        configs = await self._session_configs(year)
+        configs = await self._session_configs(year, unread)
         every_row = [self._with_max(r, own_rows, sessions, configs) for r in [*rows, *teen_rows]]
         every_counted = [*own_rows.values(), *teen_rows]
 
@@ -614,6 +618,7 @@ class ForecastService:
             day_offset=day_offset,
             prior_basis=prior_basis,
             prior_unavailable_reason=prior_unavailable_reason,
+            not_loaded=sorted(unread),
             opening=opening,
             as_of_date=as_of.isoformat() if as_of else None,
             prior_as_of_date=prior_day.cutoff.isoformat() if same_point and prior_day and prior_day.cutoff else None,
@@ -636,21 +641,23 @@ class ForecastService:
     async def _read_prior_season(
         self,
         year: int,
-        prior_year: int,
+        back: int,
         session_types: list[str],
         day: ReadDay | None,
         pair: tuple[dict[int, Any], set[int], SessionLineages] | None,
+        unread: set[ForecastPart],
         *,
         with_max: bool,
     ) -> PriorSeason | None:
-        """``prior_year`` on ``day``, paired with this year's rows.
+        """The season ``back`` years before ``year`` on ``day``, paired with this year's rows.
 
         ``pair`` is this year's whole season, the rows shown and the lineages; None pairs nothing. None when the season
-        has no session in scope or no day to read (``_prior_read_day``); a failed read is logged and reads the same, so
-        the forecast still returns with no comparison.
+        has no session in scope or no day to read (``_prior_read_day``); a failed read is logged and named in
+        ``unread``, so the forecast still returns with no comparison and says so.
         """
         if day is None:
             return None
+        prior_year = year - back
         try:
             sessions = await self.repository.fetch_sessions(prior_year, list(DISPLAY_SESSION_TYPES))
             scope = resolve_scope_ids(sessions, session_types)
@@ -673,18 +680,21 @@ class ForecastService:
                 season, shown, lineages = pair
                 pairing = pair_season(season, shown, sessions, lineages, year, prior_year)
             campers = read_season(records, pairing or SeasonPairing({}, {}, {}), sessions, on_the_day)
-            configs = await self._session_configs(prior_year) if with_max else {}
+            configs = await self._session_configs(prior_year, unread) if with_max else {}
             return PriorSeason(sessions, scope, campers, pairing, configs)
         except Exception:
             logger.warning("Failed to read %d for the comparison, continuing without it", prior_year, exc_info=True)
+            unread.add(EARLIER_SEASONS[back])
             return None
 
-    async def _session_configs(self, year: int) -> SessionConfigs:
-        """The season's typed Maxes; none when they cannot be read (logged), so only the Max columns go blank."""
+    async def _session_configs(self, year: int, unread: set[ForecastPart]) -> SessionConfigs:
+        """The season's typed Maxes; none when they cannot be read (logged, and named in ``unread``), so only the Max
+        columns go blank."""
         try:
             return session_configs(await self.repository.fetch_availability_config(year))
         except Exception:
             logger.warning("Failed to read the %d session Maxes, continuing without them", year, exc_info=True)
+            unread.add("maxes")
             return {}
 
     @staticmethod
@@ -713,25 +723,34 @@ class ForecastService:
         )
 
     async def _prior_read_day(
-        self, prior_year: int, offset: int | None, week0_window: bool, opening: Opening | None
+        self,
+        year: int,
+        back: int,
+        offset: int | None,
+        week0_window: bool,
+        opening: Opening | None,
+        unread: set[ForecastPart],
     ) -> ReadDay | None:
-        """``read_day`` in ``prior_year``; its final with neither an offset nor an opening. None too when its dates
-        cannot be read (logged)."""
+        """``read_day`` in the season ``back`` years before ``year``; its final with neither an offset nor an opening.
+        None too when its dates cannot be read (logged, and named in ``unread``)."""
         if offset is None and opening is None:
             return ReadDay()
+        prior_year = year - back
         try:
             return read_day(await self.repository.fetch_registration_dates(prior_year), offset, week0_window, opening)
         except Exception:
             logger.warning("Failed to read %d for the comparison, continuing without it", prior_year, exc_info=True)
+            unread.add(EARLIER_SEASONS[back])
             return None
 
-    async def _load_lineages(self) -> SessionLineages | None:
-        """The session lineage resolver for the row priors; None (logged) when it cannot be read, so the forecast
-        still returns, with no prior-year comparison, as a failed prior read does."""
+    async def _load_lineages(self, unread: set[ForecastPart]) -> SessionLineages | None:
+        """The session lineage resolver for the row priors; None (logged, and named in ``unread``) when it cannot be
+        read, so the forecast still returns, with no prior-year comparison, as a failed prior read does."""
         try:
             return await load_session_lineages(self.repository)
         except Exception:
             logger.warning("Failed to load session lineages, continuing without comparison", exc_info=True)
+            unread.add("pairing")
             return None
 
     def _count_attendees_for_session(

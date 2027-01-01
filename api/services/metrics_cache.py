@@ -18,6 +18,16 @@ from bunking.logging_config import get_logger
 logger = get_logger(__name__)
 
 
+def _every_read_worked(answer: Any) -> bool:
+    """Whether nothing in the answer is missing because it could not be read (each route's own words for it)."""
+    reason = getattr(answer, "prior_unavailable_reason", None)
+    return not (
+        len(getattr(answer, "not_loaded", ())) > 0
+        or reason in ("season_dates_unreadable", "registration_dates_unreadable")
+        or any(getattr(year, "has_cancellation_data", True) is False for year in getattr(answer, "years", ()))
+    )
+
+
 class MetricsCache:
     """Thread-safe in-memory cache for metrics endpoint responses."""
 
@@ -59,8 +69,11 @@ class MetricsCache:
     def set(self, endpoint: str, value: Any, **params: Any) -> None:
         """Cache a response for an endpoint + params combination.
 
-        Does nothing when the cache was cleared since the caller's `get`.
+        Does nothing when the cache was cleared since the caller's `get`, nor for an answer with a part missing that
+        could not be read: the next request tries that read again.
         """
+        if not _every_read_worked(value):
+            return
         key = self.make_key(endpoint, **params)
         with self._lock:
             if not self._clears.may_store(key):

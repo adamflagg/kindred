@@ -133,7 +133,8 @@ class RegistrationService:
             today: Override for the camp today (tests). Only a same-point read uses it.
             all_year: Today's rule (PM-8 A): read ``year`` at the same registration day even after
                 ``same_point_of``'s season is over, never at its final. With no anchor to read a day
-                from, ``prior_basis`` is 'unavailable' (no comparison, never a substitute).
+                from, ``prior_basis`` is 'unavailable' (no comparison, never a substitute); dates of ``year`` that
+                cannot be read answer the same, with their own reason, so Today keeps the season on screen.
 
         Returns:
             RegistrationMetricsResponse with all breakdown metrics.
@@ -147,7 +148,7 @@ class RegistrationService:
             raise ValueError("all_year reads at the same day of a season: pass same_point_of")
 
         prior_basis: Literal["same_point", "final", "unavailable"] | None = None
-        prior_unavailable_reason: SamePointUnavailableReason | None = None
+        prior_unavailable_reason: SamePointUnavailableReason | Literal["registration_dates_unreadable"] | None = None
         day_offset: int | None = None
         cutoff: date | None = None
         if same_point_of is not None:
@@ -166,7 +167,13 @@ class RegistrationService:
                 if live.unavailable is not None:
                     # MG-8: dates that cannot be used are no comparison, never a quiet final
                     prior_basis, prior_unavailable_reason = "unavailable", live.unavailable
-            anchor = await self._fetch_anchor(year) if point is not None else None
+            try:
+                anchor = await self._fetch_anchor(year) if point is not None else None
+            except Exception:
+                if not all_year:
+                    raise
+                logger.warning("Failed to read the %d registration dates: no comparison", year, exc_info=True)
+                anchor, prior_unavailable_reason = None, "registration_dates_unreadable"
             if point is not None and anchor is not None:
                 prior_basis, prior_unavailable_reason = "same_point", None
                 day_offset = point.day_offset
@@ -346,12 +353,8 @@ class RegistrationService:
         )
 
     async def _fetch_anchor(self, year: int) -> date | None:
-        """This year's registration anchor; None (read as it stands) when unset or unreadable."""
-        try:
-            return registration_anchor(await self.repo.fetch_registration_dates(year))
-        except Exception:
-            logger.warning("Failed to read the %d registration dates, reading it as it stands", year, exc_info=True)
-            return None
+        """This year's registration anchor; None (read as it stands) when unset."""
+        return registration_anchor(await self.repo.fetch_registration_dates(year))
 
     def _get_person_ids(self, attendees: list[Any]) -> set[int]:
         """Extract unique person IDs from attendees.

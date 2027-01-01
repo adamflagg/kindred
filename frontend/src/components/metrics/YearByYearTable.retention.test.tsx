@@ -212,6 +212,15 @@ describe('buildYearRows with a withheld year (MG-8)', () => {
     expect(newest.total).toBe(1530)
   })
 
+  it("keeps the live row's change when only retention has no comparison", () => {
+    const rows = buildYearRows(YEARS, LIVE, { ...RETENTION_LIVE, prior_basis: 'unavailable' })
+    const newest = rows.find((r) => r.year === 2026)!
+    expect(newest.change).toBe(-20)
+    expect(newest.retention).toBeCloseTo(50.2, 5)
+    expect(newest.retentionChange).toBeNull()
+    expect(rows.find((r) => r.year === 2025)!.retentionChange).toBeCloseTo(0.9, 5)
+  })
+
   it('leaves every other row final to final', () => {
     const rows = buildYearRows(YEARS, null, RETENTION_FINAL, 2026)
     const earlier = rows.find((r) => r.year === 2025)!

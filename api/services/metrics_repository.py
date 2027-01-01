@@ -36,7 +36,6 @@ from api.services.pb_read import pb_read, pb_read_all
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER, live_filter
 from api.utils.session_metrics import parse_teen_config_key
-from bunking.logging_config import get_logger
 from bunking.session_fees import (
     FeeSession,
     adult_reg_weekends,
@@ -49,7 +48,6 @@ from bunking.session_lineage import SCOPE_TYPES
 if TYPE_CHECKING:
     from pocketbase import PocketBase
 
-logger = get_logger(__name__)
 
 # The two answers every camper's registration form holds, whatever the season. CampMinder stamps each with the second it
 # was saved, which is when the family signed up. Only the time is read, never the answer.
@@ -434,21 +432,17 @@ class MetricsRepository:
         Returns:
             List of attendee_status_history records with session/person expansion.
         """
-        try:
-            filters = [f"year = {year}"]
-            if old_status is not None:
-                filters.append(f'old_status = "{pb_escape(old_status)}"')
-            if new_statuses:
-                new_status_filter = " || ".join(f'new_status = "{pb_escape(s)}"' for s in new_statuses)
-                filters.append(f"({new_status_filter})")
-            filter_str = " && ".join(filters)
+        filters = [f"year = {year}"]
+        if old_status is not None:
+            filters.append(f'old_status = "{pb_escape(old_status)}"')
+        if new_statuses:
+            new_status_filter = " || ".join(f'new_status = "{pb_escape(s)}"' for s in new_statuses)
+            filters.append(f"({new_status_filter})")
+        filter_str = " && ".join(filters)
 
-            return await pb_read_all(
-                self.pb.collection(ATTENDEE_STATUS_HISTORY), {"filter": filter_str, "expand": "session,person"}
-            )
-        except Exception as e:
-            logger.warning(f"Could not fetch status history: {e}")
-            return []
+        return await pb_read_all(
+            self.pb.collection(ATTENDEE_STATUS_HISTORY), {"filter": filter_str, "expand": "session,person"}
+        )
 
     async def fetch_status_history_start(self, year: int | None = None) -> str | None:
         """Earliest ``detected_at`` of an attendee_status_history row, or None.
@@ -456,16 +450,12 @@ class MetricsRepository:
         ``year`` scopes it to that season's own rows; omitted, it is the earliest of any year.
         """
         filter_str = "detected_at != ''" if year is None else f"detected_at != '' && year = {int(year)}"
-        try:
-            page = await pb_read(
-                self.pb.collection(ATTENDEE_STATUS_HISTORY).get_list,
-                1,
-                1,
-                {"sort": "detected_at", "filter": filter_str, "fields": "detected_at"},
-            )
-        except Exception as e:
-            logger.warning(f"Could not fetch status history start: {e}")
-            return None
+        page = await pb_read(
+            self.pb.collection(ATTENDEE_STATUS_HISTORY).get_list,
+            1,
+            1,
+            {"sort": "detected_at", "filter": filter_str, "fields": "detected_at"},
+        )
         items = getattr(page, "items", None) or []
         value = getattr(items[0], "detected_at", None) if items else None
         return str(value) if value else None
@@ -653,33 +643,29 @@ class MetricsRepository:
         Each value is a dict with at least participant_goal. A stored ``session_fee`` is stale (the price now lives
         on ``camp_sessions``, see ``fetch_session_prices``) and is never handed on.
         """
-        try:
-            records = await pb_read_all(
-                self.pb.collection(CONFIG),
-                {
-                    "filter": f'category = "budget" && subcategory = "{pb_escape(str(year))}"',
-                },
-            )
-            result: dict[int | str, dict[str, Any]] = {}
-            for r in records:
-                key = getattr(r, "config_key", "")
-                value = getattr(r, "value", {})
-                if not isinstance(value, dict):
-                    continue
-                value = {k: v for k, v in value.items() if k != "session_fee"}
-                if key.startswith("session_"):
-                    try:
-                        result[int(key.replace("session_", ""))] = value
-                    except ValueError, TypeError:
-                        pass
-                else:
-                    teen_key = parse_teen_config_key(key)
-                    if teen_key is not None:
-                        result[teen_key] = value
-            return result
-        except Exception as e:
-            logger.warning(f"Could not fetch budget config for year {year}: {e}")
-            return {}
+        records = await pb_read_all(
+            self.pb.collection(CONFIG),
+            {
+                "filter": f'category = "budget" && subcategory = "{pb_escape(str(year))}"',
+            },
+        )
+        result: dict[int | str, dict[str, Any]] = {}
+        for r in records:
+            key = getattr(r, "config_key", "")
+            value = getattr(r, "value", {})
+            if not isinstance(value, dict):
+                continue
+            value = {k: v for k, v in value.items() if k != "session_fee"}
+            if key.startswith("session_"):
+                try:
+                    result[int(key.replace("session_", ""))] = value
+                except ValueError, TypeError:
+                    pass
+            else:
+                teen_key = parse_teen_config_key(key)
+                if teen_key is not None:
+                    result[teen_key] = value
+        return result
 
     async def fetch_session_prices(self, year: int) -> dict[int, Decimal]:
         """The price of each priced session of the year, keyed by cm_id (#3048).
@@ -688,20 +674,15 @@ class MetricsRepository:
         are not read here: they matter only to an Adult Reg under one, and the forecast lists no Adult Reg. PocketBase
         stores a blank number as 0, so a 0
         (or no value) is "no price entered" and the session is absent: the forecast shows no revenue for it
-        rather than a revenue of 0. A failed read is logged and reads
-        as no prices (no revenue), as ``fetch_budget_config`` does, so the forecast still answers.
+        rather than a revenue of 0.
         """
-        try:
-            records = await pb_read_all(
-                self.pb.collection(CAMP_SESSIONS),
-                {
-                    "filter": f"year = {int(year)}",
-                    "fields": "cm_id,price,family_rate_standard,session_type,parent_id,retired_at",
-                },
-            )
-        except Exception as e:
-            logger.warning(f"Could not fetch session prices for year {year}: {e}")
-            return {}
+        records = await pb_read_all(
+            self.pb.collection(CAMP_SESSIONS),
+            {
+                "filter": f"year = {int(year)}",
+                "fields": "cm_id,price,family_rate_standard,session_type,parent_id,retired_at",
+            },
+        )
         prices: dict[int, Decimal] = {}
         per_adult: dict[int, Decimal] = {}
         for r in records:
@@ -738,37 +719,24 @@ class MetricsRepository:
         }
         return {cm_id: rate for cm_id, rate in found.items() if rate is not None}
 
-    async def fetch_registration_dates(self, year: int, *, strict: bool = False) -> dict[str, str]:
-        """Fetch registration phase dates from config table.
-
-        A failed read returns ``{}`` (no dates) unless ``strict``, when it raises: a caller that must tell
-        "none configured" from "could not be read" (Retention's comparison, PM-4) asks for strict.
-        """
-        try:
-            records = await pb_read_all(
-                self.pb.collection(CONFIG),
-                {
-                    "filter": f'category = "registration" && subcategory = "{pb_escape(str(year))}"',
-                },
-            )
-            result = {getattr(r, "config_key", ""): getattr(r, "value", "") for r in records}
-            # Only the three phase dates: other rows in the category (the aid deadline) are not Analytics'.
-            return {k: v for k, v in result.items() if k in REGISTRATION_PHASE_KEYS}
-        except Exception:
-            if strict:
-                raise
-            return {}
+    async def fetch_registration_dates(self, year: int) -> dict[str, str]:
+        """Fetch registration phase dates from config table."""
+        records = await pb_read_all(
+            self.pb.collection(CONFIG),
+            {
+                "filter": f'category = "registration" && subcategory = "{pb_escape(str(year))}"',
+            },
+        )
+        result = {getattr(r, "config_key", ""): getattr(r, "value", "") for r in records}
+        # Only the three phase dates: other rows in the category (the aid deadline) are not Analytics'.
+        return {k: v for k, v in result.items() if k in REGISTRATION_PHASE_KEYS}
 
     async def fetch_availability_config(self, year: int) -> list[Any]:
         """Fetch session_availability config records for a year."""
-        try:
-            return await pb_read_all(
-                self.pb.collection(CONFIG),
-                {"filter": f'category = "session_availability" && subcategory = "{pb_escape(str(year))}"'},
-            )
-        except Exception:
-            logger.warning("Could not fetch session availability config")
-            return []
+        return await pb_read_all(
+            self.pb.collection(CONFIG),
+            {"filter": f'category = "session_availability" && subcategory = "{pb_escape(str(year))}"'},
+        )
 
     async def has_pre_anchor_enrollments(self, year: int, anchor_date: str) -> bool:
         """Check if any attendees have enrollment dates before the anchor.
@@ -781,30 +749,22 @@ class MetricsRepository:
         base = f"year = {year} && {LIVE_FILTER}"
         # 1. effective_date present and before anchor
         eff_filter = f'{base} && effective_date != "" && effective_date < "{pb_escape(anchor_date)}"'
-        try:
-            records = await pb_read(
-                self.pb.collection(ATTENDEES).get_list,
-                1,
-                1,
-                query_params={"filter": eff_filter},
-            )
-            if records.total_items > 0:
-                return True
-        except Exception:
-            logger.warning("has_pre_anchor_enrollments: effective_date check failed", exc_info=True)
+        records = await pb_read(
+            self.pb.collection(ATTENDEES).get_list,
+            1,
+            1,
+            query_params={"filter": eff_filter},
+        )
+        if records.total_items > 0:
+            return True
         # 2. effective_date empty, fall back to enrollment_date
         enr_filter = (
             f'{base} && effective_date = "" && enrollment_date != "" && enrollment_date < "{pb_escape(anchor_date)}"'
         )
-        try:
-            records = await pb_read(
-                self.pb.collection(ATTENDEES).get_list,
-                1,
-                1,
-                query_params={"filter": enr_filter},
-            )
-            if records.total_items > 0:
-                return True
-        except Exception:
-            logger.warning("has_pre_anchor_enrollments: enrollment_date check failed", exc_info=True)
-        return False
+        records = await pb_read(
+            self.pb.collection(ATTENDEES).get_list,
+            1,
+            1,
+            query_params={"filter": enr_filter},
+        )
+        return bool(records.total_items > 0)

@@ -203,7 +203,12 @@ class RetentionTrendsService:
             return {"prior_basis": "final"}
 
         to_years = [t.to_year for t in retention_years]
-        anchors = dict(zip(to_years, await asyncio.gather(*(self._fetch_anchor(y) for y in to_years)), strict=True))
+        try:
+            anchors = dict(zip(to_years, await asyncio.gather(*(self._fetch_anchor(y) for y in to_years)), strict=True))
+        except Exception:
+            # Not "no dates set", which leaves only that season's point out: no comparison, and the page says so
+            logger.warning("Failed to read the registration dates of %s", to_years, exc_info=True)
+            return {"prior_basis": "unavailable", "prior_unavailable_reason": "registration_dates_unreadable"}
         read_years = [y for y in to_years if y != live_year and anchors[y] is not None]
         dated_by_year = dict(
             zip(
@@ -241,12 +246,8 @@ class RetentionTrendsService:
         }
 
     async def _fetch_anchor(self, year: int) -> date | None:
-        """A season's registration anchor; None when unset or unreadable."""
-        try:
-            return registration_anchor(await self.repo.fetch_registration_dates(year))
-        except Exception:
-            logger.warning("Failed to read the %d registration dates", year, exc_info=True)
-            return None
+        """A season's registration anchor; None when unset."""
+        return registration_anchor(await self.repo.fetch_registration_dates(year))
 
     async def _fetch_all_years_data(
         self,

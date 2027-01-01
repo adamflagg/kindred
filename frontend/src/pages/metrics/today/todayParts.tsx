@@ -3,6 +3,7 @@
  */
 import type { ReactNode } from 'react'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
+import { unreadWords } from '../../../utils/failedReads'
 import { formatCount } from '../../../utils/numberFormat'
 import { DELTA_INK, deltaInk, type DeltaKind } from '../../../utils/deltaTokens'
 import { EmptyPanel, LoadingBlock } from '../../../kit/States'
@@ -55,6 +56,7 @@ export function CardState<T>({
   query,
   onRetry,
   busyWhat,
+  notRead,
   frame = true,
   children,
 }: {
@@ -67,6 +69,8 @@ export function CardState<T>({
   }
   onRetry: () => void
   busyWhat: string
+  /** What the card's answer could not read, in words: the card stays and the line over it says so. */
+  notRead?: string | null
   /** False inside a card that already draws the box. */
   frame?: boolean
   children: (data: T) => ReactNode
@@ -84,7 +88,8 @@ export function CardState<T>({
     <Busy
       busy={query.isPlaceholderData}
       what={busyWhat}
-      refreshFailed={query.error !== null}
+      refreshFailed={query.error !== null || Boolean(notRead)}
+      failedWords={notRead ? unreadWords(notRead, query.error !== null) : undefined}
       onRetry={onRetry}
     >
       {children(query.data)}

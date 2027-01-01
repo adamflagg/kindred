@@ -8,7 +8,7 @@ whether it is over: the comparison is unavailable (MG-8), never a quiet fall-bac
 
 PM-8 (owner, 2026-10-25, option A): the season is over the day its last summer session starts,
 read from CampMinder's session dates (``season_end``). Today is the one page that never switches
-to finals: it reads the same day all year (``same_day_point``).
+to finals: it reads the same day all year (``read_same_day_point``).
 """
 
 from __future__ import annotations
@@ -76,17 +76,13 @@ async def season_end(repo: MetricsRepository, year: int, anchor: date) -> date:
     season open. A season with no readable session start dates falls back to the old window,
     ``SEASON_WEEKS`` weeks from the anchor, and says so in the log.
     """
-    try:
-        sessions = await repo.fetch_sessions(year, None)
-        summer = resolve_cohort_session_ids(sessions, None)
-        starts = [
-            day
-            for cm_id, s in sessions.items()
-            if int(cm_id) in summer and (day := _start_day(getattr(s, "start_date", None)))
-        ]
-    except Exception:
-        logger.warning("Failed to read the %d sessions", year, exc_info=True)
-        starts = []
+    sessions = await repo.fetch_sessions(year)
+    summer = resolve_cohort_session_ids(sessions, None)
+    starts = [
+        day
+        for cm_id, s in sessions.items()
+        if int(cm_id) in summer and (day := _start_day(getattr(s, "start_date", None)))
+    ]
     if starts:
         return max(starts)
     logger.warning("No %d summer session start dates: the season closes %d weeks after its anchor", year, SEASON_WEEKS)
@@ -96,13 +92,9 @@ async def season_end(repo: MetricsRepository, year: int, anchor: date) -> date:
 async def _point_and_anchor(
     repo: MetricsRepository, year: int, today: date | None
 ) -> tuple[SamePoint, date, date] | SamePointUnavailableReason:
-    """(point, anchor, camp today) for ``year``, or why its anchor cannot be used.
-
-    The read is strict: the PocketBase repository answers a failed read with ``{}`` otherwise, which would
-    be taken for "no dates set".
-    """
+    """(point, anchor, camp today) for ``year``, or why its anchor cannot be used."""
     try:
-        reg_dates = await repo.fetch_registration_dates(year, strict=True)
+        reg_dates = await repo.fetch_registration_dates(year)
     except Exception:
         logger.warning("Failed to read the %d registration dates", year, exc_info=True)
         return "season_dates_unreadable"
@@ -120,15 +112,6 @@ async def read_same_day_point(
     """The registration day ``year`` has reached, with no season end (Today, PM-8 A), or why it can't be read."""
     found = await _point_and_anchor(repo, year, today)
     return found if isinstance(found, str) else found[0]
-
-
-async def same_day_point(repo: MetricsRepository, year: int, today: date | None = None) -> SamePoint | None:
-    """The registration day ``year`` has reached, with no season end (Today, PM-8 A).
-
-    None only when the season's anchor cannot be read: then there is no same day to compare at.
-    """
-    found = await read_same_day_point(repo, year, today)
-    return None if isinstance(found, str) else found
 
 
 @dataclass(frozen=True)

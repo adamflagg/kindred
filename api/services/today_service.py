@@ -6,7 +6,7 @@ session's row counts. Each row's Max, cabin groups and waitlist
 come from the Availability page's own read (``SessionAvailabilityService``), its goal from the budget
 config with its all-gender cabins' added, as Forecast adds them (``session_goals.py``), and its
 comparison from its own match last year (ruling #15), read at the same registration day all year
-(decision 7; PM-8 A: Today never switches to finals, ``same_day_point``):
+(decision 7; PM-8 A: Today never switches to finals, ``read_same_day_point``):
 
 - the figure is ``prior_figure_for_session``, the one rule Today and Forecast share (``season_pairing.py``: the
   session's lineage match, plus last year's embedded sessions with no match that it contains). With one session
@@ -64,7 +64,7 @@ from api.services.forecast_comparison import (
     total_priors,
 )
 from api.services.reconstruction import parse_date_only
-from api.services.same_point import registration_anchor, same_day_point
+from api.services.same_point import read_same_day_point, registration_anchor
 from api.services.season_pairing import (
     Split,
     ag_children,
@@ -612,7 +612,7 @@ class TodayService:
             self.repo.fetch_sessions(year, None),
             self.repo.fetch_sessions(prior_year, None),
             self.repo.fetch_budget_config(year),
-            same_day_point(self.repo, year, today),
+            read_same_day_point(self.repo, year, today),
         )
         # Summer's goals (Forecast's weekend and Bay Area programs keep theirs in the same config), never the pick's: Today
         # opens on Max only when there is none at all
@@ -651,9 +651,8 @@ class TodayService:
 
         # PM-8 A: Today reads last year at the same registration day all year, never at its final. With
         # no anchor on either side there is no same day, so there is no comparison (PM-4 A: no substitute).
-        anchor = await self._anchor(prior_year)
-        cutoff = anchor + timedelta(days=point.day_offset) if point is not None and anchor is not None else None
-        if cutoff is None or anchor is None or point is None:
+        anchor = None if isinstance(point, str) else await self._anchor(prior_year)
+        if isinstance(point, str) or anchor is None or isinstance(anchor, str):
             every_row = build_session_fill_rows(
                 availability=availability,
                 current_sessions=current_sessions,
@@ -679,13 +678,14 @@ class TodayService:
                 rows=rows,
                 limited_threshold=availability.limited_threshold,
                 season_has_goals=season_has_goals,
-                prior_unavailable_reason="no_registration_anchor",
+                prior_unavailable_reason=point if isinstance(point, str) else anchor or "no_registration_anchor",
                 picked_parts=picked_parts,
                 lengths=lengths,
                 durations=list(picked.lengths),
                 length_teens_only=not rows and season_ran_teens_of_length(current_sessions, picked.lengths),
             )
 
+        cutoff = anchor + timedelta(days=point.day_offset)
         dated = await fetch_by_day_enrolled(self.repo, prior_year, expand_person=True)
         shown = {s.session_cm_id for s in availability.sessions}
         pairing = pair_season(current_sessions, shown, prior_sessions, lineages, year, prior_year)
@@ -774,12 +774,14 @@ class TodayService:
             length_teens_only=not rows and season_ran_teens_of_length(current_sessions, picked.lengths),
         )
 
-    async def _anchor(self, year: int) -> date | None:
+    async def _anchor(self, year: int) -> date | Literal["registration_dates_unreadable"] | None:
+        """Last year's registration anchor; None when unset. Its rows are left without a comparison when it cannot be
+        read, and the page says why."""
         try:
             return registration_anchor(await self.repo.fetch_registration_dates(year))
         except Exception:
             logger.warning("Failed to read the %d registration dates: no comparison", year, exc_info=True)
-            return None
+            return "registration_dates_unreadable"
 
     async def recent_signups(
         self,

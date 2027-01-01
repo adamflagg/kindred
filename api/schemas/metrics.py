@@ -438,7 +438,8 @@ class RetentionMetricsResponse(BaseModel):
             "Set with prior_basis 'unavailable': why the comparison cannot be worked out. "
             "'registration_dates_unreadable': the compare year's dates could not be read; "
             "'season_dates_unreadable' / 'no_registration_anchor': the season being viewed has dates "
-            "that could not be read, or none set, so there is no day to compare at (MG-8)"
+            "that could not be read, or none set, so there is no day to compare at (MG-8). Without same_point_of, only "
+            "'season_dates_unreadable': why season_live is not known"
         ),
     )
     day_offset: int | None = Field(
@@ -525,8 +526,14 @@ class RegistrationMetricsResponse(BaseModel):
             "read a day from (see prior_unavailable_reason): no comparison"
         ),
     )
-    prior_unavailable_reason: Literal["season_dates_unreadable", "no_registration_anchor"] | None = Field(
-        default=None, description="Why prior_basis is 'unavailable'"
+    prior_unavailable_reason: (
+        Literal["registration_dates_unreadable", "season_dates_unreadable", "no_registration_anchor"] | None
+    ) = Field(
+        default=None,
+        description=(
+            "Why prior_basis is 'unavailable'. 'registration_dates_unreadable': this year's own dates, on an all_year "
+            "read only (any other read fails)"
+        ),
     )
     length_not_run: bool = Field(
         default=False,
@@ -743,8 +750,14 @@ class RetentionTrendsResponse(BaseModel):
             "dates could not be read or are not set (see prior_unavailable_reason): no comparison"
         ),
     )
-    prior_unavailable_reason: Literal["season_dates_unreadable", "no_registration_anchor"] | None = Field(
-        default=None, description="Set with prior_basis 'unavailable': why the comparison cannot be worked out"
+    prior_unavailable_reason: (
+        Literal["registration_dates_unreadable", "season_dates_unreadable", "no_registration_anchor"] | None
+    ) = Field(
+        default=None,
+        description=(
+            "Set with prior_basis 'unavailable': why the comparison cannot be worked out. 'season_dates_unreadable' is "
+            "the newest season's dates, 'registration_dates_unreadable' those of a season it is compared with"
+        ),
     )
     day_offset: int | None = Field(
         default=None,

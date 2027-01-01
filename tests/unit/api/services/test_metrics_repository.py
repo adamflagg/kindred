@@ -423,21 +423,6 @@ class TestMetricsRepositoryFetchAvailabilityConfig:
 
         assert len(result) == 1
 
-    @pytest.mark.asyncio
-    async def test_returns_empty_list_on_error(self) -> None:
-        """A PocketBase error is swallowed — matches the pre-move inline behavior."""
-        from api.services.metrics_repository import MetricsRepository
-
-        mock_pb = MagicMock()
-        mock_collection = MagicMock()
-        mock_pb.collection.return_value = mock_collection
-        mock_collection.get_full_list.side_effect = Exception("boom")
-
-        repo = MetricsRepository(mock_pb)
-        result = await repo.fetch_availability_config(2025)
-
-        assert result == []
-
 
 class TestMetricsRepositorySessionTypeEscaping:
     """``session_types`` comes from the metrics query string, so it is escaped."""
@@ -458,27 +443,6 @@ class TestMetricsRepositorySessionTypeEscaping:
 
 
 class TestMetricsRepositoryFetchRegistrationDates:
-    """A failed read is not an empty config: a caller that must tell them apart asks for strict."""
-
-    @pytest.mark.asyncio
-    async def test_a_failed_read_reads_as_no_dates_by_default(self) -> None:
-        from api.services.metrics_repository import MetricsRepository
-
-        mock_pb = MagicMock()
-        mock_pb.collection.return_value.get_full_list.side_effect = RuntimeError("PocketBase is down")
-
-        assert await MetricsRepository(mock_pb).fetch_registration_dates(2025) == {}
-
-    @pytest.mark.asyncio
-    async def test_a_strict_read_raises_the_failure(self) -> None:
-        from api.services.metrics_repository import MetricsRepository
-
-        mock_pb = MagicMock()
-        mock_pb.collection.return_value.get_full_list.side_effect = RuntimeError("PocketBase is down")
-
-        with pytest.raises(RuntimeError):
-            await MetricsRepository(mock_pb).fetch_registration_dates(2025, strict=True)
-
     @pytest.mark.asyncio
     async def test_registration_dates_ignore_other_keys(self) -> None:
         from types import SimpleNamespace
@@ -500,7 +464,7 @@ class TestMetricsRepositoryFetchRegistrationDates:
         mock_pb = MagicMock()
         mock_pb.collection.return_value.get_full_list.return_value = []
 
-        assert await MetricsRepository(mock_pb).fetch_registration_dates(2025, strict=True) == {}
+        assert await MetricsRepository(mock_pb).fetch_registration_dates(2025) == {}
 
 
 class TestMetricsRepositorySessionLineages:
