@@ -22,6 +22,7 @@ import { queryKeys, userDataOptions } from '../../utils/queryKeys'
 import { PHASE_ORDER } from './types'
 import { TABLE_LOOK } from '../../kit/tableLooks'
 import { PHASE_LABELS } from './phaseDescriptions'
+import { nameWithNickname } from '../../utils/nickname'
 import type { PersonSearchItem, OriginalRequestItem } from './types'
 import { Spinner, StateLine } from '../../kit/States'
 import { DialogFrame } from '../../kit/DialogFrame'
@@ -292,11 +293,10 @@ export function NewTraceModal({
                       onClick={() => handleSelectPerson(person)}
                       className="hover:bg-muted w-full px-3 py-2 text-left text-sm transition-colors"
                     >
-                      <span className="font-medium">
-                        {person.first_name} {person.last_name}
-                      </span>
+                      <span className="font-medium">{nameWithNickname(person)}</span>
                       <span className="text-muted-foreground ml-2 text-xs">
-                        {person.grade !== null && `grade ${person.grade}, `}
+                        {/* 0 is Kindergarten and "no grade" alike: nothing, as the other lists do. */}
+                        {person.grade !== null && person.grade > 0 && `grade ${person.grade}, `}
                         CM ID: {person.cm_id}
                       </span>
                     </button>
@@ -309,9 +309,7 @@ export function NewTraceModal({
             {selectedPerson && (
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium">
-                    {selectedPerson.first_name} {selectedPerson.last_name}
-                  </span>
+                  <span className="text-sm font-medium">{nameWithNickname(selectedPerson)}</span>
                   <button
                     onClick={() => {
                       setSelectedPerson(null)

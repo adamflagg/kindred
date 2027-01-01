@@ -14,6 +14,7 @@ import { Chip } from '../../kit/Chip'
 import type { ChipTone } from '../../kit/chipLooks'
 import { EmptyPanel, LoadingBlock, Spinner } from '../../kit/States'
 import { Card } from '../../kit/CardSurface'
+import { campersListed } from '../../utils/debugParserUtils'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
 import { KIT_GLYPH_BTN, KIT_GLYPH_BTN_DANGER } from '../../kit/tokens'
 
@@ -75,11 +76,7 @@ export function ParseAnalysisGroupedList({
   onCamperSelect,
 }: ParseAnalysisGroupedListProps) {
   // Filter by search query (camper name) - memoized for performance
-  const filteredItems = useMemo(() => {
-    if (!searchQuery) return items
-    const query = searchQuery.toLowerCase()
-    return items.filter((item) => item.requester_name.toLowerCase().includes(query))
-  }, [items, searchQuery])
+  const filteredItems = useMemo(() => campersListed(items, searchQuery), [items, searchQuery])
 
   if (isLoading) {
     return <LoadingBlock>Loading requests...</LoadingBlock>

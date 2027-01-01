@@ -189,6 +189,7 @@ class PersonSearchItem(BaseModel):
     cm_id: int = Field(description="CampMinder person ID")
     first_name: str = Field(description="First name")
     last_name: str = Field(description="Last name")
+    preferred_name: str | None = Field(default=None, description="Nickname, which the search looks in too")
     grade: int | None = Field(default=None, description="Grade")
     sessions: list[int] = Field(default_factory=list, description="Session CM IDs for given year")
 

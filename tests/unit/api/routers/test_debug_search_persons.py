@@ -46,9 +46,12 @@ def _make_attendee_with_expand(
     last_name: str,
     session_cm_id: int,
     grade: int | None = None,
+    preferred_name: str = "",
 ) -> MagicMock:
     """Create a mock attendee record with expanded person and session."""
-    person = _make_mock_pb_record(cm_id=person_cm_id, first_name=first_name, last_name=last_name, grade=grade)
+    person = _make_mock_pb_record(
+        cm_id=person_cm_id, first_name=first_name, last_name=last_name, preferred_name=preferred_name, grade=grade
+    )
     session = _make_mock_pb_record(cm_id=session_cm_id)
     return _make_mock_pb_record(
         person_id=person_cm_id,
@@ -125,6 +128,16 @@ class TestSearchPersons:
         assert data["items"][0]["last_name"] == "Johnson"
         assert data["items"][0]["grade"] == 5
         assert data["items"][0]["sessions"] == [1000001]
+
+    def test_says_the_nickname_it_found_a_camper_by(self, client_with_mock_pb: tuple[TestClient, MagicMock]) -> None:
+        client, mock_pb = client_with_mock_pb
+        teddy = _make_attendee_with_expand(1000001, "Theodore", "Winterbourne", 1000002, preferred_name="Teddy")
+        emma = _make_attendee_with_expand(1000003, "Emma", "Johnson", 1000002)
+        mock_pb.collection.return_value.get_list.return_value = MagicMock(items=[teddy, emma])
+
+        response = client.get("/api/debug/search-persons", params={"q": "Teddy", "year": 2025})
+
+        assert [item.get("preferred_name") for item in response.json()["items"]] == ["Teddy", ""]
 
     def test_returns_empty_when_no_match(self, client_with_mock_pb: tuple[TestClient, MagicMock]) -> None:
         """No results when no attendees match the query."""

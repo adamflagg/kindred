@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from itertools import batched
 from typing import TYPE_CHECKING, Any
 
 from pocketbase.errors import ClientResponseError
@@ -33,6 +34,7 @@ from pocketbase import PocketBase
 if TYPE_CHECKING:
     from ..data.pocketbase_wrapper import PocketBaseWrapper
 
+from ..data.repositories.debug_parse_repository import BATCH_SIZE
 from ..data.repositories.session_repository import SessionRepository
 from ..shared.constants import (
     AI_PROCESSING_FIELDS,
@@ -631,19 +633,16 @@ class OriginalRequestsLoader:
         if not record_ids:
             return []
 
-        # Build filter for specific IDs
-        id_conditions = [f'id = "{pb_escape(rid)}"' for rid in record_ids]
-        filter_str = "(" + " || ".join(id_conditions) + ")"
-
-        items = self.pb.collection("original_bunk_requests").get_full_list(
-            query_params={"filter": filter_str, "expand": "requester"}
-        )
-
         requests = []
-        for record in items:
-            orig_req = self._parse_record(record)
-            if orig_req:
-                requests.append(orig_req)
+        # In batches, because PocketBase refuses a filter over 3,500 characters. An id named twice is read once.
+        for batch_ids in batched(dict.fromkeys(record_ids), BATCH_SIZE, strict=False):
+            filter_str = " || ".join(f'id = "{pb_escape(rid)}"' for rid in batch_ids)
+            for record in self.pb.collection("original_bunk_requests").get_full_list(
+                query_params={"filter": filter_str, "expand": "requester"}
+            ):
+                orig_req = self._parse_record(record)
+                if orig_req:
+                    requests.append(orig_req)
 
         return requests
 
