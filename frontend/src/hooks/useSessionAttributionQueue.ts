@@ -107,6 +107,8 @@ export interface SessionAttributionQueueItem {
   lastSeen: string
   /** Name(s) of the unit(s) `rawValue` denotes, by the server. `[]` if unrecognized. */
   resolvedUnitNames: string[]
+  /** The names are still on their way, so an empty `resolvedUnitNames` says nothing yet. False once the read failed. */
+  cabinNamesLoading?: boolean
   candidates: SessionAttributionCandidate[]
   /** See `computeStaleQueueIds` — hidden by default in the queue UI. */
   isStale: boolean
@@ -148,6 +150,7 @@ export interface UseSessionAttributionQueueResult {
 function buildItem(
   row: LodgingIngestIssueRecord,
   cabinNames: string[],
+  cabinNamesLoading: boolean,
   sessions: WeekendSessionList | undefined,
   staleIds: Set<string>,
   evidence: AttributionRowEvidence | undefined
@@ -220,6 +223,7 @@ function buildItem(
     firstSeen: row.first_seen,
     lastSeen: row.last_seen,
     resolvedUnitNames: cabinNames,
+    cabinNamesLoading,
     candidates,
     isStale: staleIds.has(row.id),
   }
@@ -301,6 +305,7 @@ export function useSessionAttributionQueue({
     buildItem(
       row,
       cabinNames.get(row.id) ?? [],
+      cabinNamesQuery.isLoading,
       sessionsQuery.data,
       staleIds,
       evidenceByIssueId.get(row.id)

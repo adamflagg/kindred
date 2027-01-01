@@ -117,6 +117,18 @@ describe('SessionAttributionRow', () => {
     expect(screen.getByText(/not recognized/i)).toBeInTheDocument()
   })
 
+  // It would flash on every row of every visit: the queue's rows are in before the names are.
+  it('does not call a cabin unrecognized while its name is still loading', () => {
+    render(
+      <SessionAttributionRow
+        item={itemFixture({ resolvedUnitNames: [], cabinNamesLoading: true })}
+        onConfirm={vi.fn()}
+        isConfirming={false}
+      />
+    )
+    expect(screen.queryByText(/not recognized/i)).not.toBeInTheDocument()
+  })
+
   it('offers a confirm action for every candidate weekend, labeled with its own name', () => {
     render(<SessionAttributionRow item={itemFixture()} onConfirm={vi.fn()} isConfirming={false} />)
     expect(screen.getByRole('button', { name: /This is Family Camp 2/ })).toBeInTheDocument()

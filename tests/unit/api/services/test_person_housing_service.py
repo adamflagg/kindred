@@ -59,7 +59,7 @@ SCIT = 2001
 TLI = 2002
 
 # One registry unit and the alias that maps a teen program's 2025 bunk string
-# onto it -- the same alias layer every other historical cabin resolves through.
+# onto it -- the same list every other historical cabin is looked up in.
 _TEEN_UNIT = SimpleNamespace(id="u9", code="teen-village-2", name="Village Cabin 2", year=2026, parent_unit="")
 
 
@@ -180,7 +180,7 @@ class TestPersonHousingService:
     async def test_a_renamed_unit_publishes_todays_name_and_the_raw_string(self) -> None:
         """Owner ruling 2026-09-22 (evening): the camper journey follows the
         kindred#2332 pattern on adult rows too -- `cabin_name` is the unit's
-        PRESENT-DAY registry name, resolved through the same alias layer the
+        PRESENT-DAY registry name, looked up in the same list the
         household journey uses, and `cabin_name_raw` keeps the string staff
         actually typed that season. This reverses the same-day morning ruling
         that had `cabin_name` publish the raw string unchanged."""

@@ -179,6 +179,9 @@ export function SessionAttributionRow({
             <p className="font-mono text-xs">
               {item.resolvedUnitNames.length > 0 ? (
                 item.resolvedUnitNames.join(' + ')
+              ) : item.cabinNamesLoading ? (
+                // Blank, at the line's height: nobody knows yet whether the cabin is known.
+                '\u00a0'
               ) : (
                 <span className="text-muted-foreground italic">not recognized yet</span>
               )}

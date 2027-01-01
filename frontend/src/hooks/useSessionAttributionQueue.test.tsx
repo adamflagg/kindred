@@ -249,6 +249,7 @@ describe('useSessionAttributionQueue', () => {
       expect(result.current.isLoading).toBe(false)
     })
     expect(result.current.data).toBeDefined()
+    expect(result.current.items[0]?.cabinNamesLoading).toBe(true)
   })
 
   it('degrades gracefully when the name fetch fails, rather than blocking the queue', async () => {
@@ -257,7 +258,7 @@ describe('useSessionAttributionQueue', () => {
       wrapper: wrapper(YEAR_CONTEXT),
     })
     await waitFor(() => {
-      expect(result.current.data).toBeDefined()
+      expect(result.current.items[0]?.cabinNamesLoading).toBe(false)
     })
     expect(result.current.items[0]?.resolvedUnitNames).toEqual([])
   })
