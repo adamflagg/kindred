@@ -100,3 +100,20 @@ it('gives Status 192px, and never squeezes a column to fit', () => {
   expect(fixed[5]).toBe(192)
   expect(rule).toContain(`min-width: ${String(fixed.reduce((a, b) => a + b))}px;`)
 })
+
+// Under about 1245px the rows are wider than their box. The heads stand outside it, so they have to follow.
+it('keeps each head over its column when the rows scroll sideways', async () => {
+  const [row] = await rows()
+  const box = row!.closest('.overflow-auto')!
+  box.scrollLeft = 60
+  fireEvent.scroll(box)
+  const head = document.querySelector<HTMLElement>('.request-table-grid')!
+  expect(head.style.transform).toBe('translateX(-60px)')
+})
+
+it('draws an opened request as wide as the row over it', async () => {
+  const [row] = await rows()
+  const css = readFileSync(resolve(__dirname, '../index.css'), 'utf-8')
+  const width = /\.request-table-grid \{[^}]*min-width: (\d+px);/.exec(css)![1]!
+  expect(row!.parentElement).toHaveClass(`min-w-[${width}]`)
+})

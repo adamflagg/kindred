@@ -697,8 +697,8 @@ export default function RequestReviewPanel({
     return false
   }, [])
 
-  // Simple scroll container ref
-  const scrollContainerRef = useRef<HTMLDivElement>(null)
+  /** The heads stand outside the box the rows scroll in, so they are moved along with it. */
+  const headRef = useRef<HTMLDivElement>(null)
 
   const requesterNameOf = useCallback(
     (requesterId: number) => {
@@ -1196,7 +1196,7 @@ export default function RequestReviewPanel({
         {/* Request List */}
         <div className="overflow-hidden">
           {/* Table Header - Desktop only */}
-          <div className="request-table-grid sticky top-0 z-10">
+          <div ref={headRef} className="request-table-grid sticky top-0 z-10">
             <div className={`${LOOK.th} flex items-center`}>
               <Checkbox
                 checked={
@@ -1280,8 +1280,11 @@ export default function RequestReviewPanel({
 
           {/* Table Body */}
           <div
-            ref={scrollContainerRef}
             className="relative overflow-auto"
+            onScroll={(e) => {
+              if (headRef.current)
+                headRef.current.style.transform = `translateX(${String(-e.currentTarget.scrollLeft)}px)`
+            }}
             style={{
               height: '600px',
               overscrollBehaviorY: 'contain',
@@ -1301,7 +1304,7 @@ export default function RequestReviewPanel({
             ) : (
               <>
                 {/* Desktop Table Layout */}
-                <div className="min-w-[1064px] pb-[200px]">
+                <div className="min-w-[1148px] pb-[200px]">
                   {sortedRequests.map((request) => {
                     const requester = personMap.get(request.requester_id)
                     const requestee =
