@@ -33,6 +33,7 @@ import {
 import { ParseAnalysisFilters } from './ParseAnalysisFilters'
 import { ParseAnalysisGroupedList } from './ParseAnalysisGroupedList'
 import { ParseAnalysisDetail } from './ParseAnalysisDetail'
+import { SOURCE_FIELD_LABELS } from './types'
 import type { SourceFieldType, FieldParseResult } from './types'
 import { askConfirm } from '../../kit/confirm'
 
@@ -216,15 +217,35 @@ export function ParseAnalysisTab() {
     () => filterByRequesterName(groupedData?.items ?? [], searchQuery),
     [groupedData?.items, searchQuery]
   )
+  // Once each, as the server reads them, so the count is the number of AI calls
   const listedAnswerIds = useMemo(
-    () => listedCampers.flatMap((camper) => camper.fields.map((f) => f.original_request_id)),
+    () => [
+      ...new Set(
+        listedCampers.flatMap((camper) => camper.fields.map((f) => f.original_request_id))
+      ),
+    ],
     [listedCampers]
   )
 
-  // Handle bulk reparse (the answers of the campers listed)
+  // Handle bulk reparse (the answers of the campers listed). It asks first: with nothing picked that is the whole season
   const handleReparseAll = async () => {
     const ids = listedAnswerIds
     if (ids.length === 0) return
+
+    const search = searchQuery.trim()
+    const picked = [
+      sessionCmId === null
+        ? 'All Sessions'
+        : (dropdownSessions.find((s) => s.cm_id === sessionCmId)?.name ?? 'the session picked'),
+      sourceField === null ? 'All Fields' : SOURCE_FIELD_LABELS[sourceField],
+      ...(search ? [`search “${search}”`] : []),
+    ].join(', ')
+    const yes = await askConfirm({
+      title: `Reparse ${ids.length} answer${ids.length !== 1 ? 's' : ''}?`,
+      message: `For ${currentYear}: ${picked}. The AI reads each answer again, one AI call per answer.`,
+      confirmLabel: 'Reparse Answers',
+    })
+    if (!yes) return
 
     setReparsingCmIds(new Set(listedCampers.map((c) => c.requester_cm_id)))
 
