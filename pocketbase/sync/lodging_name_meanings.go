@@ -170,6 +170,10 @@ func RefreshNameMeanings(app core.App, seasons []int) ([]NameMeaningsResult, err
 
 // applyNameMeanings compares one season's stored lines with what the rule says
 // now and, with write, saves only what differs.
+//
+// It is the only place a line may be deleted, and only because the name means
+// nothing any more. Never clear a season: the pages have no other source, so
+// its cabins would show as they were typed.
 func applyNameMeanings(app core.App, resolver *AliasResolver, year int, write bool) (NameMeaningsResult, error) {
 	lines, broken, cabinsYear := resolver.seasonMeanings(year)
 	out := NameMeaningsResult{Year: year, CabinsYear: cabinsYear, UnresolvedAliases: broken, Lines: lines}

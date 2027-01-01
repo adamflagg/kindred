@@ -90,6 +90,15 @@ HALL = _unit("u_hall", "shared-hall", "Shared Hall", sleeps=12, shareability="sh
 UNITS = [MAPLE, BIRCH_HOUSE, BIRCH_1, BIRCH_2, HALL]
 
 
+def _line(lookup_key: str, *unit_codes: str, building_code: str = "") -> SimpleNamespace:
+    """One `lodging_name_meanings` line as PocketBase hands it over."""
+    return SimpleNamespace(year=YEAR, lookup_key=lookup_key, unit_codes=list(unit_codes), building_code=building_code)
+
+
+# What the sync writes for the units above: every one under its own name.
+LINES = [_line(unit.name.lower(), unit.code) for unit in UNITS]
+
+
 def _household(pb_id: str, cm_id: int, title: str) -> SimpleNamespace:
     return SimpleNamespace(id=pb_id, cm_id=cm_id, mailing_title=title, greeting="")
 
@@ -143,7 +152,7 @@ def _repo(
     issues: list[Any],
     placements: dict[int, list[Any]] | None = None,
     write_ins: dict[int, list[Any]] | None = None,
-    aliases: list[Any] | None = None,
+    lines: list[Any] | None = None,
     attendees: dict[str, list[Any]] | None = None,
     adult_reg: dict[int, list[Any]] | None = None,
 ) -> MagicMock:
@@ -171,7 +180,7 @@ def _repo(
     repo.fetch_weekend_sessions = _record("sessions", SESSIONS)
     repo.fetch_units = _record("units", UNITS)
     repo.fetch_all_units = _record("all_units", UNITS)
-    repo.fetch_unit_aliases = _record("aliases", aliases or [])
+    repo.fetch_name_meanings = _record("meanings", LINES + (lines or []))
     repo.fetch_households = _record("households", HOUSEHOLDS)
     repo.fetch_availability = _record("availability", lambda *_: [])
     repo.fetch_slot_merges = _record("merges", lambda *_: [])
@@ -287,16 +296,9 @@ class TestValueShapes:
 
     @pytest.mark.asyncio
     async def test_a_multi_unit_alias_resolves_to_every_member(self) -> None:
-        alias = SimpleNamespace(
-            id="al_1",
-            alias_string="Birch 1and2",
-            member_units=[BIRCH_1.id, BIRCH_2.id],
-            valid_from_year=0,
-            valid_to_year=0,
-        )
         repo = _repo(
             issues=[_issue("Birch 1and2")],
-            aliases=[alias],
+            lines=[_line("birch 1and2", "birch-1", "birch-2")],
             placements={FC1: [_placement(HH_HOLDER, [BIRCH_1])], FC2: [_placement(HH_HOLDER, [HALL])]},
         )
 
@@ -341,6 +343,105 @@ class TestValueShapes:
         assert [(o.kind, o.label, o.leaf_code) for o in conflicted.occupants] == [
             ("placement", "The Garcia Family", "birch-1")
         ]
+
+    @pytest.mark.asyncio
+    async def test_a_house_whose_alias_names_its_rooms_still_says_which_house(self) -> None:
+        """Row 4 of the plan for kindred#2762: the sync's list answers with the rooms, so only the line's
+        `building_code` can still say "a room inside Birch House" on the evidence line."""
+        rooms = _line("birch house", "birch-1", "birch-2", building_code="birch-house")
+        repo = _repo(
+            issues=[_issue("Birch House")],
+            placements={FC1: [_placement(HH_HOLDER, [BIRCH_2])], FC2: [_placement(HH_HOLDER, [HALL])]},
+        )
+        repo.fetch_name_meanings = AsyncMock(return_value=[rooms])
+
+        row = _row(await LodgingAttributionService(repo).build_conflicts(YEAR))
+
+        assert row.resolved_unit_codes == ["birch-1", "birch-2"]
+        assert row.resolved_unit_names == ["Birch Room 1", "Birch Room 2"]
+        conflicted = next(c for c in row.candidates if c.session_cm_id == FC1)
+        assert [(o.leaf_name, o.container_name) for o in conflicted.occupants] == [("Birch Room 2", "Birch House")]
+
+    @pytest.mark.asyncio
+    async def test_a_row_without_any_known_weekend_still_names_its_cabin(self) -> None:
+        """No candidate weekend is known, so there is no board to read a name from."""
+        repo = _repo(issues=[_issue("Maple Upper 1", candidates=(9999999,))])
+
+        row = _row(await LodgingAttributionService(repo).build_conflicts(YEAR))
+
+        assert row.resolved_unit_names == ["Maple Upper 1"]
+
+    @pytest.mark.asyncio
+    async def test_the_list_read_is_the_rows_own_season(self) -> None:
+        repo = _repo(issues=[_issue("Maple Upper 1")])
+
+        await LodgingAttributionService(repo).build_conflicts(YEAR)
+
+        assert [call for call in repo.calls if call[0] == "meanings"] == [("meanings", YEAR)]
+
+
+class TestCabinNames:
+    """The Cabin Weekends queue draws each row's cabin before the slower occupancy evidence is in."""
+
+    @pytest.mark.asyncio
+    async def test_each_row_gets_its_cabins_by_name(self) -> None:
+        repo = _repo(
+            issues=[
+                _issue("maple upper 1", issue_id="iss_1"),
+                _issue("Birch 1and2", issue_id="iss_2"),
+                _issue("wherever they like", issue_id="iss_3"),
+            ],
+            lines=[_line("birch 1and2", "birch-1", "birch-2")],
+        )
+
+        response = await LodgingAttributionService(repo).build_cabin_names(YEAR)
+
+        assert response.year == YEAR
+        assert [(row.issue_id, row.unit_names) for row in response.rows] == [
+            ("iss_1", ["Maple Upper 1"]),
+            ("iss_2", ["Birch Room 1", "Birch Room 2"]),
+            ("iss_3", []),
+        ]
+
+    @pytest.mark.asyncio
+    async def test_the_names_are_those_of_the_rows_season(self) -> None:
+        """As on the boards the row is compared with: a cabin renamed for next season keeps this season's name here."""
+        repo = _repo(issues=[_issue("Maple Upper 1")])
+        renamed = SimpleNamespace(**{**vars(MAPLE), "id": "u_maple27", "name": "Maple Loft", "year": YEAR + 1})
+        repo.fetch_all_units = AsyncMock(return_value=[*UNITS, renamed])
+
+        names = await LodgingAttributionService(repo).build_cabin_names(YEAR)
+        conflicts = await LodgingAttributionService(repo).build_conflicts(YEAR)
+
+        assert names.rows[0].unit_names == ["Maple Upper 1"]
+        assert conflicts.rows[0].resolved_unit_names == ["Maple Upper 1"]
+
+    @pytest.mark.asyncio
+    async def test_a_season_without_cabins_of_its_own_uses_todays_name(self) -> None:
+        repo = _repo(issues=[_issue("Maple Upper 1")])
+        repo.fetch_units = AsyncMock(return_value=[])
+
+        response = await LodgingAttributionService(repo).build_cabin_names(YEAR)
+
+        assert response.rows[0].unit_names == ["Maple Upper 1"]
+
+    @pytest.mark.asyncio
+    async def test_no_weekend_is_read(self) -> None:
+        """What makes it quicker than `build_conflicts`."""
+        repo = _repo(issues=[_issue("Maple Upper 1")])
+
+        await LodgingAttributionService(repo).build_cabin_names(YEAR)
+
+        assert sorted(call[0] for call in repo.calls) == ["all_units", "issues", "meanings", "units"]
+
+    @pytest.mark.asyncio
+    async def test_an_empty_queue_costs_one_read(self) -> None:
+        repo = _repo(issues=[])
+
+        response = await LodgingAttributionService(repo).build_cabin_names(YEAR)
+
+        assert response.rows == []
+        assert [call[0] for call in repo.calls] == ["issues"]
 
 
 class TestCandidateOrder:

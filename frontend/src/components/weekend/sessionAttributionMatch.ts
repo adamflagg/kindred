@@ -1,78 +1,14 @@
 /**
- * Pure matching and staleness rules for the cabin-weekend attribution queue
+ * The staleness rule for the cabin-weekend attribution queue
  * (`lodging_ingest_issues`, `kind = "ambiguous_session"` — kindred#2648).
  *
- * Split out of `useSessionAttributionQueue` so both can be tested directly,
+ * Split out of `useSessionAttributionQueue` so it can be tested directly,
  * matching the `pushCounts.ts` / `verdictTone.ts` precedent for this
- * surface's shared derivation logic.
+ * surface's shared derivation logic. Which cabin a row's typed name means is
+ * NOT decided in the browser: the server names it, by the sync's list
+ * (kindred#2762).
  */
-import type {
-  LodgingAliasRecord,
-  LodgingIngestIssueRecord,
-  LodgingUnitRecord,
-} from '../../types/lodging'
-
-/**
- * `AliasLookupKey` in `pocketbase/sync/lodging_alias_resolver.go`: trim + lowercase,
- * nothing else. No dash-stripping, no whitespace collapse. Mirrored exactly
- * here so a raw CampMinder value resolves to the SAME unit(s) staff would see
- * from the Go ingest, rather than a second, independently-drifting notion of
- * "the same string".
- */
-export function aliasLookupKey(value: string): string {
-  return value.trim().toLowerCase()
-}
-
-/** `covers` in the Go resolver: 0 means no bound on that side. */
-function aliasCoversYear(alias: LodgingAliasRecord, year: number): boolean {
-  if (alias.valid_from_year > 0 && year < alias.valid_from_year) return false
-  if (alias.valid_to_year > 0 && year > alias.valid_to_year) return false
-  return true
-}
-
-/**
- * Resolve a raw CampMinder cabin string to the real unit name(s) it denotes,
- * by the Go resolver's own order (`AliasResolver.Resolve`):
- *
- * 1. An alias covering `year` wins. Every member's name comes back for a merge
- *    alias (2+ members), in the alias row's own member order. Many CampMinder
- *    values carry an area prefix, so they match only here. An alias keeps the
- *    record ids of the season it was written in, so each member is carried by
- *    `code` to `year`'s unit; one with no unit that year leaves it unresolved,
- *    as do two aliases covering the same year.
- * 2. Otherwise a cabin's own name or code. Two units sharing it, or a whole
- *    building carrying it, leaves it unresolved, as the sync does.
- *
- * `units` must be `year`'s units: a name is only stable within one season.
- * `undefined` means they are not loaded, which leaves only an alias's stored
- * names to go on. Returns `[]` when the string does not resolve; it may never
- * have, because the ingest queues a row for this queue either way.
- */
-export function resolveCabinAlias(
-  rawValue: string,
-  aliases: readonly LodgingAliasRecord[],
-  units: readonly LodgingUnitRecord[] | undefined,
-  year: number
-): string[] {
-  const key = aliasLookupKey(rawValue)
-  const covering = aliases.filter(
-    (a) => aliasLookupKey(a.alias_string) === key && aliasCoversYear(a, year)
-  )
-  if (covering.length > 1) return []
-  const [match] = covering
-  if (match) {
-    const members = match.expand?.member_units ?? []
-    if (units === undefined) return members.map((m) => m.name)
-    const current = members.flatMap((m) => units.find((u) => u.code === m.code) ?? [])
-    return current.length === members.length ? current.map((u) => u.name) : []
-  }
-
-  const named = (units ?? []).filter(
-    (u) => aliasLookupKey(u.name) === key || aliasLookupKey(u.code) === key
-  )
-  const [only] = named
-  return only !== undefined && named.length === 1 && !only.is_container ? [only.name] : []
-}
+import type { LodgingIngestIssueRecord } from '../../types/lodging'
 
 /**
  * Which rows in an open `ambiguous_session` batch are stale — CampMinder has

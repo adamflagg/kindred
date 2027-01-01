@@ -48,6 +48,7 @@ import type {
   RosterParty,
   ScenarioCompareCounts,
   ScenarioCompareResponse,
+  SessionAttributionCabinNamesResponse,
   SessionAttributionConflictRow,
   SessionAttributionConflictsResponse,
   ShareRequestSummary,
@@ -262,6 +263,9 @@ export type BathroomValue = NonNullable<LodgingUnitSummary['bathroom']>
 
 /** Family camp enrols children (household grain); adult weekends enrol people. */
 export type PartyGrain = RosterParty['grain']
+
+/** The cabins each open attribution queue row names, from GET /api/lodging/attribution/cabin-names. */
+export type SessionAttributionCabinNames = SessionAttributionCabinNamesResponse
 
 /**
  * Occupancy evidence for the cabin-weekend attribution queue, from

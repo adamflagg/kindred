@@ -95,7 +95,7 @@ describe('SessionAttributionRow', () => {
     expect(screen.getByText(/3100001/)).toBeInTheDocument()
   })
 
-  it('shows the alias-resolved unit name(s), never the raw value twice', () => {
+  it('shows the cabin name(s) the server found, never the raw value twice', () => {
     render(
       <SessionAttributionRow
         item={itemFixture({ resolvedUnitNames: ['Willow 2', 'Willow 3'] })}
@@ -106,7 +106,7 @@ describe('SessionAttributionRow', () => {
     expect(screen.getByText('Willow 2 + Willow 3')).toBeInTheDocument()
   })
 
-  it('says the cabin is not recognized when the alias table has no match', () => {
+  it('says the cabin is not recognized when the server found none', () => {
     render(
       <SessionAttributionRow
         item={itemFixture({ resolvedUnitNames: [] })}

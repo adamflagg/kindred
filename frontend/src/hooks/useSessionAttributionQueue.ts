@@ -10,18 +10,18 @@
  * write — see `frontend/CLAUDE.md`'s "extract once a query has 2+ consumers"
  * rule.
  *
- * FIVE queries compose here. Only the primary queue query gates
- * `isLoading`/`error` for `QueryGuard` purposes; a failed alias, unit, session or
+ * FOUR queries compose here. Only the primary queue query gates
+ * `isLoading`/`error` for `QueryGuard` purposes; a failed name, session or
  * occupancy-evidence fetch degrades the RENDER (no resolved unit name, a
  * numeric weekend label, no conflict verdicts) rather than blocking it —
  * mirroring `UnresolvedAliasQueue`'s own units-query degradation, since
  * knowing which raw values are waiting is useful even when the enrichment
  * failed.
  *
- * The fifth is the occupancy evidence of §12.8 (`useSessionAttributionConflicts`),
+ * The fourth is the occupancy evidence of §12.8 (`useSessionAttributionConflicts`),
  * which answers the question `AttributeSession`'s timestamp cannot: is the
  * cabin already occupied in each candidate weekend, and by whom. It is the
- * only one of the five that is never cached.
+ * only one of the four that is never cached.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
@@ -30,17 +30,12 @@ import toast from '../kit/toast'
 import {
   confirmSessionAttribution as confirmSessionAttributionCrud,
   listAmbiguousSessionIssues,
-  listLodgingAliases,
 } from '../services/lodgingCrud'
-import { fetchWeekendSessions } from '../services/lodgingApi'
-import {
-  computeStaleQueueIds,
-  resolveCabinAlias,
-} from '../components/weekend/sessionAttributionMatch'
+import { fetchSessionAttributionCabinNames, fetchWeekendSessions } from '../services/lodgingApi'
+import { computeStaleQueueIds } from '../components/weekend/sessionAttributionMatch'
 import type {
   AttributionVerdictValue,
   LodgingIngestIssueRecord,
-  LodgingUnitRecord,
   WeekendSessionList,
 } from '../types/lodging'
 import type {
@@ -53,7 +48,6 @@ import { formatDayRange } from '../kit/dateFormats'
 import { useApiWithAuth } from './useApiWithAuth'
 import { useSessionAttributionConflicts } from './useSessionAttributionConflicts'
 import { useYear } from './useCurrentYear'
-import { useLodgingUnits } from './useLodgingUnits'
 
 /** One weekend this row's household or person could belong to. */
 export interface SessionAttributionCandidate {
@@ -111,7 +105,7 @@ export interface SessionAttributionQueueItem {
   occurrences: number
   firstSeen: string
   lastSeen: string
-  /** Name(s) of the unit(s) `rawValue` denotes, by alias or by the cabin's own name. `[]` if unrecognized. */
+  /** Name(s) of the unit(s) `rawValue` denotes, by the server. `[]` if unrecognized. */
   resolvedUnitNames: string[]
   candidates: SessionAttributionCandidate[]
   /** See `computeStaleQueueIds` — hidden by default in the queue UI. */
@@ -153,8 +147,7 @@ export interface UseSessionAttributionQueueResult {
 
 function buildItem(
   row: LodgingIngestIssueRecord,
-  aliases: Awaited<ReturnType<typeof listLodgingAliases>>,
-  units: LodgingUnitRecord[] | undefined,
+  cabinNames: string[],
   sessions: WeekendSessionList | undefined,
   staleIds: Set<string>,
   evidence: AttributionRowEvidence | undefined
@@ -226,7 +219,7 @@ function buildItem(
     occurrences: row.occurrences,
     firstSeen: row.first_seen,
     lastSeen: row.last_seen,
-    resolvedUnitNames: resolveCabinAlias(row.raw_value, aliases, units, row.year),
+    resolvedUnitNames: cabinNames,
     candidates,
     isStale: staleIds.has(row.id),
   }
@@ -242,12 +235,11 @@ export interface UseSessionAttributionQueueOptions {
    * `CabinWeekendEntry`'s chip and a closed `CabinWeekendModal` are both that
    * caller.
    *
-   * Opting out removes the verdicts, the occupants and both banners, and skips
-   * the cabin list: a caller that draws no row needs no cabin's name, so
-   * `resolvedUnitNames` falls back to an alias's stored names. Everything else
-   * the row draws, and the chip's own count, is unaffected: the best guess
-   * falls back to the stored timestamp pick, exactly as it already does while
-   * the evidence is in flight.
+   * Opting out removes the verdicts, the occupants and both banners, and the
+   * cabins' names (`resolvedUnitNames` stays empty): a caller that draws no row
+   * needs none. Everything else the row draws, and the chip's own count, is
+   * unaffected: the best guess falls back to the stored timestamp pick, exactly
+   * as it already does while the evidence is in flight.
    */
   evidence?: boolean
 }
@@ -270,17 +262,15 @@ export function useSessionAttributionQueue({
     enabled: yearReady,
   })
 
-  const aliasesQuery = useQuery({
-    queryKey: queryKeys.lodgingAliases(),
+  // Its own read, not the evidence's: that one is slow and never cached, and a
+  // known cabin would read "not recognized yet" until it answered. Only for a
+  // caller that draws rows: the board's chip keeps this hook mounted on every
+  // weekend and draws a count.
+  const cabinNamesQuery = useQuery({
+    queryKey: queryKeys.sessionAttributionCabinNames(currentYear),
     ...userDataOptions,
-    queryFn: listLodgingAliases,
-    enabled: yearReady,
-  })
-
-  // Only for a caller that draws rows, and only once there is a row to name: the
-  // board's chip keeps this hook mounted on every weekend and draws a count.
-  const { data: allUnits } = useLodgingUnits({
-    enabled: evidence && (queueQuery.data?.length ?? 0) > 0,
+    queryFn: () => fetchSessionAttributionCabinNames(fetchWithAuth, currentYear),
+    enabled: yearReady && evidence,
   })
 
   const sessionsQuery = useQuery({
@@ -289,27 +279,32 @@ export function useSessionAttributionQueue({
     enabled: yearReady,
   })
 
-  // The FIFTH query, and the only uncached one — see
+  // The FOURTH query, and the only uncached one — see
   // `useSessionAttributionConflicts` for why it may never be served from
   // cache, and why a caller that draws no verdict switches it off entirely.
-  // Like the three above it, its pending or failed state degrades the RENDER
+  // Like the two above it, its pending or failed state degrades the RENDER
   // (no verdicts, no banners) rather than blocking it.
   const { byIssueId: evidenceByIssueId } = useSessionAttributionConflicts(evidence)
 
   // Only the PRIMARY query's pending state blocks rendering — see module doc.
-  // The alias, unit and session queries are deliberately excluded: their own pending
+  // The name and session queries are deliberately excluded: their own pending
   // or failed state degrades the RENDER (buildItem's fallbacks below), it
   // must not hold QueryGuard on a spinner once the queue's own rows are in.
   const isLoading = queueQuery.isLoading || !yearReady
 
   const rows = queueQuery.data
-  const aliases = aliasesQuery.data ?? []
-  // An alias outranks a cabin's own name, so with no alias list to check first
-  // the own name could be the wrong cabin.
-  const units = aliasesQuery.data === undefined ? undefined : allUnits
+  const cabinNames = new Map(
+    cabinNamesQuery.data?.rows?.map((row) => [row.issue_id, row.unit_names ?? []])
+  )
   const staleIds = rows ? computeStaleQueueIds(rows) : new Set<string>()
   const data = rows?.map((row) =>
-    buildItem(row, aliases, units, sessionsQuery.data, staleIds, evidenceByIssueId.get(row.id))
+    buildItem(
+      row,
+      cabinNames.get(row.id) ?? [],
+      sessionsQuery.data,
+      staleIds,
+      evidenceByIssueId.get(row.id)
+    )
   )
 
   interface ConfirmVars {

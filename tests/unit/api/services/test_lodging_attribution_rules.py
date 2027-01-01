@@ -18,9 +18,9 @@ from api.services.lodging_rules import (
     CandidateOccupancy,
     HousingNameResolver,
     LeafOccupancy,
+    NameMeaning,
     PlacedParty,
     RegistryUnit,
-    UnitAlias,
     attribution_conflicts,
     compare_party_key,
     conflict_aware_suggestion,
@@ -381,15 +381,16 @@ class TestResolveCodes:
             RegistryUnit(unit_id="up", code="aspen-pair", name="Aspen Pair", year=2026, parent_id=""),
             RegistryUnit(unit_id="u3", code="maple-1", name="Maple Upper 1", year=2026, parent_id=""),
         ]
-        aliases = [
-            UnitAlias(
-                alias_string="Aspen Pair - Aspen 1and2",
-                member_unit_ids=("u1", "u2"),
-                valid_from_year=0,
-                valid_to_year=0,
+        lines = [
+            NameMeaning(year=2026, lookup_key="maple upper 1", unit_codes=("maple-1",), building_code=""),
+            NameMeaning(
+                year=2026,
+                lookup_key="aspen pair - aspen 1and2",
+                unit_codes=("aspen-1", "aspen-2"),
+                building_code="",
             ),
         ]
-        return HousingNameResolver.build(units, aliases)
+        return HousingNameResolver.build(units, lines)
 
     def test_a_direct_name_resolves_to_one_code(self) -> None:
         assert self._resolver().resolve_codes("Maple Upper 1", 2026) == ("maple-1",)

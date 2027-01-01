@@ -74,8 +74,8 @@ from api.services.lodging_repository import ADULT_SESSION_TYPE, FAMILY_SESSION_T
 from api.services.lodging_rules import (
     REQUEST_TEXT_SOURCES,
     HousingNameResolver,
+    NameMeaning,
     RegistryUnit,
-    UnitAlias,
     WriteInLoad,
     amenity_coverage,
     anything_else_text,
@@ -2366,26 +2366,22 @@ def _resolve_amenity_coverage(
         setattr(unit, target, amenity_coverage([effective(room) for room in answering]))
 
 
-async def build_housing_name_resolver(repository: LodgingRepository) -> HousingNameResolver:
-    """The registry, indexed for naming -- kindred#2332's one helper.
+async def build_housing_name_resolver(repository: LodgingRepository, years: Iterable[int]) -> HousingNameResolver:
+    """The registry and the sync's list of what each typed name means, indexed
+    for naming -- kindred#2332's one helper.
 
-    TWO READS, NEITHER YEAR-FILTERED, and both deliberately uncached (see
-    their docstrings). `lodging_units` is year-scoped and holds 2026 only,
-    so the season that NAMES a unit has to be discovered from the table;
-    `lodging_unit_aliases` has no year column at all, because a row's
-    window is a rename history rather than a per-year copy.
-
-    The flattening happens here and the rule happens in `lodging_rules`,
-    which is what keeps the resolution total over plain values and
-    unit-testable without a database.
+    `years` are the seasons the strings to name were typed in, and only those:
+    the list is read a season at a time. None of it is cached (see the reads'
+    docstrings). `lodging_units` is read whole, because the season that NAMES a
+    unit has to be discovered from the table.
 
     Module-level (adult camper journey) so the person housing read resolves
     strings with the SAME resolver the household journey uses -- a second one
     would be a second answer to "which cabin is this string".
     """
-    units, aliases = await asyncio.gather(
+    units, *seasons = await asyncio.gather(
         repository.fetch_all_units(),
-        repository.fetch_unit_aliases(),
+        *(repository.fetch_name_meanings(year) for year in sorted(set(years))),
     )
     return HousingNameResolver.build(
         [
@@ -2404,13 +2400,14 @@ async def build_housing_name_resolver(repository: LodgingRepository) -> HousingN
             for unit in units
         ],
         [
-            UnitAlias(
-                alias_string=_s(alias, "alias_string"),
-                member_unit_ids=tuple(str(member) for member in (getattr(alias, "member_units", None) or [])),
-                valid_from_year=_i(alias, "valid_from_year"),
-                valid_to_year=_i(alias, "valid_to_year"),
+            NameMeaning(
+                year=_i(line, "year"),
+                lookup_key=_s(line, "lookup_key"),
+                unit_codes=tuple(str(code) for code in (getattr(line, "unit_codes", None) or [])),
+                building_code=_s(line, "building_code"),
             )
-            for alias in aliases
+            for season in seasons
+            for line in season
         ],
     )
 
@@ -2757,13 +2754,14 @@ class LodgingRosterService:
             # which keeps nothing but counts.
             last_year_cabins_task = tg.create_task(self.repository.fetch_cabin_assignments_by_household_cm_id(year - 1))
             # kindred#2332's registry index, for turning the raw string above
-            # into the name the unit carries TODAY. Two reads, neither
-            # year-filtered and neither cached -- see `_housing_names`.
+            # into the name the unit carries TODAY. Two reads, neither cached:
+            # the units, and the list of LAST season, where the strings were
+            # typed -- see `_housing_names`.
             # Deliberately absent from `build_summary`'s TaskGroup for exactly
             # the reason last year's cabins are: no `WeekendSummaryEntry`
             # carries a party, so both would be paid on every weekend of the
             # year to name a field nothing renders.
-            housing_names_task = tg.create_task(self._housing_names())
+            housing_names_task = tg.create_task(self._housing_names([year - 1]))
             if is_adult:
                 # kindred#2767, ADULT GRAIN. Returning is any prior enrolled
                 # adult session, by the guest's own cm_id; last year's cabin is
@@ -2984,12 +2982,9 @@ class LodgingRosterService:
             households=households,
             prior_cm_ids=prior_task.result(),
             # RESOLVED HERE, not in the party builder, and at `year - 1`
-            # (kindred#2332). The string came out of the PRIOR season, so the
-            # prior season is the year its alias window is tested at; testing
-            # it at the roster's own year would strand every row whose alias
-            # carries `valid_to_year = 2024` on its raw spelling. The NAME is
-            # still the present one -- the window finds the unit, it does not
-            # name it.
+            # (kindred#2332). The string came out of the PRIOR season, so it is
+            # looked up in the prior season's list; the NAME is still the
+            # present one.
             #
             # Only where the household ATTENDED that year (kindred#2767): the
             # string survives a cancellation, the attendance does not.
@@ -3320,9 +3315,9 @@ class LodgingRosterService:
             person_cm_id=person_cm_id, year=year, accommodation_explain="\n\n".join(texts)
         )
 
-    async def _housing_names(self) -> HousingNameResolver:
+    async def _housing_names(self, years: Iterable[int]) -> HousingNameResolver:
         """See `build_housing_name_resolver`."""
-        return await build_housing_name_resolver(self.repository)
+        return await build_housing_name_resolver(self.repository, years)
 
     async def build_household_journey(self, household_cm_id: int) -> HouseholdJourneyResponse:
         """A household's family-camp record, year by year (kindred#2073).
@@ -3535,7 +3530,7 @@ class LodgingRosterService:
         blank_years = [year for year in years if not cabins[year]]
         any_cabin, housing_names = await asyncio.gather(
             asyncio.gather(*(self.repository.year_has_any_cabin(year) for year in blank_years)),
-            self._housing_names(),
+            self._housing_names(year for year in years if cabins[year]),
         )
         others_housed = {year for year, housed in zip(blank_years, any_cabin, strict=True) if housed}
 
@@ -3548,9 +3543,8 @@ class LodgingRosterService:
             year_starts = session_start_by_year.get(year, {})
             year_sessions_ordered = sorted(sessions_by_year.get(year, {}).values(), key=_session_order)
             child_sessions = child_sessions_by_year.get(year, {})
-            # kindred#2332. THIS ROW'S OWN YEAR is the alias window -- the
-            # window says which raw string was in use then, which is what finds
-            # the unit. The name is always the present one.
+            # kindred#2332. Looked up in THIS ROW'S OWN YEAR, which is what
+            # finds the unit. The name is always the present one.
             cabin_name = housing_names.display_name(cabin, year)
             cabin_name_raw = cabin
             # PRESENCE, not resolvability: a string nobody can map is still a

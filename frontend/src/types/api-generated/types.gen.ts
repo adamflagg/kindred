@@ -13995,7 +13995,7 @@ export type PersonHousingResponse = {
  * same row shape, one resolver (`HousingNameResolver`).
  *
  * `cabin_name` is TODAY's registry name for the unit, resolved through the
- * same alias layer as `HouseholdJourneyYear.cabin_name` (kindred#2332) --
+ * same list as `HouseholdJourneyYear.cabin_name` (kindred#2332) --
  * owner ruling 2026-09-22 (evening), reversing an earlier same-day ruling
  * that had this field publish the as-typed string unchanged. When the
  * string resolves to nothing, `cabin_name` falls back to it, outer
@@ -20118,6 +20118,38 @@ export type SensitivityOut = {
    * Levers
    */
   levers: Array<LeverEffectOut>
+}
+
+/**
+ * SessionAttributionCabinNames
+ *
+ * One open attribution queue row's cabins by name; empty when nobody knows the typed name.
+ */
+export type SessionAttributionCabinNames = {
+  /**
+   * Issue Id
+   */
+  issue_id?: string
+  /**
+   * Unit Names
+   */
+  unit_names?: Array<string>
+}
+
+/**
+ * SessionAttributionCabinNamesResponse
+ *
+ * Which cabin each open attribution queue row means, without the occupancy evidence.
+ */
+export type SessionAttributionCabinNamesResponse = {
+  /**
+   * Year
+   */
+  year?: number
+  /**
+   * Rows
+   */
+  rows?: Array<SessionAttributionCabinNames>
 }
 
 /**
@@ -29044,6 +29076,40 @@ export type GetScenarioCompareApiLodgingCompareGetResponses = {
 
 export type GetScenarioCompareApiLodgingCompareGetResponse =
   GetScenarioCompareApiLodgingCompareGetResponses[keyof GetScenarioCompareApiLodgingCompareGetResponses]
+
+export type GetSessionAttributionCabinNamesApiLodgingAttributionCabinNamesGetData = {
+  body?: never
+  path?: never
+  query: {
+    /**
+     * Year
+     *
+     * Year of the attribution queue
+     */
+    year: number
+  }
+  url: '/api/lodging/attribution/cabin-names'
+}
+
+export type GetSessionAttributionCabinNamesApiLodgingAttributionCabinNamesGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type GetSessionAttributionCabinNamesApiLodgingAttributionCabinNamesGetError =
+  GetSessionAttributionCabinNamesApiLodgingAttributionCabinNamesGetErrors[keyof GetSessionAttributionCabinNamesApiLodgingAttributionCabinNamesGetErrors]
+
+export type GetSessionAttributionCabinNamesApiLodgingAttributionCabinNamesGetResponses = {
+  /**
+   * Successful Response
+   */
+  200: SessionAttributionCabinNamesResponse
+}
+
+export type GetSessionAttributionCabinNamesApiLodgingAttributionCabinNamesGetResponse =
+  GetSessionAttributionCabinNamesApiLodgingAttributionCabinNamesGetResponses[keyof GetSessionAttributionCabinNamesApiLodgingAttributionCabinNamesGetResponses]
 
 export type GetSessionAttributionConflictsApiLodgingAttributionConflictsGetData = {
   body?: never

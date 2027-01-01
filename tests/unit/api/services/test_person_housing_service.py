@@ -25,11 +25,13 @@ def _repo(**overrides: Any) -> MagicMock:
         # Empty by default: 0 person-grain rows exist on the snapshot yet.
         "fetch_person_live_assignments": [],
         "fetch_all_units": [],
-        "fetch_unit_aliases": [],
+        "fetch_name_meanings": [],
     }
     defaults.update(overrides)
     for method, value in defaults.items():
         setattr(repo, method, AsyncMock(return_value=value))
+    lines = defaults["fetch_name_meanings"]
+    repo.fetch_name_meanings = AsyncMock(side_effect=lambda year: [line for line in lines if line.year == year])
     return repo
 
 
@@ -59,7 +61,14 @@ TLI = 2002
 # One registry unit and the alias that maps a teen program's 2025 bunk string
 # onto it -- the same alias layer every other historical cabin resolves through.
 _TEEN_UNIT = SimpleNamespace(id="u9", code="teen-village-2", name="Village Cabin 2", year=2026, parent_unit="")
-_TEEN_ALIAS = SimpleNamespace(alias_string="Teen 2", member_units=["u9"], valid_from_year=0, valid_to_year=0)
+
+
+def _line(year: int, lookup_key: str, *unit_codes: str) -> SimpleNamespace:
+    """One `lodging_name_meanings` line."""
+    return SimpleNamespace(year=year, lookup_key=lookup_key, unit_codes=list(unit_codes), building_code="")
+
+
+_TEEN_LINE = _line(2025, "teen 2", "teen-village-2")
 
 
 class TestPersonHousingService:
@@ -118,10 +127,9 @@ class TestPersonHousingService:
             ],
             fetch_person_adult_attendees=[_attendee_row(2022, WW, "2022-10-02 07:00:00.000Z")],
             fetch_all_units=[SimpleNamespace(id="u1", code="gt-tenaya-1", name="Tenaya 1", year=2026, parent_unit="")],
-            fetch_unit_aliases=[
-                SimpleNamespace(
-                    alias_string="Golden Triangle -Tenaya 1", member_units=["u1"], valid_from_year=0, valid_to_year=0
-                )
+            fetch_name_meanings=[
+                _line(2022, "golden triangle -tenaya 1", "gt-tenaya-1"),
+                _line(2022, "tenaya 1", "gt-tenaya-1"),
             ],
         )
 
@@ -143,7 +151,7 @@ class TestPersonHousingService:
     @pytest.mark.asyncio
     async def test_values_with_no_adult_attendee_rows_never_builds_the_resolver(self) -> None:
         """PR1 review fix (2026-09-22, controller ruling): the resolver costs
-        two whole-table reads (`fetch_all_units` / `fetch_unit_aliases`), and
+        the whole registry and a list per season, and
         most callers -- once the tooltip and summer panel wire up -- have no
         adult weekends at all. A person with cabin values but no enrolled
         adult attendee rows has nothing to attribute them to, so there is
@@ -154,7 +162,7 @@ class TestPersonHousingService:
 
         assert result == PersonHousingResponse(person_cm_id=PERSON)
         repo.fetch_all_units.assert_not_awaited()
-        repo.fetch_unit_aliases.assert_not_awaited()
+        repo.fetch_name_meanings.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_adult_attendee_rows_with_no_cabin_values_never_builds_the_resolver(self) -> None:
@@ -166,7 +174,7 @@ class TestPersonHousingService:
 
         assert result == PersonHousingResponse(person_cm_id=PERSON)
         repo.fetch_all_units.assert_not_awaited()
-        repo.fetch_unit_aliases.assert_not_awaited()
+        repo.fetch_name_meanings.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_a_renamed_unit_publishes_todays_name_and_the_raw_string(self) -> None:
@@ -182,9 +190,7 @@ class TestPersonHousingService:
             fetch_all_units=[
                 SimpleNamespace(id="u1", code="meadow-1", name="Meadow House 1", year=2026, parent_unit="")
             ],
-            fetch_unit_aliases=[
-                SimpleNamespace(alias_string="Old Meadow 1", member_units=["u1"], valid_from_year=0, valid_to_year=0)
-            ],
+            fetch_name_meanings=[_line(2022, "old meadow 1", "meadow-1")],
         )
 
         result = await PersonHousingService(repo).build_person_housing(PERSON)
@@ -217,6 +223,25 @@ class TestPersonHousingService:
             ],
         )
 
+    @pytest.mark.asyncio
+    async def test_only_the_seasons_with_a_name_to_show_are_looked_up(self) -> None:
+        """Each season's list is one read. A value of a year with no enrolled weekend is never shown."""
+        repo = _repo(
+            fetch_person_cabin_values=[
+                _cabin_row(2022, "River F", "2022-09-14T12:00:00+00:00"),
+                _cabin_row(2023, "River F", "2023-09-14T12:00:00+00:00"),
+            ],
+            fetch_person_adult_attendees=[
+                _attendee_row(2022, WW, "2022-10-02 07:00:00.000Z"),
+                _attendee_row(2024, WW, "2024-10-02 07:00:00.000Z"),
+            ],
+            fetch_person_teen_assignments=[_teen_row(2019, SCIT, "scit", "SCIT A")],
+        )
+
+        await PersonHousingService(repo).build_person_housing(PERSON)
+
+        assert [call.args for call in repo.fetch_name_meanings.await_args_list] == [(2019,), (2022,)]
+
 
 class TestTeenProgramCabins:
     """Owner ruling 2026-09-22 (late, Q9): CampMinder's "bunk" for a teen
@@ -230,7 +255,7 @@ class TestTeenProgramCabins:
         repo = _repo(
             fetch_person_teen_assignments=[_teen_row(2025, SCIT, "scit", "Teen 2")],
             fetch_all_units=[_TEEN_UNIT],
-            fetch_unit_aliases=[_TEEN_ALIAS],
+            fetch_name_meanings=[_TEEN_LINE],
         )
 
         result = await PersonHousingService(repo).build_person_housing(PERSON)
@@ -245,6 +270,21 @@ class TestTeenProgramCabins:
         )
 
     @pytest.mark.asyncio
+    async def test_a_teen_bunk_that_is_a_whole_building_counts_as_a_cabin(self) -> None:
+        """The sync never places anybody by a `building` line, but a page may show it."""
+        repo = _repo(
+            fetch_person_teen_assignments=[_teen_row(2025, SCIT, "scit", "Teen Village")],
+            fetch_all_units=[
+                SimpleNamespace(id="u8", code="teen-village", name="Teen Village", year=2026, parent_unit="")
+            ],
+            fetch_name_meanings=[_line(2025, "teen village", "teen-village")],
+        )
+
+        result = await PersonHousingService(repo).build_person_housing(PERSON)
+
+        assert [t.cabin_name for t in result.teen_cabins] == ["Teen Village"]
+
+    @pytest.mark.asyncio
     async def test_a_program_group_the_registry_cannot_resolve_is_left_out(self) -> None:
         repo = _repo(
             fetch_person_teen_assignments=[
@@ -252,7 +292,7 @@ class TestTeenProgramCabins:
                 _teen_row(2026, TLI, "tli", "TLI"),
             ],
             fetch_all_units=[_TEEN_UNIT],
-            fetch_unit_aliases=[_TEEN_ALIAS],
+            fetch_name_meanings=[_TEEN_LINE],
         )
 
         result = await PersonHousingService(repo).build_person_housing(PERSON)
@@ -266,7 +306,7 @@ class TestTeenProgramCabins:
         repo = _repo(
             fetch_person_teen_assignments=[_teen_row(2025, 3001, "quest", "Teen 2")],
             fetch_all_units=[_TEEN_UNIT],
-            fetch_unit_aliases=[_TEEN_ALIAS],
+            fetch_name_meanings=[_TEEN_LINE],
         )
 
         result = await PersonHousingService(repo).build_person_housing(PERSON)
@@ -280,13 +320,13 @@ class TestTeenProgramCabins:
         repo = _repo(
             fetch_person_teen_assignments=[_teen_row(2025, SCIT, "scit", "Teen 2")],
             fetch_all_units=[_TEEN_UNIT],
-            fetch_unit_aliases=[_TEEN_ALIAS],
+            fetch_name_meanings=[_TEEN_LINE],
         )
 
         await PersonHousingService(repo).build_person_housing(PERSON)
 
         repo.fetch_all_units.assert_awaited_once()
-        repo.fetch_unit_aliases.assert_awaited_once()
+        repo.fetch_name_meanings.assert_awaited_once_with(2025)
 
     @pytest.mark.asyncio
     async def test_nothing_in_either_list_never_builds_the_resolver(self) -> None:
@@ -297,7 +337,7 @@ class TestTeenProgramCabins:
         assert result == PersonHousingResponse(person_cm_id=PERSON)
         repo.fetch_person_teen_assignments.assert_awaited_once_with(PERSON)
         repo.fetch_all_units.assert_not_awaited()
-        repo.fetch_unit_aliases.assert_not_awaited()
+        repo.fetch_name_meanings.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_both_lists_resolve_through_one_registry_read(self) -> None:
@@ -306,7 +346,7 @@ class TestTeenProgramCabins:
             fetch_person_adult_attendees=[_attendee_row(2024, WW, "2024-10-20 07:00:00.000Z")],
             fetch_person_teen_assignments=[_teen_row(2025, SCIT, "scit", "Teen 2")],
             fetch_all_units=[_TEEN_UNIT],
-            fetch_unit_aliases=[_TEEN_ALIAS],
+            fetch_name_meanings=[_TEEN_LINE],
         )
 
         result = await PersonHousingService(repo).build_person_housing(PERSON)
@@ -326,7 +366,7 @@ class TestTeenProgramCabins:
                 _teen_row(2025, SCIT, "scit", "Teen 2"),
             ],
             fetch_all_units=[_TEEN_UNIT],
-            fetch_unit_aliases=[_TEEN_ALIAS],
+            fetch_name_meanings=[_TEEN_LINE],
         )
 
         result = await PersonHousingService(repo).build_person_housing(PERSON)
