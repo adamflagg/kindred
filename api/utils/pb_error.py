@@ -116,7 +116,8 @@ def _status_to_http(status: int) -> HTTPException:
 
 
 class PocketBaseRoute(APIRoute):
-    """Answers 502 when a read of the database fails under an endpoint that did not handle it, so the browser asks a read once more.
+    """Answers 502 when the database fails under an endpoint that did not handle it, so the browser asks a read once
+    more.
 
     `frontend/src/utils/queryRetry.ts` retries a read on 502, 503 and 504; the global handler's 500 is final. A 4xx
     nobody mapped stays that 500: it is a fault in our own query, which asking again does not mend, and a 403 or 404
