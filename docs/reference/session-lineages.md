@@ -315,7 +315,7 @@ number is compared with, and which sessions share one row:
 | New this year, Not the same session, Unlink | The session has nothing to compare with and reads as new; last season's reads as gone. |
 | Keep the link | Nothing. It stores the link already in use. |
 | Two sessions linked to one | They count as parts of one program: one row, each person once, and a move between the parts is no cancellation. A by-session row can move within a season too. On Today each part keeps its row, and one comparison covers them all. |
-| Mark placeholder, Mark duplicate | The session is compared with nothing and leaves that year's price table. |
+| Mark placeholder, Mark duplicate | The session is compared with nothing and leaves that year's price table, and the weekend lists unless someone signed up for it, a cabin row names it or it is marked cancelled. |
 | Count it toward the season before | It is compared one season earlier. |
 
 After a save the page invalidates every browser query, because those numbers are read
