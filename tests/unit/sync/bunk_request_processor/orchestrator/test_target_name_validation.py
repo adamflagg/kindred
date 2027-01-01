@@ -14,6 +14,8 @@ And preserves:
 
 from unittest.mock import MagicMock
 
+import pytest
+
 from bunking.sync.bunk_request_processor.core.models import (
     AgePreference,
     ParsedRequest,
@@ -242,6 +244,65 @@ class TestValidateTargetNamesInSource:
         kept, rejected = orchestrator._validate_target_names_in_source([result])
         assert kept == 1
         assert rejected == 0
+
+    @pytest.mark.parametrize(
+        ("source", "target"),
+        [
+            ("Mary-Kate please", "Mary-Kate"),
+            ("Mary Kate please", "Mary-Kate"),
+            ("Marykate please", "Mary-Kate"),
+            ("Mary\u2011Kate please", "Mary-Kate"),
+            ("keep apart from Mary-Kate O'Quillan", "Mary-Kate O'Quillan"),
+            ("with D\u2019Angelo!", "D'Angelo"),
+            ("with DAngelo", "D'Angelo"),
+            ("with D'Angelo", "DAngelo"),
+            ("with A.J. Lee-Park", "A.J. Lee-Park"),
+            ("with J.J. please", "J.J."),
+            ("with JJ please", "J.J."),
+            ("with J.J.", "JJ"),
+            ("with J J please", "J.J."),
+            ("with J J please", "JJ"),
+            ("Mary Kate please", "Marykate"),
+            ("with D Angelo", "DAngelo"),
+            ("with J.J.'s cabin", "J. J."),
+            ("with Ana\u00efs", "Anais"),
+            ("with Anais", "Ana\u00efs"),
+            ("with Anai\u0308s", "Ana\u00efs"),
+            ("with S\u00f8ren", "Soren"),
+            ("with Soren", "S\u00f8ren"),
+        ],
+    )
+    def test_keeps_a_written_name_however_it_is_punctuated(self, source: str, target: str) -> None:
+        orchestrator = _make_orchestrator()
+        result = _make_parse_result([_make_parsed_request(target)], request_text=source)
+        assert orchestrator._validate_target_names_in_source([result]) == (1, 0)
+        assert result.is_valid
+
+    @pytest.mark.parametrize(
+        ("source", "target"),
+        [
+            ("same age or older", "Mary-Kate"),
+            ("same age or older", "J.J."),
+            ("with Jonquil and Jasper", "J.J."),
+            ("J was homesick, and so was her friend J", "J.J."),
+            ("with Theodora", "Theo"),
+            ("in the O'Quillan cabin", "Theo"),
+            ("N/A", "N/A"),
+            ("N/A", "NA"),
+            ("N/A", "N.A."),
+            ("NA", "N/A"),
+            ("N.A.", "N/A"),
+            ("N-A", "N/A"),
+            ("N A", "N/A"),
+            ("N.A.", "NA"),
+            ("the same as a year ago", "Asa"),
+            ("a quiet cabin", "A."),
+        ],
+    )
+    def test_still_rejects_a_name_nobody_wrote(self, source: str, target: str) -> None:
+        orchestrator = _make_orchestrator()
+        result = _make_parse_result([_make_parsed_request(target)], request_text=source)
+        assert orchestrator._validate_target_names_in_source([result]) == (0, 1)
 
 
 class TestUnitNameValidation:
