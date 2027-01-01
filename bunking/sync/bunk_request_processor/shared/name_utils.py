@@ -2,6 +2,7 @@
 
 import re
 import unicodedata
+from itertools import pairwise
 from typing import NamedTuple
 
 import jellyfish
@@ -207,3 +208,21 @@ def is_name_in_text(name: str, text: str) -> bool:
         if len(joined) > 1 and (joined in written or any(len(part) > 1 and part in written for part in parts)):
             return True
     return False
+
+
+def stand_side_by_side(first: str, last: str, text: str) -> bool:
+    """Whether the text says `last` only right after `first`, on one line and with nothing but a space between.
+
+    A comma, "and", a slash or a new line makes two names of them, and so does a `last` that also stands by itself.
+    """
+    one, two = (_fold(name).strip(_NAME_JOINERS + " ") for name in (first, last))
+    together = False
+    for line in text.splitlines():
+        words = [word for word in _fold(line).split(" ") if word]
+        for before, word in pairwise(["", *words]):
+            if word.rstrip(_NAME_JOINERS) != two:  # "Voss." ends a sentence
+                continue
+            if before.lstrip(_NAME_JOINERS) != one:
+                return False
+            together = True
+    return together

@@ -56,6 +56,7 @@ from ..name_resolution.filters.spread_filter import SpreadFilter
 from ..processing.batch_signals import ResolvedRequest as BSResolvedRequest
 from ..processing.batch_signals import detect_batch_signals
 from ..processing.deduplicator import Deduplicator
+from ..processing.one_name_read_as_two import find_only_child, join_names_read_as_two
 from ..resolution.interfaces import ResolutionResult
 from ..resolution.resolution_pipeline import ResolutionPipeline
 from ..resolution.strategies.exact_match import ExactMatchStrategy
@@ -637,6 +638,33 @@ class RequestOrchestrator:
 
         return kept_count, rejected_count
 
+    def _join_names_read_as_two(self, parse_results: list[ParseResult]) -> None:
+        """Make one request of a child's full name that the AI gave back as two (one_name_read_as_two.py).
+
+        Before Phase 2, and after the name cache is loaded, which it looks the names up in.
+        """
+        joined = 0
+        for result in parse_results:
+            if not result.parse_request or len(result.parsed_requests) < 2:
+                continue
+            requester = result.parse_request.requester_cm_id
+
+            def only_child(first: str, last: str, requester: int = requester) -> Person | None:
+                return find_only_child(
+                    first,
+                    last,
+                    lambda one, two: self._person_repo.find_by_name(one, two, year=self.year),
+                    lambda person: person.cm_id != requester and person.cm_id in self._enrolled_sessions,
+                )
+
+            before = len(result.parsed_requests)
+            result.parsed_requests = join_names_read_as_two(
+                result.parsed_requests, result.parse_request.request_text, only_child
+            )
+            joined += before - len(result.parsed_requests)
+        if joined:
+            logger.info(f"Read {joined} pair(s) of single names as one child's full name")
+
     def _initialize_components(self) -> None:
         """Initialize all components with proper dependency injection.
 
@@ -1188,6 +1216,8 @@ class RequestOrchestrator:
         self.temporal_name_cache.initialize()  # Sync - PocketBase SDK is synchronous
         cache_stats = self.temporal_name_cache.get_stats()
         logger.info(f"Cache ready: {cache_stats['persons_loaded']} persons, {cache_stats['unique_names']} name keys")
+
+        self._join_names_read_as_two(parse_results)
 
         # Initialize social graph between Phase 1 and Phase 2 — needed for
         # confidence scoring and resolution.

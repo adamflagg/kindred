@@ -14,6 +14,7 @@ Resolution quality checks determine auto-resolve vs staff review.
 from dataclasses import dataclass
 
 from ..core.models import RequestStatus, RequestType
+from .boy_and_girl import REASON as BOY_AND_GIRL
 
 # Auto-resolve threshold for non-exact, non-reciprocal resolved matches.
 # Same as the current pipeline default. Tunable.
@@ -56,11 +57,13 @@ def determine_disposition(
     auto_resolve_threshold: float = AUTO_RESOLVE_THRESHOLD,
     is_stale_dated_note: bool = False,
     first_name_not_enough: str | None = None,
+    boy_and_girl: bool = False,
 ) -> Disposition:
     """Apply priority-ordered disposition rules to a resolved match.
 
     Args are keyword-only to make call sites self-documenting.
     `first_name_not_enough` is the reason from first_name_alone.py: the match then waits, however sure it is.
+    `boy_and_girl` says the two are one of each and the session is not an all-gender one.
     """
     # Requester not attending takes priority over all other rules
     if requester_is_inactive:
@@ -93,6 +96,7 @@ def determine_disposition(
         session_match=session_match,
         auto_resolve_threshold=auto_resolve_threshold,
         first_name_not_enough=first_name_not_enough,
+        boy_and_girl=boy_and_girl,
     )
 
 
@@ -107,6 +111,7 @@ def _bunk_with_rules(
     session_match: bool,
     auto_resolve_threshold: float = AUTO_RESOLVE_THRESHOLD,
     first_name_not_enough: str | None = None,
+    boy_and_girl: bool = False,
 ) -> Disposition:
     # Business gates (priority order)
     if target_is_inactive:
@@ -121,6 +126,10 @@ def _bunk_with_rules(
     # Resolution quality
     if first_name_not_enough:
         return Disposition(RequestStatus.PENDING, first_name_not_enough, 10)
+    # After the declines above: where the friend is can change, and the enrollment sweep brings a request back by its
+    # reason. After a first name alone: there the family probably meant somebody else, so staff look.
+    if boy_and_girl:
+        return Disposition(RequestStatus.DECLINED, BOY_AND_GIRL, 11)
     if resolution_method == "exact_match":
         return Disposition(RequestStatus.RESOLVED, "exact_match", 5)
     if is_reciprocal and match_confidence >= RECIPROCAL_MIN_CONFIDENCE:

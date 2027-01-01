@@ -159,6 +159,11 @@ describe('buildCabinRosters', () => {
             status: 'declined',
             disposition_reason: 'session_mismatch',
           }),
+          typed({
+            requested_person_name: 'Tariq C',
+            status: 'declined',
+            disposition_reason: 'boy_and_girl',
+          }),
           // Staff said no: whatever reason the matching left behind is not theirs (#1447).
           typed({
             requested_person_name: 'Wren M',
@@ -169,6 +174,7 @@ describe('buildCabinRosters', () => {
         [asker]
       )
     ).toEqual([
+      "Tariq C | Can't be met: a boy and a girl",
       'Theo W | Waiting for review',
       "Vera P | Can't be met: in another session",
       'Wren M | Declined',
