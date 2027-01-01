@@ -1,6 +1,7 @@
 """An Analytics figure that could not be read is never shown as an empty one, and a partial answer is never cached."""
 
 import sqlite3
+from contextlib import closing
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
@@ -92,8 +93,8 @@ async def test_both_repositories_hand_a_failed_read_on(read: str, args: tuple[An
     with pytest.raises(ClientResponseError):
         await getattr(MetricsRepository(pb), read)(*args)
 
-    with pytest.raises(sqlite3.OperationalError):  # a database with no tables
-        await getattr(MetricsSQLRepository(sqlite3.connect(":memory:")), read)(*args)
+    with closing(sqlite3.connect(":memory:")) as conn, pytest.raises(sqlite3.OperationalError):  # it has no tables
+        await getattr(MetricsSQLRepository(conn), read)(*args)
 
 
 def _sqlite_error(code: int, kind: type[sqlite3.DatabaseError] = sqlite3.OperationalError) -> sqlite3.DatabaseError:
