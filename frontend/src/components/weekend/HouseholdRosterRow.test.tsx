@@ -138,6 +138,26 @@ describe('the medical endpoint', () => {
 })
 
 describe('the Party cell', () => {
+  it('lays the open control over the whole cell, not only over the words', () => {
+    // A row stands as tall as its tallest cell, so the words can end well above
+    // the cell's bottom edge. The control is `absolute inset-0`: it fills the
+    // nearest positioned ancestor, which has to be the cell itself.
+    const { party: cell } = draw(party())
+    const open = within(cell).getByRole('button', { name: 'Quiana Voss · Jasper Voss' })
+    expect(open).toHaveClass('absolute', 'inset-0')
+    expect(open.parentElement?.closest('.relative, .absolute, .fixed, .sticky')).toBe(cell)
+  })
+
+  it('keeps the focus ring round the words, where the hover wash is', () => {
+    const { party: cell } = draw(party())
+    const open = within(cell).getByRole('button', { name: 'Quiana Voss · Jasper Voss' })
+    const words = within(cell).getByTestId('household-row-name').closest('div')
+    expect(open).toHaveClass('peer')
+    expect(open).not.toHaveClass('focus-visible:ring-2')
+    expect(open.nextElementSibling).toBe(words)
+    expect(words).toHaveClass('peer-focus-visible:ring-2', 'peer-focus-visible:ring-ring')
+  })
+
   it.each([
     [true, 'Returning family'],
     [false, 'First-time family'],

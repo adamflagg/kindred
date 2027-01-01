@@ -171,7 +171,7 @@ export function HouseholdRosterRow({
     // and still satisfies `clickoutsidePredicate`'s `isInteractive` check
     // (`button` is already in its selector list).
     <tr>
-      <td className={LOOK.tdBare}>
+      <td className={`${LOOK.tdBare} relative`}>
         {/* THE EXPLICIT OPEN CONTROL (kindred#2222). The cell used to be one
             `<button>` wrapping every line, including the Returning/
             First-time badges — a `<button>`'s content model forbids an
@@ -179,18 +179,21 @@ export function HouseholdRosterRow({
             control rather than staying the wrapping element.
             The badges are laid out here as siblings of the control rather
             than a shrunken click target, using the "stretched link" trick:
-            `hover:bg-muted/30` lives on THIS `relative` wrapper (so the
+            `hover:bg-muted/30` lives on THIS wrapper (so the
             hover wash paints behind the text, not over it — CSS `:hover`
             reaches every ancestor of whatever the pointer is actually over),
-            the control itself is an `absolute inset-0` button carrying the
-            click/keyboard activation and the focus ring, and the visible
-            content below is a plain, non-positioned sibling — which a
+            and `relative` on the CELL, not here: a tall row's cell goes on
+            below these words, and a click there opens the family too. The
+            control itself is an `absolute inset-0` button carrying the
+            click/keyboard activation, and the visible content below (which
+            draws the control's focus ring, so the ring stays round the words)
+            is a plain, non-positioned sibling — which a
             positioned `absolute` box always paints ABOVE regardless of DOM
             order. The interactive things in the content are the Returning/
             First-time mark and the occasion's cake: a `kit/Tooltip` trigger is
             `relative` and comes later in the DOM, so it sits above this layer
             and gets its own hover. */}
-        <div className="hover:bg-muted/30 relative transition-colors">
+        <div className="hover:bg-muted/30 transition-colors">
           <button
             type="button"
             aria-label={partyIdentityLabel(party)}
@@ -203,7 +206,7 @@ export function HouseholdRosterRow({
                 onOpen(party)
               }
             }}
-            className="focus-visible:ring-ring absolute inset-0 cursor-pointer rounded focus-visible:ring-2 focus-visible:outline-none"
+            className="peer absolute inset-0 cursor-pointer focus-visible:outline-none"
           />
           {/* Content below stays `<span>`, never `<div>`/`<p>` — a `<button>`'s
               content model is phrasing content only, the same reason
@@ -212,7 +215,7 @@ export function HouseholdRosterRow({
               the same layout its `<div>`/`<p>` had. Kept even though this is no
               longer literally inside the button: the grammar is shared with the
               card on purpose. */}
-          <div className="py-2 pr-2 pl-3 text-left">
+          <div className="peer-focus-visible:ring-ring rounded py-2 pr-2 pl-3 text-left peer-focus-visible:ring-2">
             {/* No wrap: a long name wraps inside itself and the mark stays beside it. */}
             <span className="flex items-center gap-x-2">
               {/* kindred#2084: this used to be `party.display_name` -- CampMinder's
