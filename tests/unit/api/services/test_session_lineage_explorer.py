@@ -19,6 +19,9 @@ from tests.unit.test_session_lineage_edits import after, r
 from tests.unit.test_session_lineage_edits import s as plain
 
 
+CANCELLED = "2026-05-01 12:00:00.000Z"
+
+
 def s(year: int, cm_id: int, name: str, type: str = "main", start: str = "06-20", **extra: Any) -> Any:
     session = plain(year, cm_id, name, type, start)
     vars(session).update({"parent_id": None, **extra})
@@ -555,6 +558,32 @@ def test_a_rider_with_no_parent_on_the_page_is_counted_as_untracked() -> None:
 def test_retired_sessions_are_not_served() -> None:
     sessions = [s(2026, 9100001, "Session A"), s(2027, 9100001, "Session A", retired_at="2026-12-01")]
     assert list(by_id([r(2027, 9100001, "ID:9100001")], sessions)) == ["2026:9100001"]
+
+
+def test_a_cancelled_session_is_hidden_and_the_link_runs_on_over_it() -> None:
+    sessions = [
+        s(2024, 9100001, "Session A"),
+        s(2025, 9100001, "Session A", cancelled_at=CANCELLED),
+        s(2025, 9100011, "Session A cabin", "ag", parent_id=9100001, cancelled_at=CANCELLED),
+        s(2026, 9100001, "Session A"),
+        s(2025, 9100002, "Session B", cancelled_at=CANCELLED),
+        s(2026, 9100002, "Session B"),
+        s(2025, 9100012, "School weekend", "school", cancelled_at=CANCELLED),
+    ]
+    payload = explorer_payload([], sessions)
+    found = {session.id: session for session in payload.sessions}
+    assert list(found) == ["2024:9100001", "2026:9100001", "2026:9100002"]
+    a, b = found["2026:9100001"], found["2026:9100002"]
+    assert (a.state, a.prev, a.gap) == ("linked", ["2024:9100001"], True)
+    # Nothing came before the cancelled one: still linked, so nobody is asked to link it.
+    assert (b.state, b.prev, b.gap) == ("linked", [], False)
+    assert payload.untracked == {2022: {}, 2023: {}, 2024: {}, 2025: {}, 2026: {}}
+    # Not marked, each is shown and linked as ever.
+    for session in sessions:
+        session.cancelled_at = ""
+    back = by_id([], sessions)
+    assert back["2026:9100001"].prev == ["2025:9100001"]
+    assert back["2026:9100002"].prev == ["2025:9100002"]
 
 
 def test_a_tab_with_no_session_in_any_season_is_left_out() -> None:

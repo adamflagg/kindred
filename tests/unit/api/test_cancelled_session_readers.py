@@ -63,8 +63,6 @@ LANE_4_BOARDS_AND_LISTS = {
     "bunking/sync/bunk_request_processor/social/social_graph.py": "friends of friends, and last year's cabins",
     # Weekends, the camper and family pages, Jotform, Geo Data
     "api/services/geo_service.py": "the people counted on Geo Data and on Analytics > Geographic",
-    "api/services/jotform_repository.py": "the Jotform weekends and their guests",
-    "api/services/lodging_repository.py": "the weekends, their guests, past weekends and the camper journey",
 }
 
 LANE_5_CAMPERSHIPS = {

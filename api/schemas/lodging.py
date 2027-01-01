@@ -193,10 +193,8 @@ class WeekendSessionSummary(BaseModel):
     start_date: str = ""
     end_date: str = ""
     sort_order: int = 0
-    # Staff-owned; nothing in the sync layer writes or clears it. A cancelled
-    # weekend is BADGED, NOT HIDDEN — it still holds lodging rows the sync
-    # deliberately cannot clean up (1500000124), and deep links to it must keep
-    # resolving, so neither /sessions nor /summary filters on this.
+    # Always "active": a cancelled weekend is on no list (api/utils/cancelled.py). Only Weekend > Setup's status tab
+    # reads it, and it goes with that tab.
     status: WeekendSessionStatus = "active"
     # CampMinder's session GenderID is 1 (Male) -- kindred#2859: Men's Weekend
     # has no nursing infants, so its Unplaced popout drops "Child under 2".

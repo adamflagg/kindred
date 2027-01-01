@@ -3727,6 +3727,14 @@ class TestExecutePush:
         assert exc.value.status_code == 504
 
     @pytest.mark.asyncio
+    async def test_a_weekend_that_does_not_exist_has_no_report(self) -> None:
+        """A cancelled one is such a weekend: its rows are still stored, and its link answers as any unknown one."""
+        repo = self._repo_one_conflict()
+        repo.fetch_session = AsyncMock(side_effect=SessionNotFoundError("No weekend session 1309001 in 2026"))
+        with pytest.raises(SessionNotFoundError):
+            await LodgingWriteService(repo).preview_push(2026, 1309001, "scn_1")
+
+    @pytest.mark.asyncio
     async def test_vanished_session_refuses_before_the_ledger_write(self) -> None:
         """CodeRabbit fix-round finding (2026-08-23, PR #2555 comment 2).
         `SessionsSync` orphan-deletes `camp_sessions` rows while lodging rows
@@ -3736,9 +3744,9 @@ class TestExecutePush:
         runs before anything is sent, refusing with nothing written.
         """
         repo = self._repo_one_conflict()
-        repo.fetch_session = AsyncMock(side_effect=SessionNotFoundError("No weekend session 1309001 in 2026"))
         svc = LodgingWriteService(repo)
         preview = await svc.preview_push(2026, 1309001, "scn_1")
+        repo.fetch_session = AsyncMock(side_effect=SessionNotFoundError("No weekend session 1309001 in 2026"))
         req = PushExecuteRequest(
             year=2026,
             session_cm_id=1309001,
@@ -3885,9 +3893,9 @@ class TestExecutePush:
             fetch_write_ins=[_wi("uc", "K. Sato", id="wi_1")],
             fetch_draft_write_ins=[_wi("uc", "K. Sato", id="wd_1")],
         )
-        repo.fetch_session = AsyncMock(side_effect=SessionNotFoundError("No weekend session 1309001 in 2026"))
         svc = LodgingWriteService(repo)
         preview = await svc.preview_push(2026, 1309001, "scn_1")
+        repo.fetch_session = AsyncMock(side_effect=SessionNotFoundError("No weekend session 1309001 in 2026"))
         req = PushExecuteRequest(
             year=2026, session_cm_id=1309001, scenario="scn_1", digest=preview.digest, decisions={}
         )

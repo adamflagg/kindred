@@ -82,7 +82,6 @@ from api.constants.collections import (
     LODGING_AVAILABILITY,
     LODGING_INGEST_ISSUES,
     LODGING_NAME_MEANINGS,
-    LODGING_SESSION_STATUS,
     LODGING_SLOT_MERGES,
     LODGING_UNITS,
     LODGING_WRITE_IN_PUSHES,
@@ -107,6 +106,7 @@ from api.services.lodging_rules import (
 from api.services.metrics_repository import LINEAGE_SESSION_FIELDS
 from api.services.pb_read import pb_read
 from api.services.person_housing_rules import ADULT_WEEKEND_CABIN_FIELD_CM_IDS, LIVE_HOUSING_FROM_YEAR
+from api.utils.cancelled import RUNNING_FILTER, RUNNING_SIGN_UPS_FILTER
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
 from api.utils.session_metrics import CAMPER_JOURNEY_SESSION_TYPES, SUMMER_TEEN_TYPES
@@ -371,7 +371,7 @@ class LodgingRepository:
         )
 
     async def fetch_weekend_sessions(self, year: int) -> list[Any]:
-        """All family + adult sessions for a year, in display order, retired ones included.
+        """All family + adult sessions for a year, in display order, retired ones included and cancelled ones left out.
 
         A retired weekend (CampMinder stopped returning it and something still
         references it: api.utils.retired) stays in this list on purpose. The page
@@ -383,7 +383,7 @@ class LodgingRepository:
         return await self._page(
             CAMP_SESSIONS,
             query_params={
-                "filter": f"year = {year} && ({_weekend_type_filter()})",
+                "filter": f"year = {year} && ({_weekend_type_filter()}) && {RUNNING_FILTER}",
                 "sort": "sort_order,start_date",
             },
         )
@@ -446,53 +446,18 @@ class LodgingRepository:
         the HOUSEHOLD grain for anything that is not "adult". Without this
         filter a summer cm_id resolves here and is handed a family-grain
         roster, instead of the 404 the router promises.
+
+        A cancelled weekend is None too: its link answers as an address that
+        does not exist, for every read and write that asks here first.
         """
         rows = await self._page(
             CAMP_SESSIONS,
             query_params={
-                "filter": f"year = {year} && cm_id = {session_cm_id} && ({_weekend_type_filter()})",
+                "filter": f"year = {year} && cm_id = {session_cm_id} && ({_weekend_type_filter()}) && {RUNNING_FILTER}",
                 "sort": STABLE_SORT,
             },
         )
         return rows[0] if rows else None
-
-    async def fetch_session_statuses(self, year: int) -> dict[int, str]:
-        """The staff-owned weekend status for a season, keyed by CampMinder id.
-
-        kindred#2092. THE ONE LODGING TABLE WITH NO UPSTREAM: CampMinder's
-        Sessions API exposes twenty properties and none is a status or
-        registration-availability concept, so a cancelled weekend cannot be
-        derived. Both derived rules the issue tried were measured and
-        retracted -- `is_active` is mostly wrong for this, and "attendee rows
-        exist but none are enrolled" misses a weekend cancelled before anyone
-        registered, which is byte-identical to one that has not opened yet.
-
-        Keyed on `session_cm_id` and not on a `session` relation. camp_sessions
-        rows are orphan-deleted by SessionsSync, and a cancelled weekend is
-        precisely the one CampMinder may stop returning; the CampMinder id is
-        what survives that (CLAUDE.md section 1) and is what the callers
-        already hold.
-
-        Returns a MAP so the caller does one read per season rather than one
-        scan per weekend. An empty map is the normal state of an untouched
-        season -- absence of a row means active, and the migration seeds
-        nothing.
-
-        Deliberately NOT cached, for the same reason as `fetch_units` above:
-        PocketBase lets staff write this collection directly, not only through
-        this API (Manage > Registration's cancellation mode), so a
-        cache hit would keep reporting a weekend as running for the whole TTL
-        after staff cancelled it -- to buy back a read of at most a dozen rows.
-        """
-        rows = await self._page(
-            LODGING_SESSION_STATUS,
-            query_params={"filter": f"year = {year}", "sort": STABLE_SORT},
-        )
-        return {
-            int(getattr(row, "session_cm_id", 0)): str(getattr(row, "status", ""))
-            for row in rows
-            if getattr(row, "session_cm_id", 0)
-        }
 
     async def fetch_units(self, year: int) -> list[Any]:
         """Every lodging unit for ONE SEASON, with its area expanded.
@@ -870,7 +835,8 @@ class LodgingRepository:
 
         Both look like "no enrolled child" to a filtered read. The caller
         applies `status_id = 2` itself when collecting MEMBERS, and uses the
-        bare presence of a row for the paper test.
+        bare presence of a row for the paper test. A weekend camp cancelled is
+        read for the same reason, and the caller leaves it out.
 
         NOT cached. `lodging_cache` is keyed by year and this read has no
         year; it is also per-household rather than per-season, so it is small
@@ -995,7 +961,8 @@ class LodgingRepository:
         return await self._page(
             ATTENDEES,
             query_params={
-                "filter": f'person_id = {person_cm_id} && session.session_type = "adult" && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER}',
+                "filter": f'person_id = {person_cm_id} && session.session_type = "adult" && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER}'
+                f" && {RUNNING_SIGN_UPS_FILTER}",
                 "expand": "session",
                 "sort": STABLE_SORT,
             },
@@ -1022,7 +989,7 @@ class LodgingRepository:
         return await self._page(
             BUNK_ASSIGNMENTS,
             query_params={
-                "filter": f"person.cm_id = {person_cm_id} && ({type_filter})",
+                "filter": f"person.cm_id = {person_cm_id} && ({type_filter}) && {RUNNING_SIGN_UPS_FILTER}",
                 "expand": "session,bunk",
                 "sort": STABLE_SORT,
             },
@@ -1056,7 +1023,7 @@ class LodgingRepository:
             query_params={
                 "filter": (
                     f"person_id = {person_cm_id} && year <= {view_year} && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER}"
-                    f" && ({_journey_type_filter()})"
+                    f" && ({_journey_type_filter()}) && {RUNNING_SIGN_UPS_FILTER}"
                 ),
                 "expand": "session",
                 "sort": STABLE_SORT,
@@ -1077,7 +1044,10 @@ class LodgingRepository:
         return await self._page(
             BUNK_ASSIGNMENTS,
             query_params={
-                "filter": f"person.cm_id = {person_cm_id} && year < {view_year} && ({_journey_type_filter()})",
+                "filter": (
+                    f"person.cm_id = {person_cm_id} && year < {view_year} && ({_journey_type_filter()})"
+                    f" && {RUNNING_SIGN_UPS_FILTER}"
+                ),
                 "expand": "session,bunk",
                 "sort": STABLE_SORT,
             },
@@ -1384,7 +1354,7 @@ class LodgingRepository:
                 query_params={
                     "filter": (
                         f'session.session_type = "{pb_escape(FAMILY_SESSION_TYPE)}" && {ACTIVE_ENROLLED_FILTER}'
-                        f" && {LIVE_FILTER}"
+                        f" && {LIVE_FILTER} && {RUNNING_SIGN_UPS_FILTER}"
                     ),
                     "expand": "person",
                     "fields": _HOUSEHOLD_HISTORY_FIELDS,
@@ -1420,7 +1390,7 @@ class LodgingRepository:
             query_params={
                 "filter": (
                     f'year = {year} && session.session_type = "{pb_escape(FAMILY_SESSION_TYPE)}" && {ACTIVE_ENROLLED_FILTER}'
-                    f" && {LIVE_FILTER}"
+                    f" && {LIVE_FILTER} && {RUNNING_SIGN_UPS_FILTER}"
                 ),
                 "expand": "person",
                 "fields": _HOUSEHOLD_ID_VIA_PERSON_FIELDS,
@@ -1445,7 +1415,7 @@ class LodgingRepository:
             query_params={
                 "filter": (
                     f'year = {year} && session.session_type = "{pb_escape(FAMILY_SESSION_TYPE)}" && {ACTIVE_ENROLLED_FILTER}'
-                    f" && {LIVE_FILTER}"
+                    f" && {LIVE_FILTER} && {RUNNING_SIGN_UPS_FILTER}"
                 ),
                 "expand": "person,session",
                 "sort": STABLE_SORT,
@@ -1536,7 +1506,7 @@ class LodgingRepository:
             query_params={
                 "filter": (
                     f'year < {year} && session.session_type = "{pb_escape(session_type)}" && {ACTIVE_ENROLLED_FILTER}'
-                    f" && {LIVE_FILTER}"
+                    f" && {LIVE_FILTER} && {RUNNING_SIGN_UPS_FILTER}"
                 ),
                 "fields": _PERSON_ID_FIELDS,
                 "sort": STABLE_SORT,
@@ -1566,7 +1536,7 @@ class LodgingRepository:
             query_params={
                 "filter": (
                     f'year = {year} && session.session_type = "{pb_escape(ADULT_SESSION_TYPE)}" && {ACTIVE_ENROLLED_FILTER}'
-                    f" && {LIVE_FILTER}"
+                    f" && {LIVE_FILTER} && {RUNNING_SIGN_UPS_FILTER}"
                 ),
                 "expand": "session",
                 "sort": STABLE_SORT,
@@ -1943,7 +1913,10 @@ class LodgingRepository:
         rows = await self._page(
             ATTENDEES,
             query_params={
-                "filter": f"year = {year} && ({_attendee_weekend_session_filter()}) && {LIVE_FILTER}",
+                "filter": (
+                    f"year = {year} && ({_attendee_weekend_session_filter()}) && {LIVE_FILTER}"
+                    f" && {RUNNING_SIGN_UPS_FILTER}"
+                ),
                 "expand": "person",
                 "sort": STABLE_SORT,
             },
@@ -1973,7 +1946,7 @@ class LodgingRepository:
             query_params={
                 "filter": (
                     f'year = {year} && person.household = "{pb_escape(household_pb_id)}" '
-                    f"&& ({_attendee_weekend_session_filter()}) && {LIVE_FILTER}"
+                    f"&& ({_attendee_weekend_session_filter()}) && {LIVE_FILTER} && {RUNNING_SIGN_UPS_FILTER}"
                 ),
                 "sort": STABLE_SORT,
             },

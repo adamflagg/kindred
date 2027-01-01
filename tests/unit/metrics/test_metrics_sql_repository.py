@@ -1240,6 +1240,8 @@ def lineage_db(sql_db: sqlite3.Connection) -> sqlite3.Connection:
             ("ses_ad25", 9100011, "Adult Reg 1", "family_adult", None, "2025-05-23", "2025-05-26", 2025, ""),
         ],
     )
+    sql_db.execute("ALTER TABLE camp_sessions ADD COLUMN cancelled_at TEXT NOT NULL DEFAULT ''")
+    sql_db.execute("UPDATE camp_sessions SET cancelled_at = '2026-05-01 12:00:00.000Z' WHERE cm_id = 9100003")
     sql_db.commit()
     return sql_db
 
@@ -1295,7 +1297,9 @@ class TestFetchExplorerSessions:
         by_cm_id = {s.cm_id: s for s in sessions}
         assert (by_cm_id[9100003].parent_id, by_cm_id[9100001].parent_id) == (9100002, None)
         assert by_cm_id[9100005].retired_at == "2026-09-01 04:00:00.000Z"
+        assert {s.cm_id for s in sessions if s.cancelled_at} == {9100003}
         assert set(vars(sessions[0])) == {
+            "cancelled_at",
             "year",
             "cm_id",
             "name",

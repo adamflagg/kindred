@@ -859,6 +859,21 @@ def _scoping_repo(data: dict[str, list[Any]]) -> MagicMock:
     return repo
 
 
+@pytest.mark.asyncio
+async def test_the_years_queue_leaves_out_the_filings_of_a_weekend_that_is_not_listed() -> None:
+    """A cancelled weekend is not among the sessions. Its filings and write-ins are still stored, by its number."""
+    repo = _scoping_repo(_two_weekends())
+    both = await JotformAdminService(repo).build_queue(YEAR)
+    repo.fetch_jotform_sessions = AsyncMock(return_value=[WW])
+    one = await JotformAdminService(repo).build_queue(YEAR)
+
+    def weekends(queue: Any) -> set[int]:
+        rows = [*queue.unmatched, *queue.resolved, *queue.write_ins, *queue.write_in_options, *queue.guests]
+        return {row.session_cm_id for row in rows}
+
+    assert (weekends(both), weekends(one)) == ({WW_CM, MW_CM}, {WW_CM})
+
+
 class TestOneWeekendsReads:
     @pytest.mark.asyncio
     async def test_the_requests_tab_asks_for_its_weekend_alone(self) -> None:

@@ -134,12 +134,11 @@ def _roster(error: Exception) -> Any:
 
 
 @pytest.mark.parametrize("path", ["sessions", "summary"])
-def test_weekends_whose_status_could_not_be_read_answer_502(path: str) -> None:
-    """Without it a cancelled weekend read as a running one, on the list and on the lander."""
+def test_weekends_that_could_not_be_read_answer_502(path: str) -> None:
     from api.routers.lodging import router
 
-    repo = _repo(fetch_weekend_sessions=[FAMILY_SESSION])
-    repo.fetch_session_statuses = AsyncMock(side_effect=_error(500))
+    repo = _repo()
+    repo.fetch_weekend_sessions = AsyncMock(side_effect=_error(500))
     with patch("api.routers.lodging._service", return_value=LodgingRosterService(repo)):
         resp = _client(router).get(f"/api/lodging/{path}", params={"year": 2026})
 

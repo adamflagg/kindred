@@ -438,8 +438,11 @@ class JotformAdminService:
             if scenario and scenario not in scenario_names:
                 raise JotformNotFoundError(f"No scenario {scenario} for this weekend in {year}")
 
+        session_names = {int(s.cm_id): str(s.name) for s in sessions}
+
+        # The filings and write-ins of a cancelled weekend are still stored: only a listed weekend's are shown.
         def in_scope(cm_id: int) -> bool:
-            return session_cm_id is None or cm_id == session_cm_id
+            return cm_id in session_names
 
         # One weekend's read asks PocketBase for that weekend's rows alone
         # (kindred#2839 follow-up); `in_scope` still filters what comes back.
@@ -495,7 +498,6 @@ class JotformAdminService:
             if row.write_in_key:
                 viewed_rows.setdefault((row.session_cm_id, row.write_in_key), row)
 
-        session_names = {int(s.cm_id): str(s.name) for s in sessions}
         field_maps = _field_maps(forms)
         unmapped_forms = {form_pb_id for form_pb_id, fm in field_maps.items() if not _has_identity(fm)}
         subs = _queue_submissions(submissions, answers, field_maps)

@@ -1,0 +1,228 @@
+"""A weekend marked cancelled is gone from every list and page, and back as it was when the mark is taken off.
+
+Nothing but `camp_sessions.cancelled_at` changes: placements, groups, plans, write-ins and forms are never touched.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+
+from tests.integration.pocketbase.conftest import ScratchPocketBase
+
+pytestmark = pytest.mark.asyncio
+
+MARKED = "2026-05-01 12:00:00.000Z"
+
+
+def _mark(weekend: Any, value: str = MARKED) -> None:
+    from api.dependencies import lodging_cache
+
+    weekend.pb.collection("camp_sessions").update(weekend.session, {"cancelled_at": value})
+    lodging_cache.invalidate_all()
+
+
+async def _look(weekend: Any) -> dict[str, Any]:
+    """What the weekend's own pages show, or the error each answers with."""
+    from api.dependencies import lodging_cache
+    from api.services.lodging_compare_service import LodgingCompareService
+    from api.services.lodging_repository import LodgingRepository
+
+    repository = LodgingRepository(weekend.pb)
+    lodging_cache.invalidate_all()
+    reads = {
+        "roster": weekend.roster,
+        "plan": lambda: weekend.writes.preview_push(2026, weekend.cm_id, weekend.scenario),
+        "compare": lambda: LodgingCompareService(repository).compare_scenario(2026, weekend.cm_id, weekend.scenario),
+        "groups": weekend.saved_groups,
+    }
+    seen: dict[str, Any] = {}
+    for name, read in reads.items():
+        try:
+            answer = await read()
+            seen[name] = answer if isinstance(answer, list) else answer.model_dump()
+        except Exception as exc:
+            seen[name] = f"{type(exc).__name__}: {exc}"
+    return seen
+
+
+async def _listed(weekend: Any) -> tuple[bool, bool]:
+    """Whether the switcher's list and Weekend > Sessions have it."""
+    from api.services.lodging_repository import LodgingRepository
+    from api.services.lodging_roster_service import LodgingRosterService
+
+    service = LodgingRosterService(LodgingRepository(weekend.pb))
+    switcher = {session.session_cm_id for session in (await service.list_sessions(2026)).sessions}
+    lander = {entry.session.session_cm_id for entry in (await service.build_summary(2026)).weekends}
+    return weekend.cm_id in switcher, weekend.cm_id in lander
+
+
+async def test_mark_look_unmark(scratch_pocketbase: ScratchPocketBase) -> None:
+    from tests.integration.pocketbase.weekend import Weekend, family_weekend
+
+    weekend = family_weekend(scratch_pocketbase)
+    other = Weekend(scratch_pocketbase)
+    parties = [party.household_cm_id for party in (await weekend.roster()).parties]
+    await weekend.group(*parties[:2])
+    weekend.write_in("aspen", "Greta Nakagawa", scenario=True)
+    before = await _look(weekend)
+    rows = weekend.everything()
+    assert await _listed(weekend) == (True, True)
+
+    _mark(weekend)
+    assert await _listed(weekend) == (False, False)
+    assert await _listed(other) == (True, True)
+    missing = f"SessionNotFoundError: No weekend session {weekend.cm_id} in 2026"
+    assert await _look(weekend) == dict.fromkeys(before, missing)
+    with pytest.raises(LookupError, match="No weekend session"):
+        await weekend.group(*parties[1:])
+
+    _mark(weekend, "")
+    assert await _look(weekend) == before
+    assert weekend.everything() == rows
+    assert await _listed(weekend) == (True, True)
+
+
+class _Past:
+    """One family and one guest who came in 2025 and were signed up for a second weekend that year."""
+
+    def __init__(self, scratch: ScratchPocketBase, number: int) -> None:
+        self.pb = scratch.pb
+        self.household_cm_id, self.child, self.guest = 2190000 + number, 3290000 + number, 3390000 + number
+        self.household = self.create("households", cm_id=self.household_cm_id, year=2025, mailing_title="The Umbers")
+        self.sessions: dict[str, str] = {}
+        for person_cm_id, name in ((self.child, "Desmond Umber"), (self.guest, "Yolanda Wadsworth")):
+            first, last = name.split()
+            self.create(
+                "persons",
+                cm_id=person_cm_id,
+                year=2025,
+                first_name=first,
+                last_name=last,
+                household=self.household,
+                household_id=self.household_cm_id,
+            )
+
+    def create(self, table: str, **body: Any) -> str:
+        return str(self.pb.collection(table).create(body).id)
+
+    def enrol(self, person_cm_id: int, cm_id: int, session_type: str, month: str) -> str:
+        session = self.create(
+            "camp_sessions",
+            cm_id=cm_id,
+            name=f"{session_type} {cm_id}",
+            year=2025,
+            start_date=f"2025-{month}-04",
+            end_date=f"2025-{month}-07",
+            session_type=session_type,
+        )
+        person = self.pb.collection("persons").get_first_list_item(f"cm_id = {person_cm_id} && year = 2025")
+        self.create("attendees", person=person.id, person_id=person_cm_id, session=session, year=2025, status_id=2)
+        return session
+
+
+async def test_a_past_weekend_that_was_cancelled_is_nobodys_history(scratch_pocketbase: ScratchPocketBase) -> None:
+    from api.dependencies import lodging_cache
+    from api.services.camper_journey_service import CamperJourneyService
+    from api.services.lodging_repository import LodgingRepository
+    from api.services.lodging_roster_service import LodgingRosterService
+
+    past = _Past(scratch_pocketbase, 1)
+    family = past.enrol(past.child, 1900001, "family", "06")
+    adult = past.enrol(past.guest, 1900002, "adult", "06")
+    summer = past.enrol(past.child, 1900003, "main", "07")
+    past.create("family_camp_registrations", household=past.household, year=2025, cabin_assignment="Cedar")
+    repository = LodgingRepository(past.pb)
+
+    async def look() -> dict[str, Any]:
+        lodging_cache.invalidate_all()
+        journeys = CamperJourneyService(repository)
+        household = await LodgingRosterService(repository).build_household_journey(past.household_cm_id)
+        return {
+            "family years": [(y.year, [s.name for s in y.sessions]) for y in household.years],
+            "child": [r.session_name for r in (await journeys.build_camper_journey(past.child, 2026)).rows],
+            "guest": [r.session_name for r in (await journeys.build_camper_journey(past.guest, 2026)).rows],
+            "returning family": past.household_cm_id in await repository.fetch_prior_household_cm_ids(2026),
+            "returning guest": past.guest in await repository.fetch_prior_adult_person_cm_ids(2026),
+            "came last year": past.household_cm_id in await repository.fetch_family_enrolled_household_cm_ids(2025),
+            "last year's guests": [a.person_id for a in await repository.fetch_adult_weekend_attendees(2025)],
+        }
+
+    before = await look()
+    assert before == {
+        "family years": [(2025, ["family 1900001"])],
+        "child": ["family 1900001", "main 1900003"],
+        "guest": ["adult 1900002"],
+        "returning family": True,
+        "returning guest": True,
+        "came last year": True,
+        "last year's guests": [past.guest],
+    }
+
+    sessions = past.pb.collection("camp_sessions")
+    for session in (family, adult, summer):
+        sessions.update(session, {"cancelled_at": MARKED})
+    # The cabin typed before the cancellation is still there, and it is not a stay.
+    assert await look() == {
+        "family years": [],
+        "child": [],
+        "guest": [],
+        "returning family": False,
+        "returning guest": False,
+        "came last year": False,
+        "last year's guests": [],
+    }
+
+    for session in (family, adult, summer):
+        sessions.update(session, {"cancelled_at": ""})
+    assert await look() == before
+
+
+async def test_jotform_leaves_a_cancelled_weekend_out(scratch_pocketbase: ScratchPocketBase) -> None:
+    from api.services.jotform_admin_service import JotformAdminService, JotformNotFoundError
+    from api.services.jotform_repository import JotformRepository
+    from tests.integration.pocketbase.weekend import adult_weekend
+
+    weekend = adult_weekend(scratch_pocketbase)
+    form = weekend.create(
+        "jotform_forms",
+        year=2026,
+        session_cm_id=weekend.cm_id,
+        form_id="240000000000001",
+        field_map={"first_name": "1", "last_name": "2"},
+        enabled=True,
+    )
+    filing = weekend.create(
+        "jotform_submissions",
+        year=2026,
+        session_cm_id=weekend.cm_id,
+        form=form,
+        submission_id="6000000000000000001",
+        jotform_status="ACTIVE",
+        match_status="unmatched",
+        submitted_at="2026-05-01 12:00:00.000Z",
+    )
+    jotform = JotformAdminService(JotformRepository(weekend.pb))
+
+    async def look() -> tuple[bool, int, int]:
+        forms = await jotform.build_forms(2026)
+        queue = await jotform.build_queue(2026)
+        return (
+            weekend.cm_id in [row.session_cm_id for row in forms.rows],
+            len([item for item in queue.unmatched if item.session_cm_id == weekend.cm_id]),
+            len([guest for guest in queue.guests if guest.session_cm_id == weekend.cm_id]),
+        )
+
+    assert await look() == (True, 1, 4)
+    own = await jotform.build_queue(2026, session_cm_id=weekend.cm_id)
+
+    _mark(weekend)
+    assert await look() == (False, 0, 0)
+    with pytest.raises(JotformNotFoundError):
+        await jotform.build_queue(2026, session_cm_id=weekend.cm_id)
+
+    _mark(weekend, "")
+    assert await look() == (True, 1, 4)
+    assert await jotform.build_queue(2026, session_cm_id=weekend.cm_id) == own
+    assert weekend.pb.collection("jotform_submissions").get_one(filing).match_status == "unmatched"

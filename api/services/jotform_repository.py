@@ -35,6 +35,7 @@ from api.constants.filters import ACTIVE_ENROLLED_FILTER
 from api.constants.paging import PB_PAGE_SIZE
 from api.services.lodging_repository import ADULT_SESSION_TYPE, STABLE_SORT
 from api.services.pb_read import pb_read
+from api.utils.cancelled import RUNNING_FILTER, RUNNING_SIGN_UPS_FILTER
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
 
@@ -84,11 +85,11 @@ class JotformRepository:
 
     async def fetch_jotform_sessions(self, year: int) -> list[Any]:
         """The season's Jotform sessions -- its adult weekends and Adult Reg
-        sessions -- built dynamically, never a hardcoded list."""
+        sessions -- built dynamically, never a hardcoded list. A cancelled one is not among them."""
         return await self._page(
             CAMP_SESSIONS,
             query_params={
-                "filter": f"year = {year} && {_jotform_types('session_type')}",
+                "filter": f"year = {year} && {_jotform_types('session_type')} && {RUNNING_FILTER}",
                 "sort": f"start_date,{STABLE_SORT}",
             },
         )
@@ -121,7 +122,7 @@ class JotformRepository:
             ATTENDEES,
             query_params={
                 "filter": f"year = {year} && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER} && {_jotform_types('session.session_type')}"
-                + _weekend("session.cm_id", session_cm_id),
+                f" && {RUNNING_SIGN_UPS_FILTER}" + _weekend("session.cm_id", session_cm_id),
                 "expand": "person,session",
                 "sort": STABLE_SORT,
             },
