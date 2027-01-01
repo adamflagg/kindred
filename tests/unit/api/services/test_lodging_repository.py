@@ -1655,6 +1655,15 @@ class TestFetchFamilyCampAdults:
         assert [a.name for a in result["hh_1"]] == ["Emma Johnson", "Liam Garcia"]
         assert [a.name for a in result["hh_2"]] == ["Noah Smith"]
 
+    @pytest.mark.asyncio
+    async def test_the_seasons_rows_are_paged_in_an_order_no_two_share(
+        self, repo: LodgingRepository, pb: MagicMock
+    ) -> None:
+        """Hundreds of rows share an adult_number: past 1,000 rows, a page boundary among them could drop an adult."""
+        await repo.fetch_family_camp_adults(2026)
+
+        assert _last_query(pb)["sort"] == "adult_number,id"
+
 
 class TestFetchFamilyCampRegistrations:
     @pytest.mark.asyncio

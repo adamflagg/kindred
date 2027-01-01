@@ -106,8 +106,8 @@ def to_out(record: Any) -> SubjectNoteOut:
 
 
 class SubjectNoteStore:
-    """subject_notes I/O. The SDK is sync: a read goes through the shared limit (`pb_read`), a save straight to a
-    thread, so it never waits behind reads."""
+    """subject_notes I/O. The SDK is sync: a read goes through the shared limit (`pb_read`), a write straight to a
+    thread. The look-ups a save makes first are reads, and wait their turn like any other."""
 
     def __init__(self, pb: PocketBase) -> None:
         self._pb = pb

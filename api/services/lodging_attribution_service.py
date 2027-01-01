@@ -161,8 +161,7 @@ class LodgingAttributionService:
         ONE READ PER CANDIDATE WEEKEND, not one per queue row. The live
         2026 rows share a handful of weekends between them, so reading per row
         would re-pay four session-scoped reads for every row naming the same
-        weekend. Bounded by the same semaphore `build_summary` uses, for the
-        same reason (kindred#1920).
+        weekend. The shared limit (`pb_read`) holds how many run at once.
 
         THE LIVE BOARD, NEVER A SCENARIO. A scenario is one staff member's
         draft; the queue is a fact about what CampMinder holds, so it is judged

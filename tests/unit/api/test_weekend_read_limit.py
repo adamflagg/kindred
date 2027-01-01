@@ -5,28 +5,18 @@ answering at once, so what is counted is what the server would see.
 """
 
 import asyncio
-import inspect
 import re
 import threading
 import time
 from collections.abc import Awaitable, Callable
-from types import ModuleType
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 from api.constants.paging import PB_PAGE_SIZE
 from api.dependencies import lodging_cache
-from api.services import (
-    jotform_repository,
-    lodging_cache_warm,
-    lodging_friend_group_service,
-    lodging_repository,
-    lodging_swap_service,
-    lodging_write_service,
-    pb_read,
-    subject_note_service,
-)
+from api.services import lodging_repository, pb_read
 from api.services.jotform_admin_service import JotformAdminService
 from api.services.jotform_repository import JotformRepository
 from api.services.lodging_attribution_service import LodgingAttributionService
@@ -211,24 +201,16 @@ async def test_a_save_does_not_wait_behind_reads() -> None:
 SAVES = r"send_batch|collection\.(create|update)|self\.(pb\.collection\(\w+\)|_collection\(\))\.(create|update|delete)"
 
 
-@pytest.mark.parametrize(
-    "module",
-    [
-        jotform_repository,
-        lodging_cache_warm,
-        lodging_friend_group_service,
-        lodging_repository,
-        lodging_swap_service,
-        lodging_write_service,
-        subject_note_service,
-    ],
-    ids=lambda m: m.__name__.rsplit(".", 1)[-1],
+SERVICES = Path(lodging_repository.__file__).parent
+WEEKEND_FILES = sorted(
+    [*SERVICES.glob("lodging_*.py"), *SERVICES.glob("jotform_*.py"), SERVICES / "subject_note_service.py"]
 )
-def test_only_saves_run_outside_the_shared_limit(module: ModuleType) -> None:
+
+
+@pytest.mark.parametrize("path", WEEKEND_FILES, ids=lambda p: p.stem)
+def test_only_saves_run_outside_the_shared_limit(path: Path) -> None:
     """A read added later can't forget the limit or the page size: at most one place in a file asks for a full list."""
-    path = inspect.getsourcefile(module)
-    assert path
     assert [(line, call) for line, call in bare_to_thread_calls(path) if not re.fullmatch(SAVES, call)] == []
-    source = inspect.getsource(module)
+    source = path.read_text()
     assert len(re.findall(r"\.get_full_list\b(?!`)", source)) <= 1
     assert not re.search(r"^PAGE_SIZE\b", source, re.MULTILINE), "the page size is api/constants/paging.py's"

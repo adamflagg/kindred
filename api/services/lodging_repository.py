@@ -1649,7 +1649,7 @@ class LodgingRepository:
         """
         rows = await self._page(
             FAMILY_CAMP_ADULTS,
-            query_params={"filter": f"year = {year}", "sort": "adult_number"},
+            query_params={"filter": f"year = {year}", "sort": f"adult_number,{STABLE_SORT}"},
         )
         grouped: dict[str, list[Any]] = defaultdict(list)
         for row in rows:
