@@ -25,7 +25,6 @@ function Question({ question }: { question: AskedQuestion }) {
   return (
     <Modal
       isOpen
-      onTop
       onClose={() => answer(false)}
       noPadding
       size="sm"

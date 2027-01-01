@@ -147,12 +147,6 @@ describe('askConfirm', () => {
     await waitFor(() => expect(second).toHaveBeenCalledExactlyOnceWith(false))
   })
 
-  it('stands over the solver window (z-9999), which is open while it asks', () => {
-    open()
-    expect(screen.getByRole('dialog').className).toContain('z-[10000]')
-    fireEvent.click(button('Cancel'))
-  })
-
   it('keeps the side sheet under it open on Escape', async () => {
     const onClose = vi.fn()
     render(

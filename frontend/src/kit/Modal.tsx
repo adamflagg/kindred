@@ -30,8 +30,6 @@ interface ModalProps {
    * the final mocks' `.cf-scrim`; every other caller keeps the blur.
    */
   plainBackdrop?: boolean
-  /** Over every other window, the solver's (z-9999) included: `ConfirmWindow`, whose question can come while one is open. */
-  onTop?: boolean
   /**
    * Opt in, `header` mode only: no close X (Escape and the backdrop still close). The Camperships dialogs' mocks
    * draw none. A `title` or untitled modal keeps its X.
@@ -283,7 +281,6 @@ export function Modal({
   closeAlign = 'center',
   closeDisabled = false,
   plainBackdrop = false,
-  onTop = false,
   hideCloseButton = false,
 }: ModalProps) {
   const contentRef = useRef<HTMLDivElement>(null)
@@ -445,7 +442,7 @@ export function Modal({
           measured on the stacked confirm in ScenarioManagementModal (2530
           review finding 1). */}
       <div
-        className={`pointer-events-none fixed inset-0 ${onTop ? 'z-[10000]' : 'z-[100]'} flex justify-center ${
+        className={`pointer-events-none fixed inset-0 z-[100] flex justify-center ${
           // `pt-[10vh]` rather than a fixed offset: the dialog should sit in the
           // upper third at any viewport height, and `items-start` alone would
           // pin it to the very edge.
