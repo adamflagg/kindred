@@ -14,7 +14,7 @@ import type { ReactElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { KIT_LINK_SM, KIT_LINK_SM_DANGER } from '../../../kit/tokens'
-import { LIST_SHAPE, litRows, shapeOfTable, unlevelRows } from '../../../test/tableShape'
+import { AIRY_LIST_SHAPE, litRows, shapeOfTable, unlevelRows } from '../../../test/tableShape'
 import { queryKeys } from '../../../utils/queryKeys'
 import { WeekendStatusPanel } from './WeekendStatusPanel'
 
@@ -87,9 +87,9 @@ describe('WeekendStatusPanel', () => {
     expect(names).toEqual(['Family Camp 1', "Women's Weekend"])
   })
 
-  it('is a list: grey heads, no line between columns, no row that lights up', () => {
+  it('is a list with air: grey heads, no line between columns, no row that lights up', () => {
     renderPanel(<WeekendStatusPanel />)
-    expect(shapeOfTable(screen.getByRole('table'))).toEqual(LIST_SHAPE)
+    expect(shapeOfTable(screen.getByRole('table'))).toEqual(AIRY_LIST_SHAPE)
     expect(litRows(screen.getAllByRole('row'))).toEqual([])
     expect(unlevelRows(screen.getByRole('table'))).toEqual([])
   })

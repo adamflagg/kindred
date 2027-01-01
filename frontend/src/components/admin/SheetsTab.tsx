@@ -17,10 +17,10 @@ import {
   type SheetsWorkbook,
 } from '../../hooks/useSheetsWorkbooks'
 import { useYear } from '../../hooks/useCurrentYear'
-import { TABLE_LOOK } from '../../kit/tableLooks'
+import { TABLE_LOOK, airy } from '../../kit/tableLooks'
 import { KIT_BTN, KIT_LINK_SM } from '../../kit/tokens'
 
-const LOOK = TABLE_LOOK.figures
+const LOOK = airy(TABLE_LOOK.figures)
 /** The Globals workbook's row: every season's tabs, so it is told from the years by its amber. */
 const GLOBALS_ROW =
   '[&>*]:bg-amber-50 dark:[&>*]:bg-amber-950/20 [&>:first-child]:shadow-[inset_2px_0_0_var(--color-amber-500)]'

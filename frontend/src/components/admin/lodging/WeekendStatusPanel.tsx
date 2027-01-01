@@ -40,11 +40,11 @@ import { formatDayRange } from '../../../kit/dateFormats'
 import { sortWeekendsByDate } from '../../weekend'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { EmptyPanel, Spinner } from '../../../kit/States'
-import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { TABLE_LOOK, airy } from '../../../kit/tableLooks'
 import { Card } from '../../../kit/CardSurface'
 import { Chip } from '../../../kit/Chip'
 
-const LOOK = TABLE_LOOK.list
+const LOOK = airy(TABLE_LOOK.list)
 
 interface StatusWrite {
   /** The season on screen at the click: a save held while offline runs with the latest render's values. */

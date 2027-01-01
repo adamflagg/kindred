@@ -4,7 +4,7 @@
  * weekends, where individuals enrol directly).
  */
 import { KIT_BAND } from '../../kit/kitStyles'
-import { LIST_SHAPE, shapeOfTable } from '../../test/tableShape'
+import { AIRY_LIST_SHAPE, shapeOfTable } from '../../test/tableShape'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -172,7 +172,7 @@ describe('HouseholdRosterTable', () => {
     expect(names.indexOf('Waiting Family')).toBeLessThan(names.indexOf('Settled Family'))
   })
 
-  it('is a list: grey heads, no line between columns, the green band over each section', () => {
+  it('is a list with air: grey heads, no line between columns, the green band over each section', () => {
     render(
       <HouseholdRosterTable
         year={2026}
@@ -183,7 +183,10 @@ describe('HouseholdRosterTable', () => {
       />,
       { wrapper }
     )
-    expect(shapeOfTable(screen.getByRole('table'))).toEqual(LIST_SHAPE)
+    expect(shapeOfTable(screen.getByRole('table'))).toEqual(AIRY_LIST_SHAPE)
+    // The name cell brings its own padding, as its button fills it to the edge.
+    for (const name of screen.getAllByTestId('household-row-name'))
+      expect(name.closest('td')!.querySelector(':scope div')!.className).toMatch(/(^| )py-2( |$)/)
     for (const words of ['Needs a cabin', 'Settled'])
       expect(screen.getByText(words).closest('th')?.className).toContain(KIT_BAND)
   })

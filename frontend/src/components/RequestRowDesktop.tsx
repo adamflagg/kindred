@@ -11,13 +11,13 @@ import {
 } from '../utils/dispositionColors'
 import { Chip } from '../kit/Chip'
 import type { ChipTone } from '../kit/chipLooks'
-import { TABLE_LOOK } from '../kit/tableLooks'
+import { TABLE_LOOK, airy } from '../kit/tableLooks'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
 import { Checkbox } from '../kit/Checkbox'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
 import { KIT_GLYPH_BTN, KIT_GLYPH_BTN_DANGER } from '../kit/tokens'
 
-const LOOK = TABLE_LOOK.list
+const LOOK = airy(TABLE_LOOK.list)
 /** A cell that lays out what it holds: words that wrap, and editors that open past its edge. */
 const CELL = `${LOOK.tdWrap} flex items-center`
 

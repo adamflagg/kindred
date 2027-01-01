@@ -1306,8 +1306,8 @@
 .request-table-grid {
   display: grid;
   /* Columns: checkbox+expand | requester | request | type | confidence | status | actions | what is left of the line */
-  grid-template-columns: 64px 252px 260px 160px 100px 140px 120px minmax(0, 1fr);
-  min-width: 1096px;
+  grid-template-columns: 64px 252px 260px 160px 100px 192px 120px minmax(0, 1fr);
+  min-width: 1148px;
 }
 
 /* ============================================

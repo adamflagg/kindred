@@ -118,7 +118,7 @@ export const entries: KitEntry[] = [
   look(
     'list',
     ['table.figures', 'table.data-table'],
-    'a table read along its rows, names and words: `figures` without the lines; `airy` gives either 8px of air',
+    'a table read along its rows, names and words: `figures` without the lines; `airy` gives either 8px of air, on the pages he picked',
     [
       'frontend/src/components/admin/users/UsersTable.tsx',
       'frontend/src/components/admin/users/RolesMatrix.tsx',

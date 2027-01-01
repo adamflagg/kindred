@@ -164,10 +164,10 @@ A line that **replaces** the table (loading, failed, empty) is allowed. So is a 
 ## 5. Grids
 
 - **Cells are card white on every table** (`CELL_BG`, `TABLE_CARD`). They are opaque, so pinned columns hide what scrolls under them. Never tint one page's cells alone.
-- **Two table looks outside Analytics: mostly lists without lines, figures with** (owner, 2026-12-31; `TABLE_LOOK.figures` and `TABLE_LOOK.list` in `kit/tableLooks.ts`). Both have close rows and grey headings.
+- **Two table looks outside Analytics: mostly lists without lines, figures with** (owner, 2026-12-31; `TABLE_LOOK.figures` and `TABLE_LOOK.list` in `kit/tableLooks.ts`). Both have grey headings, and close rows unless a page has air.
   - **`figures`**: a light vertical rule between columns (`KIT_RULE`), for a table read down its columns, most of them numbers. Camperships, Weekend setup's Units (his call: "the sheet"), Sheets, the solver and debug pages.
   - **`list`**: the same with no rules and 12px at both ends, for rows read across: names, words, chips. Users, Roles, a session's Requests, the weekend roster, Weekend status, Copy from last year. Its headings are grey too, never white: under a white card heading they must stand apart at a glance.
-  - **Air** (`airy(look)`) is the one switch on either: 8px above and below a row in place of 5. Only Users has it. A page that wants it asks him first.
+  - **Air** (`airy(look)`) is the one switch on either: 8px above and below a row in place of 5. He picked it page by page from pictures (owner, 2027-01-01): Users, a session's Requests, the weekend roster, Weekend status, Copy from last year and Sheets have it; Roles and Weekend setup's Units stay close, and so do the solver and debug pages. A new page asks him first.
   - A row lights up under the pointer only when a click opens it (`rowOpens`). A ticked or open row wears `rowPicked`. Cells of different heights on one-line rows stand level with `rowMid`.
   - Still on older looks until their own PRs: the audit log, Scenario Compare, Cabin name aliases, and the Analytics tables.
 - **In `figures`, in `DataTable` and in reports, every column has a light vertical rule** (`KIT_RULE`, already in `TD`, `TH` and the report cells; the first column drops it). The first column of a column group gets the firmer `KIT_RULE_GROUP` (`DIVIDER_BEFORE` on report columns).

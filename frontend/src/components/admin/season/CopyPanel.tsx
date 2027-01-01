@@ -6,7 +6,7 @@ import { Checkbox } from '../../../kit/Checkbox'
 import { EditorActions, EditorForm } from '../../../kit/EditorLayout'
 import { LoadError } from '../../../kit/QueryGuard'
 import { LoadingBlock } from '../../../kit/States'
-import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { TABLE_LOOK, airy } from '../../../kit/tableLooks'
 import {
   KIT_AMBER_NOTE,
   KIT_BTN,
@@ -28,7 +28,7 @@ import {
   type useCopyFromLastYear,
 } from './useCopyFromLastYear'
 
-const LOOK = TABLE_LOOK.list
+const LOOK = airy(TABLE_LOOK.list)
 
 const GROUP_WORDS: Record<CopyGroup, string> = {
   dates: 'Registration dates',

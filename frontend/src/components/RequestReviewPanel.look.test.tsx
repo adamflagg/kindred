@@ -1,10 +1,13 @@
-/** The session's Requests are drawn as a list: grey heads, no line between columns, close rows (owner, 2026-12-31). */
+/** The session's Requests are drawn as a list: grey heads, no line between columns, air (owner, 2027-01-01). */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { expect, it, vi } from 'vitest'
 
-import { LIST_SHAPE, litRows, tableShape } from '../test/tableShape'
+import { AIRY_LIST_SHAPE, litRows, tableShape } from '../test/tableShape'
 import type { PersonsResponse } from '../types/pocketbase-types'
 import RequestReviewPanel from './RequestReviewPanel'
 
@@ -53,7 +56,7 @@ async function rows() {
   return [...document.querySelectorAll('[data-request-row-id]')]
 }
 
-it('has grey heads, no line between columns and close rows', async () => {
+it('has grey heads, no line between columns and air', async () => {
   const drawn = await rows()
   const grids = [...document.querySelectorAll('.request-table-grid')]
   const [head, ...body] = grids
@@ -63,7 +66,7 @@ it('has grey heads, no line between columns and close rows', async () => {
       [...head!.children],
       body.flatMap((row) => [...row.children])
     )
-  ).toEqual(LIST_SHAPE)
+  ).toEqual(AIRY_LIST_SHAPE)
 })
 
 it('lights no row, as a click on one opens nothing, and washes the ticked one green', async () => {
@@ -86,4 +89,14 @@ it('sorts from anywhere on a heading, not only its word', async () => {
     expect(head.className).toMatch(/(^| )relative( |$)/)
     expect(head.querySelector('button')!.className).toContain('after:absolute after:inset-0')
   }
+})
+
+// The longest reasons ("Enrollment changed — review") were cut at 140px, and nothing showed the rest.
+it('gives Status 192px, and never squeezes a column to fit', () => {
+  const css = readFileSync(resolve(__dirname, '../index.css'), 'utf-8')
+  const rule = /\.request-table-grid \{[^}]*\}/.exec(css)![0]
+  const columns = /grid-template-columns: ([^;]*);/.exec(rule)![1]!
+  const fixed = [...columns.matchAll(/(\d+)px/g)].map((m) => Number(m[1])).slice(0, 7)
+  expect(fixed[5]).toBe(192)
+  expect(rule).toContain(`min-width: ${String(fixed.reduce((a, b) => a + b))}px;`)
 })

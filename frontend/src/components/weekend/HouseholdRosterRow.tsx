@@ -14,7 +14,7 @@
  * constant is not a signal.
  */
 import { Accessibility, Baby, Cake, Clock, ShieldAlert } from 'lucide-react'
-import { TABLE_LOOK } from '../../kit/tableLooks'
+import { TABLE_LOOK, airy } from '../../kit/tableLooks'
 import { Fragment } from 'react'
 
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
@@ -29,7 +29,7 @@ import { OCCASION_TONE, specialOccasion } from './specialOccasion'
 import { ChipTip } from '../../kit/Chip'
 import { Tooltip } from '../../kit/Tooltip'
 
-const LOOK = TABLE_LOOK.list
+const LOOK = airy(TABLE_LOOK.list)
 
 export interface HouseholdRosterRowProps {
   party: RosterPartyRow
@@ -212,7 +212,7 @@ export function HouseholdRosterRow({
               the same layout its `<div>`/`<p>` had. Kept even though this is no
               longer literally inside the button: the grammar is shared with the
               card on purpose. */}
-          <div className="py-[5px] pr-2 pl-3 text-left">
+          <div className="py-2 pr-2 pl-3 text-left">
             {/* No wrap: a long name wraps inside itself and the mark stays beside it. */}
             <span className="flex items-center gap-x-2">
               {/* kindred#2084: this used to be `party.display_name` -- CampMinder's
