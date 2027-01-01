@@ -468,14 +468,8 @@ describe('RequestReviewPanel', () => {
   })
 
   /**
-   * TDD TESTS: Sticky Bottom Bulk Action Bar (UI Optimization Part 2)
-   *
-   * Design goals:
-   * - Bar appears at bottom of screen (fixed position) when requests selected
-   * - Uses transform animation (GPU-accelerated, no content shift)
-   * - Shows selected count and preview of selected names
-   * - Has Approve, Merge (when eligible), and Reject buttons
-   * - Touch-friendly with 44px min-height buttons
+   * The box for ticked requests: how many, a preview of the names, then Approve, Merge (when eligible) and Reject.
+   * The box itself is rendered in RequestReviewPanel.toolbars.test.tsx.
    */
   describe('Bulk actions for ticked requests', () => {
     it('should not render when no requests are selected', () => {
