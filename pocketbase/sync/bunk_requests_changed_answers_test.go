@@ -703,7 +703,8 @@ func newFourAnswersFixture(t *testing.T) (f *uploadFixture, row func(cmIDs ...in
 
 // Owner, 2026-12-23: "refuse".
 func TestBunkRequestsUpload_RefusesAFileThatLeavesOutMostCampers(t *testing.T) {
-	t.Parallel()
+	t.Setenv("CAMPMINDER_SEASON_ID", "")
+	withNow(t, afterRollover) // 2026 is one of the two seasons an upload may name
 	f, row := newFourAnswersFixture(t)
 	before := storedUploadTime(t, f, uploadYear)
 
@@ -725,7 +726,8 @@ func TestBunkRequestsUpload_RefusesAFileThatLeavesOutMostCampers(t *testing.T) {
 
 // Campers who left are meant to be missing from the next report, so they do not count against it.
 func TestBunkRequestsUpload_CampersWhoLeftDoNotCountAsMissing(t *testing.T) {
-	t.Parallel()
+	t.Setenv("CAMPMINDER_SEASON_ID", "")
+	withNow(t, afterRollover) // 2026 is one of the two seasons an upload may name
 	f, row := newFourAnswersFixture(t)
 	for _, cmID := range []int{9004, 9005, 9006} {
 		a, err := f.app.FindFirstRecordByData("attendees", "person_id", cmID)
@@ -762,9 +764,9 @@ func TestBunkRequestsSync_AShortFileOnDiskDeletesNobody(t *testing.T) {
 func TestBunkRequestsSync_ASyncThatFinishesMidRunDoesNotReleaseTheCleanup(t *testing.T) {
 	t.Parallel()
 	f := newRequestGateFixture(t)
-	addAttendeeSyncRun(t, f.app, attendeeSyncRunSeed{Year: gateYear, Started: "2026-12-02 03:00:00.000Z", Deleted: 2})
+	addAttendeeSyncRun(t, f.app, attendeeSyncRunSeed{Year: gateYear, Started: nightsAgo(2), Deleted: 2})
 	f.app.OnRecordAfterCreateSuccess("original_bunk_requests").BindFunc(func(e *core.RecordEvent) error {
-		addAttendeeSyncRun(t, f.app, attendeeSyncRunSeed{Year: gateYear, Started: "2026-12-02 04:00:00.000Z"})
+		addAttendeeSyncRun(t, f.app, attendeeSyncRunSeed{Year: gateYear, Started: nightsAgo(1)})
 		return e.Next()
 	})
 	csv := "PersonID,Last Name,First Name,Share Bunk With\n9002,Voss,Quiana,wants to bunk with Pilar Birdsong\n"
