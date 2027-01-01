@@ -270,6 +270,16 @@ class TestValidateTargetNamesInSource:
             ("with Anai\u0308s", "Ana\u00efs"),
             ("with S\u00f8ren", "Soren"),
             ("with Soren", "S\u00f8ren"),
+            ("with Mary Ann please", "Maryann"),
+            ("with mary ann please", "Maryann"),
+            ("with So Yeon", "Soyeon"),
+            ("with Na Young", "Nayoung"),
+            ("with Na-Young", "Nayoung"),
+            ("3 Quiana(Kiki) Birdsong-Voss", "Quiana(Kiki) Birdsong-Voss"),
+            ("with Birdsong Voss", "Birdsong-Voss"),
+            ("with Birdsong Voss", "BirdsongVoss"),
+            ("with A-very", "Avery"),
+            ("with Asher, as her mom asked", "Asher"),
         ],
     )
     def test_keeps_a_written_name_however_it_is_punctuated(self, source: str, target: str) -> None:
@@ -297,6 +307,14 @@ class TestValidateTargetNamesInSource:
             ("N.A.", "NA"),
             ("the same as a year ago", "Asa"),
             ("a quiet cabin", "A."),
+            ("the same cabin as her cousin", "Asher"),
+            ("As Her Cousin Did", "Asher Voss"),
+            ("she had a very good summer", "Avery"),
+            ("an extra blanket just in case", "Justin"),
+            ("he is happy when he will. I am sure", "William"),
+            ("she said he at her table was kind", "Heather"),
+            ("there's a quiet cabin she liked", "Theresa"),
+            ("there\u2019s a quiet cabin she liked", "Theresa"),
         ],
     )
     def test_still_rejects_a_name_nobody_wrote(self, source: str, target: str) -> None:

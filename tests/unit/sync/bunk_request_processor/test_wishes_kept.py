@@ -31,7 +31,7 @@ from .test_changed_answers import (
 )
 from .test_friend_in_second_session import FIRST, FORM, SECOND, THIRD, _Camp
 
-QUIANA_VOSS, MARY_KATE = 1003, 1004
+QUIANA_VOSS, MARY_KATE, ENROLLED = 1003, 1004, 1005
 NOTE = "bunking_notes"
 FIGHT = "Keep apart from Quiana Voss. Quiana Voss said they fight."
 
@@ -97,6 +97,33 @@ async def test_a_wish_for_a_hyphenated_first_name_is_saved_for_staff(camp: _Camp
     camp.answer(FORM, "Mary-Kate please")
 
     await _run(camp, "Mary-Kate", kind=RequestType.BUNK_WITH)
+
+    assert _saved(camp) == [(None, "pending")]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("answer", "invented"),
+    [("The same cabin as her cousin", "Asher"), ("She had a very good summer", "Avery")],
+)
+async def test_two_ordinary_words_are_not_a_friend_the_ai_made_up(camp: _Camp, answer: str, invented: str) -> None:
+    camp.friend(ENROLLED, f"{invented} Voss", FIRST)
+    camp.answer(FORM, answer)
+
+    await _run(camp, invented, kind=RequestType.BUNK_WITH)
+
+    assert _saved(camp) == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("answer", "read"),
+    [("With Mary Ann Voss", "Maryann"), ("With So Yeon", "Soyeon"), ("With Birdsong Voss", "BirdsongVoss")],
+)
+async def test_a_name_the_family_wrote_in_two_words_is_kept(camp: _Camp, answer: str, read: str) -> None:
+    camp.answer(FORM, answer)
+
+    await _run(camp, read, kind=RequestType.BUNK_WITH)
 
     assert _saved(camp) == [(None, "pending")]
 
