@@ -39,15 +39,15 @@ const SESSIONS = [
   session(2027, 1018, 'Session 8 New', 'embedded'),
 ]
 const PEOPLE = [
-  [1, 'Emma', 'Johnson', 1002],
-  [1, 'Emma', 'Johnson', 1003],
-  [2, 'Liam', 'Garcia', 1003],
-  [3, 'Olivia', 'Chen', 1004],
+  [1, 'Bianca', 'Quesada', 1002],
+  [1, 'Bianca', 'Quesada', 1003],
+  [2, 'Cedric', 'Lomax', 1003],
+  [3, 'Marlowe', 'Vukovic', 1004],
   [4, 'Pilar', 'Birdsong', 1005],
   [5, 'Quiana', 'Voss', 2001],
-  [6, 'Samuel', 'Johnson', 3001],
-  [7, 'Riley', 'Sam', 1012],
-  [8, 'Zoe', 'Abrams', 1018],
+  [6, 'Soledad', 'Upchurch', 3001],
+  [7, 'Vikram', 'Igwe', 1012],
+  [8, 'Walter', 'Ravenscroft', 1018],
 ] as const
 const LOADED = seasonIndex(
   lineageMap([
@@ -175,12 +175,12 @@ async function open(search = '') {
 }
 
 const EVERYONE = [
-  'Emma Johnson',
-  'Liam Garcia',
-  'Olivia Chen',
+  'Bianca Quesada',
+  'Cedric Lomax',
+  'Marlowe Vukovic',
   'Pilar Birdsong',
   'Quiana Voss',
-  'Samuel Johnson',
+  'Soledad Upchurch',
 ]
 
 beforeEach(() => {
@@ -219,13 +219,13 @@ describe('AllCampersView, several sessions at once', () => {
     await shows(EVERYONE)
     click('Session 2')
     // Its all-gender cabins go with it.
-    await shows(['Emma Johnson', 'Pilar Birdsong'])
+    await shows(['Bianca Quesada', 'Pilar Birdsong'])
     click('Session 3')
-    await shows(['Emma Johnson', 'Liam Garcia', 'Pilar Birdsong'])
+    await shows(['Bianca Quesada', 'Cedric Lomax', 'Pilar Birdsong'])
     expect(headline()).toBe('3 campers of 6')
     expect(button()).toHaveAccessibleName('Session: Session 2, Session 3')
     click('Quests')
-    await shows(['Emma Johnson', 'Liam Garcia', 'Pilar Birdsong', 'Quiana Voss'])
+    await shows(['Bianca Quesada', 'Cedric Lomax', 'Pilar Birdsong', 'Quiana Voss'])
     expect(headline()).toBe('4 campers and questers of 6')
     expect(button()).toHaveAccessibleName('Session: Session 2, Session 3 +1')
     expect(screen.getByRole('listbox')).toBeInTheDocument()
@@ -237,8 +237,8 @@ describe('AllCampersView, several sessions at once', () => {
     fireEvent.click(screen.getByRole('button', { name: /csv/i }))
     const rows = state.csv.trim().split('\n').slice(1)
     expect(rows.map((line) => line.split(',').slice(1, 3).join(' '))).toEqual([
-      'Emma Johnson',
-      'Liam Garcia',
+      'Bianca Quesada',
+      'Cedric Lomax',
       'Pilar Birdsong',
     ])
   })
@@ -257,23 +257,23 @@ describe('AllCampersView, several sessions at once', () => {
   })
 
   it.each([
-    ['one session', '?session=1003', 'Session 3', ['Emma Johnson', 'Liam Garcia']],
+    ['one session', '?session=1003', 'Session 3', ['Bianca Quesada', 'Cedric Lomax']],
     [
       'several',
       '?session=1003,1004',
       'Session 3, Session 4',
-      ['Emma Johnson', 'Liam Garcia', 'Olivia Chen'],
+      ['Bianca Quesada', 'Cedric Lomax', 'Marlowe Vukovic'],
     ],
     [
       'a group and a session',
       '?session=quests,1004',
       'Session 4, Quests',
-      ['Olivia Chen', 'Quiana Voss'],
+      ['Marlowe Vukovic', 'Quiana Voss'],
     ],
-    ['a teen session, as its program', '?session=3001', 'TLI', ['Samuel Johnson']],
+    ['a teen session, as its program', '?session=3001', 'TLI', ['Soledad Upchurch']],
     ['a cancelled session, which stands nowhere', '?session=1006', 'All Summer', EVERYONE],
     ['a session nobody knows', '?session=99', 'All Summer', EVERYONE],
-    ["another season's id", '?session=1012', 'Session 2', ['Emma Johnson', 'Pilar Birdsong']],
+    ["another season's id", '?session=1012', 'Session 2', ['Bianca Quesada', 'Pilar Birdsong']],
   ])('opens a link with %s', async (_, search, face, list) => {
     await open(search)
     await waitFor(() => expect(button()).toHaveAccessibleName(`Session: ${face}`))
@@ -282,26 +282,26 @@ describe('AllCampersView, several sessions at once', () => {
 
   it('follows each picked session to another season and back, one that did not run left out', async () => {
     const { flip } = await open('?session=1002,1004')
-    await shows(['Emma Johnson', 'Olivia Chen', 'Pilar Birdsong'])
+    await shows(['Bianca Quesada', 'Marlowe Vukovic', 'Pilar Birdsong'])
     flip(2027)
-    await shows(['Riley Sam'])
+    await shows(['Vikram Igwe'])
     expect(button()).toHaveAccessibleName('Session: Session 2 New')
     // The address says what the page shows, so a shared link opens the same
     await waitFor(() => expect(address()).toBe('?session=1012'))
     flip(2026)
-    await shows(['Emma Johnson', 'Olivia Chen', 'Pilar Birdsong'])
+    await shows(['Bianca Quesada', 'Marlowe Vukovic', 'Pilar Birdsong'])
     expect(button()).toHaveAccessibleName('Session: Session 2, Session 4')
     await waitFor(() => expect(address()).toBe('?session=1002,1004'))
   })
 
   it('shows all summer on a plain link to the page, also after a season that had none of the picks', async () => {
     const { flip } = await open('?session=1004')
-    await shows(['Olivia Chen'])
+    await shows(['Marlowe Vukovic'])
     flip(2027)
     await waitFor(() => expect(address()).toBe(''))
     expect(button()).toHaveAccessibleName('Session: All Summer')
     flip(2026)
-    await shows(['Olivia Chen'])
+    await shows(['Marlowe Vukovic'])
     await waitFor(() => expect(address()).toBe('?session=1004'))
     // The Campers tab: the page's own address, with no pick in it
     act(() => {
@@ -322,14 +322,14 @@ describe('AllCampersView, several sessions at once', () => {
     expect(button()).toBeDisabled()
     state.index = LOADED
     view.rerender(<AllCampersView />)
-    await shows(['Emma Johnson', 'Liam Garcia', 'Pilar Birdsong'])
+    await shows(['Bianca Quesada', 'Cedric Lomax', 'Pilar Birdsong'])
     expect(button()).toBeEnabled()
   })
 
   it("says so when a picked session can't be looked up, with a retry", async () => {
     state.index = 'failed'
     await open('?session=1003,1012')
-    await shows(['Emma Johnson', 'Liam Garcia'])
+    await shows(['Bianca Quesada', 'Cedric Lomax'])
     expect(screen.getByText(/a picked session may be missing from this list/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /try again|retry/i }))
     expect(state.retries).toBe(1)
@@ -338,7 +338,7 @@ describe('AllCampersView, several sessions at once', () => {
   it('says nothing of a failed look-up that no pick needs', async () => {
     state.index = 'failed'
     await open('?session=1003')
-    await shows(['Emma Johnson', 'Liam Garcia'])
+    await shows(['Bianca Quesada', 'Cedric Lomax'])
     expect(screen.queryByText(/may be missing/)).toBeNull()
   })
 
@@ -349,7 +349,7 @@ describe('AllCampersView, several sessions at once', () => {
     await screen.findByText('No campers found')
     state.year = 2027
     view.rerender(<AllCampersView />)
-    await shows(['Zoe Abrams'])
+    await shows(['Walter Ravenscroft'])
     expect(button()).toHaveAccessibleName('Session: Session 8 New')
     await waitFor(() => expect(address()).toBe('?session=1018'))
     // Picking that other session by hand is a new pick, not the one the link had
@@ -368,7 +368,7 @@ describe('AllCampersView, several sessions at once', () => {
     expect(address()).toBe('?session=1004')
     state.year = 2026
     view.rerender(<AllCampersView />)
-    await shows(['Olivia Chen'])
+    await shows(['Marlowe Vukovic'])
   })
 
   it.each(['the sessions', "the other seasons' sessions"])(
