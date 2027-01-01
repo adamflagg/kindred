@@ -33,13 +33,15 @@ export interface SessionFilter {
   setPick: (pick: AnalyticsPick) => void
   /** The picks' names while this season's answer to them is still loading, else null. */
   waitingFor: string | null
+  /** Reads the other seasons' sessions again, where that failed and a pick could not be looked up, else null. */
+  retryLookup: (() => void) | null
 }
 
 /** The picks with the season they were made in: an id alone can be another session's in another season. */
 interface Made {
   groups: AnalyticsPick['groups']
   sessions: readonly NamedSession[]
-  /** What the address has read for them: the picks themselves, and each season's answer to them. */
+  /** How the address reads now: this season's answer to them, and until it is written what stood there before. */
   addresses: readonly AnalyticsPick[]
 }
 
@@ -78,7 +80,7 @@ function inSeason(asked: AnalyticsPick, made: Made | undefined, season: Season) 
       })
   if (found.length > 0 && (season.isLoading || found.includes('loading'))) {
     const names = severalWords(asked, made?.sessions ?? []).names
-    return { pick: asked, here: [], waitingFor: faceOf(names) }
+    return { pick: asked, here: [], waitingFor: faceOf(names), lookupFailed: false }
   }
   const here = found.filter(isHere)
   const pick = settlePick(
@@ -90,7 +92,12 @@ function inSeason(asked: AnalyticsPick, made: Made | undefined, season: Season) 
     sessions
   )
   const nothingLeft = pick.sessions.length + pick.groups.length === 0
-  return { pick: nothingLeft ? ALL_SUMMER_PICK : pick, here, waitingFor: null }
+  return {
+    pick: nothingLeft ? ALL_SUMMER_PICK : pick,
+    here,
+    waitingFor: null,
+    lookupFailed: index === 'failed' && found.includes(undefined),
+  }
 }
 
 export function useSessionFilter(
@@ -100,7 +107,7 @@ export function useSessionFilter(
   /** They are not read yet, or could not be. */
   unread: boolean
 ): SessionFilter {
-  const { index } = useSeasonIndex()
+  const { index, retry } = useSeasonIndex()
   // Season 0: which one it is isn't known yet
   const isLoading = unread || year === 0
   const [searchParams, setSearchParams] = useSearchParams()
@@ -112,15 +119,16 @@ export function useSessionFilter(
     params.delete('duration')
     return readPick(params, ALL_SUMMER_PICK)
   }, [searchParams])
-  // Another address than these picks ever had is a new pick
+  // Another address than these picks have now is a new pick: a plain link to the page shows the whole summer
   const own = made?.addresses.some((a) => samePick(a, asked)) ? made : undefined
-  const { pick, here, waitingFor } = useMemo(
+  const { pick, here, waitingFor, lookupFailed } = useMemo(
     () => inSeason(asked, own, { year, sessions, isLoading, index }),
     [asked, own, year, sessions, isLoading, index]
   )
   // Without the other seasons' sessions a missing one proves nothing: the address, and what it asks for, stay
   const settled = waitingFor === null && !isLoading && (index !== 'failed' || samePick(pick, asked))
 
+  const addresses = samePick(pick, asked) ? [pick] : [asked, pick]
   if (settled && own === undefined) {
     setMade({
       groups: pick.groups,
@@ -133,10 +141,15 @@ export function useSessionFilter(
           session_type,
           parent_id,
         })),
-      addresses: [asked, pick],
+      addresses,
     })
-  } else if (settled && own && !own.addresses.some((a) => samePick(a, pick))) {
-    setMade({ ...own, addresses: [...own.addresses, pick] })
+  } else if (
+    settled &&
+    own &&
+    (own.addresses.length !== addresses.length ||
+      !addresses.every((a) => own.addresses.some((b) => samePick(a, b))))
+  ) {
+    setMade({ ...own, addresses })
   }
 
   const write = useCallback(
@@ -164,5 +177,5 @@ export function useSessionFilter(
     write(next)
   }
 
-  return { pick, setPick, waitingFor }
+  return { pick, setPick, waitingFor, retryLookup: lookupFailed ? retry : null }
 }

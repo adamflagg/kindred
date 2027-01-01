@@ -2,7 +2,7 @@
  * All Campers with several sessions picked at once (#3513, its Campers part): the rows and words of Analytics' picker,
  * each tick at once, and what is picked stands in the address. Only the fetchers are mocked.
  */
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { lineageMap } from '../test/lineageFixtures'
@@ -69,6 +69,7 @@ interface State {
   index: unknown
   csv: string
   reads: number
+  retries: number
   sessionsFail: boolean
 }
 const state = vi.hoisted((): State => ({
@@ -76,10 +77,17 @@ const state = vi.hoisted((): State => ({
   index: 'loading',
   csv: '',
   reads: 0,
+  retries: 0,
   sessionsFail: false,
 }))
 vi.mock('../hooks/useSeasonIndex', () => ({
-  useSeasonIndex: () => ({ index: state.index as SeasonIndexState, error: null, retry: vi.fn() }),
+  useSeasonIndex: () => ({
+    index: state.index as SeasonIndexState,
+    error: null,
+    retry: () => {
+      state.retries += 1
+    },
+  }),
 }))
 vi.mock('../hooks/useCurrentYear', () => ({ useYear: () => state.year }))
 vi.mock('../lib/pocketbase', () => ({
@@ -179,6 +187,7 @@ beforeEach(() => {
   state.year = 2026
   state.index = LOADED
   state.csv = ''
+  state.retries = 0
   state.sessionsFail = false
   window.history.replaceState({}, '', '/campers')
 })
@@ -283,6 +292,54 @@ describe('AllCampersView, several sessions at once', () => {
     await shows(['Emma Johnson', 'Olivia Chen', 'Pilar Birdsong'])
     expect(button()).toHaveAccessibleName('Session: Session 2, Session 4')
     await waitFor(() => expect(address()).toBe('?session=1002,1004'))
+  })
+
+  it('shows all summer on a plain link to the page, also after a season that had none of the picks', async () => {
+    const { flip } = await open('?session=1004')
+    await shows(['Olivia Chen'])
+    flip(2027)
+    await waitFor(() => expect(address()).toBe(''))
+    expect(button()).toHaveAccessibleName('Session: All Summer')
+    flip(2026)
+    await shows(['Olivia Chen'])
+    await waitFor(() => expect(address()).toBe('?session=1004'))
+    // The Campers tab: the page's own address, with no pick in it
+    act(() => {
+      window.history.pushState({}, '', '/campers')
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    await shows(EVERYONE)
+    expect(button()).toHaveAccessibleName('Session: All Summer')
+    expect(address()).toBe('')
+  })
+
+  it('takes no tick while the picks are not worked out yet, so none of them is lost', async () => {
+    state.index = 'loading'
+    window.history.replaceState({}, '', '/campers?session=1003,1012')
+    const view = render(<AllCampersView />, { wrapper: createWrapper() })
+    expect(button()).toBeDisabled()
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    expect(button()).toBeDisabled()
+    state.index = LOADED
+    view.rerender(<AllCampersView />)
+    await shows(['Emma Johnson', 'Liam Garcia', 'Pilar Birdsong'])
+    expect(button()).toBeEnabled()
+  })
+
+  it("says so when a picked session can't be looked up, with a retry", async () => {
+    state.index = 'failed'
+    await open('?session=1003,1012')
+    await shows(['Emma Johnson', 'Liam Garcia'])
+    expect(screen.getByText(/a picked session may be missing from this list/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /try again|retry/i }))
+    expect(state.retries).toBe(1)
+  })
+
+  it('says nothing of a failed look-up that no pick needs', async () => {
+    state.index = 'failed'
+    await open('?session=1003')
+    await shows(['Emma Johnson', 'Liam Garcia'])
+    expect(screen.queryByText(/may be missing/)).toBeNull()
   })
 
   it('follows a session of a link whose id is another session the next year', async () => {

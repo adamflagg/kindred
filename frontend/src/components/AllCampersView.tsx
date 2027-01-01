@@ -272,6 +272,7 @@ export default function AllCampersView() {
     pick: sessionPick,
     setPick: setSessionPick,
     waitingFor,
+    retryLookup,
   } = useSessionFilter(currentYear, dropdownSessions, seasonSessions === undefined)
   const sessionRelationships = useMemo(
     () => getSessionRelationshipsForCamperView(allSessions),
@@ -456,6 +457,7 @@ export default function AllCampersView() {
               groups={sessionGroups}
               sessions={dropdownSessions}
               waitingFor={waitingFor}
+              unread={seasonSessions === undefined}
             />
 
             <Picker
@@ -504,6 +506,13 @@ export default function AllCampersView() {
       {!listError && cabinsUnread && (
         <FailedLine onRetry={retryList}>
           Couldn't load the cabins, so the list can't say for sure who still needs one.
+        </FailedLine>
+      )}
+
+      {!listError && retryLookup && (
+        <FailedLine onRetry={retryLookup}>
+          Couldn't load the other seasons' sessions, so a picked session may be missing from this
+          list.
         </FailedLine>
       )}
 

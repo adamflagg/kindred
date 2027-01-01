@@ -15,6 +15,7 @@ export function CampersSessionPicker({
   groups,
   sessions,
   waitingFor,
+  unread,
 }: {
   pick: AnalyticsPick
   onPick: (pick: AnalyticsPick) => void
@@ -24,6 +25,8 @@ export function CampersSessionPicker({
   sessions: readonly Session[]
   /** The picks' names while the viewed season's own are still loading. */
   waitingFor: string | null
+  /** The season's sessions are not read yet. */
+  unread: boolean
 }) {
   // A retired session's row stays in the open list once unticked, or the rows below would move under the pointer
   const [stays, setStays] = useState<readonly string[]>([])
@@ -42,6 +45,8 @@ export function CampersSessionPicker({
         shows: (ticked) => samePick(rows.pickOf(ticked), pick),
         atOnce: true,
       }}
+      // A tick writes the whole pick, so one before every pick has its row would lose the others
+      disabled={unread || waitingFor !== null}
       faceText={waitingFor ?? scopeWho(namedPick(pick, sessions))}
     />
   )
