@@ -16,7 +16,6 @@ export interface FactsPrice {
   family_rate_infant: number | null
   not_running: boolean
   placeholder: boolean
-  cancelled: boolean
   inherits_from: number | null
 }
 export interface Facts {
@@ -36,7 +35,6 @@ export const factsPrice = (
   family_rate_infant: null,
   not_running: false,
   placeholder: false,
-  cancelled: false,
   inherits_from: null,
   ...extra,
 })
@@ -65,7 +63,9 @@ export const backend: {
   config: Row[]
   facts: Record<number, Facts>
   names: Record<number, NamesRow[]>
-} = { sessions: [], config: [], facts: {}, names: {} }
+  /** People still enrolled, by session. */
+  enrolled: Record<number, number>
+} = { sessions: [], config: [], facts: {}, names: {}, enrolled: {} }
 
 export const jsonResponse = (status: number, body: unknown): Response =>
   ({ ok: status < 400, status, json: () => Promise.resolve(body) }) as Response
@@ -92,10 +92,49 @@ export const create = vi.fn()
 export const update = vi.fn()
 export const fetchWithAuth = vi.fn()
 
+const isMarked = (year: number, cm_id: number) =>
+  backend.sessions.some((s) => s['year'] === year && s['cm_id'] === cm_id && !!s['cancelled_at'])
+/** An all-gender session or an Adult Reg with its main session stored: it has no line and takes that one's mark. */
+const goesWith = (s: Row) =>
+  (s['session_type'] === 'ag' || s['session_type'] === 'family_adult') &&
+  backend.sessions.some((m) => m['year'] === s['year'] && m['cm_id'] === s['parent_id'])
+
+export const MARKED_AT = '2027-03-06 02:30:00.000Z' // Mar 5 at camp
+
+/** The cancellation mode's lines; a save marks each session it names and what goes with it. */
+function answerCancelled(year: number, init?: RequestInit): Response {
+  const mine = (s: Row) => s['year'] === year
+  if (init?.method !== 'PUT') {
+    const sessions = backend.sessions
+      .filter((s) => mine(s) && !goesWith(s) && (!s['retired_at'] || s['cancelled_at']))
+      .map((s) => ({
+        cm_id: s['cm_id'],
+        name: s['name'],
+        session_type: s['session_type'],
+        start_date: s['start_date'],
+        end_date: s['end_date'],
+        cancelled_at: s['cancelled_at'] ?? '',
+        enrolled: backend.enrolled[s['cm_id'] as number] ?? 0,
+      }))
+    return jsonResponse(200, { year, sessions })
+  }
+  const { sessions } = JSON.parse(init.body as string) as {
+    sessions: Array<{ cm_id: number; cancelled: boolean }>
+  }
+  backend.sessions = backend.sessions.map((s) => {
+    const mark = sessions.find((m) => m.cm_id === (goesWith(s) ? s['parent_id'] : s['cm_id']))
+    return mine(s) && mark ? { ...s, cancelled_at: mark.cancelled ? MARKED_AT : '' } : s
+  })
+  return jsonResponse(204, undefined)
+}
+
 /** The season's boxes; a save writes both names of each session it lists, for the name CampMinder has now. */
 function answerNames(year: number, init?: RequestInit): Response {
   const names = (backend.names[year] ??= [])
-  if (init?.method !== 'PUT') return jsonResponse(200, { year, names: structuredClone(names) })
+  if (init?.method !== 'PUT') {
+    const asked = names.filter((n) => !isMarked(year, n.cm_id))
+    return jsonResponse(200, { year, names: structuredClone(asked) })
+  }
   const saved = (JSON.parse(init.body as string) as { names: Array<Partial<NamesRow>> }).names
   backend.names[year] = names.map((n) => {
     const own = saved.find((s) => s.cm_id === n.cm_id)
@@ -107,6 +146,7 @@ function answerNames(year: number, init?: RequestInit): Response {
 function answer(url: string, init?: RequestInit): Response {
   const year = Number(/season-facts\/(\d+)/.exec(url)?.[1])
   if (url.endsWith('/session-names')) return answerNames(year, init)
+  if (url.endsWith('/cancelled-sessions')) return answerCancelled(year, init)
   const facts = (backend.facts[year] ??= { ...EMPTY })
   if (init?.method === 'PUT') {
     const body = JSON.parse(init.body as string) as {
@@ -130,6 +170,7 @@ export function resetBackend() {
   backend.config = []
   backend.facts = {}
   backend.names = {}
+  backend.enrolled = {}
   let created = 0
   getFullList
     .mockReset()
@@ -192,6 +233,22 @@ export const namePuts = () =>
         String(c[0]).endsWith('/session-names')
     )
     .map((c) => (JSON.parse((c[1] as RequestInit).body as string) as { names: unknown[] }).names)
+
+/** What every save of the cancellation mode sent, in order: [cm_id, cancelled]. */
+export const markPuts = () =>
+  fetchWithAuth.mock.calls
+    .filter(
+      (c) =>
+        (c[1] as RequestInit | undefined)?.method === 'PUT' &&
+        String(c[0]).endsWith('/cancelled-sessions')
+    )
+    .map((c) =>
+      (
+        JSON.parse((c[1] as RequestInit).body as string) as {
+          sessions: Array<{ cm_id: number; cancelled: boolean }>
+        }
+      ).sessions.map((m) => [m.cm_id, m.cancelled])
+    )
 
 /** Every config row written, created or updated. */
 export const configWrites = (): Row[] => [

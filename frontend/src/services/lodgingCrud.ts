@@ -15,6 +15,7 @@
  */
 
 import { pb } from '../lib/pocketbase'
+import { isCancelled } from '../utils/cancelled'
 import type {
   LodgingAliasInput,
   LodgingAliasRecord,
@@ -23,22 +24,11 @@ import type {
   LodgingIngestIssueRecord,
   LodgingUnitInput,
   LodgingUnitRecord,
-  WeekendSessionStatusValue,
 } from '../types/lodging'
 
 const AREAS = 'lodging_areas'
 const UNITS = 'lodging_units'
 const ALIASES = 'lodging_unit_aliases'
-
-/**
- * The staff-owned weekend status (kindred#2092, migration 1500000142).
- *
- * The one lodging table with NO SYNC SOURCE. CampMinder's Sessions API exposes
- * twenty properties and none of them is a status or a registration-availability
- * concept, so "this weekend is cancelled" cannot be derived — it is typed here
- * and nowhere else.
- */
-const SESSION_STATUS = 'lodging_session_status'
 
 /**
  * The ingest work queue.
@@ -398,6 +388,70 @@ export async function extendAliasForIssue(
   await resolveWithAlias(alsoResolve, alias.id)
 }
 
+/** `field = a || field = b`, for an id list built from numbers only. */
+function anyOf(field: string, ids: readonly number[]): string {
+  return ids.map((id) => `${field} = ${String(id)}`).join(' || ')
+}
+
+/**
+ * PocketBase refuses a filter over 3,500 characters or 200 expressions, so an
+ * id lookup is split into requests of this many ids (about 2,000 characters
+ * with eight-digit CampMinder ids).
+ */
+const IDS_PER_LOOKUP = 100
+
+/** Reads `collection` for `ids` in one season, IDS_PER_LOOKUP ids at a time. */
+async function listByCmIds<T>(
+  collection: string,
+  year: number,
+  ids: readonly number[],
+  fields: string
+): Promise<T[]> {
+  const out: T[] = []
+  for (let start = 0; start < ids.length; start += IDS_PER_LOOKUP) {
+    const batch = ids.slice(start, start + IDS_PER_LOOKUP)
+    out.push(
+      ...(await pb.collection(collection).getFullList<T>({
+        filter: `year = ${String(year)} && (${anyOf('cm_id', batch)})`,
+        fields,
+      }))
+    )
+  }
+  return out
+}
+
+/**
+ * The rows without the weekends staff marked as cancelled. A row that names only cancelled ones goes: nobody can act
+ * on it. The stored row is not touched, so unmarking a weekend brings it back. `sessions` are the weekends the rows
+ * name; one that is not found stays.
+ */
+function withoutCancelledWeekends(
+  rows: readonly LodgingIngestIssueRecord[],
+  sessions: ReadonlyArray<{ cm_id: number; cancelled_at: string }>
+): LodgingIngestIssueRecord[] {
+  const cancelled = new Set(sessions.filter((s) => isCancelled(s.cancelled_at)).map((s) => s.cm_id))
+  return rows.flatMap((row) => {
+    const named = row.candidate_session_cm_ids
+    const running = named.filter((cmId) => !cancelled.has(cmId))
+    if (running.length === 0 && named.length > 0) return []
+    return [{ ...row, candidate_session_cm_ids: running }]
+  })
+}
+
+/** The weekends the rows name, each once. */
+function weekendsNamed(rows: readonly LodgingIngestIssueRecord[]): number[] {
+  return [...new Set(rows.flatMap((row) => row.candidate_session_cm_ids))]
+}
+
+export interface AmbiguousSessionIssues {
+  rows: LodgingIngestIssueRecord[]
+  /**
+   * When the newest open row was last seen, one left out for its cancelled weekends included: a row older than that is
+   * outdated (`computeStaleQueueIds`). '' when no row says.
+   */
+  newestSeen: string
+}
+
 /**
  * The open cabin-weekend attribution queue.
  *
@@ -406,14 +460,26 @@ export async function extendAliasForIssue(
  * so the sync cannot say which weekend the value belongs to. See
  * `LodgingIngestIssueRecord.confirmed_session_cm_id`'s doc comment for the
  * write contract `confirmSessionAttribution` below implements.
+ *
+ * A weekend staff marked as cancelled is no choice: no page opens it, so a
+ * confirm would place the party where nobody sees it. A row left with one
+ * weekend stays, because the sync still can't place it without staff's confirm.
  */
-export async function listAmbiguousSessionIssues(
-  year: number
-): Promise<LodgingIngestIssueRecord[]> {
-  return pb.collection(INGEST_ISSUES).getFullList<LodgingIngestIssueRecord>({
+export async function listAmbiguousSessionIssues(year: number): Promise<AmbiguousSessionIssues> {
+  const rows = await pb.collection(INGEST_ISSUES).getFullList<LodgingIngestIssueRecord>({
     filter: `year = ${year} && kind = "ambiguous_session" && is_resolved = false`,
     sort: '-last_seen,raw_value',
   })
+  const sessions = await listByCmIds<{ cm_id: number; cancelled_at: string }>(
+    'camp_sessions',
+    year,
+    weekendsNamed(rows),
+    'cm_id,cancelled_at'
+  )
+  return {
+    rows: withoutCancelledWeekends(rows, sessions),
+    newestSeen: rows.reduce((newest, row) => (row.last_seen > newest ? row.last_seen : newest), ''),
+  }
 }
 
 /**
@@ -468,45 +534,15 @@ export interface CabinConflictItem {
   weekends: CabinConflictWeekend[]
 }
 
-/** `field = a || field = b`, for an id list built from numbers only. */
-function anyOf(field: string, ids: readonly number[]): string {
-  return ids.map((id) => `${field} = ${String(id)}`).join(' || ')
-}
-
-/**
- * PocketBase refuses a filter over 3,500 characters or 200 expressions, so an
- * id lookup is split into requests of this many ids (about 2,000 characters
- * with eight-digit CampMinder ids).
- */
-const IDS_PER_LOOKUP = 100
-
-/** Reads `collection` for `ids` in one season, IDS_PER_LOOKUP ids at a time. */
-async function listByCmIds<T>(
-  collection: string,
-  year: number,
-  ids: readonly number[],
-  fields: string
-): Promise<T[]> {
-  const out: T[] = []
-  for (let start = 0; start < ids.length; start += IDS_PER_LOOKUP) {
-    const batch = ids.slice(start, start + IDS_PER_LOOKUP)
-    out.push(
-      ...(await pb.collection(collection).getFullList<T>({
-        filter: `year = ${String(year)} && (${anyOf('cm_id', batch)})`,
-        fields,
-      }))
-    )
-  }
-  return out
-}
-
 /**
  * The open cabin conflicts for one season (OD-52): an Adult Reg adult on their
  * family's card whose CampMinder cabin is not the family's at that weekend.
  *
  * Reads the adults' names and the weekends' names for just the ids the open
  * rows carry, so the list can say plainly who and where. A row whose person
- * or weekend is not found keeps an empty name rather than being dropped.
+ * or weekend is not found keeps an empty name rather than being dropped. A
+ * weekend staff marked as cancelled is left out, and so is a conflict that was
+ * only about cancelled ones; unmarking the weekend brings both back.
  */
 export async function listCabinConflicts(year: number): Promise<CabinConflictItem[]> {
   const rows = await pb.collection(INGEST_ISSUES).getFullList<LodgingIngestIssueRecord>({
@@ -516,7 +552,6 @@ export async function listCabinConflicts(year: number): Promise<CabinConflictIte
   if (rows.length === 0) return []
 
   const personIds = [...new Set(rows.map((row) => row.person_cm_id))]
-  const sessionIds = [...new Set(rows.flatMap((row) => row.candidate_session_cm_ids))]
 
   const people = await listByCmIds<{ cm_id: number; first_name: string; last_name: string }>(
     'persons',
@@ -524,19 +559,19 @@ export async function listCabinConflicts(year: number): Promise<CabinConflictIte
     personIds,
     'cm_id,first_name,last_name'
   )
-  const sessions = await listByCmIds<{ cm_id: number; name: string; session_type: string }>(
-    'camp_sessions',
-    year,
-    sessionIds,
-    'cm_id,name,session_type'
-  )
+  const sessions = await listByCmIds<{
+    cm_id: number
+    name: string
+    session_type: string
+    cancelled_at: string
+  }>('camp_sessions', year, weekendsNamed(rows), 'cm_id,name,session_type,cancelled_at')
 
   const nameOf = new Map(
     people.map((p) => [p.cm_id, `${p.first_name} ${p.last_name}`.trim()] as const)
   )
   const sessionOf = new Map(sessions.map((s) => [s.cm_id, s] as const))
 
-  return rows.map((row) => ({
+  return withoutCancelledWeekends(rows, sessions).map((row) => ({
     id: row.id,
     rawValue: row.raw_value,
     personCmId: row.person_cm_id,
@@ -582,75 +617,4 @@ export async function ignoreIngestIssue(
     is_resolved: true,
     resolution_note: note,
   })
-}
-
-// ── Weekend status ────────────────────────────────────────────────────────────
-
-/**
- * Mark one weekend cancelled, or put it back.
- *
- * THE KEY IS THE PAIR. CampMinder reuses session ids across years — which is
- * why camp_sessions is unique on (cm_id, year) — so a lookup on
- * `session_cm_id` alone would let a 2026 cancellation overwrite the 2027
- * weekend that inherited the id.
- *
- * ACTIVE DELETES THE ROW. Absence of a row is what "active" means: the
- * migration seeds nothing, so writing `active` would be a second spelling of
- * a state the empty table already expresses — exactly the shape
- * `lodging_availability` uses for `family_available: null`, where there is no
- * value meaning "normal" because writing one would pin the record against a
- * later change. `active` stays in the column's vocabulary so a row is
- * self-describing and so widening the select later is a value addition, and
- * the read path treats a hand-written `active` as active.
- *
- * Reads through `getFullList` rather than `getFirstListItem`, which THROWS on
- * no match — and no match is the normal case here, not an error.
- *
- * Callers must invalidate afterwards: the status is projected into
- * `/api/lodging/sessions` and `/api/lodging/summary`, whose queries inherit
- * the app's 30-minute staleTime. `invalidateLodgingRegistryQueries` already
- * carries all three weekend prefixes.
- *
- * READ-THEN-WRITE, NOT ATOMIC (kindred#2092 finding 3). Two staff cancelling
- * the same weekend in the same instant can both read `existing` as empty and
- * both reach `create()` below. The unique index on (session_cm_id, year)
- * (1500000142) stops the second row at the database, but a raw PocketBase 400
- * reaching `toast.error(error.message)` is not something staff can act on —
- * and the collision is not actually a failure: the loser's INTENT ("mark this
- * weekend `status`") is still true once the winner's row exists. So a
- * `create` failure re-reads and, if a row now exists, updates it to the
- * requested status instead of throwing. A create failure that is NOT the
- * race — the retry still finds nothing — rethrows the original error
- * unchanged, so a genuine failure (permissions, network) is not swallowed.
- * The single-editor weekend workflow (CLAUDE.md) makes the race itself
- * unlikely; this is about the message, not the concurrency.
- */
-export async function setWeekendSessionStatus(
-  year: number,
-  sessionCmId: number,
-  status: WeekendSessionStatusValue
-): Promise<void> {
-  const filter = `session_cm_id = ${String(sessionCmId)} && year = ${String(year)}`
-  const existing = await pb.collection(SESSION_STATUS).getFullList<{ id: string }>({ filter })
-
-  if (status === 'active') {
-    for (const row of existing) {
-      await pb.collection(SESSION_STATUS).delete(row.id)
-    }
-    return
-  }
-
-  const current = existing[0]
-  if (current) {
-    await pb.collection(SESSION_STATUS).update(current.id, { status })
-    return
-  }
-
-  try {
-    await pb.collection(SESSION_STATUS).create({ session_cm_id: sessionCmId, year, status })
-  } catch (error) {
-    const winner = (await pb.collection(SESSION_STATUS).getFullList<{ id: string }>({ filter }))[0]
-    if (!winner) throw error
-    await pb.collection(SESSION_STATUS).update(winner.id, { status })
-  }
 }

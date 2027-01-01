@@ -29,7 +29,6 @@ vi.mock('../../services/lodgingCrud', () => ({
   confirmLodgingUnits: vi.fn(),
   createLodgingUnit: vi.fn(),
   updateLodgingUnit: vi.fn(),
-  setWeekendSessionStatus: vi.fn(),
 }))
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('../../components/admin/lodging/LodgingAreasDrawer', () => ({
@@ -43,15 +42,6 @@ vi.mock('../../hooks/useApiWithAuth', () => ({
   }),
 }))
 
-const sessionsQuery = {
-  data: undefined as unknown,
-  isLoading: false,
-  error: null as Error | null,
-}
-vi.mock('../../hooks/useWeekendRoster', () => ({
-  useWeekendSessions: () => sessionsQuery,
-}))
-
 Element.prototype.scrollIntoView = vi.fn()
 
 import { CabinConflictQueue } from '../../components/admin/lodging/CabinConflictQueue'
@@ -59,7 +49,6 @@ import { LodgingAliasesPanel } from '../../components/admin/lodging/LodgingAlias
 import { LodgingUnitsPanel } from '../../components/admin/lodging/LodgingUnitsPanel'
 import { SeasonRollForwardPanel } from '../../components/admin/lodging/SeasonRollForwardPanel'
 import { SessionAttributionRow } from '../../components/admin/lodging/SessionAttributionRow'
-import { WeekendStatusPanel } from '../../components/admin/lodging/WeekendStatusPanel'
 import type { SessionAttributionQueueItem } from '../../hooks/useSessionAttributionQueue'
 import { CAPTURE_WAIT } from './wait'
 
@@ -231,20 +220,6 @@ beforeEach(() => {
     ok: true,
     json: () => Promise.resolve(ROLL_PLAN),
   })
-  sessionsQuery.data = {
-    year: 2026,
-    sessions: [
-      {
-        session_id: 'sess_1',
-        session_cm_id: 1000001,
-        name: 'Family Camp 1',
-        session_type: 'family',
-        start_date: '2026-05-22 07:00:00.000Z',
-        end_date: '2026-05-25 07:00:00.000Z',
-        status: 'active',
-      },
-    ],
-  }
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -275,13 +250,6 @@ describe('card surfaces: lodging admin', () => {
     const card = container.querySelector('div.card-lodge')
     if (!card) throw new Error('units card not found')
     expectFixture('card', 'lodging-units-panel-370', normalisedOuterHtml(card))
-  })
-
-  it('card-weekend-status-panel', () => {
-    const { container } = render(<WeekendStatusPanel />, { wrapper })
-    const card = container.querySelector('div.card-lodge')
-    if (!card) throw new Error('status card not found')
-    expectFixture('card', 'weekend-status-panel-112', normalisedOuterHtml(card))
   })
 
   it('card-cabin-conflict-queue', async () => {

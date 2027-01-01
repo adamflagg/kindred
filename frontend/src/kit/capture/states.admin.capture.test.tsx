@@ -1,5 +1,5 @@
 // Capture proof for family `state` (07a, commit A): admin / Manage spinners.
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, it, vi } from 'vitest'
 
@@ -8,7 +8,6 @@ import { StatusIcon } from '../../components/admin/ConfigInputs'
 import ProcessRequestOptions from '../../components/admin/ProcessRequestOptions'
 import { SyncTab } from '../../components/admin/SyncTab'
 import { SeasonRollForwardPanel } from '../../components/admin/lodging/SeasonRollForwardPanel'
-import { WeekendStatusPanel } from '../../components/admin/lodging/WeekendStatusPanel'
 import { expectFixture } from './fixture'
 import { normalisedHtml, stateOuterHtml } from './renderSnapshot'
 import { renderCapture } from '../../test/captureStateHarness'
@@ -88,20 +87,6 @@ vi.mock('../../hooks/useApiWithAuth', () => ({
 }))
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }))
 
-const weekend = vi.hoisted(
-  (): {
-    sessions: SolverQuery
-    write: () => Promise<unknown>
-  } => ({
-    sessions: { data: undefined, isLoading: false, error: null },
-    write: () => new Promise(() => {}),
-  })
-)
-vi.mock('../../hooks/useWeekendRoster', () => ({ useWeekendSessions: () => weekend.sessions }))
-vi.mock('../../services/lodgingCrud', () => ({
-  setWeekendSessionStatus: () => weekend.write(),
-}))
-
 // ---- SyncTab: every hook is a mutable record
 const sync = vi.hoisted((): { status: unknown } => ({ status: undefined }))
 const syncPending = vi.hoisted((): { map: Record<string, boolean> } => ({ map: {} }))
@@ -158,7 +143,6 @@ beforeEach(() => {
   solver.reset = { isPending: false }
   pbState.getFullList.mockReset().mockResolvedValue([])
   fetchState.impl = never
-  weekend.sessions = { data: undefined, isLoading: false, error: null }
   sync.status = { status: 'idle' }
   syncPending.map = {}
 })
@@ -195,33 +179,6 @@ describe('state capture: process options and lodging panels', () => {
     renderCapture(<ProcessRequestOptions isOpen onClose={noop} onSubmit={noop} isProcessing />)
     const btn = screen.getByRole('button', { name: /processing/i })
     expectFixture('state', 'process-request-options-processing', stateOuterHtml(btn))
-  })
-  it('WeekendStatusPanel pending', async () => {
-    weekend.sessions = {
-      data: {
-        year: 2026,
-        sessions: [
-          {
-            session_id: 'sess_2',
-            session_cm_id: 1000002,
-            name: "Women's Weekend",
-            session_type: 'adult',
-            start_date: '2026-10-15 07:00:00.000Z',
-            end_date: '2026-10-18 07:00:00.000Z',
-            status: 'active',
-          },
-        ],
-      },
-      isLoading: false,
-      error: null,
-    }
-    renderCapture(<WeekendStatusPanel />)
-    await userEvent.click(screen.getByRole('button', { name: /cancel Women's Weekend/i }))
-    const btn = await screen.findByRole('button', { name: /cancel Women's Weekend/i }, CAPTURE_WAIT)
-    await waitFor(() => {
-      if (!btn.querySelector('.animate-spin')) throw new Error('not pending yet')
-    }, CAPTURE_WAIT)
-    expectFixture('state', 'weekend-status-panel-pending', stateOuterHtml(btn))
   })
   it('SeasonRollForwardPanel carrying forward', async () => {
     const plan = {

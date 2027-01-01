@@ -37,9 +37,6 @@ vi.mock('../../components/admin/lodging/CabinWeekendsQueue', () => ({
 vi.mock('../../components/admin/lodging/SeasonRollForwardPanel', () => ({
   SeasonRollForwardPanel: () => <div>SEASON PANEL</div>,
 }))
-vi.mock('../../components/admin/lodging/WeekendStatusPanel', () => ({
-  WeekendStatusPanel: () => <div>STATUS PANEL</div>,
-}))
 vi.mock('../../components/admin/lodging/JotformPanel', () => ({
   JotformPanel: () => <div>JOTFORM PANEL</div>,
 }))

@@ -9,6 +9,7 @@ import {
 } from '../../../hooks/useSeasonFacts'
 import { useSessionLineages } from '../../../hooks/useSessionLineages'
 import { pb } from '../../../lib/pocketbase'
+import { runningOnly } from '../../../utils/cancelled'
 import { queryKeys, userDataOptions } from '../../../utils/queryKeys'
 import { liveOnly } from '../../../utils/retired'
 import type { SessionLineageMap } from '../../../utils/sessionLineage'
@@ -38,11 +39,13 @@ export interface CopyOutcome {
 
 interface CopySession extends SessionData {
   retired_at?: string | null
+  cancelled_at?: string | null
 }
 
 /**
- * Every session of the year, retired or not: last year's are a source to copy from. This year's destinations hide a
- * session CampMinder no longer returns where the preview is built (PERSON-RETIRE, OD-08 "the mix").
+ * Every session of the year, retired and cancelled ones too: last year's are a source to copy from, and a session that
+ * was cancelled last year still has the fee, grades and goal to start from. This year's destinations leave both out
+ * where the preview is built, as the card does (`useAdminSessions`).
  */
 function useYearSessions(year: number) {
   return useQuery({
@@ -115,7 +118,7 @@ function previewOf(
   lineages: SessionLineageMap
 ): PopulatePreview {
   const priceOf = new Map(now.facts.prices.map((p) => [p.cm_id, p]))
-  const live = liveOnly(now.sessions)
+  const live = runningOnly(liveOnly(now.sessions))
   // The names the card shows, out of the sessions it lists (`useAdminSessions`), so a weekend reads the same in both.
   const nameOf = setupNames(
     live.filter((s) => !priceOf.get(s.cm_id)?.placeholder),
@@ -124,7 +127,7 @@ function previewOf(
   const targets = live.map((s) => ({ ...s, name: nameOf(s).name }))
   const takesAFee = (s: SessionData) => {
     const p = priceOf.get(s.cm_id)
-    return !p?.not_running && !p?.cancelled && !p?.placeholder
+    return !p?.not_running && !p?.placeholder
   }
   // An AG session's fee is its parent's (owner, 2026-12-18) and a paired Adult Reg's its weekend's (2026-12-23), so
   // neither is a fee target. An AG session is never a lineage either.

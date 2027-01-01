@@ -423,6 +423,8 @@ export const queryKeys = {
   seasonFactsPrefix: () => ['season-facts'] as const,
   /** The boxes for a season's short and tiny session names, and which sessions have none. */
   sessionNames: (year: number) => ['session-names', year] as const,
+  /** Every session of a season with its cancelled mark (Manage › Registration's cancellation mode). */
+  cancelledSessions: (year: number) => ['cancelled-sessions', year] as const,
   gradeEligibilityConfig: (year: number) => ['grade-eligibility-config', year] as const,
   gradeEligibilityThreshold: (year: number) => ['grade-eligibility-threshold', year] as const,
   sessionAvailability: (

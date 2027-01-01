@@ -8,7 +8,6 @@
  */
 import {
   AlertCircle,
-  Ban,
   BedDouble,
   CalendarCheck,
   CalendarPlus,
@@ -32,29 +31,25 @@ import { PageTab, PAGE_TAB_BAR } from '../../../kit/PageTab'
 import { keepSeason } from '../../../utils/programUrls'
 import { SeasonRollForwardPanel } from './SeasonRollForwardPanel'
 import { UnresolvedAliasQueue } from './UnresolvedAliasQueue'
-import { WeekendStatusPanel } from './WeekendStatusPanel'
 
 // The standard page tabs, as Manage's own row draws them.
-// An icon per section for the same reason they have them: eight pills of similar
+// An icon per section for the same reason they have them: seven pills of similar
 // length are hard to reacquire after looking away at a 93-row table.
 //
-// `status` is here rather than on the weekend lander because every other
-// season-grain fact is edited on this screen, behind the route's single
-// `bunking.manage` gate — the lander badges a cancelled weekend and never sets
-// it (kindred#2092).
+// A cancelled weekend is not marked here but on Manage › Registration, with every
+// other session camp cancelled (owner, 2026-12-31).
 const SECTIONS = [
   { id: 'units', label: 'Units', icon: BedDouble },
   { id: 'aliases', label: 'Cabin name aliases', icon: Link2 },
   { id: 'unresolved', label: 'Unresolved names', icon: AlertCircle },
   // kindred#2648 UI half. Which weekend an ambiguous CampMinder cabin value
   // belongs to — distinct from `unresolved` above (which unit a raw string
-  // means) and from `status` below (whether a weekend is running at all).
+  // means).
   { id: 'attribution', label: 'Cabin Weekends', icon: CalendarCheck },
   // OD-52: an Adult Reg adult on their family's card whose CampMinder cabin is
   // not the family's. Beside the other two CampMinder-cabin queues.
   { id: 'conflicts', label: 'Cabin conflicts', icon: Users },
   { id: 'season', label: 'Season', icon: CalendarPlus },
-  { id: 'status', label: 'Weekend status', icon: Ban },
   // kindred#2759: adult-weekend Jotform forms and the pull. The unmatched queue
   // is each adult weekend's Requests tab (kindred#2828 ruling 2026-09-25).
   { id: 'jotform', label: 'Jotform', icon: ClipboardList },
@@ -116,7 +111,6 @@ export function WeekendSetupPage() {
       {active === 'attribution' && <CabinWeekendsQueue />}
       {active === 'conflicts' && <CabinConflictQueue />}
       {active === 'season' && <SeasonRollForwardPanel />}
-      {active === 'status' && <WeekendStatusPanel />}
       {active === 'jotform' && <JotformPanel />}
     </div>
   )

@@ -1,4 +1,4 @@
-// Kit capture 12c (date): the session lists and the weekend status panel in two time zones (commit A).
+// Kit capture 12c (date): the session lists in two time zones (commit A).
 // The session ranges sit on UTC-morning boundaries, so which side of "today" they fall on depends on the zone.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
@@ -6,7 +6,6 @@ import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { describe, it, vi } from 'vitest'
 
-import { WeekendStatusPanel } from '../../components/admin/lodging/WeekendStatusPanel'
 import SessionList from '../../components/SessionList'
 import WeekendSessionList from '../../pages/WeekendSessionList'
 import { useZone, ZONES } from './dateZones'
@@ -93,14 +92,6 @@ vi.mock('../../hooks/useWeekendRoster', () => ({
     isLoading: false,
     error: null,
   }),
-  useWeekendSessions: () => ({
-    isLoading: false,
-    error: null,
-    data: { year: 2026, sessions: WEEKENDS },
-  }),
-}))
-vi.mock('../../services/lodgingCrud', () => ({
-  setWeekendSessionStatus: vi.fn(),
 }))
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('../../config/branding', () => ({ getCampNameShort: () => 'Camp' }))
@@ -127,10 +118,5 @@ describe.each(ZONES)('session list dates in %s', (zone, tag) => {
   it('WeekendSessionList rows', () => {
     const { container } = render(<WeekendSessionList />, { wrapper: wrap })
     expectFixture('date', `weekend-session-list-172-${tag}`, normalisedHtml(container))
-  })
-
-  it('WeekendStatusPanel dates column', () => {
-    const { container } = render(<WeekendStatusPanel />, { wrapper: wrap })
-    expectFixture('date', `weekend-status-panel-146-${tag}`, normalisedHtml(container))
   })
 })

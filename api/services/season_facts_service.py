@@ -88,8 +88,6 @@ class _Repository(Protocol):
 
     async def fetch_holder_cm_ids(self, year: int) -> frozenset[int]: ...
 
-    async def fetch_cancelled_cm_ids(self, year: int) -> frozenset[int]: ...
-
     async def write_prices(self, year: int, prices: Sequence[SessionPrice]) -> None: ...
 
 
@@ -120,7 +118,6 @@ class SeasonFactsService:
         inherits_from = ag_parents | adult_regs
         aid_not_running = await self._not_running(year) if self._not_running is not None else frozenset()
         not_running = with_ag_children_of(aid_not_running, refs) - holders
-        cancelled = await self._repo.fetch_cancelled_cm_ids(year)
         return SeasonFactsOut(
             year=year,
             application_deadline=facts.application_deadline,
@@ -133,7 +130,6 @@ class SeasonFactsService:
                     family_rate_infant=dollars(p.family_rate_infant),
                     not_running=p.cm_id in not_running,
                     placeholder=p.cm_id in holders,
-                    cancelled=p.cm_id in cancelled,
                     inherits_from=inherits_from.get(p.cm_id),
                 )
                 for p in prices

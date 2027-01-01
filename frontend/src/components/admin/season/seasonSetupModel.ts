@@ -81,11 +81,8 @@ export interface ConfigRow {
 export type SetupFacts = Pick<SeasonFacts, 'application_deadline' | 'locked' | 'prices'>
 type FactsPrice = SetupFacts['prices'][number]
 
-/**
- * Why a row is read-only and never saved: the lodging board cancelled it, or the approved aid rules list it as not
- * running (owner, round 5: "hide retired, read only cancelled"; a not-running session is not retired either).
- */
-export type ReadOnlyReason = 'cancelled' | 'notRunning'
+/** Why a row is read-only and never saved: the approved aid rules list it as not running. */
+export type ReadOnlyReason = 'notRunning'
 
 export interface SetupRow {
   /** `session_<cm_id>`, or `type_<session type>` for a row standing for every session of its type. */
@@ -261,11 +258,8 @@ export function buildRows(
   year: number
 ): SetupRow[] {
   const prices = new Map(facts.prices.map((p) => [p.cm_id, p]))
-  const readOnlyOf = (cmId: number): ReadOnlyReason | null => {
-    const p = prices.get(cmId)
-    if (p?.cancelled) return 'cancelled'
-    return p?.not_running ? 'notRunning' : null
-  }
+  const readOnlyOf = (cmId: number): ReadOnlyReason | null =>
+    prices.get(cmId)?.not_running ? 'notRunning' : null
   const figures = (key: string) => {
     const grades = gradeRecords.find((r) => r.config_key === gradeKey(key))
     return {
@@ -428,9 +422,7 @@ export const isCabin = (row: Pick<SetupRow, 'feeFrom'>) => row.feeFrom !== null
  */
 export const takesField = (row: Pick<SetupRow, 'readOnly' | 'feeFrom'>, field: RowField): boolean =>
   row.readOnly === null ||
-  (row.readOnly === 'notRunning' &&
-    isCabin(row) &&
-    (field === 'capacity_override' || field === 'participant_goal'))
+  (isCabin(row) && (field === 'capacity_override' || field === 'participant_goal'))
 
 const takesAFee = (row: SetupRow) =>
   row.readOnly === null && !row.feesLocked && row.feeFrom === null
@@ -577,7 +569,7 @@ function maxProblem(row: Pick<ShownRow, 'values' | 'stored' | 'feeFrom'>): strin
   return max < goal ? "Max can't be below the goal" : null
 }
 
-/** The rows with the edits laid over them. An edit on a row since cancelled, or a fee since locked, is ignored. */
+/** The rows with the edits laid over them. An edit on a row no longer running, or a fee since locked, is ignored. */
 export function shownRows(rows: readonly SetupRow[], edits: SeasonEdits): ShownRow[] {
   const byKey = new Map(rows.map((r) => [r.key, r]))
   const own = rows.map((row) => {

@@ -40,6 +40,8 @@ class NamedSession:
     tiny_name: str = ""
     names_given_for: str = ""
     retired: bool = False
+    # Camp cancelled it: it keeps its names and nothing asks for them (api/utils/cancelled.py).
+    cancelled: bool = False
     # What the lineage resolver reads
     start_date: str = ""
     end_date: str = ""
@@ -75,6 +77,7 @@ def sessions_from_records(records: Iterable[Any]) -> list[NamedSession]:
             tiny_name=str(getattr(r, "tiny_name", "") or ""),
             names_given_for=str(getattr(r, "names_given_for", "") or ""),
             retired=bool(str(getattr(r, "retired_at", "") or "").strip()),
+            cancelled=bool(str(getattr(r, "cancelled_at", "") or "").strip()),
             start_date=str(getattr(r, "start_date", "") or ""),
             end_date=str(getattr(r, "end_date", "") or ""),
         )
@@ -117,13 +120,14 @@ class SessionBox:
 
 
 def session_boxes(season: Sequence[NamedSession], holders: Collection[int]) -> list[SessionBox]:
-    """A season's boxes, in date order. A name staff cleared stays blank."""
+    """A season's boxes, in date order. A name staff cleared stays blank. A cancelled session has no boxes."""
 
     def box(s: NamedSession) -> SessionBox:
         renamed = _stored(s) != NO_NAMES and s.names_given_for != s.name
         return SessionBox(s, _stored(s), s.names_given_for if renamed else "")
 
-    return [box(s) for s in sorted((s for s in season if _has_box(s, holders)), key=lambda s: (s.start_date, s.cm_id))]
+    shown = (s for s in season if _has_box(s, holders) and not s.cancelled)
+    return [box(s) for s in sorted(shown, key=lambda s: (s.start_date, s.cm_id))]
 
 
 # -- a save --------------------------------------------------------------------------------------------------------------
@@ -134,7 +138,8 @@ def checked_names(
 ) -> dict[int, Names]:
     """The names to write for each CampMinder id in `asked`, tidied; raises `SessionNamesError` when one can't stand.
 
-    Every name is checked against the season as it will be after the save, so two sessions may swap theirs.
+    Every name is checked against the season as it will be after the save, so two sessions may swap theirs. A cancelled
+    session's names count: it may come back with them, and the Audit Log still tells the two apart by them.
     """
     boxes = {s.cm_id: s for s in season if _has_box(s, holders)}
     if unknown := sorted(set(asked) - set(boxes)):
@@ -156,11 +161,18 @@ def _problem(cm_id: int, names: Names, boxes: Mapping[int, NamedSession], after:
     if len(names.tiny) > TINY_MAX:
         return f"the tiny name has {len(names.tiny)} characters. {TINY_MAX} fit."
     others = [(s, after[other]) for other, s in boxes.items() if other != cm_id]
-    if names.short and _same(names.short) in {_same(_shown(s, n, "short")) for s, n in others}:
-        return f'another session is already "{names.short}".'
-    if names.tiny and _same(names.tiny) in {_same(_shown(s, n, "tiny")) for s, n in others}:
-        return f'another session\'s tiny name is already "{names.tiny}".'
+    short = [s for s, n in others if names.short and _same(names.short) == _same(_shown(s, n, "short"))]
+    if short:
+        return f'{_whose(short)} session is already "{names.short}".'
+    tiny = [s for s, n in others if names.tiny and _same(names.tiny) == _same(_shown(s, n, "tiny"))]
+    if tiny:
+        return f'{_whose(tiny)} session\'s tiny name is already "{names.tiny}".'
     return None
+
+
+def _whose(sessions: Sequence[NamedSession]) -> str:
+    """Staff don't see a cancelled session beside the others, so say that it is one."""
+    return "a cancelled" if all(s.cancelled for s in sessions) else "another"
 
 
 def _blank_problem(
@@ -169,11 +181,13 @@ def _blank_problem(
     """A box left blank shows the next longer name. A page can't tell that from a name staff gave another session, as
     neither has a longer one to move to."""
     instead = names.short or boxes[cm_id].name
-    others = [n for other, n in after.items() if other != cm_id]
-    if not names.short and _same(instead) in {_same(n.short) for n in others}:
-        return f'with no short name it shows "{instead}", and that is another session\'s.'
-    if not names.tiny and _same(instead) in {_same(n.tiny) for n in others}:
-        return f'with no tiny name it shows "{instead}", and that is another session\'s tiny name.'
+    others = [(s, after[other]) for other, s in boxes.items() if other != cm_id]
+    short = [s for s, n in others if not names.short and _same(instead) == _same(n.short)]
+    if short:
+        return f'with no short name it shows "{instead}", and that is {_whose(short)} session\'s.'
+    tiny = [s for s, n in others if not names.tiny and _same(instead) == _same(n.tiny)]
+    if tiny:
+        return f'with no tiny name it shows "{instead}", and that is {_whose(tiny)} session\'s tiny name.'
     return None
 
 

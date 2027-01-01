@@ -296,11 +296,13 @@ export function useSessionAttributionQueue({
   // must not hold QueryGuard on a spinner once the queue's own rows are in.
   const isLoading = queueQuery.isLoading || !yearReady
 
-  const rows = queueQuery.data
+  const rows = queueQuery.data?.rows
   const cabinNames = new Map(
     cabinNamesQuery.data?.rows?.map((row) => [row.issue_id, row.unit_names ?? []])
   )
-  const staleIds = rows ? computeStaleQueueIds(rows) : new Set<string>()
+  const staleIds = rows
+    ? computeStaleQueueIds(rows, queueQuery.data?.newestSeen)
+    : new Set<string>()
   const data = rows?.map((row) =>
     buildItem(
       row,

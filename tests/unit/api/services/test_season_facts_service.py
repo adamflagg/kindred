@@ -38,7 +38,6 @@ class FakeRepo:
         self.writes: list[tuple[int, date | None]] = []
         self.price_writes: list[tuple[int, list[SessionPrice]]] = []
         self.holders: frozenset[int] = frozenset()
-        self.cancelled: frozenset[int] = frozenset()
         # A session's type follows the shape of what it stores: rates mean Family Camp, anything else a plain session.
         self.refs: list[SessionRef] = [
             SessionRef(cm_id=p.cm_id, session_type="family" if p.family_rate_standard is not None else "main")
@@ -53,9 +52,6 @@ class FakeRepo:
 
     async def fetch_holder_cm_ids(self, year: int) -> frozenset[int]:
         return self.holders
-
-    async def fetch_cancelled_cm_ids(self, year: int) -> frozenset[int]:
-        return self.cancelled
 
     async def write_prices(self, year: int, prices: Any) -> None:
         self.price_writes.append((year, list(prices)))
@@ -324,7 +320,6 @@ async def test_read_lists_every_session_price_with_blanks_as_none() -> None:
             family_rate_infant=None,
             not_running=False,
             placeholder=False,
-            cancelled=False,
         ),
         SessionPriceOut(
             cm_id=1002,
@@ -333,7 +328,6 @@ async def test_read_lists_every_session_price_with_blanks_as_none() -> None:
             family_rate_infant=300.0,
             not_running=False,
             placeholder=False,
-            cancelled=False,
         ),
         SessionPriceOut(
             cm_id=1003,
@@ -342,7 +336,6 @@ async def test_read_lists_every_session_price_with_blanks_as_none() -> None:
             family_rate_infant=None,
             not_running=False,
             placeholder=False,
-            cancelled=False,
         ),
     ]
 
@@ -640,10 +633,6 @@ def _placeholder(out: SeasonFactsOut) -> dict[int, bool]:
     return {p.cm_id: p.placeholder for p in out.prices}
 
 
-def _cancelled(out: SeasonFactsOut) -> dict[int, bool]:
-    return {p.cm_id: p.cancelled for p in out.prices}
-
-
 @pytest.mark.asyncio
 async def test_a_session_the_year_marks_as_a_holder_is_a_placeholder_not_a_not_running_session() -> None:
     """Round 5 (owner: "hide retired, read only cancelled"): a holder is hidden, so it is flagged apart from a
@@ -662,16 +651,6 @@ async def test_a_holder_and_an_aid_not_running_session_are_flagged_apart() -> No
     out = await _service(repo, not_running=frozenset({1003})).read(YEAR)
     assert _placeholder(out) == {1001: False, 1002: True, 1003: False}
     assert _not_running(out) == {1001: False, 1002: False, 1003: True}
-
-
-@pytest.mark.asyncio
-async def test_a_session_the_lodging_board_cancelled_is_cancelled_and_nothing_else() -> None:
-    repo = _repo(SessionRef(cm_id=1001, session_type="family"), SessionRef(cm_id=1002, session_type="family"))
-    repo.cancelled = frozenset({1002})
-    out = await _service(repo).read(YEAR)
-    assert _cancelled(out) == {1001: False, 1002: True}
-    assert _not_running(out) == {1001: False, 1002: False}
-    assert _placeholder(out) == {1001: False, 1002: False}
 
 
 @pytest.mark.asyncio
@@ -807,30 +786,6 @@ async def test_a_failed_holder_read_raises_and_never_shows_the_holders() -> None
     lineages.get_full_list.side_effect = RuntimeError("collection missing")
     with pytest.raises(RuntimeError, match="collection missing"):
         await SeasonFactsRepository(pb).fetch_holder_cm_ids(YEAR)
-
-
-@pytest.mark.asyncio
-async def test_the_cancelled_read_asks_for_the_years_cancelled_lodging_board_rows() -> None:
-    pb = MagicMock()
-    status = MagicMock()
-    status.get_full_list.return_value = [SimpleNamespace(session_cm_id=9100003, year=YEAR, status="cancelled")]
-    pb.collection.side_effect = lambda name: {"lodging_session_status": status}[name]
-    assert await SeasonFactsRepository(pb).fetch_cancelled_cm_ids(YEAR) == frozenset({9100003})
-    flt = status.get_full_list.call_args.kwargs["query_params"]["filter"]
-    assert flt == 'year = 2027 && status = "cancelled"'
-
-
-@pytest.mark.asyncio
-async def test_a_failed_cancelled_read_fails_the_whole_read() -> None:
-    """Never a silent "nothing cancelled": that would offer a cancelled weekend's fee boxes for editing."""
-    repo = _repo(SessionRef(cm_id=1001, session_type="family"))
-
-    async def boom(year: int) -> frozenset[int]:
-        raise RuntimeError("collection missing")
-
-    repo.fetch_cancelled_cm_ids = boom  # type: ignore[method-assign]
-    with pytest.raises(RuntimeError, match="collection missing"):
-        await _service(repo).read(YEAR)
 
 
 @pytest.mark.asyncio

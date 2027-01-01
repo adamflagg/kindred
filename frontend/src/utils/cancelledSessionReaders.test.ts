@@ -12,10 +12,6 @@ import { describe, expect, it } from 'vitest'
  * it). A file that must go on seeing a cancelled session moves to READS_ON_PURPOSE with the reason.
  */
 const WORK_LEFT: Record<string, Record<string, string>> = {
-  'lane 2: Manage > Registration': {
-    'hooks/useAdminSessions.ts': 'the rows; the mode shows the cancelled ones too',
-    'components/admin/season/useCopyFromLastYear.ts': 'the sessions values are copied between',
-  },
   'lane 3: Analytics': {
     'hooks/useMetricsSessions.ts': 'the session picker',
     'hooks/useSeasonHasRows.ts': 'does the season have anything to show',
@@ -51,8 +47,6 @@ const WORK_LEFT: Record<string, Record<string, string>> = {
     'hooks/camper/useScenarioCabins.ts': "a camper's cabin in each plan, by session",
     'hooks/camper/useSiblings.ts': "a sibling's sessions",
     'providers/camperHistoryRead.ts': "a camper's past cabins, by session",
-    // Weekends
-    'services/lodgingCrud.ts': 'the weekends a cabin conflict may be about',
   },
   'lane 5: Camperships': {
     'hooks/camperships/useAidSessionCatalog.ts': 'the session pickers and Rules',
@@ -65,8 +59,9 @@ const READS_ON_PURPOSE: Record<string, string> = {
     'the names of every session, for Manage > Registration and the Audit Log too',
 }
 
-/** A sync job of the same name. */
+/** A sync job of the same name, or the table's name in an Audit Log line. */
 const NAMES_ONLY: readonly string[] = [
+  'components/admin/audit/auditSentences.ts',
   'components/admin/syncTypes.ts',
   'hooks/camperships/useAidSyncInvalidation.ts',
   'hooks/useAnalyticsSyncRefetch.ts',

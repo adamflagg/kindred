@@ -25,8 +25,8 @@ func wireCancelledMark(app core.App) {
 }
 
 // markSession runs after a write of lodging_session_status, in its transaction, and sets camp_sessions.cancelled_at
-// (migration 1500000306) to what the row says now. Weekend > Setup's Cancel and Reinstate write only the row, and
-// the people who may cancel there need not hold registration.manage, so the screen cannot set both. It goes with the
+// (migration 1500000306) to what the row says now. No screen writes the row alone any more (Manage > Registration's
+// Save writes both, seasonfacts/cancelled.go), but its rules still let staff write it directly. It goes with the
 // table, once nothing reads that.
 func markSession(e *core.RecordEvent) error {
 	if err := e.Next(); err != nil {

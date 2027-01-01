@@ -325,6 +325,10 @@ function seasonFactChanges(entry: AuditEntry): FieldChange[] | null {
   }))
 }
 
+/** Camp cancelled a session, or the mark came off it (Manage > Registration). */
+const isCancelledMark = (entry: AuditEntry) =>
+  entry.collection === 'camp_sessions' && entry.fields?.join() === 'cancelled_at'
+
 /** The verb for a change, and the words that follow the thing it changed. */
 function changeWords({ before, after }: FieldChange, moved: string): [did: string, how: string] {
   if (before === null) return ['set', ` to ${after ?? 'blank'}`]
@@ -443,6 +447,12 @@ function settingsSentence(entry: AuditEntry): SentencePart[] {
   const target = firstText(entry.target_label, entry.record_id)
   if (entry.collection === 'lodging_session_status')
     return [t('set the weekend status of '), b(target)]
+  if (isCancelledMark(entry)) {
+    const season = str(d['year']) && ` (${str(d['year'])})`
+    return formatValue(entry.after?.['cancelled_at']) === null
+      ? [t('took the cancelled mark off '), b(target), t(season)]
+      : [t('marked '), b(target), t(` as cancelled${season}`)]
+  }
   const noun = LODGING_NOUN[entry.collection ?? ''] ?? entry.collection ?? 'record'
   // The Before and After cells leave a line's only field out, so the sentence says which it is.
   const [only, ...others] = entry.action === 'update' ? (entry.fields ?? []) : []
@@ -620,6 +630,8 @@ export function fieldChanges(entry: AuditEntry): FieldChange[] {
   }
   const seasonFacts = seasonFactChanges(entry)
   if (seasonFacts) return seasonFacts
+  // The date is the line's own, and the sentence says the rest.
+  if (isCancelledMark(entry)) return []
   const before = entry.before ?? {}
   const after = entry.after ?? {}
   const isUserRoleUpdate = entry.collection === 'user_roles' && entry.action === 'update'

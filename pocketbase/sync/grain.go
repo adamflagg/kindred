@@ -204,7 +204,7 @@ var serviceGrainDeclarations = []ServiceGrain{
 	{Service: "sessions", Writes: []CollectionGrain{{
 		Collection: "camp_sessions",
 		NoGrain: "ProcessSimpleRecord + unguarded RetireOrphans (sessions.go): a dropped " +
-			"session is retired if referenced, else deleted",
+			"session is retired if referenced, else deleted, and one marked cancelled is kept as it is",
 	}}},
 
 	{Service: serviceNameAttendees, Writes: []CollectionGrain{

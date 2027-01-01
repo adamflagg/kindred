@@ -1,5 +1,5 @@
 // Capture proof for family `state` (07b fix wave, commit A2): lodging admin lines the first
-// re-inventory missed (cabin weekends queue and modal, units panel, weekend status). Written on the
+// re-inventory missed (cabin weekends queue and modal, units panel). Written on the
 // unmigrated code. Mocks follow toolbars.lodging.capture.test.tsx and CabinWeekendModal.test.tsx.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
@@ -15,7 +15,6 @@ import { stateOuterHtml } from './renderSnapshot'
 
 const state = vi.hoisted(() => ({
   queue: [] as unknown[],
-  sessions: [] as unknown[],
   areas: 'ok',
 }))
 vi.mock('../../hooks/useSessionAttributionQueue', () => ({
@@ -25,13 +24,6 @@ vi.mock('../../hooks/useSessionAttributionQueue', () => ({
     data: state.queue,
     confirm: vi.fn(),
     isConfirming: false,
-  }),
-}))
-vi.mock('../../hooks/useWeekendRoster', () => ({
-  useWeekendSessions: () => ({
-    data: { year: 2026, sessions: state.sessions },
-    isLoading: false,
-    error: null,
   }),
 }))
 vi.mock('../../services/lodgingCrud', () => ({
@@ -46,7 +38,6 @@ vi.mock('../../services/lodgingCrud', () => ({
   confirmLodgingUnits: vi.fn(),
   createLodgingUnit: vi.fn(),
   updateLodgingUnit: vi.fn(),
-  setWeekendSessionStatus: vi.fn(),
 }))
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('../../components/admin/lodging/LodgingAreasDrawer', () => ({
@@ -58,7 +49,6 @@ vi.mock('../../hooks/useApiWithAuth', () => ({
 
 import { CabinWeekendsQueue } from '../../components/admin/lodging/CabinWeekendsQueue'
 import { LodgingUnitsPanel } from '../../components/admin/lodging/LodgingUnitsPanel'
-import { WeekendStatusPanel } from '../../components/admin/lodging/WeekendStatusPanel'
 import { CabinWeekendModal } from '../../components/weekend/CabinWeekendModal'
 import { CAPTURE_WAIT } from './wait'
 
@@ -66,7 +56,6 @@ let client: QueryClient
 beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   state.queue = []
-  state.sessions = []
   state.areas = 'ok'
 })
 function wrapper({ children }: { children: ReactNode }) {
@@ -135,15 +124,6 @@ describe('state capture (07b residue): lodging admin lines', () => {
       CAPTURE_WAIT
     )
     expectFixture('state', 'lodging-units-panel-no-units', stateOuterHtml(el))
-  })
-
-  it('WeekendStatusPanel no weekends is unchanged', () => {
-    render(<WeekendStatusPanel />, { wrapper })
-    expectFixture(
-      'state',
-      'weekend-status-panel-no-weekends',
-      stateOuterHtml(screen.getByText(/No family or adult weekends in 2026 yet/))
-    )
   })
 
   it('LodgingUnitsPanel editor areas loading is unchanged', async () => {

@@ -2,7 +2,7 @@
  * What pages call each session, on the season card under its dates: a Short name and a Tiny box a session. Only the ones
  * with no short name, or that CampMinder renamed since, are listed; the rest fold away (owner's mock, 247 and 303).
  */
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 
 import { FoldToggle } from '../../../kit/FoldRow'
 import { StatusPill } from '../../../kit/Pills'
@@ -184,6 +184,7 @@ export function ShortNames({
   adultReg,
   flagMissing,
   onEdit,
+  end,
 }: {
   readonly sessions: readonly ShownNames[]
   /** The season has Adult Reg sessions, which take their weekend's names. */
@@ -191,9 +192,11 @@ export function ShortNames({
   /** Say how many names are missing. */
   readonly flagMissing: boolean
   readonly onEdit: Edit
+  /** The right end of the line: the card's Cancelled sessions button, there also when no session is left to name. */
+  readonly end: ReactNode
 }) {
   const [open, setOpen] = useState(false)
-  if (sessions.length === 0) return null
+  if (sessions.length === 0) return <div className="mb-2 flex justify-end">{end}</div>
   // By the STORED names, so a row stays put under the hand typing in it.
   const listed = sessions.filter(needsLook)
   const rest = sessions.filter((s) => !needsLook(s))
@@ -233,22 +236,25 @@ export function ShortNames({
             ? "What pages call a session. Until one is typed, they show CampMinder's name."
             : `All ${String(sessions.length)} typed.`}
         </span>
-        {fits.length > 1 && (
-          <button
-            type="button"
-            className={`${KIT_LINK_SM} ml-auto`}
-            onClick={() => {
-              onEdit(
-                Object.fromEntries(
-                  fits.map((s) => [nameKey(s.cm_id, 'short_name'), { value: s.name }])
-                )
-              )
-            }}
-          >
-            Use CampMinder&apos;s name for the {fits.length} that fit
-          </button>
-        )}
         {listed.length === 0 && toggle('Change one')}
+        <span className="ml-auto inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+          {fits.length > 1 && (
+            <button
+              type="button"
+              className={KIT_LINK_SM}
+              onClick={() => {
+                onEdit(
+                  Object.fromEntries(
+                    fits.map((s) => [nameKey(s.cm_id, 'short_name'), { value: s.name }])
+                  )
+                )
+              }}
+            >
+              Use CampMinder&apos;s name for the {fits.length} that fit
+            </button>
+          )}
+          {end}
+        </span>
       </div>
       {rest.length === 0 ? (
         <>

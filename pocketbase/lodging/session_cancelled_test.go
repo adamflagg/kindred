@@ -71,8 +71,8 @@ func marked(t *testing.T, app core.App) map[int]string {
 	return out
 }
 
-// Weekend > Setup's Cancel and Reinstate write lodging_session_status. Each of those writes sets the mark on the
-// session with it, and on the sessions that take its answer.
+// A direct write of lodging_session_status, as Weekend > Setup's Cancel and Reinstate made until they went, sets the
+// mark on the session with it, and on the sessions that take its answer.
 func TestTodaysCancelPanelSetsTheMark(t *testing.T) {
 	t.Parallel()
 	app := testapp.FromTemplate(t, "buildCancelledSchema", buildCancelledSchema)

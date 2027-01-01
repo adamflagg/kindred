@@ -7,8 +7,8 @@
  *
  * The read inherits the app's cache defaults. What keeps it fresh is every writer: the two saves below, a round posted
  * or undone (the lock) and an approval of the aid rules (the sessions not running) all go through
- * `invalidateAidMoneyQueries`, and the lodging board's cancelled weekends through `WeekendStatusPanel`. They refresh
- * every season's read, since Copy from last year reads two. The server refuses a locked save either way.
+ * `invalidateAidMoneyQueries`. They refresh every season's read, since Copy from last year reads two. The server refuses
+ * a locked save either way.
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'

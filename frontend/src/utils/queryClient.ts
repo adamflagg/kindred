@@ -213,6 +213,8 @@ const SYNC_DEPENDENT_PREFIXES = [
   'season-facts',
   // The boxes for those sessions' short names, and the amber line on the pages that list one with none.
   'session-names',
+  // Who is still enrolled in each session, in the cancellation mode.
+  'cancelled-sessions',
 ] as const
 
 /**

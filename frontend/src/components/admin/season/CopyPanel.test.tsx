@@ -9,6 +9,7 @@ import { useSessionLineages } from '../../../hooks/useSessionLineages'
 import { lineageMap, loadedLineages, type LineageSpec } from '../../../test/lineageFixtures'
 import { box, findBox, renderSeasonSetup } from '../../../test/renderSeasonSetup'
 import {
+  MARKED_AT,
   backend,
   configRow,
   configWrites,
@@ -436,12 +437,13 @@ describe('the Copy panel', () => {
   })
 
   it('carries the weekend and Bay Area goals too, onto the session that continues each', async () => {
-    // kindred#3696. A cancelled weekend is read-only on the card, so it takes no goal.
+    // kindred#3696. A cancelled weekend is not on the card, so it takes no goal.
     backend.sessions = [
       ...SESSIONS,
       session(2025, 4001, 'Try Camp Weekend', 'family'),
       session(2026, 4101, 'Prospective Families Weekend', 'family'),
-      ...bothYears(4002, 'Family Camp 2', 'family'),
+      session(2025, 4002, 'Family Camp 2', 'family'),
+      session(2026, 4002, 'Family Camp 2', 'family', { cancelled_at: MARKED_AT }),
       ...bothYears(4004, 'Bar Mitzvah Weekend', 'bmitzvah'),
       ...bothYears(4006, 'Hebrew 1 - Wednesdays at 4pm', 'hebrew'),
     ]
@@ -454,7 +456,7 @@ describe('the Copy panel', () => {
         { year, cm_id: 4004, type: 'bmitzvah' },
       ]),
     ])
-    facts({ current: [factsPrice(4002, null, { cancelled: true })] })
+    facts()
     backend.config = [
       configRow('budget', 2025, 'session_4001', { participant_goal: 80 }),
       configRow('budget', 2025, 'session_4002', { participant_goal: 90 }),
@@ -939,7 +941,8 @@ describe("last year's fees, once ticked", () => {
       ...bothYears(4004, 'Bar Mitzvah Weekend', 'bmitzvah'),
       ...bothYears(4005, 'Winter Retreat', 'teen'),
       ...bothYears(4006, 'Not Running Weekend', 'adult'),
-      ...bothYears(4007, 'Cancelled Weekend', 'adult'),
+      session(2025, 4007, 'Cancelled Weekend', 'adult'),
+      session(2026, 4007, 'Cancelled Weekend', 'adult', { cancelled_at: MARKED_AT }),
       ...bothYears(4008, 'Visitor Holder', 'other'),
       session(2025, 4009, 'Reused Id', 'adult'),
       session(2026, 4009, 'Reused Id', 'bmitzvah'),
@@ -957,7 +960,6 @@ describe("last year's fees, once ticked", () => {
       ],
       current: [
         factsPrice(4006, null, { not_running: true }),
-        factsPrice(4007, null, { cancelled: true }),
         factsPrice(4008, null, { placeholder: true }),
       ],
     })

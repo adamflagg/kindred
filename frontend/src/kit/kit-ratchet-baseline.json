@@ -7,7 +7,6 @@
     "components/admin/audit/AuditLogTab.tsx": 1,
     "components/admin/lodging/LodgingAliasesPanel.tsx": 1,
     "components/admin/lodging/LodgingUnitsPanel.tsx": 1,
-    "components/admin/lodging/WeekendStatusPanel.tsx": 1,
     "components/admin/season/CopyPanel.tsx": 1,
     "components/admin/SheetsTab.tsx": 1,
     "components/admin/users/RolesMatrix.tsx": 1,

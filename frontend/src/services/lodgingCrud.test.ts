@@ -45,7 +45,6 @@ import {
   extendAliasForIssue,
   mapUnresolvedAlias,
   reorderLodgingAreas,
-  setWeekendSessionStatus,
   updateLodgingUnitPositions,
 } from './lodgingCrud'
 
@@ -197,6 +196,32 @@ describe('listCabinConflicts', () => {
     const rows = await listCabinConflicts(2026)
     expect(rows).toEqual([])
     expect(collection).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves a cancelled weekend out, and a conflict that was only about cancelled ones', async () => {
+    const both = { ...ROW, id: 'c2', candidate_session_cm_ids: [1000101, 1000102] }
+    getFullList.mockImplementation((options: { filter?: string }) => {
+      if (options.filter?.includes('kind = "cabin_conflict"')) return Promise.resolve([ROW, both])
+      if (options.filter?.includes('cm_id = 1000101'))
+        return Promise.resolve([
+          {
+            cm_id: 1000101,
+            name: 'Family Camp 3',
+            session_type: 'family',
+            cancelled_at: '2026-06-01 19:00:00.000Z',
+          },
+          { cm_id: 1000102, name: 'Family Camp 4', session_type: 'family', cancelled_at: '' },
+        ])
+      return Promise.resolve([])
+    })
+
+    const rows = await listCabinConflicts(2026)
+
+    expect(rows.map((row) => [row.id, row.weekends.map((w) => w.name)])).toEqual([
+      ['c2', ['Family Camp 4']],
+    ])
+    const [sessionOptions] = getFullList.mock.calls[2] as [{ fields?: string }]
+    expect(sessionOptions.fields).toContain('cancelled_at')
   })
 
   it('keeps a row whose person or weekend is missing, with no name', async () => {
@@ -418,6 +443,88 @@ describe('listAmbiguousSessionIssues', () => {
     expect(options.filter).toContain('kind = "ambiguous_session"')
     expect(options.filter).toContain('is_resolved = false')
   })
+
+  // A family in two weekends has one cabin value a year, so the sync keeps both weekends as candidates.
+  const ROW = {
+    id: 'a1',
+    kind: 'ambiguous_session',
+    raw_value: 'Cabin B',
+    year: 2026,
+    household_cm_id: 1000001,
+    person_cm_id: 0,
+    candidate_session_cm_ids: [1000101, 1000102],
+    last_seen: '2026-12-08 10:00:00.000Z',
+  }
+
+  /** The open rows, and the weekends camp_sessions holds for them: `cancelled` ones carry a date. */
+  function season(rows: unknown[], cancelled: readonly number[]) {
+    getFullList.mockImplementation((options: { filter?: string }) => {
+      if (options.filter?.includes('kind = "ambiguous_session"')) return Promise.resolve(rows)
+      const ids = [...(options.filter ?? '').matchAll(/cm_id = (\d+)/g)].map((m) => Number(m[1]))
+      return Promise.resolve(
+        ids.map((cmId) => ({
+          cm_id: cmId,
+          cancelled_at: cancelled.includes(cmId) ? '2026-06-01 19:00:00.000Z' : '',
+        }))
+      )
+    })
+  }
+
+  it('leaves a cancelled weekend out of a row, and the row keeps the one that runs', async () => {
+    season([ROW], [1000101])
+
+    const { rows } = await listAmbiguousSessionIssues(2026)
+
+    expect(rows).toEqual([{ ...ROW, candidate_session_cm_ids: [1000102] }])
+    expect(collection.mock.calls.map(([name]) => name)).toEqual([
+      'lodging_ingest_issues',
+      'camp_sessions',
+    ])
+    const [sessionOptions] = getFullList.mock.calls[1] as [{ filter?: string; fields?: string }]
+    expect(sessionOptions.filter).toContain('year = 2026')
+    expect(sessionOptions.fields).toContain('cancelled_at')
+  })
+
+  it('drops a row that has only cancelled weekends left', async () => {
+    const other = { ...ROW, id: 'a2', candidate_session_cm_ids: [1000102, 1000103] }
+    season([ROW, other], [1000101, 1000102])
+
+    const { rows } = await listAmbiguousSessionIssues(2026)
+
+    expect(rows.map((row) => [row.id, row.candidate_session_cm_ids])).toEqual([['a2', [1000103]]])
+  })
+
+  // The queue calls a row outdated when it is older than the newest one. A row that goes still tells when the last sync ran.
+  it('says when the newest open row was seen, one that goes included', async () => {
+    const older = {
+      ...ROW,
+      id: 'a2',
+      candidate_session_cm_ids: [1000103],
+      last_seen: '2026-11-02 10:00:00.000Z',
+    }
+    season([ROW, older], [1000101, 1000102])
+
+    const { rows, newestSeen } = await listAmbiguousSessionIssues(2026)
+
+    expect(rows.map((row) => row.id)).toEqual(['a2'])
+    expect(newestSeen).toBe(ROW.last_seen)
+  })
+
+  it('brings the row back as it was once the weekends are unmarked', async () => {
+    season([ROW], [1000101, 1000102])
+    expect((await listAmbiguousSessionIssues(2026)).rows).toEqual([])
+
+    season([ROW], [])
+    expect((await listAmbiguousSessionIssues(2026)).rows).toEqual([ROW])
+  })
+
+  it('keeps a weekend camp_sessions does not hold, and a row that names none', async () => {
+    const none = { ...ROW, id: 'a3', candidate_session_cm_ids: [] }
+    getFullList.mockImplementation((options: { filter?: string }) =>
+      Promise.resolve(options.filter?.includes('kind = "ambiguous_session"') ? [ROW, none] : [])
+    )
+    expect((await listAmbiguousSessionIssues(2026)).rows).toEqual([ROW, none])
+  })
 })
 
 describe('confirmSessionAttribution', () => {
@@ -535,103 +642,5 @@ describe('reorderLodgingAreas', () => {
     expect(update).toHaveBeenCalledTimes(2)
     expect(update).toHaveBeenNthCalledWith(1, 'a3', { sort_order: 1 })
     expect(update).toHaveBeenNthCalledWith(2, 'a1', { sort_order: 2 })
-  })
-})
-
-// ── Weekend status (kindred#2092) ─────────────────────────────────────────────
-//
-// STAFF-OWNED and derivable from nothing: CampMinder's Sessions API has no
-// status concept, so this is the one lodging table with no upstream at all.
-// The key is the PAIR (session_cm_id, year) — CampMinder reuses session ids
-// across years — and ABSENCE OF A ROW MEANS ACTIVE, which is why going back to
-// active DELETES rather than writing a second spelling of the same state.
-describe('setWeekendSessionStatus', () => {
-  it('creates a row keyed on the CampMinder id and the year', async () => {
-    getFullList.mockResolvedValue([])
-
-    await setWeekendSessionStatus(2026, 1000002, 'cancelled')
-
-    expect(collection).toHaveBeenCalledWith('lodging_session_status')
-    const [payload] = create.mock.calls[0] as [Record<string, unknown>]
-    expect(payload).toEqual({ session_cm_id: 1000002, year: 2026, status: 'cancelled' })
-  })
-
-  it('scopes the existing-row lookup to BOTH the weekend and the season', async () => {
-    // Without the year, a 2026 cancellation would find and overwrite the 2027
-    // row for the weekend that inherited the same CampMinder id.
-    getFullList.mockResolvedValue([])
-
-    await setWeekendSessionStatus(2026, 1000002, 'cancelled')
-
-    const [options] = getFullList.mock.calls[0] as [{ filter?: string }]
-    expect(options.filter).toContain('session_cm_id = 1000002')
-    expect(options.filter).toContain('year = 2026')
-  })
-
-  it('updates the existing row rather than creating a second one', async () => {
-    getFullList.mockResolvedValue([
-      { id: 'st_1', session_cm_id: 1000002, year: 2026, status: 'active' },
-    ])
-
-    await setWeekendSessionStatus(2026, 1000002, 'cancelled')
-
-    expect(create).not.toHaveBeenCalled()
-    expect(update).toHaveBeenCalledWith('st_1', { status: 'cancelled' })
-  })
-
-  it('DELETES the row when a weekend goes back to running', async () => {
-    // Absence is what "active" means, so storing `active` would be a second
-    // spelling of a state the empty table already expresses — the same shape
-    // `lodging_availability` uses for clearing an override.
-    getFullList.mockResolvedValue([
-      { id: 'st_1', session_cm_id: 1000002, year: 2026, status: 'cancelled' },
-    ])
-
-    await setWeekendSessionStatus(2026, 1000002, 'active')
-
-    expect(deleteRecord).toHaveBeenCalledWith('st_1')
-    expect(create).not.toHaveBeenCalled()
-    expect(update).not.toHaveBeenCalled()
-  })
-
-  it('writes nothing at all when a weekend with no row is set to running', async () => {
-    getFullList.mockResolvedValue([])
-
-    await setWeekendSessionStatus(2026, 1000002, 'active')
-
-    expect(create).not.toHaveBeenCalled()
-    expect(update).not.toHaveBeenCalled()
-    expect(deleteRecord).not.toHaveBeenCalled()
-  })
-
-  it('resolves a create race by updating the row the other writer won, rather than surfacing a raw PocketBase error', async () => {
-    // Read-then-write, not atomic (kindred#2092 finding 3): two staff
-    // cancelling the same weekend at once both see `existing` empty and both
-    // reach `create()`. The unique index on (session_cm_id, year) —
-    // 1500000142 — lets only one through; the loser must not hand
-    // `toast.error` a raw PocketBase 400. Its INTENT — mark the weekend
-    // `cancelled` — is still true once the winner's row exists, so the loser
-    // re-reads and updates that row instead of failing.
-    getFullList.mockResolvedValueOnce([]) // the initial read, before either write
-    create.mockRejectedValueOnce(new Error('Failed to create record.'))
-    getFullList.mockResolvedValueOnce([
-      { id: 'st_1', session_cm_id: 1000002, year: 2026, status: 'cancelled' },
-    ]) // the retry read, after the other writer's row landed
-
-    await expect(setWeekendSessionStatus(2026, 1000002, 'cancelled')).resolves.toBeUndefined()
-
-    expect(update).toHaveBeenCalledWith('st_1', { status: 'cancelled' })
-  })
-
-  it('still throws when create fails for a reason other than the race', async () => {
-    // The retry finds no row either — this was never a duplicate-key
-    // collision, so swallowing it would hide a real failure (permissions,
-    // network) behind a silent no-op.
-    getFullList.mockResolvedValueOnce([])
-    const error = new Error('Network error')
-    create.mockRejectedValueOnce(error)
-    getFullList.mockResolvedValueOnce([])
-
-    await expect(setWeekendSessionStatus(2026, 1000002, 'cancelled')).rejects.toThrow(error)
   })
 })

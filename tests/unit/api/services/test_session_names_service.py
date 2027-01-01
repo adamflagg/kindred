@@ -146,3 +146,36 @@ async def test_staff_type_change_and_clear_the_names_of_2022(pb: FakePB) -> None
         (2022, [{"cm_id": 2, "short_name": "Second", "tiny_name": "Two"}]),
         (2022, [{"cm_id": 2, "short_name": "", "tiny_name": ""}]),
     ]
+
+
+async def test_a_cancelled_session_needs_no_name_and_keeps_the_one_it_has(pb: FakePB) -> None:
+    """It has no boxes, so nothing asks for its name; taking the mark off brings the name back with it."""
+    marked = {"cancelled_at": "2028-03-05 18:30:00.000Z"}
+    pb.tables["camp_sessions"] = [
+        row(2028, 9100002, "Session 2", short_name="Session Two", names_given_for="Session 2", **marked),
+        row(2028, 9100003, "Session 3"),
+    ]
+    assert [b.session.cm_id for b in await service(pb).boxes(2028)] == [9100003]
+    with pytest.raises(SessionNamesError, match='a cancelled session is already "Session Two"'):
+        await service(pb).save(2028, {9100003: Names("Session Two", "")}, Editor(email="e@example.com", ip=""))
+    pb.tables["camp_sessions"][0]["cancelled_at"] = ""
+    assert [b.names.short for b in await service(pb).boxes(2028)] == ["Session Two", ""]
+
+
+@pytest.mark.parametrize(
+    ("names", "said"),
+    [
+        (Names("", "S3"), 'shows "Session 3", and that is a cancelled session\'s\\.'),
+        (Names("Third", ""), 'shows "Third", and that is a cancelled session\'s tiny name'),
+    ],
+)
+async def test_a_box_left_blank_says_when_the_name_it_shows_is_a_cancelled_sessions(
+    pb: FakePB, names: Names, said: str
+) -> None:
+    marked = {"cancelled_at": "2028-03-05 18:30:00.000Z"}
+    pb.tables["camp_sessions"] = [
+        row(2028, 9100002, "Session 2", short_name="Session 3", tiny_name="Third", **marked),
+        row(2028, 9100003, "Session 3", short_name="Three", tiny_name="S3"),
+    ]
+    with pytest.raises(SessionNamesError, match=said):
+        await service(pb).save(2028, {9100003: names}, Editor(email="e@example.com", ip=""))

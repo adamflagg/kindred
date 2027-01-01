@@ -1,4 +1,4 @@
-// Commit A for plan 04 (tables, Family Camp lodging admin): aliases, units and weekend status.
+// Commit A for plan 04 (tables, Family Camp lodging admin): aliases and units.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
@@ -23,27 +23,16 @@ vi.mock('../../services/lodgingCrud', () => ({
   confirmLodgingUnits: vi.fn(),
   createLodgingUnit: vi.fn(),
   updateLodgingUnit: vi.fn(),
-  setWeekendSessionStatus: vi.fn(),
 }))
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('../../components/admin/lodging/LodgingAreasDrawer', () => ({
   LodgingAreasDrawer: () => <div>AREAS DRAWER</div>,
 }))
 
-const sessionsQuery = {
-  data: undefined as unknown,
-  isLoading: false,
-  error: null as Error | null,
-}
-vi.mock('../../hooks/useWeekendRoster', () => ({
-  useWeekendSessions: () => sessionsQuery,
-}))
-
 Element.prototype.scrollIntoView = vi.fn()
 
 import { LodgingAliasesPanel } from '../../components/admin/lodging/LodgingAliasesPanel'
 import { LodgingUnitsPanel } from '../../components/admin/lodging/LodgingUnitsPanel'
-import { WeekendStatusPanel } from '../../components/admin/lodging/WeekendStatusPanel'
 import { CAPTURE_WAIT } from './wait'
 
 const ALIAS_ROWS = [
@@ -165,29 +154,6 @@ beforeEach(() => {
   listLodgingAliases.mockReset().mockResolvedValue(ALIAS_ROWS)
   listLodgingAreas.mockReset().mockResolvedValue(AREAS)
   listLodgingUnits.mockReset().mockResolvedValue(UNITS)
-  sessionsQuery.data = {
-    year: 2026,
-    sessions: [
-      {
-        session_id: 'sess_2',
-        session_cm_id: 1000002,
-        name: "Women's Weekend",
-        session_type: 'adult',
-        start_date: '2026-10-15 07:00:00.000Z',
-        end_date: '2026-10-18 07:00:00.000Z',
-        status: 'cancelled',
-      },
-      {
-        session_id: 'sess_1',
-        session_cm_id: 1000001,
-        name: 'Family Camp 1',
-        session_type: 'family',
-        start_date: '2026-05-22 07:00:00.000Z',
-        end_date: '2026-05-25 07:00:00.000Z',
-        status: 'active',
-      },
-    ],
-  }
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -208,10 +174,5 @@ describe('Family Camp lodging tables', () => {
     // One area folded and one open (with a building and its room), so each row kind is drawn.
     fireEvent.click(screen.getByRole('button', { name: /South Zone/ }))
     expectFixture('table', 'lodging-units-panel', tablesOf(container))
-  })
-
-  it('weekend-status-panel', () => {
-    const { container } = render(<WeekendStatusPanel />, { wrapper })
-    expectFixture('table', 'weekend-status-panel', tablesOf(container))
   })
 })

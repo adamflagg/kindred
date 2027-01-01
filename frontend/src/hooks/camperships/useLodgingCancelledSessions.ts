@@ -9,7 +9,7 @@ import { queryKeys } from '../../utils/queryKeys'
  * `session_cm_id`, `year`, `status` select active/cancelled; a missing row means running). CampMinder keeps such
  * sessions `is_active = 1`, so this staff-owned flag is the only signal (owner 10-07, open item 7). It drives a muted
  * "cancelled on the lodging board" tag only, never a pre-checked Not running. Any signed-in user may list it.
- * App cache defaults; `WeekendStatusPanel`'s write invalidates the `weekend-sessions` prefix this key sits under.
+ * App cache defaults; the cancellation mode's Save (`useMarkCancelled`) refreshes every read.
  * #3048 is where this, `is_active` and the rules' not-running list become one per-season record.
  */
 export function useLodgingCancelledSessions(year: number): ReadonlySet<number> | undefined {

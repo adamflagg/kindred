@@ -4,6 +4,7 @@ import { pb } from '../lib/pocketbase'
 import { sortSessionsByDate } from '../utils/sessionUtils'
 import { queryKeys, userDataOptions } from '../utils/queryKeys'
 import { useAuth } from '../contexts/AuthContext'
+import { runningOnly } from '../utils/cancelled'
 import { liveOnly } from '../utils/retired'
 import {
   getSummerWindow,
@@ -19,15 +20,17 @@ export type AdminSession = Record<string, unknown> & {
   start_date: string
   end_date: string
   retired_at?: string | null
+  cancelled_at?: string | null
 }
 
 /** An AdminSession with the Manage > Registration section it is listed under. */
 export type AdminSessionWithSection = AdminSession & { section: RegistrationSection }
 
 /**
- * Every session Manage > Registration lists: all session types, live (not retired), and not hidden (`hidden`: the
- * cm_ids the season-facts read marks `placeholder`, the holders; undefined removes none). A not-running or cancelled
- * session is listed, read-only, by the card (owner: "hide retired, read only cancelled").
+ * Every session Manage > Registration lists: all session types, live (not retired), not cancelled, and not hidden
+ * (`hidden`: the cm_ids the season-facts read marks `placeholder`, the holders; undefined removes none). A not-running
+ * session is listed, read-only, by the card. A cancelled one is only in the card's cancellation mode (owner,
+ * 2026-12-31), which has a read of its own.
  * Each carries its `section` (utils/sessionTypePredicates `registrationSection`).
  *
  * The read is the year's whole `camp_sessions` and the shaping is a `select`, so the key stays one per year.
@@ -37,11 +40,11 @@ export function useAdminSessions(year: number, hidden?: ReadonlySet<number>) {
 
   const select = useCallback(
     (all: AdminSession[]): AdminSessionWithSection[] => {
-      // The window is a fact about the season, so every main bounds it, retired or not. Only then is a session
-      // CampMinder no longer returns hidden: the card offers sessions to configure (PERSON-RETIRE, OD-08 "the
+      // The window is a fact about the season, so every main bounds it, retired, cancelled or neither. Only then is a
+      // session CampMinder no longer returns hidden: the card offers sessions to configure (PERSON-RETIRE, OD-08 "the
       // mix"; utils/retired.ts).
       const summerWindow = getSummerWindow(all)
-      const listed = liveOnly(all).filter((s) => !hidden?.has(s.cm_id))
+      const listed = runningOnly(liveOnly(all)).filter((s) => !hidden?.has(s.cm_id))
       return sortSessionsByDate(
         listed.map((s) => ({ ...s, section: registrationSection(s, summerWindow) }))
       )

@@ -18,7 +18,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any, Final
 
-from api.constants.collections import LODGING_SESSION_STATUS, SESSION_LINEAGES
+from api.constants.collections import SESSION_LINEAGES
 from api.services.financial_aid_decisions_repository import FinancialAidDecisionsRepository
 from api.services.pb_read import pb_read_all
 from api.utils.pb_filters import pb_escape
@@ -168,7 +168,7 @@ class SeasonFactsRepository:
 
     async def fetch(self, year: int) -> SeasonFacts:
         """The season's facts: its deadline (no row, or a blank value, is no deadline) and the price of every
-        camp_sessions row of the year, retired ones included (a request on a retired session still prices).
+        camp_sessions row of the year, retired and cancelled ones included (a request on one still prices).
 
         Every pricing read hydrates with these, so an AG session's prices here are its parent's (owner 2026-12-18) and
         an Adult Reg's its weekend's (2026-12-23), their own stored ones ignored (`inherited_prices`)."""
@@ -255,15 +255,6 @@ class SeasonFactsRepository:
                 self.pb.collection("camp_sessions"), {"filter": f"year >= {int(first)} && year <= {int(year)}"}
             )
         return holder_ids(rows, sessions, year)
-
-    async def fetch_cancelled_cm_ids(self, year: int) -> frozenset[int]:
-        """The year's sessions the lodging board marked cancelled (`lodging_session_status`; no row means running).
-
-        A failed read raises (the GET answers an error): a silent empty set would offer a cancelled weekend's fees."""
-        rows = await pb_read_all(
-            self.pb.collection(LODGING_SESSION_STATUS), {"filter": f'year = {int(year)} && status = "cancelled"'}
-        )
-        return frozenset(int(r.session_cm_id) for r in rows)
 
     async def fetch_session_types(self, year: int) -> dict[int, str]:
         """Each camp_sessions row's session_type by cm_id (the carry-over expands a teen program's fee over these).

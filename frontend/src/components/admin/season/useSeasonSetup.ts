@@ -88,8 +88,8 @@ export interface SaveOutcome {
 
 export function useSeasonSetup(year: number) {
   const queryClient = useQueryClient()
-  // The season read says which sessions are holders (hidden), not running or cancelled on the lodging board (both
-  // read-only), all read server-side, so a registrar without the aid or lodging permissions sees what finance sees.
+  // The season read says which sessions are holders (hidden) and not running (read-only), both read server-side, so a
+  // registrar without the aid permissions sees what finance sees.
   const factsRead = useSeasonFacts(year)
   const facts = factsRead.data
   const holders = useMemo(
