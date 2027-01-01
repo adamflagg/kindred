@@ -3,10 +3,7 @@
 Covers `_save_bunk_requests` creating new records with a primary source link,
 and SourceLinkRepository initialization.
 
-Note: cross-run DB merge (`_merge_into_existing` + the deduplicator's
-`check_database` path) was removed — duplicate avoidance is handled upstream by
-content-hash change detection (clears `processed` on change) plus granular
-clear-then-recreate, so the save path always creates.
+Joining with the requests of earlier runs is in ../test_one_request.py.
 """
 
 import sys
