@@ -672,7 +672,7 @@ The system has **two layers of delta detection**:
 
 A camper no longer enrolled is not covered: theirs still go.
 
-**Deleting a merged request frees the other one** (`pocketbase/bunk_requests/merged_away.go`). Staff merge two requests by hiding one behind the other (`merged_into`), and the processor joins two the same way. When the kept one is deleted, the hidden one is shown again. When the hidden one is deleted, its question leaves the kept one's `source_fields`, `merged_sources` and source links, and a request the processor joined gives back what it took from that answer (a higher confidence, a status a fuller name had settled).
+**Deleting a merged request frees the other one** (`pocketbase/bunk_requests/merged_away.go`). Staff merge two requests by hiding one behind the other (`merged_into`), and the processor joins two the same way. When the kept one is deleted, the hidden one is shown again. When the hidden one is deleted, its question leaves the kept one's `source_fields`, `merged_sources` and source links, and a request the processor joined gives back what it took from that answer (a higher confidence, a status a fuller name had settled), unless another answer still behind it says the same.
 
 ### Which Session a Request Counts In
 
@@ -784,7 +784,7 @@ The key varies by request type:
 | BUNK_WITH / NOT_BUNK_WITH | `(requester, target, type, "", year, session)` | Yes — empty source_field | Same requester→target pair from bunk_with and bunking_notes is one request. A hard separation (staff's, or one made by hand) has a key of its own, so it is never joined with a softer one |
 | Placeholders | `key = None` | N/A | Bypass dedup entirely |
 
-When requests share a key, the one that leads is chosen by `SOURCE_FIELD_PRIORITY` (the form and by hand, then staff's "do not bunk with", then the two staff notes, then the dropdown), then by confidence, then by the order the questions are read in (`strongest_first`). `join()` lists every answer in `merged_sources`.
+When requests share a key, the one that leads is chosen by `SOURCE_FIELD_PRIORITY` (the form and by hand, then staff's "do not bunk with", then the two staff notes, then the dropdown), then by confidence, then by the order the questions are read in (`strongest_first`). An old staff note (`stale_dated_note`) never leads a current answer. `join()` lists every answer in `merged_sources`.
 
 **AGE_PREFERENCE cross-field dedup:** If `bunk_with` produces AGE_PREFERENCE OLDER (AI-parsed from "I want older kids") and `socialize_with` also produces AGE_PREFERENCE OLDER (dropdown), both hit the AGE_PREFERENCE branch first (type check precedes source_field check), get the same key, and deduplicate correctly.
 

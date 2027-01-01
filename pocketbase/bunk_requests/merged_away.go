@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
@@ -90,8 +91,14 @@ func freeMerged(app core.App, gone *core.Record, behind []*core.Record) error {
 		return fmt.Errorf("find request %s: %w", keptID, err)
 	}
 	moved := make([]string, 0, len(behind))
+	byProcessor := metadataOf(gone)[JoinedIntoKey] == keptID
 	for _, r := range behind {
 		r.Set("merged_into", keptID)
+		// Still the processor's own doing, unless staff had merged the one in between.
+		if metadata := metadataOf(r); byProcessor && metadata[JoinedIntoKey] == gone.Id {
+			metadata[JoinedIntoKey] = keptID
+			r.Set("metadata", metadata)
+		}
 		if saveErr := app.Save(r); saveErr != nil {
 			return fmt.Errorf("move request %s from deleted %s: %w", r.Id, gone.Id, saveErr)
 		}
@@ -131,12 +138,9 @@ func takeOff(app core.App, kept *core.Record, leaving []string, alsoChange func(
 		return slices.Contains(leaving, f)
 	}))
 
-	metadata := map[string]any{}
-	if readErr := kept.UnmarshalJSONField("metadata", &metadata); readErr != nil || metadata == nil {
-		metadata = map[string]any{}
-	}
+	metadata := metadataOf(kept)
 	before, _ := json.Marshal(metadata)
-	takeBack(kept, metadata, leaving)
+	takeBack(kept, metadata, leaving, still)
 	alsoChange(metadata)
 	if after, _ := json.Marshal(metadata); !bytes.Equal(before, after) {
 		kept.Set("metadata", metadata)
@@ -161,8 +165,9 @@ func takeOff(app core.App, kept *core.Record, leaving []string, alsoChange func(
 }
 
 // takeBack undoes what the request that leads took from the answers that leave it, as take_apart and
-// join do in deduplicator.py. On a request staff worked on only the list of answers gets shorter.
-func takeBack(kept *core.Record, metadata map[string]any, leaving []string) {
+// join do in deduplicator.py. What another request still behind it says as well stays, now as that one's.
+// On a request staff worked on only the list of answers gets shorter.
+func takeBack(kept *core.Record, metadata map[string]any, leaving []string, still []*core.Record) {
 	leaves := func(field any) bool {
 		name, _ := field.(string)
 		return slices.Contains(leaving, name)
@@ -179,6 +184,7 @@ func takeBack(kept *core.Record, metadata map[string]any, leaving []string) {
 		return
 	}
 
+	staying := strongestFirst(still, sources)
 	taken, _ := metadata[BeforeJoinKey].(map[string]any)
 	added, _ := taken["added"].(map[string]any)
 	for key, field := range added {
@@ -187,17 +193,31 @@ func takeBack(kept *core.Record, metadata map[string]any, leaving []string) {
 		}
 		delete(added, key)
 		delete(metadata, key)
+		for _, r := range staying {
+			if value, says := metadataOf(r)[key]; says {
+				metadata[key], added[key] = value, r.GetString("source_field")
+				break
+			}
+		}
 		if column := metadataColumns[key]; column != "" {
-			kept.Set(column, nil)
+			kept.Set(column, metadata[key])
 		}
 	}
 	if leaves(taken["fuller_name_by"]) {
 		delete(taken, "fuller_name_by")
 		delete(metadata, "fuller_name")
+		if i := slices.IndexFunc(staying, givesFullerName); i >= 0 {
+			taken["fuller_name_by"] = staying[i].GetString("source_field")
+			metadata["fuller_name"] = metadataOf(staying[i])["target_name"]
+		}
 	}
 	if name, _ := taken["name"].(map[string]any); leaves(name["by"]) {
-		delete(taken, "name")
-		waitAgain(kept, metadata, name)
+		if i := slices.IndexFunc(staying, settlesName); i >= 0 {
+			settleBy(kept, name, staying[i])
+		} else {
+			delete(taken, "name")
+			waitAgain(kept, metadata, name)
+		}
 	}
 	surest := 0.0
 	for _, source := range sources {
@@ -213,6 +233,43 @@ func takeBack(kept *core.Record, metadata map[string]any, leaving []string) {
 		for _, key := range writtenByAJoin {
 			delete(metadata, key)
 		}
+	}
+}
+
+// strongestFirst puts the requests in the order the one they are behind lists their answers in.
+func strongestFirst(requests []*core.Record, sources []any) []*core.Record {
+	place := func(r *core.Record) int {
+		return slices.IndexFunc(sources, func(source any) bool {
+			answer, _ := source.(map[string]any)
+			return answer["source_field"] == r.GetString("source_field")
+		})
+	}
+	return slices.SortedStableFunc(slices.Values(requests), func(a, b *core.Record) int { return place(a) - place(b) })
+}
+
+// settlesName reports whether the request says enough of the name to settle one that waits with a first name
+// alone (_settle_by_full_name in deduplicator.py).
+func settlesName(r *core.Record) bool {
+	_, waits := metadataOf(r)["first_name_not_enough"]
+	return !waits && r.GetString("disposition_reason") != "stale_dated_note"
+}
+
+// givesFullerName is _note_fuller_name in deduplicator.py.
+func givesFullerName(r *core.Record) bool {
+	written, _ := metadataOf(r)["target_name"].(string)
+	sure := r.GetString("status") == statusResolved || r.GetString("disposition_reason") == "boy_and_girl"
+	return sure && len(strings.Fields(written)) > 1
+}
+
+// settleBy has another answer's request settle the name from now on. An enrollment job may have changed the
+// status since the join, and then that stands.
+func settleBy(kept *core.Record, name map[string]any, other *core.Record) {
+	name["by"] = other.GetString("source_field")
+	now, _ := name["now"].([]any)
+	if len(now) == 2 && kept.GetString("status") == now[0] && kept.GetString("disposition_reason") == now[1] {
+		kept.Set("status", other.GetString("status"))
+		kept.Set("disposition_reason", other.GetString("disposition_reason"))
+		name["now"] = []any{other.GetString("status"), other.GetString("disposition_reason")}
 	}
 }
 
@@ -245,6 +302,15 @@ func unlink(app core.App, keptID string, leaving []string) error {
 		}
 	}
 	return nil
+}
+
+// metadataOf reads the metadata object; empty when unset or not an object.
+func metadataOf(r *core.Record) map[string]any {
+	metadata := map[string]any{}
+	if err := r.UnmarshalJSONField("metadata", &metadata); err != nil || metadata == nil {
+		return map[string]any{}
+	}
+	return metadata
 }
 
 func mergedInto(app core.App, id string) ([]*core.Record, error) {

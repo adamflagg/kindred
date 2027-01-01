@@ -44,6 +44,7 @@ SOURCE_FIELD_PRIORITY = {
 }
 
 RequestKey = tuple[int, int | None, RequestType, str, int, int]
+STALE_NOTE = "stale_dated_note"  # the reason an old staff note is declined with (disposition_rules.py)
 HARD_SEPARATION = "hard_mnt"  # the fourth part of a hard separation's key; empty for every other request
 
 # What a join itself writes into the metadata of the request that leads
@@ -99,8 +100,17 @@ def request_key(request: BunkRequest) -> RequestKey:
     )
 
 
+def source_rank(request: BunkRequest) -> int:
+    """SOURCE_FIELD_PRIORITY, with an old note last: the rules declined it for its age, so no current answer may be
+    hidden behind it. Once staff have worked on it, it counts like any other."""
+    declined_for_its_age = request.status == RequestStatus.DECLINED and request.disposition_reason == STALE_NOTE
+    if declined_for_its_age and not request.staff_touched:
+        return 0
+    return SOURCE_FIELD_PRIORITY.get(request.source_field, 0)
+
+
 def strongest_first(requests: Iterable[BunkRequest]) -> list[BunkRequest]:
-    """By SOURCE_FIELD_PRIORITY (materiality rank), then confidence, then the order the questions are read in.
+    """By source_rank (materiality), then confidence, then the order the questions are read in.
 
     The last one only so that two notes that tie end the same whichever was read first.
     """
@@ -108,7 +118,7 @@ def strongest_first(requests: Iterable[BunkRequest]) -> list[BunkRequest]:
     def strength(request: BunkRequest) -> tuple[int, float, int]:
         field = request.source_field
         asked = ALL_PROCESSING_FIELDS.index(field) if field in ALL_PROCESSING_FIELDS else len(ALL_PROCESSING_FIELDS)
-        return SOURCE_FIELD_PRIORITY.get(field, 0), request.confidence_score, -asked
+        return source_rank(request), request.confidence_score, -asked
 
     return sorted(requests, key=strength, reverse=True)
 
@@ -363,7 +373,7 @@ class Deduplicator:
         if FIRST_NAME_NOT_ENOUGH not in primary.metadata:
             return None
         for other in duplicates:
-            if FIRST_NAME_NOT_ENOUGH not in other.metadata and other.disposition_reason != "stale_dated_note":
+            if FIRST_NAME_NOT_ENOUGH not in other.metadata and other.disposition_reason != STALE_NOTE:
                 was = [primary.status.value, primary.disposition_reason]
                 note = primary.metadata.pop(FIRST_NAME_NOT_ENOUGH)
                 primary.status, primary.disposition_reason = other.status, other.disposition_reason

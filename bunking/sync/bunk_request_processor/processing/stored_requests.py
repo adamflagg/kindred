@@ -26,6 +26,7 @@ from .deduplicator import (
     Deduplicator,
     RequestKey,
     request_key,
+    source_rank,
     source_record,
     strongest_first,
     take_apart,
@@ -87,7 +88,7 @@ def _declined_separation(
     A hard separation has a key of its own, so that nothing softer takes its place. Once staff have declined it there is
     none in force, and the note would bring it back. What a family asks for itself stays a request of its own.
     """
-    if any(_rank(r) >= SOURCE_FIELD_PRIORITY[SourceField.STAFF_NOT_BUNK_WITH] for r in asked):
+    if any(source_rank(r) >= SOURCE_FIELD_PRIORITY[SourceField.STAFF_NOT_BUNK_WITH] for r in asked):
         return []
     hard = same_wish.get((*key[:3], HARD_SEPARATION, *key[4:]), []) if not key[3] else []
     return [
@@ -124,8 +125,11 @@ def _beside_stored(
 
     behind = _by((s for s in stored if s.request.merged_into), lambda s: s.request.merged_into)
     staffs = [s for s in live if s.staff_work or any(h.staff_work for h in behind.get(s.request.id, []))]
+    if staffs and not asked:
+        _finish_hiding(live, result)
+        return []
     if staffs:
-        return _beside_staffs_own(asked, _strongest(staffs), deduplicator, result) if asked else []
+        return _beside_staffs_own(asked, _strongest(staffs), deduplicator, result)
     if not asked and len(live) == 1:
         return []
 
@@ -178,7 +182,7 @@ def _beside_staffs_own(
     """Join the run's requests with the one staff worked on. Returns those that are not the same wish after all."""
     staffs_own = staffs.request
     result.stored_as[str(staffs_own.id)] = deepcopy(staffs_own)
-    if _rank(strongest_first(asked)[0]) > _rank(staffs_own):
+    if source_rank(strongest_first(asked)[0]) > source_rank(staffs_own):
         joined = deduplicator.deduplicate_batch(asked)
         result.absorbed += [r for group in joined.duplicate_groups for r in group.duplicates]
         _lead_staffs_own(joined.kept_requests[0], staffs_own)
@@ -197,8 +201,19 @@ def _beside_staffs_own(
     return rest
 
 
-def _rank(request: BunkRequest) -> int:
-    return SOURCE_FIELD_PRIORITY.get(request.source_field, 0)
+def _finish_hiding(live: list[StoredRequest], result: JoinedBatch) -> None:
+    """Hide staff's request behind the stronger one that an earlier run saved, when that run could not.
+
+    The stronger one lists staff's answer already (_lead_staffs_own).
+    """
+    requests = [s.request for s in live]
+    for leader in requests:
+        listed = leader.source_fields or []
+        unhidden = [r for r in requests if r.source_field in listed and source_rank(r) < source_rank(leader)]
+        if unhidden:
+            result.stored_as |= {str(request.id): deepcopy(request) for request in (leader, *unhidden)}
+            leader.behind = unhidden
+            result.kept.append(leader)
 
 
 def _go_behind_staffs_own(requests: list[BunkRequest], staffs_own: BunkRequest) -> None:

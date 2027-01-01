@@ -8,6 +8,7 @@ in tests/integration/pocketbase/test_one_request_comes_apart.py.
 import itertools
 import json
 from collections import defaultdict
+from dataclasses import replace
 from typing import Any
 from unittest.mock import Mock
 
@@ -209,6 +210,36 @@ def test_a_friend_named_twice_in_one_answer_keeps_the_surer_reading() -> None:
     night(store, ask(INTERNAL, confidence=0.85))
     (one,) = live(store)
     assert (one["confidence_score"], one["source_fields"]) == (0.9, STRONGEST_FIRST[:1] + [INTERNAL, NOTES])
+
+
+@pytest.mark.parametrize("apart", [True, False], ids=["read in two runs", "read in one"])
+@pytest.mark.parametrize("old_first", [True, False])
+@pytest.mark.parametrize(
+    ("old", "current"),
+    [(age(NOTES, "younger"), age(DROPDOWN, "younger")), (ask(NOTES, confidence=0.99), ask(INTERNAL))],
+    ids=["the family's dropdown", "a note of this year"],
+)
+def test_an_old_note_never_leads_a_current_answer(
+    old: BunkRequest, current: BunkRequest, old_first: bool, apart: bool
+) -> None:
+    """The rules declined it for its age. Leading, it would take the answer that counts out of sight."""
+    store = _Store()
+    old = replace(old, status=DECLINED, disposition_reason="stale_dated_note", metadata={**old.metadata})
+    current = replace(current, metadata={**current.metadata})
+    answers = [old, current] if old_first else [current, old]
+    for run in [[answer] for answer in answers] if apart else [answers]:
+        night(store, *run)
+    (one,) = live(store)
+    assert (one["source_field"], one["status"]) == (current.source_field, "resolved")
+
+
+def test_an_old_note_goes_behind_what_staff_did_with_the_dropdown() -> None:
+    store = _Store()
+    night(store, age(DROPDOWN, "younger"))
+    of(store, DROPDOWN).update(_touched("pending"))
+    night(store, replace(age(NOTES, "younger"), status=DECLINED, disposition_reason="stale_dated_note"))
+    (one,) = live(store)
+    assert (one["source_field"], one["status"]) == (DROPDOWN, "pending")
 
 
 @pytest.mark.parametrize(("first", "second"), [(STAFF_NOT, FORM), (FORM, STAFF_NOT), (STAFF_NOT, NOTES)])
@@ -518,3 +549,25 @@ def test_a_request_that_could_not_be_hidden_is_joined_by_the_next_run() -> None:
     night(store, ask(FORM))
     (one,) = live(store)
     assert one["source_field"] == FORM
+
+
+@pytest.mark.parametrize(("staff", "shown"), [("resolved", "resolved"), ("declined", "pending")])
+def test_staffs_own_request_that_could_not_be_hidden_is_hidden_by_the_next_run(staff: str, shown: str) -> None:
+    store = _Store()
+    night(store, ask(NOTES))
+    of(store, NOTES).update(_touched(staff))
+    table = type(store.collection("bunk_requests"))
+    write = table.update
+    table.update = Mock(side_effect=RuntimeError("busy"))  # type: ignore[method-assign]
+    try:
+        run = night(store, ask(FORM))
+    finally:
+        table.update = write  # type: ignore[method-assign]
+    assert f"answer {FORM}" in run._failed_source_request_ids
+
+    night(store, ask(FORM))
+
+    (one,) = live(store)
+    assert (one["source_field"], one["status"]) == (FORM, shown)
+    assert (of(store, NOTES)["merged_into"], of(store, NOTES)["status"]) == (one["id"], staff)
+    assert links(store) == {(FORM, FORM, True), (FORM, NOTES, False)}

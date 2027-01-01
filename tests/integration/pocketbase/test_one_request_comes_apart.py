@@ -188,6 +188,40 @@ async def test_one_of_two_notes_that_goes_leaves_the_other(camper: JoinedCamper)
     assert camper.shown() == {FORM: (*WAITS, 0.9)}
 
 
+async def test_the_other_note_still_says_who_was_meant(camper: JoinedCamper) -> None:
+    """Both notes give the full name. The form must not wait again because one of them goes."""
+    sure = ask(NOTES, confidence=0.95, parse_notes="from the one")
+    less = ask(INTERNAL, confidence=0.92, parse_notes="from the other")
+    camper.night(_first_name_alone(FORM), sure, less)
+
+    camper.answer_goes(NOTES)
+
+    left = camper.rows()[FORM]
+    assert camper.shown() == {FORM: (*MATCHED, 0.92)}
+    assert left.parse_notes == "from the other"
+    alone = JoinedCamper(camper.scratch, camper.routes)
+    less = ask(INTERNAL, confidence=0.92, parse_notes="from the other")
+    alone.night(_first_name_alone(FORM), less)
+    for note in ("fuller_name", "before_join", "merged_sources"):
+        assert left.metadata[note] == alone.rows()[FORM].metadata[note], "as if only that note had ever been there"
+
+    camper.answer_goes(INTERNAL)
+    assert camper.shown() == {FORM: (*WAITS, 0.9)}
+
+
+async def test_one_the_sync_hid_is_not_taken_for_staffs_when_the_one_before_it_goes(camper: JoinedCamper) -> None:
+    camper.night(ask(NOTES), ask(INTERNAL, confidence=0.8))
+    note = camper.rows()[NOTES]
+    camper.pb.collection("bunk_requests").update(note.id, {"status": "declined", "staff_touched": True})
+    camper.night(ask(FORM))
+
+    camper.answer_goes(NOTES)
+
+    rows = camper.rows()
+    assert rows[INTERNAL].merged_into == rows[FORM].id
+    assert rows[INTERNAL].metadata["joined_into"] == rows[FORM].id
+
+
 @pytest.mark.parametrize("status", ["declined", "resolved"])
 async def test_a_note_behind_staffs_own_request_comes_and_goes_and_changes_nothing(
     camper: JoinedCamper, status: str
