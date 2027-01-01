@@ -14,13 +14,10 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from bunking.sync.bunk_request_processor.core.models import Person
 from bunking.sync.bunk_request_processor.integration.ai_schemas import AIDisambiguationResponse
 from bunking.sync.bunk_request_processor.integration.batch_processor import BatchProcessor
 from bunking.sync.bunk_request_processor.integration.openai_provider import OpenAIProvider
-from bunking.sync.bunk_request_processor.resolution.interfaces import ResolutionResult
 
-from .social import test_social_graph
 from .test_changed_answers import _no_ai  # noqa: F401 — autouse here too
 from .test_first_name_alone_waits import BOY_AND_GIRL, _Summer
 from .test_friend_in_second_session import (
@@ -35,7 +32,7 @@ CASTELLANOS = [
     {"first": "Desmond", "last": "Castellanos", "relationship": "Father"},
 ]
 FACTS: dict[str, Any] = {
-    "school": "Riverside Elementary",
+    "school": "Ambergrove Elementary",
     "normalized_city": "Oakland, CA",
     "address_city": "Oakland",
     "address_state": "CA",
@@ -80,7 +77,7 @@ async def test_a_list_with_one_child_says_what_it_always_said(prompts: list[str]
 
     [prompt] = prompts
     assert _children_told(prompt) == [
-        "1. Quiana Voss (ID: 1003) - School: Riverside Elementary, Grade: 5, City: Oakland, CA, "
+        "1. Quiana Voss (ID: 1003) - School: Ambergrove Elementary, Grade: 5, City: Oakland, CA, "
         "Congregation: Temple Example"
     ]
 
@@ -89,16 +86,16 @@ async def test_a_list_with_one_child_says_what_it_always_said(prompts: list[str]
 async def test_a_list_of_several_children_says_what_it_always_said(prompts: list[str]) -> None:
     camp = _Summer()
     camp.child(QUIANA, "Quiana Voss", **FACTS)
-    camp.child(TARIQ, "Quiana Lomax", **FACTS | {"school": "Lakeside School"}, grade=4)
+    camp.child(TARIQ, "Quiana Lomax", **FACTS | {"school": "Bluestem Elementary"}, grade=4)
     camp.says("Quiana")
 
     await _run(camp)
 
     [prompt] = prompts
     assert sorted(line[3:] for line in _children_told(prompt)) == [
-        "Quiana Lomax (ID: 1004) - School: Lakeside School, Grade: 4, Social distance: 999, Mutual friends: 0 "
+        "Quiana Lomax (ID: 1004) - School: Bluestem Elementary, Grade: 4, Social distance: 999, Mutual friends: 0 "
         "[Found by: social_graph_analysis]",
-        "Quiana Voss (ID: 1003) - School: Riverside Elementary, Grade: 5, Social distance: 999, Mutual friends: 0 "
+        "Quiana Voss (ID: 1003) - School: Ambergrove Elementary, Grade: 5, Social distance: 999, Mutual friends: 0 "
         "[Found by: social_graph_analysis]",
     ]
 
@@ -166,16 +163,28 @@ async def test_a_parents_last_name_settles_it_and_a_first_name_alone_still_waits
 
 
 @pytest.mark.asyncio
-async def test_the_last_name_check_after_the_ai_still_knows_the_parents() -> None:
-    """The friend links rebuild each child. What the AI isn't told, the check on its pick needs."""
-    here = Person(cm_id=1, first_name="Maggie", last_name="Mirzoyan", gender="F", parent_names=CASTELLANOS)
-    other = Person(cm_id=2, first_name="Maggie", last_name="Voss", gender="F")
-    graph = test_social_graph.TestEnhanceResolution._graph_of_a_girl(here, other)
+async def test_a_parents_name_that_only_sounds_alike_does_not_decline_for_a_child_elsewhere(prompts: list[str]) -> None:
+    """ "Castro" sounds like Castor, the parent of a Quiana of another session. That is too little to decline on."""
+    camp = _Summer()
+    camp.child(QUIANA, "Quiana Voss")
+    camp.child(TARIQ, "Quiana Lomax", SECOND, parent_names=[{"first": "Desmond", "last": "Castor"}])
+    camp.says("Quiana Castro")
 
-    result = await graph.enhance_resolution(
-        resolution=ResolutionResult(candidates=[here, other], confidence=0.5, method="exact_match"),
-        requester_cm_id=100,
-        session_cm_id=1000,
-    )
+    await _run(camp)
 
-    assert [sorted(c.parent_last_names) for c in result.candidates or []] == [["Birdsong", "Castellanos"], []]
+    assert len(prompts) == 1
+    [(child, status, _)] = camp.pilars()
+    assert (child < 0, status) == (True, "pending")
+
+
+@pytest.mark.asyncio
+async def test_a_nickname_with_a_misspelled_last_name_still_goes_to_the_ai(prompts: list[str]) -> None:
+    """Margaret Castellanos and her father share the last name: it is hers that is misspelled, not a parent's."""
+    camp = _Summer()
+    camp.child(MARGARET, "Margaret Castellanos", **FACTS)
+    camp.says("Maggie Castelanos")
+
+    await _run(camp)
+
+    [prompt] = prompts
+    assert "Margaret Castellanos" in _children_told(prompt)[0]

@@ -428,7 +428,7 @@ If no fast path resolved the name, try strategies in order. First confident matc
 #### Strategy 1: Exact Match (`resolution/strategies/exact_match.py`)
 
 - First+Last name DB lookup (case-insensitive)
-- Parent surname fallback: "Emma Smith" matches "Emma Johnson" if parent is Smith. The later strategies still look for a child who fits by her own name ("Emily Smith"): the one in the requester's session is meant (else the one in another session of the requester), and if both are, both stay as candidates for the friend graph, then staff (the AI is not asked)
+- Parent surname fallback: "Emma Smith" matches "Emma Johnson" if parent is Smith. The later strategies still look for a child who fits by her own name ("Emily Smith"): the one in the requester's session is meant (else the one in another session of the requester), and if both are, both stay as candidates for the friend graph, then staff (the AI is not asked). A parent's name that only sounds alike (phonetic step) counts for a child of the requester's own sessions only, and not for a child whose own last name sounds like it
 - Session validation:
 
 | Scenario | Confidence |
@@ -493,7 +493,7 @@ For cases still ambiguous after the pipeline, if NetworkX analyzer is configured
 
 - Analyze social connections between requester and candidates
 - Smart resolve if connection strength margin ≥ 0.1 between candidates
-- Otherwise rank all candidates, the requester's session in front, then whoever asked for the requester, then by social score, and only then keep ten for the model. Children of other sessions stay, lower (#866). Phase 2's own first-name lists are cut the same way. Having asked back only moves a child up the list; it adds no score, so it never settles a name without review
+- Otherwise rank all candidates, the requester's session in front, then whoever asked for the requester, then by social score, and only then keep ten for the model. Children of other sessions stay, lower (#866). Phase 2's own first-name lists are cut the same way, with the requester herself last. Having asked back only moves a child up the list; it adds no score, so it never settles a name without review
 
 ### Disposition Rules
 
@@ -584,7 +584,7 @@ For each ambiguous resolution:
     │
     └─ Results:
         ├─ AI ranks candidates (ranked_selections):
-        │   ├─ JW re-ranker checks the picks against the SAME 10 the model saw, by the child's last name or a parent's
+        │   ├─ JW re-ranker checks the picks against the SAME 10 the model saw
         │   ├─ First-name-only target: confidence capped at 0.50
         │   └─ method="ai_disambiguation"
         │

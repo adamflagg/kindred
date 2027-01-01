@@ -525,11 +525,15 @@ class Phase2ResolutionService:
                 if not candidates:
                     continue
 
-                # Rank, then cap: the children of other sessions stay, lower (#866)
+                # Rank, then cap: the children of other sessions stay, lower (#866), and the requester herself last
                 session = parse_request.session_cm_id
                 asked_back = asked_for.get(parse_request.requester_cm_id, set())
                 candidates.sort(
-                    key=lambda p: (session not in self._person_sessions.get(p.cm_id, []), p.cm_id not in asked_back)
+                    key=lambda p: (
+                        p.cm_id == parse_request.requester_cm_id,
+                        session not in self._person_sessions.get(p.cm_id, []),
+                        p.cm_id not in asked_back,
+                    )
                 )
                 candidates = candidates[:MAX_CANDIDATES]
 

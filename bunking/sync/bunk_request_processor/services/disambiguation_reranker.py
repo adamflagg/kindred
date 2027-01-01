@@ -1,7 +1,7 @@
 """Disambiguation JW Re-ranker
 
 Post-AI validation step that checks each ranked candidate's last name
-(or a parent's, if that is closer) against the Phase 1 parsed name using Jaro-Winkler similarity.
+against the Phase 1 parsed name using Jaro-Winkler similarity.
 Candidates with JW < JW_LAST_NAME_FLOOR are filtered out.
 First-name-only targets use AI's top pick but confidence is capped.
 """
@@ -106,8 +106,7 @@ def rerank_disambiguation_candidates(
         person = person_by_id.get(cm_id)
         if person is None:
             continue
-        # A family may write a parent's last name for the child's
-        jw = max(_last_name_jw_score(parsed.last, last) for last in (person.last_name, *person.parent_last_names))
+        jw = _last_name_jw_score(parsed.last, person.last_name)
         if jw >= JW_LAST_NAME_FLOOR:
             passing.append((person, jw, ai_conf))
 
@@ -126,7 +125,7 @@ def rerank_disambiguation_candidates(
         ai_confidence=best_ai_conf,
         jw_score=best_jw,
         reasoning=(
-            f"JW last-name score {best_jw:.2f} for '{parsed.last}' vs '{best_person.last_name}' or a parent's; "
+            f"JW last-name score {best_jw:.2f} for '{parsed.last}' vs '{best_person.last_name}'; "
             f"ai_conf={best_ai_conf:.2f}, final_conf={final_confidence:.2f}"
         ),
     )

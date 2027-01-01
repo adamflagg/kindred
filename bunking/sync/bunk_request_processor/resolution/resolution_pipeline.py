@@ -130,7 +130,8 @@ class ResolutionPipeline:
 
         "Maggie Castellanos" can be Margaret Castellanos, or a Maggie whose father is a Castellanos. The one in the
         requester's session is meant, or, if neither is in it, the one in another session of the requester. If both
-        are, they go on as candidates, like any name that fits two.
+        are, they go on as candidates, like any name that fits two. If neither is, a parent's name that only sounds
+        alike doesn't count: the request would be declined for a child who is probably not meant.
         """
         for sessions in ({session_cm_id}, self._open_sessions_of(requester_cm_id) - {session_cm_id}):
             parents_children = self._people_in(by_parent, sessions)
@@ -155,6 +156,8 @@ class ResolutionPipeline:
                 )
             if parents_children:
                 return by_parent
+        if by_parent.method == "phonetic_match":
+            return by_own_name
         return max(by_parent, by_own_name, key=lambda result: result.confidence)
 
     def _resolve_batch(self, requests: list[tuple[str, int, int | None, int | None]]) -> list[ResolutionResult]:
