@@ -656,7 +656,7 @@ The system has **two layers of delta detection**:
 5. Python deletes the requests made from an answer marked `content_changed`, whichever run it is, then saves the new ones. An answer read again with its text unchanged (below) is not marked, so what staff did with its requests stays
 6. After processing, Python sets `processed` to current UTC timestamp and clears `content_changed`, but only where `content_hash` is still the one it read. An answer that changed during the run waits for the next one, and so do the camper's other answers, which may share a request with it
 
-**Two answers can share one request.** When both ask for the same thing, the deduplicator saves one row under the stronger question (`metadata.merged_sources`), and a staff merge does the same (`source_fields`). So when that answer changes or is cleared, the import also clears `processed` on the others behind the row (`readSharersAgain`), and the run that follows brings back what they asked for.
+**Two answers can share one request.** When both ask for the same thing, staff see one request, under the stronger question (§ "One Wish, One Request"). So when that answer changes or is cleared, the import also clears `processed` on the others behind the row (`readSharersAgain`), and the run that follows brings back what they asked for.
 
 **The "changed answer" mark** on the session board's "What's new" window outlives that clearing: the run copies `content_changed` onto its own rows (`debug_pipeline_summary.answer_changed`). The window lists the season's newest upload that had answers to read, so its marks stay until the season's next one. An answer that was only added, or read again unchanged, is not marked, even when a failed run left it unread first. A changed answer stays marked until a run reads it, so after a failed run the next upload's run shows it as changed.
 
@@ -672,7 +672,7 @@ The system has **two layers of delta detection**:
 
 A camper no longer enrolled is not covered: theirs still go.
 
-**Deleting a merged request frees the other one** (`pocketbase/bunk_requests/merged_away.go`). Staff merge two requests by hiding one behind the other (`merged_into`). When the kept one is deleted, the hidden one is shown again; when the hidden one is deleted, its question leaves the kept one's `source_fields`.
+**Deleting a merged request frees the other one** (`pocketbase/bunk_requests/merged_away.go`). Staff merge two requests by hiding one behind the other (`merged_into`), and the processor joins two the same way. When the kept one is deleted, the hidden one is shown again. When the hidden one is deleted, its question leaves the kept one's `source_fields`, `merged_sources` and source links, and a request the processor joined gives back what it took from that answer (a higher confidence, a status a fuller name had settled).
 
 ### Which Session a Request Counts In
 
@@ -763,29 +763,38 @@ column fails `TestBunkRequestWordsNeedBunkingManage` until it is hidden or liste
 
 ---
 
-## Deduplication Cross-Field Behavior
+## One Wish, One Request
 
-**File:** `processing/deduplicator.py`
+**Files:** `processing/deduplicator.py` (the rules), `processing/stored_requests.py` (what earlier runs saved), `_hide_behind` in `orchestrator.py` (the save)
 
-The deduplicator removes duplicate `BunkRequest` objects within a batch using a key-based grouping system. The key varies by request type to enable cross-field deduplication where appropriate.
+A friend named in the form and again in a staff note is one request, whichever night each answer is read (owner, 2027-01-01). Before the deduplicator runs, the camper's stored requests for the same wish are put into the batch beside the new ones, each as its own answer alone made it. So the same rules decide every case, and every order ends the same: form first, note first, a note edited and read again.
 
-| Request Type | Dedup Key | Cross-Field? | Rationale |
+- **Every answer keeps a request of its own.** The weaker ones are hidden behind the one that leads (`merged_into`), as in a staff merge. The leading one lists them in `source_fields` and `metadata.merged_sources`, and `bunk_request_sources` links every answer to it, its own with `is_primary`. So Split works, and an answer that changes or is emptied brings the other back.
+- **The processor's own joins are told from staff's merges** by `metadata.joined_into` on the hidden request (the one it was hidden behind). A staff merge has `merged_from` on the kept one instead. `metadata.before_join` on the leading one says what it took from the others, for when one leaves.
+- **What staff did stays.** A later answer that is not stronger goes behind a request staff approved, declined, changed or merged, and changes only its list of answers. A stronger one leads and takes staff's approval with it. If staff had declined the weaker one, the stronger one waits for them (`needs_review`): they have not seen that the family's own form asks for it.
+- **Split stays split.** A split marks both requests (`metadata.split_apart`), a reworded answer takes the mark over, and the processor joins none of them again.
+- **The same answer read again** changes nothing. Two requests stored apart before 2027-01-01 become one when one of their answers is read again.
+- Requests joined before 2027-01-01 have no hidden request for the weaker answers, only their lines in `merged_sources`. They can't be split until their answers are read again.
+
+The key varies by request type:
+
+| Request Type | Key | Cross-Field? | Rationale |
 |---|---|---|---|
 | AGE_PREFERENCE | `(requester, None, AGE_PREFERENCE, "", year, session)` | Yes — empty source_field | Same age preference from any source is one intent |
-| BUNK_WITH / NOT_BUNK_WITH | `(requester, target, type, "", year, session)` | Yes — empty source_field | Same requester→target pair from bunk_with and bunking_notes merges to one request |
+| BUNK_WITH / NOT_BUNK_WITH | `(requester, target, type, "", year, session)` | Yes — empty source_field | Same requester→target pair from bunk_with and bunking_notes is one request. A hard separation (staff's, or one made by hand) has a key of its own, so it is never joined with a softer one |
 | Placeholders | `key = None` | N/A | Bypass dedup entirely |
 
-When duplicates share a key, the primary is chosen by `SOURCE_PRIORITY` (STAFF=2 > FAMILY=1) then confidence (descending). `_merge_metadata()` records all contributing sources in a `merged_sources` array for frontend display.
+When requests share a key, the one that leads is chosen by `SOURCE_FIELD_PRIORITY` (the form and by hand, then staff's "do not bunk with", then the two staff notes, then the dropdown), then by confidence, then by the order the questions are read in (`strongest_first`). `join()` lists every answer in `merged_sources`.
 
 **AGE_PREFERENCE cross-field dedup:** If `bunk_with` produces AGE_PREFERENCE OLDER (AI-parsed from "I want older kids") and `socialize_with` also produces AGE_PREFERENCE OLDER (dropdown), both hit the AGE_PREFERENCE branch first (type check precedes source_field check), get the same key, and deduplicate correctly.
 
 **When the form and the dropdown disagree** on older or younger, both requests stay and both wait for staff (`pending`, `form_and_dropdown_disagree`; owner, 2027-01-01), so the solver uses neither.
 
 - **In one run** the deduplicator does it. Any other source in the same run, such as a staff note, is merged into the form's request.
-- **Across runs**, once a run has saved its requests, `RequestRepository.settle_age_answers` compares the two as stored: both wait when they disagree, and both are resolved again when they agree. A dropdown answer read with a staff note but no form is merged into the note's request; its own older or younger is kept in `merged_sources` there, and the note's request waits for it.
+- **Across runs**, once a run has saved its requests, `RequestRepository.settle_age_answers` compares the two as stored: both wait when they disagree, and both are resolved again when they agree. Two that ask for the same are one request. A dropdown answer read with a staff note but no form is hidden behind the note's request, and that one waits for it.
 - **When an answer changes or is emptied**, its request goes, and one that waited only because of it is resolved (`_let_waiting_ages_go` for a changed answer, `letWaitingAgesGo` in the Go import for an emptied one). A dropdown answer also leaves the `merged_sources` of the requests it was merged into. A request set aside because the camper changed session gets the same in its `before_session_move` note, so it does not come back waiting. The new words are then compared like any others.
 - **What staff did stays.** A request staff edited, made, merged or split again is never changed by this, even when the two agree later. The other one is then changed only when it was made in this run: the same words read again do not ask staff twice, and a new answer that disagrees waits beside the one staff approved. The answer that changed is another matter: its old request goes with staff's work on it, as for every request type.
-- A staff note read in a later run keeps its own request, whatever it says.
+- **A staff note read in a later run** joins the request that asks for the same, and keeps its own when it asks for the opposite.
 
 `tests/integration/pocketbase/test_age_answers_through_the_night.py` runs these cases through the real jobs.
 
