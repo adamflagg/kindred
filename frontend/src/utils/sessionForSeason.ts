@@ -19,6 +19,7 @@
  * Several parts of one program (`sameSessionIn`) open the first by start date.
  */
 import { resolveWeekendRef, weekendRef, weekendSlug } from '../components/weekend/weekendNames'
+import { isCancelled } from './cancelled'
 import { isRetired } from './retired'
 import { sameSessionIn, type SessionLineageMap } from './sessionLineage'
 import {
@@ -38,6 +39,8 @@ export interface NamedSession {
   parent_id?: number | null | undefined
   /** Set when CampMinder no longer returns it. The page's own list holds these; the index does not. */
   retired_at?: string | null | undefined
+  /** Set when camp never ran it. No page lists these; the index does, for the parts of one that did run. */
+  cancelled_at?: string | null | undefined
 }
 
 /** Every season's sessions, with the lineage that links them. */
@@ -177,7 +180,13 @@ function ownIds(source: NamedSession, { index, year }: Target): number[] {
     )
   }
   return index.sessions
-    .filter((s) => s.year === year && s.cm_id === source.cm_id && s.session_type === 'ag')
+    .filter(
+      (s) =>
+        s.year === year &&
+        s.cm_id === source.cm_id &&
+        s.session_type === 'ag' &&
+        !isCancelled(s.cancelled_at)
+    )
     .map((s) => s.cm_id)
 }
 
@@ -233,12 +242,13 @@ function nothing(source: NamedSession, target: Target): SessionResolution {
 
 /**
  * The sessions, nearest season first, that were at `segment`. A season whose sessions there belong
- * to two lineages is left out: the address named neither.
+ * to two lineages is left out: the address named neither. So is a cancelled session: its address
+ * answers as one that does not exist.
  */
 function sessionsAt(segment: string, book: AddressBook, { index, year }: Target): NamedSession[] {
   const bySeason = new Map<number, NamedSession[]>()
   for (const session of index.sessions) {
-    if (!book.answers(session, segment)) continue
+    if (isCancelled(session.cancelled_at) || !book.answers(session, segment)) continue
     const season = bySeason.get(session.year)
     if (season) season.push(session)
     else bySeason.set(session.year, [session])

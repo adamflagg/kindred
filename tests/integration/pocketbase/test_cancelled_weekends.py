@@ -149,12 +149,22 @@ async def test_a_past_weekend_that_was_cancelled_is_nobodys_history(scratch_pock
     from api.services.camper_journey_service import CamperJourneyService
     from api.services.lodging_repository import LodgingRepository
     from api.services.lodging_roster_service import LodgingRosterService
+    from api.services.person_housing_service import PersonHousingService
 
     past = _Past(scratch_pocketbase, 1)
     family = past.enrol(past.child, 1900001, "family", "06")
     adult = past.enrol(past.guest, 1900002, "adult", "06")
     summer = past.enrol(past.child, 1900003, "main", "07")
     past.create("family_camp_registrations", household=past.household, year=2025, cabin_assignment="Cedar")
+    guest = past.pb.collection("persons").get_first_list_item(f"cm_id = {past.guest} && year = 2025")
+    past.create(
+        "person_custom_values",
+        person=guest.id,
+        field_definition=past.create("custom_field_defs", cm_id=223823, name="Cabin", partition=["Adult"]),
+        year=2025,
+        value="Aspen",
+        last_updated="2025-05-01 12:00:00.000Z",
+    )
     repository = LodgingRepository(past.pb)
 
     async def look() -> dict[str, Any]:
@@ -168,7 +178,10 @@ async def test_a_past_weekend_that_was_cancelled_is_nobodys_history(scratch_pock
             "returning family": past.household_cm_id in await repository.fetch_prior_household_cm_ids(2026),
             "returning guest": past.guest in await repository.fetch_prior_adult_person_cm_ids(2026),
             "came last year": past.household_cm_id in await repository.fetch_family_enrolled_household_cm_ids(2025),
-            "last year's guests": [a.person_id for a in await repository.fetch_adult_weekend_attendees(2025)],
+            "guest's cabins": [
+                (w.session_cm_id, w.cabin_name)
+                for w in (await PersonHousingService(repository).build_person_housing(past.guest)).weekends
+            ],
         }
 
     before = await look()
@@ -179,7 +192,7 @@ async def test_a_past_weekend_that_was_cancelled_is_nobodys_history(scratch_pock
         "returning family": True,
         "returning guest": True,
         "came last year": True,
-        "last year's guests": [past.guest],
+        "guest's cabins": [(1900002, "Aspen")],
     }
 
     sessions = past.pb.collection("camp_sessions")
@@ -193,7 +206,7 @@ async def test_a_past_weekend_that_was_cancelled_is_nobodys_history(scratch_pock
         "returning family": False,
         "returning guest": False,
         "came last year": False,
-        "last year's guests": [],
+        "guest's cabins": [],
     }
 
     for session in (family, adult, summer):

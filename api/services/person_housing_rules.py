@@ -35,6 +35,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from api.services.lodging_rules import housing_lookup_key
+from api.utils.cancelled import is_cancelled
 from bunking.session_lineage import SessionLineages
 
 # ⛔ THE ALLOWLIST: `Adult Weekend Program Cabin` (2022-23) and
@@ -72,11 +73,13 @@ class CabinValue:
 
 @dataclass(frozen=True, slots=True)
 class AdultWeekend:
-    """One enrolled adult weekend. `last_day_ends` is when its last day is over."""
+    """One enrolled adult weekend. `last_day_ends` is when its last day is over. Camp never ran a `cancelled` one: it
+    takes the cabin typed for it, so no other weekend gets that cabin, and is nobody's stay."""
 
     year: int
     session_cm_id: int
     last_day_ends: datetime
+    cancelled: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -153,7 +156,12 @@ def adult_weekends_from_rows(rows: Iterable[Any]) -> list[AdultWeekend]:
         if ends is None or session_cm_id <= 0:
             continue
         out.append(
-            AdultWeekend(year=int(getattr(row, "year", 0) or 0), session_cm_id=session_cm_id, last_day_ends=ends)
+            AdultWeekend(
+                year=int(getattr(row, "year", 0) or 0),
+                session_cm_id=session_cm_id,
+                last_day_ends=ends,
+                cancelled=is_cancelled(session),
+            )
         )
     return out
 
@@ -226,12 +234,14 @@ def enrolled_sessions_by_year(rows: Iterable[Any]) -> dict[int, set[int]]:
     """Enrolled attendee rows (with `session` expanded) as year -> session
     cm_ids. Keyed on the weekend's ID alone, never on whether its end date
     parses: the every-weekend coverage test must count an undated enrollment
-    (#2789 review), even though the attribution rule cannot place one."""
+    (#2789 review), even though the attribution rule cannot place one. A
+    weekend camp cancelled is not one of them: nobody waits for its cabin."""
     out: dict[int, set[int]] = defaultdict(set)
     for row in rows:
-        session_cm_id = int(getattr(_expanded(row, "session"), "cm_id", 0) or 0)
+        session = _expanded(row, "session")
+        session_cm_id = int(getattr(session, "cm_id", 0) or 0)
         year = int(getattr(row, "year", 0) or 0)
-        if session_cm_id > 0 and year > 0:
+        if session_cm_id > 0 and year > 0 and not is_cancelled(session):
             out[year].add(session_cm_id)
     return dict(out)
 
@@ -278,7 +288,8 @@ def overlay_live_cabins(
         by_year[cabin.year].append(cabin)
     weekends_by_year: dict[int, list[AdultWeekend]] = defaultdict(list)
     for weekend in weekends:
-        weekends_by_year[weekend.year].append(weekend)
+        if not weekend.cancelled:
+            weekends_by_year[weekend.year].append(weekend)
 
     out: list[AttributedCabin] = []
     for year in sorted(set(by_year) | set(weekends_by_year)):
@@ -363,6 +374,8 @@ def attribute_adult_cabins(
         if not year_values:
             continue
         for weekend, pool in _assign(year_values, year_weekends):
+            if weekend.cancelled:
+                continue
             winner = _latest(_collapse_same_place(pool, year, resolve_codes))
             if winner is not None:
                 out.append(

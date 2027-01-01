@@ -3,15 +3,15 @@
  *
  * Two reads: the lineage map every season pairing uses, which carries no names, and the names, types
  * and parents, straight from `camp_sessions` as the board's own session list is read. An all-gender
- * cabin has no lineage, so only the second read knows it. Retired sessions are left out of both, and
- * cancelled ones of the second: their address answers as one that does not exist.
+ * cabin has no lineage, so only the second read knows it. Retired sessions are left out of both. A
+ * cancelled one comes with its mark: `sessionForSeason.ts` opens none, but a part of it that ran is
+ * matched through it.
  *
  * Inherits the queryClient defaults, as `useSessionLineages` does and for its reason.
  */
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { pb } from '../lib/pocketbase'
-import { RUNNING_FILTER } from '../utils/cancelled'
 import { queryKeys } from '../utils/queryKeys'
 import { seasonIndex, type NamedSession, type SeasonIndexState } from '../utils/sessionForSeason'
 import { useApiWithAuth } from './useApiWithAuth'
@@ -30,8 +30,8 @@ export function useSeasonIndex(): SeasonIndexRead {
     queryKey: queryKeys.campSessionsEverySeason(),
     queryFn: (): Promise<NamedSession[]> =>
       pb.collection<NamedSession>('camp_sessions').getFullList({
-        filter: `retired_at = "" && ${RUNNING_FILTER}`,
-        fields: 'year,cm_id,name,session_type,parent_id',
+        filter: 'retired_at = ""',
+        fields: 'year,cm_id,name,session_type,parent_id,cancelled_at',
         sort: 'year,cm_id',
       }),
     enabled: !isAuthLoading,

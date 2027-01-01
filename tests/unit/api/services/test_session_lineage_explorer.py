@@ -615,6 +615,21 @@ def test_a_hidden_session_is_neither_a_rename_to_check_nor_named_on_a_card() -> 
     assert back["2026:9100004"].not_same == "Session D online"
 
 
+@pytest.mark.parametrize(("key", "prev"), [("SUM:session-y", []), ("ID:9100009", ["2024:9100009"])])
+def test_a_rename_is_not_looked_for_past_a_cancelled_session_that_did_not_follow_its_id(
+    key: str, prev: list[str]
+) -> None:
+    """Staff said the cancelled one was new, or continued another session: the id's older name is not this history's."""
+    sessions = [
+        s(2024, 9100001, "Session X"),
+        s(2024, 9100009, "Session Y"),
+        s(2025, 9100001, "Session Y", cancelled_at=CANCELLED),
+        s(2026, 9100001, "Session Y"),
+    ]
+    found = by_id([r(2025, 9100001, key)], sessions)["2026:9100001"]
+    assert (found.state, found.prev, found.check) == ("linked", prev, None)
+
+
 def test_a_tab_with_no_session_in_any_season_is_left_out() -> None:
     sessions = [s(2024, 9100001, "Weekend 1", "adult"), s(2027, 9100002, "Session A", "embedded")]
     assert [tab.key for tab in explorer_payload([], sessions).tabs] == ["summer", "adult"]

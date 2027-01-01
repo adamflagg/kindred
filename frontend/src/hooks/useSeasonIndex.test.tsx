@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { expect, it, vi } from 'vitest'
 
-const getFullList = vi.fn((_options: { filter: string }) => Promise.resolve([]))
+const getFullList = vi.fn((_options: { filter: string; fields: string }) => Promise.resolve([]))
 vi.mock('../lib/pocketbase', () => ({ pb: { collection: () => ({ getFullList }) } }))
 vi.mock('./useApiWithAuth', () => ({ useApiWithAuth: () => ({ isAuthLoading: false }) }))
 vi.mock('./useSessionLineages', () => ({
@@ -13,7 +13,7 @@ vi.mock('./useSessionLineages', () => ({
 
 import { useSeasonIndex } from './useSeasonIndex'
 
-it('leaves a cancelled session out, so its address answers as one that does not exist', async () => {
+it('reads a cancelled session with its mark: a part of it that ran is matched through it', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   renderHook(() => useSeasonIndex(), {
     wrapper: ({ children }: { children: ReactNode }) => (
@@ -21,5 +21,7 @@ it('leaves a cancelled session out, so its address answers as one that does not 
     ),
   })
   await waitFor(() => expect(getFullList).toHaveBeenCalled())
-  expect(getFullList.mock.calls[0]![0].filter).toBe('retired_at = "" && cancelled_at = ""')
+  const { filter, fields } = getFullList.mock.calls[0]![0]
+  expect(filter).toBe('retired_at = ""')
+  expect(fields.split(',')).toContain('cancelled_at')
 })

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from types import SimpleNamespace
+from typing import Any
 
 from api.services.person_housing_rules import (
     ADULT_WEEKEND_CABIN_FIELD_CM_IDS,
@@ -15,9 +16,12 @@ from api.services.person_housing_rules import (
     AdultWeekend,
     AttributedCabin,
     CabinValue,
+    adult_weekends_from_rows,
     attribute_adult_cabins,
+    enrolled_sessions_by_year,
     last_year_session_cm_ids,
     live_cabins_for_year,
+    named_adult_cabins,
     overlay_live_cabins,
     parse_instant,
     pick_year_cabin,
@@ -564,3 +568,38 @@ class TestOverlayLiveCabins:
         ]
         out = overlay_live_cabins(rule, weekends, {(2026, WW): "Lake B", (2026, DD): "Pine C"})
         assert [(c.year, c.session_cm_id) for c in out] == [(2025, WW), (2026, WW), (2026, DD)]
+
+
+class TestAWeekendCampCancelled:
+    """It takes the cabin typed for it, so no other weekend gets that cabin, and then nobody slept there."""
+
+    def _rows(self, cancelled_at: str) -> list[Any]:
+        def row(session_cm_id: int, end: str, cancelled_at: str = "") -> Any:
+            session = SimpleNamespace(cm_id=session_cm_id, end_date=f"{end} 07:00:00.000Z", cancelled_at=cancelled_at)
+            return SimpleNamespace(year=2025, expand={"session": session})
+
+        return [row(WW, "2025-03-09"), row(DD, "2025-10-19", cancelled_at)]
+
+    def _cabins(self, values: list[CabinValue], cancelled_at: str) -> list[tuple[int, str]]:
+        rows = self._rows(cancelled_at)
+        cabins = named_adult_cabins(
+            values,
+            adult_weekends_from_rows(rows),
+            {},
+            _no_codes,
+            lambda raw, year: raw,
+            enrolled_sessions_by_year(rows),
+        )
+        return [(cabin.session_cm_id, cabin.cabin_name) for cabin in cabins]
+
+    def test_its_cabin_is_not_given_to_the_weekend_that_ran(self) -> None:
+        typed = [_value(2025, "Aspen", "2025-09-10T12:00")]
+        assert self._cabins(typed, "") == [(DD, "Aspen")]
+        assert self._cabins(typed, "2025-10-01 12:00:00.000Z") == []
+
+    def test_the_weekend_that_ran_keeps_its_own(self) -> None:
+        typed = [_value(2025, "Cedar", "2025-02-10T12:00"), _value(2025, "Aspen", "2025-09-10T12:00", OLD_FIELD)]
+        assert self._cabins(typed, "2025-10-01 12:00:00.000Z") == [(WW, "Cedar")]
+
+    def test_it_needs_no_cabin_from_campminder_for_the_year_to_read_them(self) -> None:
+        assert enrolled_sessions_by_year(self._rows("2025-10-01 12:00:00.000Z")) == {2025: {WW}}

@@ -28,6 +28,7 @@ from dataclasses import dataclass, fields, replace
 from itertools import chain
 from typing import Any, Final, Literal
 
+from api.utils.cancelled import is_cancelled
 from bunking.session_lineage import (
     ID_KEY_PREFIX,
     ROLE_DUPLICATE,
@@ -447,6 +448,8 @@ def _link(table: _Table, subject: Ref, target: Ref | None) -> None:
     carried_between: list[Ref] = []
     for season in range(to.position + 1, position):
         for ref in _refs(table.lineages.same_session_in(*target, season)):
+            if is_cancelled(table.live[ref]):
+                continue  # the page does not show it, and shows a later link running on over it
             if not table.is_carried(ref):
                 raise EditRefused(f"{table.live[ref].name} ({season}) already continues it. Link to that one instead.")
             carried_between.append(ref)

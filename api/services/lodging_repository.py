@@ -954,15 +954,16 @@ class LodgingRepository:
         Enrolled only: a cancelled weekend is not one the person attended, so
         its stale cabin must never attribute -- some cabin values sit on
         person-years whose adult enrollments are all cancelled, measured on
-        the 2026-09-16 prod snapshot.
+        the 2026-09-16 prod snapshot. A weekend CAMP cancelled is read, with
+        its mark: the rule must know which cabin was typed for it
+        (`person_housing_rules.AdultWeekend`).
         """
         if person_cm_id <= 0:
             return []
         return await self._page(
             ATTENDEES,
             query_params={
-                "filter": f'person_id = {person_cm_id} && session.session_type = "adult" && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER}'
-                f" && {RUNNING_SIGN_UPS_FILTER}",
+                "filter": f'person_id = {person_cm_id} && session.session_type = "adult" && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER}',
                 "expand": "session",
                 "sort": STABLE_SORT,
             },
@@ -1529,14 +1530,14 @@ class LodgingRepository:
         looping the per-person journey read: `PersonHousingService` costs three
         reads and a registry build per person. Enrolled only, for the same
         reason as the per-person read: a cancelled weekend's stale cabin must
-        never attribute.
+        never attribute. One CAMP cancelled is read, as there.
         """
         return await self._page(
             ATTENDEES,
             query_params={
                 "filter": (
                     f'year = {year} && session.session_type = "{pb_escape(ADULT_SESSION_TYPE)}" && {ACTIVE_ENROLLED_FILTER}'
-                    f" && {LIVE_FILTER} && {RUNNING_SIGN_UPS_FILTER}"
+                    f" && {LIVE_FILTER}"
                 ),
                 "expand": "session",
                 "sort": STABLE_SORT,

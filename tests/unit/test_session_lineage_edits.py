@@ -105,6 +105,18 @@ def test_a_link_gives_the_session_its_targets_key() -> None:
     assert (plan.also_moves, plan.price_moves, plan.also_reviewed, plan.pairs) == ((), (), (), ((2026, 2027),))
 
 
+def test_a_link_runs_on_over_a_cancelled_session_that_the_page_does_not_show() -> None:
+    """Refusing it would point at a session staff can't pick (api/services/session_lineage_explorer.py hides it)."""
+    a25, a26 = s(2025, 9100001, "Session A"), s(2026, 9100001, "Session A2")
+    edit = EditRequest("link", 2027, 9100002, target=(2025, 9100001))
+    assert refusal([], [a25, a26, B27], edit).startswith("Session A2 (2026)")
+    a26.cancelled_at = "2026-05-01 12:00:00.000Z"
+    plan = plan_edit([], [a25, a26, B27], edit)
+    # The same row as a link to the cancelled one itself would write: with the mark off it follows that one.
+    assert keys(plan) == [("upsert", 2027, 9100002, "ID:9100001", "member")]
+    assert SessionLineages(after([], plan), [a25, a26, B27]).prior(2027, 9100002) == [a26]
+
+
 def test_changing_a_link_keeps_the_note_and_the_lineage_season_and_expects_the_stored_version() -> None:
     rows = [r(2027, 9100002, "SUM:old", note="kept", updated="U1")]
     op = plan_edit(rows, [A26, B27], EditRequest("link", 2027, 9100002, target=(2026, 9100001))).ops[0]

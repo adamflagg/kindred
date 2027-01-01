@@ -134,9 +134,9 @@ class _Explorer:
         name, row, before = str(self.live[ref].name), self.rows.get(ref), self.last_season(ref)
         if row is not None:
             return "renamed" if row.reviewed_name and row.reviewed_name != name else None
-        # Past a cancelled one, as the link shown is (`came_from`).
-        while before is not None and _ref(before) in self.cancelled:
-            before = self.last_season(_ref(before))
+        # Past a cancelled one, as the link shown is (`came_from`), while the history is its id's own.
+        while before is not None and (hidden := _ref(before)) in self.cancelled:
+            before = self.last_season(hidden) if self.by_id(hidden) else None
         if before is None:
             return None
         if str(before.name) != name:

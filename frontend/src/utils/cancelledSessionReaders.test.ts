@@ -48,6 +48,8 @@ const WORK_LEFT: Record<string, Record<string, string>> = {
 const READS_ON_PURPOSE: Record<string, string> = {
   'hooks/camper/fetchCamperJourney.ts':
     'names the main session of an all-gender one already let through; the two carry the same mark',
+  'hooks/useSeasonIndex.ts':
+    'a part that ran is matched through its cancelled main session; sessionForSeason.ts opens none',
   'components/SessionNamesGate.tsx':
     'the names of every session, for Manage > Registration and the Audit Log too',
 }

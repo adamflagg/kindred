@@ -2770,7 +2770,6 @@ class TestACancelledWeekendIsLeftOut:
     @pytest.mark.parametrize(
         ("read", "args"),
         [
-            ("fetch_person_adult_attendees", (3200001,)),
             ("fetch_person_teen_assignments", (3200001,)),
             ("fetch_person_journey_attendees", (3200001, 2026)),
             ("fetch_person_journey_assignments", (3200001, 2026)),
@@ -2779,7 +2778,6 @@ class TestACancelledWeekendIsLeftOut:
             ("fetch_family_enrolled_attendees", (2025,)),
             ("fetch_prior_adult_person_cm_ids", (2026,)),
             ("fetch_prior_adult_reg_person_cm_ids", (2026,)),
-            ("fetch_adult_weekend_attendees", (2025,)),
             ("_fetch_weekend_touched_household_ids", (2026,)),
             ("_household_touched_weekend_session", (2026, "hh_1")),
         ],
@@ -2796,6 +2794,16 @@ class TestACancelledWeekendIsLeftOut:
     ) -> None:
         pb.collection.return_value.get_full_list.return_value = [_record(id="person_1")]
         await repo.fetch_household_family_attendees(2100001)
+        assert "cancelled_at" not in _last_query(pb)["filter"]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("read", "arg"), [("fetch_person_adult_attendees", 3200001), ("fetch_adult_weekend_attendees", 2025)]
+    )
+    async def test_a_guests_cabins_read_it_to_know_which_cabin_was_typed_for_it(
+        self, repo: LodgingRepository, pb: MagicMock, read: str, arg: int
+    ) -> None:
+        await getattr(repo, read)(arg)
         assert "cancelled_at" not in _last_query(pb)["filter"]
 
 

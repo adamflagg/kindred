@@ -7,6 +7,7 @@
 
 import type { BunksResponse, BunkPlansResponse } from '../types/pocketbase-types'
 import type { Session } from '../types/app-types'
+import { runningOnly } from './cancelled'
 import { sortSessionsByDate } from './sessionUtils'
 import {
   isSummerCampSession,
@@ -55,10 +56,14 @@ export function filterSummerCampBunks(
  * - Includes: scit/tli teen sessions that overlap the summer main-session window
  * - Excludes: AG (grouped with parent), family, training, off-season teen sessions, etc.
  * - Embedded, quest, and teen sessions are independent entries (not grouped with main)
+ * - Excludes cancelled sessions, though a cancelled main still bounds the summer window, as in
+ *   `useAdminSessions`: pass the season's every session, or a teen program could fall outside it
  */
 export function getDropdownSessions(sessions: Session[]): Session[] {
   const window = getSummerWindow(sessions)
-  const filtered = sessions.filter((s) => isInDropdown(s) || isSummerTeenSession(s, window))
+  const filtered = runningOnly(sessions).filter(
+    (s) => isInDropdown(s) || isSummerTeenSession(s, window)
+  )
   return sortSessionsByDate(filtered)
 }
 
