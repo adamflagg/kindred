@@ -346,13 +346,38 @@ def test_the_name_list_does_not_place_a_camper_in_a_cancelled_session(summer: Su
     )
 
     friend, _ = summer.camper("Quiana Voss", summer.gone_row)
+    first_there, _ = summer.camper("Pilar Birdsong", summer.gone_row, summer.runs_row)
+    first_here, _ = summer.camper("Bianca Quesada", summer.runs_row, summer.gone_row)
 
-    def ask() -> bool:
+    def ask() -> tuple[set[int], set[int]]:
         names = TemporalNameCache(summer.pb, YEAR)
         names.initialize()
-        return friend in names._attendees_with_sessions
+        return set(names.get_persons_in_session(summer.gone)), set(names.get_persons_in_session(summer.runs))
 
-    assert marked_then_not(summer, ask) == (True, False, True)
+    everyone, staying = {friend, first_there, first_here}, {first_there, first_here}
+    assert marked_then_not(summer, ask) == ((everyone, staying), (set(), staying), (everyone, staying))
+
+
+def test_a_friend_only_on_a_cancelled_session_is_still_found_by_name(summer: Summer) -> None:
+    """As one who withdrew is: the request is then declined as not enrolled, and a camper of the same name in the
+    session that runs is not taken for the only one there is."""
+    from bunking.sync.bunk_request_processor.data.cache.temporal_name_cache import (
+        TemporalNameCache,
+    )
+
+    friend, _ = summer.camper("Quiana Voss", summer.gone_row)
+    namesake, _ = summer.camper("Quiana Voss", summer.runs_row)
+
+    def ask() -> tuple[set[int], set[int]]:
+        names = TemporalNameCache(summer.pb, YEAR)
+        names.initialize()
+        return (
+            {p.cm_id for p in names.find_by_name("Quiana", "Voss")},
+            {p.cm_id for p in names.find_by_first_name("Quiana")},
+        )
+
+    both = ({friend, namesake}, {friend, namesake})
+    assert marked_then_not(summer, ask) == (both, both, both)
 
 
 def test_the_answers_of_a_cancelled_session_wait_unread(summer: Summer) -> None:

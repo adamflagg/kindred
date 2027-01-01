@@ -11,7 +11,7 @@ This eliminates SQL queries for name resolution and fixes the apostrophe bug
 
 from typing import Any
 
-from api.utils.cancelled import RUNNING_SIGN_UPS_FILTER
+from api.utils.cancelled import RUNNING_SIGN_UPS_FILTER, is_cancelled
 from api.utils.location_label import person_city_only
 from api.utils.retired import LIVE_FILTER
 from api.utils.session_metrics import get_person_from_expand, get_session_from_expand
@@ -158,7 +158,7 @@ class TemporalNameCache:
             # Load attendees for current year with session expanded
             attendees = self.pb.collection("attendees").get_full_list(
                 query_params={
-                    "filter": f"year = {self.year} && {LIVE_FILTER} && {RUNNING_SIGN_UPS_FILTER}",
+                    "filter": f"year = {self.year} && {LIVE_FILTER}",
                     "expand": "session",
                 }
             )
@@ -185,6 +185,13 @@ class TemporalNameCache:
                     # One row a person is kept below, of any status and session type: it only says who can be found
                     # by name. Who is in a session is asked of every summer row, a waitlisted one included.
                     in_summer = summer_sessions.setdefault(person_cm_id, [])
+                    # Nobody is in a session staff marked cancelled, but its campers are still found by name, as one
+                    # who withdrew is: a friend there is not enrolled, and a namesake is not the only one there is.
+                    if is_cancelled(session_data):
+                        self._attendees_with_sessions.setdefault(
+                            person_cm_id, {"session_cm_id": None, "summer_session_cm_ids": in_summer}
+                        )
+                        continue
                     is_summer = getattr(session_data, "session_type", None) in VALID_BUNKING_SESSION_TYPES
                     if is_summer and session_cm_id not in in_summer:
                         in_summer.append(session_cm_id)
