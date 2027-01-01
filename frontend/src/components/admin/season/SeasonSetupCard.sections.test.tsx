@@ -71,7 +71,9 @@ const SESSIONS = [
   session(7001, 'Bar Mitzvah Weekend', 'bmitzvah', '2026-05-01', '2026-05-02'),
   session(7002, 'Hebrew School', 'hebrew', '2026-04-01', '2026-04-02'),
   session(7003, 'Visitor Holder', 'other', '2026-06-01', '2026-08-30'),
-  session(4005, 'Family Weekend 5', 'family', '2026-10-09', '2026-10-11'),
+  session(4005, 'Family Weekend 5', 'family', '2026-10-09', '2026-10-11', {
+    cancelled_at: '2026-08-10 02:00:00.000Z',
+  }),
 ]
 const RATES = (family_rate_standard: number, family_rate_infant: number) => ({
   family_rate_standard,
@@ -86,7 +88,7 @@ const facts = (locked = false) => {
       factsPrice(1001, 3500),
       factsPrice(4001, null, RATES(440, 110)),
       factsPrice(4002, null, { not_running: true }),
-      factsPrice(4005, null, { ...RATES(400, 100), cancelled: true }),
+      factsPrice(4005, null, RATES(400, 100)),
       factsPrice(2001, 3000, { not_running: true }),
       factsPrice(7003, null, { placeholder: true }),
       factsPrice(6001, 300),
@@ -161,24 +163,21 @@ describe('SeasonSetupCard lists every running session, by section', () => {
     }
   })
 
-  it('omits a retired session and a holder', async () => {
+  it('omits a retired session, a holder and a cancelled session', async () => {
     renderSeasonSetup()
     await screen.findByText('Family Weekend 1')
     expect(screen.queryByText('Family Weekend 3')).toBeNull()
     expect(screen.queryByText('Visitor Holder')).toBeNull()
+    expect(screen.queryByText('Family Weekend 5')).toBeNull()
+    expect(screen.queryByText('Cancelled')).toBeNull()
   })
 
-  it('shows a not-running session and a cancelled one read-only, each with its mark', async () => {
-    // Owner, round 5: "hide retired, read only cancelled"; not running reads like cancelled (it isn't retired).
+  it('shows a not-running session read-only, with its mark', async () => {
     renderSeasonSetup()
     await screen.findByText('Adult Weekend')
     expect(rowOf('session_4002').getByText('Not running')).toBeInTheDocument()
-    expect(rowOf('session_4005').getByText('Cancelled')).toBeInTheDocument()
-    for (const name of ['Family Weekend 2', 'Family Weekend 5']) {
-      expect(box(`${name} Fee`)).toBeDisabled()
-      expect(box(`${name} Infant fee`)).toBeDisabled()
-    }
-    expect(box('Family Weekend 5 Fee')).toHaveValue('400')
+    expect(box('Family Weekend 2 Fee')).toBeDisabled()
+    expect(box('Family Weekend 2 Infant fee')).toBeDisabled()
     expect(box('Family Weekend 1 Fee')).toBeEnabled()
   })
 
@@ -285,7 +284,7 @@ describe('SeasonSetupCard lists every running session, by section', () => {
     expect(screen.queryByRole('textbox', { name: 'Hebrew Fee' })).toBeNull()
     expect(screen.queryByRole('textbox', { name: 'Fall Teen Interns Goal' })).toBeNull()
     // Read-only as its fee is
-    expect(box('Family Weekend 5 Goal')).toBeDisabled()
+    expect(box('Family Weekend 2 Goal')).toBeDisabled()
   })
 
   it('saves those goals as Forecast reads them, each with its own key and nothing else', async () => {

@@ -108,7 +108,6 @@ const price = (cm_id: number, extra: Partial<Price> = {}): Price => ({
   family_rate_standard: null,
   family_rate_infant: null,
   not_running: false,
-  cancelled: false,
   placeholder: false,
   inherits_from: null,
   ...extra,
@@ -276,13 +275,13 @@ describe('edits lie over the stored values', () => {
     expect(fee(again, edits, 'session_1002')[0]).toBe(4100)
   })
 
-  it('ignores an edit on a fee that has since been locked, or a session since cancelled', () => {
+  it('ignores an edit on a fee that has since been locked, or a session no longer running', () => {
     const edits = type(rowsOf([price(6001, { price: 500 })]), {}, 'session_6001', 'price', 550)
     const locked = rowsOf([price(6001, { price: 500 })], true)
     expect(fee(locked, edits, 'session_6001')[0]).toBe(500)
     expect(changeCount(locked, edits, STORED)).toBe(0)
-    const cancelled = rowsOf([price(6001, { price: 500, cancelled: true })])
-    expect(changeCount(cancelled, edits, STORED)).toBe(0)
+    const off = rowsOf([price(6001, { price: 500, not_running: true })])
+    expect(changeCount(off, edits, STORED)).toBe(0)
   })
 })
 
@@ -422,7 +421,7 @@ describe('fees by length', () => {
   })
 
   it('never fills a read-only, locked or AG row, nor from a fee that is not valid', () => {
-    const rows = rowsOf([price(1003, { cancelled: true }), price(3002, { not_running: true })])
+    const rows = rowsOf([price(1003, { not_running: true }), price(3002, { not_running: true })])
     const camp = type(rows, {}, 'session_1002', 'price', 4000)
     expect(fee(rows, camp, 'session_1003')).toEqual([null, undefined])
     expect(row(shownRows(rows, camp), 'session_2001').filledFrom).toEqual({})
@@ -708,7 +707,6 @@ describe('problems', () => {
     }
     expect(edited([price(1002, off)], 'session_1002')).toEqual([null, null, null])
     expect(edited([price(2001, off)], 'session_2001')).toEqual([null, 4, 4])
-    expect(edited([price(2001, { cancelled: true })], 'session_2001')).toEqual([null, null, null])
   })
 
   it('a fee of 0 reads as blank', () => {

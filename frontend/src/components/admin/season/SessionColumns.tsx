@@ -36,7 +36,6 @@ const boxHead = (word: string, width: string) => (
 )
 
 const READ_ONLY_WORDS: Record<ReadOnlyReason, [string, string]> = {
-  cancelled: ['Cancelled', 'Cancelled on the lodging board: shown read-only, and never saved.'],
   notRunning: [
     'Not running',
     'The approved aid rules list this session as not running: shown read-only, and never saved.',

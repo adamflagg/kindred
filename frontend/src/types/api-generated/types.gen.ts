@@ -19949,6 +19949,32 @@ export type SchoolEnrollment = {
 }
 
 /**
+ * SeasonCancellationsIn
+ *
+ * The sessions whose mark changes, all or nothing; every other session keeps its own.
+ */
+export type SeasonCancellationsIn = {
+  /**
+   * Sessions
+   */
+  sessions: Array<SessionCancelledIn>
+}
+
+/**
+ * SeasonCancellationsOut
+ */
+export type SeasonCancellationsOut = {
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * Sessions
+   */
+  sessions: Array<SeasonSessionOut>
+}
+
+/**
  * SeasonClosingOut
  *
  * Decide walk #50 (PA-3319-4; owner 12-08): the season that closes on `closes_on` still has money rows to
@@ -20023,6 +20049,43 @@ export type SeasonSessionNamesOut = {
    * Names
    */
   names: Array<SessionNamesRow>
+}
+
+/**
+ * SeasonSessionOut
+ *
+ * One line of the cancellation mode. An all-gender session and an Adult Registration have none: they go with their
+ * main session, and its `enrolled` counts their people too.
+ */
+export type SeasonSessionOut = {
+  /**
+   * Cm Id
+   */
+  cm_id: number
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Session Type
+   */
+  session_type: string
+  /**
+   * Start Date
+   */
+  start_date: string
+  /**
+   * End Date
+   */
+  end_date: string
+  /**
+   * Cancelled At
+   */
+  cancelled_at: string
+  /**
+   * Enrolled
+   */
+  enrolled: number
 }
 
 /**
@@ -20403,6 +20466,20 @@ export type SessionBreakdown = {
    * A teen program has one Max for all its sessions. On the row that carries it: the others counted in `utilization`; on each other row: that row's name
    */
   max_with?: Array<string> | null
+}
+
+/**
+ * SessionCancelledIn
+ */
+export type SessionCancelledIn = {
+  /**
+   * Cm Id
+   */
+  cm_id: number
+  /**
+   * Cancelled
+   */
+  cancelled: boolean
 }
 
 /**
@@ -20979,10 +21056,6 @@ export type SessionPriceOut = {
    * Placeholder
    */
   placeholder: boolean
-  /**
-   * Cancelled
-   */
-  cancelled: boolean
   /**
    * Inherits From
    */
@@ -34378,6 +34451,70 @@ export type SetSessionNamesApiSeasonFactsYearSessionNamesPutResponses = {
 
 export type SetSessionNamesApiSeasonFactsYearSessionNamesPutResponse =
   SetSessionNamesApiSeasonFactsYearSessionNamesPutResponses[keyof SetSessionNamesApiSeasonFactsYearSessionNamesPutResponses]
+
+export type ReadCancelledSessionsApiSeasonFactsYearCancelledSessionsGetData = {
+  body?: never
+  path: {
+    /**
+     * Year
+     */
+    year: number
+  }
+  query?: never
+  url: '/api/season-facts/{year}/cancelled-sessions'
+}
+
+export type ReadCancelledSessionsApiSeasonFactsYearCancelledSessionsGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type ReadCancelledSessionsApiSeasonFactsYearCancelledSessionsGetError =
+  ReadCancelledSessionsApiSeasonFactsYearCancelledSessionsGetErrors[keyof ReadCancelledSessionsApiSeasonFactsYearCancelledSessionsGetErrors]
+
+export type ReadCancelledSessionsApiSeasonFactsYearCancelledSessionsGetResponses = {
+  /**
+   * Successful Response
+   */
+  200: SeasonCancellationsOut
+}
+
+export type ReadCancelledSessionsApiSeasonFactsYearCancelledSessionsGetResponse =
+  ReadCancelledSessionsApiSeasonFactsYearCancelledSessionsGetResponses[keyof ReadCancelledSessionsApiSeasonFactsYearCancelledSessionsGetResponses]
+
+export type SetCancelledSessionsApiSeasonFactsYearCancelledSessionsPutData = {
+  body: SeasonCancellationsIn
+  path: {
+    /**
+     * Year
+     */
+    year: number
+  }
+  query?: never
+  url: '/api/season-facts/{year}/cancelled-sessions'
+}
+
+export type SetCancelledSessionsApiSeasonFactsYearCancelledSessionsPutErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type SetCancelledSessionsApiSeasonFactsYearCancelledSessionsPutError =
+  SetCancelledSessionsApiSeasonFactsYearCancelledSessionsPutErrors[keyof SetCancelledSessionsApiSeasonFactsYearCancelledSessionsPutErrors]
+
+export type SetCancelledSessionsApiSeasonFactsYearCancelledSessionsPutResponses = {
+  /**
+   * Successful Response
+   */
+  204: void
+}
+
+export type SetCancelledSessionsApiSeasonFactsYearCancelledSessionsPutResponse =
+  SetCancelledSessionsApiSeasonFactsYearCancelledSessionsPutResponses[keyof SetCancelledSessionsApiSeasonFactsYearCancelledSessionsPutResponses]
 
 export type GetSessionLineageExplorerApiSessionLineagesExplorerGetData = {
   body?: never
