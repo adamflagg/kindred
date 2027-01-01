@@ -23,7 +23,22 @@ describe('toolbar rows hand their card surfaces to Card', () => {
     expect(toolbar.find((e) => e.export === 'KIT_TOOLBAR_PAGE')?.status).toBe('final')
   })
 
-  it('counts 55 provisional toolbar entries', () => {
-    expect(toolbar.filter((e) => e.status === 'provisional')).toHaveLength(55)
+  it('has one row above a list, one box for ticked rows and two search boxes, all settled', () => {
+    for (const id of [
+      'toolbar.row-list',
+      'toolbar.row-list-card',
+      'toolbar.row-list-dialog',
+      'toolbar.row-hero-band',
+      'toolbar.row-picked',
+      'toolbar.search-small',
+      'toolbar.search-big',
+    ]) {
+      expect(toolbar.find((e) => e.id === id)?.status, id).toBe('final')
+    }
+    expect(toolbar.filter((e) => e.export === 'ToolbarSearch')).toHaveLength(2)
+  })
+
+  it('counts 21 provisional toolbar entries', () => {
+    expect(toolbar.filter((e) => e.status === 'provisional')).toHaveLength(21)
   })
 })

@@ -8,10 +8,19 @@ import { aidOptions, aidPicked, chooseAid } from '../test/aidPicker'
 import { createWrapper } from '../test/testUtils'
 import { KIT_GLYPH_BTN_ON_GREEN } from '../kit/tokens'
 import CampersView from './CampersView'
+import { expectOneRow } from '../test/listRow'
 
 vi.mock('../hooks/useCurrentYear', () => ({ useYear: () => 2025 }))
 
 describe('CampersView clear filters', () => {
+  it('keeps the big search in the green bar, and the line under it is the small row', () => {
+    render(<CampersView sessionId="1000001" campers={[]} bunks={[]} />, {
+      wrapper: createWrapper(),
+    })
+    expect(screen.getByPlaceholderText('Search campers...')).toHaveClass('text-base')
+    expectOneRow(screen.getByText('campers'), screen.getByText('0 assigned'))
+  })
+
   it('draws the on-green icon button', () => {
     render(<CampersView sessionId="1000001" campers={[]} bunks={[]} />, {
       wrapper: createWrapper(),

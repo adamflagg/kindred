@@ -1,7 +1,7 @@
 /**
- * The bottom action bar for authoring a weekend friend group.
+ * The box at the bottom middle (kit `picked`) for authoring a weekend friend group.
  *
- * Ported wholesale from summer's `LockGroupActionBar.tsx` — the fixed bar, the
+ * Ported wholesale from summer's `LockGroupActionBar.tsx` — the same box, the
  * live selection count, the "(select at least 2)" nudge, the optional name
  * input whose PLACEHOLDER is the auto-name, the inline colour palette and the
  * Clear / Create pair. Forked rather than shared: summer's bar creates
@@ -98,11 +98,11 @@ export function FriendGroupActionBar({
   const canCreate = selected.length >= 2 && !isPending
 
   return (
-    <ToolbarRow variant="bulkFriend" data-testid="friend-group-action-bar">
+    <ToolbarRow variant="picked" data-testid="friend-group-action-bar">
       <div className="flex items-center gap-4">
         <div className="flex items-center gap-2">
           <Users className="text-primary h-5 w-5" />
-          <ToolbarText variant="selectedCount">
+          <ToolbarText variant="picked">
             {selected.length} household{selected.length === 1 ? '' : 's'} selected
           </ToolbarText>
         </div>

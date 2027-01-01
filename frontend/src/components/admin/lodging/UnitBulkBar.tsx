@@ -1,9 +1,8 @@
 /**
- * The floating bulk-confirm bar.
+ * The box for ticked cabins, at the bottom middle (kit `picked`).
  *
- * Floating, in the solver's action-bar grammar (`SummerSetupPage`): 93 rows outrun
- * a viewport, and an inline bar would scroll away exactly when staff are
- * still picking rows further down. Extracted out of `LodgingUnitsPanel` so
+ * Floating: 93 rows outrun a viewport, and an inline bar would scroll away
+ * exactly when staff are still picking rows further down. Extracted out of `LodgingUnitsPanel` so
  * that file stays under the repo's line-count floor.
  */
 import { KIT_BTN, KIT_LINK_CELL } from '../../../kit/tokens'
@@ -17,8 +16,8 @@ export interface UnitBulkBarProps {
 
 export function UnitBulkBar({ count, onConfirm, onClear }: UnitBulkBarProps) {
   return (
-    <ToolbarRow variant="floatingBulk">
-      <ToolbarText variant="selectedCountSemibold">{count} selected</ToolbarText>
+    <ToolbarRow variant="picked">
+      <ToolbarText variant="picked">{count} selected</ToolbarText>
       <button type="button" onClick={onConfirm} className={KIT_BTN}>
         Confirm {count} selected
       </button>

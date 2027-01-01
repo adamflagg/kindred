@@ -22,13 +22,13 @@ describe('getBoardBottomPaddingClass (#1630 — friend-groups hub clearance)', (
   })
 
   // Hub present AND action bar present (draft mode, pending campers):
-  // board needs extra clearance because the action bar adds additional height at bottom-0.
+  // board needs extra clearance because the hub moves up to stand over the action bar's box.
   it('returns a non-empty class when both the hub and action bar are visible', () => {
     expect(getBoardBottomPaddingClass(true, true)).not.toBe('')
   })
 
   // The action-bar case must produce MORE clearance than hub-only, since the
-  // action bar sits at bottom-0 and is taller than the hub button alone.
+  // hub then stands above the action bar's box instead of near the window's edge.
   it('produces more clearance when the action bar is also visible', () => {
     const hubOnly = getBoardBottomPaddingClass(true, false)
     const hubAndBar = getBoardBottomPaddingClass(true, true)

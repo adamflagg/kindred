@@ -182,17 +182,17 @@ export function SummerSetupPage() {
           {/* Scale guide: a pull tab on the right edge */}
           <ScaleGuideSidebar />
 
-          {/* Search */}
-          <div className="mb-5 sm:mb-6">
+          {/* Search: at the left, not at the right end as above every other list, because the open Scales guide covers
+              the right end of this row on a laptop. */}
+          <ToolbarRow variant="list" className="mb-3">
             <ToolbarSearch
-              variant="config"
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search settings..."
               clear={searchTerm ? { onClick: () => setSearchTerm('') } : undefined}
             />
-          </div>
+          </ToolbarRow>
 
           {/* Sections */}
           <div className="space-y-4">

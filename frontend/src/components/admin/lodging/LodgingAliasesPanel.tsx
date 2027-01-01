@@ -193,18 +193,22 @@ export function LodgingAliasesPanel() {
             <EmptyPanel title="No aliases yet." />
           ) : (
             <Card pad="4" className="overflow-x-auto">
-              <ToolbarRow variant="aliasesFilter">
-                <ToolbarSearch
-                  variant="aliases"
-                  type="search"
-                  aria-label="Filter aliases"
-                  value={filter}
-                  placeholder="Filter by cabin string or unit…"
-                  onChange={(e) => {
-                    setFilter(e.target.value)
-                  }}
-                />
-                <ToolbarText variant="mutedXs">
+              <ToolbarRow
+                variant="list"
+                className="mb-2"
+                right={
+                  <ToolbarSearch
+                    type="search"
+                    aria-label="Filter aliases"
+                    value={filter}
+                    placeholder="Filter by cabin string or unit…"
+                    onChange={(e) => {
+                      setFilter(e.target.value)
+                    }}
+                  />
+                }
+              >
+                <ToolbarText variant="listCount">
                   {String(visibleAliases(aliases, filter).length)} of {String(aliases.length)}
                 </ToolbarText>
               </ToolbarRow>

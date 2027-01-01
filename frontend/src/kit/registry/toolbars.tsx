@@ -8,12 +8,13 @@ import {
   type ToolbarRowVariant,
   type ToolbarTextVariant,
 } from '../ToolbarParts'
-import { ToolbarSearch, type ToolbarSearchVariant } from '../ToolbarSearch'
+import { ToolbarSearch } from '../ToolbarSearch'
 import { KIT_TOOLBAR_PAGE } from '../tokens'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
 
-// Toolbar family (C1). Final: the split-out status and lead, a page's own header row and the plain label. Provisional: the rest.
+// Toolbar family. Final: the row above a list, the box for ticked rows, the search boxes, the split-out status and lead,
+// a page's own header row and the plain label. Provisional: the rest.
 // Specimens pass no className and use fictional words.
 
 const STATUS_SLOT = 'frontend/src/components/camperships/requests/StatusSlot.tsx'
@@ -49,26 +50,59 @@ function kebab(name: string): string {
   return name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
 }
 
+/** Settled by the owner on 2026-12-31: one row above a list, one box for ticked rows, two search boxes. */
+const SETTLED = new Set<string>([
+  'list',
+  'listCard',
+  'listDialog',
+  'listTitle',
+  'listLead',
+  'listCount',
+  'picked',
+  'heroBand',
+])
+
 const ROWS: ReadonlyArray<
   readonly [ToolbarRowVariant, readonly string[], readonly string[], string]
 > = [
   [
-    'requestsHead',
-    ['frontend/src/components/RequestReviewPanel.tsx'],
-    ['toolbar.row-requests-filters'],
-    'Requests panel head band: p-3 / sm:p-4, one inner flex row',
+    'list',
+    [
+      'frontend/src/components/admin/users/UsersTable.tsx',
+      'frontend/src/components/admin/audit/AuditLogTab.tsx',
+      'frontend/src/components/admin/lodging/LodgingAliasesPanel.tsx',
+      'frontend/src/components/weekend/HouseholdRosterTable.tsx',
+      'frontend/src/pages/ScenarioComparisonPage.tsx',
+    ],
+    ['toolbar.toolbar', 'toolbar.page'],
+    'the one row above a list: filters, then counts, the small search and the buttons at the right',
   ],
   [
-    'requestsFilters',
-    ['frontend/src/components/RequestReviewPanel.tsx'],
-    ['toolbar.row-roster'],
-    'Requests panel filter band: px-4 py-2, wrapping row',
+    'listCard',
+    [
+      'frontend/src/components/RequestReviewPanel.tsx',
+      'frontend/src/components/CampersView.tsx',
+      'frontend/src/components/AllCampersView.tsx',
+    ],
+    ['toolbar.row-list'],
+    "the same row as the first line of the list's own card",
   ],
   [
-    'bulkRequests',
-    ['frontend/src/components/RequestReviewPanel.tsx'],
-    ['toolbar.row-bulk-lock'],
-    'Requests bulk bar: fixed to the bottom, slides in by a state class from the call site',
+    'listDialog',
+    ['frontend/src/components/metrics/DrillDownModal.tsx'],
+    ['toolbar.row-list'],
+    "the same row in a dialog, level with the dialog's own padding",
+  ],
+  [
+    'picked',
+    [
+      'frontend/src/components/RequestReviewPanel.tsx',
+      'frontend/src/components/admin/lodging/UnitBulkBar.tsx',
+      'frontend/src/components/LockGroupActionBar.tsx',
+      'frontend/src/components/weekend/FriendGroupActionBar.tsx',
+    ],
+    ['toolbar.row-floating-save'],
+    'the one box after ticking rows: bottom middle, as wide as what it holds',
   ],
   [
     'heroBand',
@@ -83,46 +117,10 @@ const ROWS: ReadonlyArray<
     'Social graph head: z-30 so its menus clear the canvas',
   ],
   [
-    'scenarioFilter',
-    ['frontend/src/pages/ScenarioComparisonPage.tsx'],
-    ['toolbar.row-scenario-filter-wrap'],
-    'Scenario comparison Area row, no wrap',
-  ],
-  [
-    'scenarioFilterWrap',
-    ['frontend/src/pages/ScenarioComparisonPage.tsx'],
-    ['toolbar.row-scenario-filter'],
-    'Scenario comparison Show row, wraps',
-  ],
-  [
-    'bulkLock',
-    ['frontend/src/components/LockGroupActionBar.tsx'],
-    ['toolbar.row-bulk-friend', 'toolbar.row-bulk-requests'],
-    'Lock-group bulk bar: fixed, container-wide, no wrap',
-  ],
-  [
-    'roster',
-    ['frontend/src/components/weekend/HouseholdRosterTable.tsx'],
-    ['toolbar.row-intro-actions'],
-    'Roster filter row: mb-3, wrapping, justify-between',
-  ],
-  [
-    'bulkFriend',
-    ['frontend/src/components/weekend/FriendGroupActionBar.tsx'],
-    ['toolbar.row-bulk-lock'],
-    'Friend-group bulk bar: as the lock bar but its row wraps',
-  ],
-  [
     'geoLayers',
     ['frontend/src/components/metrics/geo/GeoLayerToggles.tsx'],
     [],
     'Geo layer toggles row: gap-x-4 gap-y-2',
-  ],
-  [
-    'drillDown',
-    ['frontend/src/components/metrics/DrillDownModal.tsx'],
-    [],
-    'Drill-down modal toolbar: border-b, px-6 py-3',
   ],
   [
     'auditCountLine',
@@ -131,21 +129,9 @@ const ROWS: ReadonlyArray<
     'Audit count line below the card: muted, justify-between',
   ],
   [
-    'users',
-    ['frontend/src/components/admin/users/UsersTable.tsx'],
-    ['card.kit'],
-    'Users toolbar row: wrapping gap-2.5, no box; the audit toolbar is the same row drawn as Card (surface kit, pad 3)',
-  ],
-  [
-    'rolesHead',
-    ['frontend/src/components/admin/users/RolesMatrix.tsx'],
-    [],
-    'Roles matrix head row: mb-3',
-  ],
-  [
     'floatingSave',
     ['frontend/src/components/admin/SummerSetupPage.tsx'],
-    ['toolbar.row-floating-bulk'],
+    ['toolbar.row-picked'],
     'Config floating Save/Discard: fixed bottom-right, slides in',
   ],
   [
@@ -153,21 +139,10 @@ const ROWS: ReadonlyArray<
     [
       'frontend/src/components/admin/lodging/LodgingUnitsPanel.tsx',
       'frontend/src/components/admin/lodging/LodgingAliasesPanel.tsx',
+      'frontend/src/components/admin/users/RolesMatrix.tsx',
     ],
-    ['toolbar.row-roster'],
-    'Lodging intro + actions row: as roster, without mb-3',
-  ],
-  [
-    'aliasesFilter',
-    ['frontend/src/components/admin/lodging/LodgingAliasesPanel.tsx'],
-    [],
-    'Lodging aliases filter row: mb-3, no wrap',
-  ],
-  [
-    'floatingBulk',
-    ['frontend/src/components/admin/lodging/UnitBulkBar.tsx'],
-    ['toolbar.row-floating-save'],
-    'Lodging units floating bulk bar: forest card, fixed bottom-right',
+    ['toolbar.row-list'],
+    'a sentence about the page, and its buttons at the right',
   ],
   [
     'kitBare',
@@ -181,28 +156,37 @@ const TEXTS: ReadonlyArray<
   readonly [ToolbarTextVariant, readonly string[], readonly string[], string]
 > = [
   [
-    'requestsTitle',
+    'listTitle',
     ['frontend/src/components/RequestReviewPanel.tsx'],
-    ['toolbar.text-requests-count'],
-    'Requests panel title h2, hidden below sm',
+    ['toolbar.text-list-lead'],
+    "the list's name",
   ],
   [
-    'requestsCount',
-    ['frontend/src/components/RequestReviewPanel.tsx'],
-    ['toolbar.text-requests-title'],
-    'Requests "N total" count, hidden below sm',
+    'listLead',
+    ['frontend/src/components/CampersView.tsx', 'frontend/src/components/AllCampersView.tsx'],
+    ['toolbar.text-list-title', 'toolbar.lead'],
+    'how many are in the list, first on its row',
   ],
   [
-    'chipGroupLabel',
-    ['frontend/src/components/RequestReviewPanel.tsx'],
-    [],
-    'Requests chip-group label: xs semibold',
+    'listCount',
+    [
+      'frontend/src/components/RequestReviewPanel.tsx',
+      'frontend/src/components/weekend/HouseholdRosterTable.tsx',
+      'frontend/src/components/admin/lodging/LodgingAliasesPanel.tsx',
+    ],
+    ['toolbar.text-muted-sm'],
+    '"N of M" or "N total" at the right of the row',
   ],
   [
-    'bulkCount',
-    ['frontend/src/components/RequestReviewPanel.tsx'],
-    [],
-    'Requests bulk bar "N selected"',
+    'picked',
+    [
+      'frontend/src/components/RequestReviewPanel.tsx',
+      'frontend/src/components/admin/lodging/UnitBulkBar.tsx',
+      'frontend/src/components/LockGroupActionBar.tsx',
+      'frontend/src/components/weekend/FriendGroupActionBar.tsx',
+    ],
+    ['toolbar.text-list-lead'],
+    '"N selected" in the box for ticked rows',
   ],
   [
     'bulkPreview',
@@ -212,28 +196,13 @@ const TEXTS: ReadonlyArray<
   ],
   ['graphTitle', ['frontend/src/components/SocialNetworkGraph.tsx'], [], 'Social graph title h3'],
   [
-    'filterLabelSm',
-    ['frontend/src/pages/ScenarioComparisonPage.tsx'],
-    [],
-    'Scenario filter label "Area:" / "Show:"',
-  ],
-  [
-    'selectedCount',
-    [
-      'frontend/src/components/LockGroupActionBar.tsx',
-      'frontend/src/components/weekend/FriendGroupActionBar.tsx',
-    ],
-    ['toolbar.text-selected-count-semibold'],
-    'bulk bar "N selected", medium weight',
-  ],
-  [
     'mutedSm',
     [
       'frontend/src/components/LockGroupActionBar.tsx',
       'frontend/src/components/weekend/FriendGroupActionBar.tsx',
       'frontend/src/components/admin/users/RolesMatrix.tsx',
     ],
-    ['toolbar.text-count-sm', 'toolbar.text-muted-xs'],
+    ['toolbar.text-list-count'],
     'muted small words',
   ],
   [
@@ -247,12 +216,6 @@ const TEXTS: ReadonlyArray<
     ['frontend/src/components/LockGroupActionBar.tsx'],
     [],
     'Lock bar conflict warning line',
-  ],
-  [
-    'countSm',
-    ['frontend/src/components/weekend/HouseholdRosterTable.tsx'],
-    ['toolbar.text-muted-sm', 'toolbar.text-muted-xs'],
-    '"N of M" count with tabular figures',
   ],
   [
     'flabel',
@@ -279,18 +242,6 @@ const TEXTS: ReadonlyArray<
     'Lodging panel intro sentence, max-w-2xl',
   ],
   [
-    'mutedXs',
-    ['frontend/src/components/admin/lodging/LodgingAliasesPanel.tsx'],
-    ['toolbar.text-muted-sm', 'toolbar.text-count-sm'],
-    'aliases "N of M" in xs muted',
-  ],
-  [
-    'selectedCountSemibold',
-    ['frontend/src/components/admin/lodging/UnitBulkBar.tsx'],
-    ['toolbar.text-selected-count'],
-    'bulk bar "N selected", semibold foreground',
-  ],
-  [
     'leadRest',
     [
       'frontend/src/components/camperships/money/ToPlaceTab.tsx',
@@ -306,7 +257,7 @@ const ROW_ENTRIES: KitEntry[] = ROWS.map(([variant, origin, nearest, note]) =>
     `toolbar.row-${kebab(variant)}`,
     'ToolbarRow',
     variant,
-    'provisional',
+    SETTLED.has(variant) ? 'final' : 'provisional',
     [...origin],
     [...nearest],
     note,
@@ -323,7 +274,7 @@ const TEXT_ENTRIES: KitEntry[] = TEXTS.map(([variant, origin, nearest, note]) =>
     `toolbar.text-${kebab(variant)}`,
     'ToolbarText',
     variant,
-    'provisional',
+    SETTLED.has(variant) ? 'final' : 'provisional',
     [...origin],
     [...nearest],
     note,
@@ -364,95 +315,33 @@ const PILL_ENTRIES: KitEntry[] = [
   ),
 ]
 
-const SEARCHES: ReadonlyArray<
-  readonly [ToolbarSearchVariant, readonly string[], readonly string[], string]
-> = [
-  [
-    'hero',
-    ['frontend/src/components/CampersView.tsx'],
-    ['toolbar.search-hero-unpaired-clear', 'toolbar.search-config'],
-    'Campers hero search: white box on the forest band, paired dark clear button',
-  ],
-  [
-    'heroUnpairedClear',
-    ['frontend/src/components/AllCampersView.tsx'],
-    ['toolbar.search-hero', 'toolbar.search-config'],
-    'All-campers hero search: same box, clear button without dark: partners (kept as today)',
-  ],
-  [
-    'requests',
-    ['frontend/src/components/RequestReviewPanel.tsx'],
-    ['toolbar.search-drill-down', 'toolbar.search-audit'],
-    'Requests panel search on the input-lodge look',
-  ],
-  [
-    'audit',
-    ['frontend/src/components/admin/audit/AuditLogTab.tsx'],
-    ['toolbar.search-drill-down', 'toolbar.search-users'],
-    'Audit log search: muted box, glyph top-aligned',
-  ],
-  [
-    'users',
-    ['frontend/src/components/admin/users/UsersTable.tsx'],
-    ['toolbar.search-audit', 'toolbar.search-drill-down'],
-    'Users search: 34px high, 15rem wide',
-  ],
-  [
-    'drillDown',
-    ['frontend/src/components/metrics/DrillDownModal.tsx'],
-    ['toolbar.search-audit', 'toolbar.search-requests'],
-    'Drill-down modal search',
-  ],
-  [
-    'config',
-    ['frontend/src/components/admin/SummerSetupPage.tsx'],
-    ['toolbar.search-hero'],
-    'Config tab search: large muted box with clear button',
-  ],
-  [
-    'canonical',
-    ['frontend/src/components/admin/geo/CanonicalReferenceList.tsx'],
-    ['toolbar.search-drill-down', 'toolbar.search-aliases'],
-    'Canonical list search: the module passes the glyph (Search while typing, Compass when empty)',
-  ],
-  [
-    'aliases',
-    ['frontend/src/components/admin/lodging/LodgingAliasesPanel.tsx'],
-    ['toolbar.search-canonical', 'toolbar.search-drill-down'],
-    'Lodging aliases filter: the old lodging field, narrower',
-  ],
-  [
-    'kitForm',
-    ['frontend/src/components/camperships/season/HistoryFilters.tsx'],
-    ['toolbar.search-kit-fixed', 'table.data-table'],
-    'Camperships history search: a form carrying the grid search look',
-  ],
-  [
-    'kitFixed',
-    ['frontend/src/components/camperships/intake/FindUnlistedPanel.tsx'],
-    ['toolbar.search-kit-form', 'table.data-table'],
-    'Camperships find-unlisted search: 220px box with the grid search look',
-  ],
-]
-
-const SEARCH_ENTRIES: KitEntry[] = SEARCHES.map(([variant, origin, nearest, note]) =>
+const SEARCH_ENTRIES: KitEntry[] = [
   make(
-    `toolbar.search-${kebab(variant)}`,
+    'toolbar.search-small',
     'ToolbarSearch',
-    variant,
-    'provisional',
-    [...origin],
-    [...nearest],
-    note,
-    () => (
-      <ToolbarSearch
-        variant={variant}
-        placeholder="Search"
-        glyph={variant === 'canonical' ? <span>?</span> : undefined}
-      />
-    )
-  )
-)
+    'small',
+    'final',
+    [
+      'frontend/src/components/RequestReviewPanel.tsx',
+      'frontend/src/components/admin/users/UsersTable.tsx',
+      'frontend/src/components/metrics/DrillDownModal.tsx',
+      'frontend/src/components/camperships/season/HistoryFilters.tsx',
+    ],
+    ['table.data-table'],
+    'the search at the right of the row above a list',
+    () => <ToolbarSearch placeholder="Search" />
+  ),
+  make(
+    'toolbar.search-big',
+    'ToolbarSearch',
+    'big',
+    'final',
+    ['frontend/src/components/CampersView.tsx', 'frontend/src/components/AllCampersView.tsx'],
+    ['toolbar.search-small'],
+    "the camper lists' search, in their green bar",
+    () => <ToolbarSearch size="big" placeholder="Search" />
+  ),
+]
 
 export const entries: KitEntry[] = [
   make(

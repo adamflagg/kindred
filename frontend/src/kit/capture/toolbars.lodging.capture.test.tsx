@@ -252,7 +252,7 @@ describe('plan 06 capture: Family Camp lodging toolbars', () => {
     expectFixture(
       'toolbar',
       'lodging-aliases-filter',
-      outer(need(filter.closest('[class~="mb-3"]'), 'aliases filter row'))
+      outer(need(filter.closest('[class~="min-h-[30px]"]'), 'aliases filter row'))
     )
   })
 

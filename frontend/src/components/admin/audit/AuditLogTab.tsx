@@ -26,7 +26,6 @@ import type { ChipTone } from '../../../kit/chipLooks'
 import { Modal } from '../../../kit/Modal'
 import { Pagination } from '../../../kit/Pagination'
 import { Picker } from '../../../kit/Picker'
-import { Card } from '../../../kit/CardSurface'
 import { EmptyPanel } from '../../../kit/States'
 import { ToolbarRow, ToolbarText } from '../../../kit/ToolbarParts'
 import { ToolbarSearch } from '../../../kit/ToolbarSearch'
@@ -312,14 +311,18 @@ export function AuditLogTab() {
 
   return (
     <div className="space-y-2">
-      <Card surface="kit" pad="3" className="flex flex-wrap items-center gap-2.5">
-        <ToolbarSearch
-          variant="audit"
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search a person, role, collection, record id or field…"
-        />
+      <ToolbarRow
+        variant="list"
+        right={
+          <ToolbarSearch
+            width={340}
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search a person, role, collection, record id or field…"
+          />
+        }
+      >
         <Segmented<AuditFilterType | 'all'>
           label="Type"
           wrap
@@ -352,7 +355,7 @@ export function AuditLogTab() {
           options={[{ value: 'signIns', label: 'Sign-ins', title: 'Include sign-ins' }]}
           onChange={() => apply({ signIns: !query.signIns })}
         />
-      </Card>
+      </ToolbarRow>
       <ToolbarText variant="auditHint">
         Search matches who did it, who or what it was done to (name or email), role names,
         collection names, record ids and field names. It doesn&apos;t search the before/after

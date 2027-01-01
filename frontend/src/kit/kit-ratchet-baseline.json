@@ -68,7 +68,6 @@
     "components/admin/syncTypes.ts": 38,
     "components/admin/users/RoleDrawer.tsx": 2,
     "components/admin/users/UsersTable.tsx": 2,
-    "components/AllCampersView.tsx": 2,
     "components/BunkCard.tsx": 6,
     "components/BunkingLegend.tsx": 13,
     "components/BunkRequestRow.tsx": 3,
@@ -81,7 +80,7 @@
     "components/camperships/household/HouseholdTotals.tsx": 1,
     "components/camperships/intake/IntakeBandLink.tsx": 1,
     "components/camperships/today/TodayHeroes.tsx": 1,
-    "components/CampersView.tsx": 10,
+    "components/CampersView.tsx": 4,
     "components/debug/ParseAnalysisDetail.tsx": 1,
     "components/debug/ParseAnalysisGroupedList.tsx": 1,
     "components/debug/ParseAnalysisList.tsx": 1,
@@ -128,7 +127,6 @@
     "kit/SlideInPanel.tsx": 2,
     "kit/Tiles.tsx": 9,
     "kit/Toggle.tsx": 1,
-    "kit/ToolbarSearch.tsx": 3,
     "layouts/AppLayout.tsx": 1,
     "pages/camperships/AidSeasonPage.tsx": 1,
     "pages/metrics/registration/CancellationAnalysis.tsx": 4,
@@ -339,7 +337,7 @@
     "kit/registry/tabs.tsx#switch": 4,
     "kit/registry/tiles.tsx#card": 21,
     "kit/registry/tiles.tsx#chart-frame": 6,
-    "kit/registry/toolbars.tsx#toolbar": 55
+    "kit/registry/toolbars.tsx#toolbar": 21
   },
   "capturedFamilies": [
     "avatar",

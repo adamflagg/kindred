@@ -108,8 +108,8 @@ export default function LockGroupsHub({
   const hasGroups = filteredGroups.length > 0
   const hasPending = filteredPendingCampers.length > 0
   const pendingCount = filteredPendingCampers.length
-  // When action bar is visible (pending > 0), shift up to avoid overlap
-  const actionBarHeight = hasPending ? 'bottom-16' : 'bottom-4'
+  // The box for picked campers shows for every one of them, in whatever area: stand clear above it
+  const actionBarHeight = pendingCampers.length > 0 ? 'bottom-[72px]' : 'bottom-4'
 
   return (
     <div className={clsx('fixed left-4 z-40 transition-all duration-200', actionBarHeight)}>

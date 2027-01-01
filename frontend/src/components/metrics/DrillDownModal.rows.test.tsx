@@ -12,6 +12,7 @@
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { expectOneRow } from '../../test/listRow'
 import { DrillDownModal } from './DrillDownModal'
 import type { DrilldownAttendee, DrilldownFilter } from '../../types/metrics'
 
@@ -173,6 +174,14 @@ describe('DrillDownModal — PR 6 lists', () => {
       const panel = screen.getByRole('heading', { level: 2 }).closest('.max-w-7xl')
       expect(panel).not.toBeNull()
     })
+  })
+
+  it('has one row above the list: the switches, then the small search at the right', () => {
+    mockAttendees = threeCampers()
+    renderModal(ENROLLED)
+    const search = screen.getByPlaceholderText(/^Search by name/)
+    expectOneRow(screen.getByText('Group'), screen.getByText('Close All'), search)
+    expect(search).toHaveClass('h-[26px]')
   })
 
   describe('Enrolled on (decision 37; Q-EN)', () => {

@@ -10,7 +10,6 @@ import { highlightSourceText } from '../utils/highlightSourceText'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from '../kit/toast'
 import {
-  Filter,
   CheckCircle,
   CheckCheck,
   XCircle,
@@ -1071,79 +1070,78 @@ export default function RequestReviewPanel({
   )
 
   const page = (
-    <>
+    // The box for ticked rows sits over the list, so a tick buys the last rows room to scroll clear of it.
+    <div className={selectedRequests.size > 0 ? 'pb-20' : undefined}>
       <Card className="overflow-hidden">
-        {/* Compact Header Bar - Always visible */}
-        <ToolbarRow variant="requestsHead">
-          {/* Title with review badge */}
-          <div className="flex flex-shrink-0 items-center gap-2">
-            <Filter className="text-primary h-5 w-5" />
-            <ToolbarText variant="requestsTitle">Requests</ToolbarText>
-            {reviewCount > 0 && (
-              <Chip shape="pill" tone="amber">
-                {reviewCount}
-              </Chip>
-            )}
-          </div>
+        {/* One row: the name and the filters, then how many, the search and the buttons */}
+        <ToolbarRow
+          variant="listCard"
+          rightMin={300}
+          right={
+            <>
+              {/* Undo comes and goes, so it stands first. The group ends at the row's right end: after Undo, Create and
+                  the end of the search are still where they were. */}
+              {undoStack.canUndo && (
+                <button
+                  onClick={() => {
+                    const entry = undoStack.pop()
+                    if (!entry) return
+                    entry.inverse().then(
+                      () => {
+                        toast.success(entry.label)
+                      },
+                      () => {
+                        // On failure, push it back so user can retry
+                        undoStack.push(entry)
+                        toast.error('Undo failed — try again')
+                      }
+                    )
+                  }}
+                  disabled={updateRequestMutation.isPending}
+                  className={KIT_BTN2}
+                  title={undoStack.peek()?.label ?? 'Undo last action'}
+                  aria-label={`Undo (${undoStack.stackSize})`}
+                >
+                  <Undo2 className="h-4 w-4" />
+                  <span>Undo ({undoStack.stackSize})</span>
+                </button>
+              )}
 
-          {/* Search - Always visible */}
-          <ToolbarSearch
-            variant="requests"
-            type="text"
-            placeholder="Search..."
-            value={filters.searchQuery}
-            onChange={(e) =>
-              setFilters((prev) => ({
-                ...prev,
-                searchQuery: e.target.value,
-              }))
-            }
-          />
+              {/* Total count: none until the list is read, never "0 total" */}
+              {!isLoading && !requestsFailed && (
+                <ToolbarText variant="listCount">{sortedRequests.length} total</ToolbarText>
+              )}
 
-          {/* Create Button */}
-          <button onClick={() => createDialog.open(true)} className={KIT_BTN}>
-            <Plus className="h-4 w-4" />
-            <span className="hidden sm:inline">Create</span>
-          </button>
+              <ToolbarSearch
+                width={undoStack.canUndo ? 120 : 170}
+                minWidth={40}
+                type="text"
+                placeholder="Search..."
+                value={filters.searchQuery}
+                onChange={(e) =>
+                  setFilters((prev) => ({
+                    ...prev,
+                    searchQuery: e.target.value,
+                  }))
+                }
+              />
 
-          {/* Undo Button — appears when undo stack is non-empty */}
-          {undoStack.canUndo && (
-            <button
-              onClick={() => {
-                const entry = undoStack.pop()
-                if (!entry) return
-                entry.inverse().then(
-                  () => {
-                    toast.success(entry.label)
-                  },
-                  () => {
-                    // On failure, push it back so user can retry
-                    undoStack.push(entry)
-                    toast.error('Undo failed — try again')
-                  }
-                )
-              }}
-              disabled={updateRequestMutation.isPending}
-              className={KIT_BTN2}
-              title={undoStack.peek()?.label ?? 'Undo last action'}
-              aria-label={`Undo (${undoStack.stackSize})`}
-            >
-              <Undo2 className="h-4 w-4" />
-              <span>Undo ({undoStack.stackSize})</span>
-            </button>
+              <button onClick={() => createDialog.open(true)} className={KIT_BTN}>
+                <Plus className="h-4 w-4" />
+                <span className="hidden sm:inline">Create</span>
+              </button>
+            </>
+          }
+        >
+          <ToolbarText variant="listTitle">Requests</ToolbarText>
+          {reviewCount > 0 && (
+            <Chip shape="pill" tone="amber">
+              {reviewCount}
+            </Chip>
           )}
 
-          {/* Total count: none until the list is read, never "0 total" */}
-          {!isLoading && !requestsFailed && (
-            <ToolbarText variant="requestsCount">{sortedRequests.length} total</ToolbarText>
-          )}
-        </ToolbarRow>
-
-        {/* Filter Bar — always visible, single row */}
-        <ToolbarRow variant="requestsFilters">
-          {/* Status checkboxes — first */}
           <div className="flex items-center gap-2">
-            <ToolbarText variant="chipGroupLabel">Status:</ToolbarText>
+            <ToolbarText variant="flabel">Status:</ToolbarText>
             {['pending', 'declined', 'resolved'].map((status) => {
               const isSelected = filters.statuses.includes(status)
               return (
@@ -1167,9 +1165,8 @@ export default function RequestReviewPanel({
             })}
           </div>
 
-          {/* Request type checkboxes — second */}
           <div className="flex items-center gap-2">
-            <ToolbarText variant="chipGroupLabel">Type:</ToolbarText>
+            <ToolbarText variant="flabel">Type:</ToolbarText>
             {requestTypes.map((type) => {
               const isSelected = filters.requestTypes.includes(type)
               return (
@@ -1695,54 +1692,45 @@ export default function RequestReviewPanel({
         )}
       </Card>
 
-      {/* Sticky Bottom Bulk Action Bar - Fixed position, slides up when requests selected */}
-      <ToolbarRow
-        variant="bulkRequests"
-        role="toolbar"
-        aria-label={`Bulk actions for ${selectedRequests.size} selected requests`}
-        className={selectedRequests.size > 0 ? 'translate-y-0' : 'translate-y-full'}
-      >
-        {/* Selection info */}
-        <div className="flex min-w-0 items-center gap-3">
-          <ToolbarText variant="bulkCount">
-            <Users className="text-primary h-4 w-4 flex-shrink-0" />
-            <span>{selectedRequests.size} selected</span>
-          </ToolbarText>
-          {selectedRequests.size > 0 && (
+      {/* What to do with the ticked rows: only while there are any */}
+      {selectedRequests.size > 0 && (
+        <ToolbarRow
+          variant="picked"
+          role="toolbar"
+          aria-label={`Bulk actions for ${selectedRequests.size} selected requests`}
+        >
+          {/* Selection info */}
+          <div className="flex min-w-0 items-center gap-3">
+            <ToolbarText variant="picked">
+              <Users className="text-primary h-4 w-4 flex-shrink-0" />
+              <span>{selectedRequests.size} selected</span>
+            </ToolbarText>
             <ToolbarText variant="bulkPreview">• {getSelectedNamesPreview()}</ToolbarText>
-          )}
-        </div>
+          </div>
 
-        {/* Action buttons */}
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => void handleBulkApprove()}
-            disabled={selectedRequests.size === 0}
-            className={KIT_BTN}
-          >
-            <CheckCircle className="h-4 w-4" />
-            <span className="hidden sm:inline">Approve</span>
-          </button>
-          {mergeEligibility.canMerge && (
-            <button
-              onClick={() => openMergeFor(requests.filter((r) => selectedRequests.has(r.id)))}
-              className={KIT_BTN}
-              title="Merge these two requests into one"
-            >
-              <GitMerge className="h-4 w-4" />
-              <span className="hidden sm:inline">Merge</span>
+          {/* Action buttons */}
+          <div className="flex items-center gap-2">
+            <button onClick={() => void handleBulkApprove()} className={KIT_BTN}>
+              <CheckCircle className="h-4 w-4" />
+              <span className="hidden sm:inline">Approve</span>
             </button>
-          )}
-          <button
-            onClick={handleBulkReject}
-            disabled={selectedRequests.size === 0}
-            className={KIT_BTN_DANGER}
-          >
-            <XCircle className="h-4 w-4" />
-            <span className="hidden sm:inline">Reject</span>
-          </button>
-        </div>
-      </ToolbarRow>
+            {mergeEligibility.canMerge && (
+              <button
+                onClick={() => openMergeFor(requests.filter((r) => selectedRequests.has(r.id)))}
+                className={KIT_BTN}
+                title="Merge these two requests into one"
+              >
+                <GitMerge className="h-4 w-4" />
+                <span className="hidden sm:inline">Merge</span>
+              </button>
+            )}
+            <button onClick={handleBulkReject} className={KIT_BTN_DANGER}>
+              <XCircle className="h-4 w-4" />
+              <span className="hidden sm:inline">Reject</span>
+            </button>
+          </div>
+        </ToolbarRow>
+      )}
 
       <ConfirmActionPopover
         isOpen={!!confirmPopover}
@@ -1814,7 +1802,7 @@ export default function RequestReviewPanel({
           </div>
         </DialogFrame>
       )}
-    </>
+    </div>
   )
 
   return (

@@ -84,7 +84,6 @@ export function ParseAnalysisFilters({
       right={
         <>
           <ToolbarSearch
-            variant="kitFixed"
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}

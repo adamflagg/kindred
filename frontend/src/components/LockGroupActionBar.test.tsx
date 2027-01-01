@@ -133,6 +133,23 @@ describe('LockGroupActionBar — Add branch (selectedGroupId set)', () => {
     expect(screen.getByRole('button', { name: /add to group/i })).toBeInTheDocument()
   })
 
+  it('reads as one line of text: an ordinary space before the name, no column of its own', () => {
+    mockSelectedGroupId = 'group-abc'
+    render(
+      <LockGroupActionBar
+        pendingCampers={pendingList as unknown as Camper[]}
+        sessionPbId="sess-1"
+        scenarioId="scn-1"
+        year={2026}
+        onClearPending={onClearPending}
+        onGroupCreated={onGroupCreated}
+      />
+    )
+    const line = screen.getByText('The Lovins').parentElement!
+    expect(line.textContent).toBe('Add 2 to The Lovins')
+    expect(line).not.toHaveClass('flex')
+  })
+
   it('CTA invokes addCamperToGroup once per pending camper with the selected group id', async () => {
     mockSelectedGroupId = 'group-abc'
     render(
@@ -398,7 +415,7 @@ describe('LockGroupActionBar — "(select at least 2)" helper visibility', () =>
 })
 
 describe('LockGroupActionBar — add-mode background is layered, not replaced', () => {
-  it('keeps bg-background class and uses backgroundImage (not backgroundColor) for the tint', () => {
+  it('keeps its solid card and uses backgroundImage (not backgroundColor) for the tint', () => {
     mockSelectedGroupId = 'group-abc'
     const { container } = render(
       <LockGroupActionBar
@@ -422,7 +439,7 @@ describe('LockGroupActionBar — add-mode background is layered, not replaced', 
     const root = container.querySelector('[data-panel="lock-action-bar"]') as HTMLElement | null
     expect(root).not.toBeNull()
     // Solid base bg must still be present
-    expect(root?.classList.contains('bg-background')).toBe(true)
+    expect(root?.classList.contains('bg-card')).toBe(true)
     // Inline override must NOT replace it
     expect(root?.style.backgroundColor).toBe('')
     // Tint is layered via backgroundImage

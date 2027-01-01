@@ -61,7 +61,7 @@ import { EmptyPanel, LoadingBlock } from '../kit/States'
 import { LoadError, FailedLine } from '../kit/QueryGuard'
 import { PageBandFrame } from '../kit/PageBand'
 import { Card } from '../kit/CardSurface'
-import { ToolbarRow } from '../kit/ToolbarParts'
+import { ToolbarRow, ToolbarText } from '../kit/ToolbarParts'
 import { ToolbarSearch } from '../kit/ToolbarSearch'
 import { KIT_GLYPH_BTN, KIT_GLYPH_BTN_ON_GREEN, KIT_LINK_CELL } from '../kit/tokens'
 
@@ -471,7 +471,7 @@ export default function AllCampersView() {
         <ToolbarRow variant="heroBand">
           {/* Search Input */}
           <ToolbarSearch
-            variant="heroUnpairedClear"
+            size="big"
             ref={searchInputRef}
             type="text"
             value={searchTerm}
@@ -555,51 +555,49 @@ export default function AllCampersView() {
       ) : (
         <Card surface="stone" className="overflow-hidden">
           {/* Results Header */}
-          <div className="dark:border-border dark:bg-muted/30 flex items-center justify-between border-b border-stone-100 bg-stone-50/50 px-6 py-4">
-            <div className="flex min-h-8 items-center gap-3">
-              {!listPending && !(cabinsUnread && filterBunk === 'unassigned') && (
-                <>
-                  <span className="font-display text-forest-800 dark:text-forest-200 text-2xl font-bold">
-                    {filteredCampers.length}
-                  </span>
-                  <span className="text-stone-500 dark:text-stone-400">
-                    {getCampersHeadlineNoun(scopedSessions, filteredCampers.length)}
-                    {filteredCampers.length !== mergedCampers.length && (
-                      <span className="text-stone-400 dark:text-stone-500">
-                        {' '}
-                        of {mergedCampers.length}
-                      </span>
-                    )}
-                  </span>
-                </>
-              )}
-            </div>
-
-            <div className="flex items-center gap-3">
-              {/* Quick stats */}
-              {!listPending && !cabinsUnread && !hasActiveFilters && !searchTerm && (
-                <div className="hidden items-center gap-4 text-sm text-stone-500 sm:flex dark:text-stone-400">
-                  <span>{mergedCampers.length - unassignedCount} assigned</span>
-                  <span className="text-stone-300 dark:text-stone-600">|</span>
-                  <span>{unassignedCount} unassigned</span>
-                </div>
-              )}
-              {/* CSV export — respects active filters */}
-              {!listPending && filteredCampers.length > 0 && (
-                <CsvButton
-                  onDownload={() => {
-                    const rows = buildCamperRows(filteredCampers, allSessions, {
-                      ageOf: (camper) =>
-                        getDisplayAgeForYear(camper, currentYear, ageDayOf(camper)),
-                    })
-                    const csv = buildCsvContent([...CAMPER_CSV_HEADERS], rows)
-                    const genderPart = filterSexCsvSegment(filterSex)
-                    downloadCsv(csv, `all-campers${genderPart}-${todayIso()}.csv`)
-                  }}
-                />
-              )}
-            </div>
-          </div>
+          <ToolbarRow
+            variant="listCard"
+            right={
+              <>
+                {/* Quick stats */}
+                {!listPending && !cabinsUnread && !hasActiveFilters && !searchTerm && (
+                  <div className="text-muted-foreground flex items-center gap-4">
+                    <span>{mergedCampers.length - unassignedCount} assigned</span>
+                    <span className="text-border">|</span>
+                    <span>{unassignedCount} unassigned</span>
+                  </div>
+                )}
+                {/* CSV export — respects active filters */}
+                {!listPending && filteredCampers.length > 0 && (
+                  <CsvButton
+                    onDownload={() => {
+                      const rows = buildCamperRows(filteredCampers, allSessions, {
+                        ageOf: (camper) =>
+                          getDisplayAgeForYear(camper, currentYear, ageDayOf(camper)),
+                      })
+                      const csv = buildCsvContent([...CAMPER_CSV_HEADERS], rows)
+                      const genderPart = filterSexCsvSegment(filterSex)
+                      downloadCsv(csv, `all-campers${genderPart}-${todayIso()}.csv`)
+                    }}
+                  />
+                )}
+              </>
+            }
+          >
+            {!listPending && !(cabinsUnread && filterBunk === 'unassigned') && (
+              <>
+                <ToolbarText variant="listLead" data-testid="camper-count">
+                  {filteredCampers.length}
+                </ToolbarText>
+                <span className="text-muted-foreground">
+                  {getCampersHeadlineNoun(scopedSessions, filteredCampers.length)}
+                  {filteredCampers.length !== mergedCampers.length && (
+                    <span> of {mergedCampers.length}</span>
+                  )}
+                </span>
+              </>
+            )}
+          </ToolbarRow>
 
           {/* Results List */}
           {listPending || !isTableVisible ? (

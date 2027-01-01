@@ -1025,9 +1025,9 @@ export default function ScenarioComparisonPage() {
                   <>
                     {/* Area Filter (for split view) */}
                     {viewMode === 'split' && (
-                      <ToolbarRow variant="scenarioFilter">
+                      <ToolbarRow variant="list" className="mb-4">
                         <Filter className="text-muted-foreground h-4 w-4" />
-                        <ToolbarText variant="filterLabelSm">Area:</ToolbarText>
+                        <ToolbarText variant="flabel">Area:</ToolbarText>
                         <Segmented
                           label="Area"
                           value={effectiveBunkArea}
@@ -1042,9 +1042,9 @@ export default function ScenarioComparisonPage() {
 
                     {/* Change Filter (for changes view) */}
                     {viewMode === 'changes' && (
-                      <ToolbarRow variant="scenarioFilterWrap">
+                      <ToolbarRow variant="list" className="mb-4">
                         <Filter className="text-muted-foreground h-4 w-4" />
-                        <ToolbarText variant="filterLabelSm">Show:</ToolbarText>
+                        <ToolbarText variant="flabel">Show:</ToolbarText>
                         <Segmented
                           label="Show"
                           wrap

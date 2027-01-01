@@ -182,7 +182,22 @@ export function HouseholdRosterTable({
 
   return (
     <>
-      <ToolbarRow variant="roster">
+      <ToolbarRow
+        variant="list"
+        className="mb-3"
+        right={
+          <>
+            {pickedFilters.length > 0 && (
+              <ToolbarText variant="listCount">
+                {filteredParties.length} of {parties.length}
+              </ToolbarText>
+            )}
+            {canManage && (
+              <RosterExportButton year={year} sessionCmId={sessionCmId} sessionType={sessionType} />
+            )}
+          </>
+        }
+      >
         <div className={SWITCH_WELL['well-wrap']}>
           {offeredFilters.map((filter) => {
             const isSelected = pickedFilters.includes(filter)
@@ -202,16 +217,6 @@ export function HouseholdRosterTable({
               </SwitchButton>
             )
           })}
-        </div>
-        <div className="ml-auto flex items-center gap-3">
-          {pickedFilters.length > 0 && (
-            <ToolbarText variant="countSm">
-              {filteredParties.length} of {parties.length}
-            </ToolbarText>
-          )}
-          {canManage && (
-            <RosterExportButton year={year} sessionCmId={sessionCmId} sessionType={sessionType} />
-          )}
         </div>
       </ToolbarRow>
 

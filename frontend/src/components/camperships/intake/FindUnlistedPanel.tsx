@@ -79,7 +79,6 @@ export function FindUnlistedPanel({
       <EditorForm heading="phead" title="Find a camper not listed">
         <div className="flex items-center gap-2">
           <ToolbarSearch
-            variant="kitFixed"
             ref={box}
             type="search"
             aria-label="A camper's name"

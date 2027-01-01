@@ -25,6 +25,7 @@ vi.mock('../../../hooks/useAuditLog', () => ({
 
 import { AuditLogTab } from './AuditLogTab'
 import { aidPicked, chooseAid } from '../../../test/aidPicker'
+import { expectOneRow } from '../../../test/listRow'
 
 function entry(overrides: Partial<AuditEntry>): AuditEntry {
   return {
@@ -132,6 +133,18 @@ describe('AuditLogTab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign-ins' }))
     expect(url()).toBe('?signins=1')
     expect(lastQuery?.signIns).toBe(true)
+  })
+
+  it('is one row: type, person, sign-ins, then the small search at the right', async () => {
+    renderTab()
+    await screen.findByText(/^\d+ events?$/)
+    const search = screen.getByPlaceholderText(/^Search a person/)
+    expectOneRow(
+      screen.getByRole('button', { name: 'All' }),
+      screen.getByRole('button', { name: 'Sign-ins' }),
+      search
+    )
+    expect(search).toHaveClass('h-[26px]')
   })
 
   it('a type button filters to one type and goes back to page 1', () => {

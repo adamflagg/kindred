@@ -7,6 +7,7 @@ import { useSolverConfig } from '../../hooks/useSolverConfig'
 import { useResetSolverConfig, useUpdateSolverConfig } from '../../hooks/useSolverConfigMutation'
 import { ConfirmWindow } from '../../kit/ConfirmWindow'
 import toast from '../../kit/toast'
+import { listRowOf } from '../../test/listRow'
 import { SummerSetupPage } from './SummerSetupPage'
 
 // Mock useSolverConfig to avoid API calls
@@ -98,6 +99,14 @@ describe('SummerSetupPage', () => {
   it('is headed Summer Setup', () => {
     open('optimizer')
     expect(screen.getByRole('heading', { name: 'Summer Setup' })).toBeInTheDocument()
+  })
+
+  it('has the search at the left of its row, where the open Scales guide does not cover it', () => {
+    open('optimizer')
+    const box = screen.getByPlaceholderText('Search settings...').parentElement!
+    const row = listRowOf(box)
+    // a direct child, so not in the group the row pushes to its right end
+    expect([...row.children]).toEqual([box])
   })
 
   it('has one tab: Request Processing is gone', () => {
