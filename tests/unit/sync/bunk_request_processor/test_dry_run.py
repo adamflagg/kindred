@@ -56,6 +56,10 @@ class _FakePocketBase:
                     source_field="socialize_with",
                     status="resolved",
                     disposition_reason="exact_match",
+                    age_preference_target="",
+                    merged_into="",
+                    staff_touched=False,
+                    source_fields=None,
                 )
             ],
         }

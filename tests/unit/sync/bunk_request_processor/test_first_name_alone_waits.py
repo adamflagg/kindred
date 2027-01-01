@@ -63,10 +63,10 @@ class _Summer(_Camp):
         self.tables["original_bunk_requests"][row["id"]] = row
 
     def pilars(self) -> list[tuple[int, str, str]]:
-        """(child, status, reason) of every request of hers."""
+        """(child, status, reason) of every request of hers that staff see."""
         return [
             (r["requestee_id"], r["status"], r["disposition_reason"])
-            for r in self.requests().values()
+            for r in self.shown()
             if r["requester_id"] == PILAR_BIRDSONG
         ]
 
@@ -246,7 +246,7 @@ async def test_a_staff_note_or_the_form_with_her_full_name_settles_it(form: str,
     await _run(camp)
 
     assert camp.pilars() == [(QUIANA, "resolved", reason)]
-    (row,) = camp.requests().values()
+    (row,) = camp.shown()
     assert "first_name_not_enough" not in row["metadata"]
 
 

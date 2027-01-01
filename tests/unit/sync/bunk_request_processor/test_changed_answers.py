@@ -99,6 +99,11 @@ class _Table:
             raise ClientResponseError("busy", status=503, data={})
         self._row(row_id)
         del self.rows[row_id]
+        if (
+            self.name == "bunk_requests"
+        ):  # merged_into is a relation: PocketBase empties it on every row that pointed here
+            for row in self.rows.values():
+                row["merged_into"] = "" if row.get("merged_into") == row_id else row.get("merged_into", "")
         return True
 
 
@@ -165,6 +170,10 @@ class _Store:
 
     def requests(self) -> dict[str, dict[str, Any]]:
         return self.tables.get("bunk_requests", {})
+
+    def shown(self) -> list[dict[str, Any]]:
+        """Without those hidden behind another: what staff see."""
+        return [r for r in self.requests().values() if not r["merged_into"]]
 
     def preferences(self) -> list[str]:
         return [r["age_preference_target"] for r in self.requests().values() if r["request_type"] == "age_preference"]

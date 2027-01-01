@@ -646,7 +646,7 @@ class RequestRepository:
             session_cm_id=get_field(db_record, "session_id"),
             is_first_requested=bool(get_field(db_record, "is_first_requested", False)),
             priority_keyword_detected=bool(get_field(db_record, "priority_keyword_detected", False)),
-            confidence_score=get_field(db_record, "confidence_score"),
+            confidence_score=get_field(db_record, "confidence_score") or 0.0,
             source_field=get_field(db_record, "source_field"),
             csv_position=get_field(db_record, "csv_position"),
             year=get_field(db_record, "year"),

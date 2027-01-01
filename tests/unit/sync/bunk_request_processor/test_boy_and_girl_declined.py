@@ -235,7 +235,7 @@ async def _stored(camp: _Summer, written: str = "Quiana Voss", **staff: Any) -> 
     """Pilar's one request after a first night, with what staff then did to it."""
     camp.says(written)
     await _run(camp)
-    (row,) = camp.requests().values()
+    (row,) = camp.shown()
     row["metadata"] = json.loads(row["metadata"])  # as PocketBase answers
     row.update(staff)
     return row
@@ -466,7 +466,7 @@ async def test_a_first_name_alone_keeps_waiting() -> None:
     camp.child(NAMESAKE, "Quiana Huckaby", SECOND)
     camp.says("Quiana")
     await _run(camp)
-    (row,) = camp.requests().values()
+    (row,) = camp.shown()
     row["metadata"] = json.loads(row["metadata"])
 
     await _run(camp)
