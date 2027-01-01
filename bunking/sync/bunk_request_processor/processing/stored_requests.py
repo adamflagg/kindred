@@ -21,6 +21,7 @@ from ..core.models import BunkRequest, RequestStatus, RequestType
 from ..data.repositories.request_repository import StoredRequest
 from ..shared.constants import JOINED_INTO, SPLIT_APART, SourceField
 from .deduplicator import (
+    HARD_SEPARATION,
     SOURCE_FIELD_PRIORITY,
     Deduplicator,
     RequestKey,
@@ -68,12 +69,30 @@ def join_with_stored(
             continue
         same_wish = _by(stored, lambda s: request_key(s.request))
         for key, asked in _by(requests, request_key).items():
-            batch += _beside_stored(asked, same_wish.get(key, []), key, deduplicator, result)
+            there = same_wish.get(key, [])
+            there += _declined_separation(key, asked, same_wish) if all(s.request.merged_into for s in there) else []
+            batch += _beside_stored(asked, there, key, deduplicator, result)
 
     joined = deduplicator.deduplicate_batch(batch)
     result.kept += joined.kept_requests
     result.absorbed += [r for group in joined.duplicate_groups for r in group.duplicates if not r.id]
     return result
+
+
+def _declined_separation(
+    key: RequestKey, asked: list[BunkRequest], same_wish: dict[RequestKey, list[StoredRequest]]
+) -> list[StoredRequest]:
+    """The hard separation of the same two campers that staff declined, when only a staff note asks for it again.
+
+    A hard separation has a key of its own, so that nothing softer takes its place. Once staff have declined it there is
+    none in force, and the note would bring it back. What a family asks for itself stays a request of its own.
+    """
+    if any(_rank(r) >= SOURCE_FIELD_PRIORITY[SourceField.STAFF_NOT_BUNK_WITH] for r in asked):
+        return []
+    hard = same_wish.get((*key[:3], HARD_SEPARATION, *key[4:]), []) if not key[3] else []
+    return [
+        s for s in hard if s.staff_work and s.request.status == RequestStatus.DECLINED and not s.request.merged_into
+    ]
 
 
 def _beside_stored(

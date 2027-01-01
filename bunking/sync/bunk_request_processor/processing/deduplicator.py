@@ -44,6 +44,7 @@ SOURCE_FIELD_PRIORITY = {
 }
 
 RequestKey = tuple[int, int | None, RequestType, str, int, int]
+HARD_SEPARATION = "hard_mnt"  # the fourth part of a hard separation's key; empty for every other request
 
 # What a join itself writes into the metadata of the request that leads
 _WRITTEN_BY_A_JOIN = (
@@ -87,7 +88,7 @@ def request_key(request: BunkRequest) -> RequestKey:
     elif request.request_type == RequestType.NOT_BUNK_WITH and is_hard_separation(
         request.source_field, request.request_type.value
     ):
-        source_slot = "hard_mnt"
+        source_slot = HARD_SEPARATION
     return (
         request.requester_cm_id,
         friend,

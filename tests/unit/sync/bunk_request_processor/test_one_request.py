@@ -305,6 +305,29 @@ def test_the_same_note_read_again_does_not_bring_back_what_staff_declined() -> N
     assert (one["source_field"], one["status"]) == (FORM, "declined")
 
 
+@pytest.mark.parametrize("later", [NOTES, INTERNAL])
+def test_a_note_does_not_bring_back_a_hard_separation_staff_declined(later: str) -> None:
+    """A hard separation is joined with nothing softer, but staff declined this one: the note goes behind it."""
+    store = _Store()
+    night(store, ask(STAFF_NOT, NOT_WITH))
+    of(store, STAFF_NOT).update(_touched("declined"))
+    for field in (later, NOTES, INTERNAL):
+        night(store, ask(field, NOT_WITH))
+    (one,) = live(store)
+    assert (one["source_field"], one["status"]) == (STAFF_NOT, "declined")
+    assert set(one["source_fields"]) == {STAFF_NOT, NOTES, INTERNAL}
+
+
+@pytest.mark.parametrize(("status", "later"), [("resolved", NOTES), ("pending", NOTES), ("declined", FORM)])
+def test_any_other_hard_separation_stays_apart_after_staff_worked_on_it(status: str, later: str) -> None:
+    """The family asks for it itself, or staff's own separation is in force."""
+    store = _Store()
+    night(store, ask(STAFF_NOT, NOT_WITH))
+    of(store, STAFF_NOT).update(_touched(status))
+    night(store, ask(later, NOT_WITH))
+    assert {(r["source_field"], r["status"]) for r in live(store)} == {(STAFF_NOT, status), (later, "resolved")}
+
+
 @pytest.mark.parametrize("status", ["resolved", "pending"])
 def test_a_stronger_answer_leads_and_keeps_what_staff_decided(status: str) -> None:
     store = _Store()
