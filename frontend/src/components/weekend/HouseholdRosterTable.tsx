@@ -34,7 +34,7 @@ import {
 } from './rosterFilters'
 import { hasAnyRequest } from './rosterRequests'
 
-const LOOK = TABLE_LOOK.roster
+const LOOK = TABLE_LOOK.list
 
 /**
  * The columns' shares of the width once there is a Requests column, from the
@@ -237,8 +237,8 @@ export function HouseholdRosterTable({
           }
         />
       ) : (
-        <div className="dark:bg-card overflow-x-auto rounded-xl border border-stone-200 bg-white shadow-sm dark:border-stone-700">
-          <table className={showRequests ? `${LOOK.table} table-fixed` : LOOK.table}>
+        <div className={LOOK.frame}>
+          <table className={`${LOOK.table} min-w-3xl ${showRequests ? 'table-fixed' : ''}`}>
             {showRequests && (
               <colgroup>
                 {COLUMN_WIDTHS[isAdultWeekend ? 'adult' : 'family'].map((width, index) => (
@@ -247,11 +247,11 @@ export function HouseholdRosterTable({
               </colgroup>
             )}
             <thead>
-              <tr className={LOOK.headRow}>
-                <th className={`${LOOK.th} pt-4 pl-3`}>Party</th>
-                <th className={`${LOOK.th} pt-4`}>Cabin</th>
-                {showRequests && <th className={`${LOOK.th} pt-4`}>Requests</th>}
-                <th className={`${LOOK.th} pt-4 pr-3`}>Housing needs</th>
+              <tr>
+                <th className={LOOK.th}>Party</th>
+                <th className={LOOK.th}>Cabin</th>
+                {showRequests && <th className={LOOK.th}>Requests</th>}
+                <th className={LOOK.th}>Housing needs</th>
               </tr>
             </thead>
 
@@ -279,9 +279,13 @@ export function HouseholdRosterTable({
                     MORE attention, which is the opposite of #1982's failure. */}
                 {showSectionHeads && section.level !== 'unverified' && (
                   <tr>
-                    <th scope="colgroup" colSpan={showRequests ? 4 : 3} className={LOOK.groupCell}>
+                    <th
+                      scope="colgroup"
+                      colSpan={showRequests ? 4 : 3}
+                      className={`${LOOK.groupCell} text-left`}
+                    >
                       {section.label}
-                      <span className="text-muted-foreground ml-2 font-semibold normal-case tabular-nums">
+                      <span className="text-muted-foreground ml-2 font-semibold tabular-nums">
                         {section.parties.length}
                       </span>
                     </th>

@@ -30,7 +30,7 @@ import { UserAvatar } from './UserAvatar'
 import { Chip, ChipButton } from '../../../kit/Chip'
 import type { UsersPageProps } from './types'
 import { SortableColumnHeader } from '../../../kit/SortableColumnHeader'
-import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { TABLE_LOOK, airy } from '../../../kit/tableLooks'
 import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 export const PER_PAGE = 15
@@ -50,7 +50,7 @@ const FRESH_DOT: Record<string, string> = {
   '': 'bg-muted-foreground/40',
 }
 
-const LOOK = TABLE_LOOK.users
+const LOOK = airy(TABLE_LOOK.list)
 
 export function UsersTable({ data, registry, url }: UsersPageProps) {
   const { user: currentUser } = useAuth()
@@ -183,9 +183,9 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
       ) : (
         <Card surface="flat" className="overflow-hidden">
           <div className="overflow-x-auto">
-            <table className={LOOK.table}>
+            <table className={`${LOOK.table} min-w-[760px]`}>
               <thead>
-                <tr className={LOOK.headRow}>
+                <tr>
                   {COLUMNS.map(([key, label]) => (
                     <SortableColumnHeader
                       key={key}
@@ -223,9 +223,7 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
                       data-testid={`user-row-${user.id}`}
                       data-selected={selected || undefined}
                       onClick={manageable ? () => setOpenUserId(user.id) : undefined}
-                      className={`border-border/50 border-b last:border-b-0 ${
-                        selected ? 'bg-primary/8' : 'hover:bg-muted/50'
-                      } ${manageable ? 'cursor-pointer' : ''}`}
+                      className={`${LOOK.rowMid} ${selected ? LOOK.rowPicked : ''} ${manageable ? LOOK.rowOpens : ''}`}
                     >
                       <td
                         className={`${LOOK.td} ${selected ? 'shadow-[inset_3px_0_0_hsl(var(--primary))]' : ''}`}
@@ -254,7 +252,7 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
                           )}
                         </div>
                       </td>
-                      <td className={`${LOOK.td} text-muted-foreground`}>
+                      <td className={LOOK.tdMuted}>
                         <span className="block max-w-[260px] truncate">{email}</span>
                       </td>
                       <td className={LOOK.td}>
@@ -282,10 +280,7 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
                           )}
                         </div>
                       </td>
-                      <td
-                        data-testid={`last-active-${user.id}`}
-                        className={`${LOOK.td} text-muted-foreground`}
-                      >
+                      <td data-testid={`last-active-${user.id}`} className={LOOK.tdMuted}>
                         <span className="flex items-center gap-1.5">
                           <KeySwatch shape="pip" tone={FRESH_DOT[fresh] ?? ''} />
                           {lastSeen
@@ -293,12 +288,12 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
                             : 'Never'}
                         </span>
                       </td>
-                      <td className={`${LOOK.td} text-muted-foreground`}>
+                      <td className={LOOK.tdMuted}>
                         {created
                           ? formatDateLook(new Date(created.replace(' ', 'T')), 'usMonthDayYear')
                           : ''}
                       </td>
-                      <td className={`${LOOK.td} text-muted-foreground text-right`}>
+                      <td className={`${LOOK.tdMuted} text-right`}>
                         {manageable ? (
                           <ChevronRight className="inline h-4 w-4" />
                         ) : (

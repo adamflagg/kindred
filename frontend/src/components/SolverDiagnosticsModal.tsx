@@ -13,7 +13,7 @@ import { DialogHead } from '../kit/DialogHead'
 import { KIT_BODY, KIT_BTN2, KIT_SMALL } from '../kit/tokens'
 import { EmptyPanel, ErrorPanel } from '../kit/States'
 
-const LOOK = TABLE_LOOK.grid
+const LOOK = TABLE_LOOK.figures
 
 interface Props {
   isOpen: boolean

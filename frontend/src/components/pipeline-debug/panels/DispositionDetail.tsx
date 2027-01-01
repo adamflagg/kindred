@@ -6,7 +6,7 @@ import { KeyValueGroup } from '../../../kit/KeyValue'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { StateLine } from '../../../kit/States'
 
-const LOOK = TABLE_LOOK.grid
+const LOOK = TABLE_LOOK.figures
 
 interface DispositionDetailProps {
   data: DispositionTrace

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   CELL_BG,
   GROUP_ROW,
+  GROUP_ROW_BAND,
   HH_TABLE,
   HH_TH,
   HH_TH_NUM,
@@ -19,14 +20,28 @@ import {
 } from './kitStyles'
 import { TD_LABEL, TH_LABEL } from './reportStyles'
 import { KIT_BODY } from './tokens'
-import { TABLE_LOOK } from './tableLooks'
+import { TABLE_LOOK, airy } from './tableLooks'
 
-const GRID_LOOKS = ['requestGrid', 'permissionsGrid']
+const GRID_LOOKS = ['permissionsGrid']
 const looks = Object.entries(TABLE_LOOK) as Array<[string, Record<string, string>]>
 
 describe('TABLE_LOOK shape', () => {
-  it('has the 32 looks', () => {
-    expect(looks).toHaveLength(32)
+  it('has the 26 looks', () => {
+    expect(looks).toHaveLength(26)
+  })
+
+  it('a page outside Analytics has no look of its own once it wears one of the two', () => {
+    const gone = [
+      'grid',
+      'users',
+      'roster',
+      'sheets',
+      'populate',
+      'lodgingStatus',
+      'rolesMatrix',
+      'requestGrid',
+    ]
+    expect(gone.filter((name) => name in TABLE_LOOK)).toEqual([])
   })
 
   it('every table look has table, th and td; every grid look has head and row', () => {
@@ -135,7 +150,6 @@ describe('card head bars and table frames (the rows handed over from plan 02)', 
   it('the bare frames equal the literals their sites wrote', () => {
     expect(TABLE_LOOK.yearGrid.wrap).toBe('border-border overflow-x-auto rounded-xl border')
     expect(TABLE_LOOK.yearGrid.wrap).toBe(TABLE_LOOK.forecast.wrap)
-    expect(TABLE_LOOK.sheets.wrap).toBe('border-border overflow-auto rounded-lg border')
     expect(TABLE_LOOK.compact.wrap).toBe(
       'bg-card border-border w-full overflow-hidden rounded-lg border'
     )
@@ -201,33 +215,12 @@ const PINNED: Array<[string, string, string, string]> = [
     'text-table-head px-2 py-1.5 text-left text-xs font-semibold tracking-wider uppercase',
     'px-2 py-[7px]',
   ],
-  [
-    'roster',
-    'w-full min-w-3xl text-left',
-    'text-table-head pb-2 text-xs font-bold tracking-wider uppercase',
-    'py-3 pr-4',
-  ],
   ['lodging', 'w-full text-left text-sm', 'pb-2', 'py-1.5'],
-  ['lodgingStatus', 'w-full text-sm', 'py-2 pr-4 text-left', 'py-2 pr-4'],
-  ['sheets', 'w-full text-sm', 'text-table-head px-3 py-2 text-left font-medium', 'px-3 py-2.5'],
   [
     'audit',
     'w-full table-fixed text-sm',
     'text-table-head border-border border-b px-3 py-2 text-left text-sm font-medium',
     'px-3 py-2.5 align-top',
-  ],
-  ['populate', 'w-full text-sm', 'px-2 py-1.5 text-left font-medium', 'px-2 py-1.5'],
-  [
-    'users',
-    'w-full min-w-[760px] text-sm',
-    'text-table-head px-3.5 py-2 text-left text-[11px] font-semibold tracking-wider whitespace-nowrap uppercase',
-    'px-3.5 py-[7px] whitespace-nowrap',
-  ],
-  [
-    'rolesMatrix',
-    'w-full min-w-[900px] border-separate border-spacing-0',
-    'px-2.5 py-[7px] border-b border-border align-bottom text-[12.5px] font-semibold',
-    'px-2.5 py-[7px] border-b border-border text-center',
   ],
   [
     'share',
@@ -288,25 +281,85 @@ describe('TABLE_LOOK pins each look', () => {
     expect(look['td']).toBe(td)
   })
 
-  it('the debug pages share one grid, built from the kit cells, with no raw palette colour', () => {
-    const { grid } = TABLE_LOOK
-    expect(grid.frame).toBe(TABLE_CARD)
-    expect(grid.th).toBe(TH)
-    expect(grid.thNum).toBe(TH.replace('text-left', 'text-right'))
-    expect(grid.td).toBe(`${TD} ${CELL_BG} whitespace-nowrap`)
-    expect(grid.tdNum).toBe(`${grid.td} text-right`)
-    expect(grid.groupCell).toBe(GROUP_ROW)
-    expect(Object.values(grid).join(' ')).not.toMatch(/\b(gray|bark|parchment|stone|white)\b/)
+  it('figures is the kit grid itself, so Camperships and the debug pages read as one', () => {
+    const { figures } = TABLE_LOOK
+    expect(figures.frame).toBe(TABLE_CARD)
+    expect(figures.th).toBe(TH)
+    expect(figures.thNum).toBe(TH.replace('text-left', 'text-right'))
+    expect(figures.td).toBe(`${TD} ${CELL_BG} whitespace-nowrap`)
+    expect(figures.tdNum).toBe(`${figures.td} text-right`)
+    expect(figures.groupCell).toBe(GROUP_ROW)
+    expect(Object.values(figures).join(' ')).not.toMatch(/\b(gray|bark|parchment|stone|white)\b/)
   })
 
-  it('pins the two div grids', () => {
-    expect(TABLE_LOOK.requestGrid.head).toBe(
-      'bg-forest-50/40 dark:bg-forest-900/40 border-border sticky top-0 z-10 border-b'
-    )
-    expect(TABLE_LOOK.requestGrid.row).toBe('border-b transition-colors')
+  it('pins the div grid', () => {
     expect(TABLE_LOOK.permissionsGrid.head).toBe(
       'text-table-head border border-transparent px-4 text-[11px] font-bold tracking-wider uppercase'
     )
     expect(TABLE_LOOK.permissionsGrid.row).toBe('px-4 py-2.5')
+  })
+})
+
+/** The two looks every table outside Analytics wears (owner, 2026-12-31, question 359). */
+describe('the two looks', () => {
+  const { figures, list } = TABLE_LOOK
+  const cells = (look: Readonly<Record<string, string>>, start: string) =>
+    Object.entries(look).filter(([slot]) => new RegExp(`^${start}([A-Z]|$)`).test(slot))
+
+  it('figures has a light line between columns on every head and cell, list has none', () => {
+    for (const [slot, value] of [...cells(figures, 'th'), ...cells(figures, 'td')])
+      expect(value, `figures.${slot}`).toContain(KIT_RULE)
+    for (const [slot, value] of Object.entries(list)) {
+      expect(value, `list.${slot}`).not.toContain(KIT_RULE)
+      expect(value, `list.${slot}`).not.toMatch(/\bborder-l\b/)
+    }
+  })
+
+  it('both have the grey head, never a white one', () => {
+    for (const look of [figures, list])
+      for (const [slot, value] of cells(look, 'th')) {
+        expect(value, slot).toMatch(/(^| )bg-muted( |$)/)
+        expect(value, slot).not.toMatch(/\bbg-(card|white)\b/)
+      }
+  })
+
+  it('both have the same slots, so a table can change its mind in one word', () => {
+    expect(Object.keys(list)).toEqual(Object.keys(figures))
+  })
+
+  it('a row that heads or totals a block is the one green band in both', () => {
+    for (const look of [figures, list]) {
+      expect(look.groupCell).toContain(GROUP_ROW_BAND)
+      expect(look.totalCell).toContain(`${KIT_BAND} ${KIT_BAND_EDGE}`)
+    }
+  })
+
+  it('air is 8px over and under a body cell in place of 5, and touches nothing else', () => {
+    for (const look of [figures, list]) {
+      const aired = airy(look)
+      expect(Object.keys(aired)).toEqual(Object.keys(look))
+      for (const [slot, value] of Object.entries(look) as Array<[keyof typeof look, string]>) {
+        if (!/^td([A-Z]|$)/.test(slot) || !value.includes('py-[5px]')) {
+          expect(aired[slot], slot).toBe(value)
+          continue
+        }
+        expect(aired[slot], slot).toBe(value.replace('py-[5px]', 'py-2'))
+      }
+      expect(aired.td).toContain('py-2')
+    }
+  })
+
+  it('a cell sets each of its properties once', () => {
+    const ONCE = [
+      /(?:^| )align-\w+/g,
+      /(?:^| )whitespace-\w+/g,
+      /(?:^| )text-(?:left|right|center)/g,
+      /(?:^| )py-\S+/g,
+      /(?:^| )bg-(?!linear)\S+/g,
+    ]
+    for (const look of [figures, list, airy(figures), airy(list)])
+      for (const [slot, value] of [...cells(look, 'th'), ...cells(look, 'td')])
+        for (const once of ONCE)
+          expect([...value.matchAll(once)].length, `${slot}: ${value}`).toBeLessThanOrEqual(1)
   })
 })

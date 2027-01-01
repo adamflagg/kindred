@@ -57,7 +57,7 @@ import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { Card } from '../../../kit/CardSurface'
 import { ToolbarRow, ToolbarText } from '../../../kit/ToolbarParts'
 
-const LOOK = TABLE_LOOK.lodging
+const LOOK = TABLE_LOOK.figures
 
 function SeasonLink() {
   const { search } = useLocation()
@@ -406,7 +406,7 @@ export function LodgingUnitsPanel({ cabinsToMeasure = NO_CABINS }: LodgingUnitsP
               }
             />
           ) : (
-            <Card pad="4" className="overflow-x-auto">
+            <Card className="overflow-x-auto">
               <table ref={tableRef} className={LOOK.table}>
                 <UnitsTableHeader sort={sort} onToggleSort={toggleSort} />
                 {groupUnitsByArea(units, areasQuery.items).map((group) => (

@@ -42,7 +42,7 @@ import {
   KIT_QUIET_LINK_SM,
 } from '../../kit/tokens'
 
-const LOOK = TABLE_LOOK.grid
+const LOOK = TABLE_LOOK.figures
 
 /** Tall enough for an open filter list. The scroll box around it still gives way, so the foot stays on a short window. */
 const TAB_BODY = 'min-h-[298px] space-y-3'

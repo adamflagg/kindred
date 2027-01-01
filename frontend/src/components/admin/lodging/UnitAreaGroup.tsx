@@ -16,18 +16,15 @@
  * scattered a subtree apart. See `flattenUnitTree` in `./unitTree` for the
  * walk that produces this order.
  */
-import { ChevronDown, ChevronRight } from 'lucide-react'
-
 import type { LodgingUnitRecord } from '../../../types/lodging'
 import { LodgingUnitRow } from './LodgingUnitRow'
 import { UNIT_SORT_COLUMNS, type AreaGroup, type UnitSort } from './unitSort'
 import { flattenUnitTree } from './unitTree'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { Chip } from '../../../kit/Chip'
-import { TEXT_LOOK } from '../../../kit/textLooks'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { FoldToggle } from '../../../kit/FoldRow'
 
-const LOOK = TABLE_LOOK.lodging
+const LOOK = TABLE_LOOK.figures
 
 const NO_CABINS: string[] = []
 
@@ -58,33 +55,26 @@ export function UnitAreaGroup({
   onDeactivate,
 }: UnitAreaGroupProps) {
   const rows = flattenUnitTree(group.units, sort)
-  const Chevron = isCollapsed ? ChevronRight : ChevronDown
 
   return (
-    <tbody data-testid={`area-group-${group.areaId}`} className={LOOK.groupBody}>
+    <tbody data-testid={`area-group-${group.areaId}`}>
       <tr>
-        <td colSpan={UNIT_SORT_COLUMNS.length + 2} className={LOOK.groupCell}>
-          <button
-            type="button"
-            // The chevron is aria-hidden, so this is the only signal that the
-            // zone collapsed and its rows left the table.
-            aria-expanded={!isCollapsed}
-            onClick={() => {
+        <td colSpan={UNIT_SORT_COLUMNS.length + 2} className={`${LOOK.groupCell} relative`}>
+          <FoldToggle
+            fillsCell
+            open={!isCollapsed}
+            onToggle={() => {
               onToggleCollapse(
                 group.areaId,
                 group.units.map((u) => u.id)
               )
             }}
-            className={`${BUTTON_LOOK.mutedSoftUnitAreaGroup} w-full`}
           >
-            <Chevron className="text-muted-foreground h-4 w-4" aria-hidden="true" />
-            {/* The roster's area headings, exactly: the unit name is what staff
-                scan for, so the zone above it stays quieter than its rows. */}
-            <span className={TEXT_LOOK.groupHeading}>{group.areaName}</span>
+            {group.areaName}{' '}
             <Chip shape="pill" tone="stone">
               {rows.length}
             </Chip>
-          </button>
+          </FoldToggle>
         </td>
       </tr>
       {!isCollapsed &&

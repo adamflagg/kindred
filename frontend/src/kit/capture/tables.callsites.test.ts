@@ -40,30 +40,30 @@ const CALL_SITES: readonly CallSite[] = [
   { file: 'pages/metrics/today/SessionFillCard.tsx', looks: ['reportMid'] },
   // Summer and debug (Task 7)
   { file: 'pages/ScenarioComparisonPage.tsx', looks: ['scenarioChanges'] },
-  { file: 'pages/summer/SolverDebugPage/SolverRunsTable.tsx', looks: ['grid'] },
-  { file: 'pages/summer/SolverDebugPage/PinnedComparisonPanel.tsx', looks: ['grid'] },
-  { file: 'components/SolverDiagnosticsModal.tsx', looks: ['grid'] },
-  { file: 'components/SolverDebugImpossibilityModal.tsx', looks: ['grid'] },
-  { file: 'components/RequestReviewPanel.tsx', looks: ['requestGrid'] },
-  { file: 'components/RequestRowDesktop.tsx', looks: ['requestGrid'] },
-  { file: 'components/pipeline-debug/NewTraceModal.tsx', looks: ['grid'] },
-  { file: 'components/pipeline-debug/PipelineBatchList.tsx', looks: ['grid'] },
-  { file: 'components/pipeline-debug/panels/DispositionDetail.tsx', looks: ['grid'] },
+  { file: 'pages/summer/SolverDebugPage/SolverRunsTable.tsx', looks: ['figures'] },
+  { file: 'pages/summer/SolverDebugPage/PinnedComparisonPanel.tsx', looks: ['figures'] },
+  { file: 'components/SolverDiagnosticsModal.tsx', looks: ['figures'] },
+  { file: 'components/SolverDebugImpossibilityModal.tsx', looks: ['figures'] },
+  { file: 'components/RequestReviewPanel.tsx', looks: ['list'] },
+  { file: 'components/RequestRowDesktop.tsx', looks: ['list'] },
+  { file: 'components/pipeline-debug/NewTraceModal.tsx', looks: ['figures'] },
+  { file: 'components/pipeline-debug/PipelineBatchList.tsx', looks: ['figures'] },
+  { file: 'components/pipeline-debug/panels/DispositionDetail.tsx', looks: ['figures'] },
   // Family Camp (Task 8)
-  { file: 'components/weekend/HouseholdRosterTable.tsx', looks: ['roster'] },
-  { file: 'components/weekend/HouseholdRosterRow.tsx', looks: ['roster'] },
+  { file: 'components/weekend/HouseholdRosterTable.tsx', looks: ['list'] },
+  { file: 'components/weekend/HouseholdRosterRow.tsx', looks: ['list'] },
   { file: 'components/admin/lodging/LodgingAliasesPanel.tsx', looks: ['lodging'] },
-  { file: 'components/admin/lodging/LodgingUnitsPanel.tsx', looks: ['lodging'] },
-  { file: 'components/admin/lodging/UnitsTableHeader.tsx', looks: ['lodging'] },
-  { file: 'components/admin/lodging/UnitAreaGroup.tsx', looks: ['lodging'] },
-  { file: 'components/admin/lodging/LodgingUnitRow.tsx', looks: ['lodging'] },
-  { file: 'components/admin/lodging/WeekendStatusPanel.tsx', looks: ['lodgingStatus'] },
+  { file: 'components/admin/lodging/LodgingUnitsPanel.tsx', looks: ['figures'] },
+  { file: 'components/admin/lodging/UnitsTableHeader.tsx', looks: ['figures'] },
+  { file: 'components/admin/lodging/UnitAreaGroup.tsx', looks: ['figures'] },
+  { file: 'components/admin/lodging/LodgingUnitRow.tsx', looks: ['figures'] },
+  { file: 'components/admin/lodging/WeekendStatusPanel.tsx', looks: ['list'] },
   // Admin / Manage (Task 9)
-  { file: 'components/admin/SheetsTab.tsx', looks: ['sheets'] },
-  { file: 'components/admin/season/CopyPanel.tsx', looks: ['populate'] },
+  { file: 'components/admin/SheetsTab.tsx', looks: ['figures'] },
+  { file: 'components/admin/season/CopyPanel.tsx', looks: ['list'] },
   { file: 'components/admin/audit/AuditLogTab.tsx', looks: ['audit'] },
-  { file: 'components/admin/users/UsersTable.tsx', looks: ['users'] },
-  { file: 'components/admin/users/RolesMatrix.tsx', looks: ['rolesMatrix'] },
+  { file: 'components/admin/users/UsersTable.tsx', looks: ['list'] },
+  { file: 'components/admin/users/RolesMatrix.tsx', looks: ['list'] },
   { file: 'components/admin/users/AccessMapParts.tsx', looks: ['permissionsGrid'] },
   // Camperships (Task 10)
   { file: 'components/camperships/season/BudgetFoldLines.tsx', looks: ['ruled'] },
@@ -98,6 +98,8 @@ describe('table call sites draw from TABLE_LOOK', () => {
       expect(source).toMatch(
         /import\s*\{[^}]*\bTABLE_LOOK\b[^}]*\}\s*from\s*'[^']*kit\/tableLooks'/
       )
+      // Each look a page is listed with is the one it wears: nothing else says which of the two it is.
+      for (const look of site.looks) expect(source).toContain(`TABLE_LOOK.${look}`)
       const allow = new Set(site.allow ?? [])
       const offenders: string[] = []
       for (const look of site.looks) {

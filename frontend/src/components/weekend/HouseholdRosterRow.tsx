@@ -29,7 +29,7 @@ import { OCCASION_TONE, specialOccasion } from './specialOccasion'
 import { ChipTip } from '../../kit/Chip'
 import { Tooltip } from '../../kit/Tooltip'
 
-const LOOK = TABLE_LOOK.roster
+const LOOK = TABLE_LOOK.list
 
 export interface HouseholdRosterRowProps {
   party: RosterPartyRow
@@ -170,8 +170,8 @@ export function HouseholdRosterRow({
     // lives in the first cell instead, which keeps row/cell semantics intact
     // and still satisfies `clickoutsidePredicate`'s `isInteractive` check
     // (`button` is already in its selector list).
-    <tr className={LOOK.row}>
-      <td>
+    <tr>
+      <td className={LOOK.tdBare}>
         {/* THE EXPLICIT OPEN CONTROL (kindred#2222). The cell used to be one
             `<button>` wrapping every line, including the Returning/
             First-time badges — a `<button>`'s content model forbids an
@@ -212,7 +212,7 @@ export function HouseholdRosterRow({
               the same layout its `<div>`/`<p>` had. Kept even though this is no
               longer literally inside the button: the grammar is shared with the
               card on purpose. */}
-          <div className="py-3 pr-4 pl-3 text-left">
+          <div className="py-[5px] pr-2 pl-3 text-left">
             {/* No wrap: a long name wraps inside itself and the mark stays beside it. */}
             <span className="flex items-center gap-x-2">
               {/* kindred#2084: this used to be `party.display_name` -- CampMinder's
@@ -297,7 +297,7 @@ export function HouseholdRosterRow({
         </div>
       </td>
 
-      <td className={LOOK.td}>
+      <td className={LOOK.tdWrap}>
         <div className="flex flex-wrap items-center gap-2">
           <span
             className={`text-sm ${isAssigned ? 'text-foreground font-medium' : 'text-muted-foreground italic'}`}
@@ -326,12 +326,12 @@ export function HouseholdRosterRow({
       </td>
 
       {showRequests && (
-        <td className={LOOK.td}>
+        <td className={LOOK.tdWrap}>
           <RosterRequestCell party={party} sessionType={sessionType} sharesCabin={sharesCabin} />
         </td>
       )}
 
-      <td className={LOOK.tdEnd}>
+      <td className={LOOK.tdWrap}>
         {/* The board's need icons, graded against this cabin by the board's own
             calculation. Drawing them reads no medical text; opening one reads
             that one household's, for `bunking.manage`, as on the board. The

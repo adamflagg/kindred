@@ -1,4 +1,6 @@
 /** Units list: sortable, grouped by area, confirm in one click, never delete. */
+import { KIT_BAND } from '../../../kit/kitStyles'
+import { FIGURES_SHAPE, litRows, shapeOfTable } from '../../../test/tableShape'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -152,6 +154,35 @@ async function renderPanel() {
     expect(screen.getByText('Cabin A')).toBeInTheDocument()
   })
 }
+
+// Owner, 2026-12-31: "cabins should get 'the sheet'".
+describe('LodgingUnitsPanel drawn as the sheet', () => {
+  beforeEach(() => {
+    listLodgingUnits.mockResolvedValue([fixtureUnit({})])
+  })
+
+  it('has a line between columns, grey heads and close rows', async () => {
+    await renderPanel()
+    expect(shapeOfTable(screen.getByRole('table'))).toEqual(FIGURES_SHAPE)
+  })
+
+  it('heads each area with the one green band', async () => {
+    await renderPanel()
+    expect(screen.getByText('North Zone').closest('td')?.className).toContain(KIT_BAND)
+  })
+
+  it('lights no row: a click on a cabin opens nothing', async () => {
+    await renderPanel()
+    expect(litRows(screen.getAllByRole('row'))).toEqual([])
+  })
+
+  it('still folds an area from anywhere on its band', async () => {
+    await renderPanel()
+    const toggle = screen.getByRole('button', { name: /North Zone/ })
+    expect(toggle.className).toMatch(/after:inset-0/)
+    expect(toggle.closest('td')?.className).toMatch(/(^| )relative( |$)/)
+  })
+})
 
 // A weekend's note counts the cabins with no allocation and links here, so they have to stand out.
 describe('LodgingUnitsPanel Allocation column', () => {

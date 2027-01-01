@@ -55,7 +55,7 @@ const SORTABLE_COLUMNS: Array<{
   { label: 'Reasoning', field: 'ai_reasoning_summary' },
 ]
 
-const LOOK = TABLE_LOOK.grid
+const LOOK = TABLE_LOOK.figures
 
 /** Shared CSS grid template for header + rows so columns stay aligned.
  *  Method is as wide as the longest method the pipeline writes (`ai_candidate_disambiguated`), and Reasoning as wide as

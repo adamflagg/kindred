@@ -1,3 +1,4 @@
+import { AIRY_LIST_SHAPE, litRows, shapeOfTable } from '../../../test/tableShape'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -233,6 +234,22 @@ describe('UsersTable', () => {
   it('marks the active bucket pressed when no role filters', () => {
     renderTable({ bucket: 'admin' })
     expect(screen.getByRole('button', { name: /^Admin/ })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  // Owner, 2026-12-31: "users with a bit more air lines only figures works".
+  it('is a list with air: grey heads and no line between columns', () => {
+    renderTable()
+    expect(shapeOfTable(screen.getByRole('table'))).toEqual(AIRY_LIST_SHAPE)
+  })
+
+  it('lights only the rows a click opens', () => {
+    mockHasPermission.mockImplementation((perm: string) => perm === 'users.manage')
+    renderTable()
+    const rows = screen.getAllByTestId(/^user-row-/)
+    const opens = rows.filter((r) => r.querySelector('[data-testid^="manage-"]'))
+    expect(opens.length).toBeGreaterThan(0)
+    expect(opens.length).toBeLessThan(rows.length)
+    expect(litRows(rows)).toEqual(opens)
   })
 
   it('marks the row whose drawer is open (#12)', async () => {

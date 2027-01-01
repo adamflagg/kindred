@@ -29,11 +29,13 @@ describe('table registry', () => {
     expect([...variants].sort()).toEqual(Object.keys(TABLE_LOOK).sort())
   })
 
-  it('every table entry is in family table and names nearest ids that exist; only the debug grid is settled', () => {
+  it('every table entry is in family table and names nearest ids that exist; only the two looks are settled', () => {
     const ids = new Set(KIT_REGISTRY.map((e) => e.id))
     for (const e of entries) {
       expect(e.family).toBe('table')
-      expect(e.status, e.id).toBe(e.id === 'table.grid' ? 'final' : 'provisional')
+      expect(e.status, e.id).toBe(
+        ['table.figures', 'table.list'].includes(e.id) ? 'final' : 'provisional'
+      )
       expect(e.nearest.length, e.id).toBeGreaterThan(0)
       for (const n of e.nearest) expect(ids.has(n), `${e.id} -> ${n}`).toBe(true)
     }

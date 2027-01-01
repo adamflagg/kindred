@@ -1,3 +1,5 @@
+import { KIT_BAND } from '../../../kit/kitStyles'
+import { LIST_SHAPE, shapeOfTable } from '../../../test/tableShape'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -81,6 +83,14 @@ describe('RolesMatrix', () => {
     renderMatrix()
     const label = screen.getByText('Analytics', { selector: 'td span' })
     expect(label.className).toMatch(/sticky/)
+  })
+
+  it('is a list: grey heads, no line between columns, the green band over each area', () => {
+    renderMatrix()
+    expect(shapeOfTable(screen.getByRole('table'))).toEqual(LIST_SHAPE)
+    expect(
+      screen.getByText('Analytics', { selector: 'td span' }).closest('td')?.className
+    ).toContain(KIT_BAND)
   })
 
   it('pins the permission column for horizontal scroll (R3)', () => {

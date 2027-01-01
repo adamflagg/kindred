@@ -1,12 +1,12 @@
 /**
- * Every hand-drawn table look in the app, captured as data (C1, provisional). One key per distinct
- * look; each is a record of the class strings its call sites write, copied verbatim, so C2 can compare
- * and merge the looks in this one file. Call sites keep their own `<table>` markup and their
+ * The two looks of every table outside Analytics, `figures` and `list`, and the hand-drawn looks not merged into them
+ * yet, captured as data (C1, provisional). One key per distinct look; a captured one is a record of the class strings
+ * its call sites write, copied verbatim. Call sites keep their own `<table>` markup and their
  * data-driven modifiers (tints, widths, selected rows) and take their literal class strings from here.
  *
  * A `<table>` look always has `table`, `th` and `td`; a div-grid look always has `head` and `row`.
- * Nothing here is new: a string either appears at a call site today or is built from the kit's own
- * grid constants exactly as that site built it.
+ * A captured string either appears at a call site today or is built from the kit's own grid constants
+ * exactly as that site built it.
  */
 import {
   CELL_BG,
@@ -30,6 +30,80 @@ import { KIT_BODY, KIT_HIGHLIGHT_EDGE } from './tokens'
 
 /** One captured table look: its slots' class strings, verbatim from the call sites (C1, provisional). */
 export type TableLookClasses = Readonly<Record<string, string>>
+
+// ── The two looks (owner, 2026-12-31) ─────────────────────────────────────────
+
+/** A head or a cell without its column line. */
+const noLine = (classes: string) => classes.replace(` ${KIT_RULE} first:border-l-0`, '')
+/** With no lines to hold the columns, a list stands 12px clear of its card at both ends. */
+const LIST_EDGE = 'first:pl-3 last:pr-3'
+
+/** One of the two looks, from its head, its cell and its total. Both have the same slots. */
+const lookFrom = (th: string, cell: string, groupCell: string, totalCell: string) => {
+  const td = `${cell} ${CELL_BG} whitespace-nowrap`
+  /** For words that wrap, or a cell whose button opens something past its edge. */
+  const tdWrap = `${cell.replace('overflow-hidden ', '').replace(' text-ellipsis', '')} ${CELL_BG} whitespace-normal`
+  const tdBare = tdWrap.replace('px-2 py-[5px]', 'p-0').replace(` ${LIST_EDGE}`, '')
+  return {
+    frame: TABLE_CARD,
+    table: 'w-full border-separate border-spacing-0 text-sm tabular-nums',
+    th,
+    thNum: th.replace('text-left', 'text-right'),
+    thMid: th.replace('text-left', 'text-center'),
+    /** The same head in full ink, for a window read on its own. */
+    thInk: th.replace(TH_GREY, 'text-foreground'),
+    groupCell,
+    totalCell,
+    /** A row that opens something: the whole row answers the pointer, over its opaque cells. */
+    rowOpens: 'cursor-pointer [&:hover>*]:bg-muted',
+    /** A ticked row, or the one whose panel is open: a green wash laid over each cell's own fill. */
+    rowPicked: '[&>*]:bg-linear-to-b [&>*]:from-primary/10 [&>*]:to-primary/10',
+    /** The same wash on one cell, for a picked column. */
+    cellPicked: 'bg-linear-to-b from-primary/10 to-primary/10',
+    /** Rows of different heights: a short cell stands at the middle of its row. */
+    rowMid: '[&>*]:align-middle',
+    td,
+    tdNum: `${td} text-right`,
+    tdMid: `${td} text-center`,
+    tdMuted: `${td} text-muted-foreground`,
+    tdWrap,
+    /** A cell whose own content fills it to the edge and brings its padding along. */
+    tdBare,
+    /**
+     * Added to a first column's head and cells: they stay at the left while the box scrolls sideways, with an edge
+     * once something is under them. The box is `group/scroll` and says `data-scrolled`.
+     */
+    pin: 'sticky left-0 z-[1] group-data-[scrolled=true]/scroll:border-r group-data-[scrolled=true]/scroll:shadow-[6px_0_8px_-6px_hsl(var(--shadow-color)/0.35)]',
+    footBar: `${CELL_BG} text-muted-foreground flex items-center justify-between gap-3 px-3 py-2 text-xs`,
+  } as const
+}
+
+/**
+ * FINAL: a table read down its columns, most of them numbers. The kit grid's own cells, a light line between
+ * columns, close rows. Its strings are `DataTable`'s, for a table `DataTable` can't draw (dividers between groups,
+ * pinned runs, thousands of virtual rows).
+ */
+const FIGURES = lookFrom(TH, TD, GROUP_ROW, TFOOT_CELL)
+
+/** FINAL: a table read along its rows: names, words, chips. `figures` without the lines. */
+const LIST = lookFrom(
+  `${noLine(TH).replace('whitespace-normal', 'whitespace-nowrap')} ${LIST_EDGE}`,
+  `${noLine(TD)} ${LIST_EDGE}`,
+  GROUP_ROW.replace('px-2', 'px-3'),
+  `${noLine(TFOOT_CELL)} ${LIST_EDGE}`
+)
+
+/** Air, the one switch on either look: 8px over and under a body cell in place of 5. */
+export function airy<Look extends TableLookClasses>(
+  look: Look
+): Readonly<Record<keyof Look, string>> {
+  return Object.fromEntries(
+    Object.entries(look).map(([slot, classes]) => [
+      slot,
+      slot.startsWith('td') ? classes.replace('py-[5px]', 'py-2') : classes,
+    ])
+  ) as Record<keyof Look, string>
+}
 
 // ── Analytics reports ─────────────────────────────────────────────────────────
 
@@ -242,55 +316,6 @@ const SCENARIO_CHANGES = {
   tdText: 'px-2 py-[7px]',
 } as const
 
-const GRID_CELL = `${TD} ${CELL_BG} whitespace-nowrap`
-
-/**
- * FINAL (C2): the debug and solver pages' tables. The kit grid's own cells (`TH`, `TD`, `GROUP_ROW`), sized to their
- * words, for a table that `DataTable` can't draw: dividers between commits, pinned runs, thousands of virtual rows.
- */
-const GRID = {
-  frame: TABLE_CARD,
-  table: 'w-full border-separate border-spacing-0 text-sm tabular-nums',
-  th: TH,
-  thNum: TH.replace('text-left', 'text-right'),
-  /** The same head in full ink, for a window read on its own. */
-  thInk: TH.replace(TH_GREY, 'text-foreground'),
-  groupCell: GROUP_ROW,
-  /** A row that opens something: the whole row answers the pointer, over its opaque cells. */
-  rowOpens: 'cursor-pointer [&:hover>*]:bg-muted',
-  td: GRID_CELL,
-  tdNum: `${GRID_CELL} text-right`,
-  tdMuted: `${GRID_CELL} text-muted-foreground`,
-  /**
-   * Added to a first column's head and cells: they stay at the left while the box scrolls sideways, with the roles
-   * matrix's edge once something is under them. The box is `group/scroll` and says `data-scrolled`.
-   */
-  pin: 'sticky left-0 z-[1] group-data-[scrolled=true]/scroll:border-r group-data-[scrolled=true]/scroll:shadow-[6px_0_8px_-6px_hsl(var(--shadow-color)/0.35)]',
-  footBar: `${CELL_BG} text-muted-foreground flex items-center justify-between gap-3 px-3 py-2 text-xs`,
-} as const
-
-/** The request review list: a forest head band over `.request-table-grid` (that CSS class stays in index.css). */
-const REQUEST_GRID = {
-  head: 'bg-forest-50/40 dark:bg-forest-900/40 border-border sticky top-0 z-10 border-b',
-  columns: 'request-table-grid',
-  headCheck: 'flex items-center gap-2 px-3 py-3',
-  headLeft: 'text-table-head px-4 py-3 text-left text-sm font-medium',
-  headEnd: 'text-table-head px-4 py-3 text-right text-sm font-medium',
-  headButton: 'text-table-head hover:text-foreground px-4 py-3 text-left text-sm font-medium',
-  headButtonMid:
-    'text-table-head hover:text-foreground justify-center px-4 py-3 text-center text-sm font-medium',
-  row: 'border-b transition-colors',
-  detail: 'bg-parchment-50/50 dark:bg-forest-950/20 border-border border-t px-4 py-4',
-  cell: 'flex items-center justify-center gap-1 px-3 py-3',
-  cellName: 'flex min-w-0 items-center gap-1.5 px-4 py-3',
-  cellPlain: 'flex items-center px-4 py-3',
-  /** Who is asked for: the narrow right side leaves a name more room before it wraps. */
-  cellTarget: 'flex min-w-0 items-center py-3 pr-1 pl-4',
-  cellMid: 'flex items-center justify-center px-4 py-3',
-  cellStack: 'flex flex-col items-center justify-center gap-0.5 px-4 py-3',
-  cellEnd: 'flex items-center justify-end px-4 py-3',
-} as const
-
 /** Permissions by role: a small uppercase bold header over carded rows (`GRID`, the column template, stays in the module). */
 const PERMISSIONS_GRID = {
   head: 'text-table-head border border-transparent px-4 text-[11px] font-bold tracking-wider uppercase',
@@ -299,69 +324,19 @@ const PERMISSIONS_GRID = {
 
 // ── Family Camp ───────────────────────────────────────────────────────────────
 
-/** The weekend roster: an uppercase small header, a forest group band, top-aligned airy rows. */
-const ROSTER = {
-  table: 'w-full min-w-3xl text-left',
-  headRow: 'border-border border-b',
-  th: 'text-table-head pb-2 text-xs font-bold tracking-wider uppercase',
-  groupCell:
-    'bg-forest-50/70 dark:bg-forest-900/40 text-forest-800 dark:text-forest-200 border-border/60 border-y px-3 py-2 text-left text-xs font-bold tracking-wider uppercase',
-  row: 'border-border/40 border-b align-top',
-  td: 'py-3 pr-4',
-  tdEnd: 'py-3 pr-3',
-} as const
-
-const LODGING_HEAD_ROW =
-  'border-border text-table-head border-b text-xs font-semibold tracking-wide uppercase'
-/** The lodging admin lists: the lodging header row, unpadded side cells at 6px. */
+/** The cabin aliases list: an uppercase header row, unpadded side cells at 6px. It takes `figures` next (#3596). */
 const LODGING = {
   table: 'w-full text-left text-sm',
-  headRow: LODGING_HEAD_ROW,
+  headRow: 'border-border text-table-head border-b text-xs font-semibold tracking-wide uppercase',
   th: 'pb-2',
   row: 'border-border/50 border-b',
-  unitRow: 'border-border/50 border-b transition-colors',
-  groupBody: 'border-border/50 border-b last:border-b-0',
-  groupCell: 'p-0',
   td: 'py-1.5',
   tdMono: 'py-1.5 font-mono text-xs',
   tdMuted: 'text-muted-foreground py-1.5 text-xs',
   tdEnd: 'py-1.5 text-right',
-  tdCheck: 'py-1.5 pr-2',
-  tdLabel: 'py-1.5 font-medium',
-  tdNum: 'py-1.5 tabular-nums',
-  tdActions: 'py-1.5 text-right whitespace-nowrap',
-} as const
-
-/** The weekend status panel: the lodging header row, 8px cells with a right gap, row heads. */
-const LODGING_STATUS = {
-  table: 'w-full text-sm',
-  headRow: LODGING_HEAD_ROW,
-  th: 'py-2 pr-4 text-left',
-  thEnd: 'py-2 text-right',
-  row: 'border-border/60 border-b last:border-b-0',
-  rowHead: 'py-2 pr-4 text-left font-medium',
-  td: 'py-2 pr-4',
-  tdMuted: 'text-muted-foreground py-2 pr-4',
-  tdEnd: 'py-2 text-right',
 } as const
 
 // ── Admin / Manage ────────────────────────────────────────────────────────────
-
-/** The Sheets tab: a soft muted head, 12px side padding, clickable rows (the globals tint stays at the site). */
-const SHEETS = {
-  wrap: 'border-border overflow-auto rounded-lg border',
-  table: 'w-full text-sm',
-  thead: 'bg-muted/50',
-  headRow: 'border-border border-b',
-  th: 'text-table-head px-3 py-2 text-left font-medium',
-  thNum: 'text-table-head px-3 py-2 text-right font-medium',
-  thMid: 'text-table-head px-3 py-2 text-center font-medium',
-  row: 'border-border hover:bg-muted/30 cursor-pointer border-b transition-colors last:border-0',
-  td: 'px-3 py-2.5',
-  tdNum: 'text-muted-foreground px-3 py-2.5 text-right tabular-nums',
-  tdMuted: 'text-muted-foreground px-3 py-2.5 text-right',
-  tdMid: 'px-3 py-2.5 text-center',
-} as const
 
 /** The Audit Log: a fixed layout, a framed card with hidden overflow, top-aligned cells. */
 const AUDIT = {
@@ -371,45 +346,6 @@ const AUDIT = {
   th: 'text-table-head border-border border-b px-3 py-2 text-left text-sm font-medium',
   row: 'border-border hover:bg-muted/30 border-b transition-colors last:border-0',
   td: 'px-3 py-2.5 align-top',
-} as const
-
-/** Copy from last year (Manage › Registration): unframed detail tables, a first column with a right gap. */
-const POPULATE = {
-  table: 'w-full text-sm',
-  headRow: 'border-border border-b',
-  thFirst: 'py-1.5 pr-4 text-left font-medium',
-  th: 'px-2 py-1.5 text-left font-medium',
-  thBare: 'px-2 py-1.5',
-  row: 'border-border border-b',
-  tdFirst: 'py-1.5 pr-4 font-medium',
-  td: 'px-2 py-1.5',
-  tdMuted: 'text-muted-foreground px-2 py-1.5',
-  tdNote: 'text-muted-foreground px-2 py-1.5 text-xs',
-} as const
-
-/** The Users table: an uppercase 11px header on a 55% muted band, 7px rows. */
-const USERS = {
-  table: 'w-full min-w-[760px] text-sm',
-  headRow: 'border-border bg-muted/55 border-b',
-  th: 'text-table-head px-3.5 py-2 text-left text-[11px] font-semibold tracking-wider whitespace-nowrap uppercase',
-  td: 'px-3.5 py-[7px] whitespace-nowrap',
-} as const
-
-const ROLES_TH = 'px-2.5 py-[7px] border-b border-border align-bottom text-[12.5px] font-semibold'
-const ROLES_TD = 'px-2.5 py-[7px] border-b border-border text-center'
-const ROLES_PIN =
-  'sticky left-0 text-left min-w-[250px] group-data-[scrolled=true]:border-r group-data-[scrolled=true]:shadow-[6px_0_8px_-6px_hsl(var(--shadow-color)/0.35)]'
-/** Roles matrix: separate borders, a pinned first column with a scroll shadow, area rows. */
-const ROLES_MATRIX = {
-  table: 'w-full min-w-[900px] border-separate border-spacing-0',
-  headRow: 'bg-muted/55',
-  th: ROLES_TH,
-  td: ROLES_TD,
-  pin: ROLES_PIN,
-  pinHead: `${ROLES_TH} ${ROLES_PIN} z-10 bg-[color-mix(in_srgb,hsl(var(--muted))_55%,hsl(var(--card)))]`,
-  pinCell: `${ROLES_TD} ${ROLES_PIN} bg-card z-[1]`,
-  groupCell:
-    'border-border bg-muted/35 text-muted-foreground border-b px-2.5 py-1 text-[11px] font-semibold tracking-[0.06em] uppercase',
 } as const
 
 // ── Camperships ───────────────────────────────────────────────────────────────
@@ -527,6 +463,8 @@ const HOUSEHOLD = {
 } as const
 
 export const TABLE_LOOK = {
+  figures: FIGURES,
+  list: LIST,
   report: REPORT,
   reportTight: REPORT_TIGHT,
   drillDown: DRILL_DOWN,
@@ -540,17 +478,9 @@ export const TABLE_LOOK = {
   availability: AVAILABILITY,
   reportMid: REPORT_MID,
   scenarioChanges: SCENARIO_CHANGES,
-  grid: GRID,
-  requestGrid: REQUEST_GRID,
   permissionsGrid: PERMISSIONS_GRID,
-  roster: ROSTER,
   lodging: LODGING,
-  lodgingStatus: LODGING_STATUS,
-  sheets: SHEETS,
   audit: AUDIT,
-  populate: POPULATE,
-  users: USERS,
-  rolesMatrix: ROLES_MATRIX,
   ruled: RULED,
   settings: SETTINGS,
   compact: COMPACT,

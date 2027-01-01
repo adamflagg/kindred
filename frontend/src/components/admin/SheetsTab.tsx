@@ -20,7 +20,10 @@ import { useYear } from '../../hooks/useCurrentYear'
 import { TABLE_LOOK } from '../../kit/tableLooks'
 import { KIT_BTN, KIT_LINK_SM } from '../../kit/tokens'
 
-const LOOK = TABLE_LOOK.sheets
+const LOOK = TABLE_LOOK.figures
+/** The Globals workbook's row: every season's tabs, so it is told from the years by its amber. */
+const GLOBALS_ROW =
+  '[&>*]:bg-amber-50 dark:[&>*]:bg-amber-950/20 [&>:first-child]:shadow-[inset_2px_0_0_var(--color-amber-500)]'
 
 /**
  * SheetsTab - Google Sheets Workbooks Management Tab
@@ -199,10 +202,10 @@ export function SheetsTab() {
       {!isLoading && sortedWorkbooks.length > 0 && (
         <>
           {/* Desktop table view */}
-          <div className={`${LOOK.wrap} hidden sm:block`}>
+          <div className={`${LOOK.frame} hidden sm:block`}>
             <table className={LOOK.table}>
-              <thead className={LOOK.thead}>
-                <tr className={LOOK.headRow}>
+              <thead>
+                <tr>
                   <th className={LOOK.th}>Workbook</th>
                   <th className={LOOK.thNum}>Tabs</th>
                   <th className={LOOK.thNum}>Records</th>
@@ -218,11 +221,7 @@ export function SheetsTab() {
                   return (
                     <tr
                       key={workbook.id}
-                      className={`${LOOK.row} ${
-                        isGlobals
-                          ? 'border-l-2 border-l-amber-500 bg-amber-50/30 dark:bg-amber-950/10'
-                          : ''
-                      }`}
+                      className={`${LOOK.rowOpens} ${LOOK.rowMid} ${isGlobals ? GLOBALS_ROW : ''}`}
                       onClick={() => window.open(workbook.url, '_blank', 'noopener,noreferrer')}
                     >
                       <td className={LOOK.td}>
@@ -231,9 +230,13 @@ export function SheetsTab() {
                           <ExternalLink className="text-muted-foreground h-3 w-3" />
                         </div>
                       </td>
-                      <td className={LOOK.tdNum}>{workbook.tab_count}</td>
-                      <td className={LOOK.tdNum}>{workbook.total_records.toLocaleString()}</td>
-                      <td className={LOOK.tdMuted}>{formatDate(workbook.last_sync)}</td>
+                      <td className={`${LOOK.tdMuted} text-right`}>{workbook.tab_count}</td>
+                      <td className={`${LOOK.tdMuted} text-right`}>
+                        {workbook.total_records.toLocaleString()}
+                      </td>
+                      <td className={`${LOOK.tdMuted} text-right`}>
+                        {formatDate(workbook.last_sync)}
+                      </td>
                       <td className={LOOK.tdMid}>
                         <StatusBadge
                           status={workbook.status}

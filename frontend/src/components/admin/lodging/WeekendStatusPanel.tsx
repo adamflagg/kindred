@@ -44,7 +44,7 @@ import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { Card } from '../../../kit/CardSurface'
 import { Chip } from '../../../kit/Chip'
 
-const LOOK = TABLE_LOOK.lodgingStatus
+const LOOK = TABLE_LOOK.list
 
 interface StatusWrite {
   /** The season on screen at the click: a save held while offline runs with the latest render's values. */
@@ -116,10 +116,10 @@ export function WeekendStatusPanel() {
             )
           }
           return (
-            <Card pad="4" className="overflow-x-auto">
+            <Card className="overflow-x-auto">
               <table className={LOOK.table}>
                 <thead>
-                  <tr className={LOOK.headRow}>
+                  <tr>
                     <th scope="col" className={LOOK.th}>
                       Weekend
                     </th>
@@ -129,7 +129,7 @@ export function WeekendStatusPanel() {
                     <th scope="col" className={LOOK.th}>
                       Status
                     </th>
-                    <th scope="col" className={LOOK.thEnd} />
+                    <th scope="col" className={LOOK.thNum} />
                   </tr>
                 </thead>
                 <tbody>
@@ -143,11 +143,11 @@ export function WeekendStatusPanel() {
                       write.isPending &&
                       write.variables.session.session_cm_id === session.session_cm_id
                     return (
-                      <tr key={session.session_cm_id} className={LOOK.row}>
-                        <th scope="row" className={LOOK.rowHead}>
+                      <tr key={session.session_cm_id}>
+                        <th scope="row" className={`${LOOK.tdWrap} text-left font-medium`}>
                           {session.name}
                         </th>
-                        <td className={LOOK.tdMuted}>
+                        <td className={`${LOOK.tdWrap} text-muted-foreground`}>
                           {formatDayRange(session.start_date, session.end_date)}
                         </td>
                         <td className={LOOK.td}>
@@ -161,7 +161,7 @@ export function WeekendStatusPanel() {
                             </Chip>
                           )}
                         </td>
-                        <td className={LOOK.tdEnd}>
+                        <td className={LOOK.tdNum}>
                           <button
                             type="button"
                             disabled={write.isPending}

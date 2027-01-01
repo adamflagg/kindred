@@ -17,7 +17,9 @@ import { Checkbox } from '../kit/Checkbox'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
 import { KIT_GLYPH_BTN, KIT_GLYPH_BTN_DANGER } from '../kit/tokens'
 
-const LOOK = TABLE_LOOK.requestGrid
+const LOOK = TABLE_LOOK.list
+/** A cell that lays out what it holds: words that wrap, and editors that open past its edge. */
+const CELL = `${LOOK.tdWrap} flex items-center`
 
 export interface RequestRowDesktopProps {
   request: BunkRequestsResponse
@@ -161,8 +163,8 @@ function RequestRowDesktop({
   )
 
   return (
-    <div className={LOOK.columns}>
-      <div className={LOOK.cell}>
+    <div className={`request-table-grid ${isSelected ? LOOK.rowPicked : ''}`}>
+      <div className={`${CELL} justify-center gap-1`}>
         <Checkbox checked={isSelected} onChange={handleToggleSelection} />
         {/* The row's own click-to-expand affordance (a real, native button — see
             kindred#2094/#2095 house style) rather than a click handler on the
@@ -183,7 +185,7 @@ function RequestRowDesktop({
           )}
         </button>
       </div>
-      <div className={LOOK.cellName}>
+      <div className={`${CELL} min-w-0 gap-1.5`}>
         <button
           onClick={handleSelectRequester}
           className={BUTTON_LOOK.nameLinkWrap}
@@ -207,7 +209,7 @@ function RequestRowDesktop({
           </Chip>
         )}
       </div>
-      <div className={LOOK.cellTarget}>
+      <div className={`${CELL} min-w-0`}>
         <EditableRequestTarget
           requestType={request.request_type}
           currentPersonId={request.requestee_id}
@@ -225,16 +227,16 @@ function RequestRowDesktop({
           grade={requestee?.grade}
         />
       </div>
-      <div className={LOOK.cellPlain}>
+      <div className={CELL}>
         <EditableRequestType value={request.request_type} onChange={handleTypeChange} />
       </div>
-      <div className={LOOK.cellMid}>
+      <div className={`${CELL} justify-center`}>
         <Chip shape="pill" tone={confidenceChipTone(request.confidence_score)}>
           {getConfidenceIndicator(request.confidence_score)}
           {(request.confidence_score * 100).toFixed(0)}%
         </Chip>
       </div>
-      <div className={LOOK.cellStack}>
+      <div className={`${LOOK.tdWrap} flex flex-col items-center justify-center gap-0.5`}>
         {getStatusBadge(request.status)}
         {statusReason && (
           <span
@@ -245,7 +247,7 @@ function RequestRowDesktop({
           </span>
         )}
       </div>
-      <div className={LOOK.cellEnd}>
+      <div className={`${CELL} justify-end`}>
         <div className="flex min-w-[100px] items-center justify-end gap-1">
           {hasMultipleSources && (
             <button onClick={handleSplit} className={KIT_GLYPH_BTN} title="Split merged request">
@@ -260,6 +262,7 @@ function RequestRowDesktop({
           </button>
         </div>
       </div>
+      <div className={LOOK.tdBare} />
     </div>
   )
 }

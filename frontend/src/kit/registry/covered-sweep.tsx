@@ -313,10 +313,7 @@ const SIBLING: Partial<Record<ButtonLook, ButtonLook>> = {
 const NEAREST_KIND: ReadonlyArray<
   readonly [finals: readonly string[], keys: readonly ButtonLook[]]
 > = [
-  [
-    ['KIT_BTN'],
-    ['graphZoom', 'graphZoomSmHidden', 'solidTextSm', 'onHeroWhite', 'mutedSoftUnitAreaGroup'],
-  ],
+  [['KIT_BTN'], ['graphZoom', 'graphZoomSmHidden', 'solidTextSm', 'onHeroWhite']],
   [['KIT_GLYPH_BTN'], ['plainIconXxs', 'foldRowIconXs', 'amberIconXxs']],
   [
     ['KIT_LINK_SM', 'KIT_QUIET_LINK_SM'],
@@ -475,10 +472,6 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
   inkLink: {
     origin: [c('admin/lodging/SessionAttributionRow.tsx')],
     note: 'text or link face drawn in admin (SessionAttributionRow)',
-  },
-  mutedSoftUnitAreaGroup: {
-    origin: [c('admin/lodging/UnitAreaGroup.tsx')],
-    note: 'filled face drawn in admin (UnitAreaGroup)',
   },
   holdersCount: {
     origin: [c('admin/users/PermissionsTab.tsx')],
