@@ -95,6 +95,7 @@ from api.services.financial_aid_session_resolver import (
     counted_enrollments,
     normalize_option_text,
     resolve_session,
+    signed_up_for,
 )
 
 # IB-2-style year gate, as ADULT_WEEKEND_FORM_ONLY_FIRST_SEASON and IN_BUCKETS_FIRST_SEASON: the adult aid Google
@@ -398,7 +399,7 @@ def form_response_specs(
             without_household += 1
             continue
         person_enrolled = frozenset(enrolled.get(row.person_cm_id, set()))
-        if key not in made and not _enrolled_in_bucket(year, row, sessions, person_enrolled):
+        if key not in made and not _enrolled_in_bucket(row, sessions, person_enrolled):
             not_enrolled += 1  # IN-BUCKETS: no request until they enrol; the response stays linked
             continue
         by_household[row.household_cm_id].append(
@@ -424,15 +425,13 @@ def form_response_specs(
     return FormSpecs({h: tuple(specs) for h, specs in sorted(by_household.items())}, without_household, not_enrolled)
 
 
-def _enrolled_in_bucket(
-    year: int, row: FormResponseRow, sessions: Sequence[SessionRow], person_enrolled: frozenset[int]
-) -> bool:
+def _enrolled_in_bucket(row: FormResponseRow, sessions: Sequence[SessionRow], person_enrolled: frozenset[int]) -> bool:
     """The adult is enrolled (status 2) in the response's bucket: in its weekend set, or in any session of its program
     (an Adult Reg enrolment counting as its Family Camp weekend). Another weekend of the same bucket counts: the
     request is made on it (response_session), as Form intake's own enrolled_in reads the bucket."""
     if row.weekend_session_cm_id > 0 and person_enrolled & weekend_set(row.weekend_session_cm_id, sessions):
         return True
-    return bool(resolve_session("", row.program_key, sessions, person_enrolled, year=year).candidates)
+    return signed_up_for(row.program_key, sessions, person_enrolled)
 
 
 def response_session(
@@ -458,7 +457,7 @@ def response_session(
     if weekend <= 0:
         return resolve_session(option_text, program_key, sessions, person_enrolled, year=year)
     chosen = person_enrolled & weekend_set(weekend, sessions)
-    if chosen:
+    if chosen and not any(s.cm_id == weekend and s.cancelled for s in sessions):
         return resolve_session(option_text, program_key, sessions, chosen, year=year)
     return resolve_session("", program_key, sessions, person_enrolled, year=year)
 
@@ -562,7 +561,7 @@ def if_unlinked(
                     r.match_status in LINKED_STATUSES
                     or (
                         r.match_status == MATCH_SUPERSEDED
-                        and _enrolled_in_bucket(year, r, sessions, frozenset(enrolled.get(r.person_cm_id, set())))
+                        and _enrolled_in_bucket(r, sessions, frozenset(enrolled.get(r.person_cm_id, set())))
                     )
                 )
                 for r in responses

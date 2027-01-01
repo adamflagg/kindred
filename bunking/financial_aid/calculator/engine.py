@@ -145,12 +145,12 @@ class _Work:
 
 
 NOT_RUNNING_MESSAGE: Final = (
-    "This session is not running this season: cancel the request or move it to a session that runs"
+    "This session was cancelled this season: cancel the request or move it to a session that runs"
 )
 
 
 def session_not_running(rules: AidRules, session_cm_id: int | None, ag_parent_cm_id: int | None = None) -> bool:
-    """Spec §7: the session, or an AG session's parent, is on this season's not-running list."""
+    """Spec §7: the session, or an AG session's parent, was cancelled this season (`season_facts`)."""
     not_running = set(rules.cost.not_running_session_cm_ids)
     return session_cm_id in not_running or (ag_parent_cm_id is not None and ag_parent_cm_id in not_running)
 

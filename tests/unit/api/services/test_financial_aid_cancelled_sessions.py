@@ -1,0 +1,250 @@
+"""A session Manage > Registration marked cancelled, in Camperships (owner, 377): staff choose it nowhere and no new
+request lands on it, a request already on it stays where it is, held, until staff cancel or move it, and aid CampMinder
+posted there keeps counting. Fictional families only."""
+
+from __future__ import annotations
+
+from collections.abc import Collection
+from dataclasses import replace
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+
+from api.services.financial_aid_casework_service import CaseworkValidationError, FinancialAidCaseworkService
+from api.services.financial_aid_development_repository import DevelopmentRepository
+from api.services.financial_aid_form_intake import FormIntakeService
+from api.services.financial_aid_google_form import response_session
+from api.services.financial_aid_intake_repository import FinancialAidIntakeRepository
+from api.services.financial_aid_intake_types import STATUS_ACTIVE, STATUS_UNMATCHED, SessionRow
+from api.services.financial_aid_past_seasons_repository import PastSeasonsRepository
+from api.services.financial_aid_past_seasons_service import FamilyRows
+from api.services.financial_aid_session_resolver import resolve_session, session_named_by
+from api.services.season_facts_repository import SeasonFactsRepository
+from tests.unit.api.services.financial_aid_fakes import SESSIONS, YEAR, FakeAidStore, fa_row
+from tests.unit.api.services.pb_recording import RecordingPb
+from tests.unit.api.services.test_financial_aid_form_request_campminder_cancelled import FC3, _form_request, _row
+from tests.unit.api.services.test_financial_aid_form_intake import _d170_store
+from tests.unit.api.services.test_financial_aid_grants_service import _attendee, _read_repo, _service
+from tests.unit.api.services.test_financial_aid_past_seasons_service import (
+    FC4,
+    FakeReads,
+    PILAR,
+    SESSIONS as PAST_SESSIONS,
+    fee,
+    person,
+    posting,
+    read,
+    season_of,
+)
+from tests.unit.api.services.test_financial_aid_registration_ask import (
+    EMMA,
+    JOHNSON,
+    NOAH,
+    SESSION_2,
+    STARTER_1,
+    build,
+    make_store,
+    register,
+    summer,
+)
+
+FC6 = 1000202
+MARKED = "2027-02-01 20:00:00.000Z"
+
+
+def cancel(store: FakeAidStore, *session_cm_ids: int) -> None:
+    store.sessions = _cancelled(store.sessions, session_cm_ids)
+
+
+def _cancelled(sessions: Collection[SessionRow], off: Collection[int]) -> list[SessionRow]:
+    return [replace(s, cancelled=s.cm_id in off) for s in sessions]
+
+
+# -- what is read ------------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_the_mark_reaches_pricing_and_every_session_lookup() -> None:
+    sessions = [
+        SimpleNamespace(id="a", cm_id=1000101, name="Session 2", session_type="main", cancelled_at=MARKED),
+        SimpleNamespace(id="b", cm_id=1000104, name="Starter Camp 1", session_type="main", cancelled_at=""),
+    ]
+    pb = RecordingPb({"camp_sessions": sessions})
+    assert (await SeasonFactsRepository(pb).fetch(YEAR)).cancelled == {1000101}
+    rows = await FinancialAidIntakeRepository(pb).fetch_sessions(YEAR)
+    assert {r.cm_id: r.cancelled for r in rows} == {1000101: True, 1000104: False}
+
+
+# -- where a request goes ----------------------------------------------------------------------------------------------
+
+
+def test_an_answer_never_lands_on_a_cancelled_session() -> None:
+    sessions = _cancelled(SESSIONS, {SESSION_2})
+    both = frozenset({SESSION_2, STARTER_1})
+    assert resolve_session("Session 2", "summer", SESSIONS, both, year=YEAR).session_cm_id == SESSION_2
+    found = resolve_session("Session 2", "summer", sessions, both, year=YEAR)
+    assert (found.session_cm_id, found.candidates) == (STARTER_1, (STARTER_1,))
+    assert session_named_by("Session 2", "summer", sessions) == SESSION_2  # what the family wrote
+
+
+def test_an_adult_form_that_chose_a_cancelled_weekend_looks_at_the_others() -> None:
+    sessions = _cancelled(SESSIONS, {FC3})
+    found = response_session(YEAR, "family_camp", "Family Camp 3", FC3, sessions, frozenset({FC3, FC6}))
+    assert found.session_cm_id == FC6
+
+
+@pytest.mark.asyncio
+async def test_a_new_form_for_a_cancelled_session_makes_a_request_staff_see_with_no_session() -> None:
+    store = make_store()
+    store.fa_rows = [summer(EMMA, JOHNSON, "Session 2", 2500.0)]
+    register(store, EMMA, JOHNSON, SESSION_2, day="2026-10-05")
+    cancel(store, SESSION_2)
+    await build(store)
+    request = _form_request(store)
+    assert (request.session_cm_id, request.status) == (0, STATUS_UNMATCHED)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("also_in", [(), (STARTER_1,)])
+async def test_a_request_already_there_stays_there(also_in: tuple[int, ...]) -> None:
+    """Also for a camper enrolled in a second session: an award already decided never moves by itself."""
+    store = make_store()
+    store.fa_rows = [summer(EMMA, JOHNSON, "Session 2", 2500.0)]
+    register(store, EMMA, JOHNSON, SESSION_2, day="2026-10-05")
+    for other in also_in:
+        register(store, EMMA, JOHNSON, other, day="2026-10-05")
+    await build(store)
+    before = _form_request(store)
+    assert before.session_cm_id == SESSION_2
+    cancel(store, SESSION_2)
+    await build(store)
+    assert _form_request(store) == before
+
+
+@pytest.mark.asyncio
+async def test_a_family_request_already_there_stays_there() -> None:
+    store = make_store()
+    store.fa_rows = [fa_row(EMMA, JOHNSON, fc="Family Camp 3", fc_ask=1000.0, total_gross_income=85000.0)]
+    register(store, EMMA, JOHNSON, FC3, day="2026-10-01")
+    register(store, NOAH, JOHNSON, FC6, day="2026-10-01")
+    await build(store)
+    cancel(store, FC3)
+    await build(store)
+    (request,) = [r for r in store.requests.values() if r.person_cm_id == 0]
+    assert (request.session_cm_id, request.status) == (FC3, STATUS_ACTIVE)
+
+
+# -- what staff can choose ---------------------------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_staff_cannot_settle_or_add_a_request_on_a_cancelled_session() -> None:
+    store = make_store()
+    store.fa_rows = [summer(EMMA, JOHNSON, "Session 2", 2500.0)]
+    register(store, EMMA, JOHNSON, SESSION_2, day="2026-10-05")
+    register(store, EMMA, JOHNSON, STARTER_1, day="2026-10-05")
+    await build(store)
+    cancel(store, STARTER_1)
+    casework = FinancialAidCaseworkService(store)
+    with pytest.raises(CaseworkValidationError, match="that session was cancelled"):
+        await casework.resolve_session(_form_request(store).id, STARTER_1, "Family moved", "registrar@example.com")
+    with pytest.raises(CaseworkValidationError, match="that session was cancelled"):
+        await casework.add_request(YEAR, JOHNSON, EMMA, STARTER_1, 600.0, "Second program", "registrar@example.com")
+
+
+@pytest.mark.asyncio
+async def test_form_intake_asks_for_no_request_on_a_cancelled_session_and_keeps_the_family() -> None:
+    store = make_store()
+    store.fa_rows = [summer(EMMA, JOHNSON, "Session 2", 2500.0)]
+    register(store, EMMA, JOHNSON, SESSION_2, day="2026-10-05")
+    register(store, EMMA, JOHNSON, STARTER_1, day="2026-10-05")
+    await build(store)
+    assert [g.session_cm_id for g in (await _row(store, EMMA)).gap_sessions] == [STARTER_1]
+    cancel(store, STARTER_1)
+    emma = await _row(store, EMMA)
+    assert (emma.gap_sessions, emma.enrolled_session_cm_ids) == ([], [SESSION_2])
+
+
+@pytest.mark.asyncio
+async def test_form_intake_reads_a_request_already_there_as_it_did() -> None:
+    """The request still stands and Requests says why it waits, so the row neither loses the session nor says the
+    camper left it."""
+    store = make_store()
+    store.fa_rows = [summer(EMMA, JOHNSON, "Session 2", 2500.0)]
+    register(store, EMMA, JOHNSON, SESSION_2, day="2026-10-05")
+    await build(store)
+    before = (await FormIntakeService(store).forms(YEAR)).rows
+    cancel(store, SESSION_2)
+    await build(store)
+    assert (await FormIntakeService(store).forms(YEAR)).rows == before
+
+
+@pytest.mark.asyncio
+async def test_aid_campminder_posted_there_still_gets_its_request() -> None:
+    """ "If it didn't get refunded we should reflect it": the money still asks for a look, and its request, its Round 1
+    the posted money, can be added."""
+    store = await _d170_store()  # Riley: $2,300 on Starter Camp 1, no request
+    (line, _) = (await FormIntakeService(store).aid_on_no_request(YEAR)).lines
+    riley, sam = line.person_cm_id, line.household_cm_id
+    before = await _row(store, riley, sam)
+    cancel(store, STARTER_1)
+    row = await _row(store, riley, sam)
+    assert (row.can_add, row.look_reasons) == (True, before.look_reasons)
+    assert [(g.session_cm_id, g.campminder_amount) for g in row.gap_sessions] == [(STARTER_1, 2300.0)]
+    added = await FinancialAidCaseworkService(store).add_request(
+        YEAR, sam, riley, STARTER_1, 2300.0, "Not refunded", "registrar@example.com", round1_campminder=2300.0
+    )
+    assert added.request.session_cm_id == STARTER_1
+    await build(store)
+    assert [r.status for r in store.requests.values() if r.person_cm_id == riley] == [STATUS_ACTIVE]
+
+
+@pytest.mark.asyncio
+async def test_a_grant_is_never_offered_a_cancelled_session_and_keeps_the_one_it_has() -> None:
+    repo = _read_repo()
+    cancelled = _attendee(1001, 1000102)
+    cancelled.expand["session"].cancelled_at = MARKED
+    repo.fetch_enrollments = AsyncMock(return_value=[_attendee(1001, 1000101), cancelled, _attendee(1002, 1000101)])
+    out = await _service(repo)[0].read(2031)
+    (need,) = out.needs_camper
+    assert [s.session_cm_id for s in need.candidates[0].sessions] == [1000101]
+
+
+# -- a cancelled session is no season at camp --------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_development_and_past_seasons_read_no_sign_up_of_a_cancelled_session() -> None:
+    pb = RecordingPb()
+    development = DevelopmentRepository(pb)
+    await development.attendances(YEAR)
+    await development.earlier_attendance(2019, {EMMA}, set())
+    await PastSeasonsRepository(pb).family(2024, 2025, {JOHNSON}, {EMMA})
+    asked = [query for name, query in pb.calls if name == "attendees"]
+    assert len(asked) == 4
+    assert [q for q in asked if "session.cancelled_at = ''" not in q] == []
+    pb.reset()
+    await development.registrants(YEAR)  # who the old sheet may name: their money was given
+    assert "cancelled_at" not in pb.calls[0][1]
+
+
+@pytest.mark.asyncio
+async def test_a_weekend_cancelled_in_a_past_season_is_no_visit_and_its_aid_still_shows() -> None:
+    def sessions(mark: str) -> list[SimpleNamespace]:
+        return [
+            SimpleNamespace(**{**vars(s), "cancelled_at": mark if (s.year, s.cm_id) == (2025, FC4) else ""})
+            for s in PAST_SESSIONS
+        ]
+
+    rows = FamilyRows(fees=[fee(2025, 900, person=0, session_cm_id=FC4, text="Family Camp 4")])
+    people = [person(y) for y in range(2022, 2028)]
+
+    async def season(mark: str) -> tuple[int, float | None]:
+        reads = FakeReads([posting(2025, 300, "family_camp")], people, rows, sessions_=sessions(mark))
+        got = season_of(await read(reads), 2025, "family_camp")
+        return len(got.campers), got.totals.camp if got.totals is not None else None
+
+    ran, cancelled = await season(""), await season(MARKED)
+    assert ran == (1, 300.0)
+    assert cancelled == (0, 300.0)

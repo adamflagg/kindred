@@ -825,7 +825,7 @@ async def test_start_from_last_year_copies_no_prices() -> None:
 
 
 @pytest.mark.asyncio
-async def test_start_from_last_year_clears_the_not_running_list_and_says_so() -> None:
+async def test_start_from_last_year_clears_the_old_not_running_list_and_does_not_speak_of_it() -> None:
     service = _service()
     await service.create_version(
         with_lever(fictional_rules(), "cost.not_running_session_cm_ids", [1000102]), actor=FINANCE
@@ -833,7 +833,7 @@ async def test_start_from_last_year_clears_the_not_running_list_and_says_so() ->
     started, report = await service.start_from_last_year(2032, actor=FINANCE)
     assert started.document.cost.not_running_session_cm_ids == []
     warning = next(w for w in report.warnings if w.code == "prices_cleared_for_new_season")
-    assert "the not-running list" in warning.message
+    assert "not-running" not in warning.message  # nothing staff type any more
 
 
 def test_every_service_refusal_is_a_financial_aid_error_and_pydantic_is_not() -> None:
@@ -1339,7 +1339,10 @@ async def test_programs_and_cost_save_together_as_one_operation() -> None:
     programs = fictional_rules().model_dump(mode="json")["programs"]
     programs["quest"]["session_cm_ids"] = []
     programs["summer"]["session_cm_ids"] = [1000101, 1000102, 1000103]
-    cost = fictional_rules().model_dump(mode="json")["cost"] | {"not_running_session_cm_ids": [1000104]}
+    cost = fictional_rules().model_dump(mode="json")["cost"] | {
+        "tuition": {"1000101": "2100"},
+        "not_running_session_cm_ids": [1000104],
+    }
     before = len(store.operations)
     saved = await service.save_section_contents(
         2031,
@@ -1354,7 +1357,8 @@ async def test_programs_and_cost_save_together_as_one_operation() -> None:
     assert len(store.operations) == before + 1  # one operation
     assert len(store.operations[-1]) == 1  # one log row
     assert saved.version.document.programs["summer"].session_cm_ids == [1000101, 1000102, 1000103]
-    assert saved.version.document.cost.not_running_session_cm_ids == [1000104]
+    assert saved.version.document.cost.tuition == {1000101: Decimal(2100)}
+    assert saved.version.document.cost.not_running_session_cm_ids == []  # dropped: Registration's mark decides
 
 
 @pytest.mark.asyncio
@@ -1450,7 +1454,10 @@ async def test_a_locked_section_saved_together_branches_a_new_version() -> None:
     await service.create_version(fictional_rules(), actor=FINANCE)
     await service.approve_sections(2031, 1, ["programs", "cost"], actor=FINANCE, note="Finance")
     await service.lock_section(2031, 1, "cost", actor=FINANCE)
-    cost = fictional_rules().model_dump(mode="json")["cost"] | {"not_running_session_cm_ids": [1000104]}
+    cost = fictional_rules().model_dump(mode="json")["cost"] | {
+        "tuition": {"1000101": "2100"},
+        "not_running_session_cm_ids": [1000104],
+    }
     programs = fictional_rules().model_dump(mode="json")["programs"]
     programs["quest"]["session_cm_ids"] = []
     saved = await service.save_section_contents(2031, 1, {"programs": programs, "cost": cost}, actor=FINANCE)

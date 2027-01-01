@@ -189,6 +189,9 @@ class SessionRow:
     # camp_sessions.session_group's CampMinder id (session_groups.cm_id, the same every season); 0 when none. A season
     # with no rules of its own links its sessions to the rules season's by it (OD-15, development's grouping).
     group_cm_id: int = 0
+    # Manage > Registration marked it cancelled (camp_sessions.cancelled_at). Kept in the season's sessions because aid
+    # posted on it counts and requests already on it still name it; no one is offered it and no new request lands on it.
+    cancelled: bool = False
 
 
 @dataclass(frozen=True)

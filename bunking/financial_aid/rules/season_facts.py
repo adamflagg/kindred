@@ -1,5 +1,5 @@
-"""Season facts: the season's own deadline and session prices, supplied from the season record rather than the
-versioned rules (#3236, #3048).
+"""Season facts: the season's own deadline, session prices and cancelled sessions, supplied from the season record
+rather than the versioned rules (#3236, #3048; the cancelled ones: owner, 377).
 
 ``with_season_facts`` fills a stored ``AidRules`` with these facts. The facts replace the document's values
 wholesale (never merge), so a blank fact blanks the document's value: a session the record leaves unpriced is
@@ -35,13 +35,16 @@ class SeasonFacts:
     application_deadline: date | None
     # Every camp_sessions row of the season by cm_id, retired ones included. Empty: no session is priced.
     prices: Mapping[int, SessionPrice] = field(default_factory=dict)
+    # The sessions Manage > Registration marked cancelled (camp_sessions.cancelled_at), their AG and Adult Reg ones too.
+    cancelled: frozenset[int] = frozenset()
 
 
 def season_fact_fields(facts: SeasonFacts) -> dict[SectionName, dict[str, Any]]:
     """Every rules field the season's facts set, by section, each replacing the document's value whole.
 
     Tuition is each session's price; a Family Camp rate row needs both rates (the endpoint refuses one alone).
-    Every other cost field, `not_running_session_cm_ids` included, stays the document's."""
+    What does not run is what Registration marked cancelled: a version approved when the rules held their own list keeps
+    it stored and nothing reads it. Every other cost field stays the document's."""
     prices = [facts.prices[cm_id] for cm_id in sorted(facts.prices)]
     return {
         "milestones": {"application_deadline": facts.application_deadline},
@@ -52,6 +55,7 @@ def season_fact_fields(facts: SeasonFacts) -> dict[SectionName, dict[str, Any]]:
                 for p in prices
                 if p.family_rate_standard is not None and p.family_rate_infant is not None
             ],
+            "not_running_session_cm_ids": sorted(facts.cancelled),
         },
     }
 
@@ -72,8 +76,9 @@ def _fee(amount: Decimal) -> str:
 def fees_used(facts: SeasonFacts) -> str:
     """The fees ``facts`` prices with, as one line of text to store beside the figures priced at them: the same fees
     always give the same line, any other fee another. Only what `with_season_facts` writes into the cost section
-    counts, never the deadline, which prices nothing."""
+    counts, never the deadline, which prices nothing. A cancelled session's requests are held, so it counts too."""
     cost = season_fact_fields(facts)["cost"]
     tuition = [f"{cm_id}:{_fee(price)}" for cm_id, price in cost["tuition"].items()]
     rates = [f"{rate.session_cm_id}:{_fee(rate.standard)}/{_fee(rate.infant)}" for rate in cost["family_rates"]]
-    return " ".join(["fees", *tuition, *rates])
+    cancelled = [str(cm_id) for cm_id in cost["not_running_session_cm_ids"]]
+    return " ".join(["fees", *tuition, *rates, *(["cancelled", *cancelled] if cancelled else [])])

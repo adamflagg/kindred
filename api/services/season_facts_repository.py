@@ -21,6 +21,7 @@ from typing import Any, Final
 from api.constants.collections import SESSION_LINEAGES
 from api.services.financial_aid_decisions_repository import FinancialAidDecisionsRepository
 from api.services.pb_read import pb_read_all
+from api.utils.cancelled import cancelled_cm_ids
 from api.utils.pb_filters import pb_escape
 from api.utils.session_metrics import SUMMER_TEEN_TYPES, get_summer_window, is_summer_teen_session
 from bunking.financial_aid.decisions.rounds import fold_rounds, only_a_match
@@ -167,15 +168,21 @@ class SeasonFactsRepository:
         return await pb_read_all(self.pb.collection("config"), {"filter": _filter(year)})
 
     async def fetch(self, year: int) -> SeasonFacts:
-        """The season's facts: its deadline (no row, or a blank value, is no deadline) and the price of every
-        camp_sessions row of the year, retired and cancelled ones included (a request on one still prices).
+        """The season's facts: its deadline (no row, or a blank value, is no deadline), which sessions were cancelled,
+        and the price of every camp_sessions row of the year, retired ones included (a request on a retired session
+        still prices).
 
         Every pricing read hydrates with these, so an AG session's prices here are its parent's (owner 2026-12-18) and
         an Adult Reg's its weekend's (2026-12-23), their own stored ones ignored (`inherited_prices`)."""
         rows, sessions = await asyncio.gather(self._rows(year), self._session_rows(year))
         refs = _refs_of(sessions)
         prices = inherited_prices(_prices_of(sessions), refs, await self._paired_adult_regs(year, refs))
-        return SeasonFacts(year=year, application_deadline=_deadline(year, rows), prices={p.cm_id: p for p in prices})
+        return SeasonFacts(
+            year=year,
+            application_deadline=_deadline(year, rows),
+            prices={p.cm_id: p for p in prices},
+            cancelled=cancelled_cm_ids(sessions),
+        )
 
     async def _paired_adult_regs(self, year: int, refs: Sequence[SessionRef]) -> dict[int, int]:
         """`paired_adult_regs`, reading the season's holders only when there is a pair for one to break."""

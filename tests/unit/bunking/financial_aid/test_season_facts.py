@@ -1,5 +1,6 @@
 """Season facts (#3236, #3048): the season's own deadline and session prices replace the document's, wholesale."""
 
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
@@ -53,7 +54,7 @@ def test_nothing_else_moves() -> None:
     expected["milestones"] = result.model_dump()["milestones"]
     expected["cost"]["tuition"] = result.model_dump()["cost"]["tuition"]
     expected["cost"]["family_rates"] = result.model_dump()["cost"]["family_rates"]
-    assert result.model_dump() == expected
+    assert result.model_dump() == expected  # the list of cancelled sessions is empty on both sides
 
 
 def test_tuition_comes_from_the_sessions() -> None:
@@ -80,12 +81,25 @@ def test_family_rates_come_from_the_sessions() -> None:
     assert result.cost.family_rates == [FamilyRate(session_cm_id=1000202, standard=D("650"), infant=D("325"))]
 
 
-def test_not_running_is_untouched() -> None:
+def test_what_does_not_run_is_what_registration_marked_cancelled() -> None:
+    """One mark (owner, 377): the sessions marked cancelled replace the document's own list, as the prices do. An
+    approved version keeps what it says; only what pricing reads comes from the record."""
     rules = with_lever(fictional_rules(), "cost.not_running_session_cm_ids", [1000103])
-    result = with_season_facts(rules, _facts(_price(1000101, "2100")))
-    assert result.cost.not_running_session_cm_ids == [1000103]
+    facts = replace(_facts(_price(1000101, "2100")), cancelled=frozenset({1000102, 1000101}))
+    result = with_season_facts(rules, facts)
+    assert result.cost.not_running_session_cm_ids == [1000101, 1000102]
+    assert rules.cost.not_running_session_cm_ids == [1000103]
+    assert with_season_facts(rules, _facts()).cost.not_running_session_cm_ids == []
     assert result.cost.override_reasons == rules.cost.override_reasons
     assert result.cost.infant_age_cutoff_months == rules.cost.infant_age_cutoff_months
+
+
+def test_a_cancelled_session_moves_the_line_that_says_what_figures_were_priced_with() -> None:
+    """A scenario priced before the mark is not shown as current after it; with nothing cancelled the line is the
+    one stored figures already carry."""
+    facts = _facts(_price(1000101, "2100"))
+    assert fees_used(facts) == "fees 1000101:2100"
+    assert fees_used(replace(facts, cancelled=frozenset({1000102}))) == "fees 1000101:2100 cancelled 1000102"
 
 
 def test_an_ag_session_without_a_price_takes_its_parents() -> None:

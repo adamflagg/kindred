@@ -92,6 +92,7 @@ from api.services.financial_aid_requesters import FaContact
 from api.services.financial_aid_rules_service import AidRulesRepository, FinancialAidRulesService
 from api.services.pb_precise_datetime import aid_collection
 from api.services.pb_read import pb_read
+from api.utils.cancelled import is_cancelled
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
 from bunking.financial_aid.change_log import AidOperationResult, AidWrite, commit_aid_writes
@@ -506,7 +507,7 @@ class FinancialAidIntakeRepository:
         return await read_fa_contacts(self.pb, year)
 
     async def fetch_sessions(self, year: int) -> list[SessionRow]:
-        """The season's sessions. Inside a build scope, one read shared with the camp lines and placements, which count
+        """The season's sessions, the cancelled ones marked. Inside a build scope, one read shared with the camp lines and placements, which count
         an Adult Reg session as its weekend (aid_build_reads)."""
         rows = await shared_read(
             (CAMP_SESSIONS, int(year), id(self.pb)),
@@ -514,7 +515,8 @@ class FinancialAidIntakeRepository:
                 CAMP_SESSIONS,
                 {
                     "filter": f"year = {year}",
-                    "fields": "id,cm_id,name,session_type,start_date,end_date,parent_id,expand.session_group.cm_id",
+                    "fields": "id,cm_id,name,session_type,start_date,end_date,parent_id,cancelled_at,"
+                    "expand.session_group.cm_id",
                     "expand": "session_group",
                     "sort": STABLE_SORT,
                 },
@@ -529,6 +531,7 @@ class FinancialAidIntakeRepository:
                 _str(getattr(r, "end_date", "")),
                 _int(getattr(r, "parent_id", 0)),
                 _int(getattr(_expanded(r, "session_group"), "cm_id", 0)),
+                is_cancelled(r),
             )
             for r in rows
         ]

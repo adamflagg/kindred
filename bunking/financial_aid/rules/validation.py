@@ -129,7 +129,7 @@ def with_ag_children_of(listed: Iterable[int], sessions: Iterable[SessionRef]) -
 
 
 def _not_running(rules: AidRules, context: ValidationContext | None) -> frozenset[int]:
-    """Sessions finance marked not running, and the AG sessions under them (spec §7.1: derived, never stored)."""
+    """The cancelled sessions, and the AG sessions under them (spec §7.1: derived, never stored)."""
     return with_ag_children_of(rules.cost.not_running_session_cm_ids, context.sessions if context else [])
 
 
@@ -773,23 +773,6 @@ def _check_cost(rules: AidRules, context: ValidationContext | None, issues: _Iss
                     "AG sessions use their parent's price on screen",
                     [ref.cm_id],
                 )
-    if context is not None and context.sessions:
-        known = {r.cm_id for r in context.sessions}
-        unknown = [s for s in dict.fromkeys(rules.cost.not_running_session_cm_ids) if s not in known]
-        if unknown:
-            issues.warn(
-                "cost",
-                "not_running_unknown_session",
-                "cost.not_running_session_cm_ids",
-                f"{', '.join(str(s) for s in unknown)} "
-                + (
-                    "is marked not running but isn't a session"
-                    if len(unknown) == 1
-                    else "are marked not running but aren't sessions"
-                )
-                + f" in {rules.year}",
-                unknown,
-            )
 
 
 def _check_grants(rules: AidRules, issues: _Issues) -> None:

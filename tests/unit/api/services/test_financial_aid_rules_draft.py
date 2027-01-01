@@ -1516,7 +1516,7 @@ async def test_approved_view_shows_the_record_prices_as_the_hydrate_writes_them(
         cost = sections["cost"]
         assert cost is not None
         assert "1000103" not in cost["tuition"]
-        assert cost["not_running_session_cm_ids"] == [1000104]
+        assert cost["not_running_session_cm_ids"] == []  # what Registration marked, not the version's own list
 
 
 @pytest.mark.asyncio

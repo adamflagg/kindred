@@ -13,6 +13,7 @@ The same answer in Go is pocketbase/sync/session_cancelled.go, and in the screen
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any, Final, Literal
 
 # For a filter on camp_sessions. In SQL it follows the table's alias: f"cs.{RUNNING_FILTER}".
@@ -22,6 +23,11 @@ RUNNING_SIGN_UPS_FILTER: Final = f"session.{RUNNING_FILTER}"
 
 # The session types staff call a weekend: Family Camp, the adult weekends and their Adult Registration.
 _WEEKEND_TYPES: Final = frozenset({"family", "adult", "family_adult"})
+
+
+def cancelled_cm_ids(sessions: Iterable[Any]) -> frozenset[int]:
+    """The CampMinder ids of the cancelled sessions among `sessions`, for a read that needs them by name."""
+    return frozenset(int(s.cm_id) for s in sessions if is_cancelled(s))
 
 
 def is_cancelled(session: Any) -> bool:

@@ -579,6 +579,7 @@ class FinancialAidIntakeService:
             store.fetch_household_links(year),
         )
         same_family = same_family_of(links)
+        called_off = frozenset(s.cm_id for s in sessions if s.cancelled)
         # From the first season cancel reasons exist, the registrations CampMinder cancelled, where a form request with no
         # enrolled session left keeps its own (owner 2026-12-09, _session_choice).
         dated = await store.fetch_attendee_dates(year) if year >= FIRST_REASONED_SEASON else []
@@ -639,6 +640,8 @@ class FinancialAidIntakeService:
                 if not specs:
                     skipped += len(rows)
                     continue
+                if called_off:
+                    specs = tuple(replace(s, called_off_session_ids=s.enrolled_session_ids & called_off) for s in specs)
                 answers, flags = choose_household_answers(rows)
                 members = tuple(sorted({row.person_cm_id for row in rows}))
                 found.append(HouseholdIntake(household_cm_id, members, answers, flags, specs))

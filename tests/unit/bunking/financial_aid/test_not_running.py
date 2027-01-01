@@ -21,7 +21,7 @@ from bunking.financial_aid.rules import AidRules
 from tests.unit.bunking.financial_aid.fixtures import app, fictional_rules, req, with_lever, with_levers
 
 NOT_RUNNING = "cost.not_running_session_cm_ids"
-MESSAGE = "This session is not running this season: cancel the request or move it to a session that runs"
+MESSAGE = "This session was cancelled this season: cancel the request or move it to a session that runs"
 
 
 def _codes(result: CalcResult) -> list[tuple[str, str]]:

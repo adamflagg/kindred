@@ -47,7 +47,8 @@ UNRELEASABLE: Final[Mapping[str, str]] = {
     "awaiting_approved_rules": "it clears when finance approves the season's rules and intake runs",
     "unmatched_session": "resolve the session, and it clears",
     "session_not_running": (
-        "cancel the request, move it to a running session, or mark the session running again in Rules"
+        "cancel the request or move it to a running session; if the session does run, take its cancelled mark off on "
+        "Manage › Registration"
     ),
     NO_APPROVED_RULES: "it clears when finance approves the season's pricing rules",
     "not_priceable": "it clears when the request can be priced",

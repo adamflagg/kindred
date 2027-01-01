@@ -317,6 +317,8 @@ class _Explainer:
             self.registered_by_person[a.person_cm_id].add(a.session_cm_id)
             if a.status_id == _ENROLLED:
                 self.enrolled_by_person[a.person_cm_id].add(a.session_cm_id)
+        # The sessions Manage > Registration marked cancelled (`enrolled`, `enrolled_in`).
+        self.called_off = frozenset(s.cm_id for s in season.sessions if s.cancelled)
         self.cancelled = {rid for rid, state in fold_cancellations(season.cancellations).items() if state.reason}
         self.rounds = fold_rounds(season.events)
         self.additions_by_key = additions_by_request_key(season.additions)
@@ -436,6 +438,9 @@ class _Explainer:
     # -- one row -------------------------------------------------------------------------------------------------------
 
     def enrolled(self, subject: Subject) -> list[int]:
+        """The sessions the row is enrolled in. One Registration marked cancelled is left out, so nobody is asked to add
+        a request on it (owner, 377), unless something of the family's stands on it: a live request, or aid CampMinder
+        posted there, which still needs a request to count on."""
         household, person = subject
         if person:
             # An Adult Reg session as the weekend their request is on (counted_session); adult_reg_sessions names it.
@@ -447,6 +452,11 @@ class _Explainer:
                 for sid in enrolled_for(household, 0, self.s.sessions, self.s.attendees)
                 if self.program(sid) == PROGRAM_FAMILY_CAMP
             }
+        if off := sessions & self.called_off:
+            live = {r.session_cm_id for r in self.requests_of(subject) if r.status in _LIVE}
+            family = self.family_request_sessions.get(household, set()) if person else set()
+            money = {a.group[1] for a in self.aid_by_subject.get(subject, []) if a.group is not None}
+            sessions -= off - live - family - money
         return sorted(sessions, key=self.key)
 
     def adult_reg_sessions(
@@ -907,8 +917,8 @@ class _Explainer:
         return unfiled, registration_only, why, detail, look_gaps
 
     def enrolled_in(self, person: int, buckets: Collection[str]) -> bool:
-        """The person is enrolled (status 2) in a session of one of these buckets."""
-        return any(self.bucket(sid) in buckets for sid in self.enrolled_by_person.get(person, set()))
+        """The person is enrolled (status 2) in a session of one of these buckets that was not cancelled."""
+        return any(self.bucket(sid) in buckets for sid in self.enrolled_by_person.get(person, set()) - self.called_off)
 
     def row(self, subject: Subject) -> FormIntakeRowOut:
         household, person = subject
