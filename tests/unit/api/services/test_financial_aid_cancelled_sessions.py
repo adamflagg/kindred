@@ -121,6 +121,20 @@ async def test_a_request_already_there_stays_there(also_in: tuple[int, ...]) -> 
 
 
 @pytest.mark.asyncio
+async def test_a_camper_campminder_moved_to_another_session_takes_the_request_along() -> None:
+    store = make_store()
+    store.fa_rows = [summer(EMMA, JOHNSON, "Session 2", 2500.0)]
+    register(store, EMMA, JOHNSON, SESSION_2, day="2026-10-05")
+    await build(store)
+    cancel(store, SESSION_2)
+    store.attendees.clear()
+    register(store, EMMA, JOHNSON, STARTER_1, day="2027-02-05")
+    await build(store)
+    request = _form_request(store)
+    assert (request.session_cm_id, request.status) == (STARTER_1, STATUS_ACTIVE)
+
+
+@pytest.mark.asyncio
 async def test_a_family_request_already_there_stays_there() -> None:
     store = make_store()
     store.fa_rows = [fa_row(EMMA, JOHNSON, fc="Family Camp 3", fc_ask=1000.0, total_gross_income=85000.0)]
