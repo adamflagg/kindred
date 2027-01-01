@@ -1,7 +1,7 @@
 """Sweep child runs share a pre-resolved frozen_input by reference.
 
 If a child run mutates that input in place (e.g. respect_locks=False clears
-existing_assignments + lock_groups_data), subsequent children would see a
+lock_groups_data), subsequent children would see a
 corrupted snapshot. solver_runner must defensively copy frozen_input before
 any mutation so all sweep children see identical inputs as the spec promises.
 """
@@ -51,7 +51,7 @@ def _patch_solver_pipeline():
 
 @pytest.mark.asyncio
 async def test_frozen_input_not_mutated_when_respect_locks_false() -> None:
-    """When respect_locks=False the runner clears existing_assignments + lock_groups_data
+    """When respect_locks=False the runner clears lock_groups_data
     on the solver_input. With a frozen_input passed in by reference, that mutation
     would propagate to subsequent sweep children — the runner must defensively copy."""
     frozen = _frozen_with_state()

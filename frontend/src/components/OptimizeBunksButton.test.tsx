@@ -27,52 +27,41 @@ describe('OptimizeBunksButton — partial re-solve controls (Stream C)', () => {
     expect(screen.getByText('Optimize')).toBeInTheDocument()
   })
 
-  // B. respectLocks=true + lockedCount=3, unlockedCount=5 → "Solve" (partial re-solve)
-  it('B: shows "Solve" when respectLocks=true and lockedCount=3, unlockedCount=5', () => {
+  // B. Locked cabins → "Solve" (partial re-solve), whatever the friend-group box says: a cabin lock
+  // holds in every run (#1609, tests/unit/api/test_solver_runner_cabin_locks.py).
+  it.each([true, false])('B: shows "Solve" when cabins are locked (box %s)', (respectLocks) => {
     render(
-      <OptimizeBunksButton
-        {...makeProps({ respectLocks: true, lockedCount: 3, unlockedCount: 5 })}
-      />
+      <OptimizeBunksButton {...makeProps({ respectLocks, lockedCount: 3, unlockedCount: 5 })} />
     )
     expect(screen.getByText('Solve')).toBeInTheDocument()
+    expect(screen.queryByText('Optimize')).not.toBeInTheDocument()
     expect(screen.queryByText(/re-solve unlocked/i)).not.toBeInTheDocument()
   })
 
-  // C. respectLocks=false but locked cabins exist → full re-solve, so "Optimize".
-  // The label/scope must reflect the actual solve mode, not the mere presence of
-  // locks (the solver ignores locks when respectLocks is false).
-  it('C: shows "Optimize" when respectLocks=false even though lockedCount>0', () => {
+  // C. The open menu then says how many cabins stay and how many are solved again.
+  it.each([true, false])('C: shows the locked-scope footer (box %s)', (respectLocks) => {
     render(
-      <OptimizeBunksButton
-        {...makeProps({ respectLocks: false, lockedCount: 3, unlockedCount: 5 })}
-      />
-    )
-    expect(screen.getByText('Optimize')).toBeInTheDocument()
-  })
-
-  // D. respectLocks=true + locked cabins → the "Locked N · Re-solving M" scope
-  // footer renders inside the open dropdown (sanity baseline for E).
-  it('D: shows the locked-scope footer when respectLocks=true (dropdown open)', () => {
-    render(
-      <OptimizeBunksButton
-        {...makeProps({ respectLocks: true, lockedCount: 3, unlockedCount: 5 })}
-      />
+      <OptimizeBunksButton {...makeProps({ respectLocks, lockedCount: 3, unlockedCount: 5 })} />
     )
     fireEvent.click(screen.getByLabelText('Select optimization level'))
     expect(screen.getByText(/Locked 3 · Re-solving 5/)).toBeInTheDocument()
   })
 
-  // E. respectLocks=false + locked cabins → footer must NOT render (it would
-  // misdescribe a full re-solve as a partial one). Dropdown is opened so the
-  // assertion exercises the real conditional, not the closed-menu default.
-  it('E: hides the locked-scope footer when respectLocks=false (dropdown open)', () => {
-    render(
-      <OptimizeBunksButton
-        {...makeProps({ respectLocks: false, lockedCount: 3, unlockedCount: 5 })}
-      />
-    )
+  it('D: shows no scope footer when no cabin is locked', () => {
+    render(<OptimizeBunksButton {...makeProps({ respectLocks: true, unlockedCount: 8 })} />)
     fireEvent.click(screen.getByLabelText('Select optimization level'))
-    expect(screen.queryByText(/Locked 3 · Re-solving 5/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Re-solving/)).not.toBeInTheDocument()
+  })
+
+  // E. The box only decides about friend groups, so it says so.
+  it('E: names the box after the friend groups it keeps together', async () => {
+    const onRespectLocksChange = vi.fn()
+    render(<OptimizeBunksButton {...makeProps({ respectLocks: true, onRespectLocksChange })} />)
+    fireEvent.click(screen.getByLabelText('Select optimization level'))
+    const box = screen.getByRole('checkbox', { name: 'Keep friend groups together' })
+    expect(box).toBeChecked()
+    await userEvent.click(box)
+    expect(onRespectLocksChange).toHaveBeenCalledWith(false)
   })
 
   it('closes the time menu on a second press of its arrow', async () => {

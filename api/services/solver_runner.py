@@ -161,7 +161,7 @@ async def run_solver_task_v2(
         # PB freshly.
         #
         # Defensive deepcopy: this function mutates solver_input in place
-        # (existing_assignments / lock_groups_data when respect_locks=False)
+        # (lock_groups_data when respect_locks=False)
         # so without a copy, the frozen snapshot would be corrupted for
         # subsequent sweep children. model_copy(deep=True) is microseconds
         # for the typical session size — far cheaper than re-fetching from PB.
@@ -203,18 +203,16 @@ async def run_solver_task_v2(
         # 12-cap) returns INFEASIBLE. No checkbox, no explicit gate.
 
         # Partial cabin re-solve (#1609): freeze the selected cabins' current rosters.
-        # Resolve occupants from existing_assignments BEFORE any respect_locks clearing so
-        # the cabin lock is independent of the friend-group toggle.
+        # A cabin lock holds whatever respect_locks says: that one is about friend groups.
         if locked_bunk_cm_ids:
             assignment_pairs = [(a.person_cm_id, a.bunk_cm_id) for a in solver_input.existing_assignments]
             solver_input.locked_bunks = resolve_locked_bunk_occupants(locked_bunk_cm_ids, assignment_pairs)
 
-        # If respect_locks is disabled, clear existing assignments and group locks
-        # so the solver is free to reassign all campers from scratch
+        # Without respect_locks the solver may split friend groups. The starting placements stay: the solver
+        # doesn't read them, and the count of campers moved below needs them.
         if not respect_locks:
-            solver_input.existing_assignments = []
             solver_input.lock_groups_data = {}
-            logger.info("respect_locks=False: cleared existing assignments and group locks")
+            logger.info("respect_locks=False: cleared friend groups")
 
         # Run solver
         logger.info(

@@ -246,8 +246,8 @@ const CAMPER_SECTIONS: LegendGuideSection[] = [
           title="Locked Cabin"
         >
           <p className="text-muted-foreground text-sm">
-            Amber ring and a closed lock: with Respect locked assignments on, Optimize leaves this
-            cabin's campers where they are. A locked cabin shows no red border.
+            Amber ring and a closed lock: Optimize leaves this cabin's campers where they are. A
+            locked cabin shows no red border.
           </p>
         </LegendGuideEntry>
 
