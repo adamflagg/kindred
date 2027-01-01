@@ -204,10 +204,12 @@ class SocialGraph:
                 person_cm_id = person.cm_id
                 attendee_data[person_cm_id] = attendee
 
+                # Every child of the session is a node, with or without ties: the ranking reads "in this session" from it
+                graph.add_node(person_cm_id)
                 # Store gender on graph node for gender-aware filtering
                 gender = getattr(person, "gender", None)
                 if gender:
-                    graph.add_node(person_cm_id, gender=gender)
+                    graph.nodes[person_cm_id]["gender"] = gender
 
                 # Group by household (from expanded person)
                 household_id = getattr(person, "household_id", None)

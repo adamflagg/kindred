@@ -892,6 +892,30 @@ class TestAddInformationalRelationshipsExpandedPerson:
         assert RelationshipType.CLASSMATE in edge_data["relationship_types"]
 
     @pytest.mark.asyncio
+    async def test_a_child_with_no_gender_sibling_or_classmate_is_still_in_her_session(self):
+        """Who is in the graph decides who counts as a child of this session when namesakes are ranked."""
+        attendees = [self._make_attendee(person_cm_id=i, session_cm_id=1234) for i in (100, 14)]
+        attendees[0].expand["person"].gender = "F"
+        attendees[1].expand["person"].gender = None
+        mock_pb = Mock()
+        mock_pb.collection.return_value.get_full_list.return_value = attendees
+        sg = SocialGraph(pb=mock_pb, year=2025, session_cm_ids=[1234])
+        sg._initialized = True
+        sg.graphs[1234] = nx.Graph()
+        await sg._add_informational_relationships(sg.graphs[1234], 1234)
+        others = [Person(cm_id=i, first_name="Marlowe", last_name=f"Voss{i}", gender="F") for i in range(1, 14)]
+        here = Person(cm_id=14, first_name="Marlowe", last_name="Vukovic")
+
+        result = await sg.enhance_resolution(
+            resolution=ResolutionResult(candidates=[*others, here], confidence=0.5, method="exact_match"),
+            requester_cm_id=100,
+            session_cm_id=1234,
+        )
+
+        assert result.candidates is not None
+        assert [c.cm_id for c in result.candidates] == [14, *range(1, 10)]
+
+    @pytest.mark.asyncio
     async def test_household_grouping_reads_from_expanded_person(self):
         """Household/family grouping reads household_id from expanded person."""
         mock_pb = Mock()
