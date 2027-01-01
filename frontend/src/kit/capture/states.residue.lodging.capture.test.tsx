@@ -1,5 +1,5 @@
 // Capture proof for family `state` (07b fix wave, commit A2): lodging admin lines the first
-// re-inventory missed (cabin weekends queue and modal, units panel, weekend status). Written on the
+// re-inventory missed (cabin weekends queue and modal, units panel). Written on the
 // unmigrated code. Mocks follow toolbars.lodging.capture.test.tsx and CabinWeekendModal.test.tsx.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'

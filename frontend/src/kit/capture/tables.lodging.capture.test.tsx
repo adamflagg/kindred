@@ -1,4 +1,4 @@
-// Commit A for plan 04 (tables, Family Camp lodging admin): aliases, units and weekend status.
+// Commit A for plan 04 (tables, Family Camp lodging admin): aliases and units.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'

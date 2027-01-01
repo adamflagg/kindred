@@ -198,6 +198,32 @@ describe('listCabinConflicts', () => {
     expect(collection).toHaveBeenCalledTimes(1)
   })
 
+  it('leaves a cancelled weekend out, and a conflict that was only about cancelled ones', async () => {
+    const both = { ...ROW, id: 'c2', candidate_session_cm_ids: [1000101, 1000102] }
+    getFullList.mockImplementation((options: { filter?: string }) => {
+      if (options.filter?.includes('kind = "cabin_conflict"')) return Promise.resolve([ROW, both])
+      if (options.filter?.includes('cm_id = 1000101'))
+        return Promise.resolve([
+          {
+            cm_id: 1000101,
+            name: 'Family Camp 3',
+            session_type: 'family',
+            cancelled_at: '2026-06-01 19:00:00.000Z',
+          },
+          { cm_id: 1000102, name: 'Family Camp 4', session_type: 'family', cancelled_at: '' },
+        ])
+      return Promise.resolve([])
+    })
+
+    const rows = await listCabinConflicts(2026)
+
+    expect(rows.map((row) => [row.id, row.weekends.map((w) => w.name)])).toEqual([
+      ['c2', ['Family Camp 4']],
+    ])
+    const [sessionOptions] = getFullList.mock.calls[2] as [{ fields?: string }]
+    expect(sessionOptions.fields).toContain('cancelled_at')
+  })
+
   it('keeps a row whose person or weekend is missing, with no name', async () => {
     getFullList.mockImplementation((options: { filter?: string }) =>
       Promise.resolve(options.filter?.includes('kind = "cabin_conflict"') ? [ROW] : [])

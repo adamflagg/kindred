@@ -1,4 +1,4 @@
-// Kit capture 12c (date): the session lists and the weekend status panel in two time zones (commit A).
+// Kit capture 12c (date): the session lists in two time zones (commit A).
 // The session ranges sit on UTC-morning boundaries, so which side of "today" they fall on depends on the zone.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'

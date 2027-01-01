@@ -15,6 +15,7 @@
  */
 
 import { pb } from '../lib/pocketbase'
+import { isCancelled } from '../utils/cancelled'
 import type {
   LodgingAliasInput,
   LodgingAliasRecord,
@@ -28,15 +29,6 @@ import type {
 const AREAS = 'lodging_areas'
 const UNITS = 'lodging_units'
 const ALIASES = 'lodging_unit_aliases'
-
-/**
- * The staff-owned weekend status (kindred#2092, migration 1500000142).
- *
- * The one lodging table with NO SYNC SOURCE. CampMinder's Sessions API exposes
- * twenty properties and none of them is a status or a registration-availability
- * concept, so "this weekend is cancelled" cannot be derived — it is typed here
- * and nowhere else.
- */
 
 /**
  * The ingest work queue.
@@ -504,7 +496,9 @@ async function listByCmIds<T>(
  *
  * Reads the adults' names and the weekends' names for just the ids the open
  * rows carry, so the list can say plainly who and where. A row whose person
- * or weekend is not found keeps an empty name rather than being dropped.
+ * or weekend is not found keeps an empty name rather than being dropped. A
+ * weekend staff marked as cancelled is left out, and so is a conflict that was
+ * only about cancelled ones; unmarking the weekend brings both back.
  */
 export async function listCabinConflicts(year: number): Promise<CabinConflictItem[]> {
   const rows = await pb.collection(INGEST_ISSUES).getFullList<LodgingIngestIssueRecord>({
@@ -522,24 +516,31 @@ export async function listCabinConflicts(year: number): Promise<CabinConflictIte
     personIds,
     'cm_id,first_name,last_name'
   )
-  const sessions = await listByCmIds<{ cm_id: number; name: string; session_type: string }>(
-    'camp_sessions',
-    year,
-    sessionIds,
-    'cm_id,name,session_type'
-  )
+  const sessions = await listByCmIds<{
+    cm_id: number
+    name: string
+    session_type: string
+    cancelled_at: string
+  }>('camp_sessions', year, sessionIds, 'cm_id,name,session_type,cancelled_at')
 
   const nameOf = new Map(
     people.map((p) => [p.cm_id, `${p.first_name} ${p.last_name}`.trim()] as const)
   )
   const sessionOf = new Map(sessions.map((s) => [s.cm_id, s] as const))
 
-  return rows.map((row) => ({
+  const cancelled = new Set(sessions.filter((s) => isCancelled(s.cancelled_at)).map((s) => s.cm_id))
+  const concerned = rows.flatMap((row) => {
+    const weekends = row.candidate_session_cm_ids.filter((cmId) => !cancelled.has(cmId))
+    const onlyCancelled = weekends.length === 0 && row.candidate_session_cm_ids.length > 0
+    return onlyCancelled ? [] : [{ row, weekends }]
+  })
+
+  return concerned.map(({ row, weekends }) => ({
     id: row.id,
     rawValue: row.raw_value,
     personCmId: row.person_cm_id,
     adultName: nameOf.get(row.person_cm_id) ?? '',
-    weekends: row.candidate_session_cm_ids.map((cmId) => {
+    weekends: weekends.map((cmId) => {
       const session = sessionOf.get(cmId)
       return {
         sessionCmId: cmId,
