@@ -119,6 +119,13 @@ def test_a_day_is_read_as_who_was_enrolled_and_who_had_left() -> None:
     assert [sorted(r.person_id for r in side) for side in (enrolled, left)] == [[1, 3], [4, 5]]
 
 
+def test_a_dismissed_camper_is_enrolled_on_no_day() -> None:
+    """Only the Cancellations pages count one; who was enrolled on a day, or had left by it, does not."""
+    dismissed = record(64, "2026-11-03", "2026-11-20 19:00:00.000Z")
+    for day in (date(2026, 11, 10), date(2026, 11, 30)):
+        assert enrolled_on(people_once(by_day_enrolled([dismissed], {}), {1001: 1001}), day) == ([], [])
+
+
 def test_since_leaves_out_who_was_enrolled_before_it() -> None:
     dated = by_day_enrolled([record(ENROLLED, "2026-10-01", "2026-10-02 19:00:00.000Z")], {})
     assert len(enrolled_on(dated, date(2026, 11, 2))[0]) == 1

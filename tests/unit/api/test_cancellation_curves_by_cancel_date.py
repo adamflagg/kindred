@@ -359,3 +359,37 @@ async def test_the_status_history_is_not_read(repo: Any) -> None:
 
     assert not hasattr(result, "status_history_start")
     assert not [w for w in result.warnings if "registration dates" in w]
+
+
+@pytest.mark.asyncio
+async def test_a_dismissed_camper_is_a_cancellation_on_the_day_they_left(repo: Any) -> None:
+    """Registration > Cancellations counts them, so this page does: on the line, their session's and the gender's."""
+    service = _wire(repo, {CURRENT: [_camper(1, S1, "2026-11-12 20:00:00.000Z", status="dismissed")]})
+
+    result = await _get(service, split_by_gender=True)
+
+    assert (_on(result.combined.daily, 8), _on(result.combined.daily, 9)) == (0, 1)
+    assert {c.session_cm_id: c.weekly[-1].enrolled for c in result.by_session} == {S1: 1}
+    assert {c.gender: c.weekly[-1].enrolled for c in result.by_gender} == {"F": 1, "M": 0}
+    assert (result.cancelled_to_date, result.session_swap_count, result.departed_camper_count) == (1, 0, 1)
+
+
+@pytest.mark.asyncio
+async def test_a_dismissed_camper_enrolled_in_the_same_session_only_moved(repo: Any) -> None:
+    """An all-gender cabin is on its session's row: with a spot on the row, leaving the cabin is a move."""
+    ag = 9100011
+    camper = [
+        _camper(1, ag, "2026-11-12 20:00:00.000Z", status="dismissed"),
+        _camper(1, S1, "2026-11-12 20:00:00.000Z", status="enrolled"),
+        _camper(2, S1, "2026-11-12 20:00:00.000Z"),
+        _camper(2, ag, "2026-11-20 20:00:00.000Z", status="dismissed"),  # left both, the last of them on day 17
+    ]
+    sessions = {
+        S1: _sess(S1, "Session 1", CURRENT),
+        ag: _sess(ag, "Session 1 All-Gender", CURRENT, "ag", parent_id=S1),
+    }
+    _wire_years(repo, {CURRENT: sessions}, attendees={CURRENT: camper})
+
+    result = await _get(VelocityService(repo))
+
+    assert [_on(result.combined.daily, d) for d in (16, 17, 35)] == [0, 1, 1]
