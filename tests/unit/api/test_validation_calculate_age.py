@@ -8,7 +8,7 @@ import logging
 
 import pytest
 
-from api.routers.validation import calculate_age
+from bunking.camper_age import calculate_age
 
 
 @pytest.mark.parametrize("birthdate", ["", "not-a-date-2014"])
