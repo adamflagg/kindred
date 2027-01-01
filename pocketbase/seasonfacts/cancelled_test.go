@@ -70,7 +70,7 @@ func (s *server) wantMarked(sessions, weekends []int) {
 	s.t.Helper()
 	rows, err := s.app.FindRecordsByFilter("camp_sessions", "cancelled_at != ''", "cm_id", 0, 0)
 	must(s.t, err)
-	marked, dates := []int{}, map[string]bool{}
+	marked, dates := make([]int, 0, len(rows)), map[string]bool{}
 	for _, r := range rows {
 		if r.GetInt("year") != 2027 {
 			s.t.Errorf("session %d of %d is marked too", r.GetInt("cm_id"), r.GetInt("year"))
@@ -83,7 +83,7 @@ func (s *server) wantMarked(sessions, weekends []int) {
 	}
 	status, err := s.app.FindRecordsByFilter("lodging_session_status", "", "session_cm_id", 0, 0)
 	must(s.t, err)
-	board := []int{}
+	board := make([]int, 0, len(status))
 	for _, r := range status {
 		if r.GetInt("year") != 2027 || r.GetString("status") != "cancelled" {
 			s.t.Errorf("weekend row %d is %s in %d", r.GetInt("session_cm_id"), r.GetString("status"), r.GetInt("year"))

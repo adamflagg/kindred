@@ -62,8 +62,8 @@ func saveMark(txApp core.App, e *core.RequestEvent, who editor, mark sessionMark
 	if err != nil {
 		return err
 	}
-	if err = refuseCompanion(txApp, session); err != nil {
-		return err
+	if refused := refuseCompanion(txApp, session); refused != nil {
+		return refused
 	}
 	// Read before anything is written: the lodging hook marks these in the database, and then none would be saved here.
 	companions, err := txApp.FindRecordsByFilter(sessionsCollection,
@@ -120,8 +120,8 @@ func refuseCompanion(txApp core.App, session *core.Record) error {
 	return nil
 }
 
-// saveWeekendStatus puts a weekend on the lodging board's list of cancelled ones, or takes it off: no row means it runs.
-// It answers the date the mark carries: the row's own, when this wrote one.
+// saveWeekendStatus puts a weekend on the lodging board's list of cancelled ones, or takes it off: no row means it
+// runs. It answers the date the mark carries: the row's own, when this wrote one.
 func saveWeekendStatus(txApp core.App, session *core.Record, at string) (string, error) {
 	if kind := session.GetString("session_type"); kind != "family" && kind != "adult" {
 		return at, nil
