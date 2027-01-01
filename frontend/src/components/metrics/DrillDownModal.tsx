@@ -738,23 +738,27 @@ export function DrillDownModal({
         </div>
       </div>
 
-      {/* Search, and the Rows switch */}
-      <ToolbarRow variant="drillDown">
-        <ToolbarSearch
-          variant="drillDown"
-          type="text"
-          placeholder={
-            isWaitlistDrilldown
-              ? 'Search by name, city, session, enrolled...'
-              : isRetentionDrilldown
-                ? 'Search by name, city, session...'
-                : isCancellationSpecial
+      {/* The Rows and Group switches, and the search */}
+      <ToolbarRow
+        variant="listDialog"
+        right={
+          <ToolbarSearch
+            width={280}
+            type="text"
+            placeholder={
+              isWaitlistDrilldown
+                ? 'Search by name, city, session, enrolled...'
+                : isRetentionDrilldown
                   ? 'Search by name, city, session...'
-                  : 'Search by name, school, city, session...'
-          }
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-        />
+                  : isCancellationSpecial
+                    ? 'Search by name, city, session...'
+                    : 'Search by name, school, city, session...'
+            }
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+        }
+      >
         {showRowsSwitch && (
           <>
             <ToolbarText variant="flabel">Rows</ToolbarText>

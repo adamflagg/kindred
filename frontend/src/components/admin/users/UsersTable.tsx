@@ -91,17 +91,66 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
 
   return (
     <div data-testid="users-table" className="space-y-3">
-      <ToolbarRow variant="users" data-testid="users-toolbar">
-        <ToolbarSearch
-          variant="users"
-          type="text"
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value)
-            url.setPage(1)
-          }}
-          placeholder="Search name or email"
-        />
+      <ToolbarRow
+        variant="list"
+        data-testid="users-toolbar"
+        right={
+          <>
+            <KeyRow
+              variant="freshness"
+              items={[
+                {
+                  key: 'fresh',
+                  swatch: <KeySwatch shape="pip" tone={FRESH_DOT['fresh'] ?? ''} />,
+                  label: 'this week',
+                },
+                {
+                  key: 'mid',
+                  swatch: <KeySwatch shape="pip" tone={FRESH_DOT[''] ?? ''} />,
+                  label: '8–45 days',
+                },
+                {
+                  key: 'stale',
+                  swatch: <KeySwatch shape="pip" tone={FRESH_DOT['stale'] ?? ''} />,
+                  label: '45+ days',
+                },
+                {
+                  key: 'never',
+                  swatch: <KeySwatch shape="pip" tone={FRESH_DOT['never'] ?? ''} />,
+                  label: 'never',
+                },
+              ]}
+            />
+            <PagerInline
+              testId="users-pager"
+              placementClass="border-border border-l pl-3"
+              count={
+                paged.items.length === 0 ? (
+                  'Nobody matches'
+                ) : (
+                  <>
+                    <b>{`${String(paged.start + 1)}–${String(paged.start + paged.items.length)}`}</b>{' '}
+                    of <b>{filtered.length}</b>
+                  </>
+                )
+              }
+              page={paged.page}
+              pages={paged.pages}
+              onPageChange={url.setPage}
+            />
+
+            <ToolbarSearch
+              type="text"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value)
+                url.setPage(1)
+              }}
+              placeholder="Search name or email"
+            />
+          </>
+        }
+      >
         <Segmented<Bucket | 'all'>
           label="Show"
           // A role filter replaces the bucket, so no bucket reads as active beside it.
@@ -128,48 +177,6 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
             Role: <b>{roleFilter.name}</b>
           </FilterPill>
         )}
-        <KeyRow
-          variant="freshness"
-          items={[
-            {
-              key: 'fresh',
-              swatch: <KeySwatch shape="pip" tone={FRESH_DOT['fresh'] ?? ''} />,
-              label: 'this week',
-            },
-            {
-              key: 'mid',
-              swatch: <KeySwatch shape="pip" tone={FRESH_DOT[''] ?? ''} />,
-              label: '8–45 days',
-            },
-            {
-              key: 'stale',
-              swatch: <KeySwatch shape="pip" tone={FRESH_DOT['stale'] ?? ''} />,
-              label: '45+ days',
-            },
-            {
-              key: 'never',
-              swatch: <KeySwatch shape="pip" tone={FRESH_DOT['never'] ?? ''} />,
-              label: 'never',
-            },
-          ]}
-        />
-        <PagerInline
-          testId="users-pager"
-          placementClass="border-border border-l pl-3"
-          count={
-            paged.items.length === 0 ? (
-              'Nobody matches'
-            ) : (
-              <>
-                <b>{`${String(paged.start + 1)}–${String(paged.start + paged.items.length)}`}</b> of{' '}
-                <b>{filtered.length}</b>
-              </>
-            )
-          }
-          page={paged.page}
-          pages={paged.pages}
-          onPageChange={url.setPage}
-        />
       </ToolbarRow>
 
       {data.users.length === 0 ? (

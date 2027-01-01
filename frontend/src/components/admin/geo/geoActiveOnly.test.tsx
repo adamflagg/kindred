@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectOneRow } from '../../../test/listRow'
 import { GeoManagementPage } from './GeoManagementPage'
 
 const asked = vi.hoisted((): string[] => [])
@@ -126,5 +127,18 @@ describe('Active enrollees only', () => {
     await user.click(screen.getByRole('link', { name: 'Cities' }))
     await right().findByText('Hillcrest High')
     expect(cities()).toHaveLength(1)
+  })
+})
+
+describe('the list of entries', () => {
+  it('has one row: its name, the sort, then the small search at the right', async () => {
+    renderPage()
+    const search = await right().findByPlaceholderText('Search entries...')
+    expectOneRow(
+      right().getByText('Canonical Entries'),
+      right().getByRole('button', { name: 'Popular' }),
+      search
+    )
+    expect(search).toHaveClass('h-[26px]')
   })
 })

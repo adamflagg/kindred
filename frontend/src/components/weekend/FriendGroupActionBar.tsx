@@ -98,11 +98,11 @@ export function FriendGroupActionBar({
   const canCreate = selected.length >= 2 && !isPending
 
   return (
-    <ToolbarRow variant="bulkFriend" data-testid="friend-group-action-bar">
+    <ToolbarRow variant="picked" data-testid="friend-group-action-bar">
       <div className="flex items-center gap-4">
         <div className="flex items-center gap-2">
           <Users className="text-primary h-5 w-5" />
-          <ToolbarText variant="selectedCount">
+          <ToolbarText variant="picked">
             {selected.length} household{selected.length === 1 ? '' : 's'} selected
           </ToolbarText>
         </div>

@@ -43,9 +43,9 @@ describe('plan 06 capture: audit log toolbar', () => {
         <AuditLogTab />
       </MemoryRouter>
     )
-    const card = need(screen.getByRole('searchbox').closest('[class~="p-3"]'), 'audit card')
-    // The card and its explanatory sentence are one fixture, as the plan names them.
-    expectFixture('toolbar', 'audit-toolbar', outerAll(card, need(card.nextElementSibling, 'hint')))
+    const row = need(screen.getByRole('searchbox').closest('[class~="min-h-[30px]"]'), 'audit row')
+    // The row and its explanatory sentence are one fixture, as the plan names them.
+    expectFixture('toolbar', 'audit-toolbar', outerAll(row, need(row.nextElementSibling, 'hint')))
     const count = need(screen.getByText(/^1 event$/).parentElement, 'audit count line')
     expectFixture('toolbar', 'audit-count-line', outerAll(count))
   })

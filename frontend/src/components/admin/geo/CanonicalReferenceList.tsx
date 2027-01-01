@@ -5,20 +5,12 @@
  * lazy-loaded source variants, and [Fix] buttons for fuzzy matches.
  */
 import { useState, useMemo } from 'react'
-import {
-  Search,
-  Compass,
-  ArrowDownWideNarrow,
-  ArrowDownAZ,
-  Wrench,
-  Check,
-  X,
-  GitMerge,
-} from 'lucide-react'
+import { Compass, ArrowDownWideNarrow, ArrowDownAZ, Wrench, Check, X, GitMerge } from 'lucide-react'
 import { Chip } from '../../../kit/Chip'
 import { FailedLine } from '../../../kit/QueryGuard'
 import { EmptyPanel, ErrorPanel, LoadingBlock } from '../../../kit/States'
 import { Segmented } from '../../../kit/Segmented'
+import { ToolbarRow } from '../../../kit/ToolbarParts'
 import { ToolbarSearch } from '../../../kit/ToolbarSearch'
 import { useAllCanonicals, useCanonicalSources } from '../../../hooks/useGeoData'
 import type { CanonicalEntry, SourcesResponse } from '../../../services/geoService'
@@ -91,44 +83,42 @@ export function CanonicalReferenceList({
     <div className="space-y-3">
       {/* Header -- shown when there is data or loading */}
       {(hasData || isLoading) && (
-        <div className="bg-forest-500/8 border-forest-500/20 flex items-center gap-2 rounded-xl border px-3 py-2.5">
-          <Compass className="text-forest-500 h-4 w-4" />
-          <span className="text-foreground text-sm font-medium">Canonical Entries</span>
-          {data?.results && (
-            <Chip shape="pill" tone="ok">
-              {data.results.length}
-            </Chip>
-          )}
-          <div className="flex-1" />
-          {/* Sort toggle */}
-          <Segmented
-            label="Sort"
-            value={sortMode}
-            options={[
-              { value: 'popular', label: 'Popular', icon: ArrowDownWideNarrow },
-              { value: 'alpha', label: 'A-Z', icon: ArrowDownAZ },
-            ]}
-            onChange={setSortMode}
-          />
+        <div className="bg-forest-500/8 border-forest-500/20 rounded-xl border px-3 py-1.5">
+          <ToolbarRow
+            variant="list"
+            right={
+              <>
+                {' '}
+                <Segmented
+                  label="Sort"
+                  value={sortMode}
+                  options={[
+                    { value: 'popular', label: 'Popular', icon: ArrowDownWideNarrow },
+                    { value: 'alpha', label: 'A-Z', icon: ArrowDownAZ },
+                  ]}
+                  onChange={setSortMode}
+                />
+                {hasData && (
+                  <ToolbarSearch
+                    width={170}
+                    type="search"
+                    placeholder="Search entries..."
+                    value={searchInput}
+                    onChange={(e) => setSearchInput(e.target.value)}
+                  />
+                )}
+              </>
+            }
+          >
+            <Compass className="text-forest-500 h-4 w-4" />
+            <span className="text-foreground text-sm font-medium">Canonical Entries</span>
+            {data?.results && (
+              <Chip shape="pill" tone="ok">
+                {data.results.length}
+              </Chip>
+            )}
+          </ToolbarRow>
         </div>
-      )}
-
-      {/* Search input -- shown when there is data */}
-      {hasData && (
-        <ToolbarSearch
-          variant="canonical"
-          type="search"
-          placeholder="Search entries..."
-          value={searchInput}
-          onChange={(e) => setSearchInput(e.target.value)}
-          glyph={
-            searchInput ? (
-              <Search className="text-forest-500 dark:text-forest-400 h-4 w-4" />
-            ) : (
-              <Compass className="h-4 w-4 text-stone-400 dark:text-stone-500" />
-            )
-          }
-        />
       )}
 
       {isError && data && <FailedLine className="" onRetry={() => void refetch()} />}

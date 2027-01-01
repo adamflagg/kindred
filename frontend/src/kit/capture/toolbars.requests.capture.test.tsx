@@ -1,5 +1,4 @@
-// Commit A for plan 06 (toolbars): the request review panel's head band, filter band and bulk bar,
-// pinned on the unmigrated code. Mocks follow components/RequestReviewPanel.test.tsx and
+// The request review panel's row above the list and its box for ticked rows, pinned. Mocks follow components/RequestReviewPanel.test.tsx and
 // kit/capture/tables.requests.capture.test.tsx.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -78,21 +77,14 @@ async function renderPanel(): Promise<void> {
 }
 
 describe('plan 06 capture: RequestReviewPanel toolbars', () => {
-  it('requests: head, filters and the empty bulk bar', async () => {
+  it('requests: the one row above the list', async () => {
     await renderPanel()
     const search = screen.getByPlaceholderText('Search...')
     expectFixture(
       'toolbar',
       'requests-head',
-      outer(need(search.closest('[class~="sm:p-4"]'), 'head'))
+      outer(need(search.closest('[class~="border-b"]'), 'row'))
     )
-    const status = screen.getByText('Status:')
-    expectFixture(
-      'toolbar',
-      'requests-filters',
-      outer(need(status.closest('[class~="px-4"][class~="py-2"]'), 'filters'))
-    )
-    expectFixture('toolbar', 'requests-bulk-empty', outer(screen.getByRole('toolbar')))
   })
 
   it('requests: the bulk bar with two rows ticked', async () => {

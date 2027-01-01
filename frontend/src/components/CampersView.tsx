@@ -27,7 +27,7 @@ import { Cut } from '../kit/Cut'
 import { EmptyPanel, LoadingBlock } from '../kit/States'
 import { PageBandFrame } from '../kit/PageBand'
 import { Card } from '../kit/CardSurface'
-import { ToolbarRow } from '../kit/ToolbarParts'
+import { ToolbarRow, ToolbarText } from '../kit/ToolbarParts'
 import { ToolbarSearch } from '../kit/ToolbarSearch'
 import { KIT_GLYPH_BTN, KIT_GLYPH_BTN_ON_GREEN, KIT_LINK_CELL } from '../kit/tokens'
 
@@ -154,7 +154,7 @@ export default function CampersView({
         <ToolbarRow variant="heroBand">
           {/* Search Input */}
           <ToolbarSearch
-            variant="hero"
+            size="big"
             ref={searchInputRef}
             type="text"
             value={searchTerm}
@@ -209,58 +209,53 @@ export default function CampersView({
       {/* Results Section */}
       <Card surface="stone" className="overflow-hidden">
         {/* Results Header */}
-        <div className="dark:border-border dark:bg-muted/30 flex items-center justify-between border-b border-stone-100 bg-stone-50/50 px-6 py-4">
-          <div className="flex items-center gap-3">
-            <span className="font-display text-forest-800 dark:text-forest-300 text-2xl font-bold">
-              {filteredCampers.length}
-            </span>
-            <span className="dark:text-muted-foreground text-stone-500">
-              {filteredCampers.length === 1 ? 'camper' : 'campers'}
-              {filteredCampers.length !== campers.length && (
-                <span className="dark:text-muted-foreground/70 text-stone-400">
-                  {' '}
-                  of {campers.length}
-                </span>
+        <ToolbarRow
+          variant="listCard"
+          right={
+            <>
+              {/* Quick stats */}
+              {!hasActiveFilters && !searchTerm && (
+                <div className="text-muted-foreground flex items-center gap-4">
+                  <span>{campers.filter((c) => c.assigned_bunk).length} assigned</span>
+                  <span className="text-border">|</span>
+                  <span>{campers.filter((c) => !c.assigned_bunk).length} unassigned</span>
+                </div>
               )}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-3">
-            {/* Quick stats */}
-            {!hasActiveFilters && !searchTerm && (
-              <div className="dark:text-muted-foreground hidden items-center gap-4 text-sm text-stone-500 sm:flex">
-                <span>{campers.filter((c) => c.assigned_bunk).length} assigned</span>
-                <span className="dark:text-muted-foreground/50 text-stone-300">|</span>
-                <span>{campers.filter((c) => !c.assigned_bunk).length} unassigned</span>
-              </div>
-            )}
-            {/* CSV export */}
-            {filteredCampers.length > 0 && (
-              <CsvButton
-                onDownload={() => {
-                  const sessions = _session ? [_session] : []
-                  const rows = buildCamperRows(filteredCampers, sessions, {
-                    ageOf: (camper) => getDisplayAgeForYear(camper, currentYear, ageDayOf(camper)),
-                  })
-                  const csv = buildCsvContent([...CAMPER_CSV_HEADERS], rows)
-                  const sessionSlug = _session ? slugify(_session.name) : 'session'
-                  const genderPart = filterSexCsvSegment(filterSex)
-                  let bunkPart = ''
-                  if (filterBunk === 'unassigned') {
-                    bunkPart = '-unassigned'
-                  } else if (filterBunk !== 'all') {
-                    const bunkName = bunks.find((b) => b.id === filterBunk)?.name
-                    if (bunkName) bunkPart = `-${slugify(bunkName)}`
-                  }
-                  downloadCsv(
-                    csv,
-                    `session-${sessionSlug}${genderPart}${bunkPart}-${todayIso()}.csv`
-                  )
-                }}
-              />
-            )}
-          </div>
-        </div>
+              {/* CSV export */}
+              {filteredCampers.length > 0 && (
+                <CsvButton
+                  onDownload={() => {
+                    const sessions = _session ? [_session] : []
+                    const rows = buildCamperRows(filteredCampers, sessions, {
+                      ageOf: (camper) =>
+                        getDisplayAgeForYear(camper, currentYear, ageDayOf(camper)),
+                    })
+                    const csv = buildCsvContent([...CAMPER_CSV_HEADERS], rows)
+                    const sessionSlug = _session ? slugify(_session.name) : 'session'
+                    const genderPart = filterSexCsvSegment(filterSex)
+                    let bunkPart = ''
+                    if (filterBunk === 'unassigned') {
+                      bunkPart = '-unassigned'
+                    } else if (filterBunk !== 'all') {
+                      const bunkName = bunks.find((b) => b.id === filterBunk)?.name
+                      if (bunkName) bunkPart = `-${slugify(bunkName)}`
+                    }
+                    downloadCsv(
+                      csv,
+                      `session-${sessionSlug}${genderPart}${bunkPart}-${todayIso()}.csv`
+                    )
+                  }}
+                />
+              )}
+            </>
+          }
+        >
+          <ToolbarText variant="listLead">{filteredCampers.length}</ToolbarText>
+          <span className="text-muted-foreground">
+            {filteredCampers.length === 1 ? 'camper' : 'campers'}
+            {filteredCampers.length !== campers.length && <span> of {campers.length}</span>}
+          </span>
+        </ToolbarRow>
 
         {/* Results List */}
         {!isTableVisible ? (

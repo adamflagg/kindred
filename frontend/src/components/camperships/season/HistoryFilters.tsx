@@ -28,9 +28,7 @@ function SearchBox({ initial, onSearch }: { initial: string; onSearch: (text: st
   }
   return (
     <ToolbarSearch
-      variant="kitForm"
       form={{
-        style: { width: 220 },
         onSubmit: (event) => {
           event.preventDefault()
           commit()

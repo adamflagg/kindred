@@ -120,7 +120,9 @@ describe('AllCampersView retired sessions (OD-08)', () => {
     render(<AllCampersView />, { wrapper: createWrapper() })
     await waitFor(() => expect(screen.queryByText('Loading campers...')).not.toBeInTheDocument())
     await waitFor(() =>
-      expect(screen.getByText('2', { selector: 'span.font-display' })).toBeInTheDocument()
+      expect(
+        screen.getByText('2', { selector: '[data-testid="camper-count"]' })
+      ).toBeInTheDocument()
     )
   })
 })

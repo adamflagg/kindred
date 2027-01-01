@@ -72,7 +72,7 @@ export function RolesMatrix({ data, registry, url }: UsersPageProps) {
 
   return (
     <div data-testid="roles-matrix">
-      <ToolbarRow variant="rolesHead">
+      <ToolbarRow variant="introActions" className="mb-3">
         <ToolbarText variant="mutedSm">
           {data.roles.length} roles. Roles bundle permissions; a person can hold several. Only
           admins create or edit roles.

@@ -109,7 +109,7 @@ export default function LockGroupsHub({
   const hasPending = filteredPendingCampers.length > 0
   const pendingCount = filteredPendingCampers.length
   // When action bar is visible (pending > 0), shift up to avoid overlap
-  const actionBarHeight = hasPending ? 'bottom-16' : 'bottom-4'
+  const actionBarHeight = hasPending ? 'bottom-[72px]' : 'bottom-4'
 
   return (
     <div className={clsx('fixed left-4 z-40 transition-all duration-200', actionBarHeight)}>

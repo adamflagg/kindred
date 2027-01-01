@@ -78,7 +78,7 @@ vi.mock('../utils/transforms', () => ({
 
 import AllCampersView from './AllCampersView'
 
-const count = () => document.querySelector('span.font-display')?.textContent
+const count = () => document.querySelector('[data-testid="camper-count"]')?.textContent
 
 async function pick(name: string) {
   const view = render(<AllCampersView />, { wrapper: createWrapper() })

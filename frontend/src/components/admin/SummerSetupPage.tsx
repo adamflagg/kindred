@@ -183,16 +183,19 @@ export function SummerSetupPage() {
           <ScaleGuideSidebar />
 
           {/* Search */}
-          <div className="mb-5 sm:mb-6">
-            <ToolbarSearch
-              variant="config"
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search settings..."
-              clear={searchTerm ? { onClick: () => setSearchTerm('') } : undefined}
-            />
-          </div>
+          <ToolbarRow
+            variant="list"
+            className="mb-3"
+            right={
+              <ToolbarSearch
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search settings..."
+                clear={searchTerm ? { onClick: () => setSearchTerm('') } : undefined}
+              />
+            }
+          />
 
           {/* Sections */}
           <div className="space-y-4">

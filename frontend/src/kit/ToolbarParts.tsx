@@ -4,39 +4,35 @@ import { X } from 'lucide-react'
 
 import { KIT_FLABEL, KIT_TOOLBAR } from './tokens'
 
-// Today's toolbar looks, captured as they render (kit capture 06). Every string is copied from its origin
-// call site, including the missing dark: partners; the maps are private so only components are exported.
+// The row above a list and the box after ticking rows, one of each (owner, 2026-12-31), and the toolbar looks still
+// drawn as they were captured (kit capture 06). The maps are private so only components are exported.
 
 export type ToolbarRowVariant =
-  | 'requestsHead'
-  | 'requestsFilters'
-  | 'bulkRequests'
+  | 'list'
+  | 'listCard'
+  | 'listDialog'
+  | 'picked'
   | 'heroBand'
   | 'graphHead'
-  | 'scenarioFilter'
-  | 'scenarioFilterWrap'
-  | 'bulkLock'
-  | 'roster'
-  | 'bulkFriend'
   | 'geoLayers'
-  | 'drillDown'
   | 'auditCountLine'
-  | 'users'
-  | 'rolesHead'
   | 'floatingSave'
   | 'introActions'
-  | 'aliasesFilter'
-  | 'floatingBulk'
   | 'kitBare'
+
+/** One line on a laptop; it wraps only where the window is narrower than the row. */
+const LIST_ROW =
+  'flex min-h-[30px] flex-wrap items-center gap-x-2.5 gap-y-2 text-[12.5px] leading-[18px]'
 
 /** Class strings per nesting level, outermost first; the children go in the innermost level. */
 const TOOLBAR_ROWS: Record<ToolbarRowVariant, readonly string[]> = {
-  requestsHead: ['border-border border-b p-3 sm:p-4', 'flex items-center gap-3'],
-  requestsFilters: ['border-border border-b px-4 py-2', 'flex flex-wrap items-center gap-4'],
-  bulkRequests: [
-    'fixed right-0 bottom-0 left-0 z-50 bg-background/95 border-border border-t shadow-lg backdrop-blur-sm transition-transform duration-300 ease-out will-change-transform',
-    'mx-auto max-w-7xl px-4 py-3 sm:px-6',
-    'flex items-center justify-between gap-4',
+  list: [LIST_ROW],
+  // the same row as the first line of the list's own card, and of a dialog
+  listCard: ['border-border border-b px-3.5 py-1.5', LIST_ROW],
+  listDialog: ['border-border border-b px-6 py-2.5', LIST_ROW],
+  // Over the list, so the list keeps room under its last row while this shows (the call site's pb-20).
+  picked: [
+    'bg-card border-border text-foreground animate-in fixed inset-x-0 bottom-4 z-40 mx-auto flex w-max max-w-[calc(100vw-32px)] items-center gap-3.5 rounded-xl border px-3 py-2 shadow-[0_8px_28px_hsl(var(--shadow-color)/0.22),0_2px_6px_hsl(var(--shadow-color)/0.12)]',
   ],
   // the inner row only: the gradient frame is kit PageBandFrame's, used around this row
   heroBand: ['flex flex-col gap-3 sm:flex-row sm:items-center'],
@@ -44,50 +40,39 @@ const TOOLBAR_ROWS: Record<ToolbarRowVariant, readonly string[]> = {
     'border-border relative z-30 border-b px-4 py-2',
     'flex items-center justify-between gap-3',
   ],
-  scenarioFilter: ['mb-4 flex items-center gap-2'],
-  scenarioFilterWrap: ['mb-4 flex flex-wrap items-center gap-2'],
-  bulkLock: [
-    'bg-background shadow-lodge-lg fixed right-0 bottom-0 left-0 z-40 border-t',
-    'container mx-auto px-4 py-3',
-    'flex items-center justify-between gap-4',
-  ],
-  // the inner row only: the card around it is kit Card's (here and for velocity below)
-  roster: ['mb-3 flex flex-wrap items-center justify-between gap-3'],
-  bulkFriend: [
-    'bg-background shadow-lodge-lg fixed right-0 bottom-0 left-0 z-40 border-t',
-    'container mx-auto px-4 py-3',
-    'flex flex-wrap items-center justify-between gap-4',
-  ],
   geoLayers: ['flex flex-wrap items-center gap-x-4 gap-y-2'],
-  drillDown: ['border-border flex items-center gap-3 border-b px-6 py-3'],
   auditCountLine: ['text-muted-foreground flex justify-between px-0.5 pt-2 text-sm'],
-  users: ['flex flex-wrap items-center gap-2.5'],
-  rolesHead: ['mb-3 flex items-center justify-between gap-3'],
   floatingSave: [
     'animate-in slide-in-from-bottom-4 fixed right-4 bottom-4 z-50 flex items-center gap-3 duration-200 sm:right-6 sm:bottom-6',
   ],
   introActions: ['flex flex-wrap items-center justify-between gap-3'],
-  aliasesFilter: ['mb-3 flex items-center gap-3'],
-  floatingBulk: [
-    'animate-in slide-in-from-bottom-4 border-forest-300 bg-forest-50 dark:border-forest-600 dark:bg-forest-800 fixed right-4 bottom-4 z-50 flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 shadow-lg duration-200 sm:right-6 sm:bottom-6',
-  ],
   kitBare: [KIT_TOOLBAR],
 }
 
-/** Today's toolbar shells, one class string per nesting level, outermost first; children go in the innermost. */
+/** A toolbar shell, one class string per nesting level, outermost first; children go in the innermost. */
 export function ToolbarRow({
   variant,
   className,
+  right,
   children,
   ...rest
 }: {
   readonly variant: ToolbarRowVariant
-  /** A STATE token only (the bulk bar's slide, Lock's add-mode border); static classes live in the map. */
+  /** Placement (a margin), or a STATE token (Lock's add-mode border); the look lives in the map. */
   readonly className?: string | undefined
-  readonly children: ReactNode
+  /** The row's right end: counts, the search, then buttons. */
+  readonly right?: ReactNode
+  readonly children?: ReactNode
 } & Omit<HTMLAttributes<HTMLDivElement>, 'className' | 'children'>) {
   const levels = TOOLBAR_ROWS[variant]
-  let inner: ReactNode = children
+  let inner: ReactNode = (
+    <>
+      {children}
+      {right !== undefined && (
+        <div className="ml-auto flex min-w-0 flex-wrap items-center gap-2.5">{right}</div>
+      )}
+    </>
+  )
   for (let i = levels.length - 1; i >= 1; i--) inner = <div className={levels[i]}>{inner}</div>
   const outer = className ? `${levels[0]} ${className}` : levels[0]
   return (
@@ -98,60 +83,44 @@ export function ToolbarRow({
 }
 
 export type ToolbarTextVariant =
-  | 'requestsTitle'
-  | 'requestsCount'
-  | 'chipGroupLabel'
-  | 'bulkCount'
+  | 'listTitle'
+  | 'listLead'
+  | 'listCount'
+  | 'picked'
   | 'bulkPreview'
   | 'graphTitle'
-  | 'filterLabelSm'
-  | 'selectedCount'
   | 'mutedSm'
   | 'dangerSm'
   | 'dangerLine'
-  | 'countSm'
   | 'flabel'
   | 'auditHint'
   | 'intro'
-  | 'mutedXs'
-  | 'selectedCountSemibold'
   | 'leadRest'
 
 type TextTag = 'span' | 'div' | 'p' | 'h2' | 'h3'
 
+/** The list's name or its count, first on its row. */
+const LIST_LEAD = 'text-foreground font-sans text-sm font-bold whitespace-nowrap'
+
 const TOOLBAR_TEXTS: Record<ToolbarTextVariant, { tag: TextTag; className: string }> = {
-  requestsTitle: {
-    tag: 'h2',
-    className: 'font-display text-foreground hidden text-lg font-semibold sm:block',
-  },
-  requestsCount: {
-    tag: 'div',
-    className: 'text-muted-foreground hidden flex-shrink-0 text-xs sm:block',
-  },
-  chipGroupLabel: { tag: 'span', className: 'text-muted-foreground text-xs font-semibold' },
-  bulkCount: {
-    tag: 'div',
-    className: 'text-foreground flex items-center gap-2 text-sm font-medium',
+  listTitle: { tag: 'h2', className: LIST_LEAD },
+  listLead: { tag: 'span', className: LIST_LEAD },
+  listCount: { tag: 'span', className: 'text-muted-foreground whitespace-nowrap tabular-nums' },
+  picked: {
+    tag: 'span',
+    className: 'text-foreground flex items-center gap-2 text-sm font-semibold tabular-nums',
   },
   bulkPreview: { tag: 'span', className: 'text-muted-foreground hidden truncate text-sm sm:block' },
   graphTitle: {
     tag: 'h3',
     className: 'font-display text-foreground flex min-w-0 shrink items-center gap-2 font-semibold',
   },
-  filterLabelSm: { tag: 'span', className: 'text-muted-foreground mr-2 text-sm' },
-  selectedCount: { tag: 'span', className: 'font-medium' },
   mutedSm: { tag: 'span', className: 'text-muted-foreground text-sm' },
   dangerSm: { tag: 'span', className: 'text-destructive text-sm' },
   dangerLine: { tag: 'div', className: 'text-destructive flex items-center gap-2 text-sm' },
-  countSm: { tag: 'span', className: 'text-muted-foreground text-sm tabular-nums' },
   flabel: { tag: 'span', className: KIT_FLABEL },
   auditHint: { tag: 'p', className: 'text-muted-foreground px-0.5 text-xs' },
   intro: { tag: 'p', className: 'text-muted-foreground max-w-2xl text-sm' },
-  mutedXs: { tag: 'span', className: 'text-muted-foreground text-xs' },
-  selectedCountSemibold: {
-    tag: 'span',
-    className: 'text-foreground text-sm font-semibold tabular-nums',
-  },
   leadRest: { tag: 'span', className: 'text-muted-foreground font-normal' },
 }
 

@@ -17,8 +17,8 @@ export interface UnitBulkBarProps {
 
 export function UnitBulkBar({ count, onConfirm, onClear }: UnitBulkBarProps) {
   return (
-    <ToolbarRow variant="floatingBulk">
-      <ToolbarText variant="selectedCountSemibold">{count} selected</ToolbarText>
+    <ToolbarRow variant="picked">
+      <ToolbarText variant="picked">{count} selected</ToolbarText>
       <button type="button" onClick={onConfirm} className={KIT_BTN}>
         Confirm {count} selected
       </button>

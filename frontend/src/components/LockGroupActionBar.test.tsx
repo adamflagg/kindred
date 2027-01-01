@@ -398,7 +398,7 @@ describe('LockGroupActionBar — "(select at least 2)" helper visibility', () =>
 })
 
 describe('LockGroupActionBar — add-mode background is layered, not replaced', () => {
-  it('keeps bg-background class and uses backgroundImage (not backgroundColor) for the tint', () => {
+  it('keeps its solid card and uses backgroundImage (not backgroundColor) for the tint', () => {
     mockSelectedGroupId = 'group-abc'
     const { container } = render(
       <LockGroupActionBar
@@ -422,7 +422,7 @@ describe('LockGroupActionBar — add-mode background is layered, not replaced', 
     const root = container.querySelector('[data-panel="lock-action-bar"]') as HTMLElement | null
     expect(root).not.toBeNull()
     // Solid base bg must still be present
-    expect(root?.classList.contains('bg-background')).toBe(true)
+    expect(root?.classList.contains('bg-card')).toBe(true)
     // Inline override must NOT replace it
     expect(root?.style.backgroundColor).toBe('')
     // Tint is layered via backgroundImage

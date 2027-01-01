@@ -313,7 +313,6 @@ export function PipelineBatchList({
         status={`${String(visibleItems.length)} ${visibleItems.length === 1 ? 'result' : 'results'}${visibleItems.length === items.length ? '' : ` of ${String(items.length)}`}`}
         right={
           <ToolbarSearch
-            variant="kitFixed"
             type="text"
             placeholder="Search names..."
             value={searchText}

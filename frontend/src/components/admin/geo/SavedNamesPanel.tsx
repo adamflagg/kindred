@@ -3,12 +3,13 @@
  * the lists above once it is decided, so this is where a wrong choice is found again. Nothing saved: nothing shown.
  */
 import { useState } from 'react'
-import { History, Search } from 'lucide-react'
+import { History } from 'lucide-react'
 import { ListFold } from '../../../kit/CardSurface'
 import { RowAction } from '../../../kit/RowAction'
 import { FailedLine } from '../../../kit/QueryGuard'
 import { ErrorPanel, StateLine } from '../../../kit/States'
 import { KIT_BTN, KIT_SMALL } from '../../../kit/tokens'
+import { ToolbarRow } from '../../../kit/ToolbarParts'
 import { ToolbarSearch } from '../../../kit/ToolbarSearch'
 import { useSavedNames } from '../../../hooks/useGeoSavedNames'
 import type { SavedNameItem } from '../../../types/api-generated'
@@ -63,14 +64,17 @@ export function SavedNamesPanel({ category, year, isOpen, onToggle }: SavedNames
         testId="section-saved-names"
       >
         {searchable && (
-          <div className="px-3 py-2">
-            <ToolbarSearch
-              variant="canonical"
-              type="search"
-              placeholder="Search either name..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              glyph={<Search className="text-muted-foreground h-4 w-4" />}
+          <div className="px-3 py-1">
+            <ToolbarRow
+              variant="list"
+              right={
+                <ToolbarSearch
+                  type="search"
+                  placeholder="Search either name..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              }
             />
           </div>
         )}

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { makeProps } from './testFixtures'
 import type { UsersPageProps } from './types'
+import { expectOneRow } from '../../../test/listRow'
 
 const mockHasPermission = vi.fn()
 let mockIsAdmin = false
@@ -118,6 +119,18 @@ describe('UsersTable', () => {
     renderTable()
     expect(screen.getByTestId('users-toolbar')).toHaveTextContent('1–15 of 20')
     expect(screen.getAllByTestId(/^user-row-/)).toHaveLength(15)
+  })
+
+  it('is one row: whom to show, the key, the page, then the small search at the right', () => {
+    renderTable()
+    const search = screen.getByPlaceholderText('Search name or email')
+    expectOneRow(
+      screen.getByRole('button', { name: /^All/ }),
+      screen.getByText('8–45 days'),
+      screen.getByTestId('users-pager'),
+      search
+    )
+    expect(search).toHaveClass('h-[26px]')
   })
 
   it('rules the pager off from the freshness legend', () => {

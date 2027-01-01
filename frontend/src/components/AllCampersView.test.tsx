@@ -152,7 +152,7 @@ function openScopePicker(label: RegExp): HTMLElement {
 function expectHeadline(count: number, noun: string) {
   // The big bold count span.
   const countEl = screen.getByText(String(count), {
-    selector: 'span.font-display',
+    selector: '[data-testid="camper-count"]',
   })
   // Its sibling noun span starts with the noun text.
   const nounSpan = countEl.nextElementSibling as HTMLElement | null

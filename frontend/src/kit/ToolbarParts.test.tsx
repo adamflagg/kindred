@@ -12,49 +12,26 @@ import {
 } from './ToolbarParts'
 import { KIT_FLABEL, KIT_TOOLBAR } from './tokens'
 
+// The one row above a list, and the one box after ticking rows (owner, 2026-12-31). Restated so the test pins them.
+const LIST =
+  'flex min-h-[30px] flex-wrap items-center gap-x-2.5 gap-y-2 text-[12.5px] leading-[18px]'
+const PICKED =
+  'bg-card border-border text-foreground animate-in fixed inset-x-0 bottom-4 z-40 mx-auto flex w-max max-w-[calc(100vw-32px)] items-center gap-3.5 rounded-xl border px-3 py-2 shadow-[0_8px_28px_hsl(var(--shadow-color)/0.22),0_2px_6px_hsl(var(--shadow-color)/0.12)]'
+
 const ROWS: ReadonlyArray<readonly [ToolbarRowVariant, readonly string[]]> = [
-  ['requestsHead', ['border-border border-b p-3 sm:p-4', 'flex items-center gap-3']],
-  ['requestsFilters', ['border-border border-b px-4 py-2', 'flex flex-wrap items-center gap-4']],
-  [
-    'bulkRequests',
-    [
-      'fixed right-0 bottom-0 left-0 z-50 bg-background/95 border-border border-t shadow-lg backdrop-blur-sm transition-transform duration-300 ease-out will-change-transform',
-      'mx-auto max-w-7xl px-4 py-3 sm:px-6',
-      'flex items-center justify-between gap-4',
-    ],
-  ],
+  ['list', [LIST]],
+  ['listCard', ['border-border border-b px-3.5 py-1.5', LIST]],
+  ['listDialog', ['border-border border-b px-6 py-2.5', LIST]],
+  ['picked', [PICKED]],
   // one level: the gradient frame is kit PageBandFrame's (page-head.band-frame), not restated here
   ['heroBand', ['flex flex-col gap-3 sm:flex-row sm:items-center']],
   [
     'graphHead',
     ['border-border relative z-30 border-b px-4 py-2', 'flex items-center justify-between gap-3'],
   ],
-  ['scenarioFilter', ['mb-4 flex items-center gap-2']],
-  ['scenarioFilterWrap', ['mb-4 flex flex-wrap items-center gap-2']],
-  [
-    'bulkLock',
-    [
-      'bg-background shadow-lodge-lg fixed right-0 bottom-0 left-0 z-40 border-t',
-      'container mx-auto px-4 py-3',
-      'flex items-center justify-between gap-4',
-    ],
-  ],
-  // the inner row only: the parchment card is kit Card's (card.tint-parchment), used around this row
-  ['roster', ['mb-3 flex flex-wrap items-center justify-between gap-3']],
-  [
-    'bulkFriend',
-    [
-      'bg-background shadow-lodge-lg fixed right-0 bottom-0 left-0 z-40 border-t',
-      'container mx-auto px-4 py-3',
-      'flex flex-wrap items-center justify-between gap-4',
-    ],
-  ],
   // the inner row only: the lodge card is kit Card's (card.lodge), used around this row
   ['geoLayers', ['flex flex-wrap items-center gap-x-4 gap-y-2']],
-  ['drillDown', ['border-border flex items-center gap-3 border-b px-6 py-3']],
   ['auditCountLine', ['text-muted-foreground flex justify-between px-0.5 pt-2 text-sm']],
-  ['users', ['flex flex-wrap items-center gap-2.5']],
-  ['rolesHead', ['mb-3 flex items-center justify-between gap-3']],
   [
     'floatingSave',
     [
@@ -62,38 +39,26 @@ const ROWS: ReadonlyArray<readonly [ToolbarRowVariant, readonly string[]]> = [
     ],
   ],
   ['introActions', ['flex flex-wrap items-center justify-between gap-3']],
-  ['aliasesFilter', ['mb-3 flex items-center gap-3']],
-  [
-    'floatingBulk',
-    [
-      'animate-in slide-in-from-bottom-4 border-forest-300 bg-forest-50 dark:border-forest-600 dark:bg-forest-800 fixed right-4 bottom-4 z-50 flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 shadow-lg duration-200 sm:right-6 sm:bottom-6',
-    ],
-  ],
   ['kitBare', [KIT_TOOLBAR]],
 ]
 
 const TEXTS: ReadonlyArray<readonly [ToolbarTextVariant, string, string]> = [
-  ['requestsTitle', 'H2', 'font-display text-foreground hidden text-lg font-semibold sm:block'],
-  ['requestsCount', 'DIV', 'text-muted-foreground hidden flex-shrink-0 text-xs sm:block'],
-  ['chipGroupLabel', 'SPAN', 'text-muted-foreground text-xs font-semibold'],
-  ['bulkCount', 'DIV', 'text-foreground flex items-center gap-2 text-sm font-medium'],
+  ['listTitle', 'H2', 'text-foreground font-sans text-sm font-bold whitespace-nowrap'],
+  ['listLead', 'SPAN', 'text-foreground font-sans text-sm font-bold whitespace-nowrap'],
+  ['listCount', 'SPAN', 'text-muted-foreground whitespace-nowrap tabular-nums'],
+  ['picked', 'SPAN', 'text-foreground flex items-center gap-2 text-sm font-semibold tabular-nums'],
   ['bulkPreview', 'SPAN', 'text-muted-foreground hidden truncate text-sm sm:block'],
   [
     'graphTitle',
     'H3',
     'font-display text-foreground flex min-w-0 shrink items-center gap-2 font-semibold',
   ],
-  ['filterLabelSm', 'SPAN', 'text-muted-foreground mr-2 text-sm'],
-  ['selectedCount', 'SPAN', 'font-medium'],
   ['mutedSm', 'SPAN', 'text-muted-foreground text-sm'],
   ['dangerSm', 'SPAN', 'text-destructive text-sm'],
   ['dangerLine', 'DIV', 'text-destructive flex items-center gap-2 text-sm'],
-  ['countSm', 'SPAN', 'text-muted-foreground text-sm tabular-nums'],
   ['flabel', 'SPAN', KIT_FLABEL],
   ['auditHint', 'P', 'text-muted-foreground px-0.5 text-xs'],
   ['intro', 'P', 'text-muted-foreground max-w-2xl text-sm'],
-  ['mutedXs', 'SPAN', 'text-muted-foreground text-xs'],
-  ['selectedCountSemibold', 'SPAN', 'text-foreground text-sm font-semibold tabular-nums'],
   ['leadRest', 'SPAN', 'text-muted-foreground font-normal'],
 ]
 
@@ -115,8 +80,8 @@ describe('ToolbarRow', () => {
   it('puts passthrough attributes and the state className on the outermost level', () => {
     const { container } = render(
       <ToolbarRow
-        variant="bulkRequests"
-        className="translate-y-full"
+        variant="picked"
+        className="border-l-4"
         role="toolbar"
         data-app-chrome=""
         style={{ top: 1 }}
@@ -125,11 +90,27 @@ describe('ToolbarRow', () => {
       </ToolbarRow>
     )
     const outer = container.firstElementChild as HTMLElement
-    expect(outer.className.endsWith(' translate-y-full')).toBe(true)
+    expect(outer.className.endsWith(' border-l-4')).toBe(true)
     expect(outer.getAttribute('role')).toBe('toolbar')
     expect(outer.hasAttribute('data-app-chrome')).toBe(true)
     expect(outer.style.top).toBe('1px')
-    expect(outer.firstElementChild?.className).not.toContain('translate-y-full')
+  })
+
+  it('puts `right` at the right end of the row, last', () => {
+    const { getByTestId } = render(
+      <ToolbarRow variant="listCard" right={<i data-testid="find" />}>
+        <i data-testid="kid" />
+      </ToolbarRow>
+    )
+    const group = getByTestId('find').parentElement as HTMLElement
+    expect(group.className).toBe('ml-auto flex min-w-0 flex-wrap items-center gap-2.5')
+    expect(group.previousElementSibling).toBe(getByTestId('kid'))
+    expect(group.nextElementSibling).toBeNull()
+  })
+
+  it('draws no right group when nothing goes there', () => {
+    const { container } = render(<ToolbarRow variant="list">x</ToolbarRow>)
+    expect(container.firstElementChild?.childElementCount).toBe(0)
   })
 })
 

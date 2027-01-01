@@ -124,7 +124,10 @@ Where Camperships deliberately differs from summer, the reason is stated at that
 
 A line that **replaces** the table (loading, failed, empty) is allowed. So is a panel that follows a click.
 
-- Captured, provisional (C1): `ToolbarRow`, `ToolbarText`, `ToolbarDivider` and `FilterPill` (`kit/ToolbarParts.tsx`) and `ToolbarSearch` (`kit/ToolbarSearch.tsx`) draw today's toolbar shells, words, dividers, filter pills and search boxes exactly as they looked, one `variant` per look. A toolbar that sits in a card captures only its row; the card around it is `Card`. New code uses `Toolbar`, `ToolbarLabel`, `FilterChip`, `ToolbarStatus` (tones `muted` and `warn`, and `hold` for why a page is held: two short lines, never cut) and `ToolbarLead`.
+- **Above a list that isn't a `DataTable`, the row is `ToolbarRow variant="list"`** (`kit/ToolbarParts.tsx`; owner, 2026-12-31): `listCard` as the first line of the list's own card, `listDialog` in a dialog. Filters on the left; counts, the search, then buttons in `right`. One line on a laptop.
+- **The search is `ToolbarSearch`** (`kit/ToolbarSearch.tsx`): small, at the right, 220px unless its hint needs more (`width`). Only the two camper lists have the `big` one, in a green bar as tall as Manage's (88px).
+- **After ticking rows, the buttons come in one small box at the bottom middle**, `ToolbarRow variant="picked"`, drawn only while something is ticked. The list gets `pb-20` while it shows, so the last row scrolls clear of it. Camperships keeps its own row.
+- Captured, provisional (C1): the rest of `ToolbarRow` and `ToolbarText`, `ToolbarDivider` and `FilterPill` (`kit/ToolbarParts.tsx`). New code uses the rows above, `Toolbar`, `ToolbarLabel`, `FilterChip`, `ToolbarStatus` (tones `muted` and `warn`, and `hold` for why a page is held: two short lines, never cut) and `ToolbarLead`.
 
 ## 3. Pickers and dates
 

@@ -73,6 +73,7 @@ Element.prototype.scrollIntoView = vi.fn()
 
 import { KIT_LINK_SM, KIT_LINK_SM_DANGER } from '../../../kit/tokens'
 import { LodgingAliasesPanel } from './LodgingAliasesPanel'
+import { expectOneRow } from '../../../test/listRow'
 
 // One client per TEST, built outside the render path. Constructing it inside
 // the wrapper body rebuilds it on every render of the wrapper, discarding the
@@ -404,6 +405,13 @@ describe('LodgingAliasesPanel — units query state', () => {
 })
 
 describe('LodgingAliasesPanel — finding an alias', () => {
+  it('is one row: how many, then the small search at the right', async () => {
+    render(<LodgingAliasesPanel />, { wrapper })
+    const search = await screen.findByRole('searchbox', { name: 'Filter aliases' })
+    expectOneRow(screen.getByText('3 of 3'), search)
+    expect(search).toHaveClass('h-[26px]')
+  })
+
   // ~190 rows: the filter is how staff check a name before creating it.
   it('filters the table by cabin string or unit name', async () => {
     const user = userEvent.setup()

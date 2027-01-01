@@ -256,7 +256,7 @@ function LockGroupActionBar({
   return (
     <Fragment>
       <ToolbarRow
-        variant="bulkLock"
+        variant="picked"
         data-panel="lock-action-bar"
         className={isAddMode ? 'border-l-4' : undefined}
         style={
@@ -272,7 +272,7 @@ function LockGroupActionBar({
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
             <Users className="text-primary h-5 w-5" />
-            <ToolbarText variant="selectedCount">
+            <ToolbarText variant="picked">
               {isAddMode && selectedGroup ? (
                 <>
                   Add {pendingCampers.length} to{' '}
