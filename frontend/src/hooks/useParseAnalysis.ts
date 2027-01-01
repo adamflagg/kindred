@@ -2,7 +2,7 @@
  * React Query hooks for debug parse analysis
  */
 
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useIsMutating, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useApiWithAuth } from './useApiWithAuth'
 import { queryKeys, userDataOptions } from '../utils/queryKeys'
 import { debugService } from '../services/debug'
@@ -30,18 +30,24 @@ export function useParseResultsBatchDual(originalRequestIds: string[]) {
   })
 }
 
+const PARSE_PHASE1 = ['parse-phase1-only']
+
 /**
- * Hook to run Phase 1 parsing on selected requests
+ * Hook to run Phase 1 parsing on selected requests. `isPending` while any run goes on, also one
+ * that an earlier visit to the page started.
  */
 export function useParsePhase1Only() {
   const { fetchWithAuth } = useApiWithAuth()
   const queryClient = useQueryClient()
+  // From the cache, not the mutation: that one knows only the run started last
+  const running = useIsMutating({ mutationKey: PARSE_PHASE1 })
 
-  return useMutation({
+  const mutation = useMutation({
+    mutationKey: PARSE_PHASE1,
     mutationFn: (request: Phase1OnlyRequest) =>
       debugService.parsePhase1Only(request, fetchWithAuth),
-    onSuccess: () => {
-      // Invalidate all related queries to refresh data
+    // After a failure too: what was read before it is saved
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['parse-analysis'] })
       void queryClient.invalidateQueries({ queryKey: ['grouped-requests'] })
       void queryClient.invalidateQueries({
@@ -51,6 +57,7 @@ export function useParsePhase1Only() {
       void queryClient.invalidateQueries({ queryKey: ['parse-results-batch-dual'] })
     },
   })
+  return { ...mutation, isPending: running > 0 }
 }
 
 /**

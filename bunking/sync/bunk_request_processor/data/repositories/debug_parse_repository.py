@@ -223,11 +223,12 @@ class DebugParseRepository:
             filters.append(f"{answers} && {field}" if field else answers)
         return filters
 
-    def delete_by_original_request(self, original_request_id: str) -> bool:
+    def delete_by_original_request(self, original_request_id: str, keep: str | None = None) -> bool:
         """Delete debug results for an original request.
 
         Args:
             original_request_id: ID of the original_bunk_requests record
+            keep: ID of the one result that stays
 
         Returns:
             True if deleted, False if there was none
@@ -239,10 +240,11 @@ class DebugParseRepository:
             },
         )
 
-        if not result.items:
+        old = [record for record in result.items if record.id != keep]
+        if not old:
             return False
 
-        for record in result.items:
+        for record in old:
             try:
                 self.pb.collection(self.COLLECTION_NAME).delete(record.id)
             except ClientResponseError as e:
@@ -561,7 +563,7 @@ class DebugParseRepository:
         for batch_ids in batched(original_request_ids, BATCH_SIZE, strict=False):
             debug_filter = "(" + " || ".join(f'original_request = "{pb_escape(rid)}"' for rid in batch_ids) + ")"
             debug_results = self.pb.collection(self.COLLECTION_NAME).get_full_list(
-                query_params={"filter": debug_filter}
+                query_params={"filter": debug_filter, "sort": "created"}  # the newest is kept below
             )
 
             for dr in debug_results:
@@ -730,7 +732,7 @@ class DebugParseRepository:
         for batch_ids in batched(original_request_ids, BATCH_SIZE, strict=False):
             debug_filter = "(" + " || ".join(f'original_request = "{pb_escape(rid)}"' for rid in batch_ids) + ")"
             debug_results = self.pb.collection(self.COLLECTION_NAME).get_full_list(
-                query_params={"filter": debug_filter}
+                query_params={"filter": debug_filter, "sort": "created"}  # the newest is kept below
             )
 
             for dr in debug_results:

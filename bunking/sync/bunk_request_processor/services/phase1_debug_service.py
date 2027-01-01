@@ -10,11 +10,13 @@ This service wraps Phase1ParseService to enable:
 from __future__ import annotations
 
 import time
+from itertools import batched
 from typing import TYPE_CHECKING, Any
 
 from bunking.logging_config import get_logger
 
 from ..core.models import ParseRequest, ParseResult, RequestType
+from ..integration.batch_processor import MAX_BATCH_SIZE, MAX_CONCURRENT_BATCHES
 from ..integration.original_requests_loader import OriginalRequest, OriginalRequestsLoader
 
 if TYPE_CHECKING:
@@ -22,6 +24,10 @@ if TYPE_CHECKING:
     from .phase1_parse_service import Phase1ParseService
 
 logger = get_logger(__name__)
+
+# How many answers are read before their results are saved: what a restart can cost. As many as the AI step takes on
+# at once, so that reading in parts is not slower.
+ANSWERS_PER_PART = MAX_BATCH_SIZE * MAX_CONCURRENT_BATCHES
 
 
 class Phase1DebugService:
@@ -59,12 +65,15 @@ class Phase1DebugService:
     ) -> list[dict[str, Any]]:
         """Parse selected original_bunk_requests records with Phase 1 only.
 
+        In parts, each saved before the next is read. An old result goes only when its new one is saved, and a good
+        one stays when the new read failed. When a whole part fails, the rest is not read.
+
         Args:
             original_request_ids: List of original_bunk_requests PocketBase IDs
             force_reparse: If True, ignore cache and reparse
 
         Returns:
-            List of formatted debug results
+            List of formatted debug results. One that failed, or could not be saved, is not valid.
         """
         if not original_request_ids:
             return []
@@ -93,78 +102,76 @@ class Phase1DebugService:
             logger.warning(f"No original records found for IDs: {to_parse_ids}")
             return results
 
-        # Before the saved results go, and outside the conversion's own catch: a failed read must not
-        # look like an answer with nothing in it
+        # Before anything is read, and outside the conversion's own catch: a failed read must not look like an
+        # answer with nothing in it
         for year in {orig.year for orig in original_records}:
             self._season_loader(year)
 
-        if force_reparse:
-            for orig_id in to_parse_ids:
-                try:
-                    self.debug_repo.delete_by_original_request(orig_id)
-                except Exception as e:
-                    # Go on: the results deleted before this one are only replaced if the parse runs
-                    logger.warning(f"Failed to delete the old debug result of {orig_id}: {e}")
+        to_parse = [(orig, req) for orig in original_records if (req := self._convert_to_parse_request(orig))]
 
-        # Convert to ParseRequest format
-        parse_requests: list[ParseRequest] = []
-        original_map: dict[str, OriginalRequest] = {}  # Map requester_cm_id to original record
+        for part in batched(to_parse, ANSWERS_PER_PART, strict=False):
+            start_time = time.time()
+            parse_results = await self.phase1_service.batch_parse([req for _, req in part])
+            each_ms = int((time.time() - start_time) * 1000) // len(part)
 
-        for orig in original_records:
-            parse_req = self._convert_to_parse_request(orig)
-            if parse_req:
-                parse_requests.append(parse_req)
-                # Key by requester_cm_id + field for later mapping
-                key = f"{parse_req.requester_cm_id}_{parse_req.field_name}"
-                original_map[key] = orig
+            read = [
+                self._save(orig.id, parse_result, each_ms, replace=force_reparse)
+                for (orig, _), parse_result in zip(part, parse_results, strict=False)
+            ]
+            results.extend(read)
 
-        if not parse_requests:
-            return results
-
-        # Run Phase 1 parsing
-        start_time = time.time()
-        parse_results = await self.phase1_service.batch_parse(parse_requests)
-        processing_time_ms = int((time.time() - start_time) * 1000)
-
-        # Save results and build response
-        for i, parse_result in enumerate(parse_results):
-            if i >= len(parse_requests):
+            if not any(result["is_valid"] for result in read):
+                # The AI or PocketBase is away: every further part would wait out its retries too
+                logger.warning(f"None of {len(part)} answers could be read and saved, so the rest is not read")
                 break
 
-            parse_req = parse_requests[i]
-            key = f"{parse_req.requester_cm_id}_{parse_req.field_name}"
-            orig_maybe = original_map.get(key)
-
-            if not orig_maybe:
-                continue
-
-            orig = orig_maybe
-
-            # Format and save result
-            formatted = self._format_parse_result(parse_result, orig.id)
-            formatted["processing_time_ms"] = processing_time_ms // len(parse_results)
-
-            # Save to debug collection
-            saved_id = self.debug_repo.save_result(
-                {
-                    "original_request_id": orig.id,
-                    "session_id": None,  # a session's results are found through the camper, who can be in two
-                    "parsed_intents": formatted["parsed_intents"],
-                    "ai_raw_response": parse_result.metadata.get("ai_raw_response"),
-                    "token_count": formatted.get("token_count"),
-                    "prompt_version": self.prompt_version,
-                    "processing_time_ms": formatted["processing_time_ms"],
-                    "is_valid": formatted["is_valid"],
-                    "error_message": formatted.get("error_message"),
-                }
-            )
-
-            if saved_id:
-                formatted["id"] = saved_id
-
-            results.append(formatted)
-
         return results
+
+    def _save(
+        self, original_id: str, parse_result: ParseResult, processing_time_ms: int, replace: bool
+    ) -> dict[str, Any]:
+        """Save one result, in place of the old ones when `replace`. A failed read never takes a good one's place."""
+        formatted = self._format_parse_result(parse_result, original_id)
+        formatted["processing_time_ms"] = processing_time_ms
+
+        if replace and not formatted["is_valid"] and self._may_have_good_result(original_id):
+            return formatted
+
+        saved_id = self.debug_repo.save_result(
+            {
+                "original_request_id": original_id,
+                "session_id": None,  # a session's results are found through the camper, who can be in two
+                "parsed_intents": formatted["parsed_intents"],
+                "ai_raw_response": parse_result.metadata.get("ai_raw_response"),
+                "token_count": formatted.get("token_count"),
+                "prompt_version": self.prompt_version,
+                "processing_time_ms": formatted["processing_time_ms"],
+                "is_valid": formatted["is_valid"],
+                "error_message": formatted.get("error_message"),
+            }
+        )
+        if not saved_id:
+            return formatted | {
+                "is_valid": False,
+                "error_message": formatted["error_message"] or "The result could not be saved",
+            }
+
+        if replace:
+            try:
+                self.debug_repo.delete_by_original_request(original_id, keep=saved_id)
+            except Exception as e:
+                # Go on: the new result is saved, and the page shows the newest
+                logger.warning(f"Failed to delete the old debug result of {original_id}: {e}")
+
+        return formatted | {"id": saved_id}
+
+    def _may_have_good_result(self, original_id: str) -> bool:
+        try:
+            saved = self.debug_repo.get_by_original_request(original_id)
+        except Exception as e:
+            logger.warning(f"Failed to read the old debug result of {original_id}: {e}")
+            return True
+        return bool(saved and saved["is_valid"])
 
     def _convert_to_parse_request(
         self, original: Any, session_cm_id: int | None = None, session_name: str | None = None
