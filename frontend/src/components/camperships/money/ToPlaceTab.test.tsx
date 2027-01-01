@@ -9,6 +9,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 
+import { everyReadIn } from '../../../test/everyReadIn'
 import type { ApiAidGrants, ApiAidToPlace } from '../../../types/api-types'
 import { GARCIA_HOUSEHOLD, GRANTS, grantRow } from '../grants/grantsFixtures'
 import { ToPlaceTab } from './ToPlaceTab'
@@ -196,9 +197,10 @@ const openLine = async (words: string) => {
 
 describe('Money › To place (§8.1)', () => {
   it("shows the server's open count and total, and the lines grouped by its reasons", async () => {
-    renderTab()
+    const { client } = renderTab()
+    await everyReadIn(client)
     // The lead: the count bold, the figures muted, on the toolbar's one row (§5).
-    expect(await screen.findByText('5 lines open')).toBeInTheDocument()
+    expect(screen.getByText('5 lines open')).toBeInTheDocument()
     expect(screen.getByText('· $6,920 camp aid')).toBeInTheDocument()
     // Each reason is a bold heading with its count, and a callout on its own line (§16).
     expect(screen.getByText('Several requests could take this line')).toBeInTheDocument()
