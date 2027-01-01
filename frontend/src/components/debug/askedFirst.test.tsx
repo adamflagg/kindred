@@ -25,8 +25,13 @@ const ANSWERS: Record<string, unknown> = {
   prompts: { prompts: [PROMPT, { ...PROMPT, name: 'disambiguate' }] },
 }
 const writes = vi.hoisted(() => vi.fn())
+const reads = vi.hoisted(() => vi.fn())
+let clearStatus = 200
 const fetchWithAuth = (url: string, options?: RequestInit) => {
-  if (options?.method !== undefined && options.method !== 'GET') writes(options.method, url)
+  if (options?.method !== undefined && options.method !== 'GET') {
+    writes(options.method, url)
+    if (clearStatus !== 200) return Promise.resolve(new Response('{}', { status: clearStatus }))
+  } else reads(url)
   const key = Object.keys(ANSWERS).find((part) => url.includes(part))
   const body = key === undefined ? { deleted_count: 3 } : ANSWERS[key]
   return Promise.resolve(new Response(JSON.stringify(body)))
@@ -51,7 +56,11 @@ const open = (page: ReactElement) =>
 const press = (name: string) =>
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name }))
 
-beforeEach(() => writes.mockClear())
+beforeEach(() => {
+  writes.mockClear()
+  reads.mockClear()
+  clearStatus = 200
+})
 
 describe('Parse Analysis: Clear All', () => {
   it('asks about ALL results when nothing is filtered, and clears them on Clear Results', async () => {
@@ -110,7 +119,7 @@ describe('Parse Analysis: Clear All clears no more than the page shows', () => {
     })
     expect(await cleared()).toEqual([
       'DELETE',
-      '/api/debug/parse-analysis?year=2026&requester_name=Birdsong',
+      '/api/debug/parse-analysis?year=2026&search=Birdsong',
     ])
   })
 
@@ -119,6 +128,18 @@ describe('Parse Analysis: Clear All clears no more than the page shows', () => {
     fireEvent.click(screen.getByRole('button', { name: /Clear All/ }))
     press('Clear Results')
     await waitFor(() => expect(writes).toHaveBeenCalledWith('DELETE', '/api/debug/parse-analysis'))
+  })
+})
+
+describe('Parse Analysis: a Clear that fails half way', () => {
+  it('reads the list again, so it shows what is really left', async () => {
+    clearStatus = 502
+    open(<ParseAnalysisTab />)
+    const lists = () => reads.mock.calls.filter(([url]) => String(url).includes('requests-grouped'))
+    await waitFor(() => expect(lists()).toHaveLength(1))
+    fireEvent.click(screen.getByRole('button', { name: /Clear All/ }))
+    press('Clear Results')
+    await waitFor(() => expect(lists()).toHaveLength(2))
   })
 })
 

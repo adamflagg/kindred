@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
 from bunking.auth_middleware import AuthUser, get_current_user
+from bunking.logging_config import redact_sensitive_query_values
 
 URL = "/api/debug/parse-analysis"
 GROUPED = "/api/debug/original-requests-grouped"
@@ -61,6 +62,7 @@ class FakePocketBase:
 
     def __init__(self) -> None:
         self.broken: set[str] = set()
+        self.undeletable: dict[str, int] = {}
         answers = [
             _answer("pilar", PILAR),
             _answer("pilar_form", PILAR, field="bunk_request_form"),
@@ -116,6 +118,8 @@ class FakePocketBase:
             return SimpleNamespace(items=rows[(page - 1) * per_page : page * per_page], total_items=len(rows))
 
         def delete(record_id: str) -> None:
+            if status := self.undeletable.get(record_id):
+                raise ClientResponseError("sensitive PocketBase detail", url="", status=status, data={})
             self.rows[name] = [r for r in self.rows[name] if r.id != record_id]
 
         return SimpleNamespace(get_full_list=read, get_list=page, delete=delete)
@@ -153,8 +157,8 @@ CASES = [
     pytest.param(f"{BOTH}&source_field=bunk_request_form", {"r_pilar_form"}, id="a session and a field"),
     pytest.param("year=2026&source_field=bunk_request_form", {"r_pilar_form"}, id="a field in a season"),
     pytest.param("year=2025&source_field=bunking_notes", {"r_katya_2025"}, id="a field in another season"),
-    pytest.param(f"{BOTH}&requester_name=ACHTER", {"r_shiloh"}, id="a session and a typed name"),
-    pytest.param("year=2026&requester_name=cedric lo", {"r_cedric_cancelled"}, id="a typed name"),
+    pytest.param(f"{BOTH}&search=ACHTER", {"r_shiloh"}, id="a session and a typed name"),
+    pytest.param("year=2026&search=cedric lo", {"r_cedric_cancelled"}, id="a typed name"),
     pytest.param(f"year=2026&session_cm_id={MAIN}&session_cm_id=999", {"r_pilar", "r_pilar_form"}, id="one unknown"),
 ]
 
@@ -239,3 +243,25 @@ def test_campers_that_could_not_be_read_clear_nothing(
     assert client.get(f"{URL}?{BOTH}").status_code == 502
     assert client.delete(f"{URL}?{BOTH}").status_code == 502
     assert pocketbase.saved() == before
+
+
+def test_a_clear_whose_deletes_fail_does_not_say_it_worked(client: TestClient, pocketbase: FakePocketBase) -> None:
+    pocketbase.undeletable = {"r_shiloh": 500}
+
+    assert client.delete(f"{URL}?{BOTH}").status_code == 502
+    assert "r_shiloh" in pocketbase.saved()
+
+
+def test_a_result_somebody_else_just_deleted_does_not_stop_a_clear(
+    client: TestClient, pocketbase: FakePocketBase
+) -> None:
+    pocketbase.undeletable = {"r_pilar": 404}
+
+    assert client.delete(f"{URL}?{BOTH}").json() == {"deleted_count": 2}
+
+
+def test_the_name_typed_stays_out_of_the_access_log(client: TestClient) -> None:
+    address = f"{URL}?year=2026&search=Achterberg"
+
+    assert [item["id"] for item in client.get(address).json()["items"]] == ["r_shiloh"]
+    assert "Achterberg" not in redact_sensitive_query_values(f"DELETE {address} HTTP/1.1")

@@ -83,7 +83,7 @@ class DebugParseRepository:
         Args:
             result_data: Dictionary containing:
                 - original_request_id: ID of the original_bunk_requests record
-                - session_id: Optional session ID for filtering
+                - session_id: Optional session ID; no reader uses it
                 - parsed_intents: List of parsed intent dictionaries
                 - ai_raw_response: Optional raw AI response for debugging
                 - token_count: Optional token count
@@ -184,7 +184,11 @@ class DebugParseRepository:
                 self._format_record_with_expand(record)
                 for filter_str in filters
                 for record in self.pb.collection(self.COLLECTION_NAME).get_full_list(
-                    query_params={"filter": filter_str, "expand": "original_request,original_request.requester"}
+                    query_params={
+                        "filter": filter_str,
+                        "sort": "-created",
+                        "expand": "original_request,original_request.requester",
+                    }
                 )
             ]
             found.sort(key=lambda item: item["created"] or "", reverse=True)
@@ -836,31 +840,24 @@ class DebugParseRepository:
             source_field: Optional source field to filter by
 
         Returns:
-            Number of records deleted, or -1 on error
+            Number of records deleted. A failed read or delete raises.
         """
-        try:
-            # All are read before the first is deleted
-            result = [
-                record
-                for filter_str in self._filters(original_request_ids, source_field)
-                for record in self.pb.collection(self.COLLECTION_NAME).get_full_list(
-                    query_params={"filter": filter_str} if filter_str else {}
-                )
-            ]
+        collection = self.pb.collection(self.COLLECTION_NAME)
+        # All are read before the first is deleted
+        result = [
+            record
+            for filter_str in self._filters(original_request_ids, source_field)
+            for record in collection.get_full_list(query_params={"filter": filter_str} if filter_str else {})
+        ]
 
-            if not result:
-                return 0
+        deleted_count = 0
+        for record in result:
+            try:
+                collection.delete(record.id)
+                deleted_count += 1
+            except ClientResponseError as e:
+                # 404: somebody else deleted it since the read
+                if e.status != 404:
+                    raise
 
-            # Delete each record
-            deleted_count = 0
-            for record in result:
-                try:
-                    self.pb.collection(self.COLLECTION_NAME).delete(record.id)
-                    deleted_count += 1
-                except Exception as e:
-                    logger.warning(f"Failed to delete debug result {record.id}: {e}")
-
-            return deleted_count
-        except Exception as e:
-            logger.warning(f"Failed to clear debug results by filter: {e}")
-            return -1
+        return deleted_count

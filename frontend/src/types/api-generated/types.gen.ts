@@ -26580,11 +26580,11 @@ export type ClearParseAnalysisApiDebugParseAnalysisDeleteData = {
     source_field?:
       'bunk_request_form' | 'staff_not_bunk_with' | 'bunking_notes' | 'internal_notes' | null
     /**
-     * Requester Name
+     * Search
      *
      * Filter by a part of the camper's name
      */
-    requester_name?: string | null
+    search?: string | null
   }
   url: '/api/debug/parse-analysis'
 }
@@ -26633,11 +26633,11 @@ export type ListParseAnalysisApiDebugParseAnalysisGetData = {
     source_field?:
       'bunk_request_form' | 'staff_not_bunk_with' | 'bunking_notes' | 'internal_notes' | null
     /**
-     * Requester Name
+     * Search
      *
      * Filter by a part of the camper's name
      */
-    requester_name?: string | null
+    search?: string | null
     /**
      * Limit
      *

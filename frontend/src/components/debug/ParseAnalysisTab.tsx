@@ -245,7 +245,7 @@ export function ParseAnalysisTab() {
           year: currentYear,
           session_cm_ids: effectiveCmIds,
           source_field: sourceField ?? undefined,
-          requester_name: searchQuery,
+          search: searchQuery,
         }
       : undefined
 

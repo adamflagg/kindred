@@ -208,7 +208,7 @@ def _answers_in_view(
     year: int | None,
     session_cm_ids: list[int] | None,
     source_field: SourceFieldType | None,
-    requester_name: str | None,
+    search: str | None,
 ) -> list[str] | None:
     """The answers whose saved results a filter means, or None for every season's.
 
@@ -216,10 +216,10 @@ def _answers_in_view(
     two. CampMinder reuses session IDs, so a session or a name without a season means the current one.
     """
     if year is None:
-        if session_cm_ids is None and requester_name is None:
+        if session_cm_ids is None and search is None:
             return None
         year = default_season_year()
-    name = (requester_name or "").lower()
+    name = (search or "").lower()
     answers = _load_ai_answers(year, session_cm_ids, source_field)
     return [answer.id for answer in answers if name in _requester_name(answer).lower()]
 
@@ -229,7 +229,7 @@ async def list_parse_analysis(
     year: int | None = Query(default=None, description="Filter by season", ge=2000, le=2100),
     session_cm_id: list[int] | None = Query(default=None, description="Filter by session CM ID(s)"),
     source_field: SourceFieldType | None = Query(default=None, description="Filter by source field"),
-    requester_name: str | None = Query(default=None, description="Filter by a part of the camper's name"),
+    search: str | None = Query(default=None, description="Filter by a part of the camper's name"),
     limit: int = Query(default=50, ge=1, le=500, description="Maximum results"),
     offset: int = Query(default=0, ge=0, description="Pagination offset"),
     user: AuthUser = Depends(require_admin),
@@ -244,7 +244,7 @@ async def list_parse_analysis(
     items, total = debug_repo.list_with_originals(
         limit=limit,
         offset=offset,
-        original_request_ids=_answers_in_view(year, session_cm_id, source_field, requester_name),
+        original_request_ids=_answers_in_view(year, session_cm_id, source_field, search),
         source_field=source_field,
     )
 
@@ -375,7 +375,7 @@ async def clear_parse_analysis(
     year: int | None = Query(default=None, description="Filter by season", ge=2000, le=2100),
     session_cm_id: list[int] | None = Query(default=None, description="Filter by session CM ID(s)"),
     source_field: SourceFieldType | None = Query(default=None, description="Filter by source field"),
-    requester_name: str | None = Query(default=None, description="Filter by a part of the camper's name"),
+    search: str | None = Query(default=None, description="Filter by a part of the camper's name"),
     user: AuthUser = Depends(require_admin),
 ) -> ClearAnalysisResponse:
     """Clear debug parse analysis results.
@@ -385,7 +385,7 @@ async def clear_parse_analysis(
     """
     debug_repo = get_debug_parse_repository()
 
-    original_request_ids = _answers_in_view(year, session_cm_id, source_field, requester_name)
+    original_request_ids = _answers_in_view(year, session_cm_id, source_field, search)
 
     if original_request_ids is not None or source_field is not None:
         deleted_count = debug_repo.clear_by_filter(

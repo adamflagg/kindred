@@ -337,6 +337,8 @@ class TestDebugParseRepositoryListWithOriginals:
 
         (call,) = mock_collection.get_full_list.call_args_list
         assert call[1]["query_params"]["filter"] == ('(original_request = "answer_1" || original_request = "answer_2")')
+        # The client cuts `created` to the second, so only PocketBase can order the results of one bulk parse
+        assert call[1]["query_params"]["sort"] == "-created"
 
     def test_no_answers_means_no_results_and_never_all_of_them(
         self, repository: DebugParseRepository, mock_pb_client: tuple[Mock, Mock]
