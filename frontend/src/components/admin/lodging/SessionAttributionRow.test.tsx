@@ -153,6 +153,23 @@ describe('SessionAttributionRow', () => {
     expect(onConfirm).toHaveBeenCalledWith(940000012)
   })
 
+  it('confirms with one click when one weekend is left, because the other was cancelled', async () => {
+    const onConfirm = vi.fn()
+    const user = userEvent.setup()
+    const candidates = itemFixture().candidates.filter((c) => c.sessionCmId === 940000012)
+    render(
+      <SessionAttributionRow
+        item={itemFixture({ candidates })}
+        onConfirm={onConfirm}
+        isConfirming={false}
+      />
+    )
+
+    await user.click(screen.getByRole('button', { name: /^This is/ }))
+
+    expect(onConfirm).toHaveBeenCalledExactlyOnceWith(940000012)
+  })
+
   it('disables every confirm action while a confirm is in flight', () => {
     render(<SessionAttributionRow item={itemFixture()} onConfirm={vi.fn()} isConfirming={true} />)
     expect(screen.getByRole('button', { name: /This is Family Camp 2/ })).toBeDisabled()

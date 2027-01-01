@@ -443,6 +443,72 @@ describe('listAmbiguousSessionIssues', () => {
     expect(options.filter).toContain('kind = "ambiguous_session"')
     expect(options.filter).toContain('is_resolved = false')
   })
+
+  // A family in two weekends has one cabin value a year, so the sync keeps both weekends as candidates.
+  const ROW = {
+    id: 'a1',
+    kind: 'ambiguous_session',
+    raw_value: 'Cabin B',
+    year: 2026,
+    household_cm_id: 1000001,
+    person_cm_id: 0,
+    candidate_session_cm_ids: [1000101, 1000102],
+    last_seen: '2026-12-08 10:00:00.000Z',
+  }
+
+  /** The open rows, and the weekends camp_sessions holds for them: `cancelled` ones carry a date. */
+  function season(rows: unknown[], cancelled: readonly number[]) {
+    getFullList.mockImplementation((options: { filter?: string }) => {
+      if (options.filter?.includes('kind = "ambiguous_session"')) return Promise.resolve(rows)
+      const ids = [...(options.filter ?? '').matchAll(/cm_id = (\d+)/g)].map((m) => Number(m[1]))
+      return Promise.resolve(
+        ids.map((cmId) => ({
+          cm_id: cmId,
+          cancelled_at: cancelled.includes(cmId) ? '2026-06-01 19:00:00.000Z' : '',
+        }))
+      )
+    })
+  }
+
+  it('leaves a cancelled weekend out of a row, and the row keeps the one that runs', async () => {
+    season([ROW], [1000101])
+
+    const rows = await listAmbiguousSessionIssues(2026)
+
+    expect(rows).toEqual([{ ...ROW, candidate_session_cm_ids: [1000102] }])
+    expect(collection.mock.calls.map(([name]) => name)).toEqual([
+      'lodging_ingest_issues',
+      'camp_sessions',
+    ])
+    const [sessionOptions] = getFullList.mock.calls[1] as [{ filter?: string; fields?: string }]
+    expect(sessionOptions.filter).toContain('year = 2026')
+    expect(sessionOptions.fields).toContain('cancelled_at')
+  })
+
+  it('drops a row that has only cancelled weekends left', async () => {
+    const other = { ...ROW, id: 'a2', candidate_session_cm_ids: [1000102, 1000103] }
+    season([ROW, other], [1000101, 1000102])
+
+    const rows = await listAmbiguousSessionIssues(2026)
+
+    expect(rows.map((row) => [row.id, row.candidate_session_cm_ids])).toEqual([['a2', [1000103]]])
+  })
+
+  it('brings the row back as it was once the weekends are unmarked', async () => {
+    season([ROW], [1000101, 1000102])
+    expect(await listAmbiguousSessionIssues(2026)).toEqual([])
+
+    season([ROW], [])
+    expect(await listAmbiguousSessionIssues(2026)).toEqual([ROW])
+  })
+
+  it('keeps a weekend camp_sessions does not hold, and a row that names none', async () => {
+    const none = { ...ROW, id: 'a3', candidate_session_cm_ids: [] }
+    getFullList.mockImplementation((options: { filter?: string }) =>
+      Promise.resolve(options.filter?.includes('kind = "ambiguous_session"') ? [ROW, none] : [])
+    )
+    expect(await listAmbiguousSessionIssues(2026)).toEqual([ROW, none])
+  })
 })
 
 describe('confirmSessionAttribution', () => {
