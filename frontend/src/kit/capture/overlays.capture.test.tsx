@@ -5,7 +5,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { useRef } from 'react'
-import { describe, it, expect, vi } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 
 import BunkSwapModal from '../../components/BunkSwapModal'
 import BunkRequestsUpload from '../../components/BunkRequestsUpload'
@@ -301,6 +301,15 @@ const NONE: Filters = {
 function client() {
   return new QueryClient({ defaultOptions: { queries: { retry: false } } })
 }
+
+// The user drawer says how long ago a person was active, so today is fixed.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-15T12:00:00Z'))
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 describe('plan 08 capture: dialogs', () => {
   it('dialog/bunk-swap-modal', () => {
