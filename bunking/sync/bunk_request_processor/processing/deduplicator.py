@@ -8,6 +8,8 @@ from dataclasses import dataclass, field
 from bunking.logging_config import get_logger
 
 from ..core.models import BunkRequest, RequestStatus, RequestType, source_from_field
+from ..disposition.boy_and_girl import REASON as BOY_AND_GIRL
+from ..disposition.first_name_alone import FULLER_NAME_KEY, is_first_name_alone
 from ..disposition.first_name_alone import METADATA_KEY as FIRST_NAME_NOT_ENOUGH
 from ..shared.constants import SourceField
 
@@ -247,6 +249,7 @@ class Deduplicator:
         """
         all_requests = [primary, *duplicates]
         self._settle_by_full_name(primary, duplicates)
+        self._note_fuller_name(primary, duplicates)
 
         # Build merged_sources array with full context from each source field
         merged_sources = []
@@ -308,4 +311,16 @@ class Deduplicator:
             if FIRST_NAME_NOT_ENOUGH not in other.metadata and other.disposition_reason != "stale_dated_note":
                 del primary.metadata[FIRST_NAME_NOT_ENOUGH]
                 primary.status, primary.disposition_reason = other.status, other.disposition_reason
+                return
+
+    @staticmethod
+    def _note_fuller_name(primary: BunkRequest, duplicates: list[BunkRequest]) -> None:
+        """Keep the fuller name of the same child: the enrollment sweep reads only the kept request, not the other."""
+        if not is_first_name_alone(primary.metadata.get("target_name")):
+            return
+        for other in duplicates:
+            written = other.metadata.get("target_name")
+            sure = other.status == RequestStatus.RESOLVED or other.disposition_reason == BOY_AND_GIRL
+            if sure and written and not is_first_name_alone(written):
+                primary.metadata[FULLER_NAME_KEY] = written
                 return

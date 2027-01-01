@@ -12,9 +12,11 @@ from bunking.logging_config import get_logger
 from ..core.models import (
     BunkRequest,
     ParsedRequest,
+    Person,
     RequestStatus,
     RequestType,
 )
+from ..disposition.boy_and_girl import are_boy_and_girl
 from ..disposition.disposition_rules import determine_disposition
 from ..disposition.first_name_alone import METADATA_KEY, why_first_name_is_not_enough
 from ..disposition.stale_note import is_stale_dated_note
@@ -295,7 +297,8 @@ class RequestBuilder:
         if person_cm_id is None or person_cm_id < 0:
             return RequestStatus.PENDING, ""
 
-        first_name_not_enough = self._why_first_name_is_not_enough(parsed_req, resolution_info)
+        requester, friend = self._the_two(resolution_info)
+        first_name_not_enough = why_first_name_is_not_enough(parsed_req.target_name, requester, friend)
         if first_name_not_enough:
             metadata[METADATA_KEY] = first_name_not_enough
 
@@ -313,6 +316,7 @@ class RequestBuilder:
             age_direction=age_direction,
             auto_resolve_threshold=self.auto_resolve_threshold,
             first_name_not_enough=first_name_not_enough,
+            boy_and_girl=bool(requester and friend and are_boy_and_girl(requester.gender, friend.gender)),
         )
 
         if disposition.status == RequestStatus.DECLINED:
@@ -320,12 +324,11 @@ class RequestBuilder:
 
         return disposition.status, disposition.reason
 
-    def _why_first_name_is_not_enough(self, parsed_req: ParsedRequest, resolution_info: dict[str, Any]) -> str | None:
-        """Why a match on a first name alone waits for staff, or None. All-gender cabins mix grades and genders."""
+    def _the_two(self, resolution_info: dict[str, Any]) -> tuple[Person | None, Person | None]:
+        """Requester and friend, for the rules that compare them. Nobody in an all-gender session: its cabins mix."""
         if not self.temporal_name_cache or resolution_info.get("session_cm_id") in self.all_gender_sessions:
-            return None
-        return why_first_name_is_not_enough(
-            parsed_req.target_name,
+            return None, None
+        return (
             self.temporal_name_cache.get_person(resolution_info.get("requester_cm_id")),
             self.temporal_name_cache.get_person(resolution_info["person_cm_id"]),
         )

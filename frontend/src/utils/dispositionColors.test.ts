@@ -171,6 +171,7 @@ describe('formatDispositionReason', () => {
       ['target_not_attending', 'Not attending'],
       ['target_not_enrolled', 'Not enrolled'],
       ['requester_not_attending', 'Requester not attending'],
+      ['boy_and_girl', 'Boy and girl'],
     ])('maps %s to "%s"', (reason, expected) => {
       expect(formatDispositionReason(reason)).toBe(expected)
     })
@@ -435,6 +436,18 @@ describe('stale_dated_note disposition (#1801)', () => {
 
   it('sorts with the declined group', () => {
     expect(getDispositionSortRank('stale_dated_note')).toBe(0)
+  })
+})
+
+describe('a boy and a girl who ask for one cabin', () => {
+  it('reads as declined, with its reason under the chip', () => {
+    expect(dispositionTone('boy_and_girl')).toBe('red')
+    expect(getDispositionSortRank('boy_and_girl')).toBe(0)
+    expect(shouldShowReasonInStatus('declined', 'boy_and_girl')).toBe(true)
+  })
+
+  it('says nothing once staff approved it by hand, which leaves the reason as it was', () => {
+    expect(shouldShowReasonInStatus('resolved', 'boy_and_girl')).toBe(false)
   })
 })
 

@@ -14,6 +14,7 @@ Resolution quality checks determine auto-resolve vs staff review.
 from dataclasses import dataclass
 
 from ..core.models import RequestStatus, RequestType
+from .boy_and_girl import REASON as BOY_AND_GIRL
 
 # Auto-resolve threshold for non-exact, non-reciprocal resolved matches.
 # Same as the current pipeline default. Tunable.
@@ -56,11 +57,14 @@ def determine_disposition(
     auto_resolve_threshold: float = AUTO_RESOLVE_THRESHOLD,
     is_stale_dated_note: bool = False,
     first_name_not_enough: str | None = None,
+    boy_and_girl: bool = False,
 ) -> Disposition:
     """Apply priority-ordered disposition rules to a resolved match.
 
     Args are keyword-only to make call sites self-documenting.
     `first_name_not_enough` is the reason from first_name_alone.py: the match then waits, however sure it is.
+    `boy_and_girl` says the two are one of each and the session is not an all-gender one: a match that would be approved
+    is then declined, and one that would wait still waits.
     """
     # Requester not attending takes priority over all other rules
     if requester_is_inactive:
@@ -93,6 +97,7 @@ def determine_disposition(
         session_match=session_match,
         auto_resolve_threshold=auto_resolve_threshold,
         first_name_not_enough=first_name_not_enough,
+        boy_and_girl=boy_and_girl,
     )
 
 
@@ -107,6 +112,7 @@ def _bunk_with_rules(
     session_match: bool,
     auto_resolve_threshold: float = AUTO_RESOLVE_THRESHOLD,
     first_name_not_enough: str | None = None,
+    boy_and_girl: bool = False,
 ) -> Disposition:
     # Business gates (priority order)
     if target_is_inactive:
@@ -122,14 +128,16 @@ def _bunk_with_rules(
     if first_name_not_enough:
         return Disposition(RequestStatus.PENDING, first_name_not_enough, 10)
     if resolution_method == "exact_match":
-        return Disposition(RequestStatus.RESOLVED, "exact_match", 5)
-    if is_reciprocal and match_confidence >= RECIPROCAL_MIN_CONFIDENCE:
-        return Disposition(RequestStatus.RESOLVED, "reciprocal_match", 6)
-    if not is_reciprocal and match_confidence >= auto_resolve_threshold:
-        return Disposition(RequestStatus.RESOLVED, "high_confidence_match", 7)
-
-    # Catch-all
-    return Disposition(RequestStatus.PENDING, "needs_review", 8)
+        sure = Disposition(RequestStatus.RESOLVED, "exact_match", 5)
+    elif is_reciprocal and match_confidence >= RECIPROCAL_MIN_CONFIDENCE:
+        sure = Disposition(RequestStatus.RESOLVED, "reciprocal_match", 6)
+    elif not is_reciprocal and match_confidence >= auto_resolve_threshold:
+        sure = Disposition(RequestStatus.RESOLVED, "high_confidence_match", 7)
+    else:
+        return Disposition(RequestStatus.PENDING, "needs_review", 8)
+    # Last. Where the friend is can change, and the enrollment sweep brings such a decline back by its reason. And when
+    # the match is not sure, the family probably meant somebody else, so staff look (owner, 2027-01-01).
+    return Disposition(RequestStatus.DECLINED, BOY_AND_GIRL, 11) if boy_and_girl else sure
 
 
 def _not_bunk_with_rules(

@@ -74,6 +74,7 @@ const DECLINED_BECAUSE: Partial<Record<string, string>> = {
   session_mismatch: 'in another session',
   target_not_attending: 'not attending',
   target_not_enrolled: 'not enrolled',
+  boy_and_girl: 'a boy and a girl',
 }
 
 // The page is the family's side only. Said on every page, whether or not this cabin has a keep-apart: a line on

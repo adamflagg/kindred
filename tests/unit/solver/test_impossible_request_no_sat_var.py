@@ -185,3 +185,43 @@ def test_impossible_request_does_not_consume_slot(mock_config: Any) -> None:
         f"possible requests should claim slots 0+1 (magnitudes {expected_slot0}, {expected_slot1}); "
         f"got pos_a={pos_a_coeff}, pos_b={pos_b_coeff}"
     )
+
+
+def test_a_boy_and_girl_request_declined_or_set_aside_is_the_same_plan(
+    mock_config: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Matching now declines a boy and a girl who ask for one cabin, so the solver no longer gets the request (it reads
+    approved ones only). It used to get it approved and set it aside. Model, objective and plan have to be the same.
+
+    The camper also has a wish that can be met and an age wish, which an approved request can make count less (#1664).
+    """
+    girls, boys = range(1, 21), range(21, 41)
+    persons = [make_person(i, gender="F" if i in girls else "M", grade=5 + i % 2) for i in (*girls, *boys)]
+    bunks = [make_bunk(i, gender="F" if i < 200 else "M") for i in (100, 101, 200, 201)]
+    others = [
+        make_request("met", requester=1, requestee=2, source_field="bunking_notes"),
+        make_request(
+            "age", requester=1, requestee=None, request_type="age_preference", age_preference_target="younger"
+        ),
+        make_request("boys", requester=21, requestee=23),
+    ]
+    boy_and_girl = make_request("apart", requester=1, requestee=22)
+
+    monkeypatch.setenv("SOLVER_NUM_WORKERS", "1")  # more would race each other to different equal plans
+
+    def solved(requests: list[Any]) -> tuple[str, float, set[tuple[int, int]], dict[int, list[str]]]:
+        built = DirectBunkingSolver(make_input(persons, bunks, requests), config_service=mock_config)
+        built.add_constraints()
+        built.add_objective()
+        solver = DirectBunkingSolver(make_input(persons, bunks, requests), config_service=mock_config)
+        plan = solver.solve(time_limit_seconds=10)
+        assert plan is not None
+        assert len(plan.assignments) == len(persons)
+        return (
+            str(built.model.Proto()),
+            plan.stats["objective_value"],
+            {(a.person_cm_id, a.bunk_cm_id) for a in plan.assignments},
+            plan.satisfied_requests,
+        )
+
+    assert solved(others) == solved([*others, boy_and_girl])

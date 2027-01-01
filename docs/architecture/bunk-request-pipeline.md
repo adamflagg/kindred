@@ -331,6 +331,10 @@ process_requests(raw_requests, clear_existing, progress_callback)
     │   ├─ temporal_name_cache.initialize() — O(1) person name lookups
     │   └─ social_graph.initialize() (if smart resolution enabled in config)
     │
+    ├── 6b. ONE NAME READ AS TWO (processing/one_name_read_as_two.py)
+    │   └─ "Quiana" and "Voss" become one request again when the text says "Quiana Voss" and exactly one
+    │       enrolled child has that full name (see "Phase 2 Detail")
+    │
     ├── 7. PHASE 2: LOCAL NAME RESOLUTION
     │   └─ See "Phase 2 Detail" section below
     │
@@ -386,6 +390,16 @@ process_requests(raw_requests, clear_existing, progress_callback)
 **File:** `services/phase2_resolution_service.py` + `resolution/resolution_pipeline.py`
 
 For each `ParsedRequest` that has a `target_name` to resolve:
+
+### One Name Read as Two
+
+Many last names are first names too, so the AI sometimes gives a full name back as two single names, and the second becomes a request nobody made. `_join_names_read_as_two` makes one request of them before anything is looked up (owner, 2027-01-01), when all of this holds:
+
+- Both are a single word and the same kind of wish.
+- In the text the second stands right after the first, on one line, with only a space between (`stand_side_by_side`). A comma, "and", "&", a slash or a new line makes two names, and so does a second word that also stands by itself elsewhere.
+- Together they are the full name of exactly one child enrolled that season, the camper not counted. The lookup is the name steps' own: first or preferred name, then what it is short for.
+
+With two children of that name, or three words that can be read as two children, the answer stays as the AI read it. The names after the joined one move up a place, so the first wish stays the first.
 
 ### Pre-Pipeline Fast Paths
 
@@ -514,6 +528,7 @@ Reciprocity and household co-requests are batch signals, detected across the who
 | Different session | DECLINED | `session_mismatch` |
 | A first name alone, and the two are a boy and a girl | PENDING | `first_name_boy_and_girl` |
 | A first name alone, and the two are more than one grade apart | PENDING | `first_name_grades_apart` |
+| A boy and a girl, outside an all-gender session, when one of the next three rows would resolve it | DECLINED | `boy_and_girl` |
 | Exact match | RESOLVED | `exact_match` |
 | Reciprocal, confidence ≥ 0.70 (`RECIPROCAL_MIN_CONFIDENCE`) | RESOLVED | `reciprocal_match` |
 | Not reciprocal, confidence ≥ the auto-resolve threshold (`CONFIDENCE_THRESHOLDS["resolved"]` in `core/constants.py`) | RESOLVED | `high_confidence_match` |
@@ -521,7 +536,9 @@ Reciprocity and household co-requests are batch signals, detected across the who
 
 **NOT_BUNK_WITH** is more permissive (`NOT_BUNK_WITH_THRESHOLD = 0.80`): a target not attending, not enrolled or only waitlisted declines, and at confidence ≥ 0.80 a cross-session target resolves as `cross_session_satisfied` and a same-session one as `auto_resolved`. Below 0.80 it waits for review. The first-name rules hold here too, after the declines and before both resolves.
 
-**A first name alone** (`disposition/first_name_alone.py`; owner, 2027-01-01): nothing but "Quiana" was written, and the child found is more than one grade away or of the other gender. She stays on the request as a suggestion and it waits, whichever step found her (the name steps, last year's cabin, friend links, the AI) and even when she asked back. "More than one grade" is what a cabin can't hold (`MAX_UNIQUE_GRADES_PER_BUNK - 1`). A last name or an initial, a missing grade (0 counts as missing) or gender, or an all-gender session, and the rule does not apply. The reason is also kept in `metadata.first_name_not_enough`, so a separation the enrollment sweep brings back waits as well. It is about that one answer: when the form says "Quiana" and a staff note gives her full name, the two become one request with the status the full name got, and neither the deduplicator nor a staff merge copies the note to another request.
+**A first name alone** (`disposition/first_name_alone.py`; owner, 2027-01-01): nothing but "Quiana" was written, and the child found is more than one grade away or of the other gender. She stays on the request as a suggestion and it waits, whichever step found her (the name steps, last year's cabin, friend links, the AI) and even when she asked back. "More than one grade" is what a cabin can't hold (`MAX_UNIQUE_GRADES_PER_BUNK - 1`). A last name or an initial, a missing grade (0 counts as missing) or gender, or an all-gender session, and the rule does not apply. The reason is also kept in `metadata.first_name_not_enough`, so a separation the enrollment sweep brings back waits as well. It is about that one answer: when the form says "Quiana" and a staff note gives her full name, the two become one request with the status the full name got, and neither the deduplicator nor a staff merge copies the note to another request. The kept request then also holds that name in `metadata.fuller_name`, when matching was sure of it, so the sweep does not take it for a first name alone.
+
+**A boy and a girl** (`disposition/boy_and_girl.py`; owner, 2027-01-01): no cabin outside the all-gender sessions holds both, so a wish the rules would resolve is declined instead, a friend who asks back included. A match they are not sure of (a last name given as one initial, a name that only sounds alike) was probably meant for somebody else, and staff don't look for that among the declined ones: it keeps waiting as `needs_review`. It goes by CampMinder's gender field (`persons.gender`), which the cabins and the solver follow, never by gender identity. A missing or "Other" gender stops nothing, and a wish to be kept apart is never declined for it. The other declines come first: where the friend is can change, and the enrollment sweep brings such a request back by its reason. A first name alone waits too, however sure the match. The solver loses nothing by it: it set such a request aside before. But a camper whose only requests are declined is on neither check's list, as with a friend in another session.
 
 **AGE_PREFERENCE:** Two resolution paths with different confidence levels. A directional preference resolves (`directional_preference`); an undirected one stays PENDING (`undirected_preference`).
 
@@ -682,11 +699,13 @@ The target side is Phase C (`orchestrator/target_enrollment_reconcile.py`). It r
 | Where the other camper is | `bunk_with` | `not_bunk_with` |
 |---|---|---|
 | Enrolled in the session | Stands; one declined for enrollment comes back PENDING `enrollment_change` | The same |
-| Enrolled in another summer session | DECLINED `session_mismatch` | Keeps its status: the two are apart. One declined for this comes back RESOLVED `cross_session_satisfied`, or PENDING `needs_review` below 0.80 confidence or after a merge |
+| Enrolled in another summer session | DECLINED `session_mismatch` | Keeps its status: the two are apart. One declined for this comes back RESOLVED `cross_session_satisfied`, or PENDING `needs_review` below 0.80 confidence or after a merge, or PENDING with the first-name reason when a first name alone is not enough |
 | Enrolled only in a family weekend or another session without cabins to request | DECLINED `session_mismatch` | The same |
 | Enrolled nowhere: cancelled, or only waitlisted (or applied, or asked about it) | DECLINED `target_not_attending` | The same |
 
 "The session" is the one the request counts in (above). Phase C moves a request there first, unless the requester has left the session it is in or the same request already exists in the other one. A move keeps the status and reason unless the table changes them, and it waits for a complete attendee sync as a decline does.
+
+**A boy and a girl in the session** are checked there too, in a session that has not ended and is not an all-gender one. A `bunk_with` the matching itself approved is declined as `boy_and_girl`: that reaches requests from before the rule, and a gender changed in CampMinder. One that waits keeps waiting. One approved on a first name alone, a `not_bunk_with` included, goes back to PENDING `first_name_boy_and_girl`, as it would on a first reading. One declined for the friend's enrollment, whose friend is now in the session, is declined as `boy_and_girl` when the rules are sure of the stored match, and otherwise comes back PENDING as any other. One declined for it comes back PENDING `needs_review` when the field no longer says a boy and a girl, or when the friend has left this session for an all-gender one the camper is in too (the request moves there). Two who are in both sessions at once stay declined: the request counts in one session only. What staff approved, rejected, merged or made by hand stays as they left it. An approval from before `staff_touched` is known by its reason: the matching never approves with `needs_review`.
 
 Waitlisted is not enrolled (owner ruling 2026-12-23), for this session or another. A request naming a waitlisted camper stays declined until that camper gets in, then comes back for staff to approve. If staff approve one before that, the next night's run declines it again.
 
@@ -915,6 +934,7 @@ Input: original_bunk_requests rows
 | `bunk_request_processor/services/request_builder.py` | Build final BunkRequest with status/priority/metadata |
 | `bunk_request_processor/services/staff_name_detector.py` | Detect staff/parent names to exclude |
 | `bunk_request_processor/processing/batch_signals.py` | Detect A→B + B→A reciprocal pairs and household co-requests (inputs to the disposition rules) |
+| `bunk_request_processor/processing/one_name_read_as_two.py` | Joins a child's full name the AI gave back as two |
 | `bunk_request_processor/disposition/disposition_rules.py` | RESOLVED / PENDING / DECLINED for a resolved match |
 | `bunk_request_processor/processing/deduplicator.py` | Cross-field bunk request deduplication |
 | `bunk_request_processor/conflict/conflict_detector.py` | Detect and resolve conflicting requests |

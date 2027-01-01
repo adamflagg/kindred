@@ -60,6 +60,7 @@ export const DECLINED_REASONS = new Set([
   'target_not_enrolled',
   'requester_not_attending',
   'stale_dated_note',
+  'boy_and_girl',
 ])
 
 /** The chip tone for a disposition reason badge. */
@@ -115,6 +116,7 @@ const DISPOSITION_DISPLAY_NAMES: Record<string, string> = {
   target_not_enrolled: 'Not enrolled',
   requester_not_attending: 'Requester not attending',
   stale_dated_note: 'Stale note (3+ yrs old)',
+  boy_and_girl: 'Boy and girl', // outside all-gender sessions; the same words as above, there it waits
 }
 
 /** Format a disposition reason for display using friendly names. */

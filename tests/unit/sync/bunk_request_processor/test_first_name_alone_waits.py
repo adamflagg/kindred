@@ -126,9 +126,10 @@ async def test_a_missing_grade_or_gender_stops_nothing(missing: dict[str, Any]) 
 
 
 @pytest.mark.asyncio
-async def test_a_full_name_is_untouched() -> None:
+async def test_a_full_name_is_untouched_by_grade() -> None:
+    """Of a boy and a girl it is declined: test_boy_and_girl_declined.py."""
     camp = _Summer()
-    _two_children_of_that_name(camp, grade=8, gender="M")
+    _two_children_of_that_name(camp, grade=8)
     camp.says("Quiana Voss")
 
     await _run(camp)
