@@ -103,8 +103,8 @@ const DISPOSITION_DISPLAY_NAMES: Record<string, string> = {
   // Pending
   needs_review: 'Needs review',
   // What matters comes first: the Status column cuts a long line off
-  first_name_grades_apart: '2+ grades apart, first name only',
-  first_name_boy_and_girl: 'Boy and girl, first name only',
+  first_name_grades_apart: '2+ grades apart',
+  first_name_boy_and_girl: 'Boy and girl',
   target_waitlisted: 'Waitlisted',
   undirected_preference: 'Unclear age preference',
   self_referential: 'Self-reference — review',
