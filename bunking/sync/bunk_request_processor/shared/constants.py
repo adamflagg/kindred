@@ -22,6 +22,10 @@ from re import Pattern
 DIRECTIONAL_PREFERENCE = "directional_preference"
 FORM_AND_DROPDOWN_DISAGREE = "form_and_dropdown_disagree"
 
+# reconcile_request_lifecycle's note, in metadata, of what a request was before the camper changed session. It puts
+# the request back like that if they return (SessionMoveKey in pocketbase/bunk_requests/hooks.go).
+SESSION_MOVE_KEY = "before_session_move"
+
 # CampMinder attendee status IDs — used in session enrollment filtering
 ENROLLED_STATUS_ID = 2  # Active enrolled attendee
 

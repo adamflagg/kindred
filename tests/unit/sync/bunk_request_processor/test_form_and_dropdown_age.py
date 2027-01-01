@@ -28,6 +28,9 @@ from .test_changed_answers import (
     MODULE,
     OLDER,
     OTHER_SESSION,
+    PILAR_BIRDSONG,
+    SESSION,
+    YEAR,
     YOUNGER,
     _nightly,
     _no_ai,  # noqa: F401 — autouse here too
@@ -228,6 +231,43 @@ async def test_a_form_read_again_by_hand_that_asks_for_nothing_now_lets_the_drop
     await _nightly(store, clear_existing=True)
 
     assert _age_rows(store) == {DROPDOWN: ("younger", "resolved")}
+
+
+def test_clearing_one_session_leaves_what_waits_in_another() -> None:
+    """A run over some sessions deletes only theirs (session_cm_ids), and both answers still stand in the other."""
+    store: Any = _Store()
+    waiting = {"status": "pending", "disposition_reason": WHY, "metadata": {}}
+    for session in (SESSION, OTHER_SESSION):
+        store.request(f"form {session}", FORM, age_preference_target="older", session_id=session, **waiting)
+        store.request(f"dropdown {session}", DROPDOWN, age_preference_target="younger", session_id=session, **waiting)
+
+    RequestRepository(store).clear_by_source_fields(PILAR_BIRDSONG, [FORM], YEAR, [OTHER_SESSION])
+
+    assert {row_id: row["status"] for row_id, row in store.requests().items()} == {
+        f"form {SESSION}": "pending",
+        f"dropdown {SESSION}": "pending",
+        f"dropdown {OTHER_SESSION}": "resolved",
+    }
+
+
+@pytest.mark.asyncio
+async def test_a_request_set_aside_for_a_move_no_longer_waits_when_the_camper_comes_back() -> None:
+    """reconcile_request_lifecycle puts a declined request back as its note says it was."""
+    store = _Store()
+    moved = {"session_id": OTHER_SESSION, "status": "declined", "disposition_reason": "session_mismatch"}
+    note = {"status": "pending", "disposition_reason": WHY}
+    store.request("form", FORM, age_preference_target="older", metadata={"before_session_move": note}, **moved)
+    store.request("dropdown", DROPDOWN, age_preference_target="younger", metadata={}, **moved)
+
+    store.answer(DROPDOWN, NO_WISH, changed=True)
+    await _nightly(store)
+
+    (form,) = store.requests().values()
+    assert form["status"] == "declined"
+    assert form["metadata"]["before_session_move"] == {
+        "status": "resolved",
+        "disposition_reason": "directional_preference",
+    }
 
 
 @pytest.mark.asyncio

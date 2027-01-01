@@ -20,7 +20,13 @@ from ...core.models import (
     RequestType,
 )
 from ...integration.ai_schemas import SOURCE_FRAGMENT_MAX_LEN
-from ...shared.constants import AGE_ANSWERS, DIRECTIONAL_PREFERENCE, FORM_AND_DROPDOWN_DISAGREE, SourceField
+from ...shared.constants import (
+    AGE_ANSWERS,
+    DIRECTIONAL_PREFERENCE,
+    FORM_AND_DROPDOWN_DISAGREE,
+    SESSION_MOVE_KEY,
+    SourceField,
+)
 from ..pocketbase_wrapper import PocketBaseWrapper
 
 logger = get_logger(__name__)
@@ -178,7 +184,7 @@ class RequestRepository:
                 page += 1
 
             for field in source_fields:
-                self._let_waiting_ages_go(requester_cm_id, field, year, answer_changed=False)
+                self._let_waiting_ages_go(requester_cm_id, field, year, session_cm_ids, answer_changed=False)
             return deleted_count
 
         except Exception as e:
@@ -210,27 +216,43 @@ class RequestRepository:
         self._let_waiting_ages_go(requester_cm_id, source_field, year, answer_changed=True)
         return deleted
 
-    def _let_waiting_ages_go(self, requester_cm_id: int, source_field: str, year: int, *, answer_changed: bool) -> None:
+    def _let_waiting_ages_go(
+        self,
+        requester_cm_id: int,
+        source_field: str,
+        year: int,
+        session_cm_ids: list[int] | None = None,
+        *,
+        answer_changed: bool,
+    ) -> None:
         """The requests from this answer are gone, so an older or younger that waited because of it is resolved again.
 
         What the family says there now is compared when its own request is saved (settle_age_answers). A dropdown
-        answer that changed also leaves the requests it was merged into. The import does the same for an answer the
-        family emptied (letWaitingAgesGo in pocketbase/sync/bunk_requests.go).
+        answer that changed also leaves the requests it was merged into. One set aside because the camper changed
+        session no longer waits if they come back. The import does the same for an answer the family emptied
+        (letWaitingAgesGo in pocketbase/sync/bunk_requests.go).
+
+        Args:
+            session_cm_ids: The sessions whose requests are gone, when not all of them are
         """
         if source_field not in AGE_ANSWERS:
             return
-        for row in self._age_requests(requester_cm_id, year):
+        for row in self._age_requests(requester_cm_id, year, session_cm_ids):
             if self._is_staff_work(row):
                 continue
+            resolved = {"status": RequestStatus.RESOLVED.value, "disposition_reason": DIRECTIONAL_PREFERENCE}
             changes: dict[str, Any] = {}
+            metadata = self._metadata(row)
             if answer_changed and source_field == SourceField.SOCIALIZE_WITH:
-                metadata = self._metadata(row)
                 sources = metadata.get("merged_sources") or []
                 left = [source for source in sources if source.get("source_field") != source_field]
                 if len(left) < len(sources):
-                    changes["metadata"] = {**metadata, "merged_sources": left}
+                    changes["metadata"] = metadata = {**metadata, "merged_sources": left}
+            before = metadata.get(SESSION_MOVE_KEY) or {}
+            if before.get("disposition_reason") == FORM_AND_DROPDOWN_DISAGREE:
+                changes["metadata"] = {**metadata, SESSION_MOVE_KEY: {**before, **resolved}}
             if row.age_preference_target and row.status == RequestStatus.PENDING.value:
-                changes |= {"status": RequestStatus.RESOLVED.value, "disposition_reason": DIRECTIONAL_PREFERENCE}
+                changes |= resolved
             if changes:
                 self.pb.collection("bunk_requests").update(row.id, changes)
 
@@ -250,7 +272,7 @@ class RequestRepository:
         Returns:
             The status and reason of each request that changed, by source field
         """
-        by_field = {row.source_field: row for row in self._age_requests(requester_cm_id, year, session_cm_id)}
+        by_field = {row.source_field: row for row in self._age_requests(requester_cm_id, year, [session_cm_id])}
         form, (dropdown, dropdown_asks) = by_field.pop(SourceField.BUNK_REQUEST_FORM, None), self._dropdown(by_field)
         pair = [row for row in (form, dropdown) if row and not row.merged_into]
         if len(pair) < 2 or any(row.status == RequestStatus.DECLINED.value for row in pair):
@@ -272,8 +294,9 @@ class RequestRepository:
                 changed[row.source_field] = now
         return changed
 
-    def _age_requests(self, requester_cm_id: int, year: int, session_cm_id: int | None = None) -> list[Any]:
-        in_session = "" if session_cm_id is None else f" && session_id = {int(session_cm_id)}"
+    def _age_requests(self, requester_cm_id: int, year: int, session_cm_ids: list[int] | None = None) -> list[Any]:
+        sessions = " || ".join(f"session_id = {int(session)}" for session in session_cm_ids or [])
+        in_session = f" && ({sessions})" if sessions else ""
         rows: list[Any] = self.pb.collection("bunk_requests").get_full_list(
             query_params={
                 "filter": f"requester_id = {int(requester_cm_id)} && year = {int(year)}{in_session}"

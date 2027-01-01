@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	bunkrequests "github.com/camp/kindred/pocketbase/bunk_requests"
 	"github.com/camp/kindred/pocketbase/campminder"
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
@@ -643,8 +644,9 @@ func (s *BunkRequestsSync) withdrawAnswer(answers []*core.Record, key answerKey,
 // letWaitingAgesGo resolves the camper's older or younger requests that waited for staff only because the
 // emptied answer asked for the opposite: the form's text and the dropdown are compared in Python
 // (RequestRepository.settle_age_answers), which does not run again for an answer that is gone. An emptied
-// dropdown also leaves the requests it was merged into. What staff worked on stays as it is, and a request
-// without an older or younger waits for another reason.
+// dropdown also leaves the requests it was merged into, and a request set aside because the camper changed
+// session (declineForMove) no longer waits if they come back. What staff worked on stays as it is, and a
+// request without an older or younger waits for another reason.
 func letWaitingAgesGo(app core.App, key answerKey, year int) error {
 	if key.field != "bunk_request_form" && key.field != socializeWithField {
 		return nil
@@ -655,6 +657,7 @@ func letWaitingAgesGo(app core.App, key answerKey, year int) error {
 	if err != nil {
 		return fmt.Errorf("finding the older or younger requests: %w", err)
 	}
+	const resolved, directional = "resolved", "directional_preference"
 	for _, br := range rows {
 		metadata := requestMetadata(br)
 		if _, mergedOrSplit := metadata["merged_from"]; mergedOrSplit || isStaffWork(br) {
@@ -672,9 +675,15 @@ func letWaitingAgesGo(app core.App, key answerKey, year int) error {
 				changed = true
 			}
 		}
+		before, _ := metadata[bunkrequests.SessionMoveKey].(map[string]any)
+		if before["disposition_reason"] == "form_and_dropdown_disagree" {
+			before["status"], before["disposition_reason"] = resolved, directional
+			br.Set("metadata", metadata)
+			changed = true
+		}
 		if br.GetString("status") == "pending" && br.GetString("age_preference_target") != "" {
-			br.Set("status", "resolved")
-			br.Set("disposition_reason", "directional_preference")
+			br.Set("status", resolved)
+			br.Set("disposition_reason", directional)
 			changed = true
 		}
 		if !changed {

@@ -8,6 +8,8 @@ import (
 
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
+
+	bunkrequests "github.com/camp/kindred/pocketbase/bunk_requests"
 )
 
 // A family can ask for older or younger kids in the form and in the dropdown, and while the two disagree
@@ -129,4 +131,30 @@ func TestBunkRequestsSync_AnEmptiedDropdownLeavesStaffWorkAlone(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A camper who changed session has the old session's requests declined with a note of what they were, and
+// restoreAfterReturn puts them back as the note says.
+func TestBunkRequestsSync_AnEmptiedAgeAnswerLetsARequestSetAsideGo(t *testing.T) {
+	t.Parallel()
+	f := newAgeFixture(t)
+	setAside := func(field, age, reason string) *core.Record {
+		before := map[string]any{"status": "pending", "disposition_reason": reason}
+		return f.waiting(t, field, age, map[string]any{"status": "declined", "disposition_reason": "session_mismatch",
+			"metadata": map[string]any{bunkrequests.SessionMoveKey: before}})
+	}
+	form := setAside(ageForm, "older", "form_and_dropdown_disagree")
+	unclear := setAside(ageNote, "", "undirected_preference")
+	setAside(ageDropdown, "younger", "form_and_dropdown_disagree")
+
+	f.importCSV(t, strings.Replace(ageFile, "one grade below", "", 1))
+
+	for _, br := range []*core.Record{form, unclear} {
+		assertRequest(t, f.app, br, "declined", "session_mismatch")
+		if _, err := restoreAfterReturn(f.app, reloadMoved(t, f.app, br)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	assertRequest(t, f.app, form, "resolved", "directional_preference")
+	assertRequest(t, f.app, unclear, "pending", "undirected_preference")
 }
