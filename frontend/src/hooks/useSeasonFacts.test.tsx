@@ -41,18 +41,21 @@ describe('season facts writes and the what-if sensitivity read', () => {
 
   it('a price save refreshes sensitivity: its key is not its prices, which the server reads from the season', async () => {
     const { qc, key, wrapper } = clientWithSensitivity()
-    const { result } = renderHook(() => useSetSessionPrices(2027), { wrapper })
+    const { result } = renderHook(() => useSetSessionPrices(), { wrapper })
     await act(async () => {
-      await result.current.mutateAsync([
-        { cm_id: 1000101, price: 4100, family_rate_standard: null, family_rate_infant: null },
-      ])
+      await result.current.mutateAsync({
+        year: 2027,
+        prices: [
+          { cm_id: 1000101, price: 4100, family_rate_standard: null, family_rate_infant: null },
+        ],
+      })
     })
     expect(qc.getQueryState(key)?.isInvalidated).toBe(true)
   })
 
   it.each([
-    ['a price save', () => useSetSessionPrices(2027), []],
-    ['a deadline save', () => useSetAidDeadline(2027), null],
+    ['a price save', () => useSetSessionPrices(), { year: 2027, prices: [] }],
+    ['a deadline save', () => useSetAidDeadline(), { year: 2027, deadline: null }],
   ] as const)(
     '%s refreshes the season once, so its read does not start over',
     async (_w, hook, body) => {
@@ -74,9 +77,9 @@ describe('season facts writes and the what-if sensitivity read', () => {
 
   it('a deadline save leaves sensitivity alone (its answer is fixed by its key)', async () => {
     const { qc, key, wrapper } = clientWithSensitivity()
-    const { result } = renderHook(() => useSetAidDeadline(2027), { wrapper })
+    const { result } = renderHook(() => useSetAidDeadline(), { wrapper })
     await act(async () => {
-      await result.current.mutateAsync('2027-03-01')
+      await result.current.mutateAsync({ year: 2027, deadline: '2027-03-01' })
     })
     expect(qc.getQueryState(key)?.isInvalidated).toBe(false)
   })

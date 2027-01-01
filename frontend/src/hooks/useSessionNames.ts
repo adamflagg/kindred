@@ -33,13 +33,19 @@ export function useSessionNames(year: number, { enabled = true }: { enabled?: bo
 
 /**
  * Save the names of the sessions listed, all or nothing. A 422 (too long, or another session's) rejects with the
- * server's own sentence.
+ * server's own sentence. The season comes with each call, as in `useSeasonFacts`'s saves.
  */
-export function useSetSessionNames(year: number) {
+export function useSetSessionNames() {
   const { fetchWithAuth } = useApiWithAuth()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (names: readonly SessionNamesIn[]): Promise<void> => {
+    mutationFn: async ({
+      year,
+      names,
+    }: {
+      year: number
+      names: readonly SessionNamesIn[]
+    }): Promise<void> => {
       const response = await fetchWithAuth(path(year), {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -48,7 +54,7 @@ export function useSetSessionNames(year: number) {
       if (!response.ok)
         throw await toApiError(response, 'Could not save the names', SessionNamesError)
     },
-    onSettled: async () => {
+    onSettled: async (_data, _error, { year }) => {
       // `sessionName` reads a plain module, which this refills (`SessionNamesGate`). It goes first: the read after it is
       // what redraws the open page, and has to find the new names there.
       await queryClient.invalidateQueries({ queryKey: queryKeys.campSessionGivenNames() })

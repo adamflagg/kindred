@@ -161,7 +161,7 @@ export function useCopyFromLastYear(year: number, open: boolean) {
   // Fees (#3048) are read from each year's season facts, and written to this year's through the prices endpoint.
   const prevFactsRead = useSeasonFacts(lastYear)
   const curFactsRead = useSeasonFacts(year)
-  const setPrices = useSetSessionPrices(year)
+  const setPrices = useSetSessionPrices()
   // Which of last year's sessions each of this year's is (`matchSessions`).
   const lineagesRead = useSessionLineages()
 
@@ -308,7 +308,10 @@ export function useCopyFromLastYear(year: number, open: boolean) {
     // leaves the values above already saved and refreshed.
     const fees = groups.has('fees') ? from.priceItems.filter((p) => !p.existing) : []
     if (fees.length > 0) {
-      await setPrices.mutateAsync(fees.map((p) => ({ cm_id: p.targetCmId, ...p.previous })))
+      await setPrices.mutateAsync({
+        year,
+        prices: fees.map((p) => ({ cm_id: p.targetCmId, ...p.previous })),
+      })
       copied += fees.length
     }
     return copied

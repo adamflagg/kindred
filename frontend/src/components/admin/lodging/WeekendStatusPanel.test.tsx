@@ -7,7 +7,7 @@
  * roll-forward — is edited on this screen, behind the same `bunking.manage`
  * gate. The lander badges the flag and never sets it.
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
@@ -102,6 +102,28 @@ describe('WeekendStatusPanel', () => {
     await user.click(screen.getByRole('button', { name: /cancel Women's Weekend/i }))
 
     // The year is half the key: CampMinder reuses session ids across seasons.
+    await waitFor(() => {
+      expect(setWeekendSessionStatus).toHaveBeenCalledWith(2026, 1000002, 'cancelled')
+    })
+  })
+
+  it('cancels it in the season it was pressed in when the connection comes back after a switch', async () => {
+    const user = userEvent.setup()
+    const { rerender } = renderPanel(<WeekendStatusPanel />)
+    try {
+      // React Query holds a save pressed offline, and sends it once the connection is back.
+      onlineManager.setOnline(false)
+      await user.click(screen.getByRole('button', { name: /cancel Women's Weekend/i }))
+      mockCurrentYear = 2027
+      rerender(
+        <QueryClientProvider client={client}>
+          <WeekendStatusPanel />
+        </QueryClientProvider>
+      )
+      expect(setWeekendSessionStatus).not.toHaveBeenCalled()
+    } finally {
+      onlineManager.setOnline(true)
+    }
     await waitFor(() => {
       expect(setWeekendSessionStatus).toHaveBeenCalledWith(2026, 1000002, 'cancelled')
     })

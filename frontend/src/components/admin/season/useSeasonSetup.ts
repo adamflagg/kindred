@@ -112,9 +112,9 @@ export function useSeasonSetup(year: number) {
     `category = "budget" && subcategory = "${String(year)}"`
   )
   const namesRead = useSessionNames(year)
-  const setPrices = useSetSessionPrices(year)
-  const setDeadline = useSetAidDeadline(year)
-  const setNames = useSetSessionNames(year)
+  const setPrices = useSetSessionPrices()
+  const setDeadline = useSetAidDeadline()
+  const setNames = useSetSessionNames()
 
   const sessions = sessionsRead.data
   const dates = datesRead.data
@@ -186,7 +186,7 @@ export function useSeasonSetup(year: number) {
         'fees',
         writes.prices.length > 0,
         async () => {
-          await setPrices.mutateAsync(writes.prices)
+          await setPrices.mutateAsync({ year, prices: writes.prices })
           const isFee = (key: string) => FEE_FIELDS.some((f) => key.endsWith(`.${f}`))
           outcome.cells.push(...Object.keys(edits).filter(isFee))
         },
@@ -195,7 +195,7 @@ export function useSeasonSetup(year: number) {
         'aid deadline',
         writes.deadline !== null,
         async () => {
-          await setDeadline.mutateAsync(writes.deadline)
+          await setDeadline.mutateAsync({ year, deadline: writes.deadline })
           outcome.cells.push('aid_deadline')
         },
       ],
@@ -203,7 +203,7 @@ export function useSeasonSetup(year: number) {
         'short names',
         names.length > 0,
         async () => {
-          await setNames.mutateAsync(names)
+          await setNames.mutateAsync({ year, names })
           outcome.cells.push(...names.flatMap((n) => nameKeys(n.cm_id)))
         },
       ],

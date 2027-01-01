@@ -128,7 +128,9 @@ export function SeasonRollForwardPanel() {
   })
 
   const applyMutation = useMutation({
-    mutationFn: () => applyRollForward(fetchWithAuth, fromYear, toYear),
+    // The seasons come with the click: a save held while offline runs with the latest render's values.
+    mutationFn: ({ from, to }: { from: number; to: number }) =>
+      applyRollForward(fetchWithAuth, from, to),
     onSuccess: (plan) => {
       // Registry-key-only invalidation leaves the weekend roster stale for the
       // length of its staleTime — this reaches weekend-roster/-summary/
@@ -136,7 +138,7 @@ export function SeasonRollForwardPanel() {
       // panel's own preview key, so there is nothing extra to remember here.
       invalidateLodgingRegistryQueries(queryClient)
       toast.success(
-        `Carried forward ${String(plan.units_to_create)} units and ${String(plan.areas_to_create)} areas from ${String(fromYear)}`
+        `Carried forward ${String(plan.units_to_create)} units and ${String(plan.areas_to_create)} areas from ${String(plan.from_year)}`
       )
     },
     onError: (error) => {
@@ -228,7 +230,7 @@ export function SeasonRollForwardPanel() {
             <div className="flex justify-end">
               <button
                 type="button"
-                onClick={() => applyMutation.mutate()}
+                onClick={() => applyMutation.mutate({ from: fromYear, to: toYear })}
                 disabled={nothingToCarry || applyMutation.isPending}
                 // No aria-label: it would override the visible text, so the
                 // pending state would render "Carrying forward…" while still
