@@ -112,16 +112,22 @@ const search = () => screen.getByTestId('search').textContent
 const filter = () => JSON.parse(screen.getByTestId('filter').textContent) as Record<string, unknown>
 const types = (t: readonly string[]) => t.join(',')
 
-/** A row's own words, without its tick and its "only". */
-const wordsOf = (row: HTMLElement) => (row.textContent ?? '').replace(/^[✓–]|only$/g, '')
-/** Leave just this row (#3513): what a click on its name picked while only one could be. */
+/** A row's own words, without its tick. */
+const wordsOf = (row: HTMLElement) => (row.textContent ?? '').replace(/^[✓–]/, '')
+/** Leave just this row (#3513), as staff do: clear the list with its first row, tick this one, close. */
 async function pickOnly(button: HTMLElement, name: RegExp | string) {
   await userEvent.click(button)
-  const row = within(screen.getByRole('listbox'))
-    .getAllByRole('option')
-    .find((o) => (typeof name === 'string' ? wordsOf(o) === name : name.test(wordsOf(o))))
-  if (!row) throw new Error(`no row ${String(name)}`)
-  await userEvent.click(within(row).getByRole('button', { name: 'only' }))
+  const rows = within(screen.getByRole('listbox')).getAllByRole('option')
+  const [all] = rows
+  const row = rows.find((o) =>
+    typeof name === 'string' ? wordsOf(o) === name : name.test(wordsOf(o))
+  )
+  if (!all || !row) throw new Error(`no row ${String(name)}`)
+  // Part ticked, the first click ticks everything and the second clears it
+  if (!all.textContent.startsWith('✓')) await userEvent.click(all)
+  await userEvent.click(all)
+  await userEvent.click(row)
+  await userEvent.click(screen.getByRole('button', { name: 'Done' }))
 }
 const pickWho = (name: RegExp | string) => pickOnly(who(), name)
 const pickLength = (name: RegExp | string) => pickOnly(length(), name)
@@ -233,11 +239,11 @@ describe('the pickers agree, and never leave an empty page', () => {
     renderAt('/analytics/today?duration=2.5-week')
     await userEvent.click(length())
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
-      '–All lengthsonly',
-      '1 Weekonly',
-      '2 Weekonly',
-      '✓2.5 Weekonly',
-      '3 Weekonly',
+      '–All lengths',
+      '1 Week',
+      '2 Week',
+      '✓2.5 Week',
+      '3 Week',
     ])
   })
 })
