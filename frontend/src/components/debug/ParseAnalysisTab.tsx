@@ -24,7 +24,7 @@ import {
 import { ApiError } from '../../services/apiError'
 import { queryKeys, syncDataOptions } from '../../utils/queryKeys'
 import {
-  campersListed,
+  filterByRequesterName,
   getDebugDropdownSessions,
   buildAgSessionCmIdMap,
   getEffectiveCmIds,
@@ -213,7 +213,7 @@ export function ParseAnalysisTab() {
 
   // What the list shows, and so what Reparse All reads: each answer costs an AI call
   const listedCampers = useMemo(
-    () => campersListed(groupedData?.items ?? [], searchQuery),
+    () => filterByRequesterName(groupedData?.items ?? [], searchQuery),
     [groupedData?.items, searchQuery]
   )
   const listedAnswerIds = useMemo(

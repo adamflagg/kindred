@@ -752,12 +752,12 @@ class _StrictAnswers:
 
     @staticmethod
     def _record(rid: str) -> Mock:
-        person = Mock(cm_id=1000001, first_name="Emma", last_name="Johnson", preferred_name="", grade=5, school="")
+        person = Mock(cm_id=1000001, first_name="Pilar", last_name="Birdsong", preferred_name="", grade=5, school="")
         return Mock(
             id=rid,
             year=2025,
             field="bunk_with",
-            content="Liam",
+            content="Tariq",
             processed="",
             requester="p1",
             expand={"requester": person},

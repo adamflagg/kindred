@@ -22,6 +22,7 @@ import { queryKeys, userDataOptions } from '../../utils/queryKeys'
 import { PHASE_ORDER } from './types'
 import { TABLE_LOOK } from '../../kit/tableLooks'
 import { PHASE_LABELS } from './phaseDescriptions'
+import { GRADUATED_GRADE, GRADUATED_LONG } from '../../utils/gradeUtils'
 import { nameWithNickname } from '../../utils/nickname'
 import type { PersonSearchItem, OriginalRequestItem } from './types'
 import { Spinner, StateLine } from '../../kit/States'
@@ -168,6 +169,7 @@ export function NewTraceModal({
   function handleSelectPerson(person: PersonSearchItem) {
     setSelectedPerson(person)
     setSelectedPersonSessions(person.sessions)
+    setSelectedSession(null)
     setSelectedRequestIds(new Set())
   }
 
@@ -296,7 +298,9 @@ export function NewTraceModal({
                       <span className="font-medium">{nameWithNickname(person)}</span>
                       <span className="text-muted-foreground ml-2 text-xs">
                         {/* 0 is Kindergarten and "no grade" alike: nothing, as the other lists do. */}
-                        {person.grade !== null && person.grade > 0 && `grade ${person.grade}, `}
+                        {person.grade !== null &&
+                          person.grade > 0 &&
+                          `${person.grade === GRADUATED_GRADE ? GRADUATED_LONG : `grade ${person.grade}`}, `}
                         CM ID: {person.cm_id}
                       </span>
                     </button>

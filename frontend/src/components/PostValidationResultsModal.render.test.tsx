@@ -2556,7 +2556,7 @@ describe('PostValidationResultsModal: a grade is written as everywhere else', ()
         mp_campers_entirely_impossible: [
           {
             cm_id: 42,
-            name: 'Olivia Chen',
+            name: 'Pilar Birdsong',
             grade,
             gender: 'F',
             reason_codes: ['cross_session'],
@@ -2565,7 +2565,7 @@ describe('PostValidationResultsModal: a grade is written as everywhere else', ()
         ],
       }),
     })
-    const beside = screen.getByRole('button', { name: 'Olivia Chen' }).nextElementSibling
+    const beside = screen.getByRole('button', { name: 'Pilar Birdsong' }).nextElementSibling
     expect(beside?.textContent?.startsWith('·') ? beside.textContent : '').toBe(words)
   })
 })

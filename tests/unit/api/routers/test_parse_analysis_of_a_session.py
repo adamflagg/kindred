@@ -159,6 +159,9 @@ CASES = [
     pytest.param("year=2025&source_field=bunking_notes", {"r_katya_2025"}, id="a field in another season"),
     pytest.param(f"{BOTH}&search=ACHTER", {"r_shiloh"}, id="a session and a typed name"),
     pytest.param("year=2026&search=cedric lo", {"r_cedric_cancelled"}, id="a typed name"),
+    pytest.param(
+        "year=2026&search=%20Achterberg%20", {"r_shiloh"}, id="a typed name with spaces round it, as the page lists it"
+    ),
     pytest.param(f"year=2026&session_cm_id={MAIN}&session_cm_id=999", {"r_pilar", "r_pilar_form"}, id="one unknown"),
 ]
 

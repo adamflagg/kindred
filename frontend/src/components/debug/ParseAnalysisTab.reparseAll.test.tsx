@@ -52,6 +52,7 @@ async function openAndType(name: string) {
 
 it.each([
   ['birdsong', 2, ['pilar1', 'pilar2']],
+  [' Pilar Birdsong ', 2, ['pilar1', 'pilar2']],
   ['', 6, ['pilar1', 'pilar2', 'tariq1', 'quiana1', 'quiana2', 'quiana3']],
 ])('with "%s" typed it counts %i answers and reads exactly those', async (name, count, ids) => {
   await openAndType(name)

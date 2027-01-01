@@ -185,7 +185,7 @@ describe('CohortDrillDownModal', () => {
   it.each([0, -1])('omits the grade line for grade %i', (grade) => {
     render(
       <CohortDrillDownModal
-        selfDisplayName="Emma"
+        selfDisplayName="Pilar"
         open
         kind="city"
         label="Springfield"

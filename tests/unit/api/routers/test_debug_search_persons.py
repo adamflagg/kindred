@@ -132,8 +132,8 @@ class TestSearchPersons:
     def test_says_the_nickname_it_found_a_camper_by(self, client_with_mock_pb: tuple[TestClient, MagicMock]) -> None:
         client, mock_pb = client_with_mock_pb
         teddy = _make_attendee_with_expand(1000001, "Theodore", "Winterbourne", 1000002, preferred_name="Teddy")
-        emma = _make_attendee_with_expand(1000003, "Emma", "Johnson", 1000002)
-        mock_pb.collection.return_value.get_list.return_value = MagicMock(items=[teddy, emma])
+        pilar = _make_attendee_with_expand(1000003, "Pilar", "Birdsong", 1000002)
+        mock_pb.collection.return_value.get_list.return_value = MagicMock(items=[teddy, pilar])
 
         response = client.get("/api/debug/search-persons", params={"q": "Teddy", "year": 2025})
 
