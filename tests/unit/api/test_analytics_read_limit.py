@@ -51,8 +51,8 @@ ROWS: dict[str, list[dict[str, Any]]] = {
                 "person": {
                     "id": "per1",
                     "cm_id": 9000001,
-                    "first_name": "Emma",
-                    "last_name": "Johnson",
+                    "first_name": "Pilar",
+                    "last_name": "Birdsong",
                     "preferred_name": "",
                     "retired_at": "",
                 }
@@ -239,7 +239,10 @@ async def test_a_save_does_not_wait_behind_reads() -> None:
     pb = PagingPocketBase(release=release)
     reads = [asyncio.create_task(MetricsRepository(pb).fetch_attendees(YEAR)) for _ in range(PB_READ_CONCURRENCY + 1)]
     try:
-        await asyncio.sleep(0.05)
+        async with asyncio.timeout(4):  # the reads give up waiting for `release` after five
+            while pb.reading < PB_READ_CONCURRENCY:
+                await asyncio.sleep(0.005)
+        await asyncio.sleep(0.05)  # time for a read past the limit to show itself
         assert pb.reading == PB_READ_CONCURRENCY
         await asyncio.wait_for(SessionNamesRepository(pb).write("s1", "One", "1", "One"), 2)
         assert len(pb.saved) == 1
