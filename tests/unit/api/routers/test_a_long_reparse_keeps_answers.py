@@ -14,6 +14,7 @@ from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
 from api.routers import debug
 from api.schemas.debug import Phase1OnlyRequest, Phase1OnlyResponse
+from api.schemas.pipeline_debug import RunPhase1Request
 from bunking.sync.bunk_request_processor.data.repositories.debug_parse_repository import DebugParseRepository
 from bunking.sync.bunk_request_processor.integration import batch_processor
 from bunking.sync.bunk_request_processor.integration.ai_service import ParsedResponse
@@ -211,3 +212,18 @@ async def test_with_the_ai_away_it_stops_early(pocketbase: SavingPocketBase, ai:
     assert SEASON[0] in ai.asked
     assert SEASON[-1] not in ai.asked
     assert pocketbase.results() == {i: [OLD] for i in SEASON}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("fails", "read"), [(SEASON[:2], 198), (SEASON, 0)])
+async def test_a_run_by_hand_counts_only_what_was_read(
+    pocketbase: SavingPocketBase, ai: FakeAI, fails: list[str], read: int
+) -> None:
+    """With the AI away it stops early: the answers it never asked about have failed too."""
+    pocketbase.rows["debug_parse_results"] = []
+    ai.fails = set(fails)
+
+    answer = await debug.run_phase1(RunPhase1Request(original_request_ids=SEASON), user=Mock())
+
+    assert answer.results is not None
+    assert (answer.results["parsed_count"], answer.results["failed_count"]) == (read, 200 - read)

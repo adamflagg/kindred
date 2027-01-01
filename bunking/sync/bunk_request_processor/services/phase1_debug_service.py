@@ -25,8 +25,9 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
-# How many answers are read before their results are saved: what a restart can cost. As many as the AI step takes on
-# at once, so that reading in parts is not slower.
+# How many answers are read before their results are saved: what a restart can cost. About as many as the AI step
+# takes on at once, so that little time is lost between two parts. Each part waits out its own retries, though: an AI
+# that fails now and then costs a long run up to 2.5 minutes a part.
 ANSWERS_PER_PART = MAX_BATCH_SIZE * MAX_CONCURRENT_BATCHES
 
 
