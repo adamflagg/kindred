@@ -57,7 +57,7 @@ There is no separate Settings page for the bunking team.
 All runtime values live in the `config` collection (migration `1500000011_config.js`):
 - `category`, `subcategory`, `config_key`: the dotted key split into parts, unique together
 - `value`: the stored value
-- `metadata`: data type, default value, valid range, and the name, words, heading and control the GUI shows
+- `metadata`: data type, default value, valid range, and the name, words, heading and control the GUI shows. PocketBase refuses a value outside that range (`pocketbase/rbac/setting_range_guard.go`), which can be narrower than the one in `CONFIG_SCHEMA`
 - `description`: human-readable text
 
 An admin can create and update any row except the aid application deadline, which only the API writes (migration `1500000275`). The `registration.manage` permission can write only what Manage > Registration saves: rows whose `category` is `registration`, `budget` or `session_availability` (`pocketbase/rbac/hooks.go`). Any signed-in user can read.
@@ -77,7 +77,7 @@ An admin can create and update any row except the aid application deadline, whic
 4. **Change one thing at a time**
 
 ### Configuration Guidelines
-1. **Multipliers (0-10)**: 1.0 is neutral; below 1.0 makes a source count for less, above 1.0 for more. The weights multiply with the first-pick and mutual boosts, so small changes compound.
+1. **Multipliers (request sources 0.5-3, mutual boost 1-10)**: 1.0 is neutral; below 1.0 makes a source count for less, above 1.0 for more. The weights multiply with the first-pick and mutual boosts, so small changes compound.
 2. **Penalty weights**: larger means closer to a hard constraint. A penalty large enough to dominate the objective behaves like one and can make a session hard to solve.
 
 ## Troubleshooting

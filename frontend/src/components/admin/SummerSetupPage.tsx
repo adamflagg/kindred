@@ -15,6 +15,7 @@ import { ToolbarSearch } from '../../kit/ToolbarSearch'
 import { ScaleGuideSidebar } from './ScaleGuideSidebar'
 import { SUMMER_SETUP_PATH, SUMMER_SETUP_TABS } from '../../config/summerSetup'
 import { keepSeason } from '../../utils/programUrls'
+import { rangeProblem, settingKey, settingRange } from '../../utils/settingRange'
 import { askConfirm } from '../../kit/confirm'
 import { KIT_BTN, KIT_BTN2, KIT_BTN_DANGER2 } from '../../kit/tokens'
 
@@ -69,11 +70,27 @@ export function SummerSetupPage() {
   }
 
   const saveAllChanges = async () => {
+    // The line under the box can be out of sight: a search or a closed section hides it, never the Save button.
+    for (const config of sections.flatMap((section) => section.configs)) {
+      const typed = editedValues[settingKey(config)]
+      const problem = typed === undefined ? null : rangeProblem(typed, settingRange(config))
+      if (problem) {
+        toast.error(
+          `Nothing saved. ${config.metadata?.friendly_name ?? config.config_key}: ${problem}`
+        )
+        return
+      }
+    }
     try {
       for (const [key, value] of Object.entries(editedValues)) {
         await updateConfig.mutateAsync({ key, value })
       }
-      setEditedValues({})
+      // What was typed while the save ran was not sent, so it stays.
+      setEditedValues((now) =>
+        Object.fromEntries(
+          Object.entries(now).filter(([key, value]) => value !== editedValues[key])
+        )
+      )
       toast.success(`Saved ${Object.keys(editedValues).length} changes`)
     } catch (error) {
       toast.error(`Failed to save: ${error instanceof Error ? error.message : 'Unknown error'}`)

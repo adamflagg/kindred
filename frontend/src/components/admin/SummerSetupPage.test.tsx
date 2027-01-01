@@ -4,8 +4,9 @@ import { MemoryRouter, Routes, Route } from 'react-router'
 import { afterEach, describe, it, expect, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useSolverConfig } from '../../hooks/useSolverConfig'
-import { useResetSolverConfig } from '../../hooks/useSolverConfigMutation'
+import { useResetSolverConfig, useUpdateSolverConfig } from '../../hooks/useSolverConfigMutation'
 import { ConfirmWindow } from '../../kit/ConfirmWindow'
+import toast from '../../kit/toast'
 import { SummerSetupPage } from './SummerSetupPage'
 
 // Mock useSolverConfig to avoid API calls
@@ -201,5 +202,116 @@ describe('SummerSetupPage', () => {
   it('keeps Reset to Defaults at the end of the tab row', () => {
     open('optimizer')
     expect(tabs().getByRole('button', { name: 'Reset to Defaults' })).toBeInTheDocument()
+  })
+
+  describe('a number outside its range', () => {
+    const number = (config_key: string, friendly_name: string, value: number) => ({
+      id: config_key,
+      category: 'objective',
+      subcategory: '',
+      config_key,
+      value,
+      metadata: {
+        friendly_name,
+        component_type: 'number',
+        data_type: 'float',
+        min_value: 1,
+        max_value: 10,
+      },
+    })
+    const openTwo = () => {
+      const mutateAsync = vi.fn().mockResolvedValue(undefined)
+      const loaded = vi.mocked(useSolverConfig)()
+      const update = vi.mocked(useUpdateSolverConfig)()
+      vi.mocked(useSolverConfig).mockReturnValue({
+        ...loaded,
+        data: {
+          sections: [
+            {
+              id: 's',
+              title: 'Section',
+              configs: [number('first', 'First Setting', 2), number('second', 'Second Setting', 3)],
+            },
+          ],
+        },
+      } as unknown as ReturnType<typeof useSolverConfig>)
+      vi.mocked(useUpdateSolverConfig).mockReturnValue({ ...update, mutateAsync })
+      const said = vi.spyOn(toast, 'error').mockReturnValue('')
+      restore = () => {
+        vi.mocked(useSolverConfig).mockReturnValue(loaded)
+        vi.mocked(useUpdateSolverConfig).mockReturnValue(update)
+        said.mockRestore()
+      }
+      open('optimizer')
+      return { mutateAsync, said }
+    }
+    let restore = () => {}
+    afterEach(() => {
+      restore()
+    })
+    const type = (from: string, to: string) => {
+      fireEvent.change(screen.getByDisplayValue(from), { target: { value: to } })
+    }
+    const save = () => {
+      fireEvent.click(screen.getByRole('button', { name: /^Save/ }))
+    }
+
+    it('saves nothing, a good number beside it included, and names the setting', async () => {
+      const { mutateAsync, said } = openTwo()
+      type('2', '5')
+      type('3', '50')
+      save()
+      await waitFor(() => {
+        expect(said).toHaveBeenCalledWith(
+          'Nothing saved. Second Setting: Must be a number from 1 to 10'
+        )
+      })
+      expect(mutateAsync).not.toHaveBeenCalled()
+    })
+
+    it('names a setting the search has hidden', async () => {
+      const { mutateAsync, said } = openTwo()
+      type('3', '50')
+      fireEvent.change(screen.getByPlaceholderText('Search settings...'), {
+        target: { value: 'first' },
+      })
+      save()
+      await waitFor(() => {
+        expect(said).toHaveBeenCalledWith(
+          'Nothing saved. Second Setting: Must be a number from 1 to 10'
+        )
+      })
+      expect(mutateAsync).not.toHaveBeenCalled()
+    })
+
+    it('saves once the number is inside', async () => {
+      const { mutateAsync, said } = openTwo()
+      type('3', '50')
+      type('50', '10')
+      save()
+      await waitFor(() => {
+        expect(mutateAsync.mock.calls).toEqual([[{ key: 'objective.second', value: '10' }]])
+      })
+      expect(said).not.toHaveBeenCalled()
+    })
+
+    it('keeps a number typed while the save runs', async () => {
+      const { mutateAsync } = openTwo()
+      let finish = () => {}
+      mutateAsync.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finish = resolve
+        })
+      )
+      type('2', '5')
+      save()
+      type('3', '7')
+      finish()
+      await waitFor(() => {
+        expect(screen.queryByDisplayValue('5')).toBeNull()
+      })
+      expect(screen.getByDisplayValue('7')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /^Save/ })).toHaveTextContent('Save 1')
+    })
   })
 })

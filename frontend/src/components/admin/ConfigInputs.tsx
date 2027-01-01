@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Clock, CheckCircle, XCircle, Info } from 'lucide-react'
-import { Spinner } from '../../kit/States'
+import { Spinner, StateLine } from '../../kit/States'
 import { Picker } from '../../kit/Picker'
 import { Toggle } from '../../kit/Toggle'
 import { RangeField } from '../../kit/RangeField'
 import { type SyncStatus } from '../../hooks/useSyncStatusAPI'
 import { KIT_FIELD } from '../../kit/tokens'
+import { rangeProblem, type SettingRange } from '../../utils/settingRange'
 
 // ============ INPUT COMPONENTS ============
 
@@ -76,14 +77,15 @@ export function Slider({ value, onChange, config = {} }: SliderProps) {
 export interface NumberInputProps {
   value: string | number
   onChange: (value: string) => void
-  config?: { min?: number; max?: number; step?: number; suffix?: string }
+  config?: SettingRange & { step?: number; suffix?: string }
 }
 
 export function NumberInput({ value, onChange, config = {} }: NumberInputProps) {
   const { min, max, step = 1, suffix = '' } = config
+  const problem = rangeProblem(value, config)
 
   return (
-    <div className="flex items-center gap-2">
+    <div className={`flex items-center gap-2 ${problem ? 'flex-wrap justify-end' : ''}`.trim()}>
       <input
         type="number"
         min={min}
@@ -94,6 +96,11 @@ export function NumberInput({ value, onChange, config = {} }: NumberInputProps) 
         className={`${KIT_FIELD} w-20 text-center tabular-nums`}
       />
       {suffix && <span className="text-muted-foreground text-sm">{suffix}</span>}
+      {problem && (
+        <StateLine tone="error" small className="basis-full text-right">
+          {problem}
+        </StateLine>
+      )}
     </div>
   )
 }

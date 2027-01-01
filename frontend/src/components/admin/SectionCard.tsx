@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { FoldSection } from '../../kit/CardSurface'
 import { type ConfigSection, type ConfigWithMetadata } from '../../hooks/useSolverConfig'
 import { formatSetting, SETTING_MEANINGS, standardChip } from '../../utils/settingStandard'
+import { settingKey, settingRange } from '../../utils/settingRange'
 import { Chip } from '../../kit/Chip'
 import { DarkTipCard, HelpMarkTip, HoverTip, TipCard } from '../../kit/HoverTip'
 import { COMPONENT_MAP, inferComponentType, RangeBar, TextInput, Info } from './ConfigInputs'
@@ -22,7 +23,7 @@ export function SectionCard({
   const [isExpanded, setIsExpanded] = useState(defaultExpanded)
 
   const renderConfigRow = (item: ConfigWithMetadata) => {
-    const fullKey = [item.category, item.subcategory, item.config_key].filter(Boolean).join('.')
+    const fullKey = settingKey(item)
     const editedValue = editedValues[fullKey]
     if (item.value !== null && typeof item.value === 'object') {
       console.warn(`Config row ${fullKey} has object-typed value; not rendering`)
@@ -43,8 +44,7 @@ export function SectionCard({
     const componentConfig: Record<string, unknown> = {
       ...baseConfig,
       label: item.metadata?.friendly_name ?? item.config_key,
-      ...(item.metadata?.['min_value'] != null ? { min: item.metadata['min_value'] } : {}),
-      ...(item.metadata?.['max_value'] != null ? { max: item.metadata['max_value'] } : {}),
+      ...settingRange(item),
     }
     const Component = COMPONENT_MAP[componentType as string] ?? TextInput
 
