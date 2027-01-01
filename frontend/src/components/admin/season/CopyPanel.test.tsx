@@ -485,7 +485,7 @@ describe('Max', () => {
   })
 
   it.each([
-    ['grades and Max', [] as ReturnType<typeof configRow>[]],
+    ['grades and Max', [] as Array<ReturnType<typeof configRow>>],
     // The grades are there already, so only the Max is copied.
     [
       'Max',
