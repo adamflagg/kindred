@@ -19,7 +19,7 @@ def _set(mock_config: object, key: str, value: int) -> None:
 
 def test_min_occupancy_penalty_reads_canonical_key(mock_config):
     _set(mock_config, "constraint.cabin_minimum_occupancy.penalty", 678)
-    assert min_occupancy_penalty() == 678
+    assert min_occupancy_penalty(mock_config) == 678
 
 
 def test_min_occupancy_threshold_returns_hardcoded_constant(mock_config):
@@ -34,10 +34,10 @@ def test_min_occupancy_threshold_returns_hardcoded_constant(mock_config):
     assert min_occupancy_threshold() == MIN_BUNK_OCCUPANCY == 8
 
 
-def test_min_occupancy_uses_get_instance(mock_config):
-    """The accessor must read via ConfigLoader.get_instance(), not a snapshot."""
+def test_min_occupancy_penalty_is_read_on_every_call(mock_config):
+    """The accessor keeps no value of its own: it says what the settings it is handed say now."""
     _set(mock_config, "constraint.cabin_minimum_occupancy.penalty", 1)
-    assert min_occupancy_penalty() == 1
+    assert min_occupancy_penalty(mock_config) == 1
     _set(mock_config, "constraint.cabin_minimum_occupancy.penalty", 2)
     # If the accessor cached the previous read, this would still return 1.
-    assert min_occupancy_penalty() == 2
+    assert min_occupancy_penalty(mock_config) == 2

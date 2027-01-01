@@ -450,7 +450,7 @@ class ObjectiveEvaluator:
         contributed 0 to the displayed score even though the solver was
         actively pushing toward preferred.
         """
-        penalty_per_person = min_occupancy_penalty()
+        penalty_per_person = min_occupancy_penalty(self.config)
 
         total_penalty = 0
 

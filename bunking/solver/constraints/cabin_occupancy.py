@@ -154,7 +154,7 @@ def add_cabin_minimum_occupancy_soft_penalty(
     if not bunk_is_used:
         return
 
-    penalty_weight = min_occupancy_penalty()
+    penalty_weight = min_occupancy_penalty(ctx.config)
     if penalty_weight <= 0:
         return
 

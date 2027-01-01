@@ -20,7 +20,6 @@ from typing import Any
 import pytest
 from ortools.sat.python import cp_model
 
-from bunking.config import ConfigLoader
 from bunking.solver.constraints.cabin_occupancy import (
     add_cabin_minimum_occupancy_constraints,
     add_cabin_minimum_occupancy_soft_penalty,
@@ -68,9 +67,8 @@ def _objective_evaluator_under_occupancy(occupancy: int, cfg: _Config) -> int:
     bunk_to_persons = _make_bunk_to_persons(occupancy)
     bunk_by_cm_id = {100: {"cm_id": 100, "max_size": 12}}
 
-    with ConfigLoader.use(cfg):  # type: ignore[arg-type]
-        evaluator = ObjectiveEvaluator(config=cfg)  # type: ignore[arg-type]
-        return evaluator._calculate_occupancy_penalty(bunk_to_persons, bunk_by_cm_id)
+    evaluator = ObjectiveEvaluator(config=cfg)  # type: ignore[arg-type]
+    return evaluator._calculate_occupancy_penalty(bunk_to_persons, bunk_by_cm_id)
 
 
 @pytest.mark.parametrize(
@@ -95,12 +93,13 @@ def test_objective_evaluator_charges_against_preferred(occupancy, expected_defic
 def _solver_under_occupancy(occupancy: int, cfg: _Config) -> int:
     """Solve one bunk holding ``occupancy`` campers and return its charge."""
     campers = [create_person(1000 + i, "Tariq", "Castellanos", "M", grade=5) for i in range(occupancy)]
-    ctx = build_solver_context(persons=campers, bunks=[create_bunk(100, "B-1", "M", capacity=12)])
+    ctx = build_solver_context(
+        persons=campers, bunks=[create_bunk(100, "B-1", "M", capacity=12)], config_overrides={**cfg._values}
+    )
     objective_terms: list[Any] = []
 
-    with ConfigLoader.use(cfg):  # type: ignore[arg-type]
-        bunk_is_used = add_cabin_minimum_occupancy_constraints(ctx)
-        add_cabin_minimum_occupancy_soft_penalty(ctx, objective_terms, bunk_is_used)
+    bunk_is_used = add_cabin_minimum_occupancy_constraints(ctx)
+    add_cabin_minimum_occupancy_soft_penalty(ctx, objective_terms, bunk_is_used)
 
     assert objective_terms, "the solver added no under-occupancy term"
     ctx.model.Maximize(sum(objective_terms))

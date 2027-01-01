@@ -19,18 +19,18 @@ keep working. ``constraint.grade_spread.penalty`` was removed in Phase 2 along
 with the soft grade_spread path; the threshold is now the hardcoded
 ``MAX_UNIQUE_GRADES_PER_BUNK`` constant.)
 
-All accessors use ``ConfigLoader.get_instance()`` so they pick up the
-active loader (real PocketBase-backed loader in production, a
-``MockConfigLoader`` injected via ``ConfigLoader.use(...)`` in tests).
+Each caller passes the settings its run or score was given, never the live
+``ConfigLoader.get_instance()``: the runs of a sweep share one copy, and a
+setting saved while they run must not reach them.
 """
 
 from bunking.config import ConfigLoader
 from bunking.solver.constants import MIN_BUNK_OCCUPANCY
 
 
-def min_occupancy_penalty() -> int:
+def min_occupancy_penalty(config: ConfigLoader) -> int:
     """Penalty per camper of under-occupancy deficit."""
-    return ConfigLoader.get_instance().get_int("constraint.cabin_minimum_occupancy.penalty")
+    return config.get_int("constraint.cabin_minimum_occupancy.penalty")
 
 
 def min_occupancy_threshold() -> int:
