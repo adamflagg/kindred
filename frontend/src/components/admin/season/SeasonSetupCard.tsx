@@ -77,9 +77,9 @@ export function SeasonSetupCard() {
   const [editsByYear, setEditsByYear] = useState<Readonly<Record<number, SeasonEdits>>>({})
   const [busy, setBusy] = useState<'saving' | 'copying' | null>(null)
   const [copyYear, setCopyYear] = useState<number | null>(null)
-  // The cancellation mode, with its ticks, is its season's: another season shows its own page meanwhile.
-  const [mode, setMode] = useState<{ year: number; marks: Marks } | null>(null)
-  const marking = mode?.year === year ? mode : null
+  // The ticks of each season whose cancellation mode is open: another season shows its own page meanwhile.
+  const [modes, setModes] = useState<Readonly<Record<number, Marks | undefined>>>({})
+  const marking = modes[year] ?? null
   const copyOpen = copyYear === year
   const lastYear = useCopyFromLastYear(year, copyOpen)
   const edits = editsByYear[year] ?? NO_EDITS
@@ -172,8 +172,9 @@ export function SeasonSetupCard() {
     </label>
   )
 
+  // A save ends by leaving, and can end after staff left and ticked something new: those ticks stay.
   const leaveMode = () => {
-    setMode(null)
+    setModes((all) => (all[year] === modes[year] ? { ...all, [year]: undefined } : all))
   }
 
   const page = (
@@ -196,7 +197,7 @@ export function SeasonSetupCard() {
                 return
               }
               setCopyYear(null)
-              setMode({ year, marks: NO_MARKS })
+              setModes((all) => ({ ...all, [year]: NO_MARKS }))
             }}
           >
             Cancelled sessions…
@@ -280,7 +281,8 @@ export function SeasonSetupCard() {
 
   return (
     <>
-      {refreshFailed && <FailedLine onRetry={retry} />}
+      {/* The mode says it of its own list. */}
+      {refreshFailed && marking === null && <FailedLine onRetry={retry} />}
       <section className={KIT_CARD}>
         {marking !== null && <CancellationStrip onLeave={leaveMode} />}
         <div className="border-border mb-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 border-b pb-2">
@@ -332,9 +334,9 @@ export function SeasonSetupCard() {
         ) : (
           <CancellationMode
             year={year}
-            marks={marking.marks}
+            marks={marking}
             onMarks={(marks) => {
-              setMode({ year, marks })
+              setModes((all) => ({ ...all, [year]: marks }))
             }}
             onLeave={leaveMode}
           />

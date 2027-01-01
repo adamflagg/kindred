@@ -104,10 +104,11 @@ export function CancellationMode({
   return (
     <QueryGuard
       isLoading={read.isLoading}
-      error={read.data === undefined ? read.error : null}
+      error={read.error}
       data={read.data}
       label="sessions"
       onRetry={() => void read.refetch()}
+      frame={false}
     >
       {({ sessions }) => {
         const { camp, other } = markGroups(sessions, marks, year)

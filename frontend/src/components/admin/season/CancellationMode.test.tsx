@@ -10,6 +10,7 @@ import {
   backend,
   configRow,
   factsPrice,
+  fetchWithAuth,
   markPuts,
   putPaths,
   refusePut,
@@ -207,6 +208,37 @@ describe('the mode', () => {
     showYear(2027)
     expect(await screen.findByText('1 change not saved')).toBeInTheDocument()
   })
+
+  it('keeps its ticks while the mode is opened in another season too', async () => {
+    const { user, showYear } = await openMode()
+    await user.click(tick('Session 3'))
+    showYear(2026)
+    await user.click(await screen.findByRole('button', { name: 'Cancelled sessions…' }))
+    expect(button('Leave')).toBeInTheDocument()
+    showYear(2027)
+    expect(await screen.findByText('1 change not saved')).toBeInTheDocument()
+  })
+
+  it('says so when its list could not be read again, and asks again', async () => {
+    const { user, client } = await openMode()
+    const answer = fetchWithAuth.getMockImplementation()
+    fetchWithAuth.mockImplementation(() => Promise.resolve(new Response('{}', { status: 502 })))
+    await client.invalidateQueries({ queryKey: ['cancelled-sessions'] })
+    expect(await screen.findAllByText(/The last refresh failed/)).toHaveLength(1)
+    expect(tick('Session 3')).not.toBeChecked()
+    if (answer) fetchWithAuth.mockImplementation(answer)
+    await user.click(button('Try again'))
+    await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
+  })
+
+  it('has one such line when the card could not be read again either', async () => {
+    const { client } = await openMode()
+    fetchWithAuth.mockImplementation(() => Promise.resolve(new Response('{}', { status: 502 })))
+    await client.invalidateQueries()
+    await screen.findAllByText(/The last refresh failed/)
+    await waitFor(() => expect(client.isFetching()).toBe(0))
+    expect(screen.getAllByText(/The last refresh failed/)).toHaveLength(1)
+  })
 })
 
 describe('Save', () => {
@@ -249,6 +281,28 @@ describe('Save', () => {
     await user.click(button('Save'))
     await waitFor(() => expect(toast.success).toHaveBeenCalled())
     expect(held.filter((key) => client.getQueryState(key)?.isInvalidated !== true)).toEqual([])
+  })
+
+  it('that ends late leaves the ticks made since alone', async () => {
+    const { user } = await openMode()
+    const answer = fetchWithAuth.getMockImplementation()
+    let finish = () => {}
+    const held = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    fetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'PUT') await held
+      return (await answer?.(url, init)) as unknown
+    })
+    await user.click(tick('Session 3'))
+    await user.click(button('Save'))
+    await user.click(button('Leave'))
+    await user.click(await screen.findByRole('button', { name: 'Cancelled sessions…' }))
+    await user.click(tick('Session 2'))
+    finish()
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Saved. 1 session changed'))
+    expect(screen.getByText('1 change not saved')).toBeInTheDocument()
+    expect(tick('Session 2')).toBeChecked()
   })
 
   it("a refused one says why in the server's words and keeps the ticks", async () => {

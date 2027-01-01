@@ -70,18 +70,32 @@ class SeasonCancellationsService:
 
     async def _lines(self, year: int) -> list[tuple[Any, list[Any]]]:
         """Each session with a line, and the sessions that go with it. A holder has none, nor one CampMinder no longer
-        returns (Registration lists neither), unless it is marked: then its mark must be there to take off."""
+        returns (Registration lists neither), unless it is marked: then its mark must be there to take off. Nor can it do
+        without one when Registration lists a session that goes with it, whose mark is this one's."""
         rows, holders = await asyncio.gather(self._repo.sessions(year), self._repo.holders(year))
         stored = {int(r.cm_id) for r in rows}
         companions: dict[int, list[Any]] = defaultdict(list)
         mains = []
+
+        def listed(row: Any) -> bool:
+            return not (is_retired(row) or int(row.cm_id) in holders)
+
         for row in rows:
             parent = int(getattr(row, "parent_id", 0) or 0)
             if row.session_type in _COMPANION_TYPES and parent in stored:
                 companions[parent].append(row)
-            elif is_cancelled(row) or not (is_retired(row) or int(row.cm_id) in holders):
+            else:
                 mains.append(row)
-        return [(row, companions[int(row.cm_id)]) for row in mains]
+
+        def has_line(main: Any) -> bool:
+            if is_cancelled(main) or listed(main):
+                return True
+            # A holder's all-gender session is a holder too.
+            held = int(main.cm_id) in holders
+            along = companions[int(main.cm_id)]
+            return any(listed(c) and not (held and c.session_type == AG_SESSION_TYPE) for c in along)
+
+        return [(row, companions[int(row.cm_id)]) for row in mains if has_line(row)]
 
     async def read(self, year: int) -> SeasonCancellationsOut:
         lines, enrolled = await asyncio.gather(self._lines(year), self._repo.enrolled(year))

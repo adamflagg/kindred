@@ -109,6 +109,41 @@ async def test_every_session_has_a_line_but_the_ones_that_go_with_another(pb: Fa
     assert {s.cm_id: s.cancelled_at for s in out.sessions if s.cancelled_at} == {WEEKEND: MARKED, GONE_MARKED: MARKED}
 
 
+@pytest.mark.parametrize("unlisted", ["retired", "holder"])
+async def test_a_session_on_the_card_can_always_be_marked(pb: FakePB, unlisted: str) -> None:
+    """The card lists an Adult Registration whose weekend it does not: CampMinder dropped the weekend, or it is a
+    holder. Its mark is the weekend's, so the weekend has a line then."""
+    late, adults = 9100031, 9100032
+    weekend = session(late, "Family Camp 8", "family", "08-20", retired_at=MARKED if unlisted == "retired" else "")
+    reg = session(adults, "Adult Reg 8", "family_adult", "08-20", parent_id=late)
+    pb.tables["camp_sessions"] = [*SESSIONS, weekend, reg]
+    if unlisted == "holder":
+        pb.tables["session_lineages"].append(
+            {"id": "l2", "year": YEAR, "session_cm_id": late, "lineage_key": "FAMILY:h", "role": "duplicate"}
+        )
+    assert late in [s.cm_id for s in (await service(pb).read(YEAR)).sessions]
+    await service(pb).save(YEAR, {late: True}, EDITOR)
+    assert len(pb.sent) == 1
+
+
+@pytest.mark.parametrize("gone", ["both retired", "an all-gender session of a holder"])
+async def test_what_goes_with_an_unlisted_session_and_is_not_on_the_card_gives_it_no_line(
+    pb: FakePB, gone: str
+) -> None:
+    main, along = 9100033, 9100034
+    retired = MARKED if gone == "both retired" else ""
+    pb.tables["camp_sessions"] = [
+        *SESSIONS,
+        session(main, "Session 7", "main", "08-03", retired_at=retired),
+        session(along, "AG Session 7", "ag", "08-03", parent_id=main, retired_at=retired),
+    ]
+    if not retired:
+        pb.tables["session_lineages"].append(
+            {"id": "l2", "year": YEAR, "session_cm_id": main, "lineage_key": "MAIN:h", "role": "duplicate"}
+        )
+    assert main not in [s.cm_id for s in (await service(pb).read(YEAR)).sessions]
+
+
 async def test_still_enrolled_counts_each_person_once_with_the_sessions_that_go_along(pb: FakePB) -> None:
     out = await service(pb).read(YEAR)
     enrolled = {s.cm_id: s.enrolled for s in out.sessions}
