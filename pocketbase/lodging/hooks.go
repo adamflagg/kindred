@@ -260,6 +260,7 @@ func wireHooksWith(app core.App, deps replayDeps) {
 	app.OnRecordUpdate(collectionAssignmentsDraft).BindFunc(guardDraftAssignmentGrain)
 	app.OnRecordUpdate(collectionUnits).BindFunc(guardUnitParentCycle)
 	app.OnRecordAfterUpdateSuccess(collectionIngestIssues).BindFunc(replayOnResolve(deps))
+	wireCancelledMark(app)
 	for _, name := range []string{collectionUnits, collectionAliases} {
 		app.OnRecordAfterCreateSuccess(name).BindFunc(refreshOnSave)
 		app.OnRecordAfterUpdateSuccess(name).BindFunc(refreshOnSave)

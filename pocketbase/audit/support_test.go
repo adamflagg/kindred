@@ -99,6 +99,11 @@ func buildAppSchema(t testing.TB, app core.App) {
 	units.CreateRule, units.UpdateRule, units.DeleteRule = rule(bunkingRule), rule(bunkingRule), rule(bunkingRule)
 	mustSave(t, app, units)
 
+	sessions := core.NewBaseCollection("camp_sessions")
+	sessions.Fields.Add(&core.TextField{Name: "name"}, &core.DateField{Name: "cancelled_at"})
+	sessions.UpdateRule = rule(authedRule)
+	mustSave(t, app, sessions)
+
 	// Business work: never logged unless a superuser does it.
 	bunkRequests := core.NewBaseCollection("bunk_requests")
 	bunkRequests.Fields.Add(&core.TextField{Name: "status"})

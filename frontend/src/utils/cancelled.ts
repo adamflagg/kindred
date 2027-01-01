@@ -1,0 +1,25 @@
+/**
+ * Cancelled sessions: camp never ran the session, and staff marked it on `camp_sessions.cancelled_at` (a PocketBase
+ * date, '' while the session runs; migration 1500000306). An all-gender session and an Adult Registration carry the
+ * date of the session they belong to, so no reader has to look that up.
+ *
+ * A cancelled session and its people are left out everywhere but Manage > Registration: read a list with
+ * `RUNNING_FILTER`, or pass it through `runningOnly`. What keeps reading it is on a list with the reason:
+ * cancelledSessionReaders.test.ts. The same answer on the server is api/utils/cancelled.py and, in Go,
+ * pocketbase/sync/session_cancelled.go.
+ */
+
+/** For a PocketBase filter on camp_sessions. On a table with a `session` relation: `session.${RUNNING_FILTER}`. */
+export const RUNNING_FILTER = 'cancelled_at = ""'
+
+/** A PocketBase date field is '' when unset; null and a missing field read the same. */
+export function isCancelled(cancelledAt: string | null | undefined): boolean {
+  return typeof cancelledAt === 'string' && cancelledAt.trim() !== ''
+}
+
+/** The sessions that were not cancelled, order kept. */
+export function runningOnly<T extends { cancelled_at?: string | null | undefined }>(
+  sessions: readonly T[]
+): T[] {
+  return sessions.filter((session) => !isCancelled(session.cancelled_at))
+}

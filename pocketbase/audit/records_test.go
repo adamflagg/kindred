@@ -19,6 +19,7 @@ const (
 	registrar   = "roleregistrar01"
 	cfgSolver   = "cfgsolvermaxcab"
 	cabin14     = "unitcabin140001"
+	session2    = "sessiontwo00001"
 	userRoleSam = "userrolesam0001"
 	financeRole = "rolefinance0001"
 	taylorID    = "usertaylor00001"
@@ -44,6 +45,7 @@ func seed(t testing.TB, app core.App) map[string]*core.Record {
 		"category": "solver", "config_key": "max_cabin_size", "value": 12,
 	})
 	saveRecord(t, app, "lodging_units", cabin14, map[string]any{"name": "Cabin 14", "code": "cabin-14", "beds": 8})
+	saveRecord(t, app, "camp_sessions", session2, map[string]any{"name": "Session 2"})
 	return people
 }
 
@@ -272,6 +274,18 @@ func TestRecordWritesAreAudited(t *testing.T) {
 			AfterTestFunc: func(t testing.TB, app *tests.TestApp, _ *http.Response) {
 				expect(t, onlyRow(t, app, audit.TypeSettings), map[string]string{
 					"target_label": "Cabin 14", "actor_email": staffEmail, "fields": "beds",
+				})
+			},
+		},
+		{
+			Name: "marking a session cancelled is Settings", Method: http.MethodPatch,
+			URL:            "/api/collections/camp_sessions/records/" + session2,
+			Body:           strings.NewReader(`{"cancelled_at":"2026-03-05 18:30:00.000Z"}`),
+			TestAppFactory: factory, BeforeTestFunc: as("staff"), Headers: headers,
+			ExpectedStatus: 200, ExpectedContent: []string{`"cancelled_at":"2026-03-05 18:30:00.000Z"`},
+			AfterTestFunc: func(t testing.TB, app *tests.TestApp, _ *http.Response) {
+				expect(t, onlyRow(t, app, audit.TypeSettings), map[string]string{
+					"target_label": "Session 2", "actor_email": staffEmail, "fields": "cancelled_at",
 				})
 			},
 		},

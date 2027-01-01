@@ -243,18 +243,18 @@ func (b *BaseSyncService) DeleteOrphans(
 // and a later sync that sees it again clears the marker.
 const retiredAtField = "retired_at"
 
-// RetireOrphans is DeleteOrphans for a collection some of whose orphans are retired rather than
-// deleted: retireIf decides per orphan, as in RetireOrphansGuarded. It takes no collapse guard,
-// so its one caller, sessions, never reaches it with an empty list. The collection must carry a
-// retiredAtField date field.
+// RetireOrphans is DeleteOrphans for a collection some of whose orphans are retired or kept rather
+// than deleted: decide picks each orphan's fate. It takes no collapse guard, so its one caller,
+// sessions, never reaches it with an empty list. The collection must carry a retiredAtField date
+// field.
 func (b *BaseSyncService) RetireOrphans(
 	collection string,
 	getIDFunc func(record *core.Record) (string, bool),
 	entityName string,
 	filter string,
-	retireIf func(record *core.Record) bool,
+	decide func(record *core.Record) orphanFate,
 ) error {
-	return b.deleteOrphans(collection, getIDFunc, entityName, filter, nil, retireOrDelete(retireIf), false)
+	return b.deleteOrphans(collection, getIDFunc, entityName, filter, nil, decide, false)
 }
 
 // RetireOrphansGuarded is DeleteOrphansGuarded for a collection some of whose orphans are retired
@@ -282,11 +282,11 @@ const (
 	orphanDelete orphanFate = iota
 	orphanRetire
 	// orphanKeep leaves the row live and unwritten: a closed season's orphan something still
-	// references (retireUnreferencedOrphans).
+	// references (retireUnreferencedOrphans), and a cancelled session (sessionFate).
 	orphanKeep
 )
 
-// retireOrDelete is RetireOrphans' retireIf as a fate: retire what it picks, delete the rest.
+// retireOrDelete is RetireOrphansGuarded's retireIf as a fate: retire what it picks, delete the rest.
 func retireOrDelete(retireIf func(record *core.Record) bool) func(*core.Record) orphanFate {
 	return func(record *core.Record) orphanFate {
 		if retireIf(record) {

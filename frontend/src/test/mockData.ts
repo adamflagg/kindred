@@ -40,6 +40,7 @@ export const mockSession = (overrides?: Partial<Session>): Session => ({
   start_grade_id: 0,
   tiny_name: '',
   retired_at: '',
+  cancelled_at: '',
   collectionId: 'camp_sessions',
   collectionName: Collections.CampSessions,
   created: autoDate('2024-01-01T00:00:00Z'),

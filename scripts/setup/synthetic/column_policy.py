@@ -198,6 +198,7 @@ TABLE_POLICY: dict[str, dict[str, str]] = {
         **_keep(
             "year",
             "retired_at",
+            "cancelled_at",
             "name",
             "session_type",
             "session_group",

@@ -609,6 +609,8 @@ nightly sync stops deleting what CampMinder stops returning.
   not count: a debug trace, and an enrollment snapshot that counted nobody (the nightly snapshot writes
   one for every session, enrolled or not). A session nothing references is a season-setup draft and is
   still deleted. If the reference check itself fails, the session is retired.
+  **A session staff marked cancelled (`camp_sessions.cancelled_at`) is kept as it is**, in an open season and a
+  closed one: neither deleted nor retired (`sessionFate`), so taking the mark off brings all of it back.
   `TestSessionReferenceListCoversTheBootedSchema` (CI's "Session reference list agreement" step) fails a
   new session-id field the list does not classify.
 - **Un-retire is automatic.** A run that sees the row again clears `retired_at`, in an open season
