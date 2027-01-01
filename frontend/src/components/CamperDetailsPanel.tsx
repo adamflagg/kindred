@@ -30,6 +30,7 @@ import {
   isAtCampSessionType,
   isQuestSessionType,
   isAgChildOf,
+  isAgSession,
 } from '../utils/sessionTypePredicates'
 import { currentYearCabin } from '../hooks/camper/teenCabinLabel'
 import type {
@@ -205,6 +206,7 @@ interface CurrentEnrollment {
   sessionCmId: number
   parentId: number
   bunkName: string | null
+  bunkCmId: number | null
   /** The session's `start_date` — a past year's age is read at it (ruling 2026-09-24). */
   startDate?: string
   /**
@@ -368,6 +370,7 @@ export default function CamperDetailsPanel({
         return {
           camper: toAppCamper(person, dummyAttendee),
           enrollments: [] as CurrentEnrollment[],
+          attended: [] as CurrentEnrollment[],
           retiredAt: person.retired_at,
         }
       }
@@ -391,6 +394,7 @@ export default function CamperDetailsPanel({
         const sess = expAtt?.session ?? null
 
         let bunkName: string | null = null
+        let bunkCmId: number | null = null
         let assignment = null
         if (att.session) {
           const assignments = await pb.collection('bunk_assignments').getFullList({
@@ -400,6 +404,7 @@ export default function CamperDetailsPanel({
           assignment = assignments.length > 0 ? assignments[0] : null
           const expAssign = assignment?.expand as { bunk?: ExpandedBunk } | undefined
           bunkName = expAssign?.bunk?.name ?? null
+          bunkCmId = expAssign?.bunk?.cm_id ?? null
         }
 
         enrollments.push({
@@ -408,6 +413,7 @@ export default function CamperDetailsPanel({
           sessionCmId: sess?.cm_id ?? 0,
           parentId: sess?.parent_id ?? 0,
           bunkName,
+          bunkCmId,
           ...(sess?.start_date && { startDate: sess.start_date }),
           attendeeStatus: att.status,
         })
@@ -442,7 +448,12 @@ export default function CamperDetailsPanel({
       })
 
       // PERSON-RETIRE (OD-08): the footer's CampMinder link becomes a label for a person CampMinder no longer returns.
-      return { camper, enrollments: visibleEnrollments, retiredAt: person.retired_at }
+      return {
+        camper,
+        enrollments: visibleEnrollments,
+        attended: enrollments,
+        retiredAt: person.retired_at,
+      }
     },
   })
 
@@ -510,8 +521,8 @@ export default function CamperDetailsPanel({
   ])
   // ── The cabin on screen ──────────────────────────────────────────────────
   // The marks are judged on one session's cabins, in a scenario or in CampMinder, and the cabin named above them has
-  // to be from the same place. The board passes it; for any other caller it is read from the scenario. Undefined: no
-  // scenario, so CampMinder's stands.
+  // to be from the same place. The board passes it; for any other caller it is read from the scenario, or is that
+  // session's own in CampMinder.
   const {
     getSatisfiedRequestInfo,
     satisfactionBehind,
@@ -524,15 +535,29 @@ export default function CamperDetailsPanel({
     isAtCampSessionType(e.sessionType) &&
     (e.sessionCmId === marksSessionCmId ||
       (e.sessionType !== 'embedded' && e.parentId === marksSessionCmId))
+  // The camper's own rows for it, from before an all-gender one was folded into its main session: a cancelled main session has no
+  // cabin, and the all-gender one they moved to has.
+  const boardEnrollments = toDisplayList(
+    filterEnrollmentsByStatus(
+      (camperData?.attended ?? []).filter(isOnBoard),
+      (e) => e.attendeeStatus
+    )
+  )
   const scenarioToRead = assignedBunkCmId === undefined ? (marksScenarioId ?? null) : null
   const scenarioCabins = useScenarioCabins(journeyPersonCmId, currentYear, scenarioToRead)
   // A camper of another session, opened from a request or the friend graph, is not in this scenario at all.
-  const readsScenario = scenarioToRead !== null && allEnrollments.some(isOnBoard)
-  const cabinUnread = readsScenario && scenarioCabins.isLoadingError
-  const scenarioCabin = scenarioCabins.data?.find((cabin) =>
-    allEnrollments.some((e) => isOnBoard(e) && e.sessionCmId === cabin.sessionCmId)
-  )
-  const cabinOnScreen = readsScenario ? (scenarioCabin?.bunkName ?? null) : assignedBunkName
+  const readsScenario = scenarioToRead !== null && boardEnrollments.length > 0
+  // Also while Try again is asking: the line stays up, and the panel with it.
+  const cabinUnread =
+    readsScenario && scenarioCabins.data === undefined && scenarioCabins.errorUpdateCount > 0
+  const readCabin = (
+    readsScenario
+      ? boardEnrollments.map((e) =>
+          scenarioCabins.data?.find((cabin) => cabin.sessionCmId === e.sessionCmId)
+        )
+      : boardEnrollments
+  ).find((cabin) => cabin?.bunkCmId != null)
+  const cabinOnScreen = readsScenario ? (readCabin?.bunkName ?? null) : assignedBunkName
   // Show enrolled sessions only; if none enrolled, show best non-enrolled as fallback
   const currentEnrollments = toDisplayList(
     filterEnrollmentsByStatus(allEnrollments, (e) => e.attendeeStatus)
@@ -682,7 +707,7 @@ export default function CamperDetailsPanel({
     siblingsStale ||
     originalStale ||
     journeyStale ||
-    scenarioCabins.isRefetchError
+    (readsScenario && scenarioCabins.isRefetchError)
   const retryFailedReads = useRetryFailedReads()
 
   // Trigger close - for embedded mode, call directly; for slide panel, start exit animation
@@ -817,8 +842,8 @@ export default function CamperDetailsPanel({
   // JSDoc on the 4-state SatisfactionStatus.
   //
   // A request filed for the camper's other session gets no mark: this board does not hold that session's cabins, and
-  // the server answers only for its own. Its all-gender sessions are on it. A session the read does not know is
-  // judged here, as before.
+  // the server answers only for its own. Its all-gender sessions are on it. A session the read does not know, or an
+  // all-gender one without a stored main session (the board finds those by name), is judged here.
   const { data: yearSessions } = useQuery({
     ...boardYearSessionsQuery(currentYear),
     enabled: hasClientView && bunkRequests.some((r) => r.session_id !== openedFromSessionCmId),
@@ -830,7 +855,8 @@ export default function CamperDetailsPanel({
     for (const req of bunkRequests) {
       const its = yearSessions?.find((s) => s.cm_id === req.session_id)
       const board = { cm_id: openedFromSessionCmId ?? req.session_id }
-      if (its && its.cm_id !== board.cm_id && !isAgChildOf(its, board)) continue
+      const noParent = its && isAgSession(its) && agParentCmId(its) === undefined
+      if (its && its.cm_id !== board.cm_id && !isAgChildOf(its, board) && !noParent) continue
       const targetBunkCmId =
         req.requestee_id && req.requestee_id > 0
           ? (getBunkForPerson?.(req.requestee_id) ?? null)
@@ -875,13 +901,13 @@ export default function CamperDetailsPanel({
 
   // Prefer scenario-aware assignment from the parent (e.g. BunkingBoardByArea
   // passes the active scenario's bunk), where null means unassigned in that
-  // scenario, then the one read from the scenario. Without a scenario, a caller
-  // that passes nothing gets the live PB assignment.
-  const effectiveAssignedBunkCmId = readsScenario
-    ? (scenarioCabin?.bunkCmId ?? null)
-    : assignedBunkCmId === undefined
-      ? (camper?.assigned_bunk_cm_id ?? null)
-      : assignedBunkCmId
+  // scenario, then the one read for the session the marks are of. A camper of
+  // another session gets their live PB assignment.
+  const readBunkCmId =
+    boardEnrollments.length > 0
+      ? (readCabin?.bunkCmId ?? null)
+      : (camper?.assigned_bunk_cm_id ?? null)
+  const effectiveAssignedBunkCmId = assignedBunkCmId === undefined ? readBunkCmId : assignedBunkCmId
 
   // Compute satisfaction info once — both bucketByRequestId and camperAlerts consume it.
   const satInfo = useMemo(
@@ -910,7 +936,7 @@ export default function CamperDetailsPanel({
   )
 
   // Loading state
-  if (camperLoading || scenarioCabins.isLoading) {
+  if (camperLoading || (readsScenario && scenarioCabins.isLoading && !cabinUnread)) {
     return embedded ? (
       <LoadingBlock />
     ) : (

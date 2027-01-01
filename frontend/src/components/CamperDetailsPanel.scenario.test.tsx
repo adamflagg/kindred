@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import CamperDetailsPanel from './CamperDetailsPanel'
 import { BunkRequestProvider } from '../providers/BunkRequestProvider'
 import CamperPopout from '../pages/CamperPopout'
+import { emptyCamperSatisfaction } from '../types/satisfaction'
 
 const PILAR = 1000001
 const EMMA = 1000002
@@ -51,8 +52,10 @@ const QUEST = session(1030, 'Session 2 Quest', 'quest', 1002)
 
 const world = vi.hoisted(() => ({
   enrolled: [] as unknown[],
+  sessions: [] as unknown[],
+  unmet: false,
   live: {},
-  scenarioRows: [] as unknown[],
+  scenarioRows: [] as unknown[] | Promise<unknown[]>,
   scenarioDown: false,
   requests: [] as unknown[],
   openScenario: null as { id: string; session_cm_id: number } | null,
@@ -70,6 +73,14 @@ const enrol = (...sessions: SessionRow[]) => {
     expand: { person: pilar, session: s },
   }))
 }
+const cancelled = (s: SessionRow) => ({
+  id: `a-${s.id}`,
+  person_id: PILAR,
+  session: s.id,
+  status: 'cancelled',
+  status_id: 4,
+  expand: { person: pilar, session: s },
+})
 const placed = (s: SessionRow, name: string | null, cm_id = 7777) => ({
   id: `d-${s.id}`,
   session: s.id,
@@ -95,7 +106,7 @@ vi.mock('../lib/pocketbase', () => {
       case 'attendees':
         return Promise.resolve(world.enrolled)
       case 'camp_sessions':
-        return Promise.resolve([SESSION_2, SESSION_3, AG_2, QUEST])
+        return Promise.resolve(world.sessions)
       case 'bunk_assignments': {
         const cabin = Object.entries(world.live).find(([id]) => filter.includes(`"${id}"`))?.[1]
         return Promise.resolve(cabin ? [{ expand: { bunk: { name: cabin, cm_id: 1 } } }] : [])
@@ -139,7 +150,10 @@ vi.mock('../hooks/useApiWithAuth', () => ({
   useApiWithAuth: () => ({
     fetchWithAuth: (url: string) => {
       if (url.startsWith('/api/satisfaction')) world.asked.push(url)
-      return Promise.resolve(new Response('{"campers":{}}'))
+      const her = emptyCamperSatisfaction(PILAR)
+      her.counted_totals.material_parent.total = 1
+      her.flags.parent_min_one_violation = true
+      return Promise.resolve(Response.json({ campers: world.unmet ? { [PILAR]: her } : {} }))
     },
   }),
 }))
@@ -153,6 +167,8 @@ vi.mock('../contexts/LockGroupContext', () => ({
 
 beforeEach(() => {
   enrol(SESSION_2)
+  world.sessions = [SESSION_2, SESSION_3, AG_2, QUEST]
+  world.unmet = false
   world.live = { s1002: 'Bunk Oak', s1020: 'Bunk Oak', s1003: 'Bunk Elm' }
   world.scenarioRows = []
   world.scenarioDown = false
@@ -241,6 +257,15 @@ describe('a panel whose caller does not know the cabin (the graph windows, Reque
     ])
   })
 
+  it('alerts by the all-gender cabin of a camper who cancelled the main session', async () => {
+    enrol(AG_2)
+    world.enrolled.push(cancelled(SESSION_2))
+    world.scenarioRows = [placed(AG_2, 'Bunk Birch')]
+    world.unmet = true
+    openPanel({ openedFromSessionCmId: SESSION_2.cm_id })
+    expect(await screen.findByText('1 parent request, none satisfied')).toBeInTheDocument()
+  })
+
   it.each([
     ['has no row for her', []],
     ['has her row without a cabin', [placed(SESSION_2, null)]],
@@ -280,9 +305,37 @@ describe('a panel whose caller does not know the cabin (the graph windows, Reque
     expect((await strip()).queryByText(/Bunk Oak|unassigned/)).toBeNull()
 
     world.scenarioDown = false
-    world.scenarioRows = [placed(SESSION_2, 'Bunk Birch')]
+    const answer = Promise.withResolvers<unknown[]>()
+    world.scenarioRows = answer.promise
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(world.filters).toHaveLength(2))
+    // The rest of the panel stays while it asks again, and still names no cabin.
+    expect(screen.getByText(/Couldn't load the scenario's cabin/)).toBeInTheDocument()
+    expect((await strip()).queryByText(/Bunk Oak|unassigned/)).toBeNull()
+    answer.resolve([placed(SESSION_2, 'Bunk Birch')])
     await waitFor(async () => expect((await strip()).getByText(/Bunk Birch/)).toBeInTheDocument())
+  })
+})
+
+describe("CampMinder's board, for a camper in two sessions", () => {
+  const ALERT = '1 parent request, none satisfied'
+  beforeEach(() => {
+    enrol(SESSION_3, SESSION_2)
+    world.unmet = true
+  })
+
+  it('alerts by the cabin of the session the marks are of', async () => {
+    world.live = { s1002: 'Bunk Oak' }
+    openPanel({ openedFromSessionCmId: SESSION_2.cm_id })
+    expect(await screen.findByText(ALERT)).toBeInTheDocument()
+  })
+
+  it('does not alert by the cabin of the other one', async () => {
+    world.live = { s1003: 'Bunk Elm' }
+    openPanel({ openedFromSessionCmId: SESSION_2.cm_id })
+    await strip()
+    await waitFor(() => expect(world.asked).toHaveLength(1))
+    expect(screen.queryByText(ALERT)).toBeNull()
   })
 })
 
@@ -331,5 +384,15 @@ describe("a request filed for the camper's other session", () => {
     world.requests = [friendRequest('ag', 1020)]
     openPanel(onBoard)
     expect(await screen.findByText('Unmet')).toBeInTheDocument()
+  })
+
+  it('is marked when it is an all-gender session CampMinder gave no main session', async () => {
+    const orphan = { ...AG_2, parent_id: 0 }
+    world.sessions = [SESSION_2, SESSION_3, orphan]
+    enrol(orphan)
+    world.requests = [friendRequest('ag', 1020), friendRequest('there', 1003)]
+    openPanel(onBoard)
+    expect(await screen.findAllByText('Emma Johnson')).toHaveLength(2)
+    await waitFor(() => expect(screen.getAllByText('Unmet')).toHaveLength(1))
   })
 })
