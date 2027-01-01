@@ -6,10 +6,9 @@ Tests verify:
   Task 7 — run-result stats are scored against the FULL merged board
 """
 
-from typing import Any, ClassVar
+from typing import Any
 from unittest.mock import MagicMock
 
-from bunking.config import ConfigLoader
 from bunking.models_v2 import (
     DirectBunk,
     DirectBunkRequest,
@@ -59,23 +58,6 @@ def _bunk(cm_id: int, name: str | None = None) -> DirectBunk:
     )
 
 
-class _ZeroPenaltyLoader:
-    """Stub ConfigLoader that zeros all penalties."""
-
-    _values: ClassVar[dict[str, int]] = {
-        "constraint.cabin_minimum_occupancy.penalty": 0,
-        "constraint.grade_spread.penalty": 0,
-    }
-
-    def get_int(self, key: str, default: int | None = None) -> int:
-        v = self._values.get(key)
-        return int(v) if v is not None else (default if default is not None else 0)
-
-    def get_float(self, key: str, default: float | None = None) -> float:
-        v = self._values.get(key)
-        return float(v) if v is not None else (default if default is not None else 0.0)
-
-
 def _make_cfg() -> Any:
     """Canonical MagicMock config used across partial-resolve unit tests."""
     cfg = MagicMock()
@@ -114,8 +96,7 @@ def test_solver_excludes_locked_entities_from_model() -> None:
         locked_bunks={3001: [1, 2]},
     )
 
-    with ConfigLoader.use(_ZeroPenaltyLoader()):  # type: ignore[arg-type]
-        solver = DirectBunkingSolver(inp, _make_cfg())
+    solver = DirectBunkingSolver(inp, _make_cfg())
 
     # Model only sees the unlocked camper and bunk
     assert set(solver.person_ids) == {3}
@@ -149,8 +130,7 @@ def test_output_contains_frozen_plus_working() -> None:
         locked_bunks={3001: [1, 2]},
     )
 
-    with ConfigLoader.use(_ZeroPenaltyLoader()):  # type: ignore[arg-type]
-        out = DirectBunkingSolver(inp, _make_cfg()).solve(time_limit_seconds=5)
+    out = DirectBunkingSolver(inp, _make_cfg()).solve(time_limit_seconds=5)
 
     assert out is not None
     placed = {(a.person_cm_id, a.bunk_cm_id) for a in out.assignments}
@@ -191,8 +171,7 @@ def test_run_stats_score_full_board_including_locked_requests() -> None:
         locked_bunks={3001: [1, 2]},
     )
 
-    with ConfigLoader.use(_ZeroPenaltyLoader()):  # type: ignore[arg-type]
-        out = DirectBunkingSolver(inp, _make_cfg()).solve(time_limit_seconds=5)
+    out = DirectBunkingSolver(inp, _make_cfg()).solve(time_limit_seconds=5)
 
     assert out is not None
     # r1 (bunk_with between frozen campers 1 and 2) must be satisfied by the freeze

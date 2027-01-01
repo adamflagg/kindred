@@ -2,58 +2,28 @@
 
 `mock_config` mirrors the proven fixture in
 tests/unit/solver/test_satvar_unification.py: a MagicMock ConfigLoader that
-forwards every typed getter to its `default=`, plus a _PenaltyStubLoader
-installed via ConfigLoader.use() so penalty helpers in penalties.py that call
-ConfigLoader.get_instance() directly work without a real PocketBase
-connection.
+forwards every typed getter to its `default=`.
 
 Lives in this conftest so future integration tests under
 tests/integration/solver/ can opt in; test_satvar_predicate_alignment.py is
 the current consumer. The sibling test_short_session_feasible.py keeps its own
-variant — it runs the full solve()+scoring path and injects the mock itself as
-the ConfigLoader singleton, which the shallow _PenaltyStubLoader here does not
-cover.
+variant.
 """
 
-from collections.abc import Generator
-from typing import Any, ClassVar
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
 
-from bunking.config import ConfigLoader
-
-
-class _PenaltyStubLoader:
-    """Provides only the keys that penalties.py reads via
-    ConfigLoader.get_instance(), returning sensible zero/stub values."""
-
-    # Extend when penalty helpers start reading new key types via
-    # ConfigLoader.get_instance().
-    _values: ClassVar[dict[str, int]] = {
-        "constraint.cabin_minimum_occupancy.penalty": 0,
-        "constraint.grade_spread.penalty": 0,
-    }
-
-    def get_int(self, key: str, default: int | None = None) -> int:
-        v = self._values.get(key)
-        return int(v) if v is not None else (default if default is not None else 0)
-
-    def get_float(self, key: str, default: float | None = None) -> float:
-        v = self._values.get(key)
-        return float(v) if v is not None else (default if default is not None else 0.0)
-
 
 @pytest.fixture
-def mock_config() -> Generator[Any]:
+def mock_config() -> Any:
     """ConfigLoader mock that forwards every typed getter to its `default=`.
 
-    Also installs a _PenaltyStubLoader via ConfigLoader.use() so that penalty
-    helpers (penalties.py) that call ConfigLoader.get_instance() directly work
-    without a real ConfigLoader. With get_soft_constraint_weight pinned to 0,
-    soft penalties are inert and the solver only enforces hard constraints
-    (assignment, capacity, min-occupancy, grade_spread, grade_adjacency,
-    session_boundary, gender, parent_paramount).
+    With get_soft_constraint_weight pinned to 0, soft penalties are inert and
+    the solver only enforces hard constraints (assignment, capacity,
+    min-occupancy, grade_spread, grade_adjacency, session_boundary, gender,
+    parent_paramount).
     """
     cfg = MagicMock()
 
@@ -86,5 +56,4 @@ def mock_config() -> Generator[Any]:
     cfg.get_bool.side_effect = _get_bool
     cfg.get_soft_constraint_weight.side_effect = _get_soft_constraint_weight
 
-    with ConfigLoader.use(_PenaltyStubLoader()):  # type: ignore[arg-type]
-        yield cfg
+    return cfg

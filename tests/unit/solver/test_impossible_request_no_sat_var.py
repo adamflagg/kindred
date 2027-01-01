@@ -14,13 +14,11 @@ Phase B switches the loop source to ``self.possible_requests`` (which
 pinned-to-0 var and freeing the slot.
 """
 
-from collections.abc import Generator
-from typing import Any, ClassVar
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
 
-from bunking.config import ConfigLoader
 from bunking.solver.direct_solver import DirectBunkingSolver
 from tests.unit.solver.impossibility.conftest import (
     make_bunk,
@@ -30,26 +28,8 @@ from tests.unit.solver.impossibility.conftest import (
 )
 
 
-class _PenaltyStubLoader:
-    """Mirrors the stub in test_satvar_unification.py — penalty accessors
-    that read via ``ConfigLoader.get_instance()`` need a real-ish object."""
-
-    _values: ClassVar[dict[str, int]] = {
-        "constraint.cabin_minimum_occupancy.penalty": 0,
-        "constraint.grade_spread.penalty": 0,
-    }
-
-    def get_int(self, key: str, default: int | None = None) -> int:
-        v = self._values.get(key)
-        return int(v) if v is not None else (default if default is not None else 0)
-
-    def get_float(self, key: str, default: float | None = None) -> float:
-        v = self._values.get(key)
-        return float(v) if v is not None else (default if default is not None else 0.0)
-
-
 @pytest.fixture
-def mock_config() -> Generator[Any]:
+def mock_config() -> Any:
     cfg = MagicMock()
 
     def _get_constraint(constraint_type: str, param: str, default: Any = None) -> Any:
@@ -85,8 +65,7 @@ def mock_config() -> Generator[Any]:
     cfg.get_priority.side_effect = _get_priority
     cfg.get_soft_constraint_weight.side_effect = _get_soft_constraint_weight
 
-    with ConfigLoader.use(_PenaltyStubLoader()):  # type: ignore[arg-type]
-        yield cfg
+    return cfg
 
 
 def test_cross_session_bunk_with_produces_no_sat_var(mock_config: Any) -> None:

@@ -15,7 +15,6 @@ from typing import Any
 import pytest
 from ortools.sat.python import cp_model
 
-from bunking.config import ConfigLoader
 from bunking.models_v2 import (
     DirectBunkAssignment,
     DirectBunkRequest,
@@ -200,9 +199,8 @@ def _compare(
 ) -> tuple[SolverParts, ObjectiveBreakdown]:
     """Assert every part agrees, then hand both back for the test's own numbers."""
     config = config or MinimalConfigLoader({"constraint.cabin_minimum_occupancy.penalty": 50})
-    with ConfigLoader.use(config):  # type: ignore[arg-type]
-        solved = _solve(monkeypatch, session, config, placement)
-        score = evaluate_solver_input(_placed(session, solved.placement), config)  # type: ignore[arg-type]
+    solved = _solve(monkeypatch, session, config, placement)
+    score = evaluate_solver_input(_placed(session, solved.placement), config)  # type: ignore[arg-type]
 
     charges = dict(score.penalties)
     assert score.request_satisfaction_score == solved.requests

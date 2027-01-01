@@ -5,45 +5,20 @@ returns True iff solving the same input with allow_overflow=True is feasible.
 This is the gate that decides whether the smart orchestrator auto-runs pass 2.
 """
 
-from collections.abc import Generator
-from typing import Any, ClassVar
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
 
-from bunking.config import ConfigLoader
 from bunking.solver.constants import DEFAULT_BUNK_CAPACITY
 from bunking.solver.direct_solver import probe_capacity_relaxation_feasible
 
 from .conftest import FICTIONAL_CAMPER_NAMES, build_direct_solver_input, create_bunk, create_person
 
 
-class _PenaltyStubLoader:
-    """Match the stub pattern used by tests/unit/solver/test_partial_resolve_placement.py.
-
-    Code paths that call ConfigLoader.get_instance() directly bypass the
-    config passed to DirectBunkingSolver; ConfigLoader.use(stub) swaps the
-    singleton so those paths see consistent zeros.
-    """
-
-    _values: ClassVar[dict[str, int]] = {
-        "constraint.cabin_minimum_occupancy.penalty": 0,
-        "constraint.grade_spread.penalty": 0,
-    }
-
-    def get_int(self, key: str, default: int | None = None) -> int:
-        v = self._values.get(key)
-        return int(v) if v is not None else (default if default is not None else 0)
-
-    def get_float(self, key: str, default: float | None = None) -> float:
-        v = self._values.get(key)
-        return float(v) if v is not None else (default if default is not None else 0.0)
-
-
 @pytest.fixture
-def mock_config() -> Generator[Any]:
-    """Minimal stub config — mirrors test_partial_resolve_placement.py exactly,
-    including the ConfigLoader.use() context manager to override the singleton."""
+def mock_config() -> Any:
+    """Minimal stub config — mirrors test_partial_resolve_placement.py exactly."""
     cfg = MagicMock()
 
     def _get_constraint(constraint_type: str, param: str, default: Any = None) -> Any:
@@ -58,8 +33,7 @@ def mock_config() -> Generator[Any]:
     cfg.get_bool.side_effect = lambda key, default=None: default if default is not None else False
     cfg.get_soft_constraint_weight.side_effect = lambda name: 0
 
-    with ConfigLoader.use(_PenaltyStubLoader()):  # type: ignore[arg-type]
-        yield cfg
+    return cfg
 
 
 class TestCapacityProbe:

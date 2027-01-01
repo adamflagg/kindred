@@ -4,35 +4,18 @@ The camp season rolls over on Oct 15, so the primary season can differ from the
 calendar year and from ``CAMPMINDER_SEASON_ID``. A stale global must not leak in.
 """
 
-from collections.abc import Generator
-from typing import Any, ClassVar
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
 
-from bunking.config import ConfigLoader
 from bunking.solver.direct_solver import DirectBunkingSolver
 
 from .conftest import FICTIONAL_CAMPER_NAMES, build_direct_solver_input, create_bunk, create_person
 
 
-class _ZeroPenaltyLoader:
-    _values: ClassVar[dict[str, int]] = {
-        "constraint.cabin_minimum_occupancy.penalty": 0,
-        "constraint.grade_spread.penalty": 0,
-    }
-
-    def get_int(self, key: str, default: int | None = None) -> int:
-        v = self._values.get(key)
-        return int(v) if v is not None else (default if default is not None else 0)
-
-    def get_float(self, key: str, default: float | None = None) -> float:
-        v = self._values.get(key)
-        return float(v) if v is not None else (default if default is not None else 0.0)
-
-
 @pytest.fixture
-def mock_config() -> Generator[Any]:
+def mock_config() -> Any:
     cfg = MagicMock()
     cfg.get_constraint.side_effect = lambda t, p, default=None: (
         2 if (t, p) == ("grade_spread", "max_spread") else (default or 0)
@@ -42,8 +25,7 @@ def mock_config() -> Generator[Any]:
     cfg.get_str.side_effect = lambda key, default=None: "hard" if "grade_spread.mode" in key else (default or "")
     cfg.get_bool.side_effect = lambda key, default=None: default if default is not None else False
     cfg.get_soft_constraint_weight.side_effect = lambda name: 0
-    with ConfigLoader.use(_ZeroPenaltyLoader()):  # type: ignore[arg-type]
-        yield cfg
+    return cfg
 
 
 def _campers(n: int) -> list[Any]:

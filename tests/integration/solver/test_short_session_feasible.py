@@ -12,7 +12,6 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from bunking.config import ConfigLoader
 from bunking.solver.direct_solver import DirectBunkingSolver
 from bunking.solver.impossibility import validate_impossibility
 from tests.unit.solver.impossibility.conftest import (
@@ -157,18 +156,11 @@ def test_solver_returns_feasible_with_predicate_active(mock_config):
 
     DirectBunkingSolver.solve() returns DirectSolverOutput | None.
     None indicates the solver failed (INFEASIBLE, MODEL_INVALID, or UNKNOWN).
-
-    Some penalty functions (min_occupancy_penalty, grade_spread_penalty) use
-    ConfigLoader.get_instance() directly instead of the injected config, so
-    we inject the mock as the singleton for the duration of the solve.
     """
     input_data = _build_scenario()
 
-    # Inject mock as the ConfigLoader singleton so that penalty functions
-    # that call ConfigLoader.get_instance() also return clean integers.
-    with ConfigLoader.use(mock_config):
-        solver = DirectBunkingSolver(input_data, mock_config)
-        result = solver.solve()
+    solver = DirectBunkingSolver(input_data, mock_config)
+    result = solver.solve()
 
     assert result is not None, (
         "solver.solve() returned None (INFEASIBLE/failure). "

@@ -4,49 +4,23 @@ Implementation must conform to these tests, not the other way around.
 """
 
 import time
-from typing import Any, ClassVar
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
 from ortools.sat.python import cp_model
 
-from bunking.config import ConfigLoader
 from bunking.models_v2 import DirectBunk, DirectPerson, DirectSolverInput
 from bunking.solver.callbacks import BestBoundCallback, SolverProgressCallback
 from bunking.solver.direct_solver import DirectBunkingSolver
 from bunking.solver.logging import ConstraintLogger
 
 
-class _PenaltyStubLoader:
-    """Provides the keys that penalties.py reads via ConfigLoader.get_instance().
-
-    Mirrors the stub in tests/unit/solver/test_satvar_unification.py — the
-    pattern is established there and must stay in sync with it.
-    """
-
-    _values: ClassVar[dict[str, int]] = {
-        "constraint.cabin_minimum_occupancy.penalty": 0,
-        "constraint.grade_spread.penalty": 0,
-    }
-
-    def get_int(self, key: str, default: int | None = None) -> int:
-        v = self._values.get(key)
-        return int(v) if v is not None else (default if default is not None else 0)
-
-    def get_float(self, key: str, default: float | None = None) -> float:
-        v = self._values.get(key)
-        return float(v) if v is not None else (default if default is not None else 0.0)
-
-
 @pytest.fixture
 def mock_config() -> MagicMock:
     """ConfigLoader mock returning typed defaults.
 
-    Returns the mock config object directly (no `yield`). The companion
-    `ConfigLoader.use(_PenaltyStubLoader())` context — needed so `penalties.py`
-    helpers that call `ConfigLoader.get_instance()` directly do not require a
-    real PocketBase — is installed inline in the test body, not in this
-    fixture. The side-effect stubs mirror the proven config mocks in
+    The side-effect stubs mirror the proven config mocks in
     tests/integration/solver/test_short_session_feasible.py and
     tests/unit/solver/test_satvar_unification.py.
     """
@@ -123,9 +97,8 @@ def _two_bunk_input() -> DirectSolverInput:
 
 
 def test_multibunk_solve_populates_tier2_stats(mock_config: MagicMock) -> None:
-    with ConfigLoader.use(_PenaltyStubLoader()):  # type: ignore[arg-type]
-        solver = DirectBunkingSolver(input_data=_two_bunk_input(), config_service=mock_config)
-        result = solver.solve(time_limit_seconds=5)
+    solver = DirectBunkingSolver(input_data=_two_bunk_input(), config_service=mock_config)
+    result = solver.solve(time_limit_seconds=5)
     assert result is not None
     stats = result.stats
     # The multi-bunk solve path wires both capture surfaces.

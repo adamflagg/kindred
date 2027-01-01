@@ -5,13 +5,11 @@ shared between parent_paramount (hard MP constraint) and add_objective via
 the canonical `solver.request_satisfied_vars` map.
 """
 
-from collections.abc import Generator
-from typing import Any, ClassVar
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
 
-from bunking.config import ConfigLoader
 from bunking.solver.direct_solver import DirectBunkingSolver
 from tests.unit.solver.impossibility.conftest import (
     make_bunk,
@@ -20,39 +18,10 @@ from tests.unit.solver.impossibility.conftest import (
     make_request,
 )
 
-# ---------------------------------------------------------------------------
-# Minimal stub loader for penalty accessors that call ConfigLoader.get_instance()
-# directly (e.g. penalties.py::min_occupancy_penalty).
-# ---------------------------------------------------------------------------
-
-
-class _PenaltyStubLoader:
-    """Provides only the keys that penalties.py / grade_spread.py read via
-    ConfigLoader.get_instance(), returning sensible zero/stub values."""
-
-    # Extend when penalty helpers start reading new key types (get_str/get_constraint)
-    # via ConfigLoader.get_instance().
-    _values: ClassVar[dict[str, int]] = {
-        "constraint.cabin_minimum_occupancy.penalty": 0,
-        "constraint.grade_spread.penalty": 0,
-    }
-
-    def get_int(self, key: str, default: int | None = None) -> int:
-        v = self._values.get(key)
-        return int(v) if v is not None else (default if default is not None else 0)
-
-    def get_float(self, key: str, default: float | None = None) -> float:
-        v = self._values.get(key)
-        return float(v) if v is not None else (default if default is not None else 0.0)
-
 
 @pytest.fixture
-def mock_config() -> Generator[Any]:
+def mock_config() -> Any:
     """ConfigLoader mock that forwards every typed getter to its `default=`.
-
-    Also installs a _PenaltyStubLoader via ConfigLoader.use() so that
-    penalty helpers (penalties.py) that call ConfigLoader.get_instance()
-    directly work without a real PocketBase connection.
 
     Mirrors the proven fixture in tests/integration/solver/
     test_short_session_feasible.py so add_constraints() + add_objective()
@@ -93,8 +62,7 @@ def mock_config() -> Generator[Any]:
     cfg.get_priority.side_effect = _get_priority
     cfg.get_soft_constraint_weight.side_effect = _get_soft_constraint_weight
 
-    with ConfigLoader.use(_PenaltyStubLoader()):  # type: ignore[arg-type]
-        yield cfg
+    return cfg
 
 
 def test_solver_exposes_shared_request_satisfied_vars_map() -> None:

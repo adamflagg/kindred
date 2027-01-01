@@ -87,10 +87,11 @@ def compose_minimal_run_details(
 ) -> dict[str, Any]:
     """Synchronous, no-PocketBase version of :func:`build_run_details`.
 
-    Used as the fallback dict when the solver or the run-tagging fails:
-    keeps failure-path rows from showing blank git_sha / source_label / source_kind columns alongside their successful
-    siblings in the impact-analysis sweep view. ``config_snapshot`` is ``{}``
-    until the run has its settings; the solver runner fills it in then.
+    Used as the fallback dict when the solver or the run-tagging fails: keeps
+    failure-path rows from showing blank git_sha / source_label / source_kind
+    columns alongside their successful siblings in the impact-analysis sweep
+    view. ``config_snapshot`` is ``{}`` until the run has its settings; the
+    solver runner fills it in then.
     """
     source_label, source_kind = _compose_source_label(session_label, scenario_id, scenario_name)
     return {

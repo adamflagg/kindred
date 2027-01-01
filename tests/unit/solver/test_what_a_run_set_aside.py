@@ -4,12 +4,11 @@ The results window lists both, so they are read from the final cabins, never fro
 allowed to break: it makes every staff separation breakable but breaks one only where its least-bad plan needs it.
 """
 
-from collections.abc import Generator
 from typing import Any
 
 import pytest
 
-from bunking.config import ConfigLoader, StaticConfigService
+from bunking.config import StaticConfigService
 from bunking.config.schema import CONFIG_SCHEMA
 from bunking.models_v2 import DirectBunk, DirectPerson, DirectSolverInput, DirectSolverOutput
 from bunking.solver.direct_solver import DirectBunkingSolver
@@ -19,10 +18,9 @@ A, B, C = 100, 200, 300
 
 
 @pytest.fixture
-def config() -> Generator[Any]:
+def config() -> Any:
     stub = StaticConfigService(dict.fromkeys(CONFIG_SCHEMA, 1))
-    with ConfigLoader.use(stub):
-        yield stub
+    return stub
 
 
 def _two_cabins() -> tuple[list[DirectPerson], list[DirectBunk]]:
