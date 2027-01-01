@@ -90,6 +90,8 @@ export interface SolverResultStats {
   parent_separation_yields?: ResolvedParentSeparationYield[] | undefined
   /** Campers with a family request the solver could have met, and none was. */
   campers_without_family_request?: CamperInCabin[] | undefined
+  /** Last year's cabins could not be read, so the run did not keep anyone from moving down a cabin level. */
+  last_year_unread?: boolean | undefined
 }
 
 export interface SolverProgressState {
@@ -365,6 +367,12 @@ function RunNotices({ stats }: { stats: SolverResultStats }) {
             ))}
           </ul>
         </Notice>
+      )}
+      {stats.last_year_unread && (
+        <Notice
+          title="Couldn't load last year's cabins"
+          why="So some campers may have moved down a cabin level. Run Optimize again to avoid that."
+        />
       )}
       {impossible > 0 && (
         <Notice

@@ -446,6 +446,7 @@ async def validate_bunking(
         # Include session for same-session comparison
         # Only these campers' rows: the level-regression check looks at no one else.
         historical_bunking: list[HistoricalBunkingRecord] = []
+        last_year_unread = False
         prior_year = ctx.year - 1
         try:
             campers = {int(a.person_cm_id) for a in assignments}
@@ -473,7 +474,8 @@ async def validate_bunking(
             logger.info(f"Fetched {len(historical_bunking)} historical bunk assignments from {prior_year}")
         except Exception as e:
             logger.warning(f"Failed to fetch historical bunking data: {e}")
-            # Continue without historical data - level regression won't be checked
+            # Continue without historical data: level regression isn't checked, and the result says so
+            last_year_unread = True
 
         # #1520: Compute the impossibility set so post-check rate metrics gate on
         # solver-actionable requests, matching the solver-side gating shipped in
@@ -483,6 +485,7 @@ async def validate_bunking(
         # consolidation would route validation through the same V2 data path.
         impossible_request_ids: set[str] = set()
         impossible_mp_cohort: list[dict[str, Any]] = []
+        impossible_unread = False
         try:
             v2_attendees, v2_bunks, v2_requests, v2_assignments, v2_bunk_plans = await fetch_session_data_v2(
                 request.session_cm_id, ctx.year, pb, scenario=request.scenario
@@ -498,6 +501,8 @@ async def validate_bunking(
             # and fall through with ungated metrics so the validator still returns
             # a usable result. The legacy ungated behavior was the pre-#1520
             # default; failing closed (raising) would regress a working endpoint.
+            # The result says that those counts hold the impossible requests too.
+            impossible_unread = True
             logger.warning(f"Impossibility gating skipped for session {ctx.session_cm_id}: {e}")
 
         # Run validation
@@ -521,6 +526,8 @@ async def validate_bunking(
             has_left_out_requests=has_left_out_requests,
         )
 
+        validation_result.last_year_unread = last_year_unread
+        validation_result.impossible_unread = impossible_unread
         return validation_result.model_dump()
 
     except ClientResponseError as e:

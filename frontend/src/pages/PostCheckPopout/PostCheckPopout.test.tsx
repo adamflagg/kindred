@@ -259,6 +259,20 @@ describe('PostCheckPopout', () => {
     await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
   })
 
+  it("checks again from the line about last year's cabins, which then goes", async () => {
+    const results = await vi.mocked(solverService.validateBunking)('1', 2025, undefined, vi.fn())
+    vi.mocked(solverService.validateBunking).mockResolvedValueOnce({
+      ...results,
+      last_year_unread: true,
+    } as typeof results)
+    renderRoute('/session/2/post-check')
+    expect(await screen.findByText(/Couldn't load last year's cabins/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(screen.queryByText(/Couldn't load last year's cabins/)).toBeNull())
+    expect(screen.getByText(/families to contact/i)).toBeInTheDocument()
+  })
+
   it('shows an error state (not "Session not found") when the session query fails', async () => {
     // A network/PB failure must render an explicit error, not collapse into the
     // not-found state (frontend/CLAUDE.md: all 4 query states handled). #1549.

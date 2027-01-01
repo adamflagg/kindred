@@ -7,6 +7,7 @@ tests, not the other way around.
 
 from unittest.mock import MagicMock
 
+import pytest
 from ortools.sat.python import cp_model
 
 from bunking.models_v2 import DirectBunk, DirectBunkRequest, DirectPerson, DirectSolverInput
@@ -1667,6 +1668,46 @@ class TestMaterialOnlyStatsAggregates:
         assert result is not None
         # satisfied_request_count must never exceed the 1 material request.
         assert result.stats["satisfied_request_count"] <= 1
+
+    @pytest.mark.parametrize("locked", [[], [0], [0, 1]], ids=["nothing locked", "one cabin locked", "both locked"])
+    def test_the_same_board_gives_the_same_figures_however_many_cabins_are_locked(self, locked: list[int]) -> None:
+        """A run with one open cabin, or none, solves no model. Its figures leave out the same wishes as any other."""
+        rosters = [list(range(1000, 1008)), list(range(1008, 1016))]
+
+        def wish(number: int, requester: int, friend: int, source_field: str) -> DirectBunkRequest:
+            return DirectBunkRequest(
+                id=f"req-{number}",
+                requester_person_cm_id=requester,
+                requested_person_cm_id=friend,
+                request_type="bunk_with",
+                source_field=source_field,
+                status="resolved",
+                priority=4,
+                session_cm_id=1000001,
+                year=2026,
+            )
+
+        input_data = self._make_input(
+            [
+                wish(1, 1000, 1001, "bunk_request_form"),
+                wish(2, 1008, 1009, "bunk_request_form"),
+                wish(3, 1002, 1003, "socialize_with"),
+                wish(4, 1010, 1011, "socialize_with"),
+            ],
+            num_persons=16,
+        )
+        input_data.locked_bunks = {9000 + i: rosters[i] for i in locked}
+        cfg = MagicMock()
+        cfg.get_constraint.side_effect = lambda _type, _name, default=None: default or 2
+        for read, fallback in ((cfg.get_int, 0), (cfg.get_float, 0.0), (cfg.get_str, "hard"), (cfg.get_bool, False)):
+            read.side_effect = lambda _key, default=None, fallback=fallback: fallback if default is None else default
+        cfg.get_priority.return_value = 4
+        cfg.get_soft_constraint_weight.return_value = 0
+
+        result = DirectBunkingSolver(input_data=input_data, config_service=cfg).solve(time_limit_seconds=5)
+
+        assert result is not None
+        assert (result.stats["satisfied_request_count"], result.stats["total_requests"]) == (2, 2)
 
 
 class TestRequestValidationSummaryMaterialOnly:

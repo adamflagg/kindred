@@ -43,6 +43,7 @@ export interface SolverStats {
   total_constraints?: number
   assignments_changed?: number
   new_assignments?: number
+  last_year_unread?: boolean
   request_validation?: {
     impossible_requests: number
     affected_campers: number

@@ -153,6 +153,7 @@ export default function ValidateBunkingButton({
           sessionName={sessionName}
           year={year}
           isRefreshing={postCheckQuery.isFetching && !postCheckQuery.isLoading}
+          onRecheck={() => void postCheckQuery.refetch()}
         />
       )}
     </>

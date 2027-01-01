@@ -10,6 +10,7 @@ import type {
   LockedGroupsResponse,
   LockedGroupMembersResponse,
   AttendeesResponse,
+  CampSessionsResponse,
 } from '../types/pocketbase-types'
 import type { Camper } from '../types/app-types'
 import { resolveCamperName } from '../utils/camperName'
@@ -101,18 +102,34 @@ export function useLockGroupContext() {
 }
 
 interface LockGroupProviderProps {
+  /**
+   * The session and scenario whose friend groups to read. Leave it out to follow the board's; a window of its own has
+   * no board and names them.
+   */
+  named?: { sessionCmId: number; scenarioId: string }
   children: ReactNode
 }
 
-export function LockGroupProvider({ children }: LockGroupProviderProps) {
+export function LockGroupProvider({ named, children }: LockGroupProviderProps) {
   // State
   const queryClient = useQueryClient()
   const currentYear = useYear()
   const { currentScenario, isProductionMode } = useScenario()
-  const scenarioId = currentScenario?.id ?? null
-  const isDraftMode = !isProductionMode && !!scenarioId
+  const scenarioId = named?.scenarioId ?? currentScenario?.id ?? null
+  const isDraftMode = (named !== undefined || !isProductionMode) && !!scenarioId
 
-  const [sessionPbId, setSessionPbId] = useState<string | null>(null)
+  const [boardSessionPbId, setSessionPbId] = useState<string | null>(null)
+  const { data: namedSession } = useQuery({
+    queryKey: queryKeys.session(currentYear, named?.sessionCmId),
+    queryFn: () =>
+      pb
+        .collection('camp_sessions')
+        .getFirstListItem<CampSessionsResponse>(
+          `cm_id = ${Number(named?.sessionCmId)} && year = ${currentYear}`
+        ),
+    enabled: named !== undefined,
+  })
+  const sessionPbId = named ? (namedSession?.id ?? null) : boardSessionPbId
   const [pendingCampers, setPendingCampers] = useState<Camper[]>([])
   const [pendingDelays, setPendingDelays] = useState<Map<string, number>>(new Map())
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null)

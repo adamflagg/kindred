@@ -342,6 +342,43 @@ describe('buildFamilyRows — sacrificed material-parent cohort (Stream D, Phase
     )
   })
 
+  it('lists it by the grade of the camper, with the others', () => {
+    const unmet = (requester_cm_id: string, requester_name: string, grade?: number | null) => ({
+      requester_cm_id,
+      requester_name,
+      ...(grade !== undefined && { requester_grade: grade }),
+      request_type: 'bunk_with',
+      target_cm_id: '42009',
+      target_name: 'Liam Garcia',
+      requester_bunk_name: 'Cedar 1',
+      target_bunk_name: 'Cedar 2',
+    })
+    const stats = _statistics({
+      unsatisfied_material_parent_detail: [
+        unmet('42001', 'Emma Johnson', 8),
+        unmet('42002', 'Olivia Chen', null),
+        unmet('42003', 'Riley Sam'),
+      ],
+      priority_unsuccessfuls: [
+        {
+          requester_cm_id: '42004',
+          target_cm_id: '42009',
+          requester_name: 'Samuel Johnson',
+          target_name: 'Liam Garcia',
+          raw_text: '',
+          session_cm_id: '1000001',
+          requester_grade: 5,
+        },
+      ],
+    })
+    expect(buildFamilyRows(stats, _report()).map((r) => [r.name, r.grade])).toEqual([
+      ['Olivia Chen', 0],
+      ['Riley Sam', 0],
+      ['Samuel Johnson', 5],
+      ['Emma Johnson', 8],
+    ])
+  })
+
   it('surfaces a not_bunk_with unsatisfied MP request with correct reason', () => {
     const stats = _statistics({
       unsatisfied_material_parent_detail: [
