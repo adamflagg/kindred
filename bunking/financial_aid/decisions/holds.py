@@ -5,7 +5,8 @@ A failed check holds the award until someone releases it with a note (main spec 
 something" is a hold with a reason, not a stage (§10.2): staff place it by hand ("Put on hold…",
 app spec §6.3). Both are request-level, like the holds sub-project 10a's pricing reads
 (`RequestToPrice.released_holds`): a hold stops every round not yet posted, and never touches a
-posted one.
+posted one. One exception: the hold of a cancelled session leaves a round CampMinder already has money for
+(`pricing._hold_money_stands`).
 
 aid_hold_events is append-only (pocketbase/pb_migrations/1500000212_aid_hold_events.js). Each row is
 one dated event on one request:

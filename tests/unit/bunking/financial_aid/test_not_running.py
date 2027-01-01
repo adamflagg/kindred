@@ -5,9 +5,12 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
-from bunking.financial_aid.calculator import CalcResult, calculate
+import pytest
+
+from bunking.financial_aid.calculator import CalcIssue, CalcResult, calculate
 from bunking.financial_aid.decisions import (
     NO_HOLDS,
+    PricedRequest,
     RequestToPrice,
     RoundState,
     fold_holds,
@@ -15,7 +18,7 @@ from bunking.financial_aid.decisions import (
     releasable,
     with_holds,
 )
-from bunking.financial_aid.decisions.budget import Count, season_budget
+from bunking.financial_aid.decisions.budget import Count, committed_money, season_budget
 from bunking.financial_aid.decisions.holds import HoldEvent
 from bunking.financial_aid.rules import AidRules
 from tests.unit.bunking.financial_aid.fixtures import app, fictional_rules, req, with_lever, with_levers
@@ -153,3 +156,139 @@ def test_an_unclaimed_running_session_is_only_not_priceable() -> None:
     rules = with_lever(fictional_rules(), NOT_RUNNING, [1000101])
     item = _item(request=None, blocked="No program offers this session", session_cm_id=1000102)
     assert [h.code for h in price_request(with_holds(item, NO_HOLDS), rules).holds] == ["not_priceable"]
+
+
+# --- aid CampMinder holds on a cancelled session (owner, 377: "if it didn't [get refunded] we should reflect it") ---
+
+MARKED_RULES = with_lever(fictional_rules(), NOT_RUNNING, [1000102])
+MATCH = RoundState(round=1, match=Decimal(400), match_fund="riverbend_match")
+ROUND_1 = Decimal(3000)  # what _item's Round 1 works out to; a match is part of it
+
+
+def _posted_1(**change: Any) -> RoundState:
+    return RoundState(
+        round=1,
+        posted=True,
+        locked_amount=ROUND_1,
+        snapshot={"pool": "camp_pool", "counts_toward_budget": True},
+        **change,
+    )
+
+
+def _with_money(money: str, match_lines: str = "0", **change: Any) -> PricedRequest:
+    item = _item(in_campminder=Decimal(money), match_lines=Decimal(match_lines), **change)
+    return price_request(with_holds(item, NO_HOLDS), MARKED_RULES)
+
+
+def _statuses(priced: PricedRequest) -> list[str]:
+    return [view.status for view in priced.rounds]
+
+
+def _committed(priced: PricedRequest) -> Decimal:
+    return sum((committed_money(priced, view) for view in priced.rounds), Decimal(0))
+
+
+def test_the_fixtures_round_1_is_what_these_tests_say() -> None:
+    view = price_request(_item(), fictional_rules()).view(1)
+    assert view is not None
+    assert view.decided == ROUND_1
+
+
+@pytest.mark.parametrize("money", ["0.01", "3000", "9000"])
+def test_a_round_with_money_in_campminder_reads_as_if_the_session_ran(money: str) -> None:
+    priced = _with_money(money)
+    assert priced.rounds == price_request(_item(), fictional_rules()).rounds
+    assert [h.code for h in priced.holds] == ["session_not_running"]  # the page still says it
+
+
+@pytest.mark.parametrize("money", ["0", "-50"])
+def test_a_round_with_no_money_in_campminder_is_held(money: str) -> None:
+    assert _statuses(_with_money(money)) == ["held"]
+
+
+@pytest.mark.parametrize(
+    ("money", "statuses"),
+    [("3000", ["needs_offer", "held"]), ("3000.01", ["needs_offer", "needs_offer"])],
+)
+def test_each_round_needs_money_beyond_the_rounds_before_it(money: str, statuses: list[str]) -> None:
+    assert _statuses(_with_money(money, rounds={2: RoundState(round=2, ask=Decimal(300))})) == statuses
+
+
+@pytest.mark.parametrize(("money", "second"), [("3000", "held"), ("3000.01", "needs_offer")])
+def test_a_posted_rounds_money_is_its_own(money: str, second: str) -> None:
+    rounds = {1: _posted_1(), 2: RoundState(round=2, ask=Decimal(300))}
+    assert _statuses(_with_money(money, rounds=rounds)) == ["posted", second]
+
+
+def test_an_amount_waiting_for_approval_uses_up_its_money_too() -> None:
+    """Round 3 reads Pending approval where CampMinder has money for it, and held where it has none."""
+    rounds = {1: _posted_1(), 3: RoundState(round=3, award=Decimal(200), approval="pending")}
+    assert _statuses(_with_money("3000", rounds=rounds)) == ["posted", "held"]
+    assert _statuses(_with_money("3200", rounds=rounds)) == ["posted", "pending_approval"]
+
+
+def test_another_hold_still_holds_every_round() -> None:
+    issue = CalcIssue(code="unmatched_session", severity="hold", message="Which session?", step="intake")
+    assert _statuses(_with_money("3000", issues=(issue,))) == ["held"]
+
+
+# --- the match ---
+
+
+def _match_due(priced: PricedRequest) -> Decimal:
+    view = priced.view(1)
+    assert view is not None
+    return view.late_match_due
+
+
+@pytest.mark.parametrize(
+    ("money", "lines", "due", "second"),
+    [
+        ("3000", "0", "0", "held"),  # not in CampMinder: owed no offer
+        ("3399", "0", "0", "needs_offer"),  # short of the match, so a later round's money
+        ("3400", "0", "400", "held"),  # the match's own money
+        ("3401", "0", "400", "needs_offer"),
+        ("3100", "100", "400", "needs_offer"),  # some of it on the match's own line: it waits for a person
+        ("3001", "1", "400", "needs_offer"),
+        ("3000", "400", "400", "held"),  # all of it there, the regular part short
+    ],
+)
+def test_a_match_recorded_after_round_1_posted(money: str, lines: str, due: str, second: str) -> None:
+    rounds = {1: _posted_1(match=Decimal(400)), 2: RoundState(round=2, ask=Decimal(300))}
+    priced = _with_money(money, lines, rounds=rounds)
+    assert (_match_due(priced), _statuses(priced)) == (Decimal(due), ["posted", second])
+
+
+@pytest.mark.parametrize(
+    ("money", "lines", "status", "committed"),
+    [
+        ("400", "400", "held", "400"),  # the match alone counts; the rest of Round 1 is new aid
+        ("150", "150", "held", "150"),
+        ("400", "399", "needs_offer", "3000"),  # regular aid too: the round has money, short
+        ("401", "401", "needs_offer", "3000"),  # more than the match recorded
+        ("3000", "400", "needs_offer", "3000"),
+    ],
+)
+def test_a_match_alone_in_campminder_counts_by_itself(money: str, lines: str, status: str, committed: str) -> None:
+    rounds = {1: MATCH, 2: RoundState(round=2, ask=Decimal(300))}
+    priced = _with_money(money, lines, rounds=rounds)
+    assert (_statuses(priced), _committed(priced)) == ([status, "held"], Decimal(committed))
+
+
+def test_the_match_alone_is_committed_money_on_no_list() -> None:
+    priced = _with_money("400", "400", rounds={1: MATCH})
+    camp = next(p for p in season_budget([priced], MARKED_RULES, outside_grants={}).pools if p.pool == "camp_pool")
+    assert (camp.rounds[1].needs_offer, camp.rounds[1].committed) == (Decimal(400), Decimal(400))
+    assert camp.rounds[1].needs_offer_count == Count(0, 0)
+    assert camp.below.held == Count(1, 1)
+
+
+def test_a_converted_match_lock_is_money_already_counted() -> None:
+    """N10: Round 1 open again over a match CampMinder posted. Only money beyond that lock is Round 1's."""
+    lock = RoundState(round=1, match=Decimal(400), match_in_lock=Decimal(400), match_fund="riverbend_match")
+    held, open_ = _with_money("400", "400", rounds={1: lock}), _with_money("401", "400", rounds={1: lock})
+    assert (_statuses(held), _committed(held)) == (["held"], Decimal(400))
+    view = held.view(1)
+    assert view is not None
+    assert view.match_in_campminder == 0
+    assert _statuses(open_) == ["needs_offer"]
