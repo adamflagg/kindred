@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { pb } from '../lib/pocketbase'
 import { queryKeys } from '../utils/queryKeys'
 import { useYear } from './useCurrentYear'
+import { RUNNING_FILTER } from '../utils/cancelled'
 
 interface RawScenario {
   id: string
@@ -23,7 +24,7 @@ export function useScenarioList() {
     queryKey: queryKeys.scenariosList(year),
     queryFn: async () => {
       const result = await pb.collection('saved_scenarios').getFullList({
-        filter: `year = ${year}`,
+        filter: `year = ${year} && session.${RUNNING_FILTER}`,
         expand: 'session',
         sort: 'name',
       })

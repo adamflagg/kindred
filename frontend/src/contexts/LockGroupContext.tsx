@@ -31,6 +31,7 @@ import {
   needsBed,
 } from '../utils/friendGroupRules'
 import { queryKeys } from '../utils/queryKeys'
+import { RUNNING_FILTER } from '../utils/cancelled'
 
 // Animation duration must match CSS keyframes
 const ANIMATION_DURATION_MS = 2000
@@ -134,7 +135,7 @@ export function LockGroupProvider({ named, children }: LockGroupProviderProps) {
       pb
         .collection('camp_sessions')
         .getFirstListItem<CampSessionsResponse>(
-          `cm_id = ${Number(named?.sessionCmId)} && year = ${currentYear}`
+          `cm_id = ${Number(named?.sessionCmId)} && year = ${currentYear} && ${RUNNING_FILTER}`
         ),
     enabled: named !== undefined,
   })

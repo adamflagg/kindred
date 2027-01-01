@@ -3,14 +3,15 @@ import { pb } from '../lib/pocketbase'
 import type { SavedScenario } from '../types/app-types'
 import { useAuth } from '../contexts/AuthContext'
 import { queryKeys, userDataOptions } from '../utils/queryKeys'
+import { RUNNING_FILTER } from '../utils/cancelled'
 
 export function useSavedScenarios(sessionCmId?: number, year?: number) {
   const { isLoading } = useAuth()
   return useQuery<SavedScenario[]>({
     queryKey: queryKeys.savedScenarios(sessionCmId ?? 0, year),
     queryFn: async () => {
-      // Build filter parts
-      const filterParts: string[] = []
+      // Build filter parts. A cancelled session's plans stay saved and come back with it.
+      const filterParts = [`session.${RUNNING_FILTER}`]
       if (sessionCmId) {
         filterParts.push(`session.cm_id = ${sessionCmId}`)
       }
@@ -21,9 +22,7 @@ export function useSavedScenarios(sessionCmId?: number, year?: number) {
       const scenarios = await pb.collection<SavedScenario>('saved_scenarios').getFullList({
         sort: 'name',
         expand: 'session',
-        ...(filterParts.length > 0 && {
-          filter: filterParts.join(' && '),
-        }),
+        filter: filterParts.join(' && '),
       })
 
       return scenarios

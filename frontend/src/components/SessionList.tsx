@@ -52,6 +52,7 @@ import { EmptyPanel, ErrorPanel, LoadingBlock, Spinner } from '../kit/States'
 import { BandFigure } from '../kit/Tiles'
 import { Chip, ChipButton } from '../kit/Chip'
 import { Card } from '../kit/CardSurface'
+import { RUNNING_FILTER } from '../utils/cancelled'
 
 interface SessionStatistics {
   totalCampers: number
@@ -509,7 +510,7 @@ export default function SessionList() {
     queryKey: ['sessions', currentYear],
     queryFn: async () => {
       const results = await pb.collection('camp_sessions').getFullList<CampSessionsResponse>({
-        filter: `(session_type = "main" || session_type = "embedded") && year = ${currentYear}`,
+        filter: `(session_type = "main" || session_type = "embedded") && year = ${currentYear} && ${RUNNING_FILTER}`,
         sort: 'start_date,cm_id',
       })
       return results
@@ -534,7 +535,7 @@ export default function SessionList() {
           const childSessions = await pb
             .collection('camp_sessions')
             .getFullList<CampSessionsResponse>({
-              filter: `parent_id = ${session.cm_id} && session_type = "ag" && year = ${currentYear}`,
+              filter: `parent_id = ${session.cm_id} && session_type = "ag" && year = ${currentYear} && ${RUNNING_FILTER}`,
             })
           agSessions = childSessions
         }

@@ -291,8 +291,8 @@ describe('the pages', () => {
 
 /** The address, by name or id, and coming from last year's: nothing opens, and nothing says why. */
 describe("a cancelled session's own address", () => {
-  const before = { ...SESSIONS[0]!, year: YEAR - 1 }
-  const every = [...SESSIONS, before]
+  const before: Row = { ...SESSIONS[0]!, year: YEAR - 1 }
+  const every: Row[] = [...SESSIONS, before]
   const index = seasonIndex(
     lineageMap(every.map((s) => ({ year: Number(s['year']), cm_id: Number(s['cm_id']) }))),
     every as never

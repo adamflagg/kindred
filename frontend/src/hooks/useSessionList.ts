@@ -5,6 +5,7 @@ import { ApiError } from '../services/apiError'
 import { queryKeys } from '../utils/queryKeys'
 import { useApiWithAuth, type FetchOptions } from './useApiWithAuth'
 import { useYear } from './useCurrentYear'
+import { RUNNING_FILTER } from '../utils/cancelled'
 
 interface RawSession {
   id: string
@@ -56,7 +57,7 @@ export function useSessionList() {
     queryFn: async () => {
       const [sessions, countsBySession] = await Promise.all([
         pb.collection('camp_sessions').getFullList({
-          filter: `year = ${year} && (session_type = "main" || session_type = "embedded")`,
+          filter: `year = ${year} && (session_type = "main" || session_type = "embedded") && ${RUNNING_FILTER}`,
           sort: 'start_date,cm_id',
         }),
         fetchEnrolledCounts(fetchWithAuth, year),

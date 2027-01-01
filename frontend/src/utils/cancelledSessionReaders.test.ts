@@ -9,35 +9,13 @@ import { describe, expect, it } from 'vitest'
  * and, in Go, pocketbase/main_cancelled_session_readers_test.go.
  *
  * WORK_LEFT is work left: a lane filters the file and takes it off (the test fails when a filtered file is still on
- * it). A file that must go on seeing a cancelled session moves to READS_ON_PURPOSE with the reason.
+ * it). A file that must go on seeing a cancelled session moves to READS_ON_PURPOSE with the reason, and one that is
+ * only handed sessions already asked about to ASKED_FIRST.
  */
 const WORK_LEFT: Record<string, Record<string, string>> = {
   'lane 3: Analytics': {
     'hooks/useMetricsSessions.ts': 'the session picker',
     'hooks/useSeasonHasRows.ts': 'does the season have anything to show',
-  },
-  'lane 4: boards, lists, camper pages': {
-    // Summer
-    'components/SessionList.tsx': 'the sessions and their counts',
-    'components/BunkSocialGraphModal.tsx': "a session's cabins",
-    'components/LockGroupPanel.tsx': "a group's campers and their sessions",
-    'contexts/LockGroupContext.tsx': 'the session groups are for, and their campers',
-    'hooks/session/boardYearSessions.ts': 'the board: its session, tabs and address',
-    'hooks/session/useCamperMovement.ts': 'an old camper id on the board',
-    'hooks/useCamperCohorts.ts': 'who else is in the session',
-    'hooks/useLinkedAgSessions.ts': 'the all-gender session of a board',
-    'hooks/useSavedScenarios.ts': "a plan's session",
-    'hooks/useScenarioList.ts': "a plan's session",
-    'hooks/useScenarioOperations.ts': "a plan's session",
-    'hooks/useSessionCamperPersons.ts': 'the campers a request can name',
-    'hooks/useSessionList.ts': 'the session picker of Solver Debug and Pre-validate',
-    'hooks/useStaffCorrectionCount.ts': 'the sessions a run covers',
-    'pages/PostCheckPopout/index.tsx': 'the session picker',
-    'pages/ScenarioComparisonPage.tsx': 'who is enrolled, and the groups',
-    'utils/pocketbaseDataFetchers.ts': "the board's campers",
-    // Requests
-    'components/admin/ProcessRequestOptions.tsx': 'the session picker',
-    'components/debug/ParseAnalysisTab.tsx': 'the session picker',
   },
   'lane 5: Camperships': {
     'hooks/camperships/useAidSessionCatalog.ts': 'the session pickers and Rules',
@@ -52,6 +30,20 @@ const READS_ON_PURPOSE: Record<string, string> = {
     'a part that ran is matched through its cancelled main session; sessionForSeason.ts opens none',
   'components/SessionNamesGate.tsx':
     'the names of every session, for Manage > Registration and the Audit Log too',
+}
+
+/**
+ * These read one session's rows after something else found the session, and that does not find a cancelled one. A new
+ * way into one of them has to ask first too.
+ */
+const ASKED_FIRST: Record<string, string> = {
+  // hooks/session/boardYearSessions.ts finds the board's session and its all-gender one
+  'components/LockGroupPanel.tsx': "the friend groups of the board's session",
+  'hooks/session/useCamperMovement.ts': 'an old camper id, on the board',
+  'pages/ScenarioComparisonPage.tsx': 'the plans, sign-ups and groups of the session it opened',
+  'utils/pocketbaseDataFetchers.ts': 'the sign-ups of the sessions it is given',
+  // the plan was picked from hooks/useSavedScenarios.ts
+  'hooks/useScenarioOperations.ts': 'the plan that was renamed',
 }
 
 /** A sync job of the same name, or the table's name in an Audit Log line. */
@@ -94,7 +86,12 @@ const scanned = new Map(
     .map((file) => [file, scan(readFileSync(join(SRC, file), 'utf-8'))] as const)
 )
 const left = Object.values(WORK_LEFT).flatMap((files) => Object.keys(files))
-const listed = [...left, ...Object.keys(READS_ON_PURPOSE), ...NAMES_ONLY]
+const listed = [
+  ...left,
+  ...Object.keys(READS_ON_PURPOSE),
+  ...Object.keys(ASKED_FIRST),
+  ...NAMES_ONLY,
+]
 
 describe('the files that read sessions or sign-ups', () => {
   it('leave a cancelled session out, or say on the list why not', () => {
@@ -104,7 +101,7 @@ describe('the files that read sessions or sign-ups', () => {
     )
     expect(
       loose.map(([file]) => file),
-      'filter with utils/cancelled.ts, or add the file to READS_ON_PURPOSE with the reason'
+      'filter with utils/cancelled.ts, or add the file to READS_ON_PURPOSE or ASKED_FIRST with the reason'
     ).toEqual([])
   })
 

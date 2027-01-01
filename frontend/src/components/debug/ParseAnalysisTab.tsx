@@ -36,6 +36,7 @@ import { ParseAnalysisDetail } from './ParseAnalysisDetail'
 import { SOURCE_FIELD_LABELS } from './types'
 import type { CamperGroupedRequests, SourceFieldType, FieldParseResult } from './types'
 import { askConfirm } from '../../kit/confirm'
+import { RUNNING_FILTER } from '../../utils/cancelled'
 
 interface Session {
   id: string
@@ -71,7 +72,7 @@ export function ParseAnalysisTab() {
     queryKey: [...queryKeys.sessions(currentYear), 'debug-filter'],
     queryFn: async () => {
       const filter = encodeURIComponent(
-        `(session_type = "main" || session_type = "ag" || session_type = "embedded") && year = ${currentYear}`
+        `(session_type = "main" || session_type = "ag" || session_type = "embedded") && year = ${currentYear} && ${RUNNING_FILTER}`
       )
       const res = await fetchWithAuth(
         `/api/collections/camp_sessions/records?filter=${filter}&sort=name`
