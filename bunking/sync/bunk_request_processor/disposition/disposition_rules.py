@@ -14,6 +14,7 @@ Resolution quality checks determine auto-resolve vs staff review.
 from dataclasses import dataclass
 
 from ..core.models import RequestStatus, RequestType
+from ..shared.constants import DIRECTIONAL_PREFERENCE
 from .boy_and_girl import REASON as BOY_AND_GIRL
 
 # Auto-resolve threshold for non-exact, non-reciprocal resolved matches.
@@ -164,5 +165,5 @@ def _not_bunk_with_rules(
 
 def _age_preference_rules(age_direction: str | None) -> Disposition:
     if age_direction is not None:
-        return Disposition(RequestStatus.RESOLVED, "directional_preference", 1)
+        return Disposition(RequestStatus.RESOLVED, DIRECTIONAL_PREFERENCE, 1)
     return Disposition(RequestStatus.PENDING, "undirected_preference", 2)

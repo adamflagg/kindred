@@ -14,7 +14,7 @@ import sqlite3
 import subprocess
 import time
 from collections.abc import Iterator
-from contextlib import closing
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from socket import socket
@@ -49,17 +49,13 @@ def require_binary() -> None:
     pytest.skip(missing)
 
 
-@pytest.fixture(scope="session")
-def scratch_pocketbase(tmp_path_factory: pytest.TempPathFactory) -> Iterator[ScratchPocketBase]:
-    if is_truthy_env("SKIP_POCKETBASE_TESTS"):
-        pytest.skip("SKIP_POCKETBASE_TESTS is set")
-    require_binary()
-
-    home = tmp_path_factory.mktemp("pocketbase")
+@contextmanager
+def running_pocketbase(home: Path, **settings: str) -> Iterator[ScratchPocketBase]:
+    """Start one in this folder, with these environment variables and no others, and stop it at the end."""
     data = home / "pb_data"
     # PocketBase finds its migrations beside the data folder. A copy, so it can never write one into the repo.
     shutil.copytree(_POCKETBASE / "pb_migrations", home / "pb_migrations")
-    env = {"PATH": os.environ["PATH"], "HOME": str(home)}
+    env = {"PATH": os.environ["PATH"], "HOME": str(home), **settings}
 
     def run(*args: str) -> None:
         subprocess.run([_BINARY, *args, "--dir", data], cwd=home, env=env, check=True, capture_output=True, timeout=120)
@@ -85,6 +81,15 @@ def scratch_pocketbase(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Scr
         finally:
             server.terminate()
             server.wait(timeout=30)
+
+
+@pytest.fixture(scope="session")
+def scratch_pocketbase(tmp_path_factory: pytest.TempPathFactory) -> Iterator[ScratchPocketBase]:
+    if is_truthy_env("SKIP_POCKETBASE_TESTS"):
+        pytest.skip("SKIP_POCKETBASE_TESTS is set")
+    require_binary()
+    with running_pocketbase(tmp_path_factory.mktemp("pocketbase")) as scratch:
+        yield scratch
 
 
 def _wait_until_healthy(server: subprocess.Popen[bytes], url: str, log: Path) -> None:

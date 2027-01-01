@@ -1205,12 +1205,9 @@ class TestConflictTargetDemotion:
             metadata={"age_preference": age_target},
         )
 
-    def test_conflict_target_demotes_bunk_with_parsed_to_pending(self, deduplicator):
-        """When bunk_with prose parses to age_preference target=older and
-        socialize_with boolean is target=younger, the bunk_with-parsed row
-        is demoted to status=pending. socialize_with stays resolved.
-
-        Both rows survive (no merge).
+    def test_form_and_dropdown_that_disagree_both_wait(self, deduplicator):
+        """The form's text asks for older and the dropdown for younger: both stay, and both wait for staff
+        (owner, 2027-01-01).
 
         Represents Olivia Chen (cm_id=4001) whose prose says "older" but
         checkbox says "younger".
@@ -1242,14 +1239,13 @@ class TestConflictTargetDemotion:
             f"Expected bunk_with row status=pending, got {bunk_with_kept.status!r}"
         )
 
-        # socialize_with row stays resolved
+        # and so is the dropdown's, each with the reason staff read
         socialize_kept = kept_by_field[SourceField.SOCIALIZE_WITH]
-        assert socialize_kept.status == RequestStatus.RESOLVED, (
-            f"Expected socialize_with row status=resolved, got {socialize_kept.status!r}"
-        )
+        assert socialize_kept.status == RequestStatus.PENDING
+        assert {r.disposition_reason for r in result.kept_requests} == {"form_and_dropdown_disagree"}
 
-    def test_conflict_target_other_direction_also_demotes(self, deduplicator):
-        """Same demotion fires when prose=younger and boolean=older (reverse direction)."""
+    def test_form_younger_and_dropdown_older_both_wait_too(self, deduplicator):
+        """The same the other way round."""
         bunk_with_row = self._age_pref(
             source_field=SourceField.BUNK_REQUEST_FORM,
             age_target="younger",
@@ -1267,7 +1263,7 @@ class TestConflictTargetDemotion:
 
         kept_by_field = {r.source_field: r for r in result.kept_requests}
         assert kept_by_field[SourceField.BUNK_REQUEST_FORM].status == RequestStatus.PENDING
-        assert kept_by_field[SourceField.SOCIALIZE_WITH].status == RequestStatus.RESOLVED
+        assert kept_by_field[SourceField.SOCIALIZE_WITH].status == RequestStatus.PENDING
 
     def test_same_target_age_preference_still_merges(self, deduplicator):
         """Regression: when bunk_with prose parses age_pref=older AND boolean is older,

@@ -20,7 +20,7 @@ from ...core.models import (
     RequestType,
 )
 from ...integration.ai_schemas import SOURCE_FRAGMENT_MAX_LEN
-from ...shared.constants import SourceField
+from ...shared.constants import AGE_ANSWERS, DIRECTIONAL_PREFERENCE, FORM_AND_DROPDOWN_DISAGREE, SourceField
 from ..pocketbase_wrapper import PocketBaseWrapper
 
 logger = get_logger(__name__)
@@ -177,6 +177,8 @@ class RequestRepository:
                 # Move to next page
                 page += 1
 
+            for field in source_fields:
+                self._let_waiting_ages_go(requester_cm_id, field, year, answer_changed=False)
             return deleted_count
 
         except Exception as e:
@@ -205,76 +207,100 @@ class RequestRepository:
                 continue
             requests.delete(row.id)
             deleted += 1
+        self._let_waiting_ages_go(requester_cm_id, source_field, year, answer_changed=True)
         return deleted
 
-    def settle_form_age(self, requester_cm_id: int, year: int, session_cm_id: int) -> RequestStatus | None:
+    def _let_waiting_ages_go(self, requester_cm_id: int, source_field: str, year: int, *, answer_changed: bool) -> None:
+        """The requests from this answer are gone, so an older or younger that waited because of it is resolved again.
+
+        What the family says there now is compared when its own request is saved (settle_age_answers). A dropdown
+        answer that changed also leaves the requests it was merged into. The import does the same for an answer the
+        family emptied (letWaitingAgesGo in pocketbase/sync/bunk_requests.go).
+        """
+        if source_field not in AGE_ANSWERS:
+            return
+        for row in self._age_requests(requester_cm_id, year):
+            if self._is_staff_work(row):
+                continue
+            changes: dict[str, Any] = {}
+            if answer_changed and source_field == SourceField.SOCIALIZE_WITH:
+                metadata = self._metadata(row)
+                sources = metadata.get("merged_sources") or []
+                left = [source for source in sources if source.get("source_field") != source_field]
+                if len(left) < len(sources):
+                    changes["metadata"] = {**metadata, "merged_sources": left}
+            if row.age_preference_target and row.status == RequestStatus.PENDING.value:
+                changes |= {"status": RequestStatus.RESOLVED.value, "disposition_reason": DIRECTIONAL_PREFERENCE}
+            if changes:
+                self.pb.collection("bunk_requests").update(row.id, changes)
+
+    def settle_age_answers(
+        self, requester_cm_id: int, year: int, session_cm_id: int, new: set[str]
+    ) -> dict[str, tuple[RequestStatus, str]]:
         """Compare the older or younger the form's text asks for with the dropdown's, on the requests as stored.
 
-        When they disagree the form's request waits for staff, and when they agree one that waited is resolved again.
-        The deduplicator does the first for two answers read in one run. A request staff worked on is never changed.
+        When they disagree both requests wait for staff, and when they agree both are resolved again. A request staff
+        worked on is never changed, and the other one then only when it was made just now: the same words read again
+        do not ask staff a second time. The deduplicator does the first for two answers read in one run.
         Raises when a request cannot be read or saved.
 
+        Args:
+            new: The source fields of the requests this run made
+
         Returns:
-            The form request's new status, or None when it stays as it is
+            The status and reason of each request that changed, by source field
         """
-        requests = self.pb.collection("bunk_requests")
-        form_field, dropdown_field = SourceField.BUNK_REQUEST_FORM, SourceField.SOCIALIZE_WITH
-        rows: list[Any] = requests.get_full_list(
+        by_field = {row.source_field: row for row in self._age_requests(requester_cm_id, year, session_cm_id)}
+        form, (dropdown, dropdown_asks) = by_field.pop(SourceField.BUNK_REQUEST_FORM, None), self._dropdown(by_field)
+        pair = [row for row in (form, dropdown) if row and not row.merged_into]
+        if len(pair) < 2 or any(row.status == RequestStatus.DECLINED.value for row in pair):
+            return {}
+
+        asks = form.age_preference_target
+        now = (RequestStatus.RESOLVED, DIRECTIONAL_PREFERENCE)
+        if asks and dropdown_asks and asks != dropdown_asks:
+            now = (RequestStatus.PENDING, FORM_AND_DROPDOWN_DISAGREE)
+        staffs = [row for row in pair if self._is_staff_work(row)]
+        changed: dict[str, tuple[RequestStatus, str]] = {}
+        for row in pair:
+            if row in staffs or (staffs and row.source_field not in new):
+                continue
+            if row.age_preference_target and (row.status, row.disposition_reason) != (now[0].value, now[1]):
+                self.pb.collection("bunk_requests").update(
+                    row.id, {"status": now[0].value, "disposition_reason": now[1]}
+                )
+                changed[row.source_field] = now
+        return changed
+
+    def _age_requests(self, requester_cm_id: int, year: int, session_cm_id: int | None = None) -> list[Any]:
+        in_session = "" if session_cm_id is None else f" && session_id = {int(session_cm_id)}"
+        rows: list[Any] = self.pb.collection("bunk_requests").get_full_list(
             query_params={
-                "filter": f"requester_id = {int(requester_cm_id)} && year = {int(year)}"
-                f" && session_id = {int(session_cm_id)} && request_type = '{pb_escape(RequestType.AGE_PREFERENCE.value)}'"
+                "filter": f"requester_id = {int(requester_cm_id)} && year = {int(year)}{in_session}"
+                f" && request_type = '{pb_escape(RequestType.AGE_PREFERENCE.value)}'"
             }
         )
-        by_field = {row.source_field: row for row in rows}
-        form = by_field.pop(form_field, None)
-        if form is None or self._is_staff_work(form):
-            return None
-        dropdown_asks = self._dropdown_age(by_field)
-        if not dropdown_asks:
-            return None
+        return rows
 
-        changes: dict[str, Any] = {}
-        agree = form.age_preference_target == dropdown_asks
-        if not agree:
-            # An older dropdown answer merged into this request is not what the family says any more.
-            metadata = self._metadata(form)
-            sources = metadata.get("merged_sources") or []
-            left = [source for source in sources if source.get("source_field") != dropdown_field]
-            if len(left) < len(sources):
-                changes["metadata"] = {**metadata, "merged_sources": left}
-        was, now = RequestStatus.RESOLVED, RequestStatus.PENDING
-        if agree:
-            was, now = now, was
-        if form.age_preference_target and form.status == was.value:
-            changes["status"] = now.value
-        if changes:
-            requests.update(form.id, changes)
-        return now if "status" in changes else None
-
-    def _dropdown_age(self, by_field: dict[str, Any]) -> str | None:
-        """What the dropdown asks for, on its own request or else on the staff note's it was merged into."""
-        own = by_field.get(SourceField.SOCIALIZE_WITH)
-        live = [
-            row
-            for row in ([own] if own else by_field.values())
-            if not row.merged_into and row.status != RequestStatus.DECLINED.value
-        ]
-        if own:
-            return str(own.age_preference_target) if live else None
-        for row in live:
+    def _dropdown(self, by_field: dict[str, Any]) -> tuple[Any, str]:
+        """The request that holds the dropdown's answer, and what it asks for: its own, or else the staff note's it
+        was merged into."""
+        if own := by_field.get(SourceField.SOCIALIZE_WITH):
+            return own, str(own.age_preference_target)
+        for row in by_field.values():
             for source in self._metadata(row).get("merged_sources") or []:
                 if source.get("source_field") == SourceField.SOCIALIZE_WITH:
-                    return str(source.get("age_preference") or "")
-        return None
+                    return row, str(source.get("age_preference") or "")
+        return None, ""
 
     def _is_staff_work(self, row: Any) -> bool:
-        """Whether staff edited, made or merged the request by hand (isStaffWork in
-        pocketbase/sync/reconcile_request_lifecycle.go)."""
+        """Whether staff edited, made, merged or split the request by hand (isStaffWork in
+        pocketbase/sync/reconcile_request_lifecycle.go, and a split, which leaves an empty merged_from)."""
         return bool(
             row.staff_touched
             or row.merged_into
             or SourceField.MANUAL in (self._string_list(row.source_fields) or [])
-            or self._metadata(row).get("merged_from")
+            or "merged_from" in self._metadata(row)
         )
 
     @staticmethod

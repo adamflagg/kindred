@@ -4,6 +4,7 @@ answer marked read.
 The one answer is a dropdown, which the pipeline maps without the AI, so the whole run is real except PocketBase.
 """
 
+import re
 import sys
 from collections.abc import Iterator
 from types import SimpleNamespace
@@ -69,8 +70,13 @@ class _FakePocketBase:
 
             return record
 
+        def full_list(*_: Any, query_params: dict[str, Any] | None = None, **__: Any) -> list[Any]:
+            """Every row, whatever the filter says, but for a request type it asks for."""
+            kind = re.search(r"request_type = '(\w+)'", (query_params or {}).get("filter", ""))
+            return [row for row in rows if not kind or row.request_type == kind[1]]
+
         return SimpleNamespace(
-            get_full_list=lambda *_, **__: rows,
+            get_full_list=full_list,
             get_list=lambda *_, **__: SimpleNamespace(items=rows, total_items=len(rows), total_pages=1),
             get_first_list_item=Mock(side_effect=LookupError),
             get_one=lambda row_id: next(row for row in rows if row.id == row_id),

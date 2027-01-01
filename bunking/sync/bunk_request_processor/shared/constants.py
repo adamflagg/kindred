@@ -17,6 +17,11 @@ from re import Pattern
 # Status Constants
 # =============================================================================
 
+# Why an older or younger request is resolved, and why it waits when the family's other answer asks for the opposite.
+# The Go import writes the first one too (letWaitingAgesGo in pocketbase/sync/bunk_requests.go).
+DIRECTIONAL_PREFERENCE = "directional_preference"
+FORM_AND_DROPDOWN_DISAGREE = "form_and_dropdown_disagree"
+
 # CampMinder attendee status IDs — used in session enrollment filtering
 ENROLLED_STATUS_ID = 2  # Active enrolled attendee
 
@@ -82,6 +87,10 @@ class SourceField:
     INTERNAL_NOTES = "internal_notes"
     SOCIALIZE_WITH = "socialize_with"
     MANUAL = "manual"
+
+
+# The two answers in which a family can ask for older or younger kids.
+AGE_ANSWERS = (SourceField.BUNK_REQUEST_FORM, SourceField.SOCIALIZE_WITH)
 
 
 # Mapping from SourceField values to solver config schema keys

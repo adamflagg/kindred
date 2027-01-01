@@ -168,13 +168,19 @@ class _Store:
         return [r["age_preference_target"] for r in self.requests().values() if r["request_type"] == "age_preference"]
 
 
-@pytest.fixture(autouse=True)
-def _no_ai() -> Iterator[None]:
+@contextlib.contextmanager
+def no_ai() -> Iterator[None]:
     config = {"provider": "openai", "api_key": "test-key", "model": "gpt-6-luna"}
     with (
         patch.object(RequestOrchestrator, "_load_ai_config", return_value=config),
         patch.object(RequestOrchestrator, "close", AsyncMock()),
     ):
+        yield
+
+
+@pytest.fixture(autouse=True)
+def _no_ai() -> Iterator[None]:
+    with no_ai():
         yield
 
 
@@ -185,8 +191,7 @@ async def _nightly(store: _Store, **kwargs: Any) -> dict[str, Any]:
     with patch(f"{MODULE}.DataAccessContext", return_value=context):
         result: dict[str, Any] = await process_bunk_requests(
             data_source="database",
-            year=YEAR,
-            **{"session_cm_ids": [SESSION], "clear_existing": False, "trigger": "scheduled", **kwargs},
+            **{"year": YEAR, "session_cm_ids": [SESSION], "clear_existing": False, "trigger": "scheduled", **kwargs},
         )
     return result
 

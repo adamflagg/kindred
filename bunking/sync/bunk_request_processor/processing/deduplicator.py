@@ -11,7 +11,7 @@ from ..core.models import BunkRequest, RequestStatus, RequestType, source_from_f
 from ..disposition.boy_and_girl import REASON as BOY_AND_GIRL
 from ..disposition.first_name_alone import FULLER_NAME_KEY, is_first_name_alone
 from ..disposition.first_name_alone import METADATA_KEY as FIRST_NAME_NOT_ENOUGH
-from ..shared.constants import SourceField
+from ..shared.constants import FORM_AND_DROPDOWN_DISAGREE, SourceField
 
 logger = get_logger(__name__)
 
@@ -185,14 +185,17 @@ class Deduplicator:
                     reverse=True,
                 )
 
-                # A form text and a dropdown that disagree on older or younger both stay, and the form's
-                # request waits for staff. RequestRepository.settle_form_age is the same rule for answers
-                # read in different runs.
+                # A form text and a dropdown that disagree on older or younger both stay, and both wait for
+                # staff. RequestRepository.settle_age_answers is the same rule for answers read in different runs.
                 sides = [sorted_requests]
                 if key[2] == RequestType.AGE_PREFERENCE:
                     sides = _split_disagreeing_age_answers(sorted_requests)
                 if len(sides) > 1:
-                    sides[0][0] = copy.replace(sides[0][0], status=RequestStatus.PENDING)
+                    why = FORM_AND_DROPDOWN_DISAGREE
+                    sides = [
+                        [copy.replace(first, status=RequestStatus.PENDING, disposition_reason=why), *rest]
+                        for first, *rest in sides
+                    ]
 
                 for primary, *duplicates in sides:
                     kept_requests.append(primary)
