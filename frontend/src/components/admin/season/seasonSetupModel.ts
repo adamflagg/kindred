@@ -164,7 +164,7 @@ const hasGrades = (section: RegistrationSection) =>
 const holdsAFee = (p: FactsPrice | undefined) =>
   p !== undefined && FEE_FIELDS.some((f) => p[f] !== null)
 
-const isWholeFee = (value: number | string | null): value is number =>
+export const isWholeFee = (value: number | string | null): value is number =>
   typeof value === 'number' && value > 0 && Number.isInteger(value)
 
 // ---------------------------------------------------------------------------
@@ -294,7 +294,8 @@ export function buildRows(
     // The first fee found, so a fee that exists shows even when the first session has none; Save then gives it to the
     // sessions without one (Adam, 2026-12-23; in a locked season, owner, scan decision 3 on #3549).
     const price = memberPrices.find((p) => p !== null) ?? null
-    // One the server would refuse is left out, as it would refuse the whole save.
+    // Left out: one that does not run, as on the card, and one whose set fee is locked (the server would refuse the
+    // whole save over it).
     const takesTheFee = (id: number) =>
       readOnlyOf(id) === null && !(facts.locked && holdsAFee(prices.get(id)))
     const cancelledCmIds = cancelled

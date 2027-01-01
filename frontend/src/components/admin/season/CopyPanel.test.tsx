@@ -1019,6 +1019,26 @@ describe("last year's fees, once ticked", () => {
     expect(document.body.textContent).not.toContain('Marked')
   })
 
+  // The server refuses cents, and one refused fee refuses the whole PUT: every other copied fee would be lost.
+  it('leave a session marked cancelled alone when the fee it shares has cents', async () => {
+    backend.sessions = [
+      ...SESSIONS,
+      ...bothYears(7001, 'B*Mitzvah Year 1', 'bmitzvah'),
+      ...bothYears(7002, 'B*Mitzvah Year 2', 'bmitzvah'),
+      session(2026, 7003, 'B*Mitzvah Year 3', 'bmitzvah', { cancelled_at: MARKED_AT }),
+    ]
+    facts({
+      previous: [...LAST_FEES, factsPrice(7002, 900)],
+      current: [factsPrice(7001, 950.5)],
+    })
+    await copyFees()
+    expect(pricePuts()[0]?.map((p) => [p.cm_id, p.price])).toEqual([
+      [1001, 3400],
+      [1002, 6800],
+      [7002, 900],
+    ])
+  })
+
   it("follow a renamed weekend's lineage, never a name", async () => {
     backend.sessions = [
       ...SESSIONS,

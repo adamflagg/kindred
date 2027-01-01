@@ -537,8 +537,8 @@ describe('priceWrites with a session marked cancelled', () => {
     ])
   })
 
-  // The server refuses the whole PUT over a fee set before Round 1 posted, and over one that does not run.
-  it('leaves out one that the server would refuse', () => {
+  // The server refuses the whole PUT over a fee set before Round 1 posted. One that does not run is never written.
+  it('leaves out one whose fee is locked, and one that does not run', () => {
     const locked = withMarked([price(5003, { price: 900 })], true)
     expect(scit(locked, type(locked, {}, 'type_scit', 'price', 1600))).toEqual([
       [5001, 1600],

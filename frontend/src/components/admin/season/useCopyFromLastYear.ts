@@ -29,7 +29,7 @@ import {
   type PopulatePreview,
   type SessionData,
 } from '../populateUtils'
-import { FEE_FIELDS, adultRegWeekends, buildRows, setupNames } from './seasonSetupModel'
+import { FEE_FIELDS, adultRegWeekends, buildRows, isWholeFee, setupNames } from './seasonSetupModel'
 import { refreshConfigReads } from './useSeasonSetup'
 
 export const COPY_GROUPS = ['dates', 'grades', 'caps', 'goals', 'fees'] as const
@@ -187,6 +187,8 @@ function cancelledFees(
     if (!row.priceCmIds.some((id) => copiedFee.has(id))) return []
     const now = row.priceCmIds.map((id, i) => row.memberPrices[i] ?? copiedFee.get(id) ?? null)
     const price = now.find((p) => p !== null) ?? null
+    // The server refuses cents, and with them every other fee in the PUT (`priceWrites` guards the same).
+    if (!isWholeFee(price)) return []
     const rates = { family_rate_standard: null, family_rate_infant: null }
     return row.cancelledCmIds.map((cm_id) => ({ cm_id, price, ...rates }))
   })
