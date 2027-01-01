@@ -69,9 +69,6 @@ function priceLines(all: readonly Session[], plan: LineagePlanResponse): string[
   })
 }
 
-/** Linked by staff to another session, so "Not the same session", which is about a kept id, is not what was pressed. */
-const byHand = (s: Session): boolean => s.link === 'hand' && !s.kept
-
 function sentences(request: EditRequest, s: Session | undefined, all: readonly Session[]) {
   const target = request.target
     ? sessionById(all, `${request.target.year}:${request.target.cm_id}`)
@@ -102,7 +99,8 @@ function sentences(request: EditRequest, s: Session | undefined, all: readonly S
         const kept = known.some((p) => p.cm_id === s.cm_id)
           ? ', even with the same CampMinder id'
           : ''
-        const parted = byHand(s) ? 'no longer continues' : 'is not the same session as'
+        // A link that can be unlinked has no "Not the same session" button, so that is not what was pressed.
+        const parted = s.can_unlink ? 'no longer continues' : 'is not the same session as'
         return {
           change: `${where} will no longer continue ${prior}${kept}. It counts as new in ${s.season}.`,
           toast: `${mine} ${parted} ${priors}. It counts as new in ${s.season}.`,
@@ -173,7 +171,7 @@ function verbOf(request: EditRequest, s: Session | undefined): string {
     case 'link':
       return 'Link'
     case 'new':
-      return s?.state === 'linked' && !byHand(s) ? 'Not the same session' : 'New this year'
+      return s?.state === 'linked' && !s.can_unlink ? 'Not the same session' : 'New this year'
     case 'unlink':
       return 'Unlink'
     case 'undo_new':

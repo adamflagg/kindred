@@ -36,6 +36,7 @@ export function session(
     state: 'linked',
     marker: null,
     kept: false,
+    can_unlink: over.link === 'hand' && !over.kept,
     not_same: null,
     check: null,
     role: 'member',

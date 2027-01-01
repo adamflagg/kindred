@@ -324,6 +324,20 @@ describe('actionsFor (spec 4.10)', () => {
     expect(actionsFor(s, [p, s])[1]!.request?.action).toBe('new')
   })
 
+  // A link made by rule to another id, then kept: its row is the only one, and the rule makes the link again without it.
+  it('linked to another id but the server refuses Unlink: the same two buttons as a kept link', () => {
+    const s = session(2027, 9100002, {
+      prev: [p.id],
+      link: 'hand',
+      via: null,
+      can_unlink: false,
+    })
+    expect(labels(s)).toEqual(['Change link', 'Not the same session'])
+    expect(actionsFor(s, [p, s])[1]!.request?.action).toBe('new')
+    const renamed: typeof s = { ...s, check: 'renamed' }
+    expect(labels(renamed)).toEqual(['Keep the link', 'Change link', 'Not the same session'])
+  })
+
   it('linked by rule: Change link, Not the same session (a "new" request)', () => {
     const s = session(2027, 9100001, { prev: [p.id] })
     expect(labels(s)).toEqual(['Change link', 'Not the same session'])

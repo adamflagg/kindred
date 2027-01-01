@@ -115,6 +115,20 @@ describe('editWords: toasts (spec 4.9)', () => {
         'Session B (2027) will no longer continue Session A (2026). It counts as new in 2027.',
       verb: 'Not the same session',
     })
+    // Its row says "hand", but the server refuses Unlink, so the button pressed was "Not the same session".
+    const ruled = session(2027, 9100002, {
+      name: 'Session B',
+      prev: [a.id],
+      link: 'hand',
+      can_unlink: false,
+    })
+    expect(editWords(request, plan(), [a, ruled])).toMatchObject({
+      change:
+        'Session B (2027) will no longer continue Session A (2026). It counts as new in 2027.',
+      toast:
+        'Session B (2027) is not the same session as Session A (2026). It counts as new in 2027.',
+      verb: 'Not the same session',
+    })
     // Offered as "New this year" at the foot of the picker.
     const byHand = session(2027, 9100002, { name: 'Session B', prev: [a.id], link: 'hand' })
     expect(editWords(request, plan(), [a, byHand])).toMatchObject({
