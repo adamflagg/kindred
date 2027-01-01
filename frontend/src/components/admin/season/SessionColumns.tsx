@@ -12,10 +12,8 @@ import {
   FEE_FIELDS,
   foldNames,
   type FeeField,
-  type ReadOnlyReason,
   type RowField,
   type ShownRow,
-  takesField,
 } from './seasonSetupModel'
 
 const CAMP_GRID = 'grid grid-cols-[minmax(0,1fr)_148px_48px_52px_92px] items-center gap-x-3'
@@ -34,16 +32,6 @@ const WIDTH = {
 const boxHead = (word: string, width: string) => (
   <span className={`flex justify-center justify-self-end whitespace-nowrap ${width}`}>{word}</span>
 )
-
-const READ_ONLY_WORDS: Record<ReadOnlyReason, [string, string]> = {
-  notRunning: [
-    'Not running',
-    'The approved aid rules list this session as not running: shown read-only, and never saved.',
-  ],
-}
-
-const CABIN_NOT_RUNNING =
-  "The approved aid rules list this session as not running: only its Max and goal can be typed. A Max of 0 is no places, and leaves its main session's Max as it is."
 
 /** Kindred's grades start at 2nd here, as the availability rules do; 0 stands for none, which a list can't hold as null. */
 const GRADES = [
@@ -76,18 +64,6 @@ function NameCell({ row }: { readonly row: ShownRow }) {
         <span className={KIT_SMALL}>one goal for all {row.sessions} classes</span>
       )}
       {filled.length > 0 && <span className={KIT_SMALL}>filled from {filled.join(' and ')}</span>}
-      {row.readOnly !== null && (
-        <StatusPill
-          tone="muted"
-          title={
-            takesField(row, 'capacity_override')
-              ? CABIN_NOT_RUNNING
-              : READ_ONLY_WORDS[row.readOnly][1]
-          }
-        >
-          {READ_ONLY_WORDS[row.readOnly][0]}
-        </StatusPill>
-      )}
       {row.feesDiffer && (
         <StatusPill
           tone="amber"
@@ -125,7 +101,7 @@ function FeeBox({
       kind="dollars"
       value={row.values[field]}
       filled={row.filledFrom[field] !== undefined}
-      disabled={row.readOnly !== null || row.feesLocked}
+      disabled={row.feesLocked}
       title={row.feesLocked ? 'Round 1 has posted: a fee already set is read-only.' : undefined}
       onChange={(value) => {
         onChange(row.key, field, value)
@@ -150,7 +126,6 @@ function CountBox({
     <NumberBox
       label={`${row.name} ${word}`}
       value={row.values[field]}
-      disabled={!takesField(row, field)}
       onChange={(value) => {
         onChange(row.key, field, value)
       }}
@@ -164,14 +139,12 @@ const GoalBox = (props: RowProps) => (
 )
 
 function CampRow({ row, onChange }: RowProps) {
-  const off = row.readOnly !== null
   const grade = (field: 'min_grade' | 'max_grade', word: string) => (
     <span className="w-[66px]">
       <Picker
         label={`${row.name} ${word}`}
         value={row.values[field] ?? 0}
         options={GRADES}
-        disabled={off}
         fill
         onChange={(value) => {
           onChange(row.key, field, value === 0 ? null : value)

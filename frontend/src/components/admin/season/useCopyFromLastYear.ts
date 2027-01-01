@@ -133,10 +133,7 @@ function previewOf(
     year
   )
   const targets = live.map((s) => ({ ...s, name: nameOf(s).name }))
-  const takesAFee = (s: SessionData) => {
-    const p = priceOf.get(s.cm_id)
-    return !p?.not_running && !p?.placeholder
-  }
+  const takesAFee = (s: SessionData) => !priceOf.get(s.cm_id)?.placeholder
   // An AG session's fee is its parent's (owner, 2026-12-18) and a paired Adult Reg's its weekend's (2026-12-23), so
   // neither is a fee target. An AG session is never a lineage either.
   const adultRegs = adultRegWeekends(targets, priceOf)

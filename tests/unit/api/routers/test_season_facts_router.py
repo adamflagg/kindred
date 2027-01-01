@@ -81,7 +81,7 @@ def test_get_returns_the_facts() -> None:
     assert response.json() == {"year": 2027, "application_deadline": "2027-03-01", "locked": False, "prices": []}
 
 
-def test_get_serves_the_not_running_flag_per_price_row(stub_service: Any) -> None:
+def test_get_serves_each_price_row(stub_service: Any) -> None:
     from api.schemas.season_facts import SessionPriceOut
 
     row = SessionPriceOut(
@@ -89,7 +89,6 @@ def test_get_serves_the_not_running_flag_per_price_row(stub_service: Any) -> Non
         price=None,
         family_rate_standard=None,
         family_rate_infant=None,
-        not_running=True,
         placeholder=False,
     )
     stub_service.read.return_value = OUT.model_copy(update={"prices": [row]})
@@ -100,7 +99,6 @@ def test_get_serves_the_not_running_flag_per_price_row(stub_service: Any) -> Non
             "price": None,
             "family_rate_standard": None,
             "family_rate_infant": None,
-            "not_running": True,
             "placeholder": False,
             "inherits_from": None,  # not an AG session (owner 2026-12-18: an AG session names its parent here)
         }
@@ -115,7 +113,6 @@ def test_get_serves_the_parent_an_ag_session_inherits_its_fee_from(stub_service:
         price=4200.0,
         family_rate_standard=None,
         family_rate_infant=None,
-        not_running=False,
         placeholder=False,
         inherits_from=1001,
     )

@@ -931,7 +931,7 @@ describe("last year's fees, once ticked", () => {
     expect(pricePuts()).toEqual([])
   })
 
-  it("take each session type's shape, and skip a read-only or hidden target", async () => {
+  it("take each session type's shape, and skip a cancelled or hidden target", async () => {
     // Scan decision 4 (owner, approved): an id CampMinder reused for a session of another type carries no fee.
     backend.sessions = [
       ...SESSIONS,
@@ -940,7 +940,6 @@ describe("last year's fees, once ticked", () => {
       ...bothYears(4003, 'Adult Weekend', 'adult'),
       ...bothYears(4004, 'Bar Mitzvah Weekend', 'bmitzvah'),
       ...bothYears(4005, 'Winter Retreat', 'teen'),
-      ...bothYears(4006, 'Not Running Weekend', 'adult'),
       session(2025, 4007, 'Cancelled Weekend', 'adult'),
       session(2026, 4007, 'Cancelled Weekend', 'adult', { cancelled_at: MARKED_AT }),
       ...bothYears(4008, 'Visitor Holder', 'other'),
@@ -956,12 +955,9 @@ describe("last year's fees, once ticked", () => {
         factsPrice(4003, 300),
         factsPrice(4004, 300),
         factsPrice(4005, 700),
-        ...[4006, 4007, 4008, 4009].map((id) => factsPrice(id, 310)),
+        ...[4007, 4008, 4009].map((id) => factsPrice(id, 310)),
       ],
-      current: [
-        factsPrice(4006, null, { not_running: true }),
-        factsPrice(4008, null, { placeholder: true }),
-      ],
+      current: [factsPrice(4008, null, { placeholder: true })],
     })
     await copyFees()
     expect(pricePuts()[0]).toEqual([
@@ -986,7 +982,6 @@ describe("last year's fees, once ticked", () => {
       marked(5002, 'scit'),
       marked(5003, 'scit', { start_date: '2026-10-01', end_date: '2026-10-03' }), // its own fee
       marked(7003, 'bmitzvah'),
-      marked(7004, 'bmitzvah'), // does not run
       marked(8002, 'tli'), // nothing is copied to its program
       marked(1009, 'main'),
     ]
@@ -998,12 +993,7 @@ describe("last year's fees, once ticked", () => {
         factsPrice(7002, 900),
         factsPrice(8001, 2000),
       ],
-      current: [
-        factsPrice(5002, 1400),
-        factsPrice(7001, 950),
-        factsPrice(7004, null, { not_running: true }),
-        factsPrice(8001, 2100),
-      ],
+      current: [factsPrice(5002, 1400), factsPrice(7001, 950), factsPrice(8001, 2100)],
     })
     await copyFees()
     const sent = (pricePuts()[0] ?? []).toSorted((a, b) => Number(a.cm_id) - Number(b.cm_id))
