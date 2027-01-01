@@ -6,6 +6,7 @@ import type {
   SweepResponse,
 } from '../types/api-generated'
 import { ApiError, toApiError } from './apiError'
+import { retryRead } from '../utils/queryRetry'
 import { BatchMoveError, sendBatchMove } from './batchMove'
 
 export type { SweepRequest, SweepResponse }
@@ -392,16 +393,31 @@ export const solverService = {
   ): Promise<SolverRunWithDiagnostics> {
     const effectiveLimit = Math.max(1, Math.floor(timeLimitSeconds))
     const maxAttempts = effectiveLimit + POLL_BUFFER_SECONDS
+    // The last poll got no answer: the server was away, or the connection dropped. The run goes on without us, so the
+    // next poll asks again. Any other failure is an answer about the run, and final.
+    let unanswered: unknown
     for (let i = 0; i < maxAttempts; i++) {
-      // Poll the solver service API for status
-      const response = await fetchWithAuth(`${SOLVER_API_URL}/solver/run/${solverRunId}`)
+      let runStatus
+      try {
+        // Poll the solver service API for status
+        const response = await fetchWithAuth(`${SOLVER_API_URL}/solver/run/${solverRunId}`)
 
-      if (!response.ok) {
-        const errorText = await response.text()
-        throw new Error(`Failed to get solver status: ${response.status} - ${errorText}`)
+        if (!response.ok) {
+          const errorText = await response.text()
+          throw new ApiError(
+            `Failed to get solver status: ${response.status} - ${errorText}`,
+            response.status
+          )
+        }
+
+        runStatus = await response.json()
+        unanswered = undefined
+      } catch (error) {
+        if (!retryRead(0, error as Error)) throw error
+        unanswered = error
+        await new Promise((resolve) => setTimeout(resolve, 1000))
+        continue
       }
-
-      const runStatus = await response.json()
 
       if (runStatus.status === 'completed') {
         // Transform the API response to match our SolverRun type
@@ -445,6 +461,7 @@ export const solverService = {
       await new Promise((resolve) => setTimeout(resolve, 1000))
     }
 
+    if (unanswered) throw unanswered
     throw new Error('Solver timeout - took longer than expected')
   },
 

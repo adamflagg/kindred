@@ -50,6 +50,8 @@ export interface SolverRunStats {
   satisfied_request_count?: number | null
   assignments_changed?: number | null
   new_assignments?: number | null
+  // Last year's cabins could not be read, so the run did not keep campers from moving down a cabin level.
+  last_year_unread?: boolean
   request_validation?: {
     total_requests?: number
     possible_requests?: number

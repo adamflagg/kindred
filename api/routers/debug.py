@@ -211,7 +211,7 @@ async def list_parse_analysis(
     session_id: str | None = None
     if session_cm_id:
         session_repo = get_session_repository()
-        session = session_repo.find_by_cm_id(session_cm_id)
+        session = session_repo.find_by_cm_id(session_cm_id, raise_on_error=True)
         if session:
             session_id = session["id"]
 
@@ -363,7 +363,7 @@ async def clear_parse_analysis(
         session_id: str | None = None
         if session_cm_id:
             session_repo = get_session_repository()
-            session = session_repo.find_by_cm_id(session_cm_id)
+            session = session_repo.find_by_cm_id(session_cm_id, raise_on_error=True)
             if session:
                 session_id = session["id"]
 

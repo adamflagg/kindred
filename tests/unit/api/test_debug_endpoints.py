@@ -128,7 +128,7 @@ class TestListParseAnalysisEndpoint:
         assert response.status_code == 200
 
         # Verify session lookup was called
-        mock_repos["session_repo"].find_by_cm_id.assert_called_once_with(1000002)
+        mock_repos["session_repo"].find_by_cm_id.assert_called_once_with(1000002, raise_on_error=True)
 
         # Verify filter was applied
         call_kwargs = mock_repos["debug_repo"].list_with_originals.call_args[1]

@@ -82,7 +82,8 @@ async def test_check_bunking_reads_last_years_bunks_of_its_assigned_campers() ->
 async def test_the_score_is_worked_out_on_what_the_solver_is_given(scenario_id: str | None) -> None:
     """The solver's own input, last year's cabins included: a read of its own let the score drift from the solver."""
     pb = FakePB()
-    snapshot = AsyncMock(return_value="solver input")
+    solver_input = SimpleNamespace(last_year_unread=False)
+    snapshot = AsyncMock(return_value=solver_input)
     evaluate = MagicMock()
 
     with (
@@ -95,4 +96,4 @@ async def test_the_score_is_worked_out_on_what_the_solver_is_given(scenario_id: 
 
     # All of it but the friend groups, which the score has no term for.
     snapshot.assert_awaited_once_with(pb, SESSION, YEAR, scenario_id, friend_groups=False)
-    evaluate.assert_called_once_with("solver input", "settings")
+    evaluate.assert_called_once_with(solver_input, "settings")

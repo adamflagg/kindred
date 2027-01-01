@@ -577,35 +577,31 @@ class TestWeekendCancellation:
         assert [e.session.status for e in summary.weekends] == ["cancelled", "active"]
 
     @pytest.mark.asyncio
-    async def test_a_failed_status_read_degrades_list_sessions_to_active(self) -> None:
-        """kindred#2092 finding 2. `fetch_session_statuses` sits in the SAME
-        TaskGroup as the read that must not fail -- a broken read of the
-        brand-new `lodging_session_status` collection (the realistic trigger:
-        the API container starting against a PocketBase that has not yet
-        applied migration 1500000142) must not cancel the sibling task and
-        500 the whole endpoint. This layer's own design is that absence of a
-        row means active; a FAILED read degrading to the same {} an EMPTY
-        table produces keeps that design holding end to end.
-        """
+    @pytest.mark.parametrize("page", ["list_sessions", "build_summary"])
+    async def test_a_failed_status_read_is_no_list_of_running_weekends(self, page: str) -> None:
+        """No row means active, so an empty answer for a read that failed showed a cancelled weekend as running."""
         repo = _repo(fetch_weekend_sessions=[FAMILY_SESSION, ADULT_SESSION])
-        repo.fetch_session_statuses = AsyncMock(side_effect=RuntimeError("collection not found"))
-        service = LodgingRosterService(repo)
+        repo.fetch_session_statuses = AsyncMock(side_effect=RuntimeError("down"))
 
-        result = await service.list_sessions(2026)
+        with pytest.raises(ExceptionGroup) as raised:
+            await getattr(LodgingRosterService(repo), page)(2026)
 
-        assert [s.status for s in result.sessions] == ["active", "active"]
+        assert [str(error) for error in raised.value.exceptions] == ["down"]
 
     @pytest.mark.asyncio
-    async def test_a_failed_status_read_degrades_build_summary_to_active(self) -> None:
-        """Same failure, the lander's own endpoint. See the sibling test on
-        `list_sessions` above for why this must not 500."""
-        repo = _repo(fetch_weekend_sessions=[FAMILY_SESSION, ADULT_SESSION])
-        repo.fetch_session_statuses = AsyncMock(side_effect=RuntimeError("collection not found"))
+    async def test_a_failed_sync_time_leaves_only_the_time_blank(self) -> None:
+        """It is no fact about the weekend, so it never takes the page with it."""
+        repo = _repo(
+            fetch_weekend_sessions=[FAMILY_SESSION],
+            fetch_session_statuses={FAMILY_SESSION.cm_id: "cancelled"},
+        )
+        repo.fetch_session_scoped_sync_ends = AsyncMock(side_effect=RuntimeError("down"))
         service = LodgingRosterService(repo)
 
-        summary = await service.build_summary(2026)
+        listed = (await service.list_sessions(2026)).sessions[0]
+        landed = (await service.build_summary(2026)).weekends[0].session
 
-        assert [e.session.status for e in summary.weekends] == ["active", "active"]
+        assert [(w.status, w.housing_synced_at) for w in (listed, landed)] == [("cancelled", "")] * 2
 
 
 class TestEmptyCopiesOfAWeekend:
@@ -659,7 +655,7 @@ class TestEmptyCopiesOfAWeekend:
         repo.fetch_weekends_in_use.assert_not_awaited()
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize("read", ["fetch_holder_cm_ids", "fetch_weekends_in_use", "fetch_session_statuses"])
+    @pytest.mark.parametrize("read", ["fetch_holder_cm_ids", "fetch_weekends_in_use"])
     async def test_a_failed_read_lists_every_weekend(self, read: str) -> None:
         repo = _repo(
             fetch_weekend_sessions=[FAMILY_SESSION, ADULT_SESSION],

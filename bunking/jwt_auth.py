@@ -34,7 +34,8 @@ def _decode_jwt_claims_unsafe(token: str) -> dict[str, Any]:
 
 
 class TokenCheckUnavailableError(Exception):
-    """PocketBase could not say whether a token is valid: unreachable, slow, failing or rate-limiting."""
+    """PocketBase could not say whether a token is valid, or what its user may do: unreachable, slow, failing or
+    rate-limiting."""
 
 
 class PocketBaseTokenValidator:

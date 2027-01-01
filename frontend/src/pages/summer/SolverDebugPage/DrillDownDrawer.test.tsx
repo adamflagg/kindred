@@ -53,6 +53,18 @@ describe('DrillDownDrawer', () => {
     expect(onClose).toHaveBeenCalled()
   })
 
+  it("says that the run could not read last year's cabins", () => {
+    const line = /Couldn't load last year's cabins/
+    const { rerender } = render(<DrillDownDrawer run={run} onClose={vi.fn()} />)
+    expect(screen.queryByText(line)).not.toBeInTheDocument()
+
+    const unread = { ...run, stats: { ...run.stats, last_year_unread: true } }
+    rerender(<DrillDownDrawer run={unread} onClose={vi.fn()} />)
+    expect(screen.getByText(line)).toBeInTheDocument()
+    expect(buildRunSummary(unread).last_year_unread).toBe(true)
+    expect(buildRunSummary(run)).not.toHaveProperty('last_year_unread')
+  })
+
   describe('Tier 1 observability metrics (issue #1388)', () => {
     const tier1Run: SolverRun = {
       ...run,

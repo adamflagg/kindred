@@ -16,12 +16,14 @@ from fastapi.testclient import TestClient
 from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
 import api.routers
+from api.services.lodging_roster_service import LodgingRosterService
 from api.utils.pb_error import PocketBaseRoute
 from bunking.auth_middleware import get_current_user
 from bunking.config.errors import DatabaseUnavailableError
 from bunking.rbac.permissions import ALL_PERMISSIONS
 from tests.unit.api.routers.test_scenario_assignment_moves import _user
 from tests.unit.api.routers.test_solver_apply_all_or_nothing import RESULT, RUN, Board
+from tests.unit.api.services.test_lodging_roster_service import FAMILY_SESSION, _repo
 
 
 def _error(status: int) -> ClientResponseError:
@@ -129,6 +131,19 @@ def _roster(error: Exception) -> Any:
     with patch("api.routers.lodging._service") as service:
         service.return_value.build_roster = AsyncMock(side_effect=error)
         return _client(router).get("/api/lodging/roster", params={"year": 2026, "session_cm_id": 1000001})
+
+
+@pytest.mark.parametrize("path", ["sessions", "summary"])
+def test_weekends_whose_status_could_not_be_read_answer_502(path: str) -> None:
+    """Without it a cancelled weekend read as a running one, on the list and on the lander."""
+    from api.routers.lodging import router
+
+    repo = _repo(fetch_weekend_sessions=[FAMILY_SESSION])
+    repo.fetch_session_statuses = AsyncMock(side_effect=_error(500))
+    with patch("api.routers.lodging._service", return_value=LodgingRosterService(repo)):
+        resp = _client(router).get(f"/api/lodging/{path}", params={"year": 2026})
+
+    assert resp.status_code == 502, resp.text
 
 
 def test_a_failed_read_among_several_at_once_answers_502() -> None:

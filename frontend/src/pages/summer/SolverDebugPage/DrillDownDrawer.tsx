@@ -17,11 +17,13 @@ import { AsideDrawer } from '../../../kit/AsideDrawer'
 import { Card } from '../../../kit/CardSurface'
 import { DisclosureDetails } from '../../../kit/Disclosure'
 import {
+  KIT_BODY,
   KIT_BTN2,
   KIT_CARD_HEADING,
   KIT_GLYPH_BTN,
   KIT_LINK_SM,
   KIT_PANEL_HEAD,
+  KIT_WARN_LINE,
 } from '../../../kit/tokens'
 
 const GROUP_LABELS: Record<MetricGroup, string> = {
@@ -132,6 +134,13 @@ export function DrillDownDrawer({ run, onClose }: Props) {
             </div>
           ) : null}
         </div>
+
+        {s.last_year_unread && (
+          <p className={`${KIT_WARN_LINE} ${KIT_BODY} px-3 py-2`}>
+            Couldn&apos;t load last year&apos;s cabins, so some campers may have moved down a cabin
+            level.
+          </p>
+        )}
 
         <div className="grid grid-cols-2 gap-4">
           {GROUP_ORDER.map((group) => {

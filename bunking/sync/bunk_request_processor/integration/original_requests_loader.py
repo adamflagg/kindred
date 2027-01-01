@@ -620,7 +620,7 @@ class OriginalRequestsLoader:
     def load_by_ids(self, record_ids: list[str]) -> list[OriginalRequest]:
         """Load original_bunk_requests by PocketBase record IDs.
 
-        Used by debug service to load specific records for parsing.
+        Used by debug service to load specific records for parsing. A failed read raises.
 
         Args:
             record_ids: List of PocketBase record IDs
@@ -635,21 +635,17 @@ class OriginalRequestsLoader:
         id_conditions = [f'id = "{pb_escape(rid)}"' for rid in record_ids]
         filter_str = "(" + " || ".join(id_conditions) + ")"
 
-        try:
-            items = self.pb.collection("original_bunk_requests").get_full_list(
-                query_params={"filter": filter_str, "expand": "requester"}
-            )
+        items = self.pb.collection("original_bunk_requests").get_full_list(
+            query_params={"filter": filter_str, "expand": "requester"}
+        )
 
-            requests = []
-            for record in items:
-                orig_req = self._parse_record(record)
-                if orig_req:
-                    requests.append(orig_req)
+        requests = []
+        for record in items:
+            orig_req = self._parse_record(record)
+            if orig_req:
+                requests.append(orig_req)
 
-            return requests
-        except Exception as e:
-            logger.error(f"Failed to load requests by IDs: {e}")
-            return []
+        return requests
 
     def load_by_filter(
         self,
@@ -659,7 +655,7 @@ class OriginalRequestsLoader:
     ) -> list[OriginalRequest]:
         """Load original_bunk_requests by filter criteria.
 
-        Used by debug service to load records matching certain criteria.
+        Used by debug service to load records matching certain criteria. A failed read raises.
 
         Args:
             session_cm_id: Optional session CM ID(s) to filter by. Can be single ID or list.
@@ -679,44 +675,40 @@ class OriginalRequestsLoader:
         # For simplicity, we filter in Python after loading
         filter_str = " && ".join(filters)
 
-        try:
-            if limit:
-                result = self.pb.collection("original_bunk_requests").get_list(
-                    page=1,
-                    per_page=limit * 2,  # Fetch extra in case we filter some out
-                    query_params={"filter": filter_str, "expand": "requester", "sort": "-updated"},
-                )
-                items = result.items
+        if limit:
+            result = self.pb.collection("original_bunk_requests").get_list(
+                page=1,
+                per_page=limit * 2,  # Fetch extra in case we filter some out
+                query_params={"filter": filter_str, "expand": "requester", "sort": "-updated"},
+            )
+            items = result.items
+        else:
+            items = self.pb.collection("original_bunk_requests").get_full_list(
+                query_params={"filter": filter_str, "expand": "requester", "sort": "-updated"}
+            )
+
+        # Normalize session_cm_id to a set for efficient lookup
+        session_cm_ids: set[int] | None = None
+        if session_cm_id is not None:
+            if isinstance(session_cm_id, list):
+                session_cm_ids = set(session_cm_id)
             else:
-                items = self.pb.collection("original_bunk_requests").get_full_list(
-                    query_params={"filter": filter_str, "expand": "requester", "sort": "-updated"}
-                )
+                session_cm_ids = {session_cm_id}
 
-            # Normalize session_cm_id to a set for efficient lookup
-            session_cm_ids: set[int] | None = None
-            if session_cm_id is not None:
-                if isinstance(session_cm_id, list):
-                    session_cm_ids = set(session_cm_id)
-                else:
-                    session_cm_ids = {session_cm_id}
+        requests = []
+        for record in items:
+            orig_req = self._parse_record(record)
+            if orig_req:
+                # Apply session filter if specified
+                if session_cm_ids:
+                    person_sessions = self.get_all_sessions_for_person(orig_req.requester_cm_id)
+                    # Check if any of the person's sessions match our filter
+                    if not session_cm_ids.intersection(person_sessions):
+                        continue
 
-            requests = []
-            for record in items:
-                orig_req = self._parse_record(record)
-                if orig_req:
-                    # Apply session filter if specified
-                    if session_cm_ids:
-                        person_sessions = self.get_all_sessions_for_person(orig_req.requester_cm_id)
-                        # Check if any of the person's sessions match our filter
-                        if not session_cm_ids.intersection(person_sessions):
-                            continue
+                requests.append(orig_req)
 
-                    requests.append(orig_req)
+                if limit and len(requests) >= limit:
+                    break
 
-                    if limit and len(requests) >= limit:
-                        break
-
-            return requests
-        except Exception as e:
-            logger.error(f"Failed to load requests by filter: {e}")
-            return []
+        return requests

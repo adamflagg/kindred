@@ -243,7 +243,7 @@ export const debugService = {
     const response = await fetchWithAuth(url)
 
     if (!response.ok) {
-      throw new Error('Failed to fetch parse analysis results')
+      throw new ApiError('Failed to fetch parse analysis results', response.status)
     }
     return response.json()
   },
@@ -258,7 +258,7 @@ export const debugService = {
     const response = await fetchWithAuth(`${API_BASE}/parse-analysis/${id}`)
 
     if (!response.ok) {
-      throw new Error('Failed to fetch parse analysis detail')
+      throw new ApiError('Failed to fetch parse analysis detail', response.status)
     }
     return response.json()
   },
@@ -343,7 +343,7 @@ export const debugService = {
     const response = await fetchWithAuth(`${API_BASE}/original-requests?${params}`)
 
     if (!response.ok) {
-      throw new Error('Failed to fetch original requests')
+      throw new ApiError('Failed to fetch original requests', response.status)
     }
     return response.json()
   },
@@ -372,7 +372,7 @@ export const debugService = {
     )
 
     if (!response.ok) {
-      throw new Error('Failed to fetch original requests with status')
+      throw new ApiError('Failed to fetch original requests with status', response.status)
     }
     return response.json()
   },
@@ -389,7 +389,7 @@ export const debugService = {
     )
 
     if (!response.ok) {
-      throw new Error('Failed to fetch parse result')
+      throw new ApiError('Failed to fetch parse result', response.status)
     }
     return response.json()
   },
@@ -413,7 +413,7 @@ export const debugService = {
     })
 
     if (!response.ok) {
-      throw new Error('Failed to fetch parse results batch')
+      throw new ApiError('Failed to fetch parse results batch', response.status)
     }
     return response.json()
   },

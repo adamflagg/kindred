@@ -255,7 +255,8 @@ def test_admin_group_claim_is_not_admin_when_the_lookup_fails() -> None:
     fake = FakePocketBase(admin_login_ok=False)
     for client in _client({"OIDC_CLIENT_ID": KINDRED_CLIENT}, fake):
         token = _idp_token(sub="sub-olivia", email=OLIVIA_ADMIN["email"], groups=["admin"])
-        assert client.get("/api/admin-only", headers=_bearer(token)).status_code == 403
+        # Refused, as a check that could not be made (test_permissions_that_could_not_be_read.py).
+        assert client.get("/api/admin-only", headers=_bearer(token)).status_code == 503
 
 
 def test_admin_comes_from_the_linked_users_record(with_client_id: TestClient) -> None:
