@@ -550,36 +550,34 @@ describe('plan 08 capture: popovers', () => {
     )
   })
 
-  for (const [name, editor, align] of [
-    ['scenario-left', false, 'left'],
-    ['scenario-editor-right', true, 'right'],
-  ] as const) {
-    it(`popover/${name}`, () => {
-      function Harness() {
-        const anchor = useRef<HTMLButtonElement>(null)
-        return (
-          <div>
-            <button ref={anchor} type="button">
-              Anchor
-            </button>
-            <ScenarioPopover
-              open
-              onClose={vi.fn()}
-              anchor={anchor}
-              align={align}
-              width={320}
-              testId="scenario-pop"
-              editor={editor}
-            >
-              <p>Emma Johnson</p>
-            </ScenarioPopover>
-          </div>
-        )
-      }
-      render(<Harness />)
-      expectFixture('popover', name, normalisedHtml(canonical(screen.getByTestId('scenario-pop'))))
-    })
-  }
+  it('popover/scenario-editor-right', () => {
+    function Harness() {
+      const anchor = useRef<HTMLButtonElement>(null)
+      return (
+        <div>
+          <button ref={anchor} type="button">
+            Anchor
+          </button>
+          <ScenarioPopover
+            open
+            onClose={vi.fn()}
+            anchor={anchor}
+            align="right"
+            width={320}
+            testId="scenario-pop"
+          >
+            <p>Emma Johnson</p>
+          </ScenarioPopover>
+        </div>
+      )
+    }
+    render(<Harness />)
+    expectFixture(
+      'popover',
+      'scenario-editor-right',
+      normalisedHtml(canonical(screen.getByTestId('scenario-pop')))
+    )
+  })
 })
 
 describe('plan 08 capture: drawers', () => {

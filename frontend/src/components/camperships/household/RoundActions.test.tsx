@@ -385,7 +385,7 @@ describe('RoundNextAction (D51; Decision 22)', () => {
 })
 
 describe('RoundChecklist (§5.2; D47)', () => {
-  // Owner rule: a checkbox that cannot be clicked looks greyed out, muted box and label.
+  // Owner rule: a checkbox that cannot be clicked looks greyed out, muted box and label. The browser greys its own box.
   it('greys out a disabled box and its label', () => {
     render(<RoundChecklist request={emma} line={lineOf(emma)} year={2027} />)
     const off = screen.getByRole('checkbox', { name: 'Accepted' })
@@ -394,7 +394,7 @@ describe('RoundChecklist (§5.2; D47)', () => {
       'has-[:disabled]:cursor-not-allowed',
       'has-[:disabled]:text-muted-foreground'
     )
-    expect(off).toHaveClass('disabled:cursor-not-allowed', 'disabled:opacity-50')
+    expect(off).toHaveClass('disabled:cursor-not-allowed')
     expect(off).not.toHaveClass('disabled:cursor-default')
   })
 

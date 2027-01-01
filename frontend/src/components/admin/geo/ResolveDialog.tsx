@@ -276,7 +276,6 @@ export function ResolveDialog({
           {/* Search all toggle */}
           <label className="flex items-center gap-2 text-sm">
             <Checkbox
-              look="lodge"
               checked={searchAll}
               onChange={(e) => {
                 setSearchAll(e.target.checked)

@@ -48,28 +48,16 @@ export default function GraphDisplayMenu({
       </button>
       {open && (
         <MenuPanel variant="graph-display" role="menu">
-          <label className={menuItemClass('graph-option')}>
-            <Checkbox
-              look="rounded"
-              checked={showBubbles}
-              onChange={(e) => onToggleBubbles(e.target.checked)}
-            />
+          <label className={menuItemClass('item', 'cursor-pointer')}>
+            <Checkbox checked={showBubbles} onChange={(e) => onToggleBubbles(e.target.checked)} />
             Bunk bubbles
           </label>
-          <label className={menuItemClass('graph-option')}>
-            <Checkbox
-              look="rounded"
-              checked={showUnits}
-              onChange={(e) => onToggleUnits(e.target.checked)}
-            />
+          <label className={menuItemClass('item', 'cursor-pointer')}>
+            <Checkbox checked={showUnits} onChange={(e) => onToggleUnits(e.target.checked)} />
             Unit grouping
           </label>
-          <label className={menuItemClass('graph-option')}>
-            <Checkbox
-              look="rounded"
-              checked={crossScope}
-              onChange={(e) => onToggleCrossScope(e.target.checked)}
-            />
+          <label className={menuItemClass('item', 'cursor-pointer')}>
+            <Checkbox checked={crossScope} onChange={(e) => onToggleCrossScope(e.target.checked)} />
             Show cross-scope edges
           </label>
         </MenuPanel>

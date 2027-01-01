@@ -27,7 +27,8 @@ import { CamperGroupSubmenu } from './CamperGroupSubmenu'
 import { StaffRequestMark, UnmetRequestsMark } from './camperMarks'
 import { useLockGroupContext } from '../contexts/LockGroupContext'
 import { useOverlayEscape } from '../hooks/useOverlayEscape'
-import { menuDividerClass, menuItemClass } from '../kit/menuStyles'
+import { MENU_DIVIDER, menuItemClass } from '../kit/menuStyles'
+import { atFullSize } from '../kit/fullSize'
 import { pageWidth } from '../kit/pageWidth'
 import { PopoverCard } from '../kit/PopoverCard'
 import { emptyCamperSatisfaction } from '../types/satisfaction'
@@ -110,14 +111,21 @@ function CamperCard({
   const lockGroup = isInLockedGroup ? getCamperLockGroup(camper.person_cm_id) : null
   const groupSize = lockGroup ? getGroupMembers(lockGroup.id).length : 0
 
-  // Moved up by its own height low in the window, before it is painted. After every render, not only when it opens: how
-  // many items it has depends on the camper, and on groups that may still be loading.
+  // Moved up by its own height low in the window, and left by its own width near the right edge, before it is painted.
+  // After every render, not only when it opens: which items it has depends on the camper, and on groups that may still
+  // be loading.
   const menuRef = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const menu = menuRef.current
     if (!showContextMenu || !menu) return
-    const lowest = Math.max(8, window.innerHeight - menu.offsetHeight - 8)
+    const { width, height } = atFullSize(menu, (box) => ({
+      width: box.offsetWidth,
+      height: box.offsetHeight,
+    }))
+    const lowest = Math.max(8, window.innerHeight - height - 8)
     menu.style.top = `${Math.min(contextMenuPosition.y, lowest)}px`
+    const furthest = Math.max(8, pageWidth() - width - 8)
+    menu.style.left = `${Math.min(contextMenuPosition.x, furthest)}px`
   })
 
   // Listen for global close event from other context menus
@@ -424,10 +432,7 @@ function CamperCard({
             <PopoverCard
               ref={menuRef}
               variant="context-menu"
-              style={{
-                left: `${Math.min(contextMenuPosition.x, pageWidth() - 200)}px`,
-                minWidth: '180px',
-              }}
+              style={{ minWidth: '180px' }}
               // Portaled to `document.body`, outside `[data-camper-card]` --
               // without this, a mousedown on any item here (View Details, the
               // note item, …) bubbles to `document` before its own `click`
@@ -441,7 +446,7 @@ function CamperCard({
               }}
             >
               {/* View Details - always available */}
-              <button className={menuItemClass('context')} onClick={handleViewDetails}>
+              <button className={menuItemClass('item')} onClick={handleViewDetails}>
                 <Eye className="h-4 w-4" />
                 View Details
               </button>
@@ -450,9 +455,9 @@ function CamperCard({
               {/* Unassign - only for assigned campers in draft mode */}
               {isDraftMode && camper.assigned_bunk_cm_id && onUnassign && (
                 <>
-                  <div className={menuDividerClass('context')} />
+                  <div className={MENU_DIVIDER} />
                   <button
-                    className={menuItemClass('context-warn')}
+                    className={menuItemClass('warn')}
                     onClick={() => {
                       onUnassign(camper)
                       setShowContextMenu(false)
@@ -467,11 +472,11 @@ function CamperCard({
               {/* Friend Group Options - available in draft mode for any camper */}
               {isDraftMode && (
                 <>
-                  <div className={menuDividerClass('context')} />
+                  <div className={MENU_DIVIDER} />
 
                   {/* Add to New Friend Group - always available for unlocked campers */}
                   {lockState === 'none' && (
-                    <button className={menuItemClass('context')} onClick={handleAddToLockGroup}>
+                    <button className={menuItemClass('item')} onClick={handleAddToLockGroup}>
                       <UserPlus className="h-4 w-4" />
                       Add to New Group
                     </button>
@@ -484,12 +489,10 @@ function CamperCard({
                       onMouseEnter={() => setShowGroupSubmenu(true)}
                       onMouseLeave={() => setShowGroupSubmenu(false)}
                     >
-                      <button className={menuItemClass('context-split')}>
-                        <span className="flex items-center gap-2">
-                          <Users className="h-4 w-4" />
-                          Add to Group
-                        </span>
-                        <ChevronRight className="h-3 w-3 opacity-60" />
+                      <button className={menuItemClass('item')}>
+                        <Users className="h-4 w-4" />
+                        Add to Group
+                        <ChevronRight className="ml-auto h-3 w-3 opacity-60" />
                       </button>
 
                       {showGroupSubmenu && (
@@ -497,7 +500,7 @@ function CamperCard({
                           {groups.map((group) => (
                             <button
                               key={group.id}
-                              className={menuItemClass('context')}
+                              className={menuItemClass('item')}
                               onClick={() => {
                                 void addCamperToGroup(camper, group.id)
                                 setShowContextMenu(false)
@@ -517,10 +520,7 @@ function CamperCard({
 
                   {/* Cancel Selection - for pending */}
                   {lockState === 'pending' && (
-                    <button
-                      className={menuItemClass('context-warn')}
-                      onClick={handleRemoveFromLockGroup}
-                    >
+                    <button className={menuItemClass('warn')} onClick={handleRemoveFromLockGroup}>
                       <UserMinus className="h-4 w-4" />
                       Cancel Selection
                     </button>
@@ -528,7 +528,7 @@ function CamperCard({
 
                   {/* View/Manage Friend Group - for locked campers */}
                   {lockState === 'locked' && (
-                    <button className={menuItemClass('context')} onClick={handleLockToggle}>
+                    <button className={menuItemClass('item')} onClick={handleLockToggle}>
                       <Lock className="h-4 w-4" style={{ color: lockGroupColor }} />
                       Manage Friend Group
                     </button>

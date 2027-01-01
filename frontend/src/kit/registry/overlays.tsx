@@ -8,12 +8,7 @@ import { CursorCard } from '../CursorCard'
 import { DialogFrame, type DialogFrameVariant } from '../DialogFrame'
 import { DarkTipCard, HelpMarkTip, HoverTip, TipCard } from '../HoverTip'
 import { MenuPanel, type MenuPanelVariant } from '../MenuPanel'
-import {
-  menuDividerClass,
-  menuItemClass,
-  type MenuDividerVariant,
-  type MenuItemVariant,
-} from '../menuStyles'
+import { MENU_DIVIDER, menuItemClass, type MenuItemVariant } from '../menuStyles'
 import { PopoverCard, type PopoverCardVariant } from '../PopoverCard'
 import { PullTabDrawer } from '../PullTabDrawer'
 import { SideSheet, SideSheetTitle } from '../SideSheet'
@@ -85,14 +80,15 @@ function card(
   variant: PopoverCardVariant,
   origin: string[],
   nearest: string[],
-  note: string
+  note: string,
+  status: KitEntry['status'] = 'provisional'
 ): KitEntry {
   return {
     id: `popover.card-${variant}`,
     family: 'popover',
     export: 'PopoverCard',
     variant,
-    status: 'provisional',
+    status,
     origin,
     nearest,
     note,
@@ -109,14 +105,15 @@ function menu(
   variant: MenuPanelVariant,
   origin: string[],
   nearest: string[],
-  note: string
+  note: string,
+  status: KitEntry['status'] = 'provisional'
 ): KitEntry {
   return {
     id: `popover.menu-${variant}`,
     family: 'popover',
     export: 'MenuPanel',
     variant,
-    status: 'provisional',
+    status,
     origin,
     nearest,
     note,
@@ -129,48 +126,49 @@ function menu(
   }
 }
 
+/** The boxes listed on the map's cabin card. The rest are the one row of every menu. */
+const MAP_ITEMS: readonly MenuItemVariant[] = ['map-writein', 'map-family']
+
 const ITEM_ORIGIN: Record<MenuItemVariant, string[]> = {
-  account: [`${LAYOUTS}/AppLayout.tsx`],
-  'account-muted': [`${LAYOUTS}/AppLayout.tsx`],
-  'account-danger': [`${LAYOUTS}/AppLayout.tsx`],
+  item: [
+    `${LAYOUTS}/AppLayout.tsx`,
+    `${COMPONENTS}/ViewAsSwitcher.tsx`,
+    `${COMPONENTS}/CamperCard.tsx`,
+    `${COMPONENTS}/notes/SubjectNoteMenuItem.tsx`,
+    `${COMPONENTS}/graph/GraphControls.tsx`,
+    `${COMPONENTS}/graph/GraphDisplayMenu.tsx`,
+  ],
+  muted: [`${LAYOUTS}/AppLayout.tsx`],
+  warn: [`${COMPONENTS}/CamperCard.tsx`],
+  danger: [`${LAYOUTS}/AppLayout.tsx`],
   program: [`${LAYOUTS}/AppLayout.tsx`],
-  'view-as': [`${COMPONENTS}/ViewAsSwitcher.tsx`],
-  'view-as-heading': [`${COMPONENTS}/ViewAsSwitcher.tsx`],
-  context: [`${COMPONENTS}/CamperCard.tsx`],
-  'context-warn': [`${COMPONENTS}/CamperCard.tsx`],
-  'context-split': [`${COMPONENTS}/CamperCard.tsx`],
-  'graph-export': [`${COMPONENTS}/graph/GraphControls.tsx`],
-  'graph-option': [`${COMPONENTS}/graph/GraphDisplayMenu.tsx`],
+  heading: [`${COMPONENTS}/ViewAsSwitcher.tsx`],
   'map-writein': [`${COMPONENTS}/weekend/MapUnitPopover.tsx`],
   'map-family': [`${COMPONENTS}/weekend/MapUnitPopover.tsx`],
 }
 
 const ITEM_NEAREST: Record<MenuItemVariant, MenuItemVariant[]> = {
-  account: ['account-muted', 'program'],
-  'account-muted': ['account'],
-  'account-danger': ['account'],
-  program: ['account'],
-  'view-as': ['context'],
-  'view-as-heading': ['view-as'],
-  context: ['context-warn', 'view-as'],
-  'context-warn': ['context'],
-  'context-split': ['context'],
-  'graph-export': ['graph-option'],
-  'graph-option': ['graph-export'],
+  item: ['muted', 'program'],
+  muted: ['item'],
+  warn: ['item'],
+  danger: ['item'],
+  program: ['item'],
+  heading: ['item'],
   'map-writein': ['map-family'],
   'map-family': ['map-writein'],
 }
 
 function item(variant: MenuItemVariant): KitEntry {
+  const onMap = MAP_ITEMS.includes(variant)
   return {
     id: `popover.item-${variant}`,
     family: 'popover',
     export: 'menuItemClass',
     variant,
-    status: 'provisional',
+    status: onMap ? 'provisional' : 'final',
     origin: ITEM_ORIGIN[variant],
     nearest: ITEM_NEAREST[variant].map((v) => `popover.item-${v}`),
-    note: 'menu row classes',
+    note: onMap ? 'a bordered box in the map card, not a menu row' : 'the one menu row',
     specimen: () =>
       createElement(
         'div',
@@ -180,33 +178,6 @@ function item(variant: MenuItemVariant): KitEntry {
           { className: menuItemClass(variant), type: 'button' },
           'Emma Johnson'
         )
-      ),
-  }
-}
-
-const DIVIDER_ORIGIN: Record<MenuDividerVariant, string[]> = {
-  nav: [`${LAYOUTS}/AppLayout.tsx`],
-  context: [`${COMPONENTS}/CamperCard.tsx`],
-  'view-as': [`${COMPONENTS}/ViewAsSwitcher.tsx`],
-  'view-as-fixed': [`${COMPONENTS}/ViewAsSwitcher.tsx`],
-}
-
-function divider(variant: MenuDividerVariant): KitEntry {
-  const all: MenuDividerVariant[] = ['nav', 'context', 'view-as', 'view-as-fixed']
-  return {
-    id: `popover.divider-${variant}`,
-    family: 'popover',
-    export: 'menuDividerClass',
-    variant,
-    status: 'provisional',
-    origin: DIVIDER_ORIGIN[variant],
-    nearest: all.filter((v) => v !== variant).map((v) => `popover.divider-${v}`),
-    note: 'menu rule',
-    specimen: () =>
-      createElement(
-        'div',
-        { style: { width: 240 } },
-        createElement('div', { className: menuDividerClass(variant) })
       ),
   }
 }
@@ -295,7 +266,8 @@ export const entries: KitEntry[] = [
     'holders',
     [`${COMPONENTS}/admin/users/HoldersPopover.tsx`],
     ['popover.card-friend-group'],
-    'rounded-[10px], p-1.5 list card'
+    'the menu card, a list of people',
+    'final'
   ),
   card(
     'friend-group',
@@ -313,45 +285,64 @@ export const entries: KitEntry[] = [
     'context-menu',
     [`${COMPONENTS}/CamperCard.tsx`],
     ['popover.menu-context-submenu'],
-    'card-lodge at the cursor'
+    'the menu card at the pointer',
+    'final'
   ),
   card(
     'optimize-menu',
     [`${COMPONENTS}/OptimizeBunksButton.tsx`],
     ['popover.card-context-menu'],
-    'border-2 card, animate-in'
+    'the menu card with no room inside, its parts run from side to side',
+    'final'
   ),
-  menu('nav-left', [`${LAYOUTS}/AppLayout.tsx`], ['popover.menu-nav-right'], 'w-52, left edge'),
-  menu('nav-right', [`${LAYOUTS}/AppLayout.tsx`], ['popover.menu-nav-left'], 'w-64, right edge'),
+  menu(
+    'nav-left',
+    [`${LAYOUTS}/AppLayout.tsx`],
+    ['popover.menu-nav-right'],
+    'w-52, left edge',
+    'final'
+  ),
+  menu(
+    'nav-right',
+    [`${LAYOUTS}/AppLayout.tsx`],
+    ['popover.menu-nav-left'],
+    'w-64, right edge',
+    'final'
+  ),
   menu(
     'view-as',
     [`${COMPONENTS}/ViewAsSwitcher.tsx`],
     ['popover.menu-nav-right'],
-    'w-72 column, capped height'
+    'w-72 column, capped height',
+    'final'
   ),
   menu(
     'view-as-low',
     [`${COMPONENTS}/ViewAsSwitcher.tsx`],
     ['popover.menu-view-as'],
-    'mt-[4.6rem]'
+    'view-as under the bar, mt-[4.6rem]',
+    'final'
   ),
   menu(
     'graph-display',
     [`${COMPONENTS}/graph/GraphDisplayMenu.tsx`],
     ['popover.menu-graph-export'],
-    'shadow-lodge-md, p-2'
+    'w-56, right edge',
+    'final'
   ),
   menu(
     'graph-export',
     [`${COMPONENTS}/graph/GraphControls.tsx`],
     ['popover.menu-graph-display'],
-    'w-44, no padding'
+    'w-44, right edge',
+    'final'
   ),
   menu(
     'graph-filter',
     [`${COMPONENTS}/graph/filter/GraphFilterPopover.tsx`],
     ['popover.menu-graph-display'],
-    'bg-background, w-80'
+    'w-80, no room inside',
+    'final'
   ),
   menu(
     'csv-pipeline',
@@ -360,22 +351,17 @@ export const entries: KitEntry[] = [
     "the app's card, w-72"
   ),
   menu(
-    'scenario',
-    [`${COMPONENTS}/camperships/season/scenarios/ScenarioPopover.tsx`],
-    ['popover.menu-graph-filter'],
-    'Camperships card, align prop'
-  ),
-  menu(
     'scenario-editor',
     [`${COMPONENTS}/camperships/season/scenarios/ScenarioPopover.tsx`],
-    ['popover.menu-scenario'],
+    ['popover.menu-graph-filter'],
     'float only, editor draws the card'
   ),
   menu(
     'context-submenu',
     [`${COMPONENTS}/CamperCard.tsx`],
     ['popover.card-context-menu'],
-    'flies out beside its row; align right = to the left of it'
+    'flies out beside its row; align right = to the left of it',
+    'final'
   ),
   menu(
     'solver-columns',
@@ -390,23 +376,27 @@ export const entries: KitEntry[] = [
     'card-lodge opening upward (bottom-full), fade-in'
   ),
   ...(
-    [
-      'account',
-      'account-muted',
-      'account-danger',
-      'program',
-      'view-as',
-      'view-as-heading',
-      'context',
-      'context-warn',
-      'context-split',
-      'graph-export',
-      'graph-option',
-      'map-writein',
-      'map-family',
-    ] as const
+    ['item', 'muted', 'warn', 'danger', 'program', 'heading', 'map-writein', 'map-family'] as const
   ).map(item),
-  ...(['nav', 'context', 'view-as', 'view-as-fixed'] as const).map(divider),
+  {
+    id: 'popover.divider',
+    family: 'popover',
+    export: 'MENU_DIVIDER',
+    status: 'final',
+    origin: [
+      `${LAYOUTS}/AppLayout.tsx`,
+      `${COMPONENTS}/CamperCard.tsx`,
+      `${COMPONENTS}/ViewAsSwitcher.tsx`,
+    ],
+    nearest: [],
+    note: 'the one line between groups of menu rows',
+    specimen: () =>
+      createElement(
+        'div',
+        { style: { width: 240 } },
+        createElement('div', { className: MENU_DIVIDER })
+      ),
+  },
   {
     id: 'popover.confirm',
     family: 'popover',

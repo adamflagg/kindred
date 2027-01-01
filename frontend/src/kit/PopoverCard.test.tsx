@@ -2,22 +2,23 @@ import { fireEvent, render } from '@testing-library/react'
 import { createRef } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
+import { MENU_CARD, MENU_FRAME } from './menuStyles'
 import { PopoverCard, type PopoverCardVariant } from './PopoverCard'
 import { entries } from './registry/overlays'
 
 const CARDS: Array<[PopoverCardVariant, string]> = [
   ['note', 'animate-scale-in fixed z-[80]'],
-  ['holders', 'bg-card border-border fixed z-50 rounded-[10px] border p-1.5 shadow-lg'],
+  ['holders', `${MENU_CARD} fixed z-50`],
   [
     'friend-group',
     'border-border/60 bg-popover pointer-events-none fixed z-[100] min-w-[200px] rounded-lg border p-3 shadow-lg',
   ],
   ['map', 'bg-card shadow-lodge-sm max-w-[15rem] rounded-xl border-2 p-2'],
-  ['context-menu', 'card-lodge shadow-lodge-lg animate-scale-in fixed z-[9999] p-1'],
+  ['context-menu', `${MENU_CARD} animate-scale-in fixed z-[9999]`],
 ]
 
 describe('PopoverCard', () => {
-  it.each(CARDS)("%s carries today's classes", (variant, classes) => {
+  it.each(CARDS)('%s carries its classes', (variant, classes) => {
     const { container } = render(<PopoverCard variant={variant}>Emma Johnson</PopoverCard>)
     const root = container.firstElementChild as HTMLElement
     expect(root.className).toBe(classes)
@@ -47,7 +48,7 @@ describe('PopoverCard', () => {
       </PopoverCard>
     )
     expect((clipped.container.firstElementChild as HTMLElement).className).toBe(
-      'bg-card border-border fixed z-50 rounded-[10px] border p-1.5 shadow-lg invisible'
+      `${MENU_CARD} fixed z-50 invisible`
     )
   })
 
@@ -74,9 +75,7 @@ describe('PopoverCard', () => {
     expect(outer.style.top).toBe('4px')
     expect(outer.style.left).toBe('8px')
     const inner = outer.firstElementChild as HTMLElement
-    expect(inner.className).toBe(
-      'bg-card border-border overflow-x-hidden overflow-y-auto rounded-xl border-2 shadow-lg shadow-black/10 dark:shadow-black/30'
-    )
+    expect(inner.className).toBe(`${MENU_FRAME} overflow-x-hidden overflow-y-auto`)
     expect(inner.textContent).toBe('Body')
     expect(inner.hasAttribute('role')).toBe(false)
   })
@@ -109,7 +108,12 @@ describe('PopoverCard', () => {
     for (const [v] of CARDS.concat([['optimize-menu', '']])) {
       const e = entries.find((x) => x.id === `popover.card-${v}`)
       expect(e, v).toBeDefined()
-      expect(e).toMatchObject({ export: 'PopoverCard', variant: v, status: 'provisional' })
+      const menu = ['holders', 'context-menu', 'optimize-menu'].includes(v)
+      expect(e).toMatchObject({
+        export: 'PopoverCard',
+        variant: v,
+        status: menu ? 'final' : 'provisional',
+      })
     }
   })
 })

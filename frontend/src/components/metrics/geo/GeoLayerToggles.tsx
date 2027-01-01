@@ -41,7 +41,7 @@ export function GeoLayerToggles({
         const checked = activeLayers.has(layer.id)
         return (
           <label key={layer.id} className="flex cursor-pointer items-center gap-1.5 text-sm">
-            <Checkbox look="geoLayer" checked={checked} onChange={() => onToggleLayer(layer.id)} />
+            <Checkbox checked={checked} onChange={() => onToggleLayer(layer.id)} />
             <Icon className={`h-3.5 w-3.5 ${layer.accent}`} />
             <span className={checked ? 'text-foreground' : 'text-muted-foreground'}>
               {CATEGORY_PLURALS[layer.id]}
@@ -52,7 +52,7 @@ export function GeoLayerToggles({
 
       {/* Secondary toggles */}
       <label className="flex cursor-pointer items-center gap-1.5 text-sm">
-        <Checkbox look="geoLayer" checked={showRegions} onChange={onToggleRegions} />
+        <Checkbox checked={showRegions} onChange={onToggleRegions} />
         <span className={showRegions ? 'text-foreground' : 'text-muted-foreground'}>
           Region zones
         </span>

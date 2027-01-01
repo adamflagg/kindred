@@ -4,11 +4,12 @@
  * button. With a menu (Requests › Needs an offer › R1, the March File) it is a split button whose
  * caret part is 22px, not 50px.
  */
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import { CopyButton, CsvButton } from './CsvButton'
+import { MENU_CARD, menuItemClass } from './menuStyles'
 import { KIT_BTN_CSV, KIT_BTN_CSV_ON_WHITE, KIT_GLYPH_BTN } from './tokens'
 
 describe('CsvButton', () => {
@@ -31,6 +32,15 @@ describe('CsvButton', () => {
     const menu = screen.getByTestId('csv-menu')
     expect(menu).toHaveTextContent('This list, as filtered')
     expect(screen.getByRole('button', { name: 'March File' })).toBeInTheDocument()
+  })
+
+  it("its menu is every menu's card and rows", async () => {
+    render(<CsvButton onDownload={vi.fn()} menu={<span>March File</span>} />)
+    await userEvent.click(screen.getByRole('button', { name: 'More downloads' }))
+    const menu = screen.getByTestId('csv-menu')
+    expect(menu).toHaveClass(...MENU_CARD.split(' '))
+    const row = within(menu).getByRole('button', { name: /This list, as filtered/ })
+    expect(row).toHaveClass(...menuItemClass('item').split(' '))
   })
 
   it('closes its menu on Escape and on an outside press', async () => {

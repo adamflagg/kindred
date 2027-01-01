@@ -1383,13 +1383,12 @@ describe('DataTable onCsvDownload', () => {
 
 // ux3 requests-8 / -7 / -10 / -m1: the kit's checkbox, group row and money footer match the final mock.
 describe('the kit grid matches the final mock (ux3 Requests)', () => {
-  it('aligns the header and row checkboxes at -2px and tints them primary', () => {
+  it("draws the header and row checkboxes with the kit's one box", () => {
     render(<Selectable />)
     const boxes = screen.getAllByRole('checkbox')
     expect(boxes.length).toBeGreaterThan(1)
     for (const box of boxes) {
-      expect(box.className).toContain('align-[-2px]')
-      expect(box.className).toContain('accent-primary')
+      expect(box).toHaveClass('accent-primary', 'size-3.5', 'align-middle')
     }
   })
 

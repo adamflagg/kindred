@@ -41,7 +41,7 @@ function GroupCheckbox({
 
   return (
     <label className={`${rowClass} font-semibold`}>
-      <Checkbox ref={ref} look="accent" checked={all} onChange={toggleGroup} />
+      <Checkbox ref={ref} checked={all} onChange={toggleGroup} />
       {label}
     </label>
   )
@@ -65,7 +65,7 @@ export function ViewAsPermissionPicker({
 
   const permRow = ({ code, name }: PermissionGroup['permissions'][number]) => (
     <label key={code} className={rowClass}>
-      <Checkbox look="accent" checked={selected.includes(code)} onChange={() => toggle(code)} />
+      <Checkbox checked={selected.includes(code)} onChange={() => toggle(code)} />
       {name}
     </label>
   )

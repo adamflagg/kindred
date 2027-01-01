@@ -1,44 +1,43 @@
 /**
- * Menu row and divider classes (capture C1, provisional). Class-function exports live in a `.ts` file so the
- * `.tsx` kit files export components only (Fast Refresh).
+ * The one look of every menu (owner, 2026-12-31: "Medium"): its card, its rows and the line between groups. What
+ * opens from a picker is a list, not a menu, and keeps its own smaller size (`Picker`). Class exports live in a
+ * `.ts` file so the `.tsx` kit files export components only (Fast Refresh).
  */
+
+/** The card with no room inside, for a panel whose own sections run from side to side. */
+export const MENU_FRAME =
+  'border-border bg-card text-foreground rounded-xl border shadow-[0_8px_24px_hsl(var(--shadow-color)/0.16),0_2px_6px_hsl(var(--shadow-color)/0.08)]'
+
+/** The card of a menu's rows. Where it hangs and how wide it is come from `MenuPanel` or `PopoverCard`. */
+export const MENU_CARD = `${MENU_FRAME} p-1.5`
+
+/** The line between two groups of rows. */
+export const MENU_DIVIDER = 'bg-border my-1.5 h-px flex-none'
+
 export type MenuItemVariant =
-  | 'account'
-  | 'account-muted'
-  | 'account-danger'
+  | 'item'
+  | 'muted'
+  | 'warn'
+  | 'danger'
+  /** The row with no colours of its own: a program brings them. */
   | 'program'
-  | 'view-as'
-  | 'view-as-heading'
-  | 'context'
-  | 'context-warn'
-  | 'context-split'
-  | 'graph-export'
-  | 'graph-option'
+  | 'heading'
   | 'map-writein'
   | 'map-family'
 
+/** 7px above and below the words, 14px words, 10px to the 16px icon and to the sides. */
+const ROW =
+  'flex w-full items-center gap-2.5 rounded-md px-2.5 py-[7px] text-left text-sm font-medium transition-colors'
+
 const ITEM: Readonly<Record<MenuItemVariant, string>> = {
-  account:
-    'hover:bg-muted/50 text-foreground flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors',
-  'account-muted':
-    'hover:bg-muted/50 text-muted-foreground flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors',
-  'account-danger':
-    'flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-red-600 transition-colors hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20',
-  program:
-    'flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors',
-  'view-as':
-    'hover:bg-muted/50 text-foreground flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-sm transition-colors',
-  'view-as-heading':
-    'text-muted-foreground flex-shrink-0 px-3 pt-1.5 pb-1 text-xs font-bold tracking-wider uppercase',
-  context:
-    'hover:bg-muted/50 flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors',
-  'context-warn':
-    'hover:bg-muted/50 flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-amber-600 transition-colors',
-  'context-split':
-    'hover:bg-muted/50 flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm transition-colors',
-  'graph-export': 'hover:bg-muted text-foreground block w-full px-3 py-2 text-left text-sm',
-  'graph-option':
-    'hover:bg-muted flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm',
+  item: `${ROW} hover:bg-muted text-foreground`,
+  muted: `${ROW} hover:bg-muted text-muted-foreground`,
+  warn: `${ROW} hover:bg-muted text-amber-600 dark:text-amber-400`,
+  danger: `${ROW} text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20`,
+  program: ROW,
+  heading:
+    'text-muted-foreground flex-shrink-0 px-2.5 pt-1.5 pb-1 text-xs font-bold tracking-wider uppercase',
+  // The families and write-ins listed on the map's cabin card: bordered boxes, not menu rows (capture C1, provisional).
   'map-writein':
     'bg-card flex w-full flex-col items-start gap-0.5 rounded-md border px-1.5 py-1 text-left',
   'map-family':
@@ -48,17 +47,4 @@ const ITEM: Readonly<Record<MenuItemVariant, string>> = {
 /** A menu row's classes; `extra` is appended (the active fill, or a program's own active/inactive classes). */
 export function menuItemClass(variant: MenuItemVariant, extra?: string): string {
   return extra ? `${ITEM[variant]} ${extra}` : ITEM[variant]
-}
-
-export type MenuDividerVariant = 'nav' | 'context' | 'view-as' | 'view-as-fixed'
-
-const DIVIDER: Readonly<Record<MenuDividerVariant, string>> = {
-  nav: 'bg-border my-2 h-px',
-  context: 'border-border my-1 border-t',
-  'view-as': 'bg-border my-1.5 h-px',
-  'view-as-fixed': 'bg-border my-1.5 h-px flex-shrink-0',
-}
-
-export function menuDividerClass(variant: MenuDividerVariant): string {
-  return DIVIDER[variant]
 }

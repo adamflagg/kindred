@@ -74,12 +74,7 @@ export function CompareTools({
         }}
       />
       <label className="text-foreground inline-flex cursor-pointer items-center gap-[5px] text-[12.5px] whitespace-nowrap">
-        <Checkbox
-          look="accent13"
-          className="m-0"
-          checked={byTier}
-          onChange={(event) => onByTier(event.target.checked)}
-        />
+        <Checkbox checked={byTier} onChange={(event) => onByTier(event.target.checked)} />
         By tier
       </label>
       <button type="button" className={KIT_BTN2} onClick={() => window.print()}>

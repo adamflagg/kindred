@@ -6,6 +6,7 @@ import { useOverlayEscape } from '../../../../hooks/useOverlayEscape'
 /**
  * One popover, anchored under its trigger (§S5 A, E, H): Esc or a click outside closes it. The trigger toggles on
  * its own click, so a press on it is not "outside". The caller keeps one open at a time.
+ * It holds a kit EditorForm (§24): the editor is the card, so the shell draws only the float.
  */
 export function ScenarioPopover({
   open,
@@ -14,7 +15,6 @@ export function ScenarioPopover({
   align = 'left',
   width,
   testId,
-  editor = false,
   children,
 }: {
   open: boolean
@@ -23,8 +23,6 @@ export function ScenarioPopover({
   align?: 'left' | 'right'
   width?: number
   testId: string
-  /** The popover holds a kit EditorForm (§24): the editor is the card, so the shell draws only the float. */
-  editor?: boolean
   children: ReactNode
 }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -44,7 +42,7 @@ export function ScenarioPopover({
     <MenuPanel
       ref={ref}
       data-testid={testId}
-      variant={editor ? 'scenario-editor' : 'scenario'}
+      variant="scenario-editor"
       align={align}
       {...(width === undefined ? {} : { style: { width: `${String(width)}px` } })}
     >

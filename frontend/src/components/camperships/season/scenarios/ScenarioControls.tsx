@@ -256,7 +256,6 @@ export function ScenarioControls(props: {
                 anchor={groupRef}
                 width={460}
                 testId="load-guard"
-                editor
               >
                 {guard !== null && (
                   <EditorForm

@@ -269,10 +269,10 @@ describe('CompareTools (§S5 H; scenarios-11)', () => {
     expect(onToggle).toHaveBeenCalledWith('kept:A')
   })
 
-  it('switches By tier as a check in foreground ink, accent-primary 13px, and prints', async () => {
+  it('switches By tier as a check in foreground ink, accent-primary 14px, and prints', async () => {
     const { onByTier } = tools()
     const box = screen.getByRole('checkbox', { name: 'By tier' })
-    expect(box).toHaveClass('accent-primary', 'h-[13px]', 'w-[13px]')
+    expect(box).toHaveClass('accent-primary', 'size-3.5')
     expect(box.closest('label')).toHaveClass('text-foreground')
     await userEvent.click(box)
     expect(onByTier).toHaveBeenCalledWith(true)

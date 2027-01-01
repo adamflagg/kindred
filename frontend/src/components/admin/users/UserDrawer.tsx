@@ -180,12 +180,10 @@ function DrawerBody({
         } ${locked ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
       >
         <Checkbox
-          look="accent"
           aria-labelledby={nameId}
           checked={on}
           disabled={locked}
           onChange={() => toggle(r)}
-          className="m-0"
         />
         <span className="inline-flex flex-wrap items-center gap-1.5 text-sm">
           <span id={nameId} className="font-semibold">

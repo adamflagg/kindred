@@ -183,7 +183,6 @@ export function CopyPanel({
         {offered.map((group) => (
           <label key={group} className="flex w-fit items-center gap-2 text-[13px] leading-5">
             <Checkbox
-              look="accentSm"
               checked={groups.has(group)}
               disabled={counts[group] === 0}
               onChange={() => {

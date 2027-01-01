@@ -13,7 +13,7 @@ export function SubjectNoteMenuItem({ subject, label }: { subject: NoteSubject; 
   return (
     <button
       type="button"
-      className={menuItemClass('context')}
+      className={menuItemClass('item')}
       onClick={() => {
         // CamperCard already closes its menu on this event.
         window.dispatchEvent(new CustomEvent('closeAllContextMenus'))

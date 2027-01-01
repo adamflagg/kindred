@@ -3,7 +3,7 @@ import { Tag } from 'lucide-react'
 import { parseVersion } from '../utils/versionParser'
 import { useDeployedVersions } from '../hooks/useDeployedVersions'
 import { NAV_MENU_ICON } from '../kit/AppNav'
-import { menuDividerClass, menuItemClass } from '../kit/menuStyles'
+import { MENU_DIVIDER, menuItemClass } from '../kit/menuStyles'
 
 interface VersionMenuRowProps {
   /** Called when either link is clicked, so the host menu can close. */
@@ -28,14 +28,14 @@ export const VersionMenuRow: FC<VersionMenuRowProps> = ({ onNavigate }) => {
 
   return (
     <>
-      <div className={menuDividerClass('nav')} />
-      <div className={menuItemClass('account', 'whitespace-nowrap')}>
+      <div className={MENU_DIVIDER} />
+      <div className={menuItemClass('item', 'whitespace-nowrap')}>
         <a
           href={parsed.url}
           target="_blank"
           rel="noopener noreferrer"
           onClick={onNavigate}
-          className="flex flex-1 items-center gap-3"
+          className="flex flex-1 items-center gap-2.5"
         >
           <Tag className={NAV_MENU_ICON} />
           <span className={isBareSha ? 'font-mono' : undefined}>{parsed.display}</span>

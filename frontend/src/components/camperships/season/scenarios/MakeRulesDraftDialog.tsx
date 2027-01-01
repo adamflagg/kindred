@@ -212,8 +212,6 @@ export function MakeRulesDraftDialog({
                       {warning !== null && (
                         <label className={`${KIT_AMBER_NOTE} flex items-center gap-1.5`}>
                           <Checkbox
-                            look="accent13"
-                            className="m-0"
                             checked={acks.get(section.section) === token}
                             onChange={(event) =>
                               setAcks((previous) => {

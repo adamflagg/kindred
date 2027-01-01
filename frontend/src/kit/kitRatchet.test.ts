@@ -763,11 +763,11 @@ describe('countHits nativeCheck', () => {
     expect(countHits('nativeCheck', '<Radio look="accent" />', 'a.tsx')).toBe(0)
   })
 
-  it("does not count the kit checkbox pieces' own native boxes", () => {
+  it("does not count the kit's one check box and radio", () => {
     expect(exemptHits('nativeCheck', 'kit/Checkbox.tsx', 2)).toBe(0)
-    expect(exemptHits('nativeCheck', 'kit/Tick.tsx', 1)).toBe(0)
-    expect(exemptHits('nativeCheck', 'kit/DataTable.tsx', 2)).toBe(0)
-    expect(exemptHits('nativeCheck', 'kit/EditorLayout.tsx', 1)).toBe(0)
+    // Every other piece draws with it.
+    expect(exemptHits('nativeCheck', 'kit/Tick.tsx', 1)).toBe(1)
+    expect(exemptHits('nativeCheck', 'kit/DataTable.tsx', 1)).toBe(1)
     expect(exemptHits('nativeCheck', 'components/A.tsx', 1)).toBe(1)
   })
 

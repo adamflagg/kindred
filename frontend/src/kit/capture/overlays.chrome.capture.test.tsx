@@ -132,7 +132,7 @@ describe('plan 08 capture: chrome menus', () => {
     expectFixture(
       'popover',
       'program-menu',
-      framed(document.querySelector('.card-lodge.absolute.w-52')!)
+      framed(document.querySelector('.absolute.rounded-xl.w-52')!)
     )
   })
 
@@ -142,7 +142,9 @@ describe('plan 08 capture: chrome menus', () => {
     expectFixture(
       'popover',
       'account-menu',
-      framed(screen.getByText('test@example.com', { selector: 'p' }).closest('.card-lodge')!)
+      framed(
+        screen.getByText('test@example.com', { selector: 'p' }).closest('.absolute.rounded-xl')!
+      )
     )
   })
 
@@ -152,7 +154,7 @@ describe('plan 08 capture: chrome menus', () => {
     expectFixture(
       'popover',
       'help-menu',
-      framed(screen.getByText('Report a Problem').closest('.card-lodge')!)
+      framed(screen.getByText('Report a Problem').closest('.absolute.rounded-xl')!)
     )
   })
 })

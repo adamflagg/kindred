@@ -198,7 +198,6 @@ function NewScenarioForm({
                 value="none"
                 checked={copyFrom === 'none'}
                 onChange={(e) => setCopyFrom(e.target.value)}
-                look="scenario"
               />
               <span className="text-sm">{emptyLabel}</span>
             </label>
@@ -210,7 +209,6 @@ function NewScenarioForm({
                   value="production"
                   checked={copyFrom === 'production'}
                   onChange={(e) => setCopyFrom(e.target.value)}
-                  look="scenario"
                 />
                 <span className="flex items-center gap-2 text-sm">
                   <Package className="text-primary h-4 w-4" />
@@ -230,7 +228,6 @@ function NewScenarioForm({
                       value={scenario.id}
                       checked={copyFrom === scenario.id}
                       onChange={(e) => setCopyFrom(e.target.value)}
-                      look="scenario"
                     />
                     <span className="flex items-center gap-2 text-sm">
                       <FlaskConical className="h-4 w-4 text-orange-500" />

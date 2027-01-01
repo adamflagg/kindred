@@ -420,7 +420,6 @@ export function NewTraceModal({
                             filteredBrowseItems.every((item) => selectedRequestIds.has(item.id))
                           }
                           onChange={handleToggleBrowseSelectAll}
-                          look="amber"
                           aria-label="Select all"
                         />
                       </th>
@@ -437,7 +436,6 @@ export function NewTraceModal({
                           <Checkbox
                             checked={selectedRequestIds.has(req.id)}
                             onChange={() => handleToggleRequest(req.id)}
-                            look="amber"
                           />
                         </td>
                         <td className={LOOK.td}>{req.requester_name}</td>
@@ -518,7 +516,6 @@ export function NewTraceModal({
                   <Checkbox
                     checked={selectedRequestIds.has(req.id)}
                     onChange={() => handleToggleRequest(req.id)}
-                    look="amber"
                     className="mt-0.5"
                   />
                   <span className="text-sm">

@@ -275,7 +275,7 @@ describe('Equity (§S5 F2)', () => {
     ).toEqual(['Criterion', 'Enabled'])
   })
 
-  it('is the Rules grid: bold criterion names, weights right-aligned, accent checkboxes 13px', () => {
+  it('is the Rules grid: bold criterion names, weights right-aligned, accent checkboxes 14px', () => {
     const { binding } = setup()
     render(<SandboxEquityCard binding={binding} />)
     const row = screen.getByText('Single parent').closest('tr') as HTMLElement
@@ -283,7 +283,7 @@ describe('Equity (§S5 F2)', () => {
     expect(cells[0]).toHaveClass('font-bold')
     expect(cells[2]).toHaveClass('text-right')
     const check = within(row).getByRole('checkbox')
-    expect(check).toHaveClass('accent-primary', 'size-[13px]')
+    expect(check).toHaveClass('accent-primary', 'size-3.5')
     expect(screen.getByRole('heading', { name: 'Equity' }).closest('section')).toHaveClass(
       'rounded-[10px]'
     )

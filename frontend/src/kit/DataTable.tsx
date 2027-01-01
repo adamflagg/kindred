@@ -15,6 +15,7 @@ import {
 import { buildCsvContent, downloadCsv } from '../utils/csvExport'
 import { SortableColumnHeader } from './SortableColumnHeader'
 import { Tooltip } from './Tooltip'
+import { Checkbox } from './Checkbox'
 import { CsvButton } from './CsvButton'
 import { DefRef } from './DefinitionNotes'
 import { KIT_BOUNDED, KIT_TOOLBAR, KIT_TOOLBAR_LEFT, KIT_TOOLBAR_RIGHT } from './tokens'
@@ -1038,13 +1039,7 @@ export function DataTable<Row>({
               held ? 'sticky top-0 left-0 z-40' : 'sticky left-0 z-20'
             )}
           >
-            <input
-              type="checkbox"
-              className="accent-primary align-[-2px]"
-              aria-label="Select all"
-              checked={box.all}
-              onChange={box.toggle}
-            />
+            <Checkbox aria-label="Select all" checked={box.all} onChange={box.toggle} />
           </th>
         )}
         {columns.map((c) =>
@@ -1153,9 +1148,7 @@ export function DataTable<Row>({
               >
                 {/* A kept row is on screen only for its highlight or its action: it isn't a match, so it can't be ticked (R1). */}
                 {!isKept(key) && (
-                  <input
-                    type="checkbox"
-                    className="accent-primary align-[-2px]"
+                  <Checkbox
                     aria-label="Select"
                     checked={selection.selected.has(key)}
                     onChange={() => toggleOne(key)}

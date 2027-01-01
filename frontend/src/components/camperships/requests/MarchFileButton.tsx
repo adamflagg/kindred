@@ -1,5 +1,6 @@
 import { Download } from 'lucide-react'
 
+import { MenuRow } from '../../../kit/MenuRow'
 import { MARCH_FILE_HINT } from './marchFile'
 import type { MarchFile } from './useMarchFile'
 
@@ -10,19 +11,13 @@ import type { MarchFile } from './useMarchFile'
  */
 export function MarchFileItem({ march }: { march: MarchFile }) {
   return (
-    <button
-      type="button"
+    <MenuRow
+      button
+      icon={Download}
+      label={march.busy ? 'Making the File…' : 'Download the March File, for CampMinder'}
+      detail={MARCH_FILE_HINT}
       disabled={march.busy}
       onClick={march.download}
-      className="hover:bg-muted/60 block w-full rounded-md px-2.5 py-1.5 text-left disabled:opacity-50"
-    >
-      <span className="flex items-center gap-2 text-sm font-semibold whitespace-nowrap">
-        <Download className="text-muted-foreground h-4 w-4" />
-        {march.busy ? 'Making the File…' : 'Download the March File, for CampMinder'}
-      </span>
-      <span className="text-muted-foreground mt-0.5 ml-6 block text-xs whitespace-nowrap">
-        {MARCH_FILE_HINT}
-      </span>
-    </button>
+    />
   )
 }

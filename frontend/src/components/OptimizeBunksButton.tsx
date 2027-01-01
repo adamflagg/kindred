@@ -354,7 +354,6 @@ export default function OptimizeBunksButton({
                 <Checkbox
                   checked={respectLocks}
                   onChange={(e) => onRespectLocksChange(e.target.checked)}
-                  look="accentSm"
                 />
                 <span className="text-muted-foreground text-xs">Respect locked assignments</span>
               </label>
