@@ -102,7 +102,7 @@ const DISPOSITION_DISPLAY_NAMES: Record<string, string> = {
   directional_preference: 'Age preference',
   // Pending
   needs_review: 'Needs review',
-  // What matters comes first: the Status column cuts a long line off
+  // The Status column holds one line of about 28 letters ("Enrollment changed — review")
   first_name_grades_apart: '2+ grades apart',
   first_name_boy_and_girl: 'Boy and girl',
   target_waitlisted: 'Waitlisted',
