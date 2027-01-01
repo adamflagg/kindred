@@ -1,0 +1,273 @@
+/**
+ * All Campers with several sessions picked at once (#3513, its Campers part): the rows and words of Analytics' picker,
+ * each tick at once, and what is picked stands in the address. Only the fetchers are mocked.
+ */
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { lineageMap } from '../test/lineageFixtures'
+import { createWrapper } from '../test/testUtils'
+import { seasonIndex, type SeasonIndexState } from '../utils/sessionForSeason'
+
+const session = (year: number, cm_id: number, name: string, session_type = 'main', more = {}) => ({
+  id: `pb-${String(year)}-${String(cm_id)}`,
+  cm_id,
+  name,
+  session_type,
+  year,
+  parent_id: 0,
+  start_date: `${String(year)}-07-01`,
+  end_date: `${String(year)}-07-14`,
+  retired_at: '',
+  cancelled_at: '',
+  ...more,
+})
+const SESSIONS = [
+  session(2026, 1002, 'Session 2'),
+  session(2026, 1003, 'Session 3'),
+  session(2026, 1004, 'Session 4'),
+  session(2026, 1005, 'All-Gender Session 2', 'ag', { parent_id: 1002 }),
+  session(2026, 1006, 'Session 5', 'main', { cancelled_at: '2026-05-01 12:00:00.000Z' }),
+  session(2026, 1007, 'Session 6', 'main', { retired_at: '2026-05-01 12:00:00.000Z' }),
+  session(2026, 2001, 'Quest: Pacific Crest', 'quest'),
+  session(2026, 3001, 'TLI: Rising 11th', 'tli'),
+  session(2027, 1012, 'Session 2 New'),
+  session(2027, 1003, 'Session 3'),
+]
+const PEOPLE = [
+  [1, 'Emma', 'Johnson', 1002],
+  [1, 'Emma', 'Johnson', 1003],
+  [2, 'Liam', 'Garcia', 1003],
+  [3, 'Olivia', 'Chen', 1004],
+  [4, 'Pilar', 'Birdsong', 1005],
+  [5, 'Quiana', 'Voss', 2001],
+  [6, 'Samuel', 'Johnson', 3001],
+  [7, 'Riley', 'Sam', 1012],
+] as const
+const LOADED = seasonIndex(
+  lineageMap([
+    { year: 2026, cm_id: 1002, key: 'TWO' },
+    { year: 2027, cm_id: 1012, key: 'TWO' },
+    { year: 2026, cm_id: 1003 },
+    { year: 2027, cm_id: 1003 },
+    { year: 2026, cm_id: 1004 },
+    { year: 2026, cm_id: 1006 },
+  ]),
+  SESSIONS
+)
+
+const state = vi.hoisted((): { year: number; index: unknown; csv: string; reads: number } => ({
+  year: 2026,
+  index: 'loading',
+  csv: '',
+  reads: 0,
+}))
+vi.mock('../hooks/useSeasonIndex', () => ({
+  useSeasonIndex: () => ({ index: state.index as SeasonIndexState, error: null, retry: vi.fn() }),
+}))
+vi.mock('../hooks/useCurrentYear', () => ({ useYear: () => state.year }))
+vi.mock('../lib/pocketbase', () => ({
+  pb: {
+    collection: () => ({
+      getFullList: ({ filter }: { filter: string }) => {
+        state.reads += 1
+        return Promise.resolve(
+          SESSIONS.filter(
+            (s) =>
+              filter.includes(`year = ${String(s.year)}`) &&
+              !(s.cancelled_at && filter.includes('&& cancelled_at = ""'))
+          )
+        )
+      },
+    }),
+  },
+}))
+vi.mock('../utils/pocketbaseDataFetchers', () => ({
+  fetchAttendeesWithPersons: (ids: string[]) => {
+    state.reads += 1
+    return Promise.resolve(
+      PEOPLE.flatMap(([cm_id, first_name, last_name, sessionCmId]) =>
+        SESSIONS.filter((s) => s.cm_id === sessionCmId && ids.includes(s.id)).map((s) => ({
+          id: `${String(cm_id)}-${s.id}`,
+          status: 'enrolled',
+          session: s.id,
+          expand: {
+            person: { cm_id, first_name, last_name, is_camper: true, gender: 'F', grade: 5 },
+            session: s,
+          },
+        }))
+      )
+    )
+  },
+  fetchAssignmentsWithBunks: () => Promise.resolve([]),
+  fetchBunksWithPlansForYear: () => Promise.resolve({ bunks: [], bunkPlans: [] }),
+}))
+vi.mock('../hooks/useVirtualTable', () => ({
+  useVirtualTable: ({ data }: { data: unknown[] }) => ({
+    parentRef: { current: null },
+    rowVirtualizer: {
+      getTotalSize: () => data.length * 72,
+      getVirtualItems: () => data.map((_, index) => ({ index, size: 72, start: index * 72 })),
+    },
+  }),
+}))
+vi.mock('../utils/csvExport', async (original) => ({
+  ...(await original<object>()),
+  downloadCsv: (csv: string) => {
+    state.csv = csv
+  },
+}))
+
+import AllCampersView from './AllCampersView'
+
+// Read off the page itself: an open list hides the rest from a role query
+const names = () =>
+  [...document.querySelectorAll('a[href^="/camper/"]')].map((link) => link.textContent)
+const button = () => screen.getByRole('button', { name: /^Session: / })
+const headline = () => {
+  const count = screen.getByTestId('camper-count')
+  return `${count.textContent ?? ''} ${count.nextElementSibling?.textContent ?? ''}`
+}
+const address = () => decodeURIComponent(window.location.search)
+const click = (row: string) =>
+  fireEvent.click(
+    within(screen.getByRole('listbox')).getByRole('option', {
+      name: new RegExp(`^.?${row}( ?\\d)?$`),
+    })
+  )
+const shows = (list: string[]) => waitFor(() => expect(names()).toEqual(list))
+
+async function open(search = '') {
+  window.history.replaceState({}, '', `/campers${search}`)
+  const view = render(<AllCampersView />, { wrapper: createWrapper() })
+  await waitFor(() => expect(names().length).toBeGreaterThan(0))
+  return {
+    flip: (year: number) => {
+      state.year = year
+      view.rerender(<AllCampersView />)
+    },
+  }
+}
+
+const EVERYONE = [
+  'Emma Johnson',
+  'Liam Garcia',
+  'Olivia Chen',
+  'Pilar Birdsong',
+  'Quiana Voss',
+  'Samuel Johnson',
+]
+
+beforeEach(() => {
+  state.year = 2026
+  state.index = LOADED
+  state.csv = ''
+  window.history.replaceState({}, '', '/campers')
+})
+
+describe('AllCampersView, several sessions at once', () => {
+  it("has Analytics' rows: every session ticked under its group, none of them cancelled or retired", async () => {
+    await open()
+    expect(button()).toHaveAccessibleName('Session: All Summer')
+    fireEvent.click(button())
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+      '✓All Summer',
+      '✓At Camp3',
+      '✓Session 2',
+      '✓Session 3',
+      '✓Session 4',
+      '✓Quests1',
+      '✓Quest: Pacific Crest',
+      '✓Teens1',
+      '✓TLI',
+    ])
+  })
+
+  it('lists everyone in any picked session, each once, at every tick and with nothing read again', async () => {
+    await open()
+    const before = state.reads
+    fireEvent.click(button())
+    click('All Summer')
+    await shows(EVERYONE)
+    click('Session 2')
+    // Its all-gender cabins go with it.
+    await shows(['Emma Johnson', 'Pilar Birdsong'])
+    click('Session 3')
+    await shows(['Emma Johnson', 'Liam Garcia', 'Pilar Birdsong'])
+    expect(headline()).toBe('3 campers of 6')
+    expect(button()).toHaveAccessibleName('Session: Session 2, Session 3')
+    click('Quests')
+    await shows(['Emma Johnson', 'Liam Garcia', 'Pilar Birdsong', 'Quiana Voss'])
+    expect(headline()).toBe('4 campers and questers of 6')
+    expect(button()).toHaveAccessibleName('Session: Session 2, Session 3 +1')
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
+    expect(state.reads).toBe(before)
+  })
+
+  it('downloads the campers listed, one in two picked sessions on one line', async () => {
+    await open('?session=1002,1003')
+    fireEvent.click(screen.getByRole('button', { name: /csv/i }))
+    const rows = state.csv.trim().split('\n').slice(1)
+    expect(rows.map((line) => line.split(',').slice(1, 3).join(' '))).toEqual([
+      'Emma Johnson',
+      'Liam Garcia',
+      'Pilar Birdsong',
+    ])
+  })
+
+  it('keeps what is picked in the address, with the season beside it', async () => {
+    await open('?year=2026')
+    fireEvent.click(button())
+    click('All Summer')
+    click('Session 4')
+    await waitFor(() => expect(address()).toBe('?year=2026&session=1004'))
+    click('Session 2')
+    await waitFor(() => expect(address()).toBe('?year=2026&session=1002,1004'))
+    fireEvent.click(screen.getByTitle('Clear filters'))
+    await waitFor(() => expect(address()).toBe('?year=2026'))
+    await shows(EVERYONE)
+  })
+
+  it.each([
+    ['one session', '?session=1003', 'Session 3', ['Emma Johnson', 'Liam Garcia']],
+    [
+      'several',
+      '?session=1003,1004',
+      'Session 3, Session 4',
+      ['Emma Johnson', 'Liam Garcia', 'Olivia Chen'],
+    ],
+    [
+      'a group and a session',
+      '?session=quests,1004',
+      'Session 4, Quests',
+      ['Olivia Chen', 'Quiana Voss'],
+    ],
+    ['a teen session, as its program', '?session=3001', 'TLI', ['Samuel Johnson']],
+    ['a cancelled session, which stands nowhere', '?session=1006', 'All Summer', EVERYONE],
+    ['a session nobody knows', '?session=99', 'All Summer', EVERYONE],
+    ["another season's id", '?session=1012', 'Session 2', ['Emma Johnson', 'Pilar Birdsong']],
+  ])('opens a link with %s', async (_, search, face, list) => {
+    await open(search)
+    await waitFor(() => expect(button()).toHaveAccessibleName(`Session: ${face}`))
+    await shows(list)
+  })
+
+  it('follows each picked session to another season and back, one that did not run left out', async () => {
+    const { flip } = await open('?session=1002,1004')
+    await shows(['Emma Johnson', 'Olivia Chen', 'Pilar Birdsong'])
+    flip(2027)
+    await shows(['Riley Sam'])
+    expect(button()).toHaveAccessibleName('Session: Session 2 New')
+    flip(2026)
+    await shows(['Emma Johnson', 'Olivia Chen', 'Pilar Birdsong'])
+    expect(button()).toHaveAccessibleName('Session: Session 2, Session 4')
+  })
+
+  it('keeps the row of a retired session in the open list once it is unticked', async () => {
+    await open('?session=1007,1003')
+    fireEvent.click(button())
+    click('Session 6')
+    await waitFor(() => expect(address()).toBe('?session=1003'))
+    expect(screen.getByRole('option', { name: /^.?Session 6$/ })).toBeInTheDocument()
+  })
+})

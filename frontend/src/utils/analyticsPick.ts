@@ -1,5 +1,6 @@
 /**
- * What the two Analytics pickers hold (#3513): whole groups and single sessions together, or At Camp with lengths.
+ * What the two Analytics pickers hold (#3513): whole groups and single sessions together, or At Camp with lengths. The
+ * Campers list's session picker holds one too, without a length.
  *
  * One value, and one place that reads it from the address, writes it there and turns it into what the server is asked
  * for. A single pick keeps the address and the request it always had, so every old link works. The order things were
@@ -36,6 +37,9 @@ export type OneOrMore<T> = T | readonly T[]
 export type PickedSessions = OneOrMore<number | string>
 
 export const AT_CAMP_PICK: AnalyticsPick = { groups: ['camp'], sessions: [], lengths: [] }
+
+/** What the Campers list starts from. */
+export const ALL_SUMMER_PICK: AnalyticsPick = { groups: PICK_GROUPS, sessions: [], lengths: [] }
 
 const SESSION_PARAM = 'session'
 const VIEW_PARAM = 'view'
@@ -82,8 +86,14 @@ export function samePick(a: AnalyticsPick, b: AnalyticsPick): boolean {
 
 const listed = (param: string | null) => (param ?? '').split(',').filter((part) => part !== '')
 
-/** The address's pick. A session is read before a teen program, that before a length, and that before a view. */
-export function readPick(params: URLSearchParams): AnalyticsPick {
+/**
+ * The address's pick. A session is read before a teen program, that before a length, and that before a view. `rest` is
+ * what the page shows when the address names none.
+ */
+export function readPick(
+  params: URLSearchParams,
+  rest: AnalyticsPick = AT_CAMP_PICK
+): AnalyticsPick {
   const parts = listed(params.get(SESSION_PARAM))
   const mix = sortedPick({
     groups: PICK_GROUPS.filter((g) => parts.includes(g)),
@@ -98,18 +108,22 @@ export function readPick(params: URLSearchParams): AnalyticsPick {
   const lengths = listed(params.get(DURATION_PARAM))
   const picked = DURATION_CATEGORIES.filter((d) => lengths.includes(d))
   if (picked.length > 0) return { ...AT_CAMP_PICK, lengths: picked }
-  return { ...AT_CAMP_PICK, groups: view(VIEW_PARAM) ?? AT_CAMP_PICK.groups }
+  return { ...AT_CAMP_PICK, groups: view(VIEW_PARAM) ?? rest.groups }
 }
 
-/** Write the pick over whatever the address picked before. */
-export function writePick(params: URLSearchParams, unsorted: AnalyticsPick): void {
+/** Write the pick over whatever the address picked before; `rest`, as in `readPick`, needs no word. */
+export function writePick(
+  params: URLSearchParams,
+  unsorted: AnalyticsPick,
+  rest: AnalyticsPick = AT_CAMP_PICK
+): void {
   const pick = sortedPick(unsorted)
   for (const param of PICK_PARAMS) params.delete(param)
   if (pick.lengths.length > 0) {
     params.set(DURATION_PARAM, pick.lengths.join(','))
   } else if (pick.sessions.length > 0) {
     params.set(SESSION_PARAM, [...pick.groups, ...pick.sessions].join(','))
-  } else if (!samePick(pick, AT_CAMP_PICK)) {
+  } else if (!samePick(pick, rest)) {
     const view = VIEWS.find((v) => sameList(v.groups, pick.groups))
     if (view) params.set(view.param, view.value)
     else params.set(SESSION_PARAM, pick.groups.join(','))

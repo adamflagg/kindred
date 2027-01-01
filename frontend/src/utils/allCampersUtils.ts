@@ -7,6 +7,7 @@
 
 import type { BunksResponse, BunkPlansResponse } from '../types/pocketbase-types'
 import type { Session } from '../types/app-types'
+import { groupOf, type AnalyticsPick } from './analyticsPick'
 import { runningOnly } from './cancelled'
 import { sortSessionsByDate } from './sessionUtils'
 import {
@@ -122,25 +123,6 @@ export function getSessionRelationshipsForCamperView(
   return relationships
 }
 
-// Filter values for the /campers page session scope picker.
-//
-// 'all'      → every dropdown session
-// 'at-camp'  → main + embedded (matches dropdown contents; AG sessions are
-//              grouped with their parent main session via
-//              getSessionRelationshipsForCamperView, so AG campers are
-//              included in the camper-filter even though AG never appears in
-//              dropdownSessions itself)
-// 'quests'   → quest only
-// 'teens'    → scit + tli (summer-window-gated teen programs only)
-//
-// resolveScopedSessions returns the dropdown-level scope list for the headline
-// noun. Camper-level filtering in AllCampersView walks sessionRelationships
-// for AT_CAMP / QUESTS / TEENS so AG inclusion comes from a single source of truth.
-export const FILTER_ALL = 'all'
-export const FILTER_AT_CAMP = 'at-camp'
-export const FILTER_QUESTS = 'quests'
-export const FILTER_TEENS = 'teens'
-
 /**
  * Split an already-filtered dropdown session list into camp sessions
  * (main + embedded) and quest sessions, each sorted by date.
@@ -158,29 +140,14 @@ export function splitDropdownSessionsByType(sessions: Session[]): {
 }
 
 /**
- * Resolve a picker filter value to a concrete list of sessions.
- *
- * - `'all'`      → `dropdownSessions` as-is.
- * - `'at-camp'`  → only main + embedded sessions (input order preserved).
- * - `'quests'`   → only quest sessions (input order preserved).
- * - any other string → treated as a session `id`; returns `[match]` or `[]`.
+ * The sessions of the list that are picked: those of a group picked whole, and those picked one by one. All-gender
+ * sessions are not in the list; `getSessionRelationshipsForCamperView` adds them to their parent's.
  */
-export function resolveScopedSessions(filterValue: string, dropdownSessions: Session[]): Session[] {
-  if (filterValue === FILTER_ALL) {
-    return dropdownSessions
-  }
-  if (filterValue === FILTER_AT_CAMP) {
-    return dropdownSessions.filter(isMainOrEmbedded)
-  }
-  if (filterValue === FILTER_QUESTS) {
-    return dropdownSessions.filter(isQuestSession)
-  }
-  if (filterValue === FILTER_TEENS) {
-    return dropdownSessions.filter(isTeenProgram)
-  }
-  // Specific session ID
-  const match = dropdownSessions.find((s) => s.id === filterValue)
-  return match ? [match] : []
+export function resolveScopedSessions(pick: AnalyticsPick, dropdownSessions: Session[]): Session[] {
+  return dropdownSessions.filter((s) => {
+    const group = groupOf(s.session_type)
+    return pick.sessions.includes(s.cm_id) || (group !== null && pick.groups.includes(group))
+  })
 }
 
 /**

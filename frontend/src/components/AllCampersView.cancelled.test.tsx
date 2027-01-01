@@ -56,8 +56,8 @@ it('leaves out a cancelled session and everyone in it', async () => {
   expect(asked).toEqual([['pb-1000001', 'pb-1000003']])
   fireEvent.click(screen.getByRole('button', { name: /All Summer/i }))
   const popup = screen.getByRole('listbox')
-  expect(within(popup).getByRole('option', { name: 'Session 2' })).toBeInTheDocument()
-  expect(within(popup).queryByRole('option', { name: 'Session 3' })).toBeNull()
+  expect(within(popup).getByRole('option', { name: /Session 2$/ })).toBeInTheDocument()
+  expect(within(popup).queryByRole('option', { name: /Session 3$/ })).toBeNull()
   // It still says when summer is, so the teen program beside it stays.
-  expect(within(popup).getByRole('option', { name: 'TLI: Rising 11th' })).toBeInTheDocument()
+  expect(within(popup).getByRole('option', { name: /TLI$/ })).toBeInTheDocument()
 })

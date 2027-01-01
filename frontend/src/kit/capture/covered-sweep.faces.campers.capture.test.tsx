@@ -83,7 +83,8 @@ describe('button capture 12b: camper lists', () => {
       CAPTURE_WAIT
     )
     fireEvent.click(screen.getByRole('button', { name: /All Summer/i }))
-    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: /^At Camp$/ }))
+    // Takes the group away: everything is ticked at the start
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: /At Camp/ }))
     expectFixture(
       'button',
       'all-campers-view-524',

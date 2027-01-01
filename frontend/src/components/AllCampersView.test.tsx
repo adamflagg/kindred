@@ -3,7 +3,7 @@
  *
  * These exercise the composition the utils tests cannot: the wiring between
  * the session/camper fetches, the window-gated dropdownSessions, the
- * FILTER_TEENS scope, and the headline noun.
+ * Teens scope, and the headline noun.
  *
  * Data is mocked at the hook/fetcher boundary so the component's real
  * filtering + headline logic runs unmocked.
@@ -145,6 +145,14 @@ function openScopePicker(label: RegExp): HTMLElement {
   return screen.getByRole('listbox')
 }
 
+/** Tick one row alone: everything is ticked at the start, so All Summer clears it first. */
+function pickOnly(name: string) {
+  const popup = openScopePicker(/All Summer/i)
+  for (const row of ['All Summer', name]) {
+    fireEvent.click(within(popup).getByRole('option', { name: new RegExp(`^.?${row}( ?\\d)?$`) }))
+  }
+}
+
 /**
  * The results header renders "<count><noun>[ of <total>]". Assert the headline
  * noun robustly via the count span's parent, ignoring the optional " of N".
@@ -160,12 +168,13 @@ function expectHeadline(count: number, noun: string) {
 }
 
 beforeEach(() => {
+  window.history.replaceState({}, '', '/campers')
   sessionsFixture = []
   campersFixture = []
 })
 
 describe('AllCampersView — teen program support', () => {
-  it('(a) FILTER_TEENS shows only the summer-teen campers, count + "teens" noun, off-season excluded', async () => {
+  it('(a) Teens shows only the summer-teen campers, count + "teens" noun, off-season excluded', async () => {
     setFixtures(
       [
         SESSIONS.main,
@@ -187,9 +196,7 @@ describe('AllCampersView — teen program support', () => {
     render(<AllCampersView />, { wrapper: createWrapper() })
     await waitFor(() => expect(screen.queryByText('Loading campers...')).not.toBeInTheDocument())
 
-    // Select Teen Programs scope.
-    const popup = openScopePicker(/All Summer/i)
-    fireEvent.click(within(popup).getByRole('option', { name: /^Teen Programs$/ }))
+    pickOnly('Teens')
 
     // Two summer teens; off-season Riley Sam excluded → count 2, noun "teens".
     await waitFor(() => expectHeadline(2, 'teens'))
@@ -246,9 +253,9 @@ describe('AllCampersView — teen program support', () => {
     // Old noun: campers and questers (no teens).
     await waitFor(() => expectHeadline(2, 'campers and questers'))
 
-    // No "Teen Programs" quick-pick option in the scope picker.
+    // No "Teens" option in the scope picker.
     const popup = openScopePicker(/All Summer/i)
-    expect(within(popup).queryByRole('option', { name: /^Teen Programs$/ })).not.toBeInTheDocument()
+    expect(within(popup).queryByRole('option', { name: /Teens/ })).not.toBeInTheDocument()
   })
 
   it('(d) AG campers survive the window-gate scoping (not dropped by summerCampers)', async () => {
@@ -270,8 +277,7 @@ describe('AllCampersView — teen program support', () => {
     await waitFor(() => expectHeadline(2, 'campers'))
 
     // Selecting "At Camp" must still include both (AG grouped under its parent main).
-    const popup = openScopePicker(/All Summer/i)
-    fireEvent.click(within(popup).getByRole('option', { name: /^At Camp$/ }))
+    pickOnly('At Camp')
     await waitFor(() => expectHeadline(2, 'campers'))
   })
 })
@@ -313,9 +319,7 @@ describe('AllCampersView — clear filters on the green band', () => {
 
     render(<AllCampersView />, { wrapper: createWrapper() })
     await waitFor(() => expect(screen.queryByText('Loading campers...')).not.toBeInTheDocument())
-    fireEvent.click(
-      within(openScopePicker(/All Summer/i)).getByRole('option', { name: /^At Camp$/ })
-    )
+    pickOnly('At Camp')
 
     expect((await screen.findByTitle('Clear filters')).className).toBe(KIT_GLYPH_BTN_ON_GREEN)
   })

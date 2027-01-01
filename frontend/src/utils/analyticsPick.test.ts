@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   keepPick,
+  ALL_SUMMER_PICK,
   AT_CAMP_PICK,
   isSeveral,
   pickTypes,
@@ -183,5 +184,34 @@ describe('a link to another Analytics page', () => {
       '/analytics/registration/forecast?duration=2-week%2C3-week'
     )
     expect(to('?fill=goal')).toBe('/analytics/registration/forecast')
+  })
+})
+
+describe('a page that starts from all summer (Campers)', () => {
+  const readAll = (search: string) => readPick(new URLSearchParams(search), ALL_SUMMER_PICK)
+  const writtenAll = (picked: AnalyticsPick, search = '') => {
+    const params = new URLSearchParams(search)
+    writePick(params, picked, ALL_SUMMER_PICK)
+    return decodeURIComponent(params.toString())
+  }
+
+  it('reads all summer where the address names nothing it can read', () => {
+    expect(readAll('')).toEqual(ALL_SUMMER_PICK)
+    expect(readAll('session=abc&view=xyz')).toEqual(ALL_SUMMER_PICK)
+  })
+
+  it('writes nothing for all summer, and names At Camp', () => {
+    expect(writtenAll(ALL_SUMMER_PICK, 'session=1002&year=2027')).toBe('year=2027')
+    expect(writtenAll(AT_CAMP_PICK)).toBe('session=camp')
+  })
+
+  it.each([
+    AT_CAMP_PICK,
+    ALL_SUMMER_PICK,
+    pick({ groups: ['quests'] }),
+    pick({ groups: ['scit', 'tli'] }),
+    pick({ groups: ['quests'], sessions: [1002, 1004] }),
+  ])('reads back what it wrote: %o', (picked) => {
+    expect(readAll(writtenAll(picked))).toEqual(picked)
   })
 })
