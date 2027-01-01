@@ -163,6 +163,17 @@ func (s *JotformSubmissionsSync) pullForm(
 	if err != nil {
 		return fmt.Errorf("reading the form's questions: %w", err)
 	}
+	if len(questions) == 0 {
+		// An "ok" with nothing in it, as markVanished refuses for filings. The board reads a filing's name and
+		// requests through the map resolved from these: keep what the last pull stored, or every filing goes blank.
+		stored, readErr := readQuestions(form)
+		if readErr != nil {
+			return readErr
+		}
+		if len(stored) > 0 {
+			questions = stored
+		}
+	}
 	subs, err := fetcher.FormSubmissions(ctx, formID)
 	if err != nil {
 		// Nothing written, nothing marked deleted.
@@ -185,20 +196,20 @@ func (s *JotformSubmissionsSync) pullForm(
 			return upsertErr
 		}
 	}
-	// Only after a COMPLETE pull: a submission Jotform no longer returns is marked.
-	for id, rec := range byID {
-		if seen[id] || rec.GetString("jotform_status") == jotformStatusDeleted {
-			continue
+	refused, err := s.markVanished(form, existing, seen)
+	if err != nil {
+		return err
+	}
+	record := func(status string) {
+		if refused != "" {
+			status = refused + " · " + status
 		}
-		if markErr := s.markDeleted(rec.Id); markErr != nil {
-			return fmt.Errorf("marking submission %s deleted: %w", id, markErr)
-		}
-		s.Stats.Deleted++
+		s.recordStatus(form, status)
 	}
 
 	fieldMap, meta, err := s.saveMapping(form, title, questions, history)
 	if errors.Is(err, errFormRepointed) {
-		s.recordStatus(form, fmt.Sprintf("ok · %d submissions stored · %s; pull again", len(subs), err))
+		record(fmt.Sprintf("ok · %d submissions stored · %s; pull again", len(subs), err))
 		return nil
 	}
 	if err != nil {
@@ -206,7 +217,7 @@ func (s *JotformSubmissionsSync) pullForm(
 	}
 	mapping := meta.Summary()
 	if !fieldMap.HasIdentity() {
-		s.recordStatus(form, withMapping(fmt.Sprintf(
+		record(withMapping(fmt.Sprintf(
 			"ok · %d submissions stored · matching skipped: map first and last name", len(subs)), mapping))
 		return nil
 	}
@@ -219,7 +230,7 @@ func (s *JotformSubmissionsSync) pullForm(
 	// question.
 	if matched, eligible := plan.auto+plan.cancelled, plan.auto+plan.cancelled+plan.unmatched; guessedNames(meta) &&
 		eligible >= guardMinSubmissions && matched*2 < eligible {
-		s.recordStatus(form, withMapping(fmt.Sprintf(
+		record(withMapping(fmt.Sprintf(
 			"ok · %d submissions · matching held: the guessed name questions matched only %d of %d — check the mapping",
 			len(subs), matched, eligible), mapping))
 		return nil
@@ -232,8 +243,45 @@ func (s *JotformSubmissionsSync) pullForm(
 	if plan.cancelled > 0 {
 		status += fmt.Sprintf(" · %d cancelled", plan.cancelled)
 	}
-	s.recordStatus(form, withMapping(status, mapping))
+	record(withMapping(status, mapping))
 	return nil
+}
+
+// markVanished marks DELETED every stored submission this pull did not return. When an empty or a
+// mostly missing answer would mark them (massVanish) it marks none, and returns what the form's
+// status line says about it: Jotform can answer "ok" with nothing.
+//
+// A form's first pull is never refused. Staff can point a weekend at another form, and none of the
+// old form's submissions are in the new one; that save clears the stored questions
+// (clear_definition in api/services/jotform_repository.py), and every pull stores them, if only
+// as an empty list.
+func (s *JotformSubmissionsSync) markVanished(
+	form *core.Record, existing []*core.Record, seen map[string]bool,
+) (refused string, err error) {
+	var missing []*core.Record
+	live := 0
+	for _, rec := range existing {
+		if rec.GetString("jotform_status") == jotformStatusDeleted {
+			continue
+		}
+		live++
+		if !seen[rec.GetString("submission_id")] {
+			missing = append(missing, rec)
+		}
+	}
+	pulledBefore := compactJSON(jsonFieldBytes(form.Get("questions"))) != ""
+	if pulledBefore && massVanish(live, len(missing), len(seen)) {
+		slog.Warn("Jotform pull: deletes refused, most filings are missing from the answer",
+			"form", form.GetString("form_id"), "missing", len(missing), "live", live, "returned", len(seen))
+		return fmt.Sprintf("deletes refused: %d of %d filings missing", len(missing), live), nil
+	}
+	for _, rec := range missing {
+		if err := s.markDeleted(rec.Id); err != nil {
+			return "", fmt.Errorf("marking submission %s deleted: %w", rec.GetString("submission_id"), err)
+		}
+		s.Stats.Deleted++
+	}
+	return "", nil
 }
 
 func withMapping(status, mapping string) string {
