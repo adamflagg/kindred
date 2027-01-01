@@ -1,6 +1,6 @@
 import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from '@headlessui/react'
 import { ChevronDown } from 'lucide-react'
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { placeList } from './listPlace'
 import { multiPickerWords, namesOf, type PickerOption, type PinnedRow } from './pickerWords'
@@ -357,6 +357,10 @@ function HeldPickerMulti<V extends string | number>({
 }) {
   const [ticks, setTicks] = useState<readonly V[] | null>(null)
   const list = useRef<HTMLElement>(null)
+  const place = useCallback((element: HTMLElement | null) => {
+    list.current = element
+    placeList(element)
+  }, [])
   const dropped = useRef(false)
   const ownEsc = useRef(false)
   const now = ticks ?? values
@@ -420,7 +424,7 @@ function HeldPickerMulti<V extends string | number>({
           onClose={onClose}
         />
         <ListboxOptions
-          ref={list}
+          ref={place}
           transition
           className={`${HELD_LIST} ${align === 'end' ? 'right-0' : 'left-0'}`}
         >

@@ -1286,6 +1286,16 @@ class TestSeveralPicked:
         assert today.headline_prior == 13 + 3
         assert (today.lengths, forecast.lengths) == (None, None)
 
+    async def test_with_no_lineage_to_read_a_mix_has_no_total_to_compare_with(self) -> None:
+        """Session 2's match is unknown, so last year's quests alone would read as a gain."""
+        repo = with_quests_and_teens(every_case()).repo()
+        with patch("api.services.forecast_service.load_session_lineages", side_effect=RuntimeError("no table")):
+            result = await ForecastService(repo).calculate_forecast(
+                year=2027, session_types=[*CAMP, "quest"], today=TODAY, picked=Picked(9100002, kinds=("quest",))
+            )
+        assert row(result, "Session 2").prior_year_count is None
+        assert result.grand_total.prior_year_count is None
+
     async def test_whole_at_camp_beside_a_quest_keeps_its_total_and_its_lengths(self) -> None:
         world = with_quests_and_teens(every_case(goals=ALL_GOALS))
         types, pick = [*CAMP, "quest"], Picked(9100501, kinds=CAMP)

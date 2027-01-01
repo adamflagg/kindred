@@ -166,6 +166,24 @@ describe('PickerMulti, held until it closes', () => {
     expect(screen.getByRole('listbox')).not.toHaveClass('min-w-full')
   })
 
+  it('keeps its foot on the screen in a low window', async () => {
+    const box = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(40, 230, 120, 30))
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(610)
+    vi.stubGlobal('innerHeight', 700)
+    try {
+      render(<Held />)
+      await userEvent.click(button())
+      // Under the button (260) and its gap of 4, and 8 clear of the window's foot
+      expect(screen.getByRole('listbox').style.maxHeight).toBe('428px')
+    } finally {
+      vi.unstubAllGlobals()
+      box.mockRestore()
+      height.mockRestore()
+    }
+  })
+
   it('drops the ticks on Esc', async () => {
     render(<Held />)
     await userEvent.click(button())

@@ -376,8 +376,8 @@ def total_priors(
     """By section, what a total compares with, on Forecast and on Today's Session fill: that season's whole scope. With
     sessions picked, what their rows compare with and every session of the kinds picked ``whole`` beside them (none:
     an empty ``whole``); with ``lengths``, what the rows compare with and the lengths' sessions not offered any more.
-    ``rows`` are the whole scope's."""
-    if season is None or (lengths and season.pairing is None):
+    ``rows`` are the whole scope's. Where no row could be matched, only the whole scope compares."""
+    if season is None or (season.pairing is None and (lengths or whole is not None)):
         return {}
     if whole is None and not lengths:
         return season.by_section(season.scope)
