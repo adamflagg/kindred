@@ -1,8 +1,8 @@
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
-import type { SyncStatusResponse } from '../hooks/useSyncStatusAPI'
+import type { SyncStatus, SyncStatusResponse } from '../hooks/useSyncStatusAPI'
 import { queryKeys } from '../utils/queryKeys'
 
 // Mock all heavy dependencies before importing AppLayout
@@ -1210,6 +1210,58 @@ describe('AppLayout Refresh Housing', () => {
     expect(screen.getByRole('button', { name: /Refresh Bunking/i })).toBeInTheDocument()
   })
 })
+
+/** A refresh takes minutes: staff can be on any page when it ends, and its weekend's board is read again all the same. */
+it.each(['/weekend/sessions', '/summer/sessions'])(
+  'Refresh Housing that ends while %s is open reads the board of its weekend again',
+  async (elsewhere) => {
+    vi.clearAllMocks()
+    mockPerms = { hasPermission: (p: string) => p === 'bunking.manage', isAdmin: false }
+    mockWeekendShell = {
+      session: { session_type: 'family', session_cm_id: 900 },
+      isAdultWeekend: false,
+    }
+    const job = (status: SyncStatus['status'], end_time: string): SyncStatus => ({
+      status,
+      end_time,
+      session: '900',
+    })
+    const baseline = job('success', '2026-04-22T09:00:00.000Z')
+    const during = {
+      persons: job('running', ''),
+      lodging_assignments: baseline,
+    } as unknown as SyncStatusResponse
+    syncStatusSpy.mockImplementation(() => ({ data: during }))
+    const client = new QueryClient()
+    const board = queryKeys.weekendRoster(2026, 900, '')
+    client.setQueryData(board, 'Tamarack 1')
+    const page = () => (
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/weekend/fc4']}>
+          <AppLayout />
+          <Link to={elsewhere}>leave</Link>
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    const { rerender } = render(page())
+    expect(screen.getByText(/Refreshing housing/)).toBeInTheDocument()
+
+    mockWeekendShell = { session: undefined, isAdultWeekend: false }
+    fireEvent.click(screen.getByText('leave'))
+    expect(screen.queryByText(/Refreshing housing/)).not.toBeInTheDocument()
+    expect(client.getQueryState(board)?.isInvalidated).toBe(false)
+
+    syncStatusSpy.mockImplementation(() => ({
+      data: {
+        ...during,
+        persons: baseline,
+        lodging_assignments: job('success', '2026-04-22T09:05:00.000Z'),
+      },
+    }))
+    rerender(page())
+    await waitFor(() => expect(client.getQueryState(board)?.isInvalidated).toBe(true))
+  }
+)
 
 /** kindred#3666: the adult weekends' refresh takes the slot family weekends give Refresh Housing. */
 describe('AppLayout Refresh Jotform', () => {

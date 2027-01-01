@@ -835,6 +835,95 @@ describe('useSyncSequenceRun', () => {
     expect(result.current.isRunning).toBe(true)
   })
 
+  /**
+   * A run goes on after staff open another weekend, and the board it was for has to be read again when it ends. Its
+   * readout stays with its own weekend.
+   */
+  describe('a run of weekend 1001, with another weekend on screen', () => {
+    const job = (status: string, end_time?: string) => ({ status, end_time, session: '1001' })
+    const running = idleStatus({ household_custom_values_family_camp: job('running') })
+    const ended = idleStatus({
+      household_custom_values_family_camp: job('success', '2026-04-22T10:03:00.000Z'),
+      lodging_assignments: job('success', '2026-04-22T10:03:10.000Z'),
+    })
+    function watch(session: string | undefined) {
+      const elsewhere = vi.fn()
+      const onComplete = vi.fn(() => expect.fail('not the weekend on screen'))
+      const { result, rerender } = renderHook(
+        (props: { session: string | undefined }) =>
+          useSyncSequenceRun({
+            chain: FAMILY_CAMP_REFRESH_CHAIN,
+            onComplete,
+            onCompleteElsewhere: elsewhere,
+            ...(props.session === undefined ? {} : { session: props.session }),
+          }),
+        { initialProps: { session } }
+      )
+      const land = (status: SyncStatusResponse, on: string | undefined) => {
+        setStatus(status)
+        rerender({ session: on })
+      }
+      return { result, rerender, elsewhere, land }
+    }
+
+    it('is followed to its end, however long that takes, and never shown there', () => {
+      setStatus(running)
+      const { result, rerender, elsewhere, land } = watch('1001')
+      expect(result.current.isRunning).toBe(true)
+
+      rerender({ session: '900' })
+      expect(result.current.isRunning).toBe(false)
+      act(() => void vi.advanceTimersByTime(180_000))
+      expect(elsewhere).not.toHaveBeenCalled()
+
+      land(ended, '900')
+      expect(elsewhere.mock.calls).toEqual([['success']])
+    })
+
+    it('is followed from the press on, before its first job is seen', async () => {
+      const { result, rerender, elsewhere, land } = watch('1001')
+      await press(result)
+      rerender({ session: '900' })
+      expect(result.current.isRunning).toBe(false)
+
+      land(running, '900')
+      act(() => void vi.advanceTimersByTime(180_000))
+      land(ended, '900')
+      expect(elsewhere.mock.calls).toEqual([['success']])
+    })
+
+    it('is picked up by a weekend opened while it runs', () => {
+      setStatus(running)
+      const { result, elsewhere, land } = watch('900')
+      expect(result.current.isRunning).toBe(false)
+      // The gap between two jobs reports nothing, and would end the polling.
+      expect(syncStatusSpy).toHaveBeenLastCalledWith({ enabled: true, forcePolling: true })
+
+      land(ended, '900')
+      expect(elsewhere.mock.calls).toEqual([['success']])
+    })
+
+    it('shows its readout again when staff come back', () => {
+      setStatus(running)
+      const { result, rerender } = watch('1001')
+      rerender({ session: '900' })
+      rerender({ session: '1001' })
+      expect(result.current.isRunning).toBe(true)
+    })
+
+    it('a refresh refused there leaves it followed', async () => {
+      setStatus(running)
+      const { result, elsewhere, land } = watch('900')
+      await press(result)
+      expect(result.current.isRunning).toBe(true)
+      act(() => result.current.abandon())
+      expect(result.current.isRunning).toBe(false)
+
+      land(ended, '900')
+      expect(elsewhere.mock.calls).toEqual([['success']])
+    })
+  })
+
   it('estimates the remaining time from the measured per-job durations', () => {
     // person_custom_values_family_camp has been running 60 s. What is left is
     // the rest of it plus household_custom_values + family_camp_derived +

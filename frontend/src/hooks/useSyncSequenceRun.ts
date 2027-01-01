@@ -99,9 +99,9 @@ import type { SyncStatus, SyncStatusResponse } from './useSyncStatusAPI'
  *   - `mine` absent — the caller does not scope at all (summer's bunking chain).
  *
  * Before scoping, every family-camp run covered every weekend and this question
- * had no meaning; the mid-run pickup deliberately armed on a weekend switch. Now
- * a run started for weekend A must not drive weekend B's progress readout, its
- * success toast, or its cache invalidation.
+ * had no meaning. Now a run started for weekend A must not drive weekend B's
+ * progress readout or its success toast. Its END is still watched for from B:
+ * A's board stays cached for 30 minutes and nothing else would read it again.
  */
 function runBelongsHere(runSession: string | undefined, mine: string | undefined): boolean {
   if (!runSession || !mine) return true
@@ -239,6 +239,7 @@ export function useSyncSequenceRun({
   chain,
   enabled = true,
   onComplete,
+  onCompleteElsewhere,
   session,
 }: {
   chain: readonly SyncSequenceJob[]
@@ -250,16 +251,24 @@ export function useSyncSequenceRun({
   enabled?: boolean
   onComplete?: (outcome: SyncChainOutcome) => void
   /**
+   * Called instead of `onComplete` at the end of a run for another weekend than
+   * the one on screen: its board has to be read again all the same.
+   */
+  onCompleteElsewhere?: (outcome: SyncChainOutcome) => void
+  /**
    * The weekend this surface is about, as a session cm_id. Omit for a chain that
-   * is not per-weekend (summer's bunking refresh).
+   * is not per-weekend (summer's bunking refresh), or with no weekend on screen.
    *
    * Supplying it stops a run started for ANOTHER weekend from driving this one's
-   * readout, toast and invalidation — see `runBelongsHere` (kindred#2601).
+   * readout — see `runBelongsHere` (kindred#2601). That run is still followed.
    */
-  session?: string
+  session?: string | undefined
 }): SyncSequenceRun {
   const queryClient = useQueryClient()
   const [phase, setPhase] = useState<'idle' | 'arming' | 'running'>('idle')
+  // The weekend the run being followed is for: the one it was pressed on, or the
+  // one its jobs name. Staff can open another before it ends.
+  const [runSession, setRunSession] = useState<string | undefined>(undefined)
 
   // ⚠️ `data` AND NOTHING ELSE. React Query hands `useQuery`'s result through a
   // tracking Proxy (`QueryObserver#trackResult`), so every key this line reads
@@ -306,22 +315,26 @@ export function useSyncSequenceRun({
   // the job that failed. STATE rather than a ref: the progress readout reads it
   // during render, in the gap between two jobs when nothing is running.
   const [observedIndex, setObservedIndex] = useState(-1)
+  const isShown = runBelongsHere(runSession, session)
   const onCompleteRef = useRef(onComplete)
-  onCompleteRef.current = onComplete
+  onCompleteRef.current = isShown ? onComplete : onCompleteElsewhere
 
   const terminalService = chain[chain.length - 1]?.service ?? ''
   const terminalEndTime = jobStatus(syncStatus, terminalService)?.end_time ?? null
 
   const orchestratorBusy = orchestratorRunInFlight(syncStatus)
-  let activeIndex = -1
-  if (syncStatus && !orchestratorBusy) {
-    activeIndex = chain.findIndex((job) => {
-      const jobState = jobStatus(syncStatus, job.service)
-      const running = jobState?.status === 'running' || jobState?.status === 'pending'
-      return running && runBelongsHere(jobState?.session, session)
-    })
-  }
+  const findActive = (of: string | undefined): number =>
+    !syncStatus || orchestratorBusy
+      ? -1
+      : chain.findIndex((job) => {
+          const jobState = jobStatus(syncStatus, job.service)
+          const running = jobState?.status === 'running' || jobState?.status === 'pending'
+          return running && runBelongsHere(jobState?.session, of)
+        })
+  // At rest any weekend's run is picked up. Once one is followed, only its jobs count.
+  const activeIndex = findActive(phase === 'idle' ? undefined : runSession)
   const isActive = activeIndex >= 0
+  const activeSession = jobStatus(syncStatus, chain[activeIndex]?.service ?? '')?.session
 
   /**
    * Take the baseline unless this run already has one. NEVER OVERWRITE: a
@@ -348,6 +361,7 @@ export function useSyncSequenceRun({
     const token = ++runTokenRef.current
     baselineRef.current = undefined
     setObservedIndex(-1)
+    setRunSession(session)
     setPhase('arming')
 
     const key = queryKeys.syncStatus()
@@ -391,7 +405,7 @@ export function useSyncSequenceRun({
     if (!fresh) return
 
     captureBaseline(jobStatus(fresh, terminalService)?.end_time ?? null)
-  }, [queryClient, terminalService, captureBaseline])
+  }, [queryClient, terminalService, captureBaseline, session])
 
   const abandon = useCallback(() => {
     reset()
@@ -407,11 +421,12 @@ export function useSyncSequenceRun({
     }
 
     if (phase === 'idle') {
-      // Picked up mid-run: a reload, a navigation, or a weekend switch. The
+      // Picked up mid-run: a reload, or a navigation. The
       // terminal job has not finished yet, so its current end_time is the right
       // baseline to wait for a change against.
       if (isActive) {
         baselineRef.current = terminalEndTime
+        setRunSession(activeSession)
         setPhase('running')
       }
       return
@@ -478,6 +493,7 @@ export function useSyncSequenceRun({
     phase,
     isActive,
     activeIndex,
+    activeSession,
     observedIndex,
     terminalEndTime,
     terminalService,
@@ -539,7 +555,7 @@ export function useSyncSequenceRun({
   }
 
   return {
-    isRunning: phase !== 'idle',
+    isRunning: phase !== 'idle' && isShown,
     progress: totalSeconds > 0 ? Math.min(1, Math.max(0, doneSeconds / totalSeconds)) : 0,
     remainingSeconds: Math.max(0, totalSeconds - doneSeconds),
     start,

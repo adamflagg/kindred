@@ -58,22 +58,28 @@ function formatRemaining(seconds: number): string {
   return `about ${minutes} min left`
 }
 
-/**
- * The weekend this press acts on. `AppLayout` only mounts the button once
- * `useWeekendShellSession` has resolved one, so this is never absent — which is
- * why it is required rather than optional (kindred#2601).
- */
 interface RefreshHousingButtonProps {
   /**
+   * The family weekend on screen, which a press acts on (kindred#2601).
+   * `undefined` on every other page: the button is not drawn there, but it stays
+   * mounted, because a refresh goes on after staff leave its weekend and that
+   * board has to be read again when it ends.
+   *
    * `housing_synced_at` is resolved PER WEEKEND server-side out of `sync_runs`
    * history (kindred#2617), so by the time it arrives here it is already a fact
    * about this weekend — `""` when no run has ever covered it.
    */
-  session: { session_cm_id: number; name: string; housing_synced_at?: string }
+  session: { session_cm_id: number; name: string; housing_synced_at?: string } | undefined
 }
 
 export function RefreshHousingButton({ session }: RefreshHousingButtonProps) {
   const [isModalOpen, setIsModalOpen] = useState(false)
+  // Left with its question open (the Back button): it does not come back with the next weekend.
+  const [asksFor, setAsksFor] = useState(session?.session_cm_id)
+  if (asksFor !== session?.session_cm_id) {
+    setAsksFor(session?.session_cm_id)
+    setIsModalOpen(false)
+  }
   const queryClient = useQueryClient()
   const { fetchWithAuth } = useApiWithAuth()
   // The shell resolved this weekend in the season on screen, so the press refreshes that
@@ -81,33 +87,43 @@ export function RefreshHousingButton({ session }: RefreshHousingButtonProps) {
   // CampMinder reuses session ids across years (Plan Review Focus 1).
   const currentYear = useYear()
 
+  const readBoardsAgain = () => {
+    // 🚨 THE LOAD-BEARING HALF (§4.3). Weekend queries carry the app default
+    // 30 minute staleTime, so without this the board keeps rendering
+    // PRE-REFRESH placements for half an hour, under a timestamp reading
+    // "just now" and a toast saying "refreshed" — strictly worse than not
+    // shipping the feature. `invalidateLodgingRegistryQueries` is the shared
+    // list of every weekend reader, and since kindred#2617 that list is what
+    // resets BOTH freshness readouts too: `housing_synced_at` rides on
+    // `/sessions`, which it invalidates. `syncStatus` is invalidated beside
+    // it so the admin dashboard and summer's own lines see the finished run
+    // rather than the last polled frame of it.
+    invalidateLodgingRegistryQueries(queryClient)
+    void queryClient.invalidateQueries({ queryKey: queryKeys.syncStatus() })
+  }
+
   const run = useSyncSequenceRun({
     chain: FAMILY_CAMP_REFRESH_CHAIN,
-    // Scopes the readout, the toast and the invalidation below to THIS weekend.
-    // Without it, a refresh started on another weekend drives this button —
-    // announcing and cache-busting a refresh that never touched what is on
-    // screen (kindred#2601).
-    session: String(session.session_cm_id),
+    // Scopes the readout to THIS weekend. Without it, a refresh started on another
+    // weekend drives this button (kindred#2601).
+    session: session && String(session.session_cm_id),
+    // The toasts below are about the board on screen, so a run for another weekend
+    // ends without one.
+    onCompleteElsewhere: (outcome) => {
+      if (outcome !== 'failed') readBoardsAgain()
+    },
     onComplete: (outcome) => {
       if (outcome === 'failed') {
         // §4.4: the two jobs that touch anything staff sees run LAST and are
         // cheap, so an abort leaves the board exactly as it was. Nothing to
         // invalidate, nothing to explain — an error toast, same as summer.
-        toast.error('Housing refresh failed. The board still shows the previous data.')
+        if (session) {
+          toast.error('Housing refresh failed. The board still shows the previous data.')
+        }
         return
       }
-      // 🚨 THE LOAD-BEARING HALF (§4.3). Weekend queries carry the app default
-      // 30 minute staleTime, so without this the board keeps rendering
-      // PRE-REFRESH placements for half an hour, under a timestamp reading
-      // "just now" and a toast saying "refreshed" — strictly worse than not
-      // shipping the feature. `invalidateLodgingRegistryQueries` is the shared
-      // list of every weekend reader, and since kindred#2617 that list is what
-      // resets BOTH freshness readouts too: `housing_synced_at` rides on
-      // `/sessions`, which it invalidates. `syncStatus` is invalidated beside
-      // it so the admin dashboard and summer's own lines see the finished run
-      // rather than the last polled frame of it.
-      invalidateLodgingRegistryQueries(queryClient)
-      void queryClient.invalidateQueries({ queryKey: queryKeys.syncStatus() })
+      readBoardsAgain()
+      if (!session) return
       // The last job writes the cabins, and one that did not save fails it after
       // the rest have. So the board reloads, and some of it may be old.
       if (outcome === 'last_job_failed') {
@@ -130,6 +146,7 @@ export function RefreshHousingButton({ session }: RefreshHousingButtonProps) {
     },
   })
 
+  if (!session) return null
   if (run.isRunning) {
     const percent = Math.round(run.progress * 100)
     return (

@@ -620,6 +620,80 @@ describe('RefreshHousingButton — the cutover', () => {
   })
 })
 
+/** Weekend 900's refresh goes on after staff leave it; `RosterProbe` is the board of 900. */
+describe.each([
+  ['another weekend', { ...TEST_SESSION, session_cm_id: 901 }],
+  ['a page without a weekend', undefined],
+])('RefreshHousingButton — ends with %s on screen', (_where, next) => {
+  const job = (status: string, end_time?: string) => ({ status, end_time, session: '900' })
+
+  async function leave() {
+    vi.clearAllMocks()
+    rosterFromServer = 'Tamarack 1'
+    setStatus(status({ family_camp_derived: job('running') }))
+    const { client, rerender } = renderButton()
+    await screen.findByText('Tamarack 1')
+    expect(screen.getByText(/Refreshing housing/)).toBeInTheDocument()
+    rerender(
+      <QueryClientProvider client={client}>
+        <RosterProbe />
+        <RefreshHousingButton session={next} />
+      </QueryClientProvider>
+    )
+    expect(screen.queryByText(/Refreshing housing/)).not.toBeInTheDocument()
+    expect(screen.queryAllByRole('button', { name: /Refresh Housing/i })).toHaveLength(next ? 1 : 0)
+    rosterFromServer = 'Tamarack 2'
+    return client
+  }
+  const noToast = () => {
+    expect(toastSuccess).not.toHaveBeenCalled()
+    expect(toastError).not.toHaveBeenCalled()
+  }
+
+  it('reads its own board again, and says nothing there', async () => {
+    const client = await leave()
+    await poll(client, status({ lodging_assignments: job('success', '2026-04-22T10:30:00.000Z') }))
+
+    await waitFor(() => expect(screen.getByTestId('roster').textContent).toBe('Tamarack 2'))
+    noToast()
+  })
+
+  it('reads its own board again when only the last job failed', async () => {
+    const client = await leave()
+    await poll(client, status({ lodging_assignments: job('failed', '2026-04-22T10:30:00.000Z') }))
+
+    await waitFor(() => expect(screen.getByTestId('roster').textContent).toBe('Tamarack 2'))
+    noToast()
+  })
+
+  it('leaves its board alone when nothing landed', async () => {
+    const client = await leave()
+    await poll(client, status({ family_camp_derived: job('failed', '2026-04-22T10:30:00.000Z') }))
+    await settlePress()
+
+    expect(screen.getByTestId('roster').textContent).toBe('Tamarack 1')
+    noToast()
+  })
+})
+
+it('its question does not come along to another weekend', () => {
+  setStatus(status())
+  const { client, rerender } = renderButton()
+  fireEvent.click(screen.getByRole('button', { name: /Refresh Housing/i }))
+  expect(screen.getByRole('button', { name: /Start refresh/i })).toBeInTheDocument()
+
+  for (const next of [undefined, { ...TEST_SESSION, session_cm_id: 901 }]) {
+    rerender(
+      <QueryClientProvider client={client}>
+        <RosterProbe />
+        <RefreshHousingButton session={next} />
+      </QueryClientProvider>
+    )
+  }
+  expect(screen.getByRole('button', { name: /Refresh Housing/i })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Start refresh/i })).not.toBeInTheDocument()
+})
+
 describe('RefreshHousingButton — failure', () => {
   beforeEach(() => {
     vi.clearAllMocks()

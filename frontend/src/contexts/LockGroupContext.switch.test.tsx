@@ -217,7 +217,7 @@ describe('the question about a camper who is in another group', () => {
   })
 
   it('is not asked on a plan opened before it was ready', async () => {
-    pbCalls.othersOf = onItsWay(inGroup2) as () => Promise<unknown>
+    pbCalls.othersOf = onItsWay(inGroup2)
     const { open, added } = await addPilar()
     await waitFor(() => expect(save.sent).toHaveBeenCalledTimes(1))
 
