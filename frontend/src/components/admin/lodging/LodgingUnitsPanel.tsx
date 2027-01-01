@@ -94,6 +94,12 @@ export function LodgingUnitsPanel({ cabinsToMeasure = NO_CABINS }: LodgingUnitsP
   const [sort, setSort] = useState<UnitSort>({ field: 'name', desc: false })
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
+  // A ticked cabin belongs to its season: the next one lists cabins of its own.
+  const [season, setSeason] = useState(currentYear)
+  if (season !== currentYear) {
+    setSeason(currentYear)
+    setSelected(new Set())
+  }
   const formRef = useRef<HTMLDivElement>(null)
 
   // RENDER guard only, not a fetch gate. useLodgingUnits / useLodgingAreas
@@ -149,9 +155,9 @@ export function LodgingUnitsPanel({ cabinsToMeasure = NO_CABINS }: LodgingUnitsP
     tableRef.current?.querySelector('tr[data-to-measure]')?.scrollIntoView({ block: 'center' })
   }, [asked, listed])
 
+  // Unticks what was ticked when the save began: by its end another season may be open, with ticks of its own.
   const refresh = () => {
-    editor.close()
-    setSelected(new Set())
+    setSelected((now) => new Set([...now].filter((id) => !selected.has(id))))
     invalidateLodgingRegistryQueries(queryClient)
   }
 
@@ -345,7 +351,10 @@ export function LodgingUnitsPanel({ cabinsToMeasure = NO_CABINS }: LodgingUnitsP
                 units={unitsQuery.items}
                 unit={editing === 'new' ? undefined : editing}
                 year={currentYear}
-                onSaved={refresh}
+                onSaved={() => {
+                  editor.close()
+                  refresh()
+                }}
                 // NOT `refresh` (kindred#2013): the map pin saves on
                 // pointer-up while the staffer is still editing, so the
                 // cached registry has to hear about it but the editor must

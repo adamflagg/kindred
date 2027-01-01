@@ -708,35 +708,39 @@ export const AppLayout = () => {
               <>
                 <CsvPipelineIndicator />
                 <BunkRequestsUpload label="Upload Bunk Notes" look="seasonBar" />
-                {/*
-                    REFRESH HOUSING — kindred#2478 §4. Upload first, refresh
-                    second, mirroring summer's row above; each freshness line
-                    above is reset by the action beneath it.
-
-                    HIDDEN ON ADULT WEEKENDS (§5.1): the scoped refresh's
-                    guard, `GetFamilyCampSessionCMIDs`, filters
-                    `session_type = 'family'` exactly, so the chain would spend
-                    its whole runtime refreshing nothing. The `Housing synced`
-                    line no longer shares this condition — it shows on adult
-                    weekends since kindred#2760.
-                  */}
-                {/*
-                    `useWeekendShellSession` returns `isAdultWeekend: false`
-                    while `session` is undefined, so `!isAdultWeekend` alone
-                    renders the button through the whole loading window — on an
-                    adult weekend too, where it must never appear. Wait for the
-                    session to resolve before deciding.
-                  */}
-                {weekendSession && !isAdultWeekend && (
-                  <RefreshHousingButton session={weekendSession} />
-                )}
-                {/*
-                    REFRESH JOTFORM — kindred#3666, the adult weekends' refresh
-                    in the same slot. The same loading-window rule: only once
-                    the session resolves (`isAdultWeekend` already implies it).
-                  */}
-                {weekendSession && isAdultWeekend && <RefreshJotformButton />}
               </>
+            )}
+            {/*
+                REFRESH HOUSING — kindred#2478 §4. Upload first, refresh
+                second, mirroring summer's row above; each freshness line
+                above is reset by the action beneath it.
+
+                MOUNTED ON EVERY PAGE, drawn on a family weekend only: it
+                follows a refresh to its end, and staff can be anywhere by
+                then. Summer's run above lives in this shell for the same
+                reason.
+
+                HIDDEN ON ADULT WEEKENDS (§5.1): the scoped refresh's
+                guard, `GetFamilyCampSessionCMIDs`, filters
+                `session_type = 'family'` exactly, so the chain would spend
+                its whole runtime refreshing nothing. The `Housing synced`
+                line no longer shares this condition — it shows on adult
+                weekends since kindred#2760.
+              */}
+            {canSeeSync && (
+              <RefreshHousingButton
+                session={
+                  activeProgram === 'weekend' && !isAdultWeekend ? weekendSession : undefined
+                }
+              />
+            )}
+            {/*
+                REFRESH JOTFORM — kindred#3666, the adult weekends' refresh
+                in the same slot, once the session resolves (`isAdultWeekend`
+                already implies it).
+              */}
+            {activeProgram === 'weekend' && canSeeSync && weekendSession && isAdultWeekend && (
+              <RefreshJotformButton />
             )}
             {/* Export button removed from metrics nav - export functionality will move inside metrics page if needed */}
           </>

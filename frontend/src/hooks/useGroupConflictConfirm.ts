@@ -36,6 +36,8 @@ export interface CheckConflictParams {
   targetGroupName: string
   /** PocketBase ID of the active scenario (scopes the conflict check) */
   scenarioId: string
+  /** Whether the plan this is about is still on screen: the check takes a moment, and its question belongs there. */
+  stillShown?: () => boolean
 }
 
 /** Returned from checkConflict:
@@ -107,6 +109,7 @@ export function useGroupConflictConfirm(): UseGroupConflictConfirmReturn {
       targetGroupId,
       targetGroupName,
       scenarioId,
+      stillShown = () => true,
     }: CheckConflictParams): Promise<ConflictOutcome> => {
       // Query all locked_group_members rows for this attendee where the group's
       // scenario matches. We expand the group relation to get the scenario field.
@@ -150,6 +153,8 @@ export function useGroupConflictConfirm(): UseGroupConflictConfirmReturn {
       } catch {
         // Non-critical — fall back to generic label
       }
+
+      if (!stillShown()) return 'cancelled'
 
       // If a prior call is still awaiting user response, release it as
       // 'cancelled' before installing the new resolver — otherwise the old

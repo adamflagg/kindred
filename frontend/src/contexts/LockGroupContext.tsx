@@ -1,4 +1,13 @@
-import { type ReactNode, createContext, useContext, useState, useCallback, useMemo } from 'react'
+import {
+  type ReactNode,
+  createContext,
+  useContext,
+  useState,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+} from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from '../kit/toast'
 import { pb } from '../lib/pocketbase'
@@ -135,6 +144,8 @@ export function LockGroupProvider({ named, children }: LockGroupProviderProps) {
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null)
   const [isLockPanelOpen, setIsLockPanelOpen] = useState(false)
   const [prevScenarioId, setPrevScenarioId] = useState(scenarioId)
+  // Counts the plans opened: one left and opened again starts with nobody picked, so it is another visit.
+  const [visit, setVisit] = useState(0)
 
   // Conflict-confirm hook — drives the "camper already in another group" dialog
   const conflictConfirm = useGroupConflictConfirm()
@@ -144,10 +155,20 @@ export function LockGroupProvider({ named, children }: LockGroupProviderProps) {
   // Clear pending campers when scenario changes (render-time check)
   if (scenarioId !== prevScenarioId) {
     setPrevScenarioId(scenarioId)
+    setVisit(visit + 1)
     setPendingCampers([])
     setPendingDelays(new Map())
     setSelectedGroupId(null)
   }
+  // For a save that ends later: whether the picks it was made from are still the ones on screen. Its question about a
+  // camper who is in another group goes with its plan.
+  const visitShown = useRef(visit)
+  const { onCancel: cancelQuestion } = conflictConfirm.dialogState
+  useEffect(() => {
+    if (visitShown.current === visit) return
+    visitShown.current = visit
+    cancelQuestion()
+  }, [visit, cancelQuestion])
 
   // Fetch lock groups for the scenario, session, and year
   // Only enabled in draft mode (when scenarioId is set)
@@ -235,19 +256,24 @@ export function LockGroupProvider({ named, children }: LockGroupProviderProps) {
     [isDraftMode, camperToGroup]
   )
 
-  const removePendingCamper = useCallback((camperId: string) => {
-    setPendingCampers((prev) => prev.filter((c) => c.id !== camperId))
-    setPendingDelays((prev) => {
-      const next = new Map(prev)
-      next.delete(camperId)
-      return next
-    })
-  }, [])
+  const removePendingCamper = useCallback(
+    (camperId: string) => {
+      if (visitShown.current !== visit) return
+      setPendingCampers((prev) => prev.filter((c) => c.id !== camperId))
+      setPendingDelays((prev) => {
+        const next = new Map(prev)
+        next.delete(camperId)
+        return next
+      })
+    },
+    [visit]
+  )
 
   const clearPendingCampers = useCallback(() => {
+    if (visitShown.current !== visit) return
     setPendingCampers([])
     setPendingDelays(new Map())
-  }, [])
+  }, [visit])
 
   // Check functions that read current state
   const isPending = useCallback(
@@ -390,6 +416,7 @@ export function LockGroupProvider({ named, children }: LockGroupProviderProps) {
           targetGroupId: groupId,
           targetGroupName: groupName,
           scenarioId,
+          stillShown: () => visitShown.current === visit,
         })
         if (outcome === 'cancelled') return false
       }
@@ -420,6 +447,7 @@ export function LockGroupProvider({ named, children }: LockGroupProviderProps) {
       groups,
       conflictConfirm,
       removePendingCamper,
+      visit,
     ]
   )
 
