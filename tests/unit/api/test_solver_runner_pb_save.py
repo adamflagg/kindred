@@ -776,7 +776,7 @@ class TestFailedRunPersistsDetails:
         ):
             m1.return_value = ([], [], [], [], [])
             m2.return_value = []
-            m3.return_value = mock_solver_input
+            m3.return_value = mock_solver_input.model_copy(update={"persons": [MagicMock()]})
             mock_pb_instance = MagicMock()
             mock_pb_instance.collection.return_value.auth_with_password.return_value = {}
             mock_pb_instance.collection.return_value.create.return_value = MagicMock(id="pb_record")
@@ -817,6 +817,7 @@ class TestFailedRunPersistsDetails:
         assert details["sweep_label"] == "post-cleanup"
         assert details["scenario_id_at_run"] == "scen-X"
         assert details["time_limit_seconds"] == 180
+        assert details["session_attendee_count"] == 1, "Debug warns when two runs have different camper counts"
 
     @pytest.mark.asyncio
     async def test_success_fallback_uses_time_limit_seconds_key(self, mock_solver_input):
@@ -838,7 +839,7 @@ class TestFailedRunPersistsDetails:
         ):
             m1.return_value = ([], [], [], [], [])
             m2.return_value = []
-            m3.return_value = mock_solver_input
+            m3.return_value = mock_solver_input.model_copy(update={"persons": [MagicMock()]})
             mock_pb_instance = MagicMock()
             mock_pb_instance.collection.return_value.auth_with_password.return_value = {}
             mock_pb_instance.collection.return_value.create.return_value = MagicMock(id="pb_record")
@@ -870,6 +871,7 @@ class TestFailedRunPersistsDetails:
         details = json.loads(pb_data["details"])
         assert "time_limit_seconds" in details
         assert details["time_limit_seconds"] == 45
+        assert details["session_attendee_count"] == 1, "Debug warns when two runs have different camper counts"
         # Legacy key must not coexist — there's no reason to carry both.
         assert "time_limit" not in details, (
             "Fallback details must use canonical time_limit_seconds, not the legacy time_limit key"

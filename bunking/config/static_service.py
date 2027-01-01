@@ -33,7 +33,7 @@ def snapshot_config(loader: ConfigLoader) -> dict[str, Any]:
 
 
 def current_settings() -> StaticConfigService:
-    """The settings as the database has them now, for runs that have to share them.
+    """A fixed copy of the settings as the database has them now, for a run, a sweep or a score.
 
     Waits for PocketBase, once a setting: call it off the event loop.
     """

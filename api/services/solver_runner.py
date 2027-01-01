@@ -126,8 +126,8 @@ async def run_solver_task_v2(
     # git_sha + source_label + source_kind (no PocketBase needed) so failed
     # sweep children render the same column set as their successful siblings
     # in the impact-analysis sweep view — not blank rows alongside.
-    # session_attendee_count remains None until prepare_direct_solver_input
-    # runs; it is patched in below the moment that data lands.
+    # session_attendee_count and config_snapshot are filled in below, as soon
+    # as the run has its campers and its settings.
     minimal_details: dict[str, Any] = compose_minimal_run_details(
         # Raw cm_id form matches _lookup_session_short_name's PB-failure
         # fallback, so failed-run rows align with successful siblings in the
@@ -181,6 +181,8 @@ async def run_solver_task_v2(
                 year=year,
                 historical_bunking=historical_bunking,
             )
+
+        minimal_details["session_attendee_count"] = len(solver_input.persons)
 
         # Fetch lock groups if running in scenario mode (skip if frozen_input
         # was passed — the sweep snapshotter is responsible for including them).

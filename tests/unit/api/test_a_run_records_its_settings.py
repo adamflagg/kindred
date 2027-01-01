@@ -23,7 +23,10 @@ EMPTY = DirectSolverInput(year=2026, persons=[], requests=[], bunks=[])
 
 
 class _Database:
-    """The settings in PocketBase. Every one has the same value, so it has to be one that all of them allow."""
+    """The settings in PocketBase. Every one has the same value, so it has to be one that all of them allow.
+
+    The list is there to catch a record that is read from the database again: nothing asks for it today.
+    """
 
     def __init__(self, value: int) -> None:
         self.value = value
