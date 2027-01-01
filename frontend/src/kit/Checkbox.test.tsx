@@ -22,7 +22,7 @@ describe('Checkbox', () => {
     expect(box.className).not.toMatch(/appearance-|\bborder|rounded|\bbg-|ring/)
   })
 
-  it('draws the same box for the two Analytics files that still name a look', () => {
+  it('draws the same box for the three Analytics files that still name a look', () => {
     render(<Checkbox readOnly />)
     render(<Checkbox look="accentSm" readOnly />)
     render(<Checkbox look="accentMd" readOnly />)

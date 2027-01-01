@@ -417,7 +417,9 @@ describe('Help Menu', () => {
       const guide = screen.getByRole('link', { name: /Staff Guide/ })
       const report = screen.getByText('Report a Problem')
       expect(guide.compareDocumentPosition(report) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      expect(guide.closest('.card-lodge')).toBe(report.closest('.card-lodge'))
+      const menu = guide.closest('.absolute')
+      expect(menu).not.toBeNull()
+      expect(report.closest('.absolute')).toBe(menu)
       fireEvent.click(guide)
       expect(screen.queryByText('Report a Problem')).toBeNull()
     } finally {

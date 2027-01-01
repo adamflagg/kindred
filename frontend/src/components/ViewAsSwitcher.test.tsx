@@ -294,6 +294,18 @@ describe('ViewAsSwitcher', () => {
     expect(screen.getByRole('button', { name: /Custom/ })).toBeTruthy()
   })
 
+  it.each([
+    ['Loading roles…', { data: undefined, isLoading: true, error: null }],
+    ["Couldn't load roles", { data: undefined, isLoading: false, error: new Error('boom') }],
+  ])('stands %s and the note at the foot in line with the headings', (line, query) => {
+    mockRolesQuery = query
+    renderAs({ isAdmin: true })
+    openMenu()
+    expect(screen.getByText('Roles')).toHaveClass('px-2.5')
+    expect(screen.getByText(line)).toHaveClass('px-2.5')
+    expect(screen.getByText(/this tab only/)).toHaveClass('px-2.5')
+  })
+
   it('keeps each role to one line, with its permissions on hover', () => {
     renderAs({ isAdmin: true })
     openMenu()

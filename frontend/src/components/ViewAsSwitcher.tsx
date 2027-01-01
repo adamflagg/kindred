@@ -170,12 +170,12 @@ export function ViewAsSwitcher({ open, onOpenChange }: ViewAsSwitcherProps) {
               <div data-testid="view-as-roles" className="min-h-10 flex-1 overflow-y-auto">
                 {/* No role and Custom below stay usable whether or not roles loaded. */}
                 {rolesLoading && (
-                  <StateLine small loading className="px-3 py-1.5">
+                  <StateLine small loading className="px-2.5 py-1.5">
                     Loading roles…
                   </StateLine>
                 )}
                 {rolesError && (
-                  <StateLine small className="px-3 py-1.5">
+                  <StateLine small className="px-2.5 py-1.5">
                     Couldn&apos;t load roles
                   </StateLine>
                 )}
@@ -246,7 +246,7 @@ export function ViewAsSwitcher({ open, onOpenChange }: ViewAsSwitcherProps) {
                     </button>
                   </div>
                 )}
-                <p className="text-muted-foreground px-3 pt-1.5 pb-1 text-xs">
+                <p className="text-muted-foreground px-2.5 pt-1.5 pb-1 text-xs">
                   Reloads the page · this tab only · changes you make are real
                 </p>
               </div>
