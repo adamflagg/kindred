@@ -1,6 +1,7 @@
 """Name parsing and normalization utilities."""
 
 import re
+import unicodedata
 from typing import NamedTuple
 
 import jellyfish
@@ -155,3 +156,36 @@ def normalize_name(name: str) -> str:
     # Remove common punctuation: . , ' " ( )
     name = re.sub(r'[.,\'"()]', "", name)
     return name
+
+
+# What joins the parts of one name: "Mary-Kate", "D'Angelo", "J.J.". Not a slash: "N/A" is no name.
+_NAME_JOINERS = "-\u2010\u2011'\u2018\u2019\u02bc`."
+_JOINERS_RE = re.compile(f"[{re.escape(_NAME_JOINERS)}]")
+_OTHER_PUNCTUATION_RE = re.compile(rf"[^\w\s{re.escape(_NAME_JOINERS)}]")
+
+
+def _fold(text: str) -> str:
+    """Lowercase, without accents, and with " | " for all punctuation but what joins a name."""
+    bare = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+    return _OTHER_PUNCTUATION_RE.sub(" | ", bare.lower())
+
+
+def is_name_in_text(name: str, text: str) -> bool:
+    """Whether any part of the name stands in the text as a whole word, however either side punctuates it.
+
+    "Mary-Kate" is found in "Mary Kate" and "Marykate", "Anais" in "Anaïs", "J.J." in "JJ" and "J J". A part of
+    one letter proves nothing by itself ("a", "I"), so initials count only side by side.
+    """
+    folded_name, folded_text = _fold(name).replace("|", " "), _fold(text)
+    words = _JOINERS_RE.sub(" ", folded_text).split()  # the "|" stays: initials do not run across it
+    written = {*words, *(_JOINERS_RE.sub("", token) for token in folded_text.split())}
+    for token in (*folded_name.split(), folded_name):
+        parts = _JOINERS_RE.sub(" ", token).split()
+        joined = "".join(parts)
+        if len(joined) < 2:
+            continue
+        if joined in written or any(len(part) > 1 and part in written for part in parts):
+            return True
+        if len(joined) == len(parts) and any(words[i : i + len(parts)] == parts for i in range(len(words))):
+            return True
+    return False

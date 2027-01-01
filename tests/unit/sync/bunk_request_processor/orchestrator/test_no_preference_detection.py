@@ -317,6 +317,13 @@ class TestStripNaPrefix:
 
         assert strip_na_prefix("NA - same age or older") == "same age or older"
 
+    def test_a_name_that_starts_with_na_is_not_cut(self) -> None:
+        from bunking.sync.bunk_request_processor.shared.constants import strip_na_prefix
+
+        assert strip_na_prefix("Na-Young Voss") is None
+        assert strip_na_prefix("NA-younger") == "younger"
+        assert strip_na_prefix("Na-younger") == "younger"
+
     def test_case_insensitive(self):
         from bunking.sync.bunk_request_processor.shared.constants import strip_na_prefix
 

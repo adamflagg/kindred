@@ -82,6 +82,7 @@ from ..shared.constants import (
     is_no_preference,
     strip_na_prefix,
 )
+from ..shared.name_utils import is_name_in_text
 from ..shared.request_session import session_to_count_in
 from ..social.social_graph import SocialGraph
 from ..validation.request_type_validator import validate_request_type_for_field
@@ -579,9 +580,7 @@ class RequestOrchestrator:
 
             source_text = ""
             if result.parse_request:
-                source_text = result.parse_request.request_text.lower()
-            # Strip punctuation for matching
-            source_text_clean = re.sub(r"[^\w\s]", " ", source_text)
+                source_text = result.parse_request.request_text
 
             validated_requests = []
             for parsed_req in result.parsed_requests:
@@ -613,17 +612,7 @@ class RequestOrchestrator:
                     rejected_count += 1
                     continue
 
-                # Check if any part of the name appears as a whole word in source
-                name_parts = target_lower.split()
-                source_words = source_text_clean.split()
-                found = False
-
-                for part in name_parts:
-                    if len(part) > 1 and part in source_words:
-                        found = True
-                        break
-
-                if found:
+                if is_name_in_text(target, source_text):
                     validated_requests.append(parsed_req)
                     kept_count += 1
                 else:
@@ -793,6 +782,7 @@ class RequestOrchestrator:
             resolution_pipeline=self.resolution_pipeline,
             networkx_analyzer=self.social_graph,  # SocialGraph has compatible interface
             staff_name_filter=self.is_staff_name,  # Filter detected staff names from resolution
+            is_enrolled=lambda person_cm_id: person_cm_id in self._enrolled_sessions,  # Campers are not staff
             attendee_repository=self._attendee_repo,  # For prior bunkmate resolution
             person_repository=self._person_repo,  # For prior bunkmate name matching
         )

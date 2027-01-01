@@ -321,6 +321,7 @@ process_requests(raw_requests, clear_existing, progress_callback)
     │   │       conflicts by temporal_date or csv_position (higher = newer)
     │   └─ _validate_target_names_in_source()
     │       ├─ Reject hallucinated names not found in source text
+    │       │   (hyphens, apostrophes, dots and accents don't count: "J.J." is found in "JJ")
     │       ├─ Reject unit/cabin names
     │       ├─ Accept age preferences (no target name needed)
     │       └─ Accept staff-review fallback records (empty target_name + needs_clarification=true)
@@ -391,8 +392,9 @@ Tried in order before the resolution pipeline. First match wins.
 
 ```text
 A. STAFF NAME FILTER
-   └─ IF target is in detected staff/parent name set:
-       └─ confidence=0.0, method="staff_filtered", SKIP resolution
+   └─ IF target is in detected staff/parent name set (notes fields only):
+       ├─ IF the pipeline finds only enrolled campers with exactly that full name: keep its result
+       └─ ELSE confidence=0.0, method="staff_filtered", no other fast path, no Phase 3
 
 B. PRIOR BUNKMATE RESOLUTION (if "last year" keywords detected)
    └─ Look up prior year bunkmates → match by name
@@ -966,7 +968,7 @@ The Pipeline Debug page (`/summer/debug/pipeline`) provides:
 
 **API key partially logged.** `process_requests.py` logs the first eight and last four characters at INFO level. Even truncated, should be masked entirely.
 
-**Staff name detection false positives.** Heuristic matches sentence fragments as staff names: 'Also add', 'Director', 'Eve to', 'I just', 'This was'. Needs tighter matching (minimum word count, name-like pattern check).
+**Staff name detection false positives.** Heuristic matches sentence fragments as staff names: 'Also add', 'Director', 'Eve to', 'I just', 'This was'. It also matches a camper a note quotes ('Quiana Voss said'); an enrolled camper's exact full name is matched all the same. Needs tighter matching (minimum word count, name-like pattern check).
 
 **NOT_BUNK_WITH AI misparses** (historical, fixed in PR #891). Category references from bunking_notes were being parsed as person names. These are group/category descriptors, not individuals; the current pipeline drops them (see Group References above).
 
