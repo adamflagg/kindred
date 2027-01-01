@@ -66,6 +66,10 @@ var errFormRepointed = errors.New("the form link changed during the pull")
 // (answers, dates, status, a DELETED mark) still refreshes, but match_status,
 // person_cm_id and match_tier stay as staff left them.
 //
+// A filing follows its form: one stored under another weekend the form is no
+// longer on moves to the weekend being pulled (movedFilings). Only then can a
+// staff link be undone, when it names a guest or write-in of the old weekend.
+//
 // Not CampMinder: it has its own key (JOTFORM_API_KEY) and base URL
 // (JOTFORM_API_BASE). It runs daily when a key is configured, and on demand
 // from the admin Jotform tab or the individual route.
@@ -189,10 +193,11 @@ func (s *JotformSubmissionsSync) pullForm(
 	}
 
 	seen := make(map[string]bool, len(subs))
+	var moved movedFilings
 	for i := range subs {
 		sub := &subs[i]
 		seen[sub.ID] = true
-		if upsertErr := s.upsertSubmission(form, year, sub, byID[sub.ID]); upsertErr != nil {
+		if upsertErr := s.upsertSubmission(form, year, sub, byID[sub.ID], &moved); upsertErr != nil {
 			return upsertErr
 		}
 	}
@@ -201,6 +206,9 @@ func (s *JotformSubmissionsSync) pullForm(
 		return err
 	}
 	record := func(status string) {
+		if note := moved.summary(); note != "" {
+			status += " · " + note
+		}
 		if refused != "" {
 			status = refused + " · " + status
 		}
@@ -413,21 +421,32 @@ func (s *JotformSubmissionsSync) confirmedWordings(year int) ([]jotform.Confirme
 // so saving the copy loaded before the loop would write back a stale
 // match_status over a staff link made while this pull ran.
 func (s *JotformSubmissionsSync) upsertSubmission(
-	form *core.Record, year int, sub *jotform.Submission, rec *core.Record,
+	form *core.Record, year int, sub *jotform.Submission, rec *core.Record, moved *movedFilings,
 ) error {
 	status := strings.ToUpper(strings.TrimSpace(sub.Status))
 	if status == "" {
 		status = "ACTIVE"
 	}
 	err := s.App.RunInTransaction(func(tx core.App) error {
-		created := rec == nil
-		if !created {
+		if rec != nil {
 			fresh, err := tx.FindRecordById("jotform_submissions", rec.Id)
 			if err != nil {
 				return fmt.Errorf("re-reading submission %s: %w", sub.ID, err)
 			}
 			rec = fresh
+		} else {
+			left, err := filingLeftBehind(tx, form, year, sub.ID)
+			if err != nil {
+				return err
+			}
+			if left != nil {
+				if err := moved.take(tx, left, year, form.GetInt("session_cm_id")); err != nil {
+					return err
+				}
+				rec = left
+			}
 		}
+		created := rec == nil
 		if created {
 			col, err := tx.FindCollectionByNameOrId("jotform_submissions")
 			if err != nil {
@@ -475,6 +494,99 @@ func (s *JotformSubmissionsSync) upsertSubmission(
 		return fmt.Errorf("upserting submission %s: %w", sub.ID, err)
 	}
 	return nil
+}
+
+// movedFilings counts the filings one pull took over from the weekend their form was on before, for
+// the form's status line.
+//
+// Staff put a form on the wrong weekend, it is pulled, then they put it on the right one. Its filings
+// are stored already, under the first weekend, and submission_id is unique: without the move every
+// later pull of the form fails.
+type movedFilings struct {
+	total   int // filings that moved
+	undone  int // of those, staff links to a guest or a write-in of the weekend they left
+	ignored int // of those, filings staff ignored, which stay ignored
+}
+
+// filingLeftBehind is the stored filing of this submission when it sits under another weekend of the
+// season that its form is no longer on: staff switched the form off there or chose a different one.
+// It is nil when nothing is stored, and when the form is still on that weekend too: which of the two
+// a filing belongs to is then not ours to say. An earlier season's filing is that season's history
+// and is never taken.
+func filingLeftBehind(tx core.App, form *core.Record, year int, submissionID string) (*core.Record, error) {
+	stored, err := findAllRecords(tx, "jotform_submissions",
+		"submission_id = {:id} && year = {:year} && form != {:form}",
+		dbx.Params{"id": submissionID, "year": year, "form": form.Id})
+	if err != nil {
+		return nil, fmt.Errorf("looking for submission %s under another weekend: %w", submissionID, err)
+	}
+	if len(stored) == 0 {
+		return nil, nil //nolint:nilnil // nothing to move is the usual answer
+	}
+	other, err := tx.FindRecordById("jotform_forms", stored[0].GetString("form"))
+	if err != nil {
+		return nil, fmt.Errorf("reading the form submission %s is under: %w", submissionID, err)
+	}
+	if other.GetBool("enabled") && other.GetString("form_id") == form.GetString("form_id") {
+		return nil, nil //nolint:nilnil // on both weekends
+	}
+	return stored[0], nil
+}
+
+// take settles what a moving filing carries; upsertSubmission then puts it under its new weekend and
+// saves it. What staff said about the filing stays: an ignored one, and a link to a person who is a
+// guest of the new weekend too. What named something of the old weekend goes, and matching starts
+// over: an automatic match, a link to somebody who is not a guest here (staff could not make that
+// link here either), and a write-in link. The write-in itself stays on the old weekend's board.
+func (m *movedFilings) take(tx core.App, rec *core.Record, year, sessionCMID int) error {
+	m.total++
+	switch rec.GetString("match_status") {
+	case matchStatusIgnored:
+		m.ignored++
+		return nil
+	case matchStatusStaff:
+		enrolled, err := findAllRecords(tx, "attendees",
+			liveRowsFilter("year = {:year} && status_id = {:status} && session.cm_id = {:session} && person_id = {:person}"),
+			dbx.Params{
+				"year": year, "status": jotformEnrolledStatus, "session": sessionCMID, "person": rec.GetInt("person_cm_id"),
+			})
+		if err != nil {
+			return fmt.Errorf("checking the linked guest of submission %s: %w", rec.GetString("submission_id"), err)
+		}
+		if len(enrolled) > 0 {
+			return nil
+		}
+		m.undone++
+	case matchStatusWriteIn:
+		m.undone++
+	}
+	rec.Set("match_status", matchStatusUnmatched)
+	rec.Set("person_cm_id", 0)
+	rec.Set("match_tier", 0)
+	rec.Set("registration_status", "")
+	rec.Set("write_in_key", "")
+	rec.Set("linked_by", "")
+	rec.Set("linked_at", "")
+	return nil
+}
+
+// summary is the status line's words about the move, "" when nothing moved.
+func (m *movedFilings) summary() string {
+	if m.total == 0 {
+		return ""
+	}
+	note := fmt.Sprintf("%d moved here from another weekend", m.total)
+	var decisions []string
+	if m.undone > 0 {
+		decisions = append(decisions, fmt.Sprintf("%d links to its guests or write-ins undone", m.undone))
+	}
+	if m.ignored > 0 {
+		decisions = append(decisions, fmt.Sprintf("%d still ignored", m.ignored))
+	}
+	if len(decisions) > 0 {
+		note += " (" + strings.Join(decisions, ", ") + ")"
+	}
+	return note
 }
 
 // syncAnswers makes the stored answers of one submission equal rows: creates,

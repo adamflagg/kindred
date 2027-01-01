@@ -117,6 +117,7 @@ func newJotformTestApp(t *testing.T) core.App {
 	subs.Fields.Add(&core.NumberField{Name: "match_tier"})
 	subs.Fields.Add(&core.TextField{Name: "linked_by"})
 	subs.Fields.Add(&core.DateField{Name: "linked_at"})
+	subs.AddIndex("idx_jotform_submissions_submission_id", true, "submission_id", "")
 	saveCollection(t, app, subs)
 
 	answers := core.NewBaseCollection("jotform_answers")
