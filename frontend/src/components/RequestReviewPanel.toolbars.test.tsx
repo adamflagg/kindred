@@ -93,17 +93,34 @@ describe('the row above the list', () => {
 })
 
 describe('the row with Undo on it', () => {
-  it('gives Undo the room from the search, so a laptop still shows one line', async () => {
-    await renderPanel()
-    const box = () => screen.getByPlaceholderText('Search...').parentElement!
-    expect(box().style.width).toBe('170px')
+  const searchBox = () => screen.getByPlaceholderText('Search...').parentElement!
+
+  async function approveOne(): Promise<HTMLElement> {
     fireEvent.click(document.querySelector('[data-request-row-id] input[type="checkbox"]')!)
     fireEvent.click(within(screen.getByRole('toolbar')).getByRole('button', { name: 'Approve' }))
     fireEvent.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Approve' })
     )
-    await screen.findByRole('button', { name: 'Undo (1)' })
-    expect(box().style.width).toBe('120px')
+    return screen.findByRole('button', { name: 'Undo (1)' })
+  }
+
+  it('gives Undo the room from the search, so a laptop still shows one line', async () => {
+    await renderPanel()
+    expect(searchBox().style.width).toBe('170px')
+    await approveOne()
+    expect(searchBox().style.width).toBe('120px')
+  })
+
+  // The group stands at the row's right end, so whatever comes last in it keeps its place on screen. Undo after
+  // Create pushed Create aside, and a click meant for it took the decision back.
+  it('puts Undo before the count, so Create and the end of the search stay where they were', async () => {
+    await renderPanel()
+    const create = screen.getByRole('button', { name: 'Create' })
+    const group = create.parentElement!
+    const count = screen.getByText('2 total')
+    expect([...group.children]).toEqual([count, searchBox(), create])
+    const undo = await approveOne()
+    expect([...group.children]).toEqual([undo, count, searchBox(), create])
   })
 })
 

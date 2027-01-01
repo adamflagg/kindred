@@ -274,12 +274,12 @@ function LockGroupActionBar({
             <Users className="text-primary h-5 w-5" />
             <ToolbarText variant="picked">
               {isAddMode && selectedGroup ? (
-                <>
+                <span>
                   Add {pendingCampers.length} to{' '}
                   <span style={{ color: selectedGroup.color }}>
                     {selectedGroup.name || 'Unnamed Group'}
                   </span>
-                </>
+                </span>
               ) : (
                 <>
                   {pendingCampers.length} camper{pendingCampers.length !== 1 ? 's' : ''} selected

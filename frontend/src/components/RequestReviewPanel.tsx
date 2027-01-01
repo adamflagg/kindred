@@ -1078,29 +1078,8 @@ export default function RequestReviewPanel({
           variant="listCard"
           right={
             <>
-              {/* Total count: none until the list is read, never "0 total" */}
-              {!isLoading && !requestsFailed && (
-                <ToolbarText variant="listCount">{sortedRequests.length} total</ToolbarText>
-              )}
-
-              <ToolbarSearch
-                width={undoStack.canUndo ? 120 : 170}
-                type="text"
-                placeholder="Search..."
-                value={filters.searchQuery}
-                onChange={(e) =>
-                  setFilters((prev) => ({
-                    ...prev,
-                    searchQuery: e.target.value,
-                  }))
-                }
-              />
-
-              <button onClick={() => createDialog.open(true)} className={KIT_BTN}>
-                <Plus className="h-4 w-4" />
-                <span className="hidden sm:inline">Create</span>
-              </button>
-              {/* Undo Button — appears when undo stack is non-empty */}
+              {/* Undo comes and goes, so it stands first. The group ends at the row's right end: after Undo, Create and
+                  the end of the search are still where they were. */}
               {undoStack.canUndo && (
                 <button
                   onClick={() => {
@@ -1126,6 +1105,29 @@ export default function RequestReviewPanel({
                   <span>Undo ({undoStack.stackSize})</span>
                 </button>
               )}
+
+              {/* Total count: none until the list is read, never "0 total" */}
+              {!isLoading && !requestsFailed && (
+                <ToolbarText variant="listCount">{sortedRequests.length} total</ToolbarText>
+              )}
+
+              <ToolbarSearch
+                width={undoStack.canUndo ? 120 : 170}
+                type="text"
+                placeholder="Search..."
+                value={filters.searchQuery}
+                onChange={(e) =>
+                  setFilters((prev) => ({
+                    ...prev,
+                    searchQuery: e.target.value,
+                  }))
+                }
+              />
+
+              <button onClick={() => createDialog.open(true)} className={KIT_BTN}>
+                <Plus className="h-4 w-4" />
+                <span className="hidden sm:inline">Create</span>
+              </button>
             </>
           }
         >

@@ -133,6 +133,23 @@ describe('LockGroupActionBar — Add branch (selectedGroupId set)', () => {
     expect(screen.getByRole('button', { name: /add to group/i })).toBeInTheDocument()
   })
 
+  it('reads as one line of text: an ordinary space before the name, no column of its own', () => {
+    mockSelectedGroupId = 'group-abc'
+    render(
+      <LockGroupActionBar
+        pendingCampers={pendingList as unknown as Camper[]}
+        sessionPbId="sess-1"
+        scenarioId="scn-1"
+        year={2026}
+        onClearPending={onClearPending}
+        onGroupCreated={onGroupCreated}
+      />
+    )
+    const line = screen.getByText('The Lovins').parentElement!
+    expect(line.textContent).toBe('Add 2 to The Lovins')
+    expect(line).not.toHaveClass('flex')
+  })
+
   it('CTA invokes addCamperToGroup once per pending camper with the selected group id', async () => {
     mockSelectedGroupId = 'group-abc'
     render(
