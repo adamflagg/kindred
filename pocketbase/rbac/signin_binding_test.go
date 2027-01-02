@@ -202,7 +202,7 @@ func subscribe(
 // signInCookie returns the sign-in cookie a response set, or nil.
 func signInCookie(resp *reply) *http.Cookie {
 	for _, c := range resp.Cookies() {
-		if c.Name == signInCookieName || c.Name == signInCookieNameHTTPS {
+		if strings.HasPrefix(c.Name, signInCookieName) || strings.HasPrefix(c.Name, signInCookieNameHTTPS) {
 			return c
 		}
 	}
@@ -303,6 +303,71 @@ func TestSignInBindingTheStartingBrowserGetsTheCode(t *testing.T) {
 	cleared := signInCookie(resp)
 	if cleared == nil || cleared.Name != cookie.Name || cleared.MaxAge >= 0 {
 		t.Errorf("redirect response cookie = %+v, want %s cleared (Max-Age=0)", cleared, cookie.Name)
+	}
+}
+
+// TestSignInBindingTwoSignInsAtOnceBothFinish: one browser with two sign-ins
+// open finishes both, in either order. A browser keys cookies by host and
+// ignores the port, so previews on two ports of one address share them, as do
+// two signed-out tabs of one dashboard. cookiejar keys them the same way.
+func TestSignInBindingTwoSignInsAtOnceBothFinish(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		twoPorts   bool
+		firstFirst bool
+	}{
+		{"two ports, second popup back first", true, false},
+		{"two ports, first popup back first", true, true},
+		{"two tabs of one dashboard, second popup back first", false, false},
+		{"two tabs of one dashboard, first popup back first", false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			firstBase := signInServer(t, SignInBindingConfig{}, true).URL
+			secondBase := firstBase
+			if tc.twoPorts {
+				secondBase = signInServer(t, SignInBindingConfig{}, true).URL
+			}
+			jar, _ := cookiejar.New(nil)
+			browser := &http.Client{Transport: insecureTransport(), Jar: jar}
+			start := func(base string) *realtimeConn {
+				conn := openRealtime(t, base, nil)
+				resp := subscribe(t, browser, base, conn.clientID, []string{"@oauth2"}, browserHeaders(base))
+				if resp.StatusCode != http.StatusNoContent {
+					t.Fatalf("subscribe = %d, want 204", resp.StatusCode)
+				}
+				return conn
+			}
+			finish := func(which, base string, conn *realtimeConn) {
+				resp := arrive(t, browser, base, conn.clientID, which+"-code")
+				requireLocationHas(t, resp, caddySuccessNeedle)
+				if msg, ok := conn.oauth2Message(2 * time.Second); !ok || msg.Code != which+"-code" {
+					t.Fatalf("%s sign-in got %+v (ok %v), want its code", which, msg, ok)
+				}
+			}
+
+			first, second := start(firstBase), start(secondBase)
+			if tc.firstFirst {
+				finish("first", firstBase, first)
+				finish("second", secondBase, second)
+				return
+			}
+			finish("second", secondBase, second)
+			finish("first", firstBase, first)
+		})
+	}
+}
+
+// TestSignInBindingReconnectKeepsOneCookie: the SDK subscribes again when its
+// connection is re-established. The same sign-in replaces its own cookie
+// rather than leaving one behind per attempt.
+func TestSignInBindingReconnectKeepsOneCookie(t *testing.T) {
+	srv := signInServer(t, SignInBindingConfig{}, true)
+	conn, before := startSignIn(t, srv.URL, testDashboardHTTP)
+	resp := subscribe(t, nil, srv.URL, conn.clientID, []string{"@oauth2"}, browserHeaders(testDashboardHTTP))
+	after := signInCookie(resp)
+	if after == nil || after.Name != before.Name || after.Value == before.Value {
+		t.Fatalf("re-subscribe cookie = %+v, want %s with a fresh value", after, before.Name)
 	}
 }
 
@@ -492,12 +557,12 @@ func TestSignInBindingLeavesOtherSubscriptionsAlone(t *testing.T) {
 func TestSignInBindingCookieAttributes(t *testing.T) {
 	for _, tc := range []struct {
 		origin     string
-		wantName   string
+		wantPrefix string
 		wantSecure bool
 	}{
-		{testDashboardHTTPS, "__Host-kindred_signin", true},
-		{testDashboardHTTP, "kindred_signin", false},
-		{"HTTPS://Dashboard.Example.org", "__Host-kindred_signin", true},
+		{testDashboardHTTPS, "__Host-kindred_signin_", true},
+		{testDashboardHTTP, "kindred_signin_", false},
+		{"HTTPS://Dashboard.Example.org", "__Host-kindred_signin_", true},
 	} {
 		t.Run(tc.origin, func(t *testing.T) {
 			srv := signInServer(t, SignInBindingConfig{}, true)
@@ -508,7 +573,7 @@ func TestSignInBindingCookieAttributes(t *testing.T) {
 				t.Fatalf("subscribe %d set no cookie", resp.StatusCode)
 			}
 			raw := resp.Header.Get("Set-Cookie")
-			if c.Name != tc.wantName || c.Secure != tc.wantSecure || !c.HttpOnly ||
+			if !strings.HasPrefix(c.Name, tc.wantPrefix) || c.Secure != tc.wantSecure || !c.HttpOnly ||
 				c.SameSite != http.SameSiteLaxMode || c.Path != "/" || c.Domain != "" || c.MaxAge != 600 {
 				t.Errorf("Set-Cookie = %q", raw)
 			}
@@ -525,7 +590,11 @@ func TestSignInBindingCookieAttributes(t *testing.T) {
 func TestSignInBindingHTTPSRefusesTheUnprefixedName(t *testing.T) {
 	srv := signInServer(t, SignInBindingConfig{}, true)
 	conn, cookie := startSignIn(t, srv.URL, testDashboardHTTPS)
-	resp := arrive(t, nil, srv.URL, conn.clientID, "staff-code", &http.Cookie{Name: signInCookieName, Value: cookie.Value})
+	plain := strings.TrimPrefix(cookie.Name, "__Host-")
+	if plain == cookie.Name {
+		t.Fatalf("https cookie %q has no __Host- prefix", cookie.Name)
+	}
+	resp := arrive(t, nil, srv.URL, conn.clientID, "staff-code", &http.Cookie{Name: plain, Value: cookie.Value})
 	requireLocationHas(t, resp, caddyFailureNeedle)
 	requireNoCode(t, conn)
 }
@@ -547,7 +616,7 @@ func TestSignInBindingRealCookieJarOverHTTPS(t *testing.T) {
 
 	conn := openRealtime(t, srv.URL, nil)
 	resp := subscribe(t, browser, srv.URL, conn.clientID, []string{"@oauth2"}, browserHeaders(srv.URL))
-	if c := signInCookie(resp); c == nil || c.Name != signInCookieNameHTTPS {
+	if c := signInCookie(resp); c == nil || !strings.HasPrefix(c.Name, signInCookieNameHTTPS) {
 		t.Fatalf("subscribe cookie = %+v, want %s", c, signInCookieNameHTTPS)
 	}
 	resp = arrive(t, browser, srv.URL, conn.clientID, "staff-code")

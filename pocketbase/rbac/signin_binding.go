@@ -31,6 +31,12 @@ import (
 // for the popup keeps its cookie to itself, so a redirect from that browser
 // cannot be delivered to it.
 //
+// Each sign-in's cookie has its own name, ending in the start of its
+// connection's id. Browsers key cookies by host and ignore the port, so with
+// one shared name the second of two sign-ins open at once (two signed-out
+// tabs, or previews on two ports) replaced the first one's cookie, and the
+// first was refused.
+//
 // The subscribe must also be one a browser marks as made by the dashboard
 // itself (an allowed Origin, and Sec-Fetch-Site: same-origin). Without that, a
 // page on another site could make a browser subscribe to someone else's
@@ -46,7 +52,7 @@ import (
 // them.
 
 const (
-	// signInCookieNameHTTPS is used when the dashboard is served over https.
+	// signInCookieNameHTTPS begins the name when the dashboard is served over https.
 	// The __Host- prefix makes the browser refuse the cookie unless this exact
 	// host set it with Secure and Path=/ and no Domain, so a sibling subdomain
 	// cannot plant one.
@@ -58,6 +64,9 @@ const (
 	// signInCookieMaxAge bounds an unfinished sign-in: long enough for the
 	// identity provider's passkey prompt, short enough not to linger.
 	signInCookieMaxAge = 600
+	// signInCookieSuffixLength is how much of the connection id ends the name:
+	// enough that two sign-ins never share one. It is not a secret.
+	signInCookieSuffixLength = 12
 	// signInCookieValueLength is the random value's length: 48 characters
 	// from a 62-letter alphabet, about 285 bits.
 	signInCookieValueLength = 48
@@ -125,13 +134,10 @@ func RegisterSignInBinding(app core.App, cfg SignInBindingConfig) {
 			e.Client.Unset(signInBindingStoreKey)
 			return e.ForbiddenError("Sign-in must be started from the dashboard.", nil)
 		}
-		b := &signInBinding{
-			cookieName: signInCookieName,
-			value:      security.RandomString(signInCookieValueLength),
-		}
 		secure := strings.HasPrefix(strings.ToLower(origin), "https://")
-		if secure {
-			b.cookieName = signInCookieNameHTTPS
+		b := &signInBinding{
+			cookieName: signInCookieNameFor(e.Client.Id(), secure),
+			value:      security.RandomString(signInCookieValueLength),
 		}
 		e.Client.Set(signInBindingStoreKey, b)
 		e.SetCookie(newSignInCookie(b.cookieName, b.value, signInCookieMaxAge, secure))
@@ -191,15 +197,15 @@ func checkSignInBinding(e *core.RequestEvent) error {
 	// rewrite of this redirect replaces the response and drops the clearing
 	// Set-Cookie below; the cookie then lapses with its Max-Age.
 	client.Unset(signInBindingStoreKey)
-	e.SetCookie(newSignInCookie(b.cookieName, "", -1, b.cookieName == signInCookieNameHTTPS))
+	e.SetCookie(newSignInCookie(b.cookieName, "", -1, strings.HasPrefix(b.cookieName, signInCookieNameHTTPS)))
 	return e.Next() //nolint:wrapcheck // standard PocketBase hook pattern
 }
 
 // refuseSignIn sends the popup to the same failure page PocketBase uses. When
 // a sign-in is waiting on client it is ended with an error and no code, so the
 // tab waiting for it fails at once instead of hanging until the connection
-// idles out. The cookie is left alone: if a second tab started a sign-in, the
-// cookie is that tab's, and it should still succeed.
+// idles out. The cookie is left to lapse: with the binding gone it matches
+// nothing.
 func refuseSignIn(e *core.RequestEvent, client subscriptions.Client, state, reason string) error {
 	slog.Warn("Sign-in redirect refused", "reason", reason, "ip", e.RealIP())
 	if client != nil {
@@ -213,6 +219,18 @@ func refuseSignIn(e *core.RequestEvent, client subscriptions.Client, state, reas
 		status = http.StatusSeeOther
 	}
 	return e.Redirect(status, oauth2FailureLocation) //nolint:wrapcheck // standard PocketBase hook pattern
+}
+
+// signInCookieNameFor names the cookie of the sign-in waiting on the realtime
+// connection clientID, which PocketBase generates from letters and digits. A
+// connection that subscribes again gets the same name, so it replaces its own
+// cookie.
+func signInCookieNameFor(clientID string, secure bool) string {
+	name := signInCookieName
+	if secure {
+		name = signInCookieNameHTTPS
+	}
+	return name + "_" + clientID[:min(len(clientID), signInCookieSuffixLength)]
 }
 
 func newSignInCookie(name, value string, maxAge int, secure bool) *http.Cookie {
