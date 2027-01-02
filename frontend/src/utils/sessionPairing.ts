@@ -25,6 +25,15 @@ function teenType(session: PairableSession): string | null {
   return type != null && (TEEN_PROGRAM_TYPES as readonly string[]).includes(type) ? type : null
 }
 
+/**
+ * Which of a program's parts (`ids`, by CampMinder id) a session of the other season belongs to, as an index: the part
+ * that kept its id, else the one with the lowest id. Today's and Forecast's rule (`match_prior_sessions`).
+ */
+export function partThatTakes(ids: readonly number[], priorId: number): number {
+  const kept = ids.indexOf(priorId)
+  return kept === -1 ? ids.indexOf(Math.min(...ids)) : kept
+}
+
 /** Which seasons are paired, and the lineage map that says which sessions are the same. */
 export interface PairingSeasons {
   lineages: SessionLineageMap
@@ -38,7 +47,8 @@ export interface PairingSeasons {
  * Pair each current-year session with the prior year's through the session lineage map
  * (`sameSessionIn`; `docs/reference/session-lineages.md`): a kept id, or a lineage row linking a
  * rename. A prior row is used once; a current session takes every prior part of its lineage (a
- * program run in parts is one program). There is no name matching: a new id with no lineage row is
+ * program run in parts is one program). When this year has several parts too, a prior part goes to the one that kept
+ * its id, else to the lowest id (`partThatTakes`). There is no name matching: a new id with no lineage row is
  * a new session, whatever it is called. This is epic #3207's D-SESSION-MATCH: Overview's Session
  * Details and Session Enrollment Comparison tables share it.
  *
@@ -89,17 +99,35 @@ function pairRows<T extends PairableSession>(
   const used = new Set<T>()
   const pairs: T[][] = current.map(() => [])
 
-  // 1. The session lineage.
-  current.forEach((c, i) => {
-    if (!c.session_cm_id) return
-    const same = sameSessionIn(seasons.lineages, seasons.year, c.session_cm_id, seasons.priorYear)
+  // 1. The session lineage: every row's own id first, so no other row takes it, then the rest.
+  const same = current.map((c) =>
+    c.session_cm_id
+      ? sameSessionIn(seasons.lineages, seasons.year, c.session_cm_id, seasons.priorYear)
+      : []
+  )
+  for (const ownId of [true, false]) {
     for (const p of prior) {
-      if (used.has(p) || !same.includes(p.session_cm_id)) continue
-      pairs[i]?.push(p)
+      if (used.has(p)) continue
+      const parts = current.flatMap((c, i) =>
+        same[i]?.includes(p.session_cm_id) &&
+        (!ownId || c.session_cm_id === p.session_cm_id) &&
+        !(oneEach && pairs[i]?.length)
+          ? [{ id: c.session_cm_id, i }]
+          : []
+      )
+      if (parts.length === 0) continue
+      const taker =
+        parts[
+          partThatTakes(
+            parts.map((part) => part.id),
+            p.session_cm_id
+          )
+        ]
+      if (!taker) continue
+      pairs[taker.i]?.push(p)
       used.add(p)
-      if (oneEach) break
     }
-  })
+  }
 
   // 2. Teen leftovers by program type.
   const paired = pairs.map((m) => m.length > 0)
@@ -143,7 +171,8 @@ export interface BothSeasons<T> {
  * The sessions to add at 0. A breakdown has a row only for a session somebody is in, so a session both seasons ran
  * can have a row in one of them alone, and would read NEW, GONE or "not offered". For each row left `unpaired`,
  * this finds a session the other season ran that matches it and has no row there: by lineage first, then by teen
- * program type, as `pairSessions` matches. One session answers for every part of a program. Add them after the
+ * program type, as `pairSessions` matches. A row's own id comes first; else one session answers for every part of a
+ * program. Add them after the
  * season's own rows, so the pairs those rows already have stay as they are.
  */
 export function sessionsWithNobody(
@@ -169,7 +198,11 @@ export function sessionsWithNobody(
       if (session) found.push(session)
       return session !== undefined
     }
-    const unlinked = left.filter((row) => !answer((s) => linked(row, s)))
+    const keptId = (row: PairableSession) =>
+      answer((s) => s.cm_id === row.session_cm_id && linked(row, s))
+    const unlinked = left
+      .filter((row) => !keptId(row))
+      .filter((row) => !answer((s) => linked(row, s)))
     for (const row of unlinked) {
       const type = teenType(row)
       if (type !== null) answer((s) => s.session_type === type)

@@ -175,13 +175,12 @@ describe('pairing rows with last year', () => {
 
   describe('sessions, through the session lineage map', () => {
     // Bars of 2026 (current) against 2025 (prior): the seasons each side's sessions belong to.
-    const keys = (map: SessionLineageMap) => sessionPairKeys(map, 2026, 2025)
     const pairRates = (
       map: SessionLineageMap,
       now: RetentionRateBarItem[],
       then: RetentionRateBarItem[]
     ) => {
-      const { current, prior: priorKey } = keys(map)
+      const { current, prior: priorKey } = sessionPairKeys(map, 2026, 2025, now)
       return withPriorRates(now, then, current, priorKey).map((b) => b.priorRate)
     }
 
@@ -228,6 +227,48 @@ describe('pairing rows with last year', () => {
           [bar('Session E1', 0.5, 20, 9100006), bar('Session E2', 0.2, 20, 9100007)]
         )
       ).toEqual([(10 + 4) / 40])
+    })
+
+    describe('a session that runs in parts this year', () => {
+      const parts = (year: number, ids: number[]) =>
+        ids.map((cm_id) => ({ year, cm_id, key: 'L:4', role: 'part' as const }))
+      const east = (rate: number, base = 40) => bar('Session 4 East', rate, base, 9100061)
+      const west = (rate: number, base = 40) => bar('Session 4 West', rate, base, 9100062)
+      const bothYears = lineageMap([
+        ...parts(2025, [9100061, 9100062]),
+        ...parts(2026, [9100061, 9100062]),
+      ])
+
+      it('compares each part with its own, when each kept its id from last year', () => {
+        expect(
+          pairRates(bothYears, [east(0.55), west(0.65)], [west(0.6, 10), east(0.5, 30)])
+        ).toEqual([0.5, 0.6])
+      })
+
+      it('gives a part with no campers to follow last year no rate, not the other part’s', () => {
+        expect(pairRates(bothYears, [east(0.55), west(0.65)], [east(0.5, 30)])).toEqual([0.5, null])
+      })
+
+      it('adds a third part of last year to the lowest id, as Today does', () => {
+        const map = lineageMap([
+          ...parts(2025, [9100061, 9100062, 9100063]),
+          ...parts(2026, [9100061, 9100062]),
+        ])
+        const north = bar('Session 4 North', 0.2, 10, 9100063)
+        expect(
+          pairRates(map, [west(0.65), east(0.55)], [north, east(0.5, 30), west(0.6, 10)])
+        ).toEqual([0.6, (2 + 15) / 40])
+      })
+
+      it('compares every part with the whole of last year when one has nothing of its own', () => {
+        const map = lineageMap([...parts(2025, [9100061]), ...parts(2026, [9100061, 9100062])])
+        expect(pairRates(map, [east(0.55), west(0.65)], [east(0.5, 80)])).toEqual([0.5, 0.5])
+      })
+
+      it('compares the one part left with both of last year', () => {
+        const map = lineageMap([...parts(2025, [9100061, 9100062]), ...parts(2026, [9100061])])
+        expect(pairRates(map, [east(0.55)], [east(0.5, 30), west(0.6, 10)])).toEqual([21 / 40])
+      })
     })
 
     it('pairs nothing for a session the map does not hold, even with the same id', () => {

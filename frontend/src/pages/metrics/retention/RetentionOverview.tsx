@@ -210,8 +210,14 @@ export default function RetentionOverview() {
     compare ? withPriorRates(bars, priorBars, keyCurrent, keyPrior) : bars
   // This year's sessions against last year's (by_session), and last year's base-season sessions
   // against the season before (by_prior_session): each side's bars belong to its own season.
-  const bySession = lineages.data && sessionPairKeys(lineages.data, currentYear, priorYear)
-  const byPriorSession = lineages.data && sessionPairKeys(lineages.data, priorYear, priorYear - 1)
+  const sessionsNow = sessionToBarData(sortSessionDataByDate(data.by_session, sessionDateLookup))
+  const sessionsBefore = priorSessionToBarData(
+    sortPriorSessionDataByDate(data.by_prior_session ?? [], priorSessionDateLookup)
+  )
+  const bySession =
+    lineages.data && sessionPairKeys(lineages.data, currentYear, priorYear, sessionsNow)
+  const byPriorSession =
+    lineages.data && sessionPairKeys(lineages.data, priorYear, priorYear - 1, sessionsBefore)
 
   // Pre-sort session data chronologically before converting to bar data
   const genderPieData = genderToPieData(data.by_gender)
@@ -221,16 +227,14 @@ export default function RetentionOverview() {
   const genderNoteN = fallback > 0 ? (basis?.notes.length ?? 0) + 1 : undefined
   const gradeBars = pair(gradeToBarData(data.by_grade), gradeToBarData(prior?.by_grade))
   const sessionBars = pair(
-    sessionToBarData(sortSessionDataByDate(data.by_session, sessionDateLookup)),
+    sessionsNow,
     // These rows count last year's campers, so with nobody the season before they read 0%: a dash, not a gain from it
     compare?.emptyYear === undefined ? sessionToBarData(prior?.by_session) : [],
     bySession?.current,
     bySession?.prior
   )
   const priorSessionBars = pair(
-    priorSessionToBarData(
-      sortPriorSessionDataByDate(data.by_prior_session ?? [], priorSessionDateLookup)
-    ),
+    sessionsBefore,
     priorSessionToBarData(prior?.by_prior_session),
     byPriorSession?.current,
     byPriorSession?.prior

@@ -7,6 +7,7 @@ import { sameSessionIn } from '../../utils/sessionLineage'
 import {
   otherLengthTest,
   pairSessions,
+  partThatTakes,
   sessionsWithNobody,
   type PairingSeasons,
   type RunSession,
@@ -90,8 +91,7 @@ function pairSplit(
   const ids = parts.map((r) => r.session_cm_id)
   const pairs: SessionBreakdown[][] = parts.map(() => [])
   for (const p of prior) {
-    const kept = ids.indexOf(p.session_cm_id)
-    pairs[kept === -1 ? lowestId(parts, ids) : kept]?.push(p)
+    pairs[partThatTakes(ids, p.session_cm_id)]?.push(p)
   }
   if (prior.length === 0 || pairs.every((m) => m.length > 0)) return { pairs, lead: null }
   const carried = ids.filter((id) =>
@@ -290,7 +290,8 @@ export function buildSessionDetailRows(
  * The rows to add, at 0, for sessions that run with nobody enrolled: this season's that match a row Session Details
  * would call "not offered", and last season's that match a row it would compare with nothing. For Session Details and
  * the Session Enrollment Comparison only: the charts and the length table show the sessions somebody is in. Rows that
- * already pair, last year's embedded sessions added to a row, and a split's other parts need none. An added row has
+ * already pair, last year's embedded sessions added to a row, and a split's other parts need none. A part that kept its
+ * id from last year and has nobody in it yet does: without it the part beside it would compare with both of last year's. An added row has
  * no Max, so the Total row's Max and percent stay the same.
  */
 export function sessionsAtZero(
@@ -311,16 +312,24 @@ export function sessionsAtZero(
     serverPairs
   )
   const notOffered = new Set(rows.filter((r) => r.retired).map((r) => r.priorCmId))
+  const current = rollUpTliSessions(currentRows)
+  const prior = rollUpTliSessions(priorRows)
+  // Last year's parts on the row of another part that kept its own id, though theirs runs this year too, with nobody
+  const shown = new Set(current.map((r) => r.session_cm_id))
+  const runs = new Set(run.current.map((s) => s.cm_id))
+  pairSessions(current, prior, seasons).pairs.forEach((taken, i) => {
+    if (!taken.some((p) => p.session_cm_id === current[i]?.session_cm_id)) return
+    for (const { session_cm_id: id } of taken)
+      if (runs.has(id) && !shown.has(id)) notOffered.add(id)
+  })
   const comparedWithNothing = new Set(
     rows.filter((r) => !r.retired && !r.partOfLead && r.priorEnrolled === null).map((r) => r.cmId)
   )
   const added = sessionsWithNobody(
     { current: currentRows, prior: priorRows },
     {
-      current: rollUpTliSessions(currentRows).filter((r) =>
-        comparedWithNothing.has(r.session_cm_id)
-      ),
-      prior: rollUpTliSessions(priorRows).filter((r) => notOffered.has(r.session_cm_id)),
+      current: current.filter((r) => comparedWithNothing.has(r.session_cm_id)),
+      prior: prior.filter((r) => notOffered.has(r.session_cm_id)),
     },
     seasons,
     run
