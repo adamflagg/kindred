@@ -19,7 +19,6 @@ from api.services.financial_aid_form_intake import FormIntakeService
 from api.services.financial_aid_google_form import response_session
 from api.services.financial_aid_intake_repository import FinancialAidIntakeRepository
 from api.services.financial_aid_intake_types import STATUS_ACTIVE, STATUS_UNMATCHED, SessionRow
-from api.services.financial_aid_past_seasons_repository import PastSeasonsRepository
 from api.services.financial_aid_past_seasons_service import FamilyRows, RegistrationRow
 from api.services.financial_aid_session_resolver import resolve_session, session_named_by
 from api.services.season_facts_repository import SeasonFactsRepository
@@ -237,11 +236,22 @@ async def test_aid_campminder_posted_there_still_gets_its_request() -> None:
 
 
 @pytest.mark.asyncio
-async def test_past_seasons_read_no_sign_up_of_a_cancelled_session() -> None:
-    pb = RecordingPb()
-    await PastSeasonsRepository(pb).family(2024, 2025, {JOHNSON}, {EMMA})
-    (asked,) = [query for name, query in pb.calls if name == "attendees"]
-    assert "session.cancelled_at = ''" in asked
+@pytest.mark.parametrize("billed", [0, 700002])
+async def test_a_cancelled_sessions_sign_up_is_no_stay_and_its_bill_is_never_anothers_price(billed: int) -> None:
+    """Signed up for the session that was cancelled and for one that ran; one bill, which may name no session."""
+    other = 700009
+    marked = [
+        SimpleNamespace(**{**vars(s), "cancelled_at": MARKED if (s.year, s.cm_id) == (2025, 700002) else ""})
+        for s in [session(2025, other, "Session 3", "main", 3), *PAST_SESSIONS]
+    ]
+    rows = FamilyRows(
+        registrations=[RegistrationRow(2025, PILAR, 700002), RegistrationRow(2025, PILAR, other)],
+        fees=[fee(2025, 6480, person=PILAR, session_cm_id=billed, text="Session 2")],
+    )
+    people = [person(y) for y in range(2022, 2028)]
+    reads = FakeReads([posting(2025, 300, "summer", person=PILAR)], people, rows, sessions_=marked)
+    (pilar,) = season_of(await read(reads), 2025, "summer").campers
+    assert [(s.session_cm_id, s.price) for s in pilar.sessions] == [(other, None)]
 
 
 @pytest.mark.asyncio

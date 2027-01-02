@@ -1089,6 +1089,8 @@ class FinancialAidDevelopmentService:
         ]
         if records is None:
             records = await self._development.attendances(year)
+        # A cancelled session's sign-ups stay in: the sheet says the camper was given aid, and the column's awards are
+        # the sheet's own stored figures, so its recipients are counted from the same list.
         stays = [r for r in records if r.status_id == 2 and r.session_type in SUMMER_TYPES]
         people = await self._development.persons(year, {r.person_cm_id for r in stays})
         at_summer = [(r.person_cm_id, r.household_cm_id, r.start) for r in stays]

@@ -16,6 +16,7 @@ from api.services.financial_aid_decisions_service import FinancialAidDecisionsSe
 from api.services.financial_aid_grants_register import Placement, RegisterRow
 from api.services.financial_aid_intake_types import UNKNOWN_EQUITY
 from api.services.financial_aid_march_file import march_shares
+from api.services.financial_aid_reports_facts import report_requests
 from api.services.financial_aid_to_place import placement_outcome, reclaw
 from api.services.season_facts_rules import SeasonFactsRules
 from bunking.financial_aid.decisions.budget import committed_money
@@ -201,6 +202,22 @@ async def test_a_match_alone_counts_and_the_rest_of_round_1_is_not_sent() -> Non
     assert whole is not None
     assert whole - left == 500.0
     assert (await service.ledger_ticks(YEAR)).ticked == 0
+
+
+@pytest.mark.asyncio
+async def test_statistics_counts_the_match_alone_as_the_budget_does() -> None:
+    """Decided money, not Posted: Statistics and Rounds & budget name the same amount."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    _event(store, EMMA, 1, "match", amount=Decimal(500), snapshot={"fund": MATCH_FUND, "source": "staff"})
+    seed_line(store, 9001, "500", fund=MATCH_FUND)
+    (emma,) = report_requests(await _season(store), received={}, corrections=[])
+    assert (emma.awarded(), emma.awarded(decided=True)) == (Decimal(0), Decimal(500))
+    (nothing_there,) = report_requests(await _season(_emma()), received={}, corrections=[])
+    assert nothing_there.awarded(decided=True) == Decimal(0)
+    first = nothing_there.round(1)
+    assert first is not None
+    assert first.decided is None
 
 
 @pytest.mark.asyncio

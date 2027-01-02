@@ -36,7 +36,6 @@ from api.services.financial_aid_past_seasons_service import (
 from api.services.financial_aid_reported_recipients_repository import recipient_from_record
 from api.services.financial_aid_repository import FinancialAidRepository, chunk_filter_terms
 from api.services.lodging_repository import STABLE_SORT
-from api.utils.cancelled import RUNNING_SIGN_UPS_FILTER
 from api.utils.retired import LIVE_FILTER
 from bunking.financial_aid.payer import PayerIndex
 from bunking.households.family_name import called_name
@@ -139,7 +138,7 @@ class PastSeasonsRepository:
         registrations, fees, asks, sheet = await asyncio.gather(
             self._of(
                 ATTENDEES,
-                f"{seasons} && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER} && {RUNNING_SIGN_UPS_FILTER}",
+                f"{seasons} && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER}",
                 [("person_id", persons)],
                 {"expand": "session", "fields": "id,year,person_id,expand.session.cm_id"},
             ),

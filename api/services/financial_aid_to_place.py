@@ -886,7 +886,8 @@ def _grant_moments(
 
 
 def _prices_alike(then: AidRules, now: AidRules) -> bool:
-    """The same rules, whatever was marked cancelled between: a mark prices nothing, on its own session or another."""
+    """The same rules, whatever was marked cancelled between: a mark prices nothing. On the request's own session the
+    save moves the session's record, which `changed_since` reads as it reads a new fee there: a person confirms."""
     off = now.cost.not_running_session_cm_ids
     return then.model_copy(update={"cost": then.cost.model_copy(update={"not_running_session_cm_ids": off})}) == now
 

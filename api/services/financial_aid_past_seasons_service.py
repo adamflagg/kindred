@@ -617,8 +617,9 @@ def _stays(
     year: int, sessions: _Sessions, rows: FamilyRows, here: Collection[int], homes: Collection[int]
 ) -> tuple[list[Stay], dict[tuple[int, int], Fee]]:
     """Who was where that season, and what each was billed. A Family Camp weekend is the family's own, whether a child
-    is registered at it or only its fees say the family went. What was billed for a cancelled one is no visit, and aid
-    given there is still in the season's totals."""
+    is registered at it or only its fees say the family went. A cancelled session is no stay, whether a sign-up or a
+    bill names it, and aid given there is still in the season's totals. Both are matched to their bills first and left
+    out after, so its bill is never read as another session's price."""
     billed = [
         f.fee for f in rows.fees if f.year == year and (f.fee.household_cm_id in homes or f.fee.person_cm_id in here)
     ]
@@ -635,13 +636,15 @@ def _stays(
             weekends.append(weekend)
         elif program is not None:
             attended[r.person_cm_id].append(r.session_cm_id)
-            stays.append(Stay(program, r.person_cm_id, r.session_cm_id))
+            if not sessions.cancelled(year, r.session_cm_id):
+                stays.append(Stay(program, r.person_cm_id, r.session_cm_id))
     fees = {
         (person, session): fee
         for person, at in attended.items()
         for session, fee in camper_fees(billed, person, at).items()
+        if not sessions.cancelled(year, session)
     }
     by_weekend = weekend_fees(billed, sessions.weekends(year), list(dict.fromkeys(weekends)), adult_regs)
-    by_weekend = {w: fee for w, fee in by_weekend.items() if not sessions.cancelled(year, w)}
-    fees |= {(FAMILY, weekend): fee for weekend, fee in by_weekend.items()}
-    return stays + [Stay("family_camp", FAMILY, w) for w in sorted({*weekends, *by_weekend})], fees
+    visited = [w for w in sorted({*weekends, *by_weekend}) if not sessions.cancelled(year, w)]
+    fees |= {(FAMILY, weekend): by_weekend[weekend] for weekend in visited if weekend in by_weekend}
+    return stays + [Stay("family_camp", FAMILY, w) for w in visited], fees
