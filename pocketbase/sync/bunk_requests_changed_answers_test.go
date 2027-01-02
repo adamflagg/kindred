@@ -622,18 +622,25 @@ func TestBunkRequestsSync_ACamperASecondAnswerNamesIsNotLost(t *testing.T) {
 	for name, tc := range map[string]struct {
 		notes string
 		row   map[string]any
-		want  bool
+		// Whether the notes are read again when the form is changed, and when it is cleared
+		changed, cleared bool
 	}{
-		"the notes have the name":            {"was at school with Pilar Birdsong", named(nil), true},
-		"by a nickname":                      {"sat beside Pili Birdsong's sister", named(nil), true},
-		"with an accent":                     {"knows Pilar Bírdsong", named(nil), true},
-		"they have another name":             {"knows Quiana Voss and the Birdsongers", named(nil), false},
-		"a request the AI read":              {"knows Pilar Birdsong", realRequest, false},
-		"staff declined it":                  {"knows Pilar Birdsong", declined(nil), false},
-		"declined for another session":       {"knows Pilar Birdsong", sweptDeclined, true},
-		"declined as she left, not by staff": {"knows Pilar Birdsong", declined(sessionLeft), true},
+		"the notes have the name": {"was at school with Pilar Birdsong", named(nil), true, true},
+		"by a nickname":           {"sat beside Pili Birdsong's sister", named(nil), true, true},
+		"with an accent":          {"knows Pilar Bírdsong", named(nil), true, true},
+		"they have another name":  {"knows Quiana Voss and the Birdsongers", named(nil), false, false},
+		"a request the AI read":   {"knows Pilar Birdsong", realRequest, false, false},
+		// The processor keeps a decline while an answer still only names the camper (delete_from_answer), so it has
+		// to see the notes. A cleared answer takes its requests with it, and then staff would be asked again.
+		"staff declined it":                  {"knows Pilar Birdsong", declined(nil), true, false},
+		"declined for another session":       {"knows Pilar Birdsong", sweptDeclined, true, true},
+		"declined as she left, not by staff": {"knows Pilar Birdsong", declined(sessionLeft), true, true},
 	} {
 		for change, after := range map[string]string{"changed": "anybody is fine", "cleared": ""} {
+			want := tc.changed
+			if change == "cleared" {
+				want = tc.cleared
+			}
 			t.Run(name+", "+change, func(t *testing.T) {
 				t.Parallel()
 				stored := csvHeader + "9002,Voss,Quiana," + form + "," + tc.notes + "\n"
@@ -652,8 +659,8 @@ func TestBunkRequestsSync_ACamperASecondAnswerNamesIsNotLost(t *testing.T) {
 				f.importCSV(t, strings.Replace(stored, form, after, 1))
 
 				notes = f.answer(t, uploadStaysCM, "bunking_notes")
-				if again := notes.GetString("processed") == ""; again != tc.want {
-					t.Errorf("the notes are read again: %v, want %v", again, tc.want)
+				if again := notes.GetString("processed") == ""; again != want {
+					t.Errorf("the notes are read again: %v, want %v", again, want)
 				}
 				if notes.GetBool("content_changed") {
 					t.Error("the notes were marked changed, so their own requests would be replaced")

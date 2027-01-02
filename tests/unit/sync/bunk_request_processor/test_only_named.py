@@ -342,6 +342,23 @@ class TestReadAgain:
         assert _pilars(camp) == [(FORM, "bunk_with", TARIQ, "declined", REASON)]
 
     @pytest.mark.asyncio
+    async def test_one_declined_for_another_session_gets_the_new_words(self, camp: _Summer, ai: _AI) -> None:
+        """The sweep declined it, not staff, so it is made again like any other."""
+        camp.child(1012, "Renata Fairweather", SECOND)
+        camp.says("Renata Fairweather")
+        ai.gives("Renata Fairweather", [])
+        await _run(camp)
+
+        text = "Her cousin is Renata Fairweather"
+        camp.stored_answer(f"{FORM} p1").update(content=text, content_hash=text, processed="", content_changed=True)
+        ai.gives(text, [])
+        await _run(camp)
+
+        assert _pilars(camp) == [(FORM, "bunk_with", 1012, "declined", "session_mismatch")]
+        (row,) = camp.requests().values()
+        assert row["original_text"] == text
+
+    @pytest.mark.asyncio
     async def test_but_when_the_ai_reads_a_request_in_the_new_words_that_counts(self, camp: _Summer, ai: _AI) -> None:
         await self._declined_then(camp, ai, "Please with Tariq Castellanos", ["Tariq Castellanos"])
 
@@ -486,6 +503,75 @@ class TestReadAgain:
         (real,) = (r for r in camp.requests().values() if r["source_field"] == OTHER_NOTES)
         assert (real["status"], bool(real["merged_into"])) == ("resolved", False)
         assert REASON not in json.loads(real["metadata"])
+
+
+class TestAnotherAnswerAsksForTheCamperLater:
+    """The same as when both are read in one night: no question about a camper who has a request."""
+
+    @staticmethod
+    async def _named_then(camp: _Summer, ai: _AI, field: str, name: str, kind: RequestType) -> dict[str, Any]:
+        """A note only names him; the row that makes, as it is once the other answer is read."""
+        camp.says("She sat with Tariq Castellanos", field=NOTES)
+        ai.gives("She sat with Tariq Castellanos", [])
+        await _run(camp)
+        (row,) = camp.requests().values()
+        camp.says(f"About {name}", field=field)
+        ai.gives(f"About {name}", [(name, kind)])
+        await _run(camp)
+        return row
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("field", "name", "kind"),
+        [
+            (FORM, "Tariq Castellanos", WITH),
+            (OTHER_NOTES, "Tariq Castellanos", APART),
+            (OTHER_NOTES, "Tariq Castellanos", WITH),
+            (OTHER_NOTES, "Tariq", WITH),
+        ],
+    )
+    async def test_the_question_goes_behind_that_request(
+        self, camp: _Summer, ai: _AI, field: str, name: str, kind: RequestType
+    ) -> None:
+        row = await self._named_then(camp, ai, field, name, kind)
+
+        (real,) = camp.shown()
+        assert (real["source_field"], real["request_type"], real["requestee_id"]) == (field, kind.value, TARIQ)
+        assert real["disposition_reason"] != REASON
+        # Hidden, not deleted: when that request goes it is back (deleteFreeingMerged in merged_away.go)
+        assert (row["merged_into"], row["status"]) == (real["id"], "pending")
+        assert row["metadata"]["joined_into"] == real["id"]
+
+    @pytest.mark.asyncio
+    async def test_a_first_name_alone_still_waits_for_its_own_reason(self, camp: _Summer, ai: _AI) -> None:
+        """That the note has the full name says nothing of what the other answer asks for."""
+        tariq = next(p for p in camp.tables["persons"].values() if p["cm_id"] == TARIQ)
+        tariq["grade"] = 8
+
+        await self._named_then(camp, ai, OTHER_NOTES, "Tariq", WITH)
+
+        (real,) = camp.shown()
+        assert (real["status"], real["disposition_reason"]) == ("pending", "first_name_grades_apart")
+
+    @pytest.mark.asyncio
+    async def test_not_behind_a_request_for_somebody_else(self, camp: _Summer, ai: _AI) -> None:
+        row = await self._named_then(camp, ai, FORM, "Quiana Voss", WITH)
+
+        assert not row["merged_into"]
+        assert len(camp.shown()) == 2
+
+    @pytest.mark.asyncio
+    async def test_one_staff_worked_on_stays(self, camp: _Summer, ai: _AI) -> None:
+        camp.says("She sat with Tariq Castellanos", field=NOTES)
+        ai.gives("She sat with Tariq Castellanos", [])
+        await _run(camp)
+        (row,) = camp.requests().values()
+        row.update(staff_touched=True)
+
+        camp.says("Tariq Castellanos")
+        await _run(camp)
+
+        assert not row["merged_into"]
 
 
 def _person(cm_id: int, first: str, last: str, called: str | None = None) -> Person:

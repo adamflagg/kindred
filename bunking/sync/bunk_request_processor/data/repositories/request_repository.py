@@ -288,8 +288,8 @@ class RequestRepository:
 
         Args:
             still_only_named: The campers this run finds only named again (processing/only_named.py), by id and by name,
-                as staff may have said since who was meant. One declined as such stays, so staff are not asked twice.
-                One set aside because its camper changed session was not declined by staff
+                as staff may have said since who was meant. One staff declined as such stays, so they are not asked
+                twice. One the sync declined, for another session or a change of session, is made again
 
         Returns:
             Number of requests deleted
@@ -308,7 +308,8 @@ class RequestRepository:
             ):
                 continue
             metadata = self._metadata(row)
-            declined = row.status == RequestStatus.DECLINED.value and SESSION_MOVE_KEY not in metadata
+            by_staff = row.staff_touched and SESSION_MOVE_KEY not in metadata
+            declined = row.status == RequestStatus.DECLINED.value and by_staff
             named_again = {row.requestee_id, metadata.get("target_name")} & {*still_only_named}
             if declined and named_again and ONLY_NAMED in metadata:
                 continue
