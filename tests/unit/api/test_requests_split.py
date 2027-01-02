@@ -93,6 +93,26 @@ class TestSplitEndpointSuccess:
         assert merge(client, *ids).status_code == 200
         return ids
 
+    def test_a_row_that_only_names_the_child_is_no_source_of_what_stays(
+        self, store: FakeRequestStore, client: TestClient
+    ) -> None:
+        """The sync hides one of the other speaker's behind a request without joining the two (_answer_only_named)."""
+        joined = {"merged_sources": [{"source_field": "bunking_notes"}, {"source_field": "internal_notes"}]}
+        both = ["bunking_notes", "internal_notes"]
+        kept = store.request("kept", "bunking_notes", source_fields=both, metadata=joined)
+        behind = {"merged_into": kept}
+        note = store.request("note", "internal_notes", metadata={"joined_into": kept}, **behind)
+        named = {"joined_into": kept, "only_named": True}
+        form = store.request("form", "bunk_request_form", status="pending", metadata=named, **behind)
+
+        response = split(client, kept, note)
+
+        assert response.json()["updated_source_fields"] == ["bunking_notes"]
+        row = store.tables["bunk_requests"][kept]
+        assert row["source_fields"] == ["bunking_notes"]
+        assert "merged_sources" not in row["metadata"]
+        assert store.tables["bunk_requests"][form]["merged_into"] == kept
+
     def test_split_restores_absorbed_request(
         self, store: FakeRequestStore, client: TestClient, merged: list[str]
     ) -> None:

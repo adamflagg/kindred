@@ -600,6 +600,71 @@ func TestBunkRequestsSync_AnAnswerThatSharedARequestIsReadAgain(t *testing.T) {
 	}
 }
 
+// A camper whom two answers only name has one request, from the first (processing/only_named.py). When that answer
+// changes or goes, the other one is read again if it has the name, so that the name still waits for staff.
+func TestBunkRequestsSync_ACamperASecondAnswerNamesIsNotLost(t *testing.T) {
+	t.Parallel()
+	const form = "Pilar Birdsong is in her class"
+	named := func(more map[string]any) map[string]any {
+		metadata := map[string]any{"only_named": true, "target_name": "Pilar Birdsong"}
+		maps.Copy(metadata, more)
+		return map[string]any{"status": "pending", "metadata": metadata}
+	}
+	declined := func(more map[string]any) map[string]any {
+		row := named(more)
+		row["status"], row["staff_touched"] = "declined", true
+		return row
+	}
+	sessionLeft := map[string]any{"before_session_move": map[string]any{"status": "resolved"}}
+	realRequest := map[string]any{"metadata": map[string]any{"target_name": "Pilar Birdsong"}}
+	sweptDeclined := named(nil)
+	sweptDeclined["status"] = "declined"
+	for name, tc := range map[string]struct {
+		notes string
+		row   map[string]any
+		want  bool // the notes are read again
+	}{
+		"the notes have the name": {"was at school with Pilar Birdsong", named(nil), true},
+		"by a nickname":           {"sat beside Pili Birdsong's sister", named(nil), true},
+		"with an accent":          {"knows Pilar Bírdsong", named(nil), true},
+		"they have another name":  {"knows Quiana Voss and the Birdsongers", named(nil), false},
+		"a request the AI read":   {"knows Pilar Birdsong", realRequest, false},
+		// The processor keeps the decline while the notes have the name (delete_from_answer). Read again after a
+		// cleared answer took it, they would ask staff a second time.
+		"staff declined it":                  {"knows Pilar Birdsong", declined(nil), false},
+		"declined for another session":       {"knows Pilar Birdsong", sweptDeclined, true},
+		"declined as she left, not by staff": {"knows Pilar Birdsong", declined(sessionLeft), true},
+	} {
+		for change, after := range map[string]string{"changed": "anybody is fine", "cleared": ""} {
+			t.Run(name+", "+change, func(t *testing.T) {
+				t.Parallel()
+				stored := csvHeader + "9002,Voss,Quiana," + form + "," + tc.notes + "\n"
+				f := newUploadFixture(t)
+				f.importCSV(t, stored)
+				notes := f.answer(t, uploadStaysCM, "bunking_notes")
+				notes.Set("processed", "2026-10-01 10:00:00.000Z")
+				if err := f.app.Save(notes); err != nil {
+					t.Fatal(err)
+				}
+				row := map[string]any{"requester_id": uploadStaysCM, "year": uploadYear,
+					"source_field": "bunk_request_form", "source_fields": []string{"bunk_request_form"}}
+				maps.Copy(row, tc.row)
+				saveRec(t, f.app, "bunk_requests", row)
+
+				f.importCSV(t, strings.Replace(stored, form, after, 1))
+
+				notes = f.answer(t, uploadStaysCM, "bunking_notes")
+				if again := notes.GetString("processed") == ""; again != tc.want {
+					t.Errorf("the notes are read again: %v, want %v", again, tc.want)
+				}
+				if notes.GetBool("content_changed") {
+					t.Error("the notes were marked changed, so their own requests would be replaced")
+				}
+			})
+		}
+	}
+}
+
 // An answer cleared while the processor was reading it leaves its request behind. When the family
 // answers again before the next import has cleaned that up, the new answer replaces it like a changed
 // one. After the summer it stays, whatever a later file says (owner, 2026-12-24).

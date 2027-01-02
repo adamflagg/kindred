@@ -53,7 +53,13 @@ from bunking.sync.bunk_request_processor.processing.deduplicator import (
     strongest_first,
     take_apart,
 )
-from bunking.sync.bunk_request_processor.shared.constants import BEFORE_JOIN, JOINED_INTO, SPLIT_APART, SourceField
+from bunking.sync.bunk_request_processor.shared.constants import (
+    BEFORE_JOIN,
+    JOINED_INTO,
+    ONLY_NAMED,
+    SPLIT_APART,
+    SourceField,
+)
 
 from ..constants.collections import ORIGINAL_BUNK_REQUESTS, PERSONS
 from ..dependencies import graph_cache, pb
@@ -65,8 +71,16 @@ logger = get_logger(__name__)
 SESSION_MOVE_KEY = "before_session_move"
 
 # Notes about one request alone, which a merge never copies to another. The second says its own answer gave only a
-# first name, the third that another answer behind it gave more.
-_OWN_NOTES = (SESSION_MOVE_KEY, FIRST_NAME_NOT_ENOUGH, FULLER_NAME_KEY, BEFORE_JOIN, JOINED_INTO, SPLIT_APART)
+# first name, the third that another answer behind it gave more, and the last that its own answer only names the camper.
+_OWN_NOTES = (
+    SESSION_MOVE_KEY,
+    FIRST_NAME_NOT_ENOUGH,
+    FULLER_NAME_KEY,
+    BEFORE_JOIN,
+    JOINED_INTO,
+    SPLIT_APART,
+    ONLY_NAMED,
+)
 
 router = APIRouter(prefix="/api", tags=["requests"], route_class=PocketBaseRoute)
 
@@ -643,9 +657,14 @@ async def split_requests(
         own_source_fields = _own_source_fields(kept_request, merged_requests, get_source_link_repository())
     except ClientResponseError as error:
         raise pb_error_to_http(error) from error
-    source_field, updated_source_fields = _sources_left(
-        kept_request, own_source_fields, [r for rid, r in merged_by_id.items() if rid not in restored_request_ids]
-    )
+    # One the sync hid because the answer only names the camper is no part of a join, unless the request lists it
+    staying = [
+        r
+        for rid, r in merged_by_id.items()
+        if rid not in restored_request_ids
+        and (ONLY_NAMED not in r.metadata or r.source_field in _source_fields(kept_request))
+    ]
+    source_field, updated_source_fields = _sources_left(kept_request, own_source_fields, staying)
     if source_field != kept_request.source_field:
         _refuse_unknown_pair(
             source_field, kept_request.request_type.value, "Change this request's type, then split again."
@@ -655,7 +674,7 @@ async def split_requests(
     _take_out_of_join(
         kept_request,
         leaving=[merged_by_id[rid] for rid in restored_request_ids],
-        staying=[r for rid, r in merged_by_id.items() if rid not in restored_request_ids],
+        staying=staying,
     )
     kept_request.source_fields = updated_source_fields
     if merged_from := kept_request.metadata.get("merged_from"):

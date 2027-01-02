@@ -210,11 +210,60 @@ func TestWhatComesApartWhileTheCamperIsAwayWaitsWhenTheyReturn(t *testing.T) {
 	}
 }
 
+// A first name alone was settled by a note with the full name. When that note goes, an answer that only names the child
+// and was put behind the request settles nothing and gives it nothing: the doubt about the name is back.
+func TestAnAnswerThatOnlyNamesTheChildSettlesNothing(t *testing.T) {
+	type fields = map[string]any
+	const waits, formID = "first_name_grades_apart", "onlynamesreques"
+	for name, listed := range map[string]bool{"of the other speaker": false, "joined with it": true} {
+		t.Run(name, func(t *testing.T) {
+			app := testapp.FromTemplate(testing.TB(t), "setupStaffWritableRequests", setupStaffWritableRequests)
+			wireHooks(app)
+			sources := []any{fields{"source_field": "bunking_notes"}, fields{"source_field": "internal_notes"}}
+			if listed {
+				sources = append(sources, fields{"source_field": "bunk_request_form"})
+			}
+			saveJoined(t, app, fields{"metadata": fields{
+				"merged_sources": sources, "parse_notes": "from the note",
+				BeforeJoinKey: fields{
+					"added": fields{"parse_notes": "internal_notes"},
+					"name": fields{"by": "internal_notes", "note": waits,
+						"was": []any{"pending", waits}, "now": []any{"resolved", "auto_resolved"}},
+				},
+			}}, nil)
+			form := core.NewRecord(stored(t, app, leadingID).Collection())
+			form.Load(stored(t, app, behindID).FieldsData())
+			form.Id = formID
+			metadata := fields{"target_name": "Liam Garcia", JoinedIntoKey: leadingID, OnlyNamedKey: true}
+			if !listed {
+				metadata["parse_notes"] = "from the form"
+			}
+			form.Load(fields{"source_field": "bunk_request_form", "source_fields": []string{"bunk_request_form"},
+				"status": "pending", "disposition_reason": "enrollment_change", "metadata": metadata})
+			if err := app.Save(form); err != nil {
+				t.Fatal(err)
+			}
+			if err := app.Delete(stored(t, app, behindID)); err != nil {
+				t.Fatal(err)
+			}
+			left := stored(t, app, leadingID)
+			if left.GetString("status") != "pending" || left.GetString("disposition_reason") != waits {
+				t.Errorf("it is %q for %q, want it to wait for %q",
+					left.GetString("status"), left.GetString("disposition_reason"), waits)
+			}
+			if notes := metadataOf(left)["parse_notes"]; notes != nil {
+				t.Errorf("it says %q, which is another answer's", notes)
+			}
+		})
+	}
+}
+
 // Staff change who or what the leading request is about. The answer behind it does not say that, so it is a request
 // of its own again, in the same save.
 func TestAStaffEditFreesWhatNoLongerAsksForTheSame(t *testing.T) {
 	type fields = map[string]any
 	otherName := fields{"metadata": map[string]any{"target_name": "Liam G", JoinedIntoKey: leadingID}}
+	onlyNames := fields{"metadata": map[string]any{"target_name": "Liam G", JoinedIntoKey: leadingID, OnlyNamedKey: true}}
 	for _, tc := range []struct {
 		name      string
 		body      string
@@ -228,6 +277,14 @@ func TestAStaffEditFreesWhatNoLongerAsksForTheSame(t *testing.T) {
 		{
 			name: "another kind and child", body: `{"request_type":"bunk_with","requestee_id":1003,"staff_touched":true}`,
 			wantFree: true,
+		},
+		{ // staff have just answered what it would ask
+			name: "another kind, and the note only names the child",
+			body: `{"request_type":"bunk_with","staff_touched":true}`, behind: onlyNames,
+		},
+		{
+			name: "another kind and child, and the note only names the first",
+			body: `{"request_type":"bunk_with","requestee_id":1003,"staff_touched":true}`, behind: onlyNames, wantFree: true,
 		},
 		{name: "another age", body: `{"age_preference_target":"younger","staff_touched":true}`, wantFree: true},
 		{name: "a decline", body: `{"status":"declined","staff_touched":true}`, behind: otherName},

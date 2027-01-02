@@ -350,7 +350,7 @@ process_requests(raw_requests, clear_existing, progress_callback)
     ├── 9. PHASE 3: AI DISAMBIGUATION (unresolved cases only)
     │   └─ See "Phase 3 Detail" section below
     │
-    ├── 10. CONFLICT DETECTION & RESOLUTION
+    ├── 10. CONFLICT DETECTION & RESOLUTION (then the campers an answer only names: processing/only_named.py)
     │   ├─ Generate unresolved person IDs (deterministic negative MD5 hash)
     │   ├─ ConflictDetector (enriched with AttendeeRepository for full session visibility)
     │   │   ├─ Build session map from requester data + bulk attendee lookup for unknown targets
@@ -418,6 +418,21 @@ An answer in `staff_not_bunk_with` never ends with nothing (owner, 2027-01-01). 
 It is matched like any request, but is always Pending, with `needs_review` when a camper was found, and its confidence is 0, so that no later sweep approves it. The enrollment sweep still declines it when the camper is not coming. What a form or a note asks about the same camper does not count: only the field's own request does. An answer of only "N/A", "none", "no" or a dash gets nothing, and one whose AI call failed is read by the next run instead.
 
 `kept_for_staff` in the request's metadata says what it stands for: the name, or `*` for the whole answer. When the unchanged answer is read again, a request it already stands for is not made a second time, also when staff have since said which camper was meant, and nothing is kept for a name the AI did read the first time (`_without_those_staff_have`).
+
+### A Camper an Answer Only Names
+
+The form and staff's two notes can name a camper the AI gives no request for. Just before the requests are saved, `_campers_only_named` (`processing/only_named.py`) looks in each answer the AI read for the full name of another enrolled camper: the first or preferred name, its first word, or a nickname of it, right before the full last name, with nothing but a space, a quote or a bracket between. A first name alone, or a last name first, is not one. Each becomes one Pending request with the reason `only_named` and confidence 0 (owner, 2027-01-01).
+
+- **What the words ask for is not judged.** The camper may be a friend, someone to keep apart, or only mentioned. The row is stored as a `bunk_with`, and the Status column says "Only named: with or not?" until staff decide or make it a "not with".
+- **None is made when the camper has a request already**, from any answer or typed in by hand, of any kind and in any status: declined, merged, or given to another camper by staff. One from a session the camper has left counts only when staff declined it, not when the nightly job did because of the move. Nor is one made for what a note takes back (the AI read it), or from an entry of a note dated 3+ years before the season, by a year in its text or by the date staff signed it with.
+- **A request read later answers the question.** When a later run saves a request for the camper, from any answer and of any kind, a row that still waits goes out of sight behind it (`_answer_only_named`), unless staff worked on it. It is no source of that request. It stays there when staff change that request's kind, and it is back when the request goes or staff say it is for somebody else. An answer read in the same run as the request, or after it, makes no row, and is not read again when the request goes.
+- **It comes after all matching**, so it changes nothing about the other requests: it makes no request mutual, no conflict, and no other friend the first. Named in two answers it is one row, the form's. When the form is reworded or emptied, the other one is read again if it has the camper's last name (`readSharersAgain` in `pocketbase/sync/bunk_requests.go`), so the name still waits. Not for a row staff declined.
+- **Two campers of that name:** the one who shares a session with the camper, or else the name without a match.
+- **One staff declined is not asked again**, also after the answer is reworded, as long as an answer still only names the camper (`_still_only_named`; an answer this run did not read counts by its text). The import does not have the other answer read again for that. An emptied answer takes the decline with it, and then no other answer is read again. One the sweep declined for another session is no decision of staff, and is made again from the new words. A real request read later stands on its own beside the declined row, and one from the reworded answer replaces it.
+- The enrollment sweep treats it as any other `bunk_with`: a camper in another session is declined with `session_mismatch`.
+- The cabin roster PDF leaves it out until staff approve it, as it may be a keep-apart (`resolution_method` is `only_named`, whatever the reason says later).
+
+Staff's "not bunk with" answer has its own rule, above.
 
 ### Every Answer Has a Request or a Reason
 
@@ -983,6 +998,7 @@ Input: original_bunk_requests rows
 | `bunk_request_processor/services/staff_name_detector.py` | Detect staff/parent names to exclude |
 | `bunk_request_processor/processing/batch_signals.py` | Detect A→B + B→A reciprocal pairs and household co-requests (inputs to the disposition rules) |
 | `bunk_request_processor/processing/one_name_read_as_two.py` | Joins a child's full name the AI gave back as two |
+| `bunk_request_processor/processing/only_named.py` | Finds the campers an answer names in full and no request is for |
 | `bunk_request_processor/disposition/disposition_rules.py` | RESOLVED / PENDING / DECLINED for a resolved match |
 | `bunk_request_processor/processing/deduplicator.py` | Cross-field bunk request deduplication |
 | `bunk_request_processor/conflict/conflict_detector.py` | Detect and resolve conflicting requests |

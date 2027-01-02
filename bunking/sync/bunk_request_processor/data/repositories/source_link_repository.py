@@ -7,7 +7,7 @@ original_bunk_requests, so a merge or a split of requests can be tracked.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from api.utils.pb_filters import pb_escape
 from bunking.logging_config import get_logger
@@ -110,6 +110,13 @@ class SourceLinkRepository:
             }
         )
         return str(found[0].id) if found else None
+
+    def answers_of(self, requester_cm_id: int, year: int) -> dict[str, str]:
+        """What the family and staff wrote about a camper, by question. Raises when it cannot be read."""
+        rows: list[Any] = self.pb.collection("original_bunk_requests").get_full_list(
+            query_params={"filter": f"requester.cm_id = {int(requester_cm_id)} && year = {int(year)}"}
+        )
+        return {row.field: row.content or "" for row in rows}
 
     def mark_own(self, bunk_request_id: str, source_field: str) -> bool:
         """Make a request's link to its own answer the primary one. Returns whether it has that link."""

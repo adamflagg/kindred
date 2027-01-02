@@ -211,7 +211,7 @@ class TestMergeEndpointSuccess:
         metadata = store.row(second)["metadata"]
         assert (metadata["original_text"], metadata["note"]) == ("second", "added")
 
-    @pytest.mark.parametrize("note", ["before_session_move", "first_name_not_enough", "fuller_name"])
+    @pytest.mark.parametrize("note", ["before_session_move", "first_name_not_enough", "fuller_name", "only_named"])
     def test_a_note_about_one_request_alone_is_not_copied(
         self, store: FakeRequestStore, client: TestClient, note: str
     ) -> None:

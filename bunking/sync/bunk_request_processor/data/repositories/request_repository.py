@@ -3,6 +3,7 @@
 Handles all database operations related to BunkRequest records."""
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any
@@ -24,6 +25,8 @@ from ...integration.ai_schemas import SOURCE_FRAGMENT_MAX_LEN
 from ...shared.constants import (
     JOINED_INTO,
     KEPT_FOR_STAFF,
+    ONLY_NAMED,
+    SESSION_MOVE_KEY,
     SPLIT_APART,
     SourceField,
 )
@@ -274,18 +277,30 @@ class RequestRepository:
             logger.error(f"Error clearing requests by source fields: {e}")
             return 0
 
-    def delete_from_answer(self, requester_cm_id: int, source_field: str, year: int) -> int:
+    def delete_from_answer(
+        self,
+        requester_cm_id: int,
+        source_field: str,
+        year: int,
+        *,
+        still_only_named: Callable[[int | None, str], bool] = lambda *_: False,
+    ) -> int:
         """Delete every request made from one camper's answer to one question, in any session.
 
         One typed in by hand stays, on its own or when staff merged it into another. Behind one the sync itself
         put in front of it, it comes back when that one goes (isHandMadeBunkRequest in
         pocketbase/sync/bunk_requests.go). Raises when a request cannot be read or deleted.
 
+        Args:
+            still_only_named: Whether the camper's answers still only name this one (processing/only_named.py), by id and
+                by name, as staff may have said since who was meant. One staff declined as such stays, so they are not
+                asked twice. One the sync declined, for another session or a change of session, is made again
+
         Returns:
             Number of requests deleted
         """
         requests = self.pb.collection("bunk_requests")
-        rows = requests.get_full_list(
+        rows: list[Any] = requests.get_full_list(
             query_params={
                 "filter": f"requester_id = {int(requester_cm_id)} && year = {int(year)}"
                 f" && source_field = '{pb_escape(source_field)}'"
@@ -296,6 +311,11 @@ class RequestRepository:
             if SourceField.MANUAL in (getattr(row, "source_fields", None) or []) and not self._keeps_typed_in_apart(
                 row
             ):
+                continue
+            metadata = self._metadata(row)
+            by_staff = row.staff_touched and SESSION_MOVE_KEY not in metadata
+            declined = row.status == RequestStatus.DECLINED.value and by_staff and ONLY_NAMED in metadata
+            if declined and still_only_named(row.requestee_id or None, str(metadata.get("target_name") or "")):
                 continue
             requests.delete(row.id)
             deleted += 1

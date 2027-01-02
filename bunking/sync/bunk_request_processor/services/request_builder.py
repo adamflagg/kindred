@@ -21,7 +21,7 @@ from ..disposition.disposition_rules import determine_disposition
 from ..disposition.first_name_alone import METADATA_KEY, why_first_name_is_not_enough
 from ..disposition.stale_note import is_stale_dated_note
 from ..processing.first_request_detector import detect_first_request
-from ..shared.constants import KEPT_FOR_STAFF, SourceField
+from ..shared.constants import KEPT_FOR_STAFF, ONLY_NAMED, SourceField
 
 logger = get_logger(__name__)
 
@@ -118,12 +118,15 @@ class RequestBuilder:
             r
             for r in all_parsed_requests
             if r is not parsed_req
+            and ONLY_NAMED not in r.metadata
             and r.source_field == SourceField.BUNK_REQUEST_FORM
             and r.request_type == RequestType.BUNK_WITH
         ]
         detection = detect_first_request(parsed_req, family_siblings=family_siblings)
         is_first = detection.is_first_requested
         keyword_detected = detection.priority_keyword_detected
+        if ONLY_NAMED in parsed_req.metadata:  # a "must" in the answer was said of somebody the AI read
+            is_first, keyword_detected = is_first and parsed_req.csv_position == 1, False
 
         # Get requested person name
         requested_name = self.get_requested_name(parsed_req, resolution_info)
@@ -228,6 +231,9 @@ class RequestBuilder:
         if KEPT_FOR_STAFF in parsed_req.metadata:
             metadata[KEPT_FOR_STAFF] = parsed_req.metadata[KEPT_FOR_STAFF]
 
+        if ONLY_NAMED in parsed_req.metadata:
+            metadata[ONLY_NAMED] = True
+
         # Set source_detail based on source type
         requester_name = resolution_info.get("requester_name", "")
         if requester_name:
@@ -292,6 +298,9 @@ class RequestBuilder:
         if KEPT_FOR_STAFF in parsed_req.metadata:
             matched = person_cm_id is not None and person_cm_id > 0
             return RequestStatus.PENDING, "needs_review" if matched else ""
+
+        if ONLY_NAMED in parsed_req.metadata:
+            return RequestStatus.PENDING, ONLY_NAMED
 
         if stale:
             # requester_not_attending has priority 0 in disposition_rules —

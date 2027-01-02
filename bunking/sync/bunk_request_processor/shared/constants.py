@@ -184,6 +184,10 @@ def asks_for_nothing(text: str) -> bool:
 KEPT_FOR_STAFF = "kept_for_staff"
 WHOLE_ANSWER = "*"
 
+# In the metadata of a request made only because the camper's full name stands in the answer, and the reason it waits
+# with. Nothing made a request of it, so nobody knows if the two are to be together (processing/only_named.py).
+ONLY_NAMED = "only_named"
+
 
 # Pattern to match N/A prefix with separator and trailing content
 # Captures the text after the N/A prefix for continued processing

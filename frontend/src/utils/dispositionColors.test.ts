@@ -160,6 +160,7 @@ describe('formatDispositionReason', () => {
       ['undirected_preference', 'Unclear age preference'],
       ['first_name_grades_apart', '2+ grades apart'],
       ['first_name_boy_and_girl', 'Boy and girl'],
+      ['only_named', 'Only named: with or not?'],
     ])('maps %s to "%s"', (reason, expected) => {
       expect(formatDispositionReason(reason)).toBe(expected)
     })
@@ -412,6 +413,14 @@ describe('reasonInStatus', () => {
     const waiting = { disposition_reason: reason, request_type: 'bunk_with' }
     expect(reasonInStatus(request({ ...waiting, requestee_id: 1003 }))).toBe(words)
     expect(reasonInStatus(request({ ...waiting, requestee_id: 0 }))).toBeNull()
+  })
+
+  it('asks what the text means by a camper it only names, until staff made it a "not with"', () => {
+    const waiting = { disposition_reason: 'only_named', request_type: 'bunk_with' }
+    expect(reasonInStatus(request(waiting))).toBe('Only named: with or not?')
+    expect(reasonInStatus(request({ ...waiting, request_type: 'not_bunk_with' }))).toBeNull()
+    expect(reasonInStatus(request({ ...waiting, status: 'resolved' }))).toBeNull()
+    expect(dispositionTone('only_named')).toBe('amber')
   })
 
   it('gives nothing where the Status column shows no reason', () => {

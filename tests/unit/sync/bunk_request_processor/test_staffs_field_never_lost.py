@@ -27,6 +27,7 @@ from .test_friend_in_second_session import FIRST, FORM, SECOND, THIRD
 
 FIELD, NOTES = "staff_not_bunk_with", "bunking_notes"
 TARIQ = 1005
+ORCHESTRATOR = "bunking.sync.bunk_request_processor.orchestrator.orchestrator.RequestOrchestrator"
 WITH, APART = RequestType.BUNK_WITH, RequestType.NOT_BUNK_WITH
 
 
@@ -255,12 +256,13 @@ class TestWhatTheAIDoesNotRead:
 
     @pytest.mark.asyncio
     async def test_no_other_answer_gets_such_a_request(self, camp: _Summer, ai: _AI) -> None:
+        """A note is asked once, and the name in it waits for another reason (test_only_named.py)."""
         camp.says("Quiana Voss", field=NOTES)
         ai.gives("Quiana Voss", [])
 
         await _run(camp)
 
-        assert (camp.pilars(), ai.asked) == ([], ["Quiana Voss"])
+        assert (camp.pilars(), ai.asked) == ([(QUIANA, "pending", "only_named")], ["Quiana Voss"])
 
     @pytest.mark.asyncio
     async def test_it_is_never_approved_by_itself_later_either(self, camp: _Summer, ai: _AI) -> None:
@@ -501,7 +503,8 @@ class TestTheRunSaysSo:
         camp.says("She loves Quiana Voss")
         ai.gives("She loves Quiana Voss", [])
 
-        result = await _run(camp)
+        with patch(f"{ORCHESTRATOR}._campers_only_named", return_value=[]):  # else she waits in Pending
+            result = await _run(camp)
 
         assert result["warnings"] == [
             f"The request form of camper {PILAR_BIRDSONG} names an enrolled camper in full and made no request: "

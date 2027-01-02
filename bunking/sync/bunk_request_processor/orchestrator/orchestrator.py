@@ -5,6 +5,9 @@ from __future__ import annotations
 import hashlib
 import re
 from collections.abc import Awaitable, Callable
+from copy import deepcopy
+from functools import partial
+from itertools import zip_longest
 from typing import TYPE_CHECKING, Any
 
 from bunking.config.loader import DEFAULT_AI_MODEL, ConfigLoader
@@ -57,6 +60,15 @@ from ..processing.batch_signals import ResolvedRequest as BSResolvedRequest
 from ..processing.batch_signals import detect_batch_signals
 from ..processing.deduplicator import Deduplicator
 from ..processing.one_name_read_as_two import find_only_child, join_names_read_as_two
+from ..processing.only_named import (
+    ANSWERS_WITH_NAMES,
+    Named,
+    campers_left_out,
+    current_text,
+    is_asked_for,
+    request_for_staff,
+    who_is_named,
+)
 from ..processing.staffs_field_answers import names_in_full, one_name, requests_for_staff
 from ..processing.stored_requests import hidden_behind, join_with_stored
 from ..resolution.interfaces import ResolutionResult
@@ -77,6 +89,8 @@ from ..shared.constants import (
     ALL_PROCESSING_FIELDS,
     KEPT_FOR_STAFF,
     NOTES_FIELDS,
+    ONLY_NAMED,
+    SESSION_MOVE_KEY,
     UNIT_NAMES,
     UNRESOLVED_ID_DEFAULT,
     UNRESOLVED_ID_MAX,
@@ -109,6 +123,11 @@ from .reconciliation import log_obr_reconciliation
 from .target_enrollment_reconcile import reconcile_targets
 
 logger = get_logger(__name__)
+
+
+def _names_of(request: BunkRequest) -> tuple[str | None, str | None]:
+    """Whom it is for now, and the name it was made for: staff may have given it to another camper."""
+    return request.requested_name, request.metadata.get("target_name")
 
 
 _TRACE_KEY_CACHE_SENTINEL = "_trace_key_cache"
@@ -349,6 +368,9 @@ class RequestOrchestrator:
         # one has none when it is not simply that the AI found nothing (answers_read.py)
         self._with_request: set[tuple[int, str]] = set()
         self._why_without: dict[tuple[int, str], str] = {}
+        # (requester, camper) of this run's requests for a camper an answer only names, by id and by name
+        self._only_named: set[tuple[int, int | str]] = set()
+        self._asked_by: dict[int, list[tuple[str | None, int | None]]] = {}
         # (requester_cm_id, source_field) -> original_bunk_requests id, for the rows of the current
         # run, and the ids among them whose request could not be saved.
         self._source_request_ids: dict[tuple[int, str], str] = {}
@@ -558,6 +580,12 @@ class RequestOrchestrator:
                     final_requests.extend(reqs)
                     kept_count += len(reqs)
 
+            # The AI did read these, so their names were not left out (only_named.py)
+            taken_back = [
+                r.target_name for r in result.parsed_requests if not any(r is kept for kept in final_requests)
+            ]
+            result.metadata["taken_back"] = taken_back
+
             # Update the result with filtered requests
             result.parsed_requests = final_requests
             if not final_requests:
@@ -699,6 +727,72 @@ class RequestOrchestrator:
                 result.parsed_requests = [*result.parsed_requests, *kept]
                 result.is_valid = True
                 logger.info(f"Kept {len(kept)} request(s) of staff's answer about {answer.requester_cm_id} for staff")
+
+    def _campers_only_named(
+        self, resolution_results: list[tuple[ParseResult, list[ResolutionResult]]]
+    ) -> list[tuple[ParsedRequest, dict[str, Any]]]:
+        """A request for each enrolled camper whose full name stands in an answer, but for whom this run has none.
+
+        After every name is matched, so that a row nobody asked for changes nothing about the others: no mutual match,
+        no conflict, no first friend. What earlier runs saved is looked at when it is saved (_without_those_there).
+        """
+        people = self._enrolled_people()
+        left: list[tuple[ParseRequest, Named, int]] = []
+        asked_by: dict[int, list[tuple[str | None, int | None]]] = {}
+        for result, resolutions in resolution_results:
+            answer = result.parse_request
+            if not answer:
+                continue
+            requester = answer.requester_cm_id
+            asked: list[tuple[str | None, int | None]] = [
+                (request.target_name, found.person.cm_id if found and found.person else None)
+                for request, found in zip_longest(result.parsed_requests, resolutions)
+                if request
+            ]
+            asked_by.setdefault(requester, []).extend(asked)
+            if answer.field_name not in ANSWERS_WITH_NAMES or self._was_not_read(requester, answer.field_name):
+                continue
+            asked += [(name, None) for name in result.metadata.get("taken_back", [])]
+            named = campers_left_out(current_text(answer, self.year), asked, people)
+            friends = sum(r.request_type == RequestType.BUNK_WITH for r in result.parsed_requests)
+            others = [one for one in named if requester not in one.campers]
+            left += [(answer, one, friends + i) for i, one in enumerate(others, start=1)]
+
+        self._asked_by = asked_by
+        rows: dict[tuple[int, tuple[int, ...]], tuple[ParsedRequest, dict[str, Any]]] = {}
+        for answer, one, position in left:
+            requester = answer.requester_cm_id
+            if (requester, one.campers) in rows or is_asked_for(one, asked_by[requester], people):
+                continue
+            hers = {*self._enrolled_sessions.get(requester, [])}
+            together = [c for c in one.campers if hers & {*self._enrolled_sessions[c]}]
+            (meant,) = together if len(together) == 1 else one.campers if len(one.campers) == 1 else (None,)
+            person = self.temporal_name_cache.get_person(meant) if meant else None
+            rows[requester, one.campers] = (
+                request_for_staff(answer, one.name, position),
+                {
+                    "requester_cm_id": requester,
+                    "requester_name": answer.requester_name,
+                    "session_cm_id": self._session_for_request(answer, person),
+                    "person_cm_id": person.cm_id if person else generate_unresolved_person_id(one.name),
+                    "person_name": person.full_name if person else one.name,
+                    "resolution_method": ONLY_NAMED,
+                    "confidence": 0.0,
+                },
+            )
+        if rows:
+            logger.info(f"Found {len(rows)} camper(s) an answer only names, for staff")
+        return list(rows.values())
+
+    @staticmethod
+    def _is_about(request: BunkRequest, only_named: BunkRequest, people: list[Person]) -> bool:
+        """Whether it is for the camper that an answer only names."""
+        asked = [(name, request.requested_cm_id) for name in _names_of(request)]
+        named = who_is_named(str(only_named.metadata.get("target_name") or ""), people)
+        return any(is_asked_for(one, asked, people) for one in named)
+
+    def _enrolled_people(self) -> list[Person]:
+        return [p for p in map(self.temporal_name_cache.get_person, self._enrolled_sessions) if p]
 
     def _other_campers(self, requester_cm_id: int) -> dict[int, list[str]]:
         """The full names of every enrolled camper but this one, with the first and the preferred name."""
@@ -995,7 +1089,8 @@ class RequestOrchestrator:
             for field, original_id in row.get("_original_request_ids", {}).items()
         }
         self._failed_source_request_ids = set()
-        self._with_request, self._why_without = set(), {}
+        self._with_request, self._why_without, self._only_named = set(), {}, set()
+        self._asked_by = {}
 
         # Convert raw requests to ParseRequest objects
         parse_requests, pre_parsed_results = await self._prepare_parse_requests(raw_requests)
@@ -1543,6 +1638,13 @@ class RequestOrchestrator:
             logger.info("=== Skipping Bunk Request Creation (dry_run=True) ===")
             created_requests: list[Any] = []
         else:
+            only_named = self._campers_only_named(resolution_results)
+            self._only_named = {
+                (r["requester_cm_id"], camper)
+                for request, r in only_named
+                for camper in (r["person_cm_id"], str(request.target_name))
+            }
+            resolved_requests += only_named
             if before_save:
                 await before_save()
             logger.info("=== Creating Bunk Requests ===")
@@ -2291,13 +2393,37 @@ class RequestOrchestrator:
                 if self._was_not_read(requester, field):
                     continue
                 try:
-                    cleared += self.request_repository.delete_from_answer(requester, field, self.year)
+                    cleared += self.request_repository.delete_from_answer(
+                        requester, field, self.year, still_only_named=partial(self._still_only_named, requester)
+                    )
                 except Exception as e:
                     # What is left would hide the new request, so the answer waits for the next run.
                     logger.error(f"Could not remove the old {field} requests of {requester}: {e}")
                     self._failed_source_request_ids.add(self._source_request_ids[(requester, field)])
         if cleared:
             logger.info(f"Removed {cleared} requests made from answers that have changed since")
+
+    def _still_only_named(self, requester: int, camper: int | None, name: str) -> bool:
+        """Whether an answer names the camper now, by the match or by the name, and this run has no request for them.
+
+        An answer this run did not read counts by its text: read a night later, it would ask staff again about a camper
+        they declined. Raises when the answers cannot be read.
+        """
+        people = self._enrolled_people()
+        meant = Named(
+            (*([camper] if camper else []), *(c for n in who_is_named(name, people) for c in n.campers)), name
+        )
+        if is_asked_for(meant, self._asked_by.get(requester, []), people):
+            return False
+        if {(requester, camper), (requester, name)} & self._only_named:
+            return True
+        return any(
+            {*meant.campers} & {*named.campers}
+            for field, text in self.source_link_repository.answers_of(requester, self.year).items()
+            if field in ANSWERS_WITH_NAMES
+            and ((requester, field) not in self._source_request_ids or self._was_not_read(requester, field))
+            for named in who_is_named(text, people)
+        )
 
     async def _create_bunk_requests(
         self, resolved_requests: list[tuple[ParsedRequest, dict[str, Any]]]
@@ -2319,6 +2445,7 @@ class RequestOrchestrator:
         pending_requests = self.request_builder.build_requests(resolved_requests)
         self._with_request = {(r.requester_cm_id, r.source_field) for r in pending_requests}
         pending_requests = self._without_those_staff_have(pending_requests)
+        pending_requests = self._without_those_there(pending_requests)
 
         # #943: capture pre-dedup count for the end-of-pipeline reconciliation log
         self._stats["pre_dedup_requests"] = len(pending_requests)
@@ -2332,7 +2459,9 @@ class RequestOrchestrator:
             validated_requests = []
 
         # Save validated requests to database
-        return self._save_bunk_requests(validated_requests), deduped_keys
+        saved = self._save_bunk_requests(validated_requests)
+        self._answer_only_named(saved)
+        return saved, deduped_keys
 
     def _without_those_staff_have(self, requests: list[BunkRequest]) -> list[BunkRequest]:
         """Leave out what an earlier run already made from the same "not bunk with" answer, if either was kept for staff.
@@ -2365,6 +2494,40 @@ class RequestOrchestrator:
                 WHOLE_ANSWER in (kept_as, keep_as) or ((kept_as or keep_as) and one_name(before, name))
                 for before, kept_as in there
             ):
+                self._stats["requests_skipped_existing"] += 1
+            else:
+                left.append(request)
+        return left
+
+    def _without_those_there(self, requests: list[BunkRequest]) -> list[BunkRequest]:
+        """Leave out each camper an answer only names who has a request already, whatever became of it.
+
+        One from a session the requester has left does not count, unless staff declined it.
+        """
+        people = self._enrolled_people()
+        left: list[BunkRequest] = []
+        for request in requests:
+            if ONLY_NAMED not in request.metadata:
+                left.append(request)
+                continue
+            camper = request.requester_cm_id
+            try:
+                stored = [s.request for s in self.request_repository.stored_requests(camper, self.year)]
+            except Exception as e:
+                logger.error(f"Could not read the requests {camper} has already: {e}")
+                self._record_save_failure(request)
+                continue
+            here = self._enrolled_sessions.get(camper, [])
+            asked = [
+                (name, r.requested_cm_id)
+                for r in stored
+                if r.session_cm_id in here
+                # Not one the nightly job declined because the requester left (declineForMove)
+                or (r.staff_touched and r.status == RequestStatus.DECLINED and SESSION_MOVE_KEY not in r.metadata)
+                for name in _names_of(r)
+            ]
+            name = str(request.metadata["target_name"])
+            if any(is_asked_for(named, asked, people) for named in who_is_named(name, people)):
                 self._stats["requests_skipped_existing"] += 1
             else:
                 left.append(request)
@@ -2418,6 +2581,32 @@ class RequestOrchestrator:
             self._track_request_stats(bunk_request)
 
         return saved_requests
+
+    def _answer_only_named(self, saved: list[BunkRequest]) -> None:
+        """Hide each camper an earlier answer only named behind the request this run saved for the same camper.
+
+        So it does not matter which answer is read first: nobody is asked about a camper there is a request for
+        (_without_those_there). When that request goes, the other one is back (deleteFreeingMerged in merged_away.go).
+        """
+        made: dict[tuple[int, int], list[BunkRequest]] = {}
+        for request in saved:
+            if request.id and ONLY_NAMED not in request.metadata and request.request_type != RequestType.AGE_PREFERENCE:
+                made.setdefault((request.requester_cm_id, request.year), []).append(request)
+        people = self._enrolled_people() if made else []
+        for (camper, year), requests in made.items():
+            try:
+                for stored in self.request_repository.stored_requests(camper, year):
+                    row = stored.request
+                    waits = row.status == RequestStatus.PENDING and not row.merged_into and not stored.staff_work
+                    if ONLY_NAMED not in row.metadata or not waits:
+                        continue
+                    answer = next((r for r in requests if self._is_about(r, row, people)), None)
+                    if answer:
+                        was = deepcopy(row)
+                        hidden_behind(row, str(answer.id))
+                        self.request_repository.save_joined(row, was)
+            except Exception as e:  # staff are asked about a camper they need not be: no answer is lost
+                logger.error(f"Could not hide what {camper}'s answers only name: {e}")
 
     def _hold_back_failed_ai_calls(self, ai_parse_results: list[ParseResult]) -> None:
         """Hold back each answer whose AI call failed (rejected, still failing after the retries, or its whole batch).

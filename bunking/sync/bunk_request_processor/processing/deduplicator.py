@@ -17,6 +17,7 @@ from ..shared.constants import (
     ALL_PROCESSING_FIELDS,
     BEFORE_JOIN,
     JOINED_INTO,
+    ONLY_NAMED,
     SESSION_MOVE_KEY,
     SPLIT_APART,
     SourceField,
@@ -60,6 +61,7 @@ _OWN_NOTES = {
     SESSION_MOVE_KEY,
     JOINED_INTO,
     SPLIT_APART,
+    ONLY_NAMED,
     "merged_from",
     "merge_timestamp",
 }
@@ -164,10 +166,9 @@ def hidden_by(leader: BunkRequest, others: list[BunkRequest], *, staff_declined:
 
 def _settles_name(others: list[BunkRequest]) -> BunkRequest | None:
     """The answer that says more than the first name of the same child. An old note was declined for its age and
-    settles nothing."""
-    return next(
-        (r for r in others if FIRST_NAME_NOT_ENOUGH not in r.metadata and r.disposition_reason != STALE_NOTE), None
-    )
+    settles nothing, and nor does one that only names the child."""
+    unsure = {FIRST_NAME_NOT_ENOUGH, ONLY_NAMED}
+    return next((r for r in others if not unsure & {*r.metadata} and r.disposition_reason != STALE_NOTE), None)
 
 
 def take_apart(request: BunkRequest, with_own_request: set[str]) -> None:

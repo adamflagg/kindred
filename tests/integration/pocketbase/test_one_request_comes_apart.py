@@ -6,12 +6,14 @@ from __future__ import annotations
 
 import json
 from typing import Any
+from unittest.mock import Mock
 
 import httpx
 import pytest
 
-from bunking.sync.bunk_request_processor.core.models import BunkRequest
+from bunking.sync.bunk_request_processor.core.models import BunkRequest, Person, RequestStatus
 from bunking.sync.bunk_request_processor.data.repositories import RequestRepository
+from bunking.sync.bunk_request_processor.data.repositories.source_link_repository import SourceLinkRepository
 from tests.integration.pocketbase.conftest import ScratchPocketBase
 from tests.integration.pocketbase.test_request_saves_are_atomic import SESSION, YEAR, Camper
 from tests.unit.sync.bunk_request_processor.test_one_request import (
@@ -32,6 +34,8 @@ from tests.unit.sync.bunk_request_processor.test_one_request import (
 
 pytestmark = pytest.mark.asyncio
 
+TARIQ = Person(cm_id=1002, first_name="Tariq", last_name="Castellanos")  # the friend of `ask`
+
 
 class JoinedCamper(Camper):
     """A camper whose answers the sync reads, one run after another."""
@@ -43,11 +47,15 @@ class JoinedCamper(Camper):
             for field in (FORM, DROPDOWN, *STAFFS)
         }
 
-    def night(self, *requests: BunkRequest) -> None:
+    def night(self, *requests: BunkRequest) -> Any:
         for request in requests:
             request.requester_cm_id, request.session_cm_id, request.year = self.cm_id, SESSION, YEAR
         run = night(self.pb, *requests, answers=self.answers)  # type: ignore[arg-type]
         assert run._stats["requests_save_failed"] == 0
+        run._enrolled_sessions = {TARIQ.cm_id: [SESSION]}
+        run.temporal_name_cache = Mock(get_person={TARIQ.cm_id: TARIQ}.get)
+        run._answer_only_named(run.saved)
+        return run
 
     def answer_goes(self, field: str) -> None:
         """What a run does with the requests of an answer that changed."""
@@ -403,3 +411,154 @@ async def test_a_friend_typed_in_by_hand_is_back_when_the_form_no_longer_names_t
     camper.answer_goes(FORM)
 
     assert camper.shown() == {BY_HAND: (*MATCHED, 0.9)}
+
+
+# --- An answer that only names the camper waits behind a request for them (processing/only_named.py)
+
+
+def _only_names(field: str) -> BunkRequest:
+    return ask(field, status=RequestStatus.PENDING, reason="only_named", confidence=0.0, only_named=True)
+
+
+ONLY_NAMED_WAITS = ("pending", "only_named", 0)
+OF_ANOTHER_KIND_OR_SPEAKER = pytest.mark.parametrize(
+    "real",
+    [
+        lambda: ask(FORM),
+        lambda: ask(FORM, target_name="Tariq"),
+        lambda: apart(STAFF_NOT),
+        lambda: apart(INTERNAL),
+        lambda: ask(INTERNAL, target_name="Tariq"),
+    ],
+    ids=["the family's", "the family's, a first name", "staff's field", "a note, apart", "a note, a first name"],
+)
+
+
+@OF_ANOTHER_KIND_OR_SPEAKER
+@pytest.mark.parametrize(
+    "staff", [{}, {"status": "resolved"}, {"status": "declined"}], ids=["", "approved", "declined"]
+)
+async def test_a_name_that_waits_is_back_when_the_request_for_the_camper_goes(
+    camper: JoinedCamper, real: Any, staff: dict[str, str]
+) -> None:
+    camper.night(_only_names(NOTES))
+    before = camper.rows()[NOTES]
+    request = real()
+    camper.night(request)
+    field = request.source_field
+    assert set(camper.shown()) == {field}
+    assert camper.rows()[field].source_fields in (None, [], [field]), "it is no part of that request"
+    if staff:
+        camper.pb.collection("bunk_requests").update(camper.rows()[field].id, {**staff, "staff_touched": True})
+
+    camper.answer_goes(field)
+
+    assert camper.shown() == {NOTES: ONLY_NAMED_WAITS}
+    after = camper.rows()[NOTES]
+    assert (after.id, after.requestee_id, after.original_text) == (before.id, TARIQ.cm_id, before.original_text)
+    assert not after.staff_touched
+    camper.night(real())
+    assert set(camper.shown()) == {field}, "and behind it again when the answer asks once more"
+
+
+@OF_ANOTHER_KIND_OR_SPEAKER
+async def test_a_name_that_waits_takes_nothing_with_it_when_it_goes(camper: JoinedCamper, real: Any) -> None:
+    camper.night(_only_names(NOTES))
+    request = real()
+    camper.night(request)
+    before = camper.rows()[request.source_field]
+
+    camper.answer_goes(NOTES)
+
+    after = camper.rows()
+    assert set(after) == {request.source_field}
+    same = {"updated": "", "source_fields": [request.source_field]}  # its own answer, which an empty list stands for
+    assert {**vars(before), **same} == {**vars(after[request.source_field]), "updated": ""}
+
+
+@pytest.mark.parametrize("child", [{}, {"requestee_id": 3100002}], ids=["", "and the child, of the same name"])
+async def test_staff_who_change_the_kind_are_not_asked_about_the_name(
+    camper: JoinedCamper, child: dict[str, int]
+) -> None:
+    camper.night(_only_names(NOTES))
+    camper.night(ask(FORM))
+
+    _staff_pick(camper, camper.rows()[FORM].id, request_type="not_bunk_with", **child)
+
+    assert set(camper.shown()) == {FORM}
+
+
+async def test_a_name_that_waits_is_back_when_staff_say_a_first_name_means_somebody_else(camper: JoinedCamper) -> None:
+    camper.night(_only_names(NOTES))
+    camper.night(ask(FORM, target_name="Tariq"))
+
+    _staff_pick(camper, camper.rows()[FORM].id, requestee_id=3100002)
+
+    assert camper.shown()[NOTES] == ONLY_NAMED_WAITS
+
+
+async def _merged_and_split(camper: JoinedCamper) -> None:
+    other = camper.request(DROPDOWN, "bunk_with", 3100002)
+    await camper.merge(camper.rows()[STAFF_NOT].id, other, final_type="not_bunk_with")
+    await camper.split(camper.rows()[STAFF_NOT].id, other)
+
+
+async def _split(camper: JoinedCamper) -> None:
+    await camper.split(camper.rows()[STAFF_NOT].id, camper.rows()[NOTES].id)
+
+
+async def _another_kind(camper: JoinedCamper) -> None:
+    _staff_pick(camper, camper.rows()[STAFF_NOT].id, request_type="bunk_with")
+
+
+async def _another_kind_and_back(camper: JoinedCamper) -> None:
+    await _another_kind(camper)
+    camper.pb.collection("bunk_requests").update(camper.rows()[STAFF_NOT].id, {"request_type": "not_bunk_with"})
+
+
+async def _a_note_goes(camper: JoinedCamper) -> None:
+    camper.answer_goes(NOTES)
+
+
+async def _the_leading_one_goes(camper: JoinedCamper) -> None:
+    camper.answer_goes(STAFF_NOT)
+
+
+@pytest.mark.parametrize(
+    "change", [_merged_and_split, _split, _another_kind, _another_kind_and_back, _a_note_goes, _the_leading_one_goes]
+)
+async def test_the_other_requests_end_as_they_do_without_the_name(camper: JoinedCamper, change: Any) -> None:
+    """Staff's field and two notes are one request, and the form's row waits behind it or is not there at all."""
+
+    def ordinary(one: JoinedCamper, before: dict[str, Any]) -> dict[str, dict[str, Any]]:
+        rows = one.rows()
+        fields = {row.id: field for field, row in [*before.items(), *rows.items()]}
+        own = {"id", "requester_id", "created", "updated", "merge_timestamp"}
+
+        def same_ids(value: Any) -> Any:
+            if isinstance(value, dict):
+                return {key: same_ids(v) for key, v in value.items() if key not in own}
+            return [same_ids(v) for v in value] if isinstance(value, list) else fields.get(value, value)
+
+        return {field: same_ids(vars(row)) for field, row in rows.items() if field != FORM}
+
+    without = JoinedCamper(camper.scratch, camper.routes)
+    camper.night(_only_names(FORM))
+    for one in (camper, without):
+        one.night(_first_name_alone(STAFF_NOT))
+        one.night(apart(NOTES, confidence=0.95, parse_notes="from the note"))
+        one.night(apart(INTERNAL, confidence=0.92))
+    assert set(camper.shown()) == set(without.shown()) == {STAFF_NOT}
+
+    before = camper.rows(), without.rows()
+    for one in (camper, without):
+        await change(one)
+
+    assert ordinary(camper, before[0]) == ordinary(without, before[1])
+    assert camper.links() - {(FORM, FORM, True)} == without.links()
+
+
+async def test_what_the_family_and_staff_wrote_is_read_by_question(camper: JoinedCamper) -> None:
+    """For a name staff declined (_still_only_named)."""
+    answers = SourceLinkRepository(camper.pb).answers_of(camper.cm_id, YEAR)
+    assert answers == dict.fromkeys(camper.answers, "words")

@@ -20,7 +20,7 @@ from bunking.logging_config import get_logger
 
 from ..core.models import BunkRequest, RequestStatus, RequestType
 from ..data.repositories.request_repository import StoredRequest
-from ..shared.constants import JOINED_INTO, SPLIT_APART, UNDIRECTED_PREFERENCE, SourceField
+from ..shared.constants import JOINED_INTO, ONLY_NAMED, SPLIT_APART, UNDIRECTED_PREFERENCE, SourceField
 from .deduplicator import (
     Deduplicator,
     RequestKey,
@@ -70,7 +70,7 @@ def join_with_stored(
             logger.error(f"Could not read the requests {camper} has already: {e}")
             result.unread += requests
             continue
-        same = _by(stored, _stored_key)
+        same = _by((s for s in stored if not _declined_for_a_name(s.request)), _stored_key)
         for key, asked in _by(requests, request_key).items():
             read = {s.request.source_field for s in stored if _same_place(s.request, asked[0])}
             batch += _beside_stored(asked, same.get(key, []), read, key, deduplicator, result)
@@ -108,6 +108,11 @@ def _unclear(age: BunkRequest) -> None:
     age.metadata["age_preference"] = None
     if age.status == RequestStatus.RESOLVED:
         age.status, age.disposition_reason = RequestStatus.PENDING, UNDIRECTED_PREFERENCE
+
+
+def _declined_for_a_name(request: BunkRequest) -> bool:
+    """Whether it was declined as a camper an answer only names: that says nothing about a request made later."""
+    return ONLY_NAMED in request.metadata and request.status == RequestStatus.DECLINED
 
 
 def _stored_key(stored: StoredRequest) -> RequestKey:

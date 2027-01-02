@@ -46,6 +46,7 @@ const request = (requester: Camper, over: Partial<RosterRequestRow>): RosterRequ
   age_preference_target: '',
   requested_person_name: '',
   disposition_reason: '',
+  resolution_method: '',
   ...over,
 })
 
@@ -179,6 +180,22 @@ describe('buildCabinRosters', () => {
       "Vera P | Can't be met: in another session",
       'Wren M | Declined',
     ])
+  })
+
+  it('leaves out a camper the form only names until staff approve: it may be a keep-apart', () => {
+    const asker = camper('Pilar Birdsong', 'G-1')
+    const named = (name: string, over: Partial<RosterRequestRow>) =>
+      friend(asker, camper(name, 'G-1'), { resolution_method: 'only_named', ...over })
+    expect(
+      lines(
+        [
+          named('Tariq C', { status: 'pending', disposition_reason: 'only_named' }),
+          named('Theo W', { status: 'declined', disposition_reason: 'session_mismatch' }),
+          named('Vera P', { status: 'resolved', disposition_reason: 'only_named' }),
+        ],
+        [asker]
+      )
+    ).toEqual(['Vera P | Not met'])
   })
 
   it('never prints a keep-apart, whoever asked for it', () => {
