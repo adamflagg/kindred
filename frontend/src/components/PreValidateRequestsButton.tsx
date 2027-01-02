@@ -1,7 +1,7 @@
-import { useMemo } from 'react'
 import { ClipboardCheck } from 'lucide-react'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { usePreCheck } from '../hooks/usePreCheck'
-import { useSessionList } from '../hooks/useSessionList'
+import { keepSeason } from '../utils/programUrls'
 import PreValidationResultsModal from './PreValidationResultsModal'
 import { Step, StepButton } from '../kit/StepStrip'
 
@@ -29,14 +29,18 @@ export default function PreValidateRequestsButton({
     lockedBunkCmIds,
     onFailed,
   })
-  const sessionsQuery = useSessionList()
-  const sessionLookup = useMemo(() => {
-    const map = new Map<number, string>()
-    for (const s of sessionsQuery.data ?? []) {
-      map.set(s.cm_id, s.name)
-    }
-    return (cm_id: number): string | undefined => map.get(cm_id)
-  }, [sessionsQuery.data])
+  const navigate = useNavigate()
+  const { search } = useLocation()
+  const { sessionId } = useParams() // the session as the address has it: a number or a short name
+  const openPending = () => {
+    close()
+    void navigate(
+      keepSeason(
+        `/summer/session/${sessionId ?? String(sessionCmId)}/requests?status=pending`,
+        search
+      )
+    )
+  }
 
   return (
     <>
@@ -57,8 +61,8 @@ export default function PreValidateRequestsButton({
           onClose={close}
           results={results}
           actions={actions}
+          onOpenPending={openPending}
           sessionCmId={sessionCmId}
-          sessionLookup={sessionLookup}
         />
       )}
     </>

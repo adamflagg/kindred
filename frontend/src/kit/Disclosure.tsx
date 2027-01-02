@@ -2,14 +2,12 @@ import { ChevronDown, ChevronRight, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 
 import { Chip } from './Chip'
-import { KIT_BODY, KIT_CARD_TITLE, LIST_STRIP } from './tokens'
 
 /**
  * Disclosures. PROVISIONAL (kit capture 13): captured as-is from the pipeline debug
  * CollapsibleSection (section), the camper details panel (accent), the
  * sync tab (phase, rowEnd), the sweep panel (iconOnly) and the native details of the
- * drill-down drawer (plain); 'tells' is Pre-Check's folds. Tones and titles come in
- * as props; no module is imported.
+ * drill-down drawer (details). Tones and titles come in as props; no module is imported.
  */
 
 /** Owns its open state, as the debug CollapsibleSection does. */
@@ -130,50 +128,22 @@ export function DisclosureButton({
   )
 }
 
-export type DisclosureDetailsVariant = 'plain' | 'tells'
-
+/** The native fold: its words are the summary's direct text. */
 export function DisclosureDetails({
-  variant,
   summary,
-  note,
-  count,
   open,
   children,
 }: {
-  readonly variant: DisclosureDetailsVariant
-  /** 'plain': the summary's direct text. */
   readonly summary: ReactNode
-  /** 'tells': small words after the summary. */
-  readonly note?: ReactNode
-  /** 'tells': the pill. */
-  readonly count?: number
   readonly open?: boolean
   readonly children: ReactNode
 }) {
-  if (variant === 'plain') {
-    return (
-      <details open={open} className="bg-muted rounded-lg">
-        <summary className="text-muted-foreground cursor-pointer px-4 py-3 text-xs font-medium tracking-wide uppercase">
-          {summary}
-        </summary>
-        {children}
-      </details>
-    )
-  }
-  // `ListCard`'s look for a list that only tells: closed until asked for, with an arrow that says it opens.
   return (
-    <details open={open} className="group border-border bg-card overflow-hidden rounded-xl border">
-      <summary
-        className={`${LIST_STRIP.plain.strip} ${KIT_BODY} ${KIT_CARD_TITLE} text-foreground flex cursor-pointer list-none items-center gap-2 px-3 py-1.5 [&::-webkit-details-marker]:hidden`}
-      >
-        <ChevronRight className="text-muted-foreground h-4 w-4 flex-none group-open:rotate-90" />
-        <span>{summary}</span>
-        {note}
-        <Chip shape="pill" tone={LIST_STRIP.plain.chip} className="ml-auto flex-none">
-          {count}
-        </Chip>
+    <details open={open} className="bg-muted rounded-lg">
+      <summary className="text-muted-foreground cursor-pointer px-4 py-3 text-xs font-medium tracking-wide uppercase">
+        {summary}
       </summary>
-      <div className="divide-border border-border divide-y border-t">{children}</div>
+      {children}
     </details>
   )
 }

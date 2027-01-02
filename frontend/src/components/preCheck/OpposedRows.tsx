@@ -1,30 +1,39 @@
 import { useState } from 'react'
-import { CheckCircle2, ChevronRight, Heart, Undo2 } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ChevronRight, Heart, Undo2 } from 'lucide-react'
 import { Permission } from '../../constants/permissions'
 import { usePermissions } from '../../hooks/usePermissions'
-import type { PreCheckActions, SettledPair } from '../../hooks/usePreCheck'
+import {
+  pairKey,
+  type PreCheckActions,
+  type SettledPair,
+  type ShownPair,
+} from '../../hooks/usePreCheck'
 import type { OpposedAges, OpposedCamper, OpposedPair, OpposedSide } from '../../services/solver'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
 import { Chip } from '../../kit/Chip'
 import { KIT_BTN2, KIT_LINK_SM, KIT_WARN_INK } from '../../kit/tokens'
-import { CamperNameButton } from '../impossibility/CamperNameButton'
-import { formatGradeOrdinal } from '../../utils/gradeUtils'
 import { highlightSourceText } from '../../utils/highlightSourceText'
+import { CamperName, LINE, ROW_LIST, TWO_LINES } from './rows'
 import {
   ageSource,
   agesSentence,
   answerLabel,
+  closedLine,
+  flat,
   onlyNotes,
   optimizeSentence,
   settledWords,
+  staffLine,
+  staffStands,
   warningSentence,
   type PairAnswer,
 } from './opposedWords'
 
 /** Opens all requests of a camper, on the one named. */
-export type OpenCamper = (camper: OpposedCamper, requestId: string | null) => void
-
-const LINE = 'text-[13.5px] leading-5'
+export type OpenRequests = (
+  camper: { cm_id: number; name: string },
+  requestId: string | null
+) => void
 
 /** Apart: a no-entry sign, or only its outline where nothing but a note says so. */
 function ApartMark({ soft = false }: { soft?: boolean }) {
@@ -60,32 +69,22 @@ const TogetherMark = () => (
 
 const names = (pair: OpposedPair) => pair.campers.map((camper) => camper.name).join(' and ')
 
-/** Each camper's name opens their requests, on the one that belongs to this pair. */
-function CamperName({
+/** A camper's name opens their requests, on the one that belongs to this row. */
+function RequestsOf({
   camper,
   sides,
   onOpen,
 }: {
   camper: OpposedCamper
   sides: OpposedSide[]
-  onOpen: OpenCamper | undefined
+  onOpen: OpenRequests | undefined
 }) {
   const own = sides.find((side) => side.requester_cm_id === camper.cm_id)
   return (
-    <span className="whitespace-nowrap">
-      <span className="font-semibold">
-        {onOpen ? (
-          <CamperNameButton
-            cmId={camper.cm_id}
-            name={camper.name}
-            onSelect={() => onOpen(camper, own?.request_id ?? null)}
-          />
-        ) : (
-          camper.name
-        )}
-      </span>
-      <span className="text-muted-foreground text-xs"> {formatGradeOrdinal(camper.grade)}</span>
-    </span>
+    <CamperName
+      camper={camper}
+      onSelect={onOpen && (() => onOpen(camper, own?.request_id ?? null))}
+    />
   )
 }
 
@@ -107,12 +106,12 @@ function Sides({ pair, year }: { pair: OpposedPair; year: number }) {
             </span>
             <div className="text-foreground min-w-0">
               {side.answers.map((answer, i) => (
-                <div key={i} className="[overflow-wrap:anywhere] whitespace-pre-line">
+                <div key={i} className="[overflow-wrap:anywhere]">
                   <span className="text-muted-foreground">
                     {answerLabel(side, answer, pair.campers, year)}
                     {answer.text && ': '}
                   </span>
-                  {highlightSourceText(answer.text, side.fragment)}
+                  {highlightSourceText(flat(answer.text), flat(side.fragment ?? ''))}
                 </div>
               ))}
             </div>
@@ -155,24 +154,22 @@ function SettleButtons({ pair, actions }: { pair: OpposedPair; actions: PreCheck
   )
 }
 
-interface RowProps {
+interface PairProps {
   pair: OpposedPair
-  year: number
   actions: PreCheckActions | undefined
-  onOpen: OpenCamper | undefined
+  onOpen: OpenRequests | undefined
 }
 
-/** A pair that waits for an answer: both sides with their words, and what Optimize does as they stand. */
-export function PairRow({ pair, year, actions, onOpen }: RowProps) {
+/** The open pair: both sides with their words, and what Optimize does if nobody answers. */
+function OpenPair({ pair, actions, onOpen }: PairProps) {
   const [one, other] = pair.campers
-  const warning = warningSentence(pair)
   return (
     <div role="group" aria-label={names(pair)} className="px-4 py-3">
       <div className="text-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
         {pair.campers.map((camper, i) => (
           <span key={camper.cm_id} className="contents">
             {i > 0 && <span className="text-muted-foreground">and</span>}
-            <CamperName camper={camper} sides={pair.sides} onOpen={onOpen} />
+            <RequestsOf camper={camper} sides={pair.sides} onOpen={onOpen} />
           </span>
         ))}
         <span className="ml-auto flex gap-1.5">
@@ -187,11 +184,11 @@ export function PairRow({ pair, year, actions, onOpen }: RowProps) {
           )}
         </span>
       </div>
-      <Sides pair={pair} year={year} />
-      <div className="mt-2 flex items-end gap-4">
+      {/* Without a season every day has its year. */}
+      <Sides pair={pair} year={actions?.year ?? 0} />
+      <div className="mt-2 flex items-center gap-4">
         <p className="text-muted-foreground min-w-0 flex-1 text-[13px] leading-[18px]">
           {optimizeSentence(pair)}
-          {warning && <span className={`${KIT_WARN_INK} block`}>{warning}</span>}
         </p>
         {actions && <SettleButtons pair={pair} actions={actions} />}
       </div>
@@ -199,51 +196,61 @@ export function PairRow({ pair, year, actions, onOpen }: RowProps) {
   )
 }
 
-/** A pair only a note keeps apart: one line, and the whole row once it is opened. */
-export function NoteRow(props: RowProps) {
-  const [isOpen, setIsOpen] = useState(false)
-  const { pair, year } = props
-  if (isOpen) return <PairRow {...props} />
-  const [newest, ...older] = pair.sides
-    .filter((side) => side.request_type === 'not_bunk_with')
-    .flatMap((side) => side.answers.map((answer) => ({ side, answer })))
-    .sort((a, b) => (b.answer.day ?? '').localeCompare(a.answer.day ?? ''))
-  return (
-    <div className={`px-3 py-1 ${LINE}`}>
-      <button
-        type="button"
-        onClick={() => setIsOpen(true)}
-        className={`${BUTTON_LOOK.foldRowIconXs} w-full`}
-      >
-        <span className="text-foreground w-[290px] flex-none font-semibold">{names(pair)}</span>
-        {newest && (
-          <span className="text-foreground flex min-w-0 flex-1 items-start gap-1.5">
-            <span className="flex h-5 items-center">
-              <ApartMark soft />
-            </span>
-            <span>
-              <span className="text-muted-foreground">
-                {answerLabel(newest.side, newest.answer, pair.campers, year)}
-                {': '}
-              </span>
-              {highlightSourceText(newest.answer.text, newest.side.fragment)}
-              {older.length > 0 && (
-                <span className="text-muted-foreground">
-                  {` (and ${String(older.length)} more ${older.length === 1 ? 'line' : 'lines'})`}
-                </span>
-              )}
-            </span>
+/** A pair that waits while another one is open: the names, and a line each for who says together and who says apart. */
+function ClosedPair({ pair, onOpen }: { pair: OpposedPair; onOpen: () => void }) {
+  const line = (kind: PairAnswer) => {
+    const { soft, whose, text, more } = closedLine(pair, kind)
+    return (
+      <span className="flex min-w-0 items-start gap-1.5">
+        <span className="flex h-5 items-center">
+          {kind === 'bunk_with' ? <TogetherMark /> : <ApartMark soft={soft} />}
+        </span>
+        <span className="text-foreground truncate">
+          <span className="text-muted-foreground">
+            {whose}
+            {text && ': '}
           </span>
-        )}
-        <ChevronRight className="text-muted-foreground h-4 w-4 flex-none" />
-      </button>
-    </div>
+          {text}
+        </span>
+        {more && <span className="text-muted-foreground flex-none">{more}</span>}
+      </span>
+    )
+  }
+  const [one, other] = pair.campers
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className={`${BUTTON_LOOK.openRow} grid w-full grid-cols-[190px_minmax(0,1fr)_16px] items-start gap-x-4 px-4 py-2`}
+    >
+      <span className="text-foreground font-semibold">
+        {`${one?.name ?? ''} and `}
+        <br />
+        {other?.name}
+      </span>
+      <span className="min-w-0">
+        {line('bunk_with')}
+        {line('not_bunk_with')}
+      </span>
+      <ChevronRight className="text-muted-foreground mt-0.5 h-4 w-4" />
+    </button>
   )
 }
 
 /** What staff answered, in the place the pair had. */
-export function SettledRow({ done, actions }: { done: SettledPair; actions: PreCheckActions }) {
-  const warning = warningSentence(done.pair, done.answer)
+function SettledPairRow({
+  done,
+  actions,
+  onUndo,
+}: {
+  done: SettledPair
+  actions: PreCheckActions
+  onUndo: () => void
+}) {
+  // Staff's own field is named once, under all pairs.
+  const warning = staffStands(done.pair, done.answer)
+    ? null
+    : warningSentence(done.pair, done.answer)
   return (
     <div className={`px-4 py-2 ${LINE}`}>
       <div className="flex items-center gap-2">
@@ -258,7 +265,7 @@ export function SettledRow({ done, actions }: { done: SettledPair; actions: PreC
           type="button"
           className={`${KIT_LINK_SM} ml-auto inline-flex flex-none items-center gap-1`}
           disabled={actions.savingKey !== null}
-          onClick={() => actions.undo(done)}
+          onClick={onUndo}
         >
           <Undo2 className="h-3 w-3" />
           Undo
@@ -269,19 +276,87 @@ export function SettledRow({ done, actions }: { done: SettledPair; actions: PreC
   )
 }
 
-/** One camper asked older and younger. Nothing to do here: it says which one counts. */
-export function AgesRow({ ages, onOpen }: { ages: OpposedAges; onOpen: OpenCamper | undefined }) {
+/**
+ * The pairs of a list, one open at a time. With `opensFirst` the first that waits is open from the start, and after an
+ * answer the next one; Undo opens its own pair again.
+ */
+export function PairList({
+  rows,
+  opensFirst,
+  actions,
+  onOpen,
+}: {
+  rows: ShownPair[]
+  opensFirst: boolean
+  actions: PreCheckActions | undefined
+  onOpen: OpenRequests | undefined
+}) {
+  const [clicked, setClicked] = useState<string | null>(null)
+  const waiting = rows.filter(({ done }) => !done).map(({ pair }) => pairKey(pair))
+  const first = opensFirst ? waiting[0] : undefined
+  const openKey = clicked !== null && waiting.includes(clicked) ? clicked : first
+  const staffSays = staffLine(
+    rows.filter(({ pair, done }) => staffStands(pair, done?.answer)).map(({ pair }) => pair),
+    rows.length
+  )
   return (
-    <div
-      className={`grid grid-cols-[200px_minmax(0,1fr)_minmax(0,1.2fr)] items-baseline gap-x-3 px-4 py-1.5 ${LINE}`}
-    >
-      <CamperName camper={ages.camper} sides={ages.sides} onOpen={onOpen} />
-      <span className="flex flex-wrap gap-x-4">
-        {ages.sides.map((side) => (
-          <span key={side.request_id}>{`${ageSource(side)}: ${side.direction ?? ''}`}</span>
-        ))}
-      </span>
-      <span className="text-muted-foreground">{agesSentence(ages)}</span>
+    <>
+      {rows.map(({ pair, done }) => {
+        const key = pairKey(pair)
+        if (done && actions)
+          return (
+            <SettledPairRow
+              key={key}
+              done={done}
+              actions={actions}
+              onUndo={() => {
+                setClicked(key)
+                actions.undo(done)
+              }}
+            />
+          )
+        return key === openKey ? (
+          <OpenPair key={key} pair={pair} actions={actions} onOpen={onOpen} />
+        ) : (
+          <ClosedPair key={key} pair={pair} onOpen={() => setClicked(key)} />
+        )
+      })}
+      {staffSays && (
+        <p
+          className={`${KIT_WARN_INK} flex items-start gap-2 px-4 py-2 text-[13px] leading-[18px]`}
+        >
+          <AlertTriangle className="mt-px h-4 w-4 flex-none" />
+          <span>{staffSays}</span>
+        </p>
+      )}
+    </>
+  )
+}
+
+/** Campers who asked for older and for younger kids. Nothing to do here: it says which one counts. */
+export function AgesList({
+  ages,
+  onOpen,
+}: {
+  ages: OpposedAges[]
+  onOpen: OpenRequests | undefined
+}) {
+  return (
+    <div className={ROW_LIST}>
+      {ages.map((one) => (
+        <div key={one.camper.cm_id} className={TWO_LINES}>
+          <RequestsOf camper={one.camper} sides={one.sides} onOpen={onOpen} />
+          <div className="text-foreground">
+            {one.sides.map((side) => (
+              <div key={side.request_id}>
+                <span className="text-muted-foreground">{ageSource(side)}:</span>{' '}
+                {`${side.direction ?? ''} kids`}
+              </div>
+            ))}
+          </div>
+          <span className="text-muted-foreground text-right">{agesSentence(one)}</span>
+        </div>
+      ))}
     </div>
   )
 }

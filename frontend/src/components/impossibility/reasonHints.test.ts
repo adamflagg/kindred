@@ -1,45 +1,32 @@
 import { describe, it, expect } from 'vitest'
 import {
-  REASON_HINTS,
   FRIENDLY_REASON_LABELS,
-  camperActionHints,
+  REASON_NOTES,
   friendlyReasonLabel,
-  type ReasonCode,
+  reasonAdvice,
 } from './reasonHints'
 
-describe('camperActionHints', () => {
-  it('returns the same string regardless of input code order', () => {
-    const codesA: ReasonCode[] = ['grade_compatibility', 'cross_session']
-    const codesB: ReasonCode[] = ['cross_session', 'grade_compatibility']
-    expect(camperActionHints(codesA)).toBe(camperActionHints(codesB))
+// Ruled Jan 1, 2027 (461, "Mix"): the same words in Pre-Check, Check Bunking and its PDF.
+describe('what Pre-Check says about a reason', () => {
+  it.each([
+    ['target_not_in_solver', 'Friend not in this session', 'See if Ravi is still coming.'],
+    ['grade_compatibility', 'Grades too far apart', 'Ask the family for another friend.'],
+    ['pair_no_shared_bunk', 'Boy and girl', 'Ask the family for another friend.'],
+    ['cross_session', 'One is in all-gender', 'Ask the family for another friend.'],
+    ['age_pref_no_eligible_grade', 'No older or younger kids', 'Nothing to do.'],
+    ['malformed', 'No camper named', 'Ask the family who they mean.'],
+  ] as const)('%s', (code, name, advice) => {
+    expect(friendlyReasonLabel(code)).toBe(name)
+    expect(reasonAdvice(code, 'Ravi')).toBe(advice)
+    expect(REASON_NOTES[code]).toMatch(/\.$/)
   })
 
-  it('deduplicates hints that resolve to the same copy', () => {
-    const result = camperActionHints(['grade_compatibility', 'grade_compatibility'])
-    expect(result).toBe(REASON_HINTS.grade_compatibility)
+  it('calls a form against itself by the name of the check that lists it', () => {
+    expect(friendlyReasonLabel('self_conflict')).toBe('Together and apart')
   })
 
-  it('joins multiple distinct hints with " / "', () => {
-    const result = camperActionHints(['cross_session', 'grade_compatibility'])
-    expect(result).toContain(' / ')
-    expect(result).toContain(REASON_HINTS.cross_session)
-    expect(result).toContain(REASON_HINTS.grade_compatibility)
-  })
-
-  it('falls back to "review request" for unknown codes at runtime', () => {
-    // Cast: we keep the runtime fallback even though TS forbids unknown codes.
-    const result = camperActionHints(['totally_unknown'])
-    expect(result).toBe('review request')
-  })
-})
-
-describe('REASON_HINTS / FRIENDLY_REASON_LABELS coverage', () => {
-  it('FRIENDLY_REASON_LABELS and REASON_HINTS share the exact same key set', () => {
-    // Bidirectional equality — arrayContaining only catches missing keys; this
-    // also catches a label added without a hint (or vice versa).
-    const hintKeys = Object.keys(REASON_HINTS).sort()
-    const labelKeys = Object.keys(FRIENDLY_REASON_LABELS).sort()
-    expect(labelKeys).toEqual(hintKeys)
+  it('knows no name for a friend: says so without one', () => {
+    expect(reasonAdvice('target_not_in_solver', '')).toBe('See if the friend is still coming.')
   })
 })
 

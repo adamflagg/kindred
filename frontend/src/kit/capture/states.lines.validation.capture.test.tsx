@@ -88,13 +88,13 @@ describe('state capture: validation modals', () => {
         isOpen
         onClose={() => {}}
         results={NO_ISSUES}
-        sessionLookup={() => 'Session'}
+        onOpenPending={() => {}}
       />
     )
     expectFixture(
       'state',
       'pre-validation-results-modal-all-clear',
-      stateOuterHtml(screen.getByText(/No conflicts found\./).parentElement as Element)
+      stateOuterHtml(screen.getByText(/Nothing is in the way\./).parentElement as Element)
     )
   })
   it('PreValidationResultsModal camper fallback', async () => {
@@ -104,7 +104,7 @@ describe('state capture: validation modals', () => {
         isOpen
         onClose={() => {}}
         results={RED_SECTION}
-        sessionLookup={() => 'Session'}
+        onOpenPending={() => {}}
       />
     )
     fireEvent.click(screen.getByRole('button', { name: /Olivia Chen/ }))

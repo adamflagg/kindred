@@ -647,31 +647,15 @@ export const entries: KitEntry[] = [
     specimen: () => <DisclosureButton variant="iconOnly" open={false} onToggle={() => {}} />,
   },
   {
-    id: 'disclosure.details-tells',
+    id: 'disclosure.details',
     family: 'disclosure',
     export: 'DisclosureDetails',
-    variant: 'tells',
-    status: 'provisional',
-    origin: ['frontend/src/components/PreValidationResultsModal.tsx'],
-    nearest: ['disclosure.details-plain', 'card.list-fold'],
-    note: 'grey, closed at first, an arrow, small words after the title',
-    specimen: () => (
-      <DisclosureDetails variant="tells" summary="Older against younger" note="one each" count={1}>
-        <span>Detail</span>
-      </DisclosureDetails>
-    ),
-  },
-  {
-    id: 'disclosure.details-plain',
-    family: 'disclosure',
-    export: 'DisclosureDetails',
-    variant: 'plain',
     status: 'provisional',
     origin: ['frontend/src/pages/summer/SolverDebugPage/DrillDownDrawer.tsx'],
     nearest: ['disclosure.section'],
     note: 'muted box, uppercase summary',
     specimen: () => (
-      <DisclosureDetails variant="plain" summary="Config snapshot">
+      <DisclosureDetails summary="Config snapshot">
         <span>Detail</span>
       </DisclosureDetails>
     ),

@@ -48,6 +48,12 @@ const PINNED: ReadonlyArray<readonly [ButtonLook, string]> = [
     'solidTextSm',
     'text-primary-foreground inline-flex items-center gap-2 rounded-lg px-4 py-1.5 text-sm transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50',
   ],
+  ['openRow', 'hover:bg-muted/50 text-left text-[13.5px] leading-5'],
+  ['pickRow', 'enabled:hover:bg-card/70 rounded-lg px-2 py-1 text-left text-[13.5px] leading-5'],
+  [
+    'pickRowOn',
+    'bg-card dark:bg-forest-800/60 rounded-lg px-2 py-1 text-left text-[13.5px] leading-5 shadow-sm',
+  ],
   ['foldRowIconXs', 'hover:bg-muted/50 flex items-center gap-3 rounded p-1 text-left'],
   [
     'detailsFoldRow',

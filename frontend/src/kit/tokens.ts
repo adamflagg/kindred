@@ -159,7 +159,7 @@ export const KIT_AMBER_NOTE = HH_AMBER_NOTE
  * warn band (`KIT_BAND_WARN`) with its amber border, and `KIT_WARN_INK` for the line's bold lead.
  */
 export const KIT_WARN_LINE = `${KIT_BAND_WARN} rounded-lg border border-amber-300 dark:border-amber-800`
-/** The strip and the count of a list a check found: `ListCard`, and `DisclosureDetails` where the list folds. */
+/** The strip and the count of a list a check found: `ListCard`. */
 export const LIST_STRIP = {
   /** Somebody must act on it. */
   stop: { strip: KIT_BAND_STOP, chip: 'red' },

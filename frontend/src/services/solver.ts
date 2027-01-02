@@ -92,6 +92,10 @@ export interface ImpossibilityReportItem {
   } | null
   detail: Record<string, unknown>
   bucket: 'material_parent' | 'immaterial_parent' | 'staff' | null
+  /** The friend as the request names them: all there is when they are not on the board. */
+  requested_name?: string | null
+  /** The answer the request was read from. */
+  wrote?: string | null
 }
 
 export interface EntirelyImpossibleMpCamper {
@@ -165,6 +169,17 @@ export interface OpposedRequests {
   ages: OpposedAges[]
 }
 
+/** A request nobody has approved or declined yet, of a camper on the board. Optimize doesn't use it. */
+export interface PendingRequest {
+  request_id: string
+  camper: { cm_id: number; name: string; grade: number; gender: string | null }
+  request_type: string
+  source_field: string
+  /** The friend it names; empty for an older or younger request. */
+  requested_name: string
+  wrote: string
+}
+
 export interface SolverLocalizationCamper {
   cm_id: number
   name: string
@@ -224,6 +239,8 @@ interface ValidationResult {
   valid: boolean
   errors: string[]
   warnings: string[]
+  /** Optimize can't place everybody. Warnings without it, such as too few beds on paper, leave the run as it is. */
+  will_stop?: boolean
   statistics: {
     total_campers: number
     total_bunks: number
@@ -240,6 +257,8 @@ interface ValidationResult {
   impossibility_report: ImpossibilityReport
   /** Only Pre-Check's own window reads it. */
   opposed_requests?: OpposedRequests
+  /** Only Pre-Check's own window reads it. */
+  pending_requests?: PendingRequest[]
 }
 
 /** Full statistics payload returned by the post-check validation endpoint. */
@@ -342,6 +361,8 @@ export interface ValidationStatistics {
 // Shared cache type for the pre-check query — written by PreValidateRequestsButton
 // (via queryClient.setQueryData) and read by ValidateBunkingButton's useQuery.
 // Exporting the inferred return type keeps the writer and reader locked together.
+/** What Pre-Check's window reads. */
+export type PreCheckResults = ValidationResult
 export type PreCheckCacheValue = Awaited<ReturnType<typeof solverService.preValidateRequests>>
 
 interface BunkingValidationResult {

@@ -303,6 +303,8 @@ const buttonId = (key: ButtonLook) => `button.${kebab(key)}`
 const SIBLING: Partial<Record<ButtonLook, ButtonLook>> = {
   hubActive: 'hubIdle',
   hubIdle: 'hubActive',
+  pickRow: 'pickRowOn',
+  pickRowOn: 'pickRow',
   smallNoteFull: 'smallNoteCut',
   smallNoteCut: 'smallNoteFull',
   primaryLinkSm: 'primaryLinkXxsRolesMatrix',
@@ -341,6 +343,9 @@ const NEAREST_KIND: ReadonlyArray<
       'inkSemibold',
       'inkTextParseAnalysisGrouped',
       'foldRowXs',
+      'openRow',
+      'pickRow',
+      'pickRowOn',
     ],
   ],
   [['KIT_BTN'], ['lodgePrimaryNav', 'loginHero', 'hubActive', 'hubIdle']],
@@ -445,13 +450,25 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     origin: [c('LockGroupActionBar.tsx')],
     note: 'filled face drawn in Summer (LockGroupActionBar)',
   },
+  openRow: {
+    origin: [c('preCheck/OpposedRows.tsx')],
+    note: 'a whole row of a list that opens (Pre-Check)',
+  },
+  pickRow: {
+    origin: [c('preCheck/PreCheckBody.tsx')],
+    note: 'a line of a list beside what it shows (Pre-Check)',
+  },
+  pickRowOn: {
+    origin: [c('preCheck/PreCheckBody.tsx')],
+    note: 'the picked line of that list (Pre-Check)',
+  },
   foldRowIconXs: {
-    origin: [c('preCheck/OpposedRows.tsx'), c('LockGroupPanel.tsx')],
+    origin: [c('LockGroupPanel.tsx')],
     note: 'icon face drawn in Summer (LockGroupPanel)',
   },
   detailsFoldRow: {
-    origin: [c('PostValidationResultsModal.tsx'), c('PreValidationResultsModal.tsx')],
-    note: 'text or link face drawn in Summer (PostValidationResultsModal and 1 more)',
+    origin: [c('PostValidationResultsModal.tsx')],
+    note: 'text or link face drawn in Summer (PostValidationResultsModal)',
   },
   nameLinkWrap: {
     origin: [c('RequestRowDesktop.tsx')],

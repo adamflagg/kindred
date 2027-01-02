@@ -42,6 +42,11 @@ export const BUTTON_LOOK = {
     'bg-card/95 shadow-lodge-sm touch-manipulation rounded-xl p-2 backdrop-blur-sm sm:hidden',
   solidTextSm:
     'text-primary-foreground inline-flex items-center gap-2 rounded-lg px-4 py-1.5 text-sm transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50',
+  // A whole row that opens, and a line of a list where one is picked (Pre-Check).
+  openRow: 'hover:bg-muted/50 text-left text-[13.5px] leading-5',
+  pickRow: 'enabled:hover:bg-card/70 rounded-lg px-2 py-1 text-left text-[13.5px] leading-5',
+  pickRowOn:
+    'bg-card dark:bg-forest-800/60 rounded-lg px-2 py-1 text-left text-[13.5px] leading-5 shadow-sm',
   foldRowIconXs: 'hover:bg-muted/50 flex items-center gap-3 rounded p-1 text-left',
   detailsFoldRow:
     'text-muted-foreground hover:text-foreground hover:bg-muted/30 flex items-center justify-between px-5 py-3 text-sm transition-colors',

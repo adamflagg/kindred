@@ -288,7 +288,7 @@ export default function RequestReviewPanel({
     },
     []
   )
-  // The Sessions page's "N review" number links here with ?status=pending. The list opens on Pending alone,
+  // The Sessions page's "N review" number, and Pre-Check, link here with ?status=pending. The list opens on Pending alone,
   // whatever it was last filtered to, so it holds the requests the number counted.
   const [searchParams, setSearchParams] = useSearchParams()
   const openOnPending = searchParams.get('status') === 'pending'
@@ -309,6 +309,8 @@ export default function RequestReviewPanel({
     setExpandedRows(new Set())
     setBulkConfirm(null)
   }
+  // Pre-Check links here too, from the same session, when the tab may have been open before with other filters.
+  if (openOnPending && filters !== DEFAULT_FILTERS) setFilters(DEFAULT_FILTERS)
   const stillThisSession = useStillShown(storageKey)
 
   // Persist filters to localStorage on changes. Sort state is intentionally

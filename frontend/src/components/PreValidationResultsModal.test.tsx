@@ -1,12 +1,13 @@
-// frontend/src/components/PreValidationResultsModal.test.tsx
-import { render, screen, fireEvent, within } from '@testing-library/react'
-import { describe, it, expect, vi } from 'vitest'
-import PreValidationResultsModal from './PreValidationResultsModal'
-import { KIT_OK_BG, KIT_OK_INK } from '../kit/tokens'
+/** Pre-Check's window: every check on the left, the picked one on the right (ruled Jan 1, 2027, 460 and 461). */
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ImpossibilityReportItem, PendingRequest } from '../services/solver'
 import { makeImpossibilityReport } from '../test/impossibilityReport'
 import { makeNotePair, makePair, makeSide, TOBIAS } from '../test/opposedRequests'
 import { unpairedLight } from '../test/unpairedLight'
 import { weakInk } from '../test/weakInk'
+import PreValidationResultsModal from './PreValidationResultsModal'
 
 vi.mock('./CamperDetailsPanel', () => ({
   default: ({ camperId, onClose }: { camperId: string; onClose: () => void }) => (
@@ -18,1338 +19,494 @@ vi.mock('./CamperDetailsPanel', () => ({
     />
   ),
 }))
-
-// BunkRequestProvider runs useQuery against PocketBase; in tests we don't
-// boot the real provider — wrap children in a marker div instead so we can
-// also assert the panel mounts inside the provider.
+// The real provider asks PocketBase. The marker shows that the panel stands inside it.
 vi.mock('../providers/BunkRequestProvider', () => ({
-  BunkRequestProvider: ({
-    sessionCmId,
-    children,
-  }: {
-    sessionCmId: number
-    children: React.ReactNode
-  }) => (
-    <div data-testid="bunk-request-provider" data-session-cm-id={sessionCmId}>
-      {children}
+  BunkRequestProvider: (p: { sessionCmId: number; children: React.ReactNode }) => (
+    <div data-testid="bunk-request-provider" data-session-cm-id={p.sessionCmId}>
+      {p.children}
     </div>
   ),
 }))
 
-const noopSessionLookup = () => undefined
+const BOARD = 1000001
+const ALL_GENDER = 1000002
+type Results = Parameters<typeof PreValidationResultsModal>[0]['results']
 
-const baseStatistics = {
-  total_campers: 30,
+const statistics = {
+  total_campers: 41,
   total_bunks: 4,
   total_capacity: 48,
-  total_requests: 25,
-  campers_with_requests: 18,
-  campers_without_requests: 12,
+  total_requests: 52,
+  campers_with_requests: 31,
+  campers_without_requests: 10,
+  capacity_breakdown: {
+    boys: { campers: 20, beds: 24, sufficient: true },
+    girls: { campers: 21, beds: 24, sufficient: true },
+    ag: { campers: 0, beds: 0, sufficient: true },
+  },
 }
-
-const baseResults = {
+const results = (over: Partial<Results> = {}): Results => ({
   valid: true,
   errors: [],
   warnings: [],
-  statistics: baseStatistics,
-  impossibility_report: makeImpossibilityReport({
-    total_impossible: 0,
-    affected_campers: 0,
-    by_reason: {},
-    flat: [],
-  }),
-}
+  will_stop: false,
+  statistics,
+  impossibility_report: makeImpossibilityReport(),
+  opposed_requests: { pairs: [], ages: [] },
+  pending_requests: [],
+  ...over,
+})
 
-const oneImpossibleItem = {
-  request_id: 'r1',
-  reason_code: 'grade_compatibility',
-  reason_message: 'Emma and Riley Sam span 2 grade levels',
+const person = (cm_id: number, name: string, gender: string, grade: number) => ({
+  cm_id,
+  name,
+  gender,
+  grade,
+  session_cm_id: BOARD,
+})
+const JASPER = person(1, 'Jasper Delacroix', 'M', 5)
+const QUENTIN = person(2, 'Quentin Wickersham', 'M', 7)
+const NKECHI = person(3, 'Nkechi Figueroa', 'F', 5)
+
+const request = (
+  reason_code: string,
+  over: Partial<ImpossibilityReportItem> = {}
+): ImpossibilityReportItem => ({
+  request_id: `r-${reason_code}`,
+  reason_code,
+  reason_message: '',
   request_type: 'bunk_with',
-  requester: { cm_id: 1, name: 'Emma', grade: 3, gender: 'F' },
-  requestee: { cm_id: 2, name: 'Riley Sam', grade: 5, gender: 'F' },
-  detail: { gap: 2, max_gap_allowed: 1 },
-  bucket: 'material_parent' as const,
+  source_field: 'bunk_request_form',
+  requester: JASPER,
+  requestee: QUENTIN,
+  detail: {},
+  bucket: 'material_parent',
+  requested_name: 'Quentin Wickersham',
+  wrote: 'Quentin W., our neighbor',
+  ...over,
+})
+/** The report over these requests. `nothing`: the campers none of whose family requests can be done. */
+function report(items: ImpossibilityReportItem[], ...nothing: (typeof JASPER)[]) {
+  const by_reason: Record<string, ImpossibilityReportItem[]> = {}
+  for (const item of items) (by_reason[item.reason_code] ??= []).push(item)
+  return makeImpossibilityReport({
+    by_reason,
+    flat: items,
+    mp_campers_entirely_impossible: nothing.map((camper) => ({ ...camper, reason_codes: [] })),
+  })
 }
+const pending = (over: Partial<PendingRequest> = {}): PendingRequest => ({
+  request_id: 'p1',
+  camper: JASPER,
+  request_type: 'bunk_with',
+  source_field: 'bunk_request_form',
+  requested_name: 'Ravi Almquist',
+  wrote: 'Ravi, or anybody from his school',
+  ...over,
+})
 
-const resultsWithImpossibility = {
-  valid: true,
-  errors: [],
-  warnings: [],
-  statistics: baseStatistics,
-  impossibility_report: makeImpossibilityReport({
-    total_impossible: 1,
-    affected_campers: 2,
-    by_reason: {
-      grade_compatibility: [oneImpossibleItem],
-    },
-    flat: [oneImpossibleItem],
-  }),
+const onOpenPending = vi.fn()
+const onClose = vi.fn()
+beforeEach(() => vi.clearAllMocks())
+function open(over: Partial<Results> = {}, sessionCmId = BOARD) {
+  render(
+    <PreValidationResultsModal
+      isOpen
+      onClose={onClose}
+      results={results(over)}
+      onOpenPending={onOpenPending}
+      sessionCmId={sessionCmId}
+    />
+  )
+  return screen.getByRole('dialog')
 }
+const head = () => screen.getByTestId('dialog-head')
+const list = () => screen.getByRole('navigation')
+const shown = () => screen.getByTestId('pre-check-picked')
+const check = (name: string | RegExp) => within(list()).getByRole('button', { name })
+const pick = (name: string | RegExp) => userEvent.click(check(name))
+const headings = () =>
+  within(list())
+    .getAllByRole('heading')
+    .map((heading) => heading.textContent)
 
-describe('PreValidationResultsModal: the note when no request is impossible', () => {
-  it("wears the kit's good colours, which have a dark side", () => {
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen
-        onClose={() => {}}
-        results={baseResults}
-        sessionLookup={noopSessionLookup}
-      />
-    )
-    const note = screen.getByText('No impossible requests found for this scenario.')
-    expect(note).toHaveClass(...`${KIT_OK_BG} ${KIT_OK_INK}`.split(' '))
-    expect(note.className).not.toMatch(/bg-green-50|text-green-800/)
-  })
-})
-
-describe('PreValidationResultsModal — staff modal updates (D1-D5)', () => {
-  it('wishes that cannot come true do not stop "Ready to Run!"', () => {
-    const results = {
-      valid: true,
-      errors: [],
-      warnings: [],
-      statistics: {
-        total_campers: 10,
-        total_bunks: 2,
-        total_capacity: 20,
-        total_requests: 5,
-        campers_with_requests: 8,
-        campers_without_requests: 2,
-      },
-      impossibility_report: makeImpossibilityReport({
-        total_impossible: 1,
-        affected_campers: 1,
-        by_reason: { grade_compatibility: [oneImpossibleItem] },
-        flat: [oneImpossibleItem],
-      }),
-    }
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen
-        onClose={() => {}}
-        results={results}
-        sessionLookup={() => 'Session'}
-      />
-    )
-
-    expect(screen.getByText('Ready to Run!')).toBeInTheDocument()
-    expect(screen.getByText("Nothing to settle, 1 wish can't come true")).toBeInTheDocument()
-    expect(screen.queryByText(/heads up/i)).not.toBeInTheDocument()
-  })
-
-  it('renders "Wants older — no older peers in this session" subtext for age_pref_no_eligible_grade older case', () => {
-    const results = {
-      valid: false,
-      errors: [],
-      warnings: [],
-      statistics: {
-        total_campers: 10,
-        total_bunks: 2,
-        total_capacity: 20,
-        total_requests: 5,
-        campers_with_requests: 8,
-        campers_without_requests: 2,
-      },
-      impossibility_report: makeImpossibilityReport({
-        total_impossible: 1,
-        affected_campers: 1,
-        by_reason: {
-          age_pref_no_eligible_grade: [
-            {
-              request_id: 'br_age',
-              reason_code: 'age_pref_no_eligible_grade',
-              reason_message: 'no older peer',
-              request_type: 'age_preference',
-              requester: { name: 'Olivia Chen', cm_id: 1, grade: 6, gender: 'F' },
-              requestee: null,
-              detail: {
-                direction: 'older',
-                requester_grade: 6,
-                pool_min_grade: 4,
-                pool_max_grade: 6,
-              },
-              bucket: 'material_parent' as const,
-            },
-          ],
-        },
-        flat: [],
-      }),
-    }
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen
-        onClose={() => {}}
-        results={results}
-        sessionLookup={() => 'Session'}
-      />
-    )
-
-    expect(screen.getByText(/Wants older/)).toBeInTheDocument()
-    expect(screen.getByText(/no older peers in this session/)).toBeInTheDocument()
-  })
-
-  it('renders "Wants younger — no younger peers in this session" subtext for age_pref_no_eligible_grade younger case', () => {
-    const results = {
-      valid: false,
-      errors: [],
-      warnings: [],
-      statistics: {
-        total_campers: 10,
-        total_bunks: 2,
-        total_capacity: 20,
-        total_requests: 5,
-        campers_with_requests: 8,
-        campers_without_requests: 2,
-      },
-      impossibility_report: makeImpossibilityReport({
-        total_impossible: 1,
-        affected_campers: 1,
-        by_reason: {
-          age_pref_no_eligible_grade: [
-            {
-              request_id: 'br_age_y',
-              reason_code: 'age_pref_no_eligible_grade',
-              reason_message: 'no younger peer',
-              request_type: 'age_preference',
-              requester: { name: 'Olivia Chen', cm_id: 1, grade: 9, gender: 'F' },
-              requestee: null,
-              detail: {
-                direction: 'younger',
-                requester_grade: 9,
-                pool_min_grade: 9,
-                pool_max_grade: 10,
-              },
-              bucket: 'material_parent' as const,
-            },
-          ],
-        },
-        flat: [],
-      }),
-    }
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen
-        onClose={() => {}}
-        results={results}
-        sessionLookup={() => 'Session'}
-      />
-    )
-
-    expect(screen.getByText(/Wants younger/)).toBeInTheDocument()
-    expect(screen.getByText(/no younger peers in this session/)).toBeInTheDocument()
-  })
-
-  it('renders cross_session subtext with sessionLookup-resolved session name', () => {
-    const results = {
-      valid: false,
-      errors: [],
-      warnings: [],
-      statistics: {
-        total_campers: 10,
-        total_bunks: 2,
-        total_capacity: 20,
-        total_requests: 5,
-        campers_with_requests: 8,
-        campers_without_requests: 2,
-      },
-      impossibility_report: makeImpossibilityReport({
-        total_impossible: 1,
-        affected_campers: 1,
-        by_reason: {
-          cross_session: [
-            {
-              request_id: 'br_xs',
-              reason_code: 'cross_session',
-              reason_message: 'different sessions',
-              request_type: 'bunk_with',
-              requester: { name: 'Olivia Chen', cm_id: 10, grade: 4, gender: 'F' },
-              requestee: { name: 'Samuel Johnson', cm_id: 11, grade: 4, gender: 'F' },
-              detail: { requester_session: 1000001, requestee_session: 1000002 },
-              bucket: 'material_parent' as const,
-            },
-          ],
-        },
-        flat: [],
-      }),
-    }
-    const sessionLookup = (cm: number) => (cm === 1000002 ? 'Pioneer Period' : 'Starter Camp')
-
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen
-        onClose={() => {}}
-        results={results}
-        sessionLookup={sessionLookup}
-      />
-    )
-
-    expect(screen.getByText(/Pioneer Period/)).toBeInTheDocument()
-    expect(screen.getByText(/Samuel Johnson/)).toBeInTheDocument()
-  })
-
-  it('cross-gender pair shows requester gender on top line and requestee grade in subtext', () => {
-    const results = {
-      valid: false,
-      errors: [],
-      warnings: [],
-      statistics: {
-        total_campers: 10,
-        total_bunks: 2,
-        total_capacity: 20,
-        total_requests: 5,
-        campers_with_requests: 8,
-        campers_without_requests: 2,
-      },
-      impossibility_report: makeImpossibilityReport({
-        total_impossible: 1,
-        affected_campers: 1,
-        by_reason: {
-          pair_no_shared_bunk: [
-            {
-              request_id: 'br_cg',
-              reason_code: 'pair_no_shared_bunk',
-              reason_message: 'cross gender',
-              request_type: 'bunk_with',
-              requester: { name: 'Samuel Johnson', cm_id: 40, grade: 5, gender: 'M' },
-              requestee: { name: 'Emma Johnson', cm_id: 41, grade: 7, gender: 'F' },
-              detail: { requester_gender: 'M', requestee_gender: 'F', session: 1000001 },
-              bucket: 'material_parent' as const,
-            },
-          ],
-        },
-        flat: [],
-      }),
-    }
-
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen
-        onClose={() => {}}
-        results={results}
-        sessionLookup={() => undefined}
-      />
-    )
-
-    // Top line shows requester's gender — used to be only name + grade.
-    // Name is now a click-through button; check the assembled text via parent element.
-    expect(screen.getByRole('button', { name: /Samuel Johnson/ })).toBeInTheDocument()
+describe('the left side', () => {
+  it('lists every check in its part, also the ones that found nothing', () => {
+    open()
+    expect(headings()).toEqual([
+      'Can stop the solver',
+      'To decide',
+      "Can't be done",
+      'Good to know',
+    ])
     expect(
-      screen.getByText((_, el) => el?.textContent === 'Samuel Johnson (M) · 5th')
-    ).toBeInTheDocument()
-    // Subtext surfaces requestee gender (in parens, right next to name) and
-    // grade (short "Xth" form) — staff scan name → gender → grade left-to-right.
-    // Name is now a click-through button; check assembled text via parent.
-    expect(screen.getByRole('button', { name: /Emma Johnson/ })).toBeInTheDocument()
-    expect(screen.getByText((_, el) => el?.textContent === 'Emma Johnson (F)')).toBeInTheDocument()
+      within(list())
+        .getAllByRole('button')
+        .map((button) => button.textContent)
+    ).toEqual([
+      'Room in the cabinsenough',
+      'Together and apartnone',
+      'Requests still pendingnone',
+      'Gets nothing they asked fornone',
+      'Friend not in this sessionnone',
+      'Grades too far apartnone',
+      'Boy and girlnone',
+      'One is in all-gendernone',
+      'No older or younger kidsnone',
+      'No camper namednone',
+      'Note against the formnone',
+      'Older and younger kidsnone',
+    ])
+    expect(head()).toHaveTextContent('Ready to runAll 12 checks found nothing')
+    expect(shown()).toHaveTextContent('Nothing is in the way. Optimize can run.')
   })
 
-  it('renders not_bunk_with subtext with negative wording (not "wants to bunk with")', () => {
-    const results = {
-      valid: false,
-      errors: [],
-      warnings: [],
-      statistics: {
-        total_campers: 10,
-        total_bunks: 2,
-        total_capacity: 20,
-        total_requests: 5,
-        campers_with_requests: 8,
-        campers_without_requests: 2,
-      },
-      impossibility_report: makeImpossibilityReport({
-        total_impossible: 1,
-        affected_campers: 1,
-        by_reason: {
-          grade_compatibility: [
-            {
-              request_id: 'br_nb',
-              reason_code: 'grade_compatibility',
-              reason_message: 'gap too wide',
-              request_type: 'not_bunk_with',
-              requester: { name: 'Emma Johnson', cm_id: 30, grade: 5, gender: 'F' },
-              requestee: { name: 'Olivia Chen', cm_id: 31, grade: 8, gender: 'F' },
-              detail: {},
-              bucket: 'material_parent' as const,
-            },
-          ],
-        },
-        flat: [],
-      }),
-    }
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen
-        onClose={() => {}}
-        results={results}
-        sessionLookup={() => undefined}
-      />
-    )
-
-    // Verb must reflect the negative request type — never the positive "bunk with".
-    expect(screen.queryByText(/\bbunk with\b(?! )/i)).not.toBeInTheDocument()
-    // Should mention Olivia and use language that fits a "don't bunk with" request.
-    expect(screen.getByText(/Olivia Chen/)).toBeInTheDocument()
-    expect(screen.getByText(/don['’]t bunk with/i)).toBeInTheDocument()
+  it('opens the beds of a clean board, and nothing else that is clean', async () => {
+    open()
+    expect(check(/Together and apart/)).toBeDisabled()
+    await pick(/Room in the cabins/)
+    expect(shown()).toHaveTextContent('Boys✓20 / 24 bedsGirls✓21 / 24 beds')
+    expect(shown()).not.toHaveTextContent('All-gender')
   })
 
-  it('renders pair_no_shared_bunk subtext with no compatible cabin context', () => {
-    const results = {
-      valid: false,
-      errors: [],
-      warnings: [],
-      statistics: {
-        total_campers: 10,
-        total_bunks: 2,
-        total_capacity: 20,
-        total_requests: 5,
-        campers_with_requests: 8,
-        campers_without_requests: 2,
-      },
-      impossibility_report: makeImpossibilityReport({
-        total_impossible: 1,
-        affected_campers: 1,
-        by_reason: {
-          pair_no_shared_bunk: [
-            {
-              request_id: 'br_gender',
-              reason_code: 'pair_no_shared_bunk',
-              reason_message: 'no shared bunk',
-              request_type: 'bunk_with',
-              requester: { name: 'Samuel Johnson', cm_id: 20, grade: 5, gender: 'M' },
-              requestee: { name: 'Olivia Chen', cm_id: 21, grade: 5, gender: 'F' },
-              detail: { requester_gender: 'M', requestee_gender: 'F', session: 1000001 },
-              bucket: 'material_parent' as const,
-            },
-          ],
-        },
-        flat: [],
-      }),
-    }
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen
-        onClose={() => {}}
-        results={results}
-        sessionLookup={() => 'Session'}
-      />
-    )
-
-    expect(screen.getByText(/Olivia Chen/)).toBeInTheDocument()
-    expect(screen.getByText(/not AG session/)).toBeInTheDocument()
+  it('says beside each heading how soon to do it, when something was found under it', () => {
+    open({
+      opposed_requests: { pairs: [makePair(), makeNotePair()], ages: [] },
+      impossibility_report: report([request('grade_compatibility')]),
+    })
+    expect(headings()).toEqual([
+      'Can stop the solver',
+      'To decideBest done first',
+      "Can't be doneIgnored by solver",
+      'Good to knowNo action needed',
+    ])
+    expect(check(/Together and apart/)).toHaveTextContent(/apart1$/)
+    expect(check(/Grades too far apart/)).toHaveTextContent(/apart1$/)
   })
 
-  it('folds the wishes that cannot come true, closed at first', () => {
-    const results = {
-      valid: false,
-      errors: [],
-      warnings: [],
-      statistics: {
-        total_campers: 10,
-        total_bunks: 2,
-        total_capacity: 20,
-        total_requests: 5,
-        campers_with_requests: 8,
-        campers_without_requests: 2,
-      },
-      impossibility_report: makeImpossibilityReport({
-        total_impossible: 1,
-        affected_campers: 1,
-        by_reason: {
-          grade_compatibility: [
-            {
-              request_id: 'br_g',
-              reason_code: 'grade_compatibility',
-              reason_message: '',
-              request_type: 'bunk_with',
-              requester: { name: 'A', cm_id: 1, grade: 3, gender: 'F' },
-              requestee: { name: 'B', cm_id: 2, grade: 5, gender: 'F' },
-              detail: {},
-              bucket: 'material_parent' as const,
-            },
-          ],
-        },
-        flat: [],
-      }),
-    }
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen
-        onClose={() => {}}
-        results={results}
-        sessionLookup={() => 'Session'}
-      />
-    )
-
-    // Modal renders via createPortal into document.body; query there
-    const detailsEls = document.querySelectorAll('details')
-    expect(detailsEls).toHaveLength(1)
-    expect(detailsEls[0]).toHaveTextContent("Wishes that can't come true")
-    expect(detailsEls[0]).not.toHaveAttribute('open')
+  it('says nothing beside To decide for notes that wait: they are advice', () => {
+    open({ pending_requests: [pending({ source_field: 'internal_notes' })] })
+    expect(headings()).toContain('To decide')
+    expect(check(/Requests still pending/)).toHaveTextContent(/^Requests still pending$/)
   })
 })
 
-describe('PreValidationResultsModal — staff-only view', () => {
-  it('shows empty-state banner when no impossibilities', () => {
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen={true}
-        onClose={() => {}}
-        results={baseResults}
-        sessionLookup={noopSessionLookup}
-      />
-    )
-    expect(screen.getByText(/no impossible requests/i)).toBeInTheDocument()
+describe('room in the cabins', () => {
+  const SHORT = "The planned cabins can't hold everyone enrolled. Girls: 27 enrolled, 24 beds."
+  const few = { ...statistics, capacity_breakdown: { ...statistics.capacity_breakdown } }
+  few.capacity_breakdown.girls = { campers: 27, beds: 24, sufficient: false }
+
+  it('that stops the run comes before everything else', () => {
+    const words = `${SHORT} Optimize will stop: the girls don't fit even with 13 in every cabin.`
+    open({
+      will_stop: true,
+      warnings: [words],
+      statistics: few,
+      opposed_requests: { pairs: [makePair()], ages: [] },
+    })
+    expect(head()).toHaveTextContent('Optimize will stopThere is also 1 pair to decide.')
+    expect(screen.getByTestId('dialog-head-icon')).toHaveClass('bg-red-500')
+    expect(headings().slice(0, 2)).toEqual(['Can stop the solverFix first', 'To decide'])
+    expect(within(list()).getByText('Fix first').className).toMatch(/text-red-/)
+    expect(shown()).toHaveTextContent(words)
+    expect(shown()).toHaveTextContent('3 over')
+    expect(screen.getByText(words).className).toContain('red')
   })
 
-  it('renders grouped section for grade_compatibility with friendly label', () => {
-    const results = {
-      ...baseResults,
-      impossibility_report: makeImpossibilityReport({
-        total_impossible: 1,
-        affected_campers: 2,
-        by_reason: {
-          grade_compatibility: [
-            {
-              ...oneImpossibleItem,
-              requester: { cm_id: 1, name: 'Liam Garcia', grade: 3, gender: 'F' },
-              requestee: { cm_id: 2, name: 'Riley Sam', grade: 5, gender: 'F' },
-            },
-          ],
-        },
-        flat: [],
-      }),
+  it('that is only short of beds is a warning: the run goes on', () => {
+    open({ warnings: [SHORT], statistics: few })
+    expect(head()).toHaveTextContent('Ready to run, with a warning')
+    expect(headings()[0]).toBe('Can stop the solver')
+    expect(screen.getByText(SHORT).className).toContain('amber')
+    expect(screen.getByText('3 over').className).toContain('amber')
+    expect(check(/Room in the cabins/)).not.toHaveTextContent('enough')
+  })
+
+  it('that boys and girls share says so where only both together are too many', () => {
+    const capacity_breakdown = {
+      boys: { campers: 16, beds: 24, sufficient: false },
+      girls: { campers: 9, beds: 24, sufficient: false },
+      ag: { campers: 0, beds: 0, sufficient: true },
     }
-
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen={true}
-        onClose={() => {}}
-        results={results}
-        sessionLookup={noopSessionLookup}
-      />
-    )
-    expect(screen.getByText(/grade range too wide/i)).toBeInTheDocument()
-    expect(screen.getByText(/Liam Garcia/)).toBeInTheDocument()
-    expect(screen.getByText(/Riley Sam/)).toBeInTheDocument()
+    open({ warnings: [SHORT], statistics: { ...statistics, capacity_breakdown } })
+    expect(within(shown()).getAllByText('shared beds')).toHaveLength(2)
   })
 
-  it('renders friendly label + subtext for target_not_in_solver (requestee is null)', () => {
-    const results = {
-      ...baseResults,
-      impossibility_report: makeImpossibilityReport({
-        total_impossible: 1,
-        affected_campers: 1,
-        by_reason: {
-          target_not_in_solver: [
-            {
-              request_id: 'br_ghost',
-              reason_code: 'target_not_in_solver',
-              reason_message: 'requested camper not enrolled',
-              request_type: 'bunk_with',
-              requester: { name: 'Emma Johnson', cm_id: 30, grade: 5, gender: 'F' },
-              requestee: null,
-              detail: { requested_person_cm_id: 99999 },
-              bucket: 'material_parent' as const,
-            },
-          ],
-        },
-        flat: [],
-      }),
-    }
-
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen
-        onClose={() => {}}
-        results={results}
-        sessionLookup={noopSessionLookup}
-      />
-    )
-
-    // Section header uses the friendly label, never the raw snake_case code.
-    expect(screen.queryByText('target_not_in_solver')).not.toBeInTheDocument()
-    expect(screen.getByText(/friend not enrolled/i)).toBeInTheDocument()
-    // Subtext explains the situation even though requestee is null — staff get
-    // an actionable line instead of a bare requester name.
-    expect(screen.getByText(/isn['’]t enrolled in this session/i)).toBeInTheDocument()
-  })
-
-  it('leaves a self_conflict to the pair it belongs to, and names no code (#1446)', () => {
-    const results = {
-      ...baseResults,
-      impossibility_report: makeImpossibilityReport({
-        total_impossible: 2,
-        affected_campers: 1,
-        by_reason: {
-          self_conflict: [
-            {
-              request_id: 'r_bw',
-              reason_code: 'self_conflict',
-              reason_message:
-                "Emma Johnson has both a 'bunk_with' and a 'not_bunk_with' request toward Liam Garcia",
-              request_type: 'bunk_with',
-              requester: { cm_id: 1, name: 'Emma Johnson', grade: 6, gender: 'F' },
-              requestee: { cm_id: 2, name: 'Liam Garcia', grade: 6, gender: 'M' },
-              detail: {
-                conflicting_request_id: 'r_nbw',
-                requested_person_cm_id: 2,
-                this_type: 'bunk_with',
-                conflicting_type: 'not_bunk_with',
-              },
-              bucket: 'material_parent' as const,
-            },
-          ],
-        },
-        flat: [],
-      }),
-    }
-
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen
-        onClose={() => {}}
-        results={results}
-        sessionLookup={noopSessionLookup}
-      />
-    )
-
-    expect(screen.queryByText('self_conflict')).not.toBeInTheDocument()
-    expect(screen.queryByText(/contradicting requests/i)).not.toBeInTheDocument()
-    expect(screen.queryByText(/Liam Garcia/)).not.toBeInTheDocument()
-  })
-
-  it('does not render cluster_grade_compatibility reason code (clusters removed)', () => {
-    // clusters field is no longer part of ImpossibilityReport; this verifies
-    // the modal renders cleanly with no cluster-related output
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen={true}
-        onClose={() => {}}
-        results={baseResults}
-        sessionLookup={noopSessionLookup}
-      />
-    )
-    expect(screen.queryByText(/group spans too many grades/i)).not.toBeInTheDocument()
-  })
-
-  it('does not render reason codes (staff-only view)', () => {
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen={true}
-        onClose={() => {}}
-        results={resultsWithImpossibility}
-        sessionLookup={noopSessionLookup}
-      />
-    )
-    expect(screen.queryByText('grade_compatibility')).not.toBeInTheDocument()
-  })
-
-  it('does not render admin tabs (staff-only view)', () => {
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen={true}
-        onClose={() => {}}
-        results={resultsWithImpossibility}
-        sessionLookup={noopSessionLookup}
-      />
-    )
-    expect(screen.queryByRole('tab', { name: /by reason/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('tab', { name: /flat table/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('tab', { name: /json/i })).not.toBeInTheDocument()
-  })
-
-  it('renders impossibility section only once in the DOM (no duplicate)', () => {
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen={true}
-        onClose={() => {}}
-        results={resultsWithImpossibility}
-        sessionLookup={noopSessionLookup}
-      />
-    )
-    const friendlyLabels = screen.getAllByText(/grade range too wide/i)
-    expect(friendlyLabels).toHaveLength(1)
+  it('names an error the server found', () => {
+    open({ valid: false, will_stop: true, errors: ['Session has no bunks configured.'] })
+    expect(head()).toHaveTextContent('Optimize will stop')
+    expect(shown()).toHaveTextContent('Session has no bunks configured.')
   })
 })
 
-describe('PreValidationResultsModal — entirely-impossible MP campers', () => {
-  it('marks the campers with no other wish, with action hints by reason code', () => {
-    const results = {
-      ...baseResults,
-      impossibility_report: makeImpossibilityReport({
-        total_impossible: 2,
-        affected_campers: 2,
-        by_reason: {
-          target_not_in_solver: [
-            {
-              ...oneImpossibleItem,
-              request_id: 'a',
-              reason_code: 'target_not_in_solver',
-              requester: { cm_id: 1, name: 'Emma Johnson', grade: 5, gender: 'F' },
-              requestee: null,
-            },
-          ],
-          grade_compatibility: [
-            {
-              ...oneImpossibleItem,
-              request_id: 'b',
-              requester: { cm_id: 2, name: 'Liam Garcia', grade: 6, gender: 'M' },
-            },
-          ],
-        },
-        flat: [],
-        mp_campers_entirely_impossible: [
-          {
-            cm_id: 1,
-            name: 'Emma Johnson',
-            grade: 5,
-            gender: 'F',
-            reason_codes: ['target_not_in_solver'],
-            session_cm_id: 1000001,
-          },
-          {
-            cm_id: 2,
-            name: 'Liam Garcia',
-            grade: 6,
-            gender: 'M',
-            reason_codes: ['grade_compatibility'],
-            session_cm_id: 1000001,
-          },
-        ],
-      }),
-    }
-
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen
-        onClose={() => {}}
-        results={results}
-        sessionLookup={noopSessionLookup}
-      />
-    )
-
-    expect(screen.getByText('2 campers have no other')).toBeInTheDocument()
-    expect(screen.getAllByText('no other wish')).toHaveLength(2)
-    expect(screen.getByText(/Emma Johnson/)).toBeInTheDocument()
-    expect(
-      screen.getByText(/check enrollment — requested camper not on roster/)
-    ).toBeInTheDocument()
-    expect(screen.getByText(/Liam Garcia/)).toBeInTheDocument()
-    expect(
-      screen.getByText(/grade gap too wide — confirm priority with the family/)
-    ).toBeInTheDocument()
-  })
-
-  it('marks nobody when the rollup is empty', () => {
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen
-        onClose={() => {}}
-        results={resultsWithImpossibility}
-        sessionLookup={noopSessionLookup}
-      />
-    )
-    expect(screen.getByText("Wishes that can't come true")).toBeInTheDocument()
-    expect(screen.queryByText(/no other/)).not.toBeInTheDocument()
-  })
-})
-
-describe('PreValidationResultsModal — per-reason hint copy', () => {
-  const renderWithMpCamper = (reasonCodes: string[]) => {
-    const results = {
-      ...baseResults,
-      impossibility_report: makeImpossibilityReport({
-        total_impossible: reasonCodes.length,
-        affected_campers: 1,
-        by_reason: Object.fromEntries(
-          reasonCodes.map((reason_code) => [
-            reason_code,
-            [
-              {
-                ...oneImpossibleItem,
-                reason_code,
-                source_field: 'bunk_request_form',
-                requester: { cm_id: 100, name: 'Emma Johnson', grade: 4, gender: 'F' },
-              },
-            ],
-          ])
-        ),
-        flat: [],
-        mp_campers_entirely_impossible: [
-          {
-            cm_id: 100,
-            name: 'Emma Johnson',
-            grade: 4,
-            gender: 'F',
-            reason_codes: reasonCodes,
-            session_cm_id: 1000001,
-          },
-        ],
-      }),
-    }
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen
-        onClose={() => {}}
-        results={results}
-        sessionLookup={noopSessionLookup}
-      />
-    )
-  }
-
-  it.each([
-    ['target_not_in_solver', 'check enrollment — requested camper not on roster'],
-    ['grade_compatibility', 'grade gap too wide — confirm priority with the family'],
-    ['cross_session', 'requested friend is in a different session — confirm intent'],
-    ['pair_no_shared_bunk', 'cross-gender request — confirm with the family'],
+describe("requests that can't be done", () => {
+  it.each<[string, string, Partial<ImpossibilityReportItem>, string]>([
+    [
+      'grade_compatibility',
+      'Grades too far apart',
+      {},
+      'asked for Quentin Wickersham (M) 7th2 grades apart',
+    ],
+    [
+      'pair_no_shared_bunk',
+      'Boy and girl',
+      { requestee: NKECHI },
+      'asked for Nkechi Figueroa (F) 5tha boy and a girl',
+    ],
+    [
+      'cross_session',
+      'One is in all-gender',
+      { detail: { requester_session: BOARD, requestee_session: ALL_GENDER } },
+      'asked for Quentin Wickersham (M) 7thQuentin is in all-gender',
+    ],
+    [
+      'cross_session',
+      'One is in all-gender',
+      { detail: { requester_session: ALL_GENDER, requestee_session: BOARD } },
+      'asked for Quentin Wickersham (M) 7thJasper is in all-gender',
+    ],
+    [
+      'target_not_in_solver',
+      'Friend not in this session',
+      { requestee: null, requested_name: 'Gustavo Zapata' },
+      'asked for Gustavo Zapata',
+    ],
     [
       'age_pref_no_eligible_grade',
-      'no peers in the requested direction — preference may not be met',
+      'No older or younger kids',
+      {
+        request_type: 'age_preference',
+        requestee: null,
+        detail: { direction: 'older', pool_min_grade: 3, pool_max_grade: 5 },
+      },
+      'asked for older kids 5th is the highest grade here',
     ],
-    ['malformed', 'request is missing a name — needs parent resubmission'],
-  ])('renders the hint for reason code %s', (code, expectedHint) => {
-    renderWithMpCamper([code])
-    expect(screen.getByText(new RegExp(expectedHint))).toBeInTheDocument()
+    [
+      'age_pref_no_eligible_grade',
+      'No older or younger kids',
+      { request_type: 'age_preference', requestee: null, detail: { direction: 'younger' } },
+      'asked for younger kids no other boys here',
+    ],
+    [
+      'malformed',
+      'No camper named',
+      { requestee: null, wrote: 'His two friends\nfrom last year' },
+      'wrote “His two friends / from last year”',
+    ],
+    [
+      'grade_compatibility',
+      'Grades too far apart',
+      { source_field: 'bunking_notes', bucket: 'staff' },
+      'a note asks for Quentin Wickersham',
+    ],
+    [
+      'grade_compatibility',
+      'Grades too far apart',
+      { request_type: 'not_bunk_with' },
+      'asked not to be with Quentin Wickersham',
+    ],
+  ])('%s %#', async (code, name, over, words) => {
+    open({ impossibility_report: report([request(code, over)]) })
+    expect(head()).toHaveTextContent("Ready to run1 request can't be done.")
+    expect(within(shown()).getByRole('heading')).toHaveTextContent(name)
+    expect(shown()).toHaveTextContent(`Jasper Delacroix (M) 5th${words}`)
   })
 
-  it('joins hints for multi-reason campers with " / "', () => {
-    renderWithMpCamper(['grade_compatibility', 'cross_session'])
-    expect(
-      screen.getByText(
-        /grade gap too wide — confirm priority with the family \/ requested friend is in a different session — confirm intent/
-      )
-    ).toBeInTheDocument()
+  it('stands under every reason it has, and is counted once', async () => {
+    const two = { requester: NKECHI, request_id: 'same' }
+    open({
+      impossibility_report: report([
+        request('grade_compatibility', two),
+        request('pair_no_shared_bunk', two),
+      ]),
+    })
+    expect(head()).toHaveTextContent("1 request can't be done.")
+    expect(shown()).toHaveTextContent('2 grades apart')
+    expect(shown()).not.toHaveTextContent('a girl and a boy')
+    await userEvent.click(screen.getByRole('button', { name: 'Next: Boy and girl' }))
+    expect(shown()).toHaveTextContent('a girl and a boy')
   })
 
-  it('falls back to a generic hint for unknown reason codes', () => {
-    renderWithMpCamper(['some_brand_new_code'])
-    expect(screen.getByText(/review request/)).toBeInTheDocument()
+  it('a camper who gets nothing has one row, with each request, why not and what to do', async () => {
+    open({
+      impossibility_report: report(
+        [
+          request('grade_compatibility', { request_id: 'a' }),
+          request('target_not_in_solver', {
+            request_id: 'b',
+            requestee: null,
+            requested_name: 'Ravi Almquist',
+          }),
+          request('malformed', {
+            request_id: 'n',
+            bucket: 'staff',
+            source_field: 'internal_notes',
+          }),
+        ],
+        JASPER
+      ),
+    })
+    expect(head()).toHaveTextContent(
+      "1 camper gets nothing they asked for. 3 requests can't be done."
+    )
+    expect(shown()).toHaveTextContent('Gets nothing they asked for')
+    expect(within(shown()).getAllByRole('button', { name: /Jasper/ })).toHaveLength(1)
+    expect(shown()).toHaveTextContent(
+      'asked for Quentin Wickersham (M) 7th2 grades apartAsk the family for another friend.'
+    )
+    expect(shown()).toHaveTextContent(
+      'asked for Ravi Almquistnot in this sessionSee if Ravi is still coming.'
+    )
+    await pick(/Grades too far apart/)
+    expect(shown()).toHaveTextContent('gets nothing')
+    await pick(/No camper named/)
+    expect(shown()).not.toHaveTextContent('gets nothing')
+  })
+
+  it('leaves a form against itself to its pair, and the age dropdown out', () => {
+    open({
+      impossibility_report: report([
+        request('self_conflict'),
+        request('age_pref_no_eligible_grade', { source_field: 'socialize_with' }),
+      ]),
+    })
+    expect(head()).toHaveTextContent('All 12 checks found nothing')
+  })
+
+  it('names a camper who is not on the board by number, without empty brackets', () => {
+    open({
+      impossibility_report: report([
+        request('malformed', { requester: { cm_id: 999 }, requestee: null }),
+      ]),
+    })
+    expect(screen.getByRole('button', { name: /#999/ })).toBeInTheDocument()
+    expect(shown().textContent).toMatch(/#999 \?/)
+    expect(shown().textContent).not.toMatch(/undefined|\(\s*\)/)
+  })
+
+  it.each([
+    [/Jasper/, '1'],
+    [/Quentin/, '2'],
+  ])('opens the panel of %s, for this session', async (name, id) => {
+    open({ impossibility_report: report([request('grade_compatibility')]) })
+    await userEvent.click(within(shown()).getByRole('button', { name }))
+    const panel = await screen.findByTestId('camper-details-panel')
+    expect(panel).toHaveAttribute('data-camper-id', id)
+    const provider = screen.getByTestId('bunk-request-provider')
+    expect(provider).toHaveAttribute('data-session-cm-id', String(BOARD))
+    expect(provider).toContainElement(panel)
   })
 })
 
-describe('PreValidationResultsModal — click-through to CamperDetailsPanel', () => {
-  const resultsWithRedSectionAndYellow = {
-    ...baseResults,
-    impossibility_report: makeImpossibilityReport({
-      total_impossible: 2,
-      affected_campers: 2,
-      by_reason: {
-        grade_compatibility: [oneImpossibleItem],
-        cross_session: [
+describe('requests still pending', () => {
+  const four = [
+    pending(),
+    pending({ request_id: 'p2', request_type: 'age_preference', wrote: 'Girls who like to read' }),
+    pending({
+      request_id: 'p3',
+      request_type: 'not_bunk_with',
+      source_field: 'staff_not_bunk_with',
+      requested_name: 'Marcus Adeyemi',
+    }),
+    pending({ request_id: 'p4', source_field: 'bunking_notes', requested_name: 'Katya Novak' }),
+  ]
+
+  it('are named by where they stand, and the ones from notes only counted', () => {
+    open({ pending_requests: four })
+    expect(head()).toHaveTextContent('Ready to run3 requests still wait.')
+    expect(check(/Requests still pending/)).toHaveTextContent(/pending3$/)
+    expect(shown()).toHaveTextContent("Optimize doesn't use them until somebody approves them.")
+    expect(shown()).toHaveTextContent('From the form 2')
+    expect(shown()).toHaveTextContent('Jasper Delacroix (M) 5th asked for Ravi Almquist')
+    expect(shown()).toHaveTextContent('Jasper Delacroix (M) 5th an age: “Girls who like to read”')
+    expect(shown()).toHaveTextContent('Staff’s “not bunk with” 1')
+    expect(shown()).toHaveTextContent('Jasper Delacroix (M) 5th not with Marcus Adeyemi')
+    expect(shown()).toHaveTextContent('From notes 1Notes are advice only.')
+    expect(shown()).not.toHaveTextContent('Katya')
+  })
+
+  it('open on the Requests tab', async () => {
+    open({ pending_requests: four })
+    await userEvent.click(screen.getByRole('button', { name: 'Open Pending' }))
+    expect(onOpenPending).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('the window', () => {
+  it('opens on what waits, whatever else was found, and Next goes down the list', async () => {
+    open({
+      pending_requests: [pending()],
+      impossibility_report: report([request('grade_compatibility')], JASPER),
+      opposed_requests: { pairs: [makeNotePair()], ages: [] },
+    })
+    const title = () => within(shown()).getByRole('heading').textContent
+    expect(title()).toBe('Requests still pending')
+    for (const next of [
+      'Gets nothing they asked for',
+      'Grades too far apart',
+      'Note against the form',
+    ]) {
+      await userEvent.click(screen.getByRole('button', { name: `Next: ${next}` }))
+      expect(title()).toBe(next)
+    }
+    expect(screen.queryByRole('button', { name: /^Next/ })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('has the numbers of the board on top', () => {
+    open()
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      '41campers4cabins48beds52requests from 31 campers'
+    )
+  })
+
+  it.each([
+    ['1 pair to decide', 'amber', { opposed_requests: { pairs: [makePair()], ages: [] } }],
+    ['Ready to run', 'forest', {}],
+  ])('"%s" is a serif title on %s', (title, colour, over) => {
+    open(over)
+    expect(within(head()).getByRole('heading', { name: title })).toHaveClass('font-display')
+    expect(head().className).toMatch(new RegExp(`(^|\\s)from-${colour}-`))
+    expect(within(head()).getByTestId('dialog-head-icon')).toHaveClass(`bg-${colour}-500`)
+  })
+
+  it('has no word too weak, too small or without a dark colour, on any check', async () => {
+    const window = open({
+      will_stop: true,
+      warnings: ['Too few beds.'],
+      pending_requests: [pending(), pending({ request_id: 'n', source_field: 'internal_notes' })],
+      opposed_requests: {
+        pairs: [makePair({ friend_group: 3 }), makeNotePair()],
+        ages: [
           {
-            ...oneImpossibleItem,
-            request_id: 'r2',
-            reason_code: 'cross_session',
-            requester: { cm_id: 500, name: 'Olivia Chen', grade: 6, gender: 'F' },
-            requestee: null,
+            camper: TOBIAS,
+            sides: [
+              makeSide('o', 'age_preference', 'bunk_request_form', { direction: 'older' }),
+              makeSide('y', 'age_preference', 'socialize_with', { direction: 'younger' }),
+            ],
+            code: 'form_counts',
+            friend_first: false,
           },
         ],
       },
-      flat: [oneImpossibleItem],
-      mp_campers_entirely_impossible: [
-        {
-          cm_id: 500,
-          name: 'Olivia Chen',
-          grade: 6,
-          gender: 'F',
-          reason_codes: ['cross_session'],
-          session_cm_id: 1000001,
-        },
-      ],
-    }),
-  }
-
-  it('opens the panel for a camper with no other wish when their name is clicked', async () => {
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen
-        onClose={() => {}}
-        results={resultsWithRedSectionAndYellow}
-        sessionLookup={noopSessionLookup}
-      />
-    )
-    expect(screen.queryByTestId('camper-details-panel')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /Olivia Chen/ }))
-    const panel = await screen.findByTestId('camper-details-panel')
-    expect(panel).toHaveAttribute('data-camper-id', '500')
-  })
-
-  it('opens the panel for a yellow-section requester when their name is clicked', async () => {
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen
-        onClose={() => {}}
-        results={resultsWithRedSectionAndYellow}
-        sessionLookup={noopSessionLookup}
-      />
-    )
-    fireEvent.click(screen.getByRole('button', { name: /Emma/ }))
-    expect(await screen.findByTestId('camper-details-panel')).toHaveAttribute('data-camper-id', '1')
-  })
-
-  it('opens the panel for a yellow-section requestee when their name is clicked', async () => {
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen
-        onClose={() => {}}
-        results={resultsWithRedSectionAndYellow}
-        sessionLookup={noopSessionLookup}
-      />
-    )
-    fireEvent.click(screen.getByRole('button', { name: /Riley Sam/ }))
-    expect(await screen.findByTestId('camper-details-panel')).toHaveAttribute('data-camper-id', '2')
-  })
-
-  it('wraps CamperDetailsPanel in a session-scoped BunkRequestProvider (#1464 regression)', () => {
-    render(
-      <PreValidationResultsModal
-        isOpen
-        sessionCmId={1234567}
-        onClose={() => {}}
-        results={resultsWithRedSectionAndYellow}
-        sessionLookup={noopSessionLookup}
-      />
-    )
-    // Pre-existing test data uses cm_id=500; click and assert the panel is
-    // wrapped inside a BunkRequestProvider keyed to the modal's session.
-    fireEvent.click(screen.getByRole('button', { name: /Olivia Chen/ }))
-    const provider = screen.getByTestId('bunk-request-provider')
-    expect(provider).toHaveAttribute('data-session-cm-id', '1234567')
-    expect(provider).toContainElement(screen.getByTestId('camper-details-panel'))
-  })
-
-  it('renders the requestee as plain text (not a button) when requestee is null', () => {
-    const targetMissingItem = {
-      request_id: 'r_missing',
-      reason_code: 'target_not_in_solver',
-      reason_message: 'friend not enrolled',
-      request_type: 'bunk_with',
-      requester: { cm_id: 7, name: 'Riley Sam', grade: 4, gender: 'M' },
-      requestee: null,
-      detail: { requested_name: 'Phantom Friend' },
-      bucket: 'material_parent' as const,
+      impossibility_report: report(
+        [
+          request('grade_compatibility'),
+          request('malformed', { requestee: null }),
+          request('target_not_in_solver', { requestee: null }),
+        ],
+        JASPER
+      ),
+    })
+    const all = within(list())
+      .getAllByRole('button')
+      .filter((button) => !button.hasAttribute('disabled'))
+    expect(all).toHaveLength(9)
+    for (const button of all) {
+      await userEvent.click(button)
+      expect(weakInk(window)).toEqual([])
+      expect(unpairedLight(window)).toEqual([])
     }
-    const results = {
-      ...baseResults,
-      impossibility_report: makeImpossibilityReport({
-        total_impossible: 1,
-        affected_campers: 1,
-        by_reason: { target_not_in_solver: [targetMissingItem] },
-        flat: [targetMissingItem],
-      }),
-    }
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen
-        onClose={() => {}}
-        results={results}
-        sessionLookup={noopSessionLookup}
-      />
-    )
-    expect(screen.getByRole('button', { name: /Riley Sam/ })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Phantom Friend/ })).not.toBeInTheDocument()
-  })
-})
-
-describe('PreValidationResultsModal — defense-in-depth immaterial filter (Group 65 #1537)', () => {
-  it('filters immaterial age-pref rows from the AGE_PREFERENCE details list', () => {
-    // Simulate a backend regression where by_reason contains a socialize_with
-    // age-pref row (immaterial) alongside a bunk_with row (material).
-    // The modal must suppress the immaterial row even if the backend sends it.
-    const results = {
-      valid: false,
-      errors: [],
-      warnings: [],
-      statistics: {
-        total_campers: 10,
-        total_bunks: 2,
-        total_capacity: 20,
-        total_requests: 5,
-        campers_with_requests: 8,
-        campers_without_requests: 2,
-      },
-      impossibility_report: makeImpossibilityReport({
-        total_impossible: 2,
-        affected_campers: 2,
-        by_reason: {
-          age_pref_no_eligible_grade: [
-            {
-              request_id: 'r1',
-              reason_code: 'age_pref_no_eligible_grade',
-              reason_message: 'no eligible grade',
-              request_type: 'age_preference',
-              source_field: 'socialize_with',
-              requester: { cm_id: 101, name: 'Immaterial Camper', grade: 6, gender: 'F' },
-              requestee: null,
-              detail: { direction: 'older', pool_max_grade: 6 },
-              bucket: 'immaterial_parent' as const,
-            },
-            {
-              request_id: 'r2',
-              reason_code: 'age_pref_no_eligible_grade',
-              reason_message: 'no eligible grade',
-              request_type: 'age_preference',
-              source_field: 'bunk_with',
-              requester: { cm_id: 102, name: 'Material Camper', grade: 6, gender: 'F' },
-              requestee: null,
-              detail: { direction: 'younger', pool_min_grade: 6 },
-              bucket: 'material_parent' as const,
-            },
-          ],
-        },
-        flat: [],
-      }),
-    }
-
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen
-        onClose={() => {}}
-        results={results}
-        sessionLookup={() => undefined}
-      />
-    )
-
-    // Only the material bunk_with row should render
-    expect(screen.getByRole('button', { name: /Material Camper/ })).toBeInTheDocument()
-    // The immaterial socialize_with row must be suppressed
-    expect(screen.queryByRole('button', { name: /Immaterial Camper/ })).not.toBeInTheDocument()
-  })
-})
-
-describe('PreValidationResultsModal — off-roster requester (kindred#2689)', () => {
-  it('falls back to "#<cm_id>" and never renders "undefinedth" when requester is the one-key fallback dict', () => {
-    // Python's impossibility.py emits requester={"cm_id": ...} (no name/grade/
-    // gender) when the requester person isn't in the solver's roster.
-    const offRosterItem = {
-      request_id: 'r_off_roster',
-      reason_code: 'malformed',
-      reason_message: 'bunk_with request is missing requestee_id.',
-      request_type: 'bunk_with',
-      requester: { cm_id: 999 },
-      requestee: null,
-      detail: {},
-      bucket: 'material_parent' as const,
-    }
-    const results = {
-      ...baseResults,
-      impossibility_report: makeImpossibilityReport({
-        total_impossible: 1,
-        affected_campers: 1,
-        by_reason: { malformed: [offRosterItem] },
-        flat: [offRosterItem],
-      }),
-    }
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen
-        onClose={() => {}}
-        results={results}
-        sessionLookup={noopSessionLookup}
-      />
-    )
-    // Identifiable fallback, not a blank name.
-    expect(screen.getByRole('button', { name: /#999/ })).toBeInTheDocument()
-    // Never the literal "undefinedth" produced by ordinalGrade(undefined).
-    expect(screen.queryByText(/undefinedth/)).not.toBeInTheDocument()
-  })
-
-  it('renders no empty parentheses and marks the unknown grade "?"', () => {
-    // The first fix removed "undefinedth" but left the gender parenthetical and
-    // its separator rendering unconditionally, so an off-roster requester read
-    // "#999 () · " -- empty parens and a dangling middot. kindred#2692 scan.
-    const offRosterItem = {
-      request_id: 'r_off_roster',
-      reason_code: 'malformed',
-      reason_message: 'bunk_with request is missing requestee_id.',
-      request_type: 'bunk_with',
-      requester: { cm_id: 999 },
-      requestee: null,
-      detail: {},
-      bucket: 'material_parent' as const,
-    }
-    const results = {
-      ...baseResults,
-      impossibility_report: makeImpossibilityReport({
-        total_impossible: 1,
-        affected_campers: 1,
-        by_reason: { malformed: [offRosterItem] },
-        flat: [offRosterItem],
-      }),
-    }
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen
-        onClose={() => {}}
-        results={results}
-        sessionLookup={noopSessionLookup}
-      />
-    )
-    // The modal portals out of the render container, so query the document.
-    const text = document.body.textContent ?? ''
-    // No empty gender parenthetical.
-    expect(text).not.toMatch(/\(\s*\)/)
-    // The unknown grade says so, using the app-wide convention from
-    // utils/gradeUtils.ts (19 non-test consumers), not a silent blank.
-    expect(text).toMatch(/#999\s*·\s*\?/)
-  })
-})
-
-// Owner, 2026-12-23 (#2942): staff adjust the cabins after a plan exists, so too few beds is one quiet warning.
-describe('PreValidationResultsModal: too few beds', () => {
-  const SHORT = "The planned cabins can't hold everyone enrolled. Boys: 97 enrolled, 96 beds."
-
-  it('is one amber line, with the beds still in the details and nothing red', () => {
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen
-        onClose={() => {}}
-        results={{
-          valid: true,
-          errors: [],
-          warnings: [SHORT],
-          statistics: {
-            total_campers: 107,
-            total_bunks: 9,
-            total_capacity: 108,
-            total_requests: 5,
-            campers_with_requests: 5,
-            campers_without_requests: 102,
-            capacity_breakdown: {
-              boys: { campers: 97, beds: 96, sufficient: false },
-              girls: { campers: 10, beds: 12, sufficient: true },
-            },
-          },
-          impossibility_report: makeImpossibilityReport({ total_impossible: 0 }),
-        }}
-        sessionLookup={() => 'Session'}
-      />
-    )
-    expect(screen.getByText('1 thing to review')).toBeInTheDocument()
-    expect(screen.getByText(SHORT).parentElement?.className).toContain('amber')
-    expect(screen.queryByText('Capacity Issues')).not.toBeInTheDocument()
-
-    fireEvent.click(screen.getByText('Details for nerds'))
-    expect(screen.getByText('1 over').className).toContain('amber')
-    expect(screen.getByText('97 / 96')).toBeInTheDocument()
-    expect(screen.queryByText(/must be resolved/)).not.toBeInTheDocument()
-  })
-
-  it('says the beds are shared where only boys and girls together are too many for them', () => {
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen
-        onClose={() => {}}
-        results={{
-          valid: true,
-          errors: [],
-          warnings: [
-            "The planned cabins can't hold everyone enrolled. Boys and girls together: 25 enrolled, 24 beds.",
-          ],
-          statistics: {
-            total_campers: 25,
-            total_bunks: 2,
-            total_capacity: 24,
-            total_requests: 5,
-            campers_with_requests: 5,
-            campers_without_requests: 20,
-            capacity_breakdown: {
-              boys: { campers: 16, beds: 24, sufficient: false },
-              girls: { campers: 9, beds: 24, sufficient: false },
-            },
-          },
-          impossibility_report: makeImpossibilityReport({ total_impossible: 0 }),
-        }}
-        sessionLookup={() => 'Session'}
-      />
-    )
-    fireEvent.click(screen.getByText('Details for nerds'))
-    expect(screen.getAllByText('shared beds')).toHaveLength(2)
-    expect(screen.queryByText(/over$/)).not.toBeInTheDocument()
-  })
-})
-
-describe('PreValidationResultsModal in dark mode', () => {
-  it('gives the tick and the count over, beside each area, a dark colour', () => {
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen
-        onClose={() => {}}
-        results={{
-          ...resultsWithImpossibility,
-          statistics: {
-            ...baseStatistics,
-            capacity_breakdown: {
-              boys: { campers: 97, beds: 96, sufficient: false },
-              girls: { campers: 10, beds: 12, sufficient: true },
-              ag: { campers: 4, beds: 6, sufficient: true },
-            },
-          },
-        }}
-        sessionLookup={noopSessionLookup}
-      />
-    )
-    fireEvent.click(screen.getByText('Details for nerds'))
-    const marks = [...screen.getAllByText('✓'), screen.getByText('1 over')]
-    expect(marks).toHaveLength(3)
-    expect(marks.flatMap(unpairedLight)).toEqual([])
-  })
-})
-
-describe('PreValidationResultsModal, every word readable in both themes', () => {
-  const person = (cm_id: number, name: string, gender: string, grade: number) => ({
-    cm_id,
-    name,
-    gender,
-    grade,
-  })
-  const request = (
-    request_id: string,
-    reason_code: string,
-    detail = {},
-    requestee: unknown = person(9, 'Tariq Castellanos', 'M', 8)
-  ) => ({
-    request_id,
-    reason_code,
-    reason_message: 'x',
-    request_type: 'bunk_with',
-    requester: person(8, 'Bianca Quesada', 'F', 5),
-    requestee,
-    detail,
-    bucket: 'material_parent' as const,
-  })
-  const open = () => {
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen
-        onClose={() => {}}
-        results={{
-          valid: false,
-          errors: ['No cabins are set up.'],
-          warnings: ['Too few beds.'],
-          opposed_requests: {
-            pairs: [makePair({ friend_group: 3 }), makeNotePair()],
-            ages: [
-              {
-                camper: TOBIAS,
-                sides: [
-                  makeSide('o', 'age_preference', 'bunk_request_form', { direction: 'older' }),
-                  makeSide('y', 'age_preference', 'socialize_with', { direction: 'younger' }),
-                ],
-                code: 'form_counts',
-                friend_first: false,
-              },
-            ],
-          },
-          statistics: {
-            ...baseStatistics,
-            capacity_breakdown: {
-              boys: { campers: 97, beds: 96, sufficient: false },
-              girls: { campers: 10, beds: 12, sufficient: true },
-              ag: { campers: 4, beds: 6, sufficient: true },
-            },
-          },
-          impossibility_report: makeImpossibilityReport({
-            total_impossible: 7,
-            mp_campers_entirely_impossible: [
-              {
-                ...person(7, 'Quiana Voss', 'F', 4),
-                reason_codes: ['cross_session'],
-                session_cm_id: 1000001,
-              },
-            ],
-            by_reason: {
-              grade_compatibility: [request('a', 'grade_compatibility')],
-              cross_session: [request('b', 'cross_session', { requestee_session: 1000002 })],
-              pair_no_shared_bunk: [request('c', 'pair_no_shared_bunk')],
-              age_pref_no_eligible_grade: [
-                {
-                  ...request(
-                    'd',
-                    'age_pref_no_eligible_grade',
-                    { direction: 'older', pool_max_grade: 5 },
-                    null
-                  ),
-                  source_field: 'share_bunk_with',
-                },
-              ],
-              malformed: [request('e', 'malformed', {}, null)],
-              target_not_in_solver: [request('f', 'target_not_in_solver', {}, null)],
-              self_conflict: [request('g', 'self_conflict', { conflicting_type: 'not_bunk_with' })],
-            },
-          } as never),
-        }}
-        sessionLookup={noopSessionLookup}
-      />
-    )
-    fireEvent.click(screen.getByText('Details for nerds'))
-    return screen.getByRole('dialog')
-  }
-
-  it('sets no word too weak or too small in light mode', () => {
-    expect(weakInk(open())).toEqual([])
-  })
-
-  it('gives every card, word and label a dark colour', () => {
-    expect(unpairedLight(open())).toEqual([])
-  })
-
-  it('sets the beds of an area, and the figures under them, in bold ink', () => {
-    open()
-    for (const figure of ['97 / 96', '10 / 12', '4 / 6'])
-      expect(screen.getByText(figure)).toHaveClass('font-semibold', 'text-foreground')
-  })
-})
-
-// The owner, Dec 27: "why did we make the headers less cool or w/e with the serif font and color bg?"
-describe('PreValidationResultsModal, the top of the window', () => {
-  it.each([
-    ['Heads Up', 'amber', { ...baseResults, warnings: ['Too few beds.'] }],
-    ['Ready to Run!', 'forest', baseResults],
-  ])('"%s" is a serif title on %s', (title, colour, results) => {
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen
-        onClose={() => {}}
-        results={results}
-        sessionLookup={noopSessionLookup}
-      />
-    )
-    const top = screen.getByTestId('dialog-head')
-    expect(within(top).getByRole('heading', { name: title })).toHaveClass('font-display')
-    expect(top.className).toMatch(new RegExp(`(^|\\s)from-${colour}-`))
-    expect(within(top).getByTestId('dialog-head-icon')).toHaveClass(`bg-${colour}-500`)
   })
 })

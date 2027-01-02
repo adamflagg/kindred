@@ -1,6 +1,7 @@
 /** Pre-Check's window lists the requests that go against each other, and settles them on a click. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -18,7 +19,6 @@ vi.mock('../services/solver', () => ({ solverService: { preValidateRequests: moc
 vi.mock('../hooks/useApiWithAuth', () => ({
   useApiWithAuth: () => ({ fetchWithAuth: mocks.fetchWithAuth }),
 }))
-vi.mock('../hooks/useSessionList', () => ({ useSessionList: () => ({ data: [] }) }))
 vi.mock('../hooks/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: () => mocks.canManage.value }),
 }))
@@ -60,8 +60,7 @@ import { makeNotePair, makePair, makeSide, TOBIAS, WALTER } from '../test/oppose
 import type { OpposedAges, OpposedPair } from '../services/solver'
 import PreValidateRequestsButton from './PreValidateRequestsButton'
 
-const WARN =
-  "As long as staff's line stands, Optimize may have to loosen its rules for the whole board."
+const WARN = "While staff's “not bunk with” stands, Optimize may loosen its rules for everybody."
 
 const reply = (pairs: OpposedPair[], ages: OpposedAges[] = [], more: object = {}) => ({
   valid: true,
@@ -80,18 +79,6 @@ const reply = (pairs: OpposedPair[], ages: OpposedAges[] = [], more: object = {}
   ...more,
 })
 
-const impossible = (request_id: string, reason_code: string) => ({
-  request_id,
-  reason_code,
-  reason_message: '',
-  request_type: 'bunk_with',
-  source_field: 'bunk_request_form',
-  requester: { cm_id: 14, name: 'Pilar Birdsong', grade: 5, gender: 'F' },
-  requestee: { cm_id: 15, name: 'Bianca Quesada', grade: 7, gender: 'F' },
-  detail: {},
-  bucket: 'material_parent' as const,
-})
-
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.check.mockReset()
@@ -100,18 +87,33 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 
+function Address() {
+  const { pathname, search } = useLocation()
+  return <span data-testid="address">{`${pathname}${search}`}</span>
+}
+
 async function open(...replies: unknown[]) {
   for (const one of replies) mocks.check.mockResolvedValueOnce(one)
   const onFailed = vi.fn()
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <PreValidateRequestsButton
-        sessionCmId={1000001}
-        year={2026}
-        scenarioId="sc1"
-        lockedBunkCmIds={[5]}
-        onFailed={onFailed}
-      />
+      <MemoryRouter initialEntries={['/summer/session/2/bunks?year=2026']}>
+        <Address />
+        <Routes>
+          <Route
+            path="/summer/session/:sessionId/*"
+            element={
+              <PreValidateRequestsButton
+                sessionCmId={1000001}
+                year={2026}
+                scenarioId="sc1"
+                lockedBunkCmIds={[5]}
+                onFailed={onFailed}
+              />
+            }
+          />
+        </Routes>
+      </MemoryRouter>
     </QueryClientProvider>
   )
   await userEvent.click(screen.getByRole('button', { name: /Pre-Check/ }))
@@ -125,28 +127,26 @@ const head = () => screen.getByTestId('dialog-head')
 describe('a pair that waits for an answer', () => {
   it("shows both answers of Tobias's own record: whose, which day, the words, and what Optimize does", async () => {
     await open(reply([makePair()]))
-    expect(head()).toHaveTextContent('1 pair to settle')
-    expect(head()).toHaveTextContent('Asked for and kept apart at the same time')
+    expect(head()).toHaveTextContent('1 pair to decide')
     const pair = row(PAIR)
     expect(pair).toHaveTextContent(
       "TogetherTobias's form, Apr 21: Walter R. and Stellan, all in the same band"
     )
     expect(within(pair).getByText('Walter R.').tagName).toBe('MARK')
     expect(pair).toHaveTextContent(
-      'ApartDo NOT Share Bunk With, on Tobias, Apr 24: Walter Ravenscroft'
+      "ApartStaff's “not bunk with” on Tobias, Apr 24: Walter Ravenscroft"
     )
     expect(pair).toHaveTextContent(
-      'Optimize keeps them apart, unless a family would then get none of its wishes.'
+      'If you leave it: apart, unless a family would then get nothing it asked for.'
     )
-    expect(pair).toHaveTextContent(WARN)
-    expect(screen.queryByText(/No conflicts found/)).not.toBeInTheDocument()
+    expect(screen.getByText(WARN)).toBeVisible()
   })
 
   it("says it when staff's field stands on the other camper", async () => {
     const [wish, field] = makePair().sides
     const other = { ...field!, requester_cm_id: WALTER.cm_id, requestee_cm_id: TOBIAS.cm_id }
     await open(reply([makePair({ sides: [wish!, other] })]))
-    expect(row(PAIR)).toHaveTextContent('Do NOT Share Bunk With, on Walter, Apr 24')
+    expect(row(PAIR)).toHaveTextContent("Staff's “not bunk with” on Walter, Apr 24")
   })
 
   it('says when one friend group holds both, and where they are now', async () => {
@@ -162,21 +162,35 @@ describe('a pair that waits for an answer', () => {
     expect(within(row(PAIR)).queryByRole('button', { name: 'Apart' })).not.toBeInTheDocument()
   })
 
-  it('counts pairs with errors and warnings, not notes, ages or impossible wishes', async () => {
-    const both = [impossible('a', 'grade_compatibility'), impossible('b', 'grade_compatibility')]
-    await open(
-      reply([makePair(), makeNotePair()], [], {
-        warnings: ['Too few beds.'],
-        impossibility_report: makeImpossibilityReport({
-          total_impossible: 2,
-          affected_campers: 1,
-          by_reason: { grade_compatibility: both },
-          flat: both,
-        }),
-      })
+  const other = (waiting = true) =>
+    makePair({
+      campers: [TOBIAS, { ...WALTER, cm_id: 13, name: 'Stellan Huckaby' }],
+      ...(!waiting && { code: 'one_of_two' as const }),
+    })
+
+  it('the first is open, the others are one line each, and a click opens another one', async () => {
+    await open(reply([makePair(), other()]))
+    expect(head()).toHaveTextContent('2 pairs to decide')
+    expect(row(PAIR)).toBeVisible()
+    const closed = screen.getByRole('button', { name: /Stellan Huckaby/ })
+    expect(closed).toHaveTextContent("Tobias's form: Walter R. and Stellan, all in the same band")
+    expect(closed).toHaveTextContent("Staff's “not bunk with” on Tobias: Walter Ravenscroft")
+    expect(closed).not.toHaveTextContent('Apr')
+    await userEvent.click(closed)
+    expect(row(/Stellan Huckaby/)).toBeVisible()
+    expect(screen.queryByRole('group', { name: PAIR })).not.toBeInTheDocument()
+  })
+
+  it("says once which pairs staff's field keeps apart, and nothing when there are none", async () => {
+    await open(reply([makePair(), other(false)]))
+    expect(screen.getByText(/stands, Optimize may loosen/)).toHaveTextContent(
+      "Tobias and Walter: while staff's “not bunk with” stands"
     )
-    expect(head()).toHaveTextContent('Heads Up')
-    expect(head()).toHaveTextContent('2 things to review')
+  })
+
+  it('counts pairs, not notes', async () => {
+    await open(reply([makePair(), makeNotePair()]))
+    expect(head()).toHaveTextContent('1 pair to decide')
   })
 })
 
@@ -195,12 +209,12 @@ describe('an answer', () => {
     expect(mocks.send).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(mocks.check).toHaveBeenCalledTimes(2))
     expect(mocks.check.mock.calls[1]).toEqual(mocks.check.mock.calls[0])
-    expect(screen.getByText(/Staff's line and the note declined, just now by you/)).toBeVisible()
-    expect(head()).toHaveTextContent('Ready to Run!')
-    expect(head()).toHaveTextContent('1 pair settled')
+    expect(screen.getByText(/Staff's answer and the note declined, just now by you/)).toBeVisible()
+    expect(head()).toHaveTextContent('Ready to runNothing is left to decide')
+    expect(screen.queryByText(WARN)).not.toBeInTheDocument()
   })
 
-  it("Apart declines the wish, and still warns while staff's line stands", async () => {
+  it("Apart declines the request, and still warns while staff's field stands", async () => {
     await open(reply([makePair()]), reply([]))
     await userEvent.click(within(row(PAIR)).getByRole('button', { name: 'Apart' }))
     await screen.findByText(/Tobias Jaramillo and Walter Ravenscroft: Apart\./)
@@ -208,7 +222,7 @@ describe('an answer', () => {
       ['bunk_requests', 'wish', { status: 'declined', staff_touched: true }],
     ])
     expect(screen.getByText(WARN)).toBeVisible()
-    expect(head()).toHaveTextContent('Ready to Run, with a warning')
+    expect(head()).toHaveTextContent('Ready to run, with a warning')
   })
 
   it('Undo approves the same requests again, with the staff mark they had, and the pair waits again', async () => {
@@ -222,7 +236,19 @@ describe('an answer', () => {
       status: 'resolved',
       staff_touched: true,
     })
-    expect(head()).toHaveTextContent('1 pair to settle')
+    expect(head()).toHaveTextContent('1 pair to decide')
+  })
+
+  it('opens the next pair, and Undo the same one again', async () => {
+    const second = makePair({
+      campers: [TOBIAS, { ...WALTER, cm_id: 13, name: 'Stellan Huckaby' }],
+    })
+    await open(reply([makePair(), second]), reply([second]), reply([makePair(), second]))
+    await userEvent.click(within(row(PAIR)).getByRole('button', { name: 'Apart' }))
+    expect(await screen.findByRole('group', { name: /Stellan Huckaby/ })).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(row(PAIR)).toBeVisible())
+    expect(screen.queryByRole('group', { name: /Stellan Huckaby/ })).not.toBeInTheDocument()
   })
 
   it('keeps the pair open when the save fails, says so, and reads again what is true', async () => {
@@ -239,7 +265,7 @@ describe('an answer', () => {
     await userEvent.click(within(row(PAIR)).getByRole('button', { name: 'Apart' }))
     await waitFor(() => expect(mocks.check).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(row(PAIR)).toBeInTheDocument())
-    expect(head()).toHaveTextContent('1 pair to settle')
+    expect(head()).toHaveTextContent('1 pair to decide')
   })
 
   it('a save that ends while a new check is being read makes it read again', async () => {
@@ -254,7 +280,7 @@ describe('an answer', () => {
     await userEvent.click(screen.getByRole('button', { name: /Pre-Check/ }))
     await act(async () => saveEnds())
     await act(async () => oldRead(reply([makePair()])))
-    expect(await screen.findByText(/No conflicts found/)).toBeInTheDocument()
+    expect(await screen.findByText(/Nothing is in the way/)).toBeInTheDocument()
     expect(mocks.check).toHaveBeenCalledTimes(3)
   })
 })
@@ -267,16 +293,16 @@ describe("the window with all of a camper's requests", () => {
     await waitFor(() => expect(mocks.check).toHaveBeenCalledTimes(2))
     expect(row(PAIR)).toBeInTheDocument()
     await act(async () => saved.now?.('wish'))
-    await waitFor(() => expect(head()).toHaveTextContent('Ready to Run!'))
+    await waitFor(() => expect(head()).toHaveTextContent('Ready to run'))
   })
 
   it('a settled pair goes when one of its requests is changed in there', async () => {
-    const other = makePair({
+    const second = makePair({
       campers: [TOBIAS, { ...WALTER, cm_id: 13, name: 'Stellan Huckaby' }],
       sides: makePair().sides.map((side) => ({ ...side, request_id: `other ${side.request_id}` })),
     })
-    mocks.check.mockResolvedValue(reply([other]))
-    await open(reply([makePair(), other]))
+    mocks.check.mockResolvedValue(reply([second]))
+    await open(reply([makePair(), second]))
     await userEvent.click(within(row(PAIR)).getByRole('button', { name: 'Apart' }))
     await screen.findByText(/Tobias Jaramillo and Walter Ravenscroft: Apart\./)
     await waitFor(() => expect(mocks.check).toHaveBeenCalledTimes(2))
@@ -295,8 +321,8 @@ describe("the window with all of a camper's requests", () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'close requests of Tobias Jaramillo 11 2026 wish' })
     )
-    await waitFor(() => expect(head()).toHaveTextContent('Ready to Run!'))
-    expect(screen.getByText(/No conflicts found/)).toBeInTheDocument()
+    await waitFor(() => expect(head()).toHaveTextContent('Ready to run'))
+    expect(screen.getByText(/Nothing is in the way/)).toBeInTheDocument()
   })
 
   it('opens for the other camper too, who asked nothing', async () => {
@@ -320,41 +346,67 @@ describe("the window with all of a camper's requests", () => {
   })
 })
 
-describe('what only tells stands in a fold', () => {
-  const fold = (name: string) => screen.getByText(name).closest('details')!
-
-  it('a note against a form: does not count, shows its newest line, and every line once opened', async () => {
-    await open(reply([makeNotePair()]))
-    expect(head()).toHaveTextContent('Ready to Run!')
-    const notes = fold("A note against a family's form")
-    expect(notes).not.toHaveAttribute('open')
-    expect(notes).toHaveTextContent('Optimize follows the form.')
-    await userEvent.click(within(notes).getByRole('button', { name: PAIR }))
-    const pair = row(PAIR)
-    expect(pair).toHaveTextContent('Bunking Notes, on Walter, Jun 12: Ok to keep with Tobias')
-    expect(pair).toHaveTextContent(
-      'Bunking Notes, on Walter, Apr 7, 2025: Should not be with Tobias'
+describe('the Requests tab', () => {
+  it('opens on Pending, in the season on screen, and the window closes', async () => {
+    const waiting = {
+      request_id: 'p',
+      camper: { cm_id: 11, name: 'Tobias Jaramillo', grade: 6, gender: 'M' },
+      request_type: 'bunk_with',
+      source_field: 'bunk_request_form',
+      requested_name: 'Ravi Almquist',
+      wrote: 'Ravi',
+    }
+    await open(reply([], [], { pending_requests: [waiting] }))
+    await userEvent.click(screen.getByRole('button', { name: 'Open Pending' }))
+    expect(screen.getByTestId('address')).toHaveTextContent(
+      '/summer/session/2/requests?status=pending&year=2026'
     )
-    expect(pair).toHaveTextContent('Bunking Notes, on Walter, no date: Ask again in June')
-    expect(within(pair).getByRole('button', { name: 'Together' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
-  it('the closed line shows the newest of all notes that say apart, and counts the others', async () => {
-    const newer = makeSide('newer', 'not_bunk_with', 'internal_notes', {
-      answers: [{ source_field: 'internal_notes', day: '2026-06-20', text: 'Apart again, please' }],
-    })
-    await open(reply([makeNotePair({ sides: [...makeNotePair().sides, newer] })]))
-    expect(fold("A note against a family's form")).toHaveTextContent(
-      'Internal Notes, on Tobias, Jun 20: Apart again, please (and 3 more lines)'
+  it("a name opens the camper's requests, on the one that waits", async () => {
+    const waiting = {
+      request_id: 'p',
+      camper: { cm_id: 11, name: 'Tobias Jaramillo', grade: 6, gender: 'M' },
+      request_type: 'bunk_with',
+      source_field: 'bunk_request_form',
+      requested_name: 'Ravi Almquist',
+      wrote: 'Ravi',
+    }
+    await open(reply([], [], { pending_requests: [waiting] }), reply([]))
+    await userEvent.click(screen.getByRole('button', { name: /Tobias Jaramillo/ }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'close requests of Tobias Jaramillo 11 2026 p' })
     )
+    // Answered in there: the check is clean now, and the window says so instead of an empty list.
+    expect(await screen.findByText(/Nothing is in the way/)).toBeInTheDocument()
+  })
+})
+
+describe('what is only good to know', () => {
+  const picked = () => screen.getByTestId('pre-check-picked')
+
+  it('a note against a form: closed at first, and every line with its day once opened', async () => {
+    await open(reply([makeNotePair()]))
+    expect(head()).toHaveTextContent('Ready to runNothing is left to decide')
+    expect(picked()).toHaveTextContent(
+      'Note against the formOptimize follows the form. Change one only if the note is right.'
+    )
+    expect(screen.queryByRole('group', { name: PAIR })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: PAIR }))
+    expect(row(PAIR)).toHaveTextContent('Note on Walter, Jun 12: Ok to keep with Tobias')
+    expect(row(PAIR)).toHaveTextContent('Note on Walter, Apr 7, 2025: Should not be with Tobias')
+    expect(row(PAIR)).toHaveTextContent('Note on Walter, no date: Ask again in June')
+    expect(within(row(PAIR)).getByRole('button', { name: 'Together' })).toBeInTheDocument()
   })
 
   it('a note against a note is not called a form', async () => {
     await open(reply([makeNotePair({ code: 'one_of_two' })]))
-    expect(fold('Kept apart only by a note')).not.toHaveTextContent('follows the form')
+    expect(picked()).toHaveTextContent('Kept apart only by a note')
+    expect(picked()).not.toHaveTextContent('follows the form')
   })
 
-  it('older against younger', async () => {
+  it('older and younger', async () => {
     await open(
       reply(
         [],
@@ -371,44 +423,9 @@ describe('what only tells stands in a fold', () => {
         ]
       )
     )
-    const ages = fold('Older against younger')
-    expect(ages).not.toHaveAttribute('open')
-    expect(ages).toHaveTextContent('form: older')
-    expect(ages).toHaveTextContent('dropdown: younger')
-    expect(ages).toHaveTextContent('The form counts, not the dropdown.')
-    expect(head()).toHaveTextContent('Ready to Run!')
-  })
-
-  it("wishes that can't come true: say who has no other, leave a clash to its pair, and do not stop the run", async () => {
-    const grades = impossible('a', 'grade_compatibility')
-    const clash = [impossible('wish', 'self_conflict'), impossible('no', 'self_conflict')]
-    await open(
-      reply([], [], {
-        impossibility_report: makeImpossibilityReport({
-          total_impossible: 3,
-          affected_campers: 2,
-          by_reason: { grade_compatibility: [grades], self_conflict: clash },
-          flat: [grades, ...clash],
-          mp_campers_entirely_impossible: [
-            {
-              cm_id: 14,
-              name: 'Pilar Birdsong',
-              grade: 5,
-              gender: 'F',
-              reason_codes: ['grade_compatibility'],
-              session_cm_id: 1000001,
-            },
-          ],
-        }),
-      })
-    )
-    expect(head()).toHaveTextContent('Ready to Run!')
-    expect(head()).toHaveTextContent("1 wish can't come true")
-    const wishes = fold("Wishes that can't come true")
-    expect(wishes).not.toHaveAttribute('open')
-    expect(wishes).toHaveTextContent('1 camper has no other')
-    expect(within(wishes).getAllByText('Pilar Birdsong')).toHaveLength(1)
-    expect(wishes).toHaveTextContent('no other wish')
-    expect(screen.queryByText('Contradicting requests')).not.toBeInTheDocument()
+    expect(picked()).toHaveTextContent('Older and younger kidsOne camper asked for both.')
+    expect(picked()).toHaveTextContent('Form: older kidsAge dropdown: younger kids')
+    expect(picked()).toHaveTextContent('The form counts, not the age dropdown.')
+    expect(head()).toHaveTextContent('Ready to run')
   })
 })

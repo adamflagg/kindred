@@ -363,7 +363,7 @@ describe('chip capture 03a: solver and pipeline debug', () => {
         isOpen
         onClose={() => {}}
         results={results}
-        sessionLookup={() => 'Session'}
+        onOpenPending={() => {}}
       />
     )
     expectFixture('chip', 'pre-validation-results-modal', normalisedHtml(document.body))

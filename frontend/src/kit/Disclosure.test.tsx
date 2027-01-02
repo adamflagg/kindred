@@ -146,30 +146,9 @@ describe('Disclosure', () => {
     }
   })
 
-  it('tells: a grey strip with an arrow, the small words and the count, closed by default', () => {
+  it('details: uppercase summary, closed by default, on colours that have a dark side', () => {
     const { container } = render(
-      <DisclosureDetails variant="tells" summary="Older against younger" note="one each" count={2}>
-        <p>inner</p>
-      </DisclosureDetails>
-    )
-    const el = container.querySelector('details')!
-    expect(el.hasAttribute('open')).toBe(false)
-    expectClasses(el, 'group border-border bg-card overflow-hidden rounded-xl border')
-    const sum = container.querySelector('summary')!
-    expectClasses(
-      sum,
-      'bg-muted/60 text-foreground flex cursor-pointer list-none items-center gap-2 px-3 py-1.5 text-[13.5px] leading-normal font-bold [&::-webkit-details-marker]:hidden'
-    )
-    expect(sum.textContent).toBe('Older against youngerone each2')
-    expectClasses(
-      sum.lastElementChild!,
-      `${CHIP_SHAPES.pill} ${CHIP_TONES.stone} ml-auto flex-none`
-    )
-  })
-
-  it('plain: no pill, uppercase summary, closed by default, on colours that have a dark side', () => {
-    const { container } = render(
-      <DisclosureDetails variant="plain" summary="Config snapshot">
+      <DisclosureDetails summary="Config snapshot">
         <pre>x</pre>
       </DisclosureDetails>
     )

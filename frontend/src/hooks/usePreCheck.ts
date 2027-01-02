@@ -40,7 +40,7 @@ export function pairKey(pair: OpposedPair): string {
     .join('-')
 }
 
-interface ShownPair {
+export interface ShownPair {
   pair: OpposedPair
   done?: SettledPair
 }
