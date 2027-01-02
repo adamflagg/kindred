@@ -217,9 +217,17 @@ export function headingLine(part: (typeof PARTS)[number], findings: Findings): s
   return isSaid ? part.soon : ''
 }
 
-/** Notes against notes have no form to follow. */
+/** Notes against notes, or against what a family told us, have no form to follow. */
 const isOnlyNotes = (key: CheckKey, { notes }: Findings) =>
-  key === 'notes' && notes.some(({ pair }) => pair.code !== 'likely_together')
+  key === 'notes' &&
+  notes.some(
+    ({ pair }) =>
+      pair.code !== 'likely_together' ||
+      !pair.sides.some(
+        ({ request_type, source_field }) =>
+          request_type === 'bunk_with' && source_field === 'bunk_request_form'
+      )
+  )
 
 export function checkName(key: CheckKey, findings: Findings): string {
   if (isReason(key)) return FRIENDLY_REASON_LABELS[key]

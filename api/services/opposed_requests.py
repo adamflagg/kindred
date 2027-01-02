@@ -18,7 +18,7 @@ from typing import Any
 
 from bunking.camp_time import pacific_day
 from bunking.models_v2 import DirectPerson
-from bunking.satisfaction.bucket import compute_material_request_ids
+from bunking.satisfaction.bucket import compute_material_request_ids, is_material_parent_request
 from bunking.satisfaction.request_registry import is_hard_separation
 from bunking.solver.impossibility import ImpossibilityReport
 from bunking.sync.bunk_request_processor.services.staff_note_parser import parse_multi_staff_notes
@@ -30,6 +30,8 @@ AGE = "age_preference"
 
 _NOTES = frozenset({SourceField.BUNKING_NOTES, SourceField.INTERNAL_NOTES})
 _ORDER = ("hard_apart", "neither", "one_of_two", "likely_together", "likely_apart", "locked")
+# What the Create window stores as the note when staff wrote none (CreateRequestModal.tsx).
+_NO_NOTE = "Created through admin interface"
 _STAMP = re.compile(r"([A-Za-z]{3})[a-z]*\s+(\d{1,2})\s+(\d{4})(?:\s+(\d{1,2}:\d{2}[AP]M))?")
 
 # (the camper asked about, the field): one answer as CampMinder holds it.
@@ -70,7 +72,7 @@ class Side:
     # The words this request was read from, inside the answer.
     fragment: str | None
     answers: list[Answer]
-    # Optimize throws it out, because the same family's form says the opposite.
+    # Optimize throws it out, because the same family says the opposite.
     unused: bool
     staff_touched: bool
 
@@ -81,7 +83,7 @@ class OpposedPair:
     sides: list[Side]
     # What Optimize will do, see `_pair_code`.
     code: str
-    # A form, staff's field or a request typed by staff says apart. Only notes saying it is advice.
+    # The family, on the form or typed in by hand, or staff's field says apart. Only notes saying it is advice.
     to_settle: bool
     # How many campers the friend group has that holds both.
     friend_group: int | None
@@ -92,7 +94,7 @@ class OpposedAges:
     camper: OpposedCamper
     sides: list[Side]
     code: str
-    # Neither counts because the form also names a friend who can be placed.
+    # Neither counts because the family also names a friend who can be placed.
     friend_first: bool
 
 
@@ -115,7 +117,7 @@ def _fields(row: Any) -> list[str]:
 
 
 def _in_force(requests: Iterable[Any], report: ImpossibilityReport) -> list[Any]:
-    """Approved, not merged away and possible. One that only clashes with its own family's form stays in."""
+    """Approved, not merged away and possible. One that only clashes with its own family's words stays in."""
     dead = {item.request_id for item in report.flat if item.reason_code != "self_conflict"}
     return [
         row
@@ -190,6 +192,19 @@ def _note_lines(name: str, note: str) -> list[Answer]:
     return [Answer(name, when.date().isoformat() if when else None, text) for when, text in lines]
 
 
+def _typed_in_words(row: Any) -> str:
+    """What staff wrote down when they typed in what a family told them. The request's own text is only the app's.
+
+    The sync leaves the words of a request it put behind this one in ``merged_sources``.
+    """
+    if row.source_field == SourceField.MANUAL:
+        note = getattr(row, "parse_notes", None)
+    else:
+        behind = (getattr(row, "metadata", None) or {}).get("merged_sources") or []
+        note = next((s.get("parse_notes") for s in behind if s.get("source_field") == SourceField.MANUAL), None)
+    return "" if not note or note == _NO_NOTE else note
+
+
 def _answers(row: Any, stored: Mapping[AnswerKey, str]) -> list[Answer]:
     own = row.source_field or ""
     made = pacific_day(row.created)
@@ -201,6 +216,10 @@ def _answers(row: Any, stored: Mapping[AnswerKey, str]) -> list[Answer]:
         instead = words if name == own else ""
         if name in _NOTES:
             notes += _note_lines(name, kept) or [Answer(name, None, instead)]
+        elif name == SourceField.MANUAL:
+            # Behind another request its own day is not known here.
+            day = made.isoformat() if made and name == own else None
+            found.append(Answer(name, day, _typed_in_words(row)))
         else:
             found.append(Answer(name, made.isoformat() if made else None, kept or instead))
     # Two notes behind one request: by day, whichever field a line stands in.
@@ -228,8 +247,8 @@ def _pair_code(pair: Sequence[Any], unused: Collection[str], locked: Collection[
     apart = [row for row in pair if row.request_type == APART]
     together = [row for row in pair if row.request_type == TOGETHER]
 
-    def form(rows: list[Any]) -> bool:
-        return any(row.source_field == SourceField.BUNK_REQUEST_FORM for row in rows)
+    def family(rows: list[Any]) -> bool:
+        return any(is_material_parent_request(row) for row in rows)
 
     def only_notes(rows: list[Any]) -> bool:
         return all(row.source_field in _NOTES for row in rows)
@@ -241,15 +260,16 @@ def _pair_code(pair: Sequence[Any], unused: Collection[str], locked: Collection[
         return "hard_apart"
     if any(row.id in unused for row in pair):
         return "neither"
-    if form(together) and only_notes(apart):
+    if family(together) and only_notes(apart):
         return "likely_together"
-    if form(apart) and only_notes(together):
+    if family(apart) and only_notes(together):
         return "likely_apart"
     return "one_of_two"
 
 
 def _ages_code(mine: Sequence[Any], material: Collection[str]) -> str:
-    """The form's request counts, the others never do. With a friend on the form who can be placed it does not either."""
+    """The family's request counts, on the form or typed in by hand, the others never do. With a friend of theirs who can
+    be placed it does not either."""
     counted = {row.age_preference_target for row in mine if row.id in material}
     return {0: "none_counts", 1: "form_counts"}.get(len(counted), "one_of_two")
 
@@ -308,13 +328,15 @@ def find_opposed_requests(
         # A run leaves a locked cabin as it is, and enrolment alone fills an all-gender one.
         is_placed = mine[0].requester_id not in locked and mine[0].requester_id not in all_gender
         code = _ages_code(mine, material) if is_placed else "none_counts"
-        forms = [row for row in mine if row.source_field == SourceField.BUNK_REQUEST_FORM]
+        familys = [row for row in mine if is_material_parent_request(row)]
+        # The form, then what was typed in by hand, then the others: the order a run has them in.
+        in_order = sorted(mine, key=lambda row: (row not in familys, row.source_field == SourceField.MANUAL))
         ages.append(
             OpposedAges(
                 camper=camper(mine[0].requester_id),
-                sides=[_side(row, {}, ()) for row in sorted(mine, key=lambda row: row not in forms)],
+                sides=[_side(row, {}, ()) for row in in_order],
                 code=code,
-                friend_first=is_placed and code == "none_counts" and bool(forms),
+                friend_first=is_placed and code == "none_counts" and bool(familys),
             )
         )
     ages.sort(key=lambda a: (a.code == "form_counts", a.camper.grade, a.camper.name))

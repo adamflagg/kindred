@@ -406,6 +406,13 @@ describe('what is only good to know', () => {
     expect(picked()).not.toHaveTextContent('follows the form')
   })
 
+  it('a note against what a family told us is not called a form either', async () => {
+    const [, note] = makeNotePair().sides
+    await open(reply([makeNotePair({ sides: [makeSide('told', 'bunk_with', 'manual'), note!] })]))
+    expect(picked()).toHaveTextContent('Kept apart only by a note')
+    expect(picked()).not.toHaveTextContent('follows the form')
+  })
+
   it('older and younger', async () => {
     await open(
       reply(

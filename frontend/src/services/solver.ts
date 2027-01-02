@@ -141,7 +141,7 @@ export interface OpposedSide {
   fragment: string | null
   /** One per field behind the request; a note has one per line, newest first. `day` is "2026-06-12". */
   answers: { source_field: string; day: string | null; text: string }[]
-  /** Optimize throws it out: the same form says the opposite. */
+  /** Optimize throws it out: the same family says the opposite. */
   unused: boolean
   staff_touched: boolean
 }
@@ -150,7 +150,7 @@ export interface OpposedPair {
   campers: OpposedCamper[]
   sides: OpposedSide[]
   code: 'hard_apart' | 'neither' | 'one_of_two' | 'likely_together' | 'likely_apart' | 'locked'
-  /** A form, staff's field or a request typed by staff says apart. Only notes saying it is advice. */
+  /** The family, on the form or typed in by hand, or staff's field says apart. Only notes saying it is advice. */
   to_settle: boolean
   /** How many campers are in the friend group that holds both. */
   friend_group: number | null

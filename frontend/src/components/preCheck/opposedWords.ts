@@ -23,8 +23,9 @@ const GROUP_WORDS = 'Optimize keeps them together unless you let it split groups
 
 /** Staff's own field on a camper, by the words of its question. */
 const STAFF_FIELD = "Staff's “not bunk with”"
-const STAFF_STANDS =
-  "While staff's “not bunk with” stands, Optimize may loosen its rules for everybody."
+/** What a ban that stands does to a run. `whose`: the words of `bannedBy`. */
+const banStandsWords = (whose: string) =>
+  `While ${whose} stands, Optimize may loosen its rules for everybody.`
 
 export const firstName = (name: string) => name.split(' ')[0] ?? name
 
@@ -35,38 +36,79 @@ function shortNameOf(cmId: number, campers: OpposedCamper[]): string {
   return same.length > 1 ? name : firstName(name)
 }
 
+/** What is typed in by hand is what a family told us: theirs, like their form, but its “not with” is a ban. */
+const isTypedIn = (source: string) => source === 'manual'
+const isFamilys = (source: string) => source === 'bunk_request_form' || isTypedIn(source)
+
+/** The bans families told us, where staff's own field does not say it too: then that one is named. */
+function familyBans({ sides }: OpposedPair): OpposedSide[] {
+  const apart = sides.filter((side) => side.request_type === 'not_bunk_with')
+  return apart.some((side) => side.source_field === 'staff_not_bunk_with')
+    ? []
+    : apart.filter((side) => isTypedIn(side.source_field))
+}
+
+/** The campers whose families told us “not with”, by first name. */
+const bannedBy = (pair: OpposedPair) => [
+  ...new Set(familyBans(pair).map((side) => shortNameOf(side.requester_cm_id, pair.campers))),
+]
+
+function banWords(pair: OpposedPair): string {
+  const [who, other] = bannedBy(pair)
+  if (who === undefined) return banStandsWords(STAFF_FIELD.replace(/^S/, 's'))
+  return banStandsWords(other === undefined ? `${who}'s “not with”` : "both families' “not with”")
+}
+
+/** The camper whose own family also asks for together, which the ban throws out, when nobody else asks for it. */
+function overruledBySelf(pair: OpposedPair): string | undefined {
+  const together = pair.sides.filter((side) => side.request_type === 'bunk_with')
+  const ban = familyBans(pair).find((side) =>
+    together.every((other) => other.unused && other.requester_cm_id === side.requester_cm_id)
+  )
+  return ban && shortNameOf(ban.requester_cm_id, pair.campers)
+}
+
 export function optimizeSentence(pair: OpposedPair): string {
   if (pair.code === 'locked') return IF_LEFT.locked
-  if (pair.friend_group !== null)
-    return pair.code === 'hard_apart'
-      ? "Staff's answer says apart, the friend group says together: Optimize can't do both."
-      : `They are in one friend group. ${GROUP_WORDS}`
+  if (pair.friend_group !== null) {
+    if (pair.code !== 'hard_apart') return `They are in one friend group. ${GROUP_WORDS}`
+    const [who] = bannedBy(pair)
+    return `${who === undefined ? "Staff's answer" : `${who}'s family`} says apart, the friend group says together: Optimize can't do both.`
+  }
   const unused = pair.sides.find((side) => side.unused)
   if (pair.code === 'neither' && unused)
     return `If you leave it: neither of ${shortNameOf(unused.requester_cm_id, pair.campers)}'s two answers counts.`
+  const overruled = pair.code === 'hard_apart' ? overruledBySelf(pair) : undefined
+  if (overruled !== undefined)
+    return `If you leave it: apart. Of ${overruled}'s two answers, the “not with” counts.`
   return IF_LEFT[pair.code]
 }
 
-/** Staff's own field says apart, and nobody answered Together: it still gets in the way of a run. */
-export const staffStands = (pair: OpposedPair, answer?: PairAnswer) =>
+/** Staff's own field says apart, or a family told us so, and nobody answered Together: it still gets in the way. */
+export const banStands = (pair: OpposedPair, answer?: PairAnswer) =>
   pair.code === 'hard_apart' && answer !== 'bunk_with'
 
 /** What still gets in the way of a run, before an answer or after one; null when nothing does. */
 export function warningSentence(pair: OpposedPair, answer?: PairAnswer): string | null {
-  if (staffStands(pair, answer)) return STAFF_STANDS
+  if (banStands(pair, answer)) return banWords(pair)
   return answer === 'not_bunk_with' && pair.friend_group !== null
     ? `They are still in one friend group. ${GROUP_WORDS}`
     : null
 }
 
-/** One line for all pairs staff's field keeps apart. With more pairs in the list (`of`) it says which. */
-export function staffLine(pairs: OpposedPair[], of: number): string | null {
-  if (pairs.length === 0) return null
-  if (of === 1) return STAFF_STANDS
-  const who = pairs.map(({ campers }) =>
-    campers.map((camper) => shortNameOf(camper.cm_id, campers)).join(' and ')
-  )
-  return `${who.join(', ')}: ${STAFF_STANDS.charAt(0).toLowerCase()}${STAFF_STANDS.slice(1)}`
+/** One line for all pairs a ban keeps apart, by whose it is. With more pairs in the list (`of`) it says which. */
+export function banLine(pairs: OpposedPair[], of: number): string | null {
+  const [first] = pairs
+  if (!first) return null
+  if (of === 1) return banWords(first)
+  return [...Map.groupBy(pairs, banWords)]
+    .map(([words, same]) => {
+      const who = same.map(({ campers }) =>
+        campers.map((camper) => shortNameOf(camper.cm_id, campers)).join(' and ')
+      )
+      return `${who.join(', ')}: ${words.charAt(0).toLowerCase()}${words.slice(1)}`
+    })
+    .join(' ')
 }
 
 export function agesSentence({ sides, code, friend_first }: OpposedAges): string {
@@ -74,9 +116,12 @@ export function agesSentence({ sides, code, friend_first }: OpposedAges): string
   if (code === 'none_counts')
     return `Optimize uses neither.${friend_first ? ' Their friend requests come first.' : ''}`
   const others = sides
-    .filter((side) => side.source_field !== 'bunk_request_form')
+    .filter((side) => !isFamilys(side.source_field))
     .map((side) => ageSource(side).toLowerCase())
-  return `The form counts, not the ${[...new Set(others)].join(' or ')}.`
+  const counts = sides.some((side) => side.source_field === 'bunk_request_form')
+    ? 'The form counts'
+    : 'What the family told us counts'
+  return `${counts}, not the ${[...new Set(others)].join(' or ')}.`
 }
 
 const isNote = (source: string) => source === 'bunking_notes' || source === 'internal_notes'
@@ -85,17 +130,18 @@ const isNote = (source: string) => source === 'bunking_notes' || source === 'int
 export function ageSource({ source_field }: OpposedSide): string {
   if (source_field === 'bunk_request_form') return 'Form'
   if (source_field === 'socialize_with') return 'Age dropdown'
-  return isNote(source_field) ? 'Note' : 'Request typed by staff'
+  return isNote(source_field) ? 'Note' : formatSourceField(source_field)
 }
 
 export function onlyNotes(side: OpposedSide): boolean {
   return side.source_fields.every(isNote)
 }
 
-/** Whose answer it is and where it stands: "Tobias's form", "Note on Walter". */
+/** Whose answer it is and where it stands: "Tobias's form", "Tobias's family told us", "Note on Walter". */
 function whoseAnswer(side: OpposedSide, source: string, campers: OpposedCamper[]): string {
   const who = shortNameOf(side.requester_cm_id, campers)
   if (source === 'bunk_request_form') return `${who}'s form`
+  if (isTypedIn(source)) return `${who}'s family told us`
   if (source === 'staff_not_bunk_with') return `${STAFF_FIELD} on ${who}`
   return isNote(source) ? `Note on ${who}` : `${formatSourceField(source)} on ${who}`
 }
@@ -166,7 +212,7 @@ export function declinedSides(pair: OpposedPair, answer: PairAnswer): OpposedSid
 export function settledWords(pair: OpposedPair, answer: PairAnswer): string {
   const gone = declinedSides(pair, answer).map((side) => {
     if (onlyNotes(side)) return 'the note'
-    if (!side.source_fields.includes('bunk_request_form')) return "staff's answer"
+    if (!side.source_fields.some(isFamilys)) return "staff's answer"
     const who = shortNameOf(side.requester_cm_id, pair.campers)
     return `${who}'s ${side.request_type === 'bunk_with' ? 'request' : '“not with”'}`
   })

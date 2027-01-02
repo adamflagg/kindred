@@ -17,13 +17,13 @@ import {
   ageSource,
   agesSentence,
   answerLabel,
+  banLine,
+  banStands,
   closedLine,
   flat,
   onlyNotes,
   optimizeSentence,
   settledWords,
-  staffLine,
-  staffStands,
   warningSentence,
   type PairAnswer,
 } from './opposedWords'
@@ -246,10 +246,8 @@ function SettledPairRow({
   actions: PreCheckActions
   onUndo: () => void
 }) {
-  // Staff's own field is named once, under all pairs.
-  const warning = staffStands(done.pair, done.answer)
-    ? null
-    : warningSentence(done.pair, done.answer)
+  // A ban is named once, under all pairs.
+  const warning = banStands(done.pair, done.answer) ? null : warningSentence(done.pair, done.answer)
   return (
     <div className={`px-4 py-2 ${LINE}`}>
       <div className="flex items-center gap-2">
@@ -294,8 +292,8 @@ export function PairList({
   const waiting = rows.filter(({ done }) => !done).map(({ pair }) => pairKey(pair))
   const first = opensFirst ? waiting[0] : undefined
   const openKey = clicked !== null && waiting.includes(clicked) ? clicked : first
-  const staffSays = staffLine(
-    rows.filter(({ pair, done }) => staffStands(pair, done?.answer)).map(({ pair }) => pair),
+  const banSays = banLine(
+    rows.filter(({ pair, done }) => banStands(pair, done?.answer)).map(({ pair }) => pair),
     rows.length
   )
   return (
@@ -320,12 +318,12 @@ export function PairList({
           <ClosedPair key={key} pair={pair} onOpen={() => setClicked(key)} />
         )
       })}
-      {staffSays && (
+      {banSays && (
         <p
           className={`${KIT_WARN_INK} flex items-start gap-2 px-4 py-2 text-[13px] leading-[18px]`}
         >
           <AlertTriangle className="mt-px h-4 w-4 flex-none" />
-          <span>{staffSays}</span>
+          <span>{banSays}</span>
         </p>
       )}
     </>

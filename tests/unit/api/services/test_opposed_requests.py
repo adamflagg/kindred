@@ -169,7 +169,12 @@ class TestWhatOptimizeWillDo:
             (NOTE, FORM, "likely_apart", True),
             (FORM, FORM, "one_of_two", True),
             (NOTE, INTERNAL, "one_of_two", False),
-            (TYPED, NOTE, "one_of_two", False),
+            # typed in by hand is what the family told us: a line of the form, but its "not with" is a ban
+            (TYPED, FIELD, "hard_apart", True),
+            (TYPED, NOTE, "likely_together", False),
+            (TYPED, FORM, "one_of_two", True),
+            (TYPED, TYPED, "hard_apart", True),
+            (NOTE, TYPED, "hard_apart", True),
         ],
     )
     def test_code_by_source(self, together: str, apart: str, code: str, to_settle: bool) -> None:
@@ -192,6 +197,17 @@ class TestWhatOptimizeWillDo:
         )
         assert pair.code == "neither"
         assert {s.request_id: s.unused for s in pair.sides} == {"w": True, "a": True, "friend": False}
+
+    def test_a_typed_not_with_holds_against_the_same_familys_form(self) -> None:
+        pair = _only(
+            _find(
+                _request("w", TOBIAS, "with", WALTER),
+                _request("a", TOBIAS, "apart", WALTER, source=TYPED),
+                report=_report(_impossible("w", "self_conflict")),
+            )
+        )
+        assert (pair.code, pair.to_settle) == ("hard_apart", True)
+        assert {s.request_id: s.unused for s in pair.sides} == {"w": True, "a": False}
 
     def test_the_field_decides_before_a_form_that_contradicts_itself(self) -> None:
         pair = _only(
@@ -330,6 +346,39 @@ class TestWords:
             (WALTER, NOTE),
         }
 
+    def test_a_typed_in_request_shows_what_staff_wrote_down_not_the_apps_own_words(self) -> None:
+        said = _request(
+            "a",
+            TOBIAS,
+            "apart",
+            WALTER,
+            source=TYPED,
+            original_text="Manually created Not Bunk With request",
+            parse_notes="Dad called, they fell out",
+        )
+        side = _only(_find(_request("w", WALTER, "with", TOBIAS), said)).sides[1]
+        assert [(a.source_field, a.day, a.text) for a in side.answers] == [
+            (TYPED, "2026-04-21", "Dad called, they fell out")
+        ]
+        said.parse_notes = "Created through admin interface"
+        side = _only(_find(_request("w", WALTER, "with", TOBIAS), said)).sides[1]
+        assert [(a.source_field, a.day, a.text) for a in side.answers] == [(TYPED, "2026-04-21", "")]
+
+    def test_a_typed_in_request_behind_the_form_has_its_own_words_and_not_the_forms_day(self) -> None:
+        behind = [
+            {"source_field": FORM, "parse_notes": "read by the job"},
+            {"source_field": TYPED, "parse_notes": "Mom called"},
+        ]
+        wish = _request("w", TOBIAS, "with", WALTER, source_fields=[FORM, TYPED], metadata={"merged_sources": behind})
+        pair = _only(_find(wish, _request("f", TOBIAS, "apart", WALTER, source=FIELD)))
+        assert [(a.source_field, a.day, a.text) for a in pair.sides[0].answers] == [
+            (FORM, "2026-04-21", "words of w"),
+            (TYPED, None, "Mom called"),
+        ]
+        wish.metadata = None
+        pair = _only(_find(wish, _request("f", TOBIAS, "apart", WALTER, source=FIELD)))
+        assert (pair.sides[0].answers[1].day, pair.sides[0].answers[1].text) == (None, "")
+
 
 class TestOlderAgainstYounger:
     def _age(self, rid: str, way: str, source: str, **more: Any) -> SimpleNamespace:
@@ -360,6 +409,16 @@ class TestOlderAgainstYounger:
             report=_report(_impossible("w", "cross_session")),
         )
         assert [(c.code, c.friend_first) for c in found.ages] == [("form_counts", False)]
+
+    def test_what_a_family_told_us_counts_like_the_form(self) -> None:
+        rows = [self._age("d", "younger", DROPDOWN), self._age("t", "older", TYPED)]
+        [alone] = _find(*rows).ages
+        assert (alone.code, alone.friend_first) == ("form_counts", False)
+        assert [s.request_id for s in alone.sides] == ["t", "d"]
+        [with_friend] = _find(*rows, _request("w", TOBIAS, "with", WALTER, source=TYPED)).ages
+        assert (with_friend.code, with_friend.friend_first) == ("none_counts", True)
+        [against_form] = _find(self._age("t", "older", TYPED), self._age("f", "younger", FORM)).ages
+        assert (against_form.code, [s.request_id for s in against_form.sides]) == ("one_of_two", ["f", "t"])
 
     def test_without_the_form_neither_counts(self) -> None:
         found = _find(self._age("d", "older", DROPDOWN), self._age("n", "younger", INTERNAL))

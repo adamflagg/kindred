@@ -1,18 +1,34 @@
 import { describe, expect, it } from 'vitest'
 import { makeNotePair, makePair, makeSide, TOBIAS, WALTER } from '../../test/opposedRequests'
-import type { OpposedAges } from '../../services/solver'
+import type { OpposedAges, OpposedPair } from '../../services/solver'
 import {
+  ageSource,
   agesSentence,
   answerLabel,
+  banLine,
   closedLine,
   declinedSides,
   flat,
   optimizeSentence,
   settledWords,
-  staffLine,
   warningSentence,
   type PairAnswer,
 } from './opposedWords'
+
+/** Walter's form asks for Tobias, and Tobias's family told us no: staff typed that in. */
+const toldUs = (over: Partial<OpposedPair> = {}) =>
+  makePair({
+    sides: [
+      makeSide('wish', 'bunk_with', 'bunk_request_form', {
+        requester_cm_id: WALTER.cm_id,
+        requestee_cm_id: TOBIAS.cm_id,
+      }),
+      makeSide('told', 'not_bunk_with', 'manual', {
+        answers: [{ source_field: 'manual', day: '2026-05-02', text: 'Dad called, they fell out' }],
+      }),
+    ],
+    ...over,
+  })
 
 describe('what a row says Optimize will do', () => {
   it.each([
@@ -62,6 +78,39 @@ describe('what a row says Optimize will do', () => {
     expect(warningSentence(makePair(), 'not_bunk_with')).toBe(words)
   })
 
+  it("says whose “not with” stands when a family told us, never staff's", () => {
+    expect(warningSentence(toldUs())).toBe(
+      "While Tobias's “not with” stands, Optimize may loosen its rules for everybody."
+    )
+    expect(warningSentence(toldUs(), 'bunk_with')).toBeNull()
+    expect(optimizeSentence(toldUs({ friend_group: 7 }))).toBe(
+      "Tobias's family says apart, the friend group says together: Optimize can't do both."
+    )
+    // Staff say it too: theirs is named, as before.
+    const [, field] = makePair().sides
+    expect(warningSentence(toldUs({ sides: [...toldUs().sides, field!] }))).toBe(
+      warningSentence(makePair())
+    )
+    const his = makeSide('his', 'not_bunk_with', 'manual', { requester_cm_id: WALTER.cm_id })
+    expect(warningSentence(toldUs({ sides: [...toldUs().sides, his] }))).toBe(
+      "While both families' “not with” stands, Optimize may loosen its rules for everybody."
+    )
+  })
+
+  it('says that what a family told us counts, not its own form, and nothing else lifts it', () => {
+    const [form, told] = toldUs().sides
+    const own = toldUs({
+      sides: [{ ...form!, requester_cm_id: TOBIAS.cm_id, unused: true }, told!],
+    })
+    expect(optimizeSentence(own)).toBe(
+      "If you leave it: apart. Of Tobias's two answers, the “not with” counts."
+    )
+    // The other family asks for it too: then it can still give way.
+    expect(optimizeSentence({ ...own, sides: [...own.sides, form!] })).toBe(
+      'If you leave it: apart, unless a family would then get nothing it asked for.'
+    )
+  })
+
   it('warns that a pair settled as apart still stands in one friend group', () => {
     const pair = makeNotePair({ friend_group: 3 })
     expect(warningSentence(pair, 'not_bunk_with')).toBe(
@@ -85,6 +134,24 @@ it('says on whose record an answer stands', () => {
     'Note on Walter, Apr 7, 2025',
     'Note on Walter, no date',
   ])
+})
+
+it('says that a family told us what was typed in by hand, and declines it as theirs', () => {
+  const told = toldUs().sides[1]!
+  expect(answerLabel(told, told.answers[0]!, [TOBIAS, WALTER], 2026)).toBe(
+    "Tobias's family told us, May 2"
+  )
+  expect(closedLine(toldUs(), 'not_bunk_with')).toEqual({
+    soft: false,
+    whose: "Tobias's family told us",
+    text: 'Dad called, they fell out',
+    more: '',
+  })
+  expect(settledWords(toldUs(), 'bunk_with')).toBe("Tobias's “not with” declined, just now by you.")
+  const asked = makePair({
+    sides: [makeSide('told', 'bunk_with', 'manual'), makePair().sides[1]!],
+  })
+  expect(settledWords(asked, 'not_bunk_with')).toBe("Tobias's request declined, just now by you.")
 })
 
 it('gives two campers with the same first name their whole names', () => {
@@ -148,6 +215,14 @@ it('says which of older and younger counts', () => {
       ages({ code: 'none_counts', friend_first: true }, 'bunk_request_form', 'bunking_notes')
     )
   ).toBe('Optimize uses neither. Their friend requests come first.')
+  // Typed in by hand is the family's, so it counts like the form.
+  expect(agesSentence(ages({}, 'manual', 'socialize_with'))).toBe(
+    'What the family told us counts, not the age dropdown.'
+  )
+  expect(agesSentence(ages({}, 'bunk_request_form', 'manual', 'bunking_notes'))).toBe(
+    'The form counts, not the note.'
+  )
+  expect(ageSource(makeSide('t', 'age_preference', 'manual'))).toBe('Family told us')
 })
 
 describe('a pair that is closed', () => {
@@ -225,11 +300,19 @@ describe('a pair that is closed', () => {
 it('names the pairs for which staff said "not bunk with", for the one line under them all', () => {
   const one = makePair()
   const other = makePair({ campers: [WALTER, { ...TOBIAS, name: 'Kenji Ugarte', cm_id: 15 }] })
-  expect(staffLine([one], 1)).toBe(
+  expect(banLine([one], 1)).toBe(
     "While staff's “not bunk with” stands, Optimize may loosen its rules for everybody."
   )
-  expect(staffLine([one, other], 3)).toBe(
+  expect(banLine([one, other], 3)).toBe(
     "Tobias and Walter, Walter and Kenji: while staff's “not bunk with” stands, Optimize may loosen its rules for everybody."
   )
-  expect(staffLine([], 3)).toBeNull()
+  expect(banLine([], 3)).toBeNull()
+  // Each ban by whose it is, and the pairs of one together.
+  expect(banLine([toldUs()], 1)).toBe(
+    "While Tobias's “not with” stands, Optimize may loosen its rules for everybody."
+  )
+  expect(banLine([one, toldUs(), other], 3)).toBe(
+    "Tobias and Walter, Walter and Kenji: while staff's “not bunk with” stands, Optimize may loosen its rules for everybody. " +
+      "Tobias and Walter: while Tobias's “not with” stands, Optimize may loosen its rules for everybody."
+  )
 })
