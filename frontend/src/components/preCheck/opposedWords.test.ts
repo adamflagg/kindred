@@ -307,12 +307,19 @@ it('names the pairs for which staff said "not bunk with", for the one line under
     "Tobias and Walter, Walter and Kenji: while staff's “not bunk with” stands, Optimize may loosen its rules for everybody."
   )
   expect(banLine([], 3)).toBeNull()
-  // Each ban by whose it is, and the pairs of one together.
   expect(banLine([toldUs()], 1)).toBe(
     "While Tobias's “not with” stands, Optimize may loosen its rules for everybody."
   )
+  // Staff's in one sentence, what families told us in another.
+  const his = toldUs({
+    campers: [WALTER, { ...TOBIAS, name: 'Kenji Ugarte', cm_id: 15 }],
+    sides: [makeSide('his', 'not_bunk_with', 'manual', { requester_cm_id: WALTER.cm_id })],
+  })
   expect(banLine([one, toldUs(), other], 3)).toBe(
     "Tobias and Walter, Walter and Kenji: while staff's “not bunk with” stands, Optimize may loosen its rules for everybody. " +
       "Tobias and Walter: while Tobias's “not with” stands, Optimize may loosen its rules for everybody."
+  )
+  expect(banLine([toldUs(), his], 3)).toBe(
+    "Tobias and Walter, Walter and Kenji: while the family's “not with” stands, Optimize may loosen its rules for everybody."
   )
 })

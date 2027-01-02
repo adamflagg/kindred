@@ -96,13 +96,18 @@ export function warningSentence(pair: OpposedPair, answer?: PairAnswer): string 
     : null
 }
 
-/** One line for all pairs a ban keeps apart, by whose it is. With more pairs in the list (`of`) it says which. */
+/**
+ * One line for all pairs a ban keeps apart, one sentence for staff's and one for what families told us. With more pairs
+ * in the list (`of`) it says which.
+ */
 export function banLine(pairs: OpposedPair[], of: number): string | null {
   const [first] = pairs
   if (!first) return null
   if (of === 1) return banWords(first)
-  return [...Map.groupBy(pairs, banWords)]
-    .map(([words, same]) => {
+  return [...Map.groupBy(pairs, (pair) => familyBans(pair).length > 0).values()]
+    .map((same) => {
+      const all = new Set(same.map(banWords))
+      const [words = ''] = all.size === 1 ? all : [banStandsWords("the family's “not with”")]
       const who = same.map(({ campers }) =>
         campers.map((camper) => shortNameOf(camper.cm_id, campers)).join(' and ')
       )
