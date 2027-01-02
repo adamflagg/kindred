@@ -77,11 +77,11 @@ func deleteFreeingMerged(e *core.RecordEvent) error {
 
 // freeMerged settles the rows that were hidden behind gone. The delete has put them back in the open.
 // When gone was itself merged into another request they go behind that one, and gone's answers come
-// off it, as a split would.
+// off it, as a split would. What staff had decided about gone is not undone by that (waitForStaff).
 func freeMerged(app core.App, gone *core.Record, behind []*core.Record) error {
 	keptID := gone.GetString("merged_into")
 	if keptID == "" {
-		return nil
+		return waitForStaff(app, gone, behind)
 	}
 	kept, err := app.FindRecordById("bunk_requests", keptID)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -122,6 +122,126 @@ func freeMerged(app core.App, gone *core.Record, behind []*core.Record) error {
 	return nil
 }
 
+// waitForStaff puts up for review what the processor had hidden behind a request that is gone, when staff had
+// declined that one or said it was about somebody or something else: approved again, it would undo what they
+// decided without a word. What staff merged by hand comes back as it was, and so does the family's pick in the
+// dropdown, which is always approved.
+func waitForStaff(app core.App, gone *core.Record, behind []*core.Record) error {
+	if !gone.GetBool("staff_touched") {
+		return nil
+	}
+	for _, r := range behind {
+		decided := gone.GetString("status") == "declined" || len(asksElse(gone, r)) > 0
+		if !decided || r.GetString("status") != statusResolved || !joinedInto(r, gone.Id) ||
+			r.GetString("source_field") == "socialize_with" {
+			continue
+		}
+		r.Set("merged_into", "")
+		r.Set("status", "pending")
+		r.Set("disposition_reason", "needs_review")
+		if err := app.Save(r); err != nil {
+			return fmt.Errorf("put request %s up for review after %s went: %w", r.Id, gone.Id, err)
+		}
+	}
+	return nil
+}
+
+// whatItAsks is who or what a request is about. Requests are only joined when all of it is the same.
+var whatItAsks = []string{"requestee_id", "request_type", "age_preference_target"}
+
+// asksElse names what the two requests do not ask for alike.
+func asksElse(one, other *core.Record) []string {
+	return slices.DeleteFunc(slices.Clone(whatItAsks), func(field string) bool {
+		return one.GetString(field) == other.GetString(field)
+	})
+}
+
+// joinedInto reports whether the processor itself hid the request behind that one. Staff's own merges it is not.
+func joinedInto(r *core.Record, id string) bool {
+	return metadataOf(r)[JoinedIntoKey] == id
+}
+
+// saveStaffEdit saves an edit by staff. When it changes who or what a request is about, the answers the processor
+// had hidden behind it do not say that, so in the same transaction each is a request of its own again. Only one
+// that writes the same name stays when staff pick another child: what they say about the name goes for it too.
+func saveStaffEdit(e *core.RecordRequestEvent) error {
+	changed := asksElse(e.Record, e.Record.Original())
+	if len(changed) == 0 {
+		return e.Next() //nolint:wrapcheck // standard PocketBase hook pattern
+	}
+	app := e.App
+	defer func() { e.App = app }()
+	//nolint:wrapcheck // PocketBase answers a refused save with the error as it is
+	return app.RunInTransaction(func(txApp core.App) error {
+		e.App = txApp
+		behind, err := mergedInto(txApp, e.Record.Id)
+		if err != nil {
+			return err
+		}
+		free, still := []*core.Record{}, []*core.Record{}
+		for _, r := range behind {
+			sameName := writtenName(r) != "" && writtenName(r) == writtenName(e.Record)
+			if !joinedInto(r, e.Record.Id) || (sameName && slices.Equal(changed, whatItAsks[:1])) {
+				still = append(still, r)
+				continue
+			}
+			free = append(free, r)
+		}
+		if err := comeApart(txApp, e.Record, free, still); err != nil {
+			return err
+		}
+		return e.Next()
+	})
+}
+
+// comeApart makes each of free a request of its own, as it was, and takes its answers off kept. The caller saves
+// kept.
+func comeApart(app core.App, kept *core.Record, free, still []*core.Record) error {
+	if len(free) == 0 {
+		return nil
+	}
+	var leaving []string
+	for _, r := range free {
+		metadata := metadataOf(r)
+		delete(metadata, JoinedIntoKey)
+		r.Set("metadata", metadata)
+		r.Set("merged_into", "")
+		if err := app.Save(r); err != nil {
+			return fmt.Errorf("bring request %s back from behind %s: %w", r.Id, kept.Id, err)
+		}
+		if err := giveLinks(app, kept.Id, r); err != nil {
+			return err
+		}
+		leaving = append(leaving, sourceFields(r)...)
+	}
+	stopCounting(kept, leaving, still, func(map[string]any) {})
+	return nil
+}
+
+// giveLinks moves the links to a request's answers back to it from the one it was behind.
+func giveLinks(app core.App, fromID string, to *core.Record) error {
+	links, err := sharedLinks(app, fromID)
+	if err != nil {
+		return err
+	}
+	for _, link := range links {
+		if !slices.Contains(sourceFields(to), link.GetString("source_field")) {
+			continue
+		}
+		link.Set("bunk_request", to.Id)
+		link.Set("is_primary", link.GetString("source_field") == to.GetString("source_field"))
+		if err := app.Save(link); err != nil {
+			return fmt.Errorf("give source %s back to request %s: %w", link.Id, to.Id, err)
+		}
+	}
+	return nil
+}
+
+func writtenName(r *core.Record) string {
+	name, _ := metadataOf(r)["target_name"].(string)
+	return strings.ToLower(strings.TrimSpace(name))
+}
+
 // takeOff makes a request stop counting answers that left, unless another request still behind it, or
 // its own answer, says them too. When it is itself hidden, so does the one it is behind.
 func takeOff(app core.App, kept *core.Record, leaving []string, alsoChange func(metadata map[string]any)) error {
@@ -129,22 +249,7 @@ func takeOff(app core.App, kept *core.Record, leaving []string, alsoChange func(
 	if err != nil {
 		return err
 	}
-	staying := []string{kept.GetString("source_field")}
-	for _, r := range still {
-		staying = append(staying, sourceFields(r)...)
-	}
-	leaving = slices.DeleteFunc(slices.Clone(leaving), func(f string) bool { return slices.Contains(staying, f) })
-	kept.Set("source_fields", slices.DeleteFunc(sourceFields(kept), func(f string) bool {
-		return slices.Contains(leaving, f)
-	}))
-
-	metadata := metadataOf(kept)
-	before, _ := json.Marshal(metadata)
-	takeBack(kept, metadata, leaving, still)
-	alsoChange(metadata)
-	if after, _ := json.Marshal(metadata); !bytes.Equal(before, after) {
-		kept.Set("metadata", metadata)
-	}
+	leaving = stopCounting(kept, leaving, still, alsoChange)
 	if saveErr := app.Save(kept); saveErr != nil {
 		return fmt.Errorf("save request %s: %w", kept.Id, saveErr)
 	}
@@ -162,6 +267,31 @@ func takeOff(app core.App, kept *core.Record, leaving []string, alsoChange func(
 		return fmt.Errorf("find the request %s is behind: %w", kept.Id, err)
 	}
 	return takeOff(app, parent, leaving, func(map[string]any) {})
+}
+
+// stopCounting takes the answers that left off the request itself, and saves nothing. It returns those that nothing
+// still there says too.
+func stopCounting(
+	kept *core.Record, leaving []string, still []*core.Record, alsoChange func(metadata map[string]any),
+) []string {
+	staying := make([]string, 0, len(still)+1)
+	staying = append(staying, kept.GetString("source_field"))
+	for _, r := range still {
+		staying = append(staying, sourceFields(r)...)
+	}
+	leaving = slices.DeleteFunc(slices.Clone(leaving), func(f string) bool { return slices.Contains(staying, f) })
+	kept.Set("source_fields", slices.DeleteFunc(sourceFields(kept), func(f string) bool {
+		return slices.Contains(leaving, f)
+	}))
+
+	metadata := metadataOf(kept)
+	before, _ := json.Marshal(metadata)
+	takeBack(kept, metadata, leaving, still)
+	alsoChange(metadata)
+	if after, _ := json.Marshal(metadata); !bytes.Equal(before, after) {
+		kept.Set("metadata", metadata)
+	}
+	return leaving
 }
 
 // takeBack undoes what the request that leads took from the answers that leave it, as take_apart and
@@ -295,10 +425,9 @@ func waitAgain(kept *core.Record, metadata, name map[string]any) {
 
 // unlink removes the links to the answers that left. A request's own link stays.
 func unlink(app core.App, keptID string, leaving []string) error {
-	links, err := app.FindRecordsByFilter("bunk_request_sources",
-		"bunk_request = {:id} && is_primary = false", "", 0, 0, dbx.Params{"id": keptID})
+	links, err := sharedLinks(app, keptID)
 	if err != nil {
-		return fmt.Errorf("find the sources of request %s: %w", keptID, err)
+		return err
 	}
 	for _, link := range links {
 		if !slices.Contains(leaving, link.GetString("source_field")) {
@@ -309,6 +438,16 @@ func unlink(app core.App, keptID string, leaving []string) error {
 		}
 	}
 	return nil
+}
+
+// sharedLinks is a request's links to the answers of those behind it.
+func sharedLinks(app core.App, id string) ([]*core.Record, error) {
+	links, err := app.FindRecordsByFilter("bunk_request_sources",
+		"bunk_request = {:id} && is_primary = false", "", 0, 0, dbx.Params{"id": id})
+	if err != nil {
+		return nil, fmt.Errorf("find the sources of request %s: %w", id, err)
+	}
+	return links, nil
 }
 
 // metadataOf reads the metadata object; empty when unset or not an object.

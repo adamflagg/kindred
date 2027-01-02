@@ -57,10 +57,11 @@ func wireHooks(app core.App) {
 		if err := keepWrittenWords(e); err != nil { // first: an Undo's note must be on the record below
 			return err
 		}
-		if !e.HasSuperuserAuth() { // Kindred's own services sign in as a superuser
-			releaseOnStaffSave(e.Record)
+		if e.HasSuperuserAuth() { // Kindred's own services sign in as a superuser
+			return e.Next()
 		}
-		return e.Next()
+		releaseOnStaffSave(e.Record)
+		return saveStaffEdit(e)
 	})
 	app.OnRecordUpdate("bunk_requests").BindFunc(func(e *core.RecordEvent) error {
 		captureOldCoords(e)

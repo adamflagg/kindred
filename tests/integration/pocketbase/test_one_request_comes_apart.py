@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+import httpx
 import pytest
 
 from bunking.sync.bunk_request_processor.core.models import BunkRequest
@@ -20,7 +21,9 @@ from tests.unit.sync.bunk_request_processor.test_one_request import (
     NOTES,
     STAFF_NOT,
     STAFFS,
+    _doubtful,
     _first_name_alone,
+    age,
     apart,
     night,
 )
@@ -272,3 +275,107 @@ async def test_a_join_made_twice_is_the_same_as_once(camper: JoinedCamper) -> No
         return who.shown(), row.source_fields, json.dumps(metadata, sort_keys=True), who.links()
 
     assert looks(camper) == looks(at_once)
+
+
+# --- The family's and staff's
+
+
+async def test_when_staffs_leading_answer_goes_the_familys_request_is_not_touched(camper: JoinedCamper) -> None:
+    camper.night(*(apart(field) for field in (FORM, *STAFFS)))
+    assert set(camper.shown()) == {FORM, STAFF_NOT}
+    before = camper.rows()[FORM]
+
+    camper.answer_goes(STAFF_NOT)
+
+    assert set(camper.shown()) == {FORM, NOTES, INTERNAL}, "the two notes until one of them is read again"
+    assert all(shown == (*MATCHED, 0.9) for shown in camper.shown().values())
+    assert vars(camper.rows()[FORM]) == vars(before)
+    camper.night(apart(NOTES))
+    assert set(camper.shown()) == {FORM, NOTES}
+
+
+async def test_the_dropdown_counts_again_when_the_form_changes(camper: JoinedCamper) -> None:
+    camper.night(age(DROPDOWN, "older"))
+    camper.night(age(FORM, "older"), age(NOTES, "older"))
+    assert set(camper.shown()) == {FORM, NOTES}
+
+    camper.answer_goes(FORM)
+
+    assert {field: shown[0] for field, shown in camper.shown().items()} == {DROPDOWN: "resolved", NOTES: "resolved"}
+
+
+# --- The leading answer goes after staff decided about it
+
+
+def _statuses(camper: JoinedCamper) -> dict[str, str]:
+    return {field: shown[0] for field, shown in camper.shown().items()}
+
+
+async def _staff_declined_the_one_that_leads(camper: JoinedCamper) -> None:
+    camper.night(apart(INTERNAL))
+    declined = {"status": "declined", "staff_touched": True}
+    camper.pb.collection("bunk_requests").update(camper.rows()[INTERNAL].id, declined)
+    camper.night(apart(NOTES))
+    assert _statuses(camper) == {INTERNAL: "declined"}
+
+
+async def test_what_was_behind_a_request_staff_declined_waits_for_them(camper: JoinedCamper) -> None:
+    """Approved again it would undo what they decided, and nobody would see it."""
+    await _staff_declined_the_one_that_leads(camper)
+    camper.answer_goes(INTERNAL)
+    assert camper.shown() == {NOTES: ("pending", "needs_review", 0.9)}
+
+
+async def test_the_changed_answer_that_asks_for_it_again_starts_over(camper: JoinedCamper) -> None:
+    await _staff_declined_the_one_that_leads(camper)
+    camper.answer_goes(INTERNAL)
+    camper.night(apart(INTERNAL))
+    assert _statuses(camper) == {INTERNAL: "resolved"}
+
+
+async def test_a_field_that_waits_leaves_the_approved_note_in_force(camper: JoinedCamper) -> None:
+    for nights in ([[NOTES], [STAFF_NOT]], [[STAFF_NOT], [NOTES]], [[STAFF_NOT, NOTES]]):
+        who = JoinedCamper(camper.scratch, camper.routes)
+        for answers in nights:
+            who.night(*(_doubtful(field) if field == STAFF_NOT else apart(field) for field in answers))
+        assert _statuses(who) == {STAFF_NOT: "pending", NOTES: "resolved"}
+
+
+# --- Staff change who the leading one is about
+
+
+def _staff_pick(camper: JoinedCamper, request_id: str, **changes: Any) -> None:
+    """A save from the Requests page, by a signed-in member of staff."""
+    password = "made-up-password"
+    email = f"staff-{camper.cm_id}@example.com"
+    user = camper.create("users", email=email, password=password, passwordConfirm=password, is_admin=True)
+    url = camper.pb.base_url.rstrip("/")
+    signed_in = httpx.post(
+        f"{url}/api/collections/users/impersonate/{user}", headers={"Authorization": camper.pb.auth_store.token}
+    )
+    httpx.patch(
+        f"{url}/api/collections/bunk_requests/records/{request_id}",
+        headers={"Authorization": signed_in.raise_for_status().json()["token"]},
+        json={**changes, "staff_touched": True},
+    ).raise_for_status()
+
+
+@pytest.mark.parametrize(("note_writes", "comes_back"), [("Tariq C. Ramirez", True), ("Tariq Castellanos", False)])
+async def test_a_note_comes_back_when_staff_say_the_field_means_somebody_else(
+    camper: JoinedCamper, note_writes: str, comes_back: bool
+) -> None:
+    """Unless it writes the same name: then what staff say about the name goes for the note too."""
+    camper.night(apart(STAFF_NOT), apart(NOTES, target_name=note_writes, confidence=0.8))
+    assert set(camper.shown()) == {STAFF_NOT}
+
+    _staff_pick(camper, camper.rows()[STAFF_NOT].id, requestee_id=3100002)
+
+    rows = camper.rows()
+    assert rows[STAFF_NOT].requestee_id == 3100002
+    if not comes_back:
+        assert set(camper.shown()) == {STAFF_NOT}
+        return
+    assert camper.shown()[NOTES] == (*MATCHED, 0.8)
+    assert rows[NOTES].requestee_id == 1002
+    assert rows[STAFF_NOT].source_fields == [STAFF_NOT]
+    assert camper.links() == {(STAFF_NOT, STAFF_NOT, True), (NOTES, NOTES, True)}
