@@ -6,12 +6,13 @@
  * season's rows for the 30 minute staleTime, and SessionView passes `session.id` to the lock-group
  * writes.
  */
-import { act, renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { MemoryRouter, useLocation } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { everyReadIn } from '../../test/everyReadIn'
 import { useSessionBunks, useSessionCampers } from './useSessionData'
 import { useSessionHierarchy } from './useSessionHierarchy'
 
@@ -47,7 +48,7 @@ vi.mock('../../utils/pocketbaseDataFetchers', () => ({
     Promise.resolve([{ id: `camper-${String(year)}` }]),
 }))
 
-function renderBoard(path: string) {
+async function renderBoard(path: string) {
   // The app's own staleTime (utils/queryClient.ts): what keeps the other season's entry fresh.
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: 30 * 60 * 1000 } },
@@ -57,7 +58,7 @@ function renderBoard(path: string) {
       <MemoryRouter initialEntries={[path]}>{children}</MemoryRouter>
     </QueryClientProvider>
   )
-  return renderHook(
+  const { result, rerender } = renderHook(
     () => {
       const location = useLocation()
       const [, , , sessionId, ...tab] = location.pathname.split('/')
@@ -78,6 +79,17 @@ function renderBoard(path: string) {
     },
     { wrapper }
   )
+  await everyReadIn(client)
+  return {
+    result,
+    switchTo: async (year: number) => {
+      act(() => {
+        season.year = year
+      })
+      rerender()
+      await everyReadIn(client)
+    },
+  }
 }
 
 function board(year: number) {
@@ -94,42 +106,29 @@ beforeEach(() => {
 
 describe('switching season on a session whose CampMinder id is reused', () => {
   it("holds the viewed season's session record, bunks and campers, there and back", async () => {
-    const { result, rerender } = renderBoard('/summer/session/2/bunks')
-    await waitFor(() => {
-      expect(result.current).toMatchObject(board(2027))
-    })
+    const { result, switchTo } = await renderBoard('/summer/session/2/bunks')
+    expect(result.current).toMatchObject(board(2027))
 
     for (const year of [2026, 2027]) {
-      act(() => {
-        season.year = year
-      })
-      rerender()
-      await waitFor(() => {
-        expect(result.current).toMatchObject(board(year))
-      })
+      await switchTo(year)
+      expect(result.current).toMatchObject(board(year))
     }
   })
 })
 
 describe('the redirects keep the linked season', () => {
   it('when the link names no tab', async () => {
-    const { result } = renderBoard('/summer/session/2?year=2027')
-    await waitFor(() => {
-      expect(result.current.url).toBe('/summer/session/2/bunks?year=2027')
-    })
+    const { result } = await renderBoard('/summer/session/2?year=2027')
+    expect(result.current.url).toBe('/summer/session/2/bunks?year=2027')
   })
 
   it('when the link is a CampMinder id with no tab', async () => {
-    const { result } = renderBoard('/summer/session/1001?year=2027')
-    await waitFor(() => {
-      expect(result.current.url).toBe('/summer/session/2/bunks?year=2027')
-    })
+    const { result } = await renderBoard('/summer/session/1001?year=2027')
+    expect(result.current.url).toBe('/summer/session/2/bunks?year=2027')
   })
 
   it('and add no query to a link that has none', async () => {
-    const { result } = renderBoard('/summer/session/2')
-    await waitFor(() => {
-      expect(result.current.url).toBe('/summer/session/2/bunks')
-    })
+    const { result } = await renderBoard('/summer/session/2')
+    expect(result.current.url).toBe('/summer/session/2/bunks')
   })
 })
