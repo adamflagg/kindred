@@ -208,6 +208,8 @@ def test_nobody_else_decides_what_is_not_compared() -> None:
         "api/services/session_lineage_explorer.py",  # Manage > Session Lineage hides them
         "api/services/lodging_roster_service.py",  # a cancelled weekend's own guests, on its own list
         "api/services/person_housing_rules.py",  # the last weekend somebody slept at camp
+        "api/services/bunking_reads.py",  # the cabins campers had last season, for the board
+        "api/services/data_fetcher.py",  # the same, for the solver
     }
     found = set()
     for path in sorted((REPO / "api").rglob("*.py")):
