@@ -297,7 +297,7 @@ class BunkRequest:
     # Staff edited, approved or declined it (set on DB load)
     staff_touched: bool = False
 
-    # The same wish from the camper's weaker answers, each a request of its own. They are hidden behind this one when
+    # What the same speaker asks for alike in its weaker answers, each a request of its own. They are hidden behind this one when
     # it is saved, so a split or a changed answer brings them back (set by the deduplicator)
     behind: list[BunkRequest] = field(default_factory=list)
 

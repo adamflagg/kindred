@@ -26,7 +26,7 @@ FORM_AND_DROPDOWN_DISAGREE = "form_and_dropdown_disagree"
 # the request back like that if they return (SessionMoveKey in pocketbase/bunk_requests/hooks.go).
 SESSION_MOVE_KEY = "before_session_move"
 
-# Three notes in the metadata of requests that are one wish from several answers (processing/stored_requests.py).
+# Three notes in the metadata of requests that are one from several answers (processing/stored_requests.py).
 # On a hidden request: the one the sync itself hid it behind. Any other `merged_into` is a staff merge
 # (JoinedIntoKey in pocketbase/bunk_requests/merged_away.go).
 JOINED_INTO = "joined_into"
