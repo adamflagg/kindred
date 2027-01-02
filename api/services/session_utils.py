@@ -4,10 +4,9 @@ Session utilities for the Bunking API.
 This module provides session-related utility functions used across multiple routers.
 """
 
-import asyncio
-
 from fastapi import HTTPException
 
+from api.services.pb_read import pb_read_all
 from api.utils.cancelled import is_cancelled
 from bunking.logging_config import get_logger
 from pocketbase import PocketBase
@@ -25,9 +24,8 @@ def session_not_found(session_cm_id: int, year: int) -> HTTPException:
 
 async def refuse_cancelled_session(session_cm_id: int, year: int, pb_client: PocketBase) -> None:
     """For a route that answers from memory before it reads anything: 404 when staff marked the session cancelled."""
-    sessions = await asyncio.to_thread(
-        pb_client.collection("camp_sessions").get_full_list,
-        query_params={"filter": f"cm_id = {session_cm_id} && year = {year}"},
+    sessions = await pb_read_all(
+        pb_client.collection("camp_sessions"), {"filter": f"cm_id = {session_cm_id} && year = {year}"}
     )
     if any(is_cancelled(session) for session in sessions):
         raise session_not_found(session_cm_id, year)
@@ -51,9 +49,8 @@ async def read_related_session_ids(session_cm_id: int, year: int, pb_client: Poc
     related_ids = [session_cm_id]
 
     # Get the main session info - filter by year since cm_id is reused across years
-    main_sessions = await asyncio.to_thread(
-        pb_client.collection("camp_sessions").get_full_list,
-        query_params={"filter": f"cm_id = {session_cm_id} && year = {year}"},
+    main_sessions = await pb_read_all(
+        pb_client.collection("camp_sessions"), {"filter": f"cm_id = {session_cm_id} && year = {year}"}
     )
 
     if not main_sessions:
@@ -72,9 +69,9 @@ async def read_related_session_ids(session_cm_id: int, year: int, pb_client: Poc
 
     # Find AG sessions that have this session as their parent (for the same year)
     # AG sessions have session_type='ag' and parent_id pointing to main session's cm_id
-    ag_sessions = await asyncio.to_thread(
-        pb_client.collection("camp_sessions").get_full_list,
-        query_params={"filter": f'session_type = "ag" && parent_id = {session_cm_id} && year = {year}'},
+    ag_sessions = await pb_read_all(
+        pb_client.collection("camp_sessions"),
+        {"filter": f'session_type = "ag" && parent_id = {session_cm_id} && year = {year}'},
     )
 
     for session in ag_sessions:

@@ -14,9 +14,9 @@ Usage:
     # for all PocketBase queries in the endpoint
 """
 
-import asyncio
 from dataclasses import dataclass
 
+from api.services.pb_read import pb_read_all
 from api.utils.cancelled import is_cancelled
 from api.utils.pb_filters import pb_escape
 from bunking.logging_config import get_logger
@@ -84,9 +84,8 @@ async def build_session_context(
         HTTPException 404: If session doesn't exist for the given year, or staff marked it cancelled
     """
     # Validate session exists for year. A cancelled one answers as one that does not: nothing can be read or run on it.
-    sessions = await asyncio.to_thread(
-        pb_client.collection("camp_sessions").get_full_list,
-        query_params={"filter": f"cm_id = {session_cm_id} && year = {year}"},
+    sessions = await pb_read_all(
+        pb_client.collection("camp_sessions"), {"filter": f"cm_id = {session_cm_id} && year = {year}"}
     )
 
     if not sessions or is_cancelled(sessions[0]):
@@ -98,9 +97,9 @@ async def build_session_context(
     related_ids = await read_related_session_ids(session_cm_id, year, pb_client)
 
     # Get PocketBase record IDs for related sessions (needed for relation filtering)
-    related_sessions = await asyncio.to_thread(
-        pb_client.collection("camp_sessions").get_full_list,
-        query_params={"filter": f"({' || '.join([f'cm_id = {int(sid)}' for sid in related_ids])}) && year = {year}"},
+    related_sessions = await pb_read_all(
+        pb_client.collection("camp_sessions"),
+        {"filter": f"({' || '.join([f'cm_id = {int(sid)}' for sid in related_ids])}) && year = {year}"},
     )
     related_session_pb_ids = [s.id for s in related_sessions]
 

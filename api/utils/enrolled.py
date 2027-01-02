@@ -23,6 +23,7 @@ def enrolled_person_cm_ids(pb_client: Any, session_relation_filter: str, year: i
             "filter": f"({session_relation_filter}) && year = {year} && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER}"
             f" && {RUNNING_SIGN_UPS_FILTER}",
             "fields": "id,person_id",
+            "sort": "id",
         },
     )
     return {int(person_id) for row in rows if (person_id := getattr(row, "person_id", None))}

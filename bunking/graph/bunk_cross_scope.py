@@ -8,14 +8,13 @@ current bunk name. This module keeps that domain orchestration out of the
 FastAPI router so the router stays transport-only glue (see api/CLAUDE.md).
 """
 
-import asyncio
 from collections.abc import Sequence
 from typing import Any
 
 from pydantic import BaseModel
 
 from api.constants.collections import BUNKS
-from api.constants.paging import PB_PAGE_SIZE
+from api.services.pb_read import pb_read, pb_read_all
 from bunking.graph.graph_cache_manager import GraphCacheManager
 from bunking.graph.optimized_graph_builder import OptimizedSocialGraphBuilder
 from bunking.graph.scope_filter import CrossScopeEdge, apply_scope
@@ -64,7 +63,7 @@ async def collect_bunk_cross_scope(
     Fetches the session graph from cache (or builds + caches it on a miss),
     scopes it to ``bunk_cm_id``, and resolves each ghost's current bunk name.
     The synchronous graph build and the PocketBase bunk-name lookup are both
-    offloaded via :func:`asyncio.to_thread` so the caller's event loop is never
+    offloaded via :func:`api.services.pb_read.pb_read` so the caller's event loop is never
     blocked — matching the offload pattern used throughout the social_graph
     router.
 
@@ -80,7 +79,7 @@ async def collect_bunk_cross_scope(
     if session_graph is None:
         # Cache miss — build the full session graph on demand and cache it.
         builder = OptimizedSocialGraphBuilder(pb, random_seed=random_seed)
-        session_graph = await asyncio.to_thread(
+        session_graph = await pb_read(
             builder.build_social_network,
             year,
             session_cm_id,
@@ -104,11 +103,7 @@ async def collect_bunk_cross_scope(
     # only when there are ghost nodes to label.
     bunk_name_by_cm_id: dict[int, str] = {}
     if cross_scope_node_ids:
-        bunks_resp = await asyncio.to_thread(
-            pb.collection(BUNKS).get_full_list,
-            batch=PB_PAGE_SIZE,
-            query_params={"filter": f"year = {year}"},
-        )
+        bunks_resp = await pb_read_all(pb.collection(BUNKS), {"filter": f"year = {year}"})
         bunk_name_by_cm_id = {b.cm_id: b.name for b in bunks_resp}  # type: ignore[attr-defined]
 
     ghosts: list[GhostNode] = []

@@ -7,13 +7,13 @@ Uses SessionContext to widen scope to AG-related sessions automatically — a
 main session with AG children gets satisfaction computed across the cluster.
 """
 
-import asyncio
 import time
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
 from api.dependencies import pb
+from api.services.pb_read import pb_read
 from api.services.session_context import build_session_context
 from api.utils.pb_error import PocketBaseRoute
 from bunking.auth_middleware import AuthUser, get_current_user
@@ -57,7 +57,7 @@ async def get_satisfaction(
 
     ctx = await build_session_context(session, year, pb)
 
-    response = await asyncio.to_thread(
+    response = await pb_read(
         session_satisfaction,
         session_cm_ids=ctx.related_session_ids,
         year=year,

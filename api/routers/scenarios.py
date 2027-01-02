@@ -14,11 +14,11 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
-from api.constants.paging import PB_PAGE_SIZE
 from api.schemas.lodging import PlacementCopyRequest
 from api.services.lodging_repository import WEEKEND_SESSION_TYPES, LodgingRepository
 from api.services.lodging_roster_service import SessionNotFoundError as LodgingSessionNotFoundError
 from api.services.lodging_write_service import LodgingWriteService, ScenarioNotEmptyError
+from api.services.pb_read import pb_read, pb_read_all
 from api.services.subject_note_service import SubjectNoteService
 from api.services.summer_assignment_service import SummerAssignmentService
 from api.services.summer_scenario_write_service import SummerScenarioWriteService
@@ -98,7 +98,7 @@ def _expanded_session(scenario_record: Any) -> Any:
 async def _plan_of_a_running_session(scenario_id: str) -> Any:
     """The plan, its session expanded. One of a cancelled session is not found, like the session itself: these
     routes don't change or delete it while the mark is on, or taking the mark off would not bring it back."""
-    scenario = await asyncio.to_thread(pb.collection(SAVED_SCENARIOS).get_one, scenario_id, {"expand": "session"})
+    scenario = await pb_read(pb.collection(SAVED_SCENARIOS).get_one, scenario_id, {"expand": "session"})
     if is_cancelled(_expanded_session(scenario)):
         raise HTTPException(status_code=404, detail=f"Scenario {scenario_id} was not found")
     return scenario
@@ -189,7 +189,7 @@ async def create_scenario(
             # created, so a caller never has to tell "copied and genuinely
             # empty" apart from "the source never existed" after the fact.
             try:
-                await asyncio.to_thread(pb.collection(SAVED_SCENARIOS).get_one, request.copy_from_scenario)
+                await pb_read(pb.collection(SAVED_SCENARIOS).get_one, request.copy_from_scenario)
             except ClientResponseError as e:
                 if e.status == 404:
                     raise HTTPException(
@@ -321,11 +321,7 @@ async def list_scenarios(
         if not include_inactive:
             filter_str += " && is_active = true"
 
-        scenarios = await asyncio.to_thread(
-            pb.collection(SAVED_SCENARIOS).get_full_list,
-            batch=PB_PAGE_SIZE,
-            query_params={"filter": filter_str, "expand": "session"},
-        )
+        scenarios = await pb_read_all(pb.collection(SAVED_SCENARIOS), {"filter": filter_str, "expand": "session"})
 
         return [
             SavedScenario(
@@ -366,7 +362,7 @@ async def evaluate_score(
     """
     try:
         solver_input = await snapshot_session_input(pb, session_id, year, scenario_id, friend_groups=False)
-        config = await asyncio.to_thread(current_settings)
+        config = await pb_read(current_settings)
         breakdown = await asyncio.to_thread(evaluate_solver_input, solver_input, config)
 
         return {
@@ -453,10 +449,8 @@ async def delete_scenario(
         scenario_year = int(getattr(scenario, "year", 0)) or None
 
         # Delete all related draft assignments first
-        draft_assignments = await asyncio.to_thread(
-            pb.collection(BUNK_ASSIGNMENTS_DRAFT).get_full_list,
-            batch=PB_PAGE_SIZE,
-            query_params={"filter": f'scenario = "{pb_escape(scenario_id)}"'},
+        draft_assignments = await pb_read_all(
+            pb.collection(BUNK_ASSIGNMENTS_DRAFT), {"filter": f'scenario = "{pb_escape(scenario_id)}"'}
         )
 
         for assignment in draft_assignments:
@@ -669,11 +663,7 @@ async def clear_scenario(
             if scenario_session_cm_id is not None:
                 sessions += f' || (session.session_type = "ag" && session.parent_id = {scenario_session_cm_id})'
             filter_str = f'scenario = "{pb_escape(scenario_id)}" && ({sessions}) && year = {request.year}'
-        assignments = await asyncio.to_thread(
-            pb.collection(target_collection).get_full_list,
-            batch=PB_PAGE_SIZE,
-            query_params={"filter": filter_str, "sort": STABLE_SORT},
-        )
+        assignments = await pb_read_all(pb.collection(target_collection), {"filter": filter_str, "sort": STABLE_SORT})
 
         deleted_count = 0
         try:

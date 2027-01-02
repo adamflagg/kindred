@@ -1,5 +1,6 @@
 """Debug Router - Debug tools for pipeline analysis, Phase 1 AI parse iteration, and on-demand phase execution."""
 
+import asyncio
 import os
 import re
 from datetime import UTC, datetime
@@ -93,6 +94,7 @@ from ..schemas.pipeline_debug import (
     RunPhase3Request,
 )
 from ..services.camp_calendar import default_season_year
+from ..services.pb_read import pb_read, pb_read_all
 from ..utils.cancelled import RUNNING_SIGN_UPS_FILTER
 from ..utils.pb_error import pb_error_to_http
 from ..utils.pb_filters import named_filter, pb_escape, words_of
@@ -187,6 +189,13 @@ async def get_phase1_debug_service() -> Phase1DebugService:
     )
 
 
+def _loaded_loader(year: int, session_cm_ids: list[int] | None = None) -> OriginalRequestsLoader:
+    """A loader that knows the season's enrollments. Waits for PocketBase: run it through `pb_read`."""
+    loader = OriginalRequestsLoader(pb, year, session_cm_ids=session_cm_ids)
+    loader.load_persons_cache()
+    return loader
+
+
 # AI-processed fields only (excludes socialize_with which is dropdown-based)
 AI_PARSED_FIELDS = {"bunk_request_form", "staff_not_bunk_with", "bunking_notes", "internal_notes"}
 
@@ -195,8 +204,7 @@ def _load_ai_answers(
     year: int, session_cm_ids: list[int] | None, source_field: SourceFieldType | None
 ) -> list[OriginalRequest]:
     """A season's answers that the AI parses, of the campers enrolled in these sessions. A failed read raises."""
-    loader = OriginalRequestsLoader(pb, year)
-    loader.load_persons_cache()
+    loader = _loaded_loader(year)
     # limit=0 reads all of them
     records = loader.load_by_filter(session_cm_id=session_cm_ids, source_field=source_field, limit=0)
     return [r for r in records if r.field in AI_PARSED_FIELDS]
@@ -243,10 +251,12 @@ async def list_parse_analysis(
     """
     debug_repo = get_debug_parse_repository()
 
-    items, total = debug_repo.list_with_originals(
+    original_request_ids = await pb_read(_answers_in_view, year, session_cm_id, source_field, search)
+    items, total = await pb_read(
+        debug_repo.list_with_originals,
         limit=limit,
         offset=offset,
-        original_request_ids=_answers_in_view(year, session_cm_id, source_field, search),
+        original_request_ids=original_request_ids,
         source_field=source_field,
     )
 
@@ -283,7 +293,7 @@ async def get_parse_analysis_detail(
 ) -> ParseAnalysisDetailItem:
     """Get detailed parse analysis result including raw AI response."""
     debug_repo = get_debug_parse_repository()
-    item = debug_repo.get_by_id(item_id)
+    item = await pb_read(debug_repo.get_by_id, item_id)
 
     if not item:
         raise HTTPException(status_code=404, detail="Parse analysis result not found")
@@ -367,7 +377,7 @@ async def clear_single_parse_analysis(
         original_request_id: ID of the original_bunk_requests record
     """
     debug_repo = get_debug_parse_repository()
-    deleted = debug_repo.delete_by_original_request(original_request_id)
+    deleted = await asyncio.to_thread(debug_repo.delete_by_original_request, original_request_id)
 
     return ClearAnalysisResponse(deleted_count=1 if deleted else 0)
 
@@ -387,16 +397,17 @@ async def clear_parse_analysis(
     """
     debug_repo = get_debug_parse_repository()
 
-    original_request_ids = _answers_in_view(year, session_cm_id, source_field, search)
+    original_request_ids = await pb_read(_answers_in_view, year, session_cm_id, source_field, search)
 
     if original_request_ids is not None or source_field is not None:
-        deleted_count = debug_repo.clear_by_filter(
+        deleted_count = await asyncio.to_thread(
+            debug_repo.clear_by_filter,
             original_request_ids=original_request_ids,
             source_field=source_field,
         )
     else:
         # No filters - clear all
-        deleted_count = debug_repo.clear_all()
+        deleted_count = await asyncio.to_thread(debug_repo.clear_all)
 
     if deleted_count < 0:
         logger.error("clear_parse_analysis: repository returned error sentinel (deleted_count=%d)", deleted_count)
@@ -419,10 +430,10 @@ async def list_original_requests(
     Use this to browse available requests before running parse analysis.
     """
     # Create loader with specified year
-    loader = OriginalRequestsLoader(pb, year)
-    loader.load_persons_cache()
+    loader = await pb_read(_loaded_loader, year)
 
-    records = loader.load_by_filter(
+    records = await pb_read(
+        loader.load_by_filter,
         session_cm_id=session_cm_id,
         source_field=source_field,
         limit=limit,
@@ -461,7 +472,9 @@ async def list_original_requests_by_camper(
     """
     # Look up via attendees — enrollment is the source of truth (year-scoped)
     attendee_filter = f"year = {year} && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER} && {RUNNING_SIGN_UPS_FILTER} && person.cm_id = {cm_id}"
-    attendees = pb.collection(ATTENDEES).get_list(1, 1, query_params={"filter": attendee_filter, "expand": "person"})
+    attendees = await pb_read(
+        pb.collection(ATTENDEES).get_list, 1, 1, query_params={"filter": attendee_filter, "expand": "person"}
+    )
     if not attendees.items:
         return OriginalRequestsListResponse(items=[], total=0)
 
@@ -472,9 +485,7 @@ async def list_original_requests_by_camper(
 
     # Query original_bunk_requests directly by requester relation + year
     pb_filter = f'requester = "{pb_escape(person_pb_id)}" && year = {year}'
-    records = pb.collection(ORIGINAL_BUNK_REQUESTS).get_full_list(
-        query_params={"filter": pb_filter, "expand": "requester"}
-    )
+    records = await pb_read_all(pb.collection(ORIGINAL_BUNK_REQUESTS), {"filter": pb_filter, "expand": "requester"})
 
     items = []
     for record in records:
@@ -527,7 +538,8 @@ async def search_persons(
     )
     # Cap at 200 rows — enough for 20 unique persons × multiple sessions,
     # while bounding network/memory for broad queries like q=a.
-    attendee_results = pb.collection(ATTENDEES).get_list(
+    attendee_results = await pb_read(
+        pb.collection(ATTENDEES).get_list,
         1,
         200,
         query_params={"filter": attendee_filter, "expand": "person,session"},
@@ -583,10 +595,10 @@ async def list_original_requests_with_parse_status(
     e.g., ?session_cm_id=200&session_cm_id=201 to include main + AG sessions.
     """
     # Create loader with specified year
-    loader = OriginalRequestsLoader(pb, year)
-    loader.load_persons_cache()
+    loader = await pb_read(_loaded_loader, year)
 
-    records = loader.load_by_filter(
+    records = await pb_read(
+        loader.load_by_filter,
         session_cm_id=session_cm_id,
         source_field=source_field,
         limit=limit,
@@ -596,7 +608,7 @@ async def list_original_requests_with_parse_status(
 
     # Use batch status check for efficiency (2 queries instead of N*2)
     record_ids = [r.id for r in records]
-    status_map = debug_repo.check_parse_status_batch(record_ids)
+    status_map = await pb_read(debug_repo.check_parse_status_batch, record_ids)
 
     items = []
     for record in records:
@@ -634,13 +646,13 @@ async def list_original_requests_grouped(
     Excludes socialize_with (not AI parsed).
     Each camper group contains all their AI-parseable fields.
     """
-    ai_records = _load_ai_answers(year, session_cm_id, source_field)
+    ai_records = await pb_read(_load_ai_answers, year, session_cm_id, source_field)
 
     debug_repo = get_debug_parse_repository()
 
     # Use batch status check for efficiency
     record_ids = [r.id for r in ai_records]
-    status_map = debug_repo.check_parse_status_batch(record_ids)
+    status_map = await pb_read(debug_repo.check_parse_status_batch, record_ids)
 
     # Group by camper (requester_cm_id) - build CamperGroupedRequests directly
     camper_groups: dict[int, CamperGroupedRequests] = {}
@@ -691,7 +703,7 @@ async def get_parse_results_batch(
         return []
 
     debug_repo = get_debug_parse_repository()
-    results_map = debug_repo.get_results_batch(original_request_ids)
+    results_map = await pb_read(debug_repo.get_results_batch, original_request_ids)
 
     # Convert to response models, preserving input order
     responses: list[ParseResultWithSource] = []
@@ -744,7 +756,7 @@ async def get_parse_results_batch_dual(
         return []
 
     debug_repo = get_debug_parse_repository()
-    results_map = debug_repo.get_results_batch_dual(original_request_ids)
+    results_map = await pb_read(debug_repo.get_results_batch_dual, original_request_ids)
 
     # Convert to response models, preserving input order
     responses: list[DualSourceParseResult] = []
@@ -816,7 +828,7 @@ async def get_parse_result_with_fallback(
     """
     # 1. ALWAYS load original request first to get base data
     loader = get_original_requests_loader()
-    originals = loader.load_by_ids([original_request_id])
+    originals = await pb_read(loader.load_by_ids, [original_request_id])
     if not originals:
         raise HTTPException(status_code=404, detail="Original request not found")
 
@@ -835,7 +847,7 @@ async def get_parse_result_with_fallback(
     debug_repo = get_debug_parse_repository()
 
     # 2. Check for debug result
-    debug_result = debug_repo.get_by_original_request(original_request_id)
+    debug_result = await pb_read(debug_repo.get_by_original_request, original_request_id)
     if debug_result:
         # Convert parsed_intents to proper model
         parsed_intents = [_build_parsed_intent(intent) for intent in debug_result.get("parsed_intents", [])]
@@ -858,7 +870,7 @@ async def get_parse_result_with_fallback(
         )
 
     # 3. Fallback to production data
-    production_result = debug_repo.get_production_fallback(original_request_id)
+    production_result = await pb_read(debug_repo.get_production_fallback, original_request_id)
     if production_result:
         # Convert parsed_intents to proper model
         parsed_intents = [_build_parsed_intent(intent) for intent in production_result.get("parsed_intents", [])]
@@ -1128,26 +1140,24 @@ def _validate_allowlist(value: str, allowlist: set[str], field_name: str) -> Non
 
 
 @router.get("/pipeline-runs", response_model=PipelineRunsResponse)
-def list_pipeline_runs(
+async def list_pipeline_runs(
     user: AuthUser = Depends(require_admin),
 ) -> PipelineRunsResponse:
     """List all pipeline debug runs, newest first."""
-    records = pb.collection(DEBUG_PIPELINE_RUNS).get_full_list(query_params={"sort": "-created"})
+    records = await pb_read_all(pb.collection(DEBUG_PIPELINE_RUNS), {"sort": "-created"})
     items = [_pb_record_to_run_item(r) for r in records]
     return PipelineRunsResponse(items=items, total=len(items))
 
 
 @router.post("/pipeline-runs/{run_id}/pin", response_model=PinToggleResponse)
-def toggle_pipeline_run_pin(
+async def toggle_pipeline_run_pin(
     run_id: str,
     user: AuthUser = Depends(require_admin),
 ) -> PinToggleResponse:
     """Toggle the pinned status of a pipeline run."""
     _validate_run_id(run_id)
     # Find the run record by run_id
-    records = pb.collection(DEBUG_PIPELINE_RUNS).get_full_list(
-        query_params={"filter": f'run_id = "{pb_escape(run_id)}"'}
-    )
+    records = await pb_read_all(pb.collection(DEBUG_PIPELINE_RUNS), {"filter": f'run_id = "{pb_escape(run_id)}"'})
     if not records:
         raise HTTPException(status_code=404, detail=f"Run '{run_id}' not found")
 
@@ -1156,13 +1166,13 @@ def toggle_pipeline_run_pin(
     new_pinned = not current_pinned
 
     # Update the record
-    pb.collection(DEBUG_PIPELINE_RUNS).update(record.id, {"pinned": new_pinned})
+    await asyncio.to_thread(pb.collection(DEBUG_PIPELINE_RUNS).update, record.id, {"pinned": new_pinned})
 
     return PinToggleResponse(run_id=run_id, pinned=new_pinned)
 
 
 @router.get("/pipeline-runs/{run_id}/summary", response_model=PipelineSummaryResponse)
-def get_pipeline_run_summary(
+async def get_pipeline_run_summary(
     run_id: str,
     page: int = Query(default=1, ge=1),
     per_page: int = Query(default=50, ge=1, le=500),
@@ -1216,8 +1226,8 @@ def get_pipeline_run_summary(
     filter_str = " && ".join(filter_parts)
 
     if fetch_all:
-        records = pb.collection(DEBUG_PIPELINE_SUMMARY).get_full_list(
-            query_params={"filter": filter_str, "sort": "-final_confidence"},
+        records = await pb_read_all(
+            pb.collection(DEBUG_PIPELINE_SUMMARY), {"filter": filter_str, "sort": "-final_confidence"}
         )
         items = [_pb_record_to_summary_item(r) for r in records]
         return PipelineSummaryResponse(
@@ -1227,7 +1237,8 @@ def get_pipeline_run_summary(
             per_page=len(items) or 1,
         )
 
-    result = pb.collection(DEBUG_PIPELINE_SUMMARY).get_list(
+    result = await pb_read(
+        pb.collection(DEBUG_PIPELINE_SUMMARY).get_list,
         page=page,
         per_page=per_page,
         query_params={"filter": filter_str, "sort": "-final_confidence"},
@@ -1243,29 +1254,26 @@ def get_pipeline_run_summary(
 
 
 @router.get("/pipeline-traces/by-camper/{cm_id}", response_model=PipelineTracesByCamperResponse)
-def get_traces_by_camper(
+async def get_traces_by_camper(
     cm_id: int,
     user: AuthUser = Depends(require_admin),
 ) -> PipelineTracesByCamperResponse:
     """Get all traces for a camper across all runs."""
-    records = pb.collection(DEBUG_PIPELINE_TRACES).get_full_list(
-        query_params={
-            "filter": f"requester_cm_id = {cm_id}",
-            "sort": "-created",
-        }
+    records = await pb_read_all(
+        pb.collection(DEBUG_PIPELINE_TRACES), {"filter": f"requester_cm_id = {cm_id}", "sort": "-created"}
     )
     items = [_pb_record_to_trace_item(r) for r in records]
     return PipelineTracesByCamperResponse(items=items, total=len(items))
 
 
 @router.get("/pipeline-traces/{trace_id}", response_model=PipelineTraceResponse)
-def get_pipeline_trace(
+async def get_pipeline_trace(
     trace_id: PBRecordId,
     user: AuthUser = Depends(require_admin),
 ) -> PipelineTraceResponse:
     """Get full trace JSON for drill-down."""
     try:
-        record = pb.collection(DEBUG_PIPELINE_TRACES).get_one(trace_id)
+        record = await pb_read(pb.collection(DEBUG_PIPELINE_TRACES).get_one, trace_id)
     except ClientResponseError as e:
         if e.status == 404:
             raise HTTPException(status_code=404, detail=f"Trace '{trace_id}' not found") from e
@@ -1312,8 +1320,7 @@ def _create_phase_runner(
 
 def _load_original_row(trace_record: Any, year: int) -> dict[str, Any]:
     """The row the nightly run would build for a trace's answer, for the session the trace was run for."""
-    loader = OriginalRequestsLoader(pb, year)
-    loader.load_persons_cache()
+    loader = _loaded_loader(year)
     originals = loader.load_by_ids([trace_record.original_request])
     return loader.build_row(originals, trace_record.session_cm_id) if originals else {}
 
@@ -1402,7 +1409,7 @@ async def run_phase2(
     Always dry-run — single phase re-runs never write to production.
     """
     # Load full trace record for year/session context
-    trace_record = _load_trace_record(body.trace_id)
+    trace_record = await pb_read(_load_trace_record, body.trace_id)
     trace_data_dict = getattr(trace_record, "trace_data", {}) or {}
     year = getattr(trace_record, "year", 2025)
     session_cm_id = getattr(trace_record, "session_cm_id", None)
@@ -1410,7 +1417,7 @@ async def run_phase2(
 
     try:
         trace_data = TraceData(**trace_data_dict)
-        runner = _create_phase_runner(year=year, session_cm_ids=session_cm_ids)
+        runner = await pb_read(_create_phase_runner, year=year, session_cm_ids=session_cm_ids)
         result = await runner.run_phase2(runner._reconstruct_parse_results_from_trace(trace_data))
         return PhaseRunResponse(
             success=True,
@@ -1438,7 +1445,7 @@ async def run_phase3(
     Always dry-run — single phase re-runs never write to production.
     """
     # Load full trace record for year/session context
-    trace_record = _load_trace_record(body.trace_id)
+    trace_record = await pb_read(_load_trace_record, body.trace_id)
     trace_data_dict = getattr(trace_record, "trace_data", {}) or {}
     year = getattr(trace_record, "year", 2025)
     session_cm_id = getattr(trace_record, "session_cm_id", None)
@@ -1446,7 +1453,7 @@ async def run_phase3(
 
     try:
         trace_data = TraceData(**trace_data_dict)
-        runner = _create_phase_runner(year=year, session_cm_ids=session_cm_ids)
+        runner = await pb_read(_create_phase_runner, year=year, session_cm_ids=session_cm_ids)
         result = await runner.run_phase3(runner._reconstruct_ambiguous_from_trace(trace_data))
         return PhaseRunResponse(
             success=True,
@@ -1483,7 +1490,7 @@ async def run_from_phase(
             detail=f"Invalid phase '{phase}'. Must be one of: {', '.join(sorted(VALID_CASCADE_PHASES))}",
         )
 
-    trace_record = _load_trace_record(body.trace_id)
+    trace_record = await pb_read(_load_trace_record, body.trace_id)
     trace_data_dict = getattr(trace_record, "trace_data", {}) or {}
 
     try:
@@ -1514,15 +1521,16 @@ async def run_from_phase(
             skip_reason=pre.skip_reason,
         )
 
-        runner = _create_phase_runner(
-            year=body.year, session_cm_ids=body.session_cm_ids, trace_collector=trace_collector
+        runner = await pb_read(
+            _create_phase_runner, year=body.year, session_cm_ids=body.session_cm_ids, trace_collector=trace_collector
         )
+        original_row = await pb_read(_load_original_row, trace_record, body.year) if phase == "phase2" else None
         result = await runner.run_from_phase(
             phase=phase,
             trace_data=trace_data,
             dry_run=body.dry_run,
             stop_at_phase=body.stop_at_phase,
-            original_row=_load_original_row(trace_record, body.year) if phase == "phase2" else None,
+            original_row=original_row,
         )
 
         # Flush traces and get trace_id
@@ -1539,8 +1547,11 @@ async def run_from_phase(
                         "force": False,
                     },
                 )
-                traces = pb.collection(DEBUG_PIPELINE_TRACES).get_list(
-                    1, 1, query_params={"filter": f'run_id = "{pb_escape(trace_collector.run_id)}"'}
+                traces = await pb_read(
+                    pb.collection(DEBUG_PIPELINE_TRACES).get_list,
+                    1,
+                    1,
+                    query_params={"filter": f'run_id = "{pb_escape(trace_collector.run_id)}"'},
                 )
                 if traces.items:
                     trace_id = traces.items[0].id
@@ -1583,14 +1594,13 @@ async def run_full_trace(
         # Create trace collector for this run
         trace_collector = TraceCollector(run_id=uuid4().hex)
 
-        runner = _create_phase_runner(
-            year=body.year, session_cm_ids=body.session_cm_ids, trace_collector=trace_collector
+        runner = await pb_read(
+            _create_phase_runner, year=body.year, session_cm_ids=body.session_cm_ids, trace_collector=trace_collector
         )
 
         # Load original requests and convert to ParseRequest objects
-        loader = OriginalRequestsLoader(pb, body.year, session_cm_ids=body.session_cm_ids)
-        loader.load_persons_cache()
-        original_records = loader.load_by_ids(body.original_request_ids)
+        loader = await pb_read(_loaded_loader, body.year, session_cm_ids=body.session_cm_ids)
+        original_records = await pb_read(loader.load_by_ids, body.original_request_ids)
 
         if not original_records:
             return PhaseRunResponse(
@@ -1651,8 +1661,11 @@ async def run_full_trace(
                     },
                 )
                 # Get the first trace record ID for navigation
-                traces = pb.collection(DEBUG_PIPELINE_TRACES).get_list(
-                    1, 1, query_params={"filter": f'run_id = "{pb_escape(trace_collector.run_id)}"'}
+                traces = await pb_read(
+                    pb.collection(DEBUG_PIPELINE_TRACES).get_list,
+                    1,
+                    1,
+                    query_params={"filter": f'run_id = "{pb_escape(trace_collector.run_id)}"'},
                 )
                 if traces.items:
                     trace_id = traces.items[0].id

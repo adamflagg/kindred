@@ -13,7 +13,6 @@ from typing import Any
 from fastapi import APIRouter, Depends
 from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
-from api.constants.paging import PB_PAGE_SIZE
 from api.utils.pb_error import PocketBaseRoute
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
@@ -50,6 +49,7 @@ from ..schemas import ValidateBunkingRequest
 from ..services.bunking_reads import fetch_prior_year_bunking, lineage_prior_sessions
 from ..services.data_fetcher import fetch_session_data_v2, prepare_direct_solver_input
 from ..services.metrics_repository import MetricsRepository
+from ..services.pb_read import pb_read, pb_read_all
 from ..services.session_context import build_session_context
 from ..services.session_lineage_loader import load_session_lineages
 from ..utils.age import past_ages_as_of
@@ -141,10 +141,8 @@ async def validate_bunking(
         session_relation_filter = ctx.session_pb_id_filter
 
         # Fetch bunk plans for all related sessions (expand bunk relation)
-        bunk_plans_data = await asyncio.to_thread(
-            pb.collection(BUNK_PLANS).get_full_list,
-            batch=PB_PAGE_SIZE,
-            query_params={"filter": f"({session_relation_filter}) && year = {ctx.year}", "expand": "bunk"},
+        bunk_plans_data = await pb_read_all(
+            pb.collection(BUNK_PLANS), {"filter": f"({session_relation_filter}) && year = {ctx.year}", "expand": "bunk"}
         )
 
         # Extract unique bunk CampMinder IDs from expanded plans
@@ -160,21 +158,16 @@ async def validate_bunking(
         bunks_data = []
         if bunk_cm_ids:
             bunk_filter = " || ".join(f"cm_id = {cm_id}" for cm_id in bunk_cm_ids)
-            bunks_data = await asyncio.to_thread(
-                pb.collection(BUNKS).get_full_list,
-                batch=PB_PAGE_SIZE,
-                query_params={"filter": f"({bunk_filter}) && year = {ctx.year}"},
-            )
+            bunks_data = await pb_read_all(pb.collection(BUNKS), {"filter": f"({bunk_filter}) && year = {ctx.year}"})
 
         # Build bunk list from year-filtered query
         bunks = _build_validator_bunks(bunks_data)
         logger.info(f"Fetched {len(bunks_data)} bunks for year {ctx.year}")
 
         # Fetch active enrolled attendees for all related sessions
-        attendees_data = await asyncio.to_thread(
-            pb.collection(ATTENDEES).get_full_list,
-            batch=PB_PAGE_SIZE,
-            query_params={
+        attendees_data = await pb_read_all(
+            pb.collection(ATTENDEES),
+            {
                 "filter": f"({session_relation_filter}) && year = {ctx.year} && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER}",
                 "expand": "session",
             },
@@ -199,11 +192,7 @@ async def validate_bunking(
 
             async def fetch_person_chunk(chunk_ids: list[int]) -> list[Any]:
                 person_filter = " || ".join(f"cm_id = {cm_id}" for cm_id in chunk_ids)
-                return await asyncio.to_thread(
-                    pb.collection(PERSONS).get_full_list,
-                    batch=PB_PAGE_SIZE,
-                    query_params={"filter": f"({person_filter}) && year = {ctx.year}"},
-                )
+                return await pb_read_all(pb.collection(PERSONS), {"filter": f"({person_filter}) && year = {ctx.year}"})
 
             chunk_results = await asyncio.gather(*[fetch_person_chunk(chunk) for chunk in chunks])
 
@@ -247,18 +236,14 @@ async def validate_bunking(
             filter_str = (
                 f'scenario = "{pb_escape(request.scenario)}" && ({session_relation_filter}) && year = {ctx.year}'
             )
-            assignments_data = await asyncio.to_thread(
-                pb.collection(BUNK_ASSIGNMENTS_DRAFT).get_full_list,
-                batch=PB_PAGE_SIZE,
-                query_params={"filter": filter_str, "expand": "person,session,bunk"},
+            assignments_data = await pb_read_all(
+                pb.collection(BUNK_ASSIGNMENTS_DRAFT), {"filter": filter_str, "expand": "person,session,bunk"}
             )
         else:
             # Query main assignments
             filter_str = f"({session_relation_filter}) && year = {ctx.year}"
-            assignments_data = await asyncio.to_thread(
-                pb.collection(BUNK_ASSIGNMENTS).get_full_list,
-                batch=PB_PAGE_SIZE,
-                query_params={"filter": filter_str, "expand": "person,session,bunk"},
+            assignments_data = await pb_read_all(
+                pb.collection(BUNK_ASSIGNMENTS), {"filter": filter_str, "expand": "person,session,bunk"}
             )
 
         assignments = []
@@ -288,10 +273,8 @@ async def validate_bunking(
         staff_ids: set[str] = set()
         enrolled = set(person_cm_ids)
         if any(int(a.person_cm_id) not in enrolled for a in assignments):
-            staff_data = await asyncio.to_thread(
-                pb.collection(STAFF).get_full_list,
-                batch=PB_PAGE_SIZE,
-                query_params={"filter": f"year = {ctx.year}", "fields": "id,person_id"},
+            staff_data = await pb_read_all(
+                pb.collection(STAFF), {"filter": f"year = {ctx.year}", "fields": "id,person_id"}
             )
             staff_ids = {str(int(getattr(s, "person_id", 0))) for s in staff_data}
 
@@ -302,10 +285,9 @@ async def validate_bunking(
             logger.info("Using production assignments")
 
         # Fetch bunk requests for all related sessions (use pre-built filter from ctx)
-        requests_data = await asyncio.to_thread(
-            pb.collection(BUNK_REQUESTS).get_full_list,
-            batch=PB_PAGE_SIZE,
-            query_params={
+        requests_data = await pb_read_all(
+            pb.collection(BUNK_REQUESTS),
+            {
                 "filter": f'({ctx.session_id_filter}) && year = {ctx.year} && status != "declined" && {NOT_MERGED_AWAY_FILTER}'
             },
         )
@@ -314,10 +296,9 @@ async def validate_bunking(
         # whether the request file was uploaded.
         has_left_out_requests = False
         if not requests_data:
-            left_out = await asyncio.to_thread(
-                pb.collection(BUNK_REQUESTS).get_full_list,
-                batch=PB_PAGE_SIZE,
-                query_params={"filter": f"({ctx.session_id_filter}) && year = {ctx.year}", "fields": "id"},
+            left_out = await pb_read_all(
+                pb.collection(BUNK_REQUESTS),
+                {"filter": f"({ctx.session_id_filter}) && year = {ctx.year}", "fields": "id"},
             )
             has_left_out_requests = bool(left_out)
 
@@ -344,10 +325,9 @@ async def validate_bunking(
             requests.append(bunk_request)
 
         # Get all related sessions for breakdown (filter by year to avoid cross-year contamination)
-        all_sessions_data = await asyncio.to_thread(
-            pb.collection(CAMP_SESSIONS).get_full_list,
-            batch=PB_PAGE_SIZE,
-            query_params={
+        all_sessions_data = await pb_read_all(
+            pb.collection(CAMP_SESSIONS),
+            {
                 "filter": f"({' || '.join([f'cm_id = {int(sid)}' for sid in ctx.related_session_ids])}) && year = {ctx.year}"
             },
         )
@@ -445,7 +425,10 @@ async def validate_bunking(
             solver_input = prepare_direct_solver_input(
                 v2_attendees, v2_bunks, v2_requests, v2_assignments, v2_bunk_plans, year=ctx.year
             )
-            impossibility_report = validate_impossibility(solver_input, ConfigLoader.get_instance())
+            # The settings it asks for are read one by one when they are not kept, so not on the event loop
+            impossibility_report = await pb_read(
+                lambda: validate_impossibility(solver_input, ConfigLoader.get_instance())
+            )
             impossible_request_ids = {item.request_id for item in impossibility_report.flat}
             impossible_mp_cohort = impossibility_report.mp_campers_entirely_impossible
         except Exception as e:

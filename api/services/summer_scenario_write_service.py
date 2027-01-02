@@ -32,7 +32,7 @@ from api.constants.collections import (
     LOCKED_GROUP_MEMBERS,
     LOCKED_GROUPS,
 )
-from api.constants.paging import PB_PAGE_SIZE
+from api.services.pb_read import pb_read, pb_read_all
 from api.utils.enrolled import enrolled_person_cm_ids
 from api.utils.pb_filters import pb_escape
 from api.utils.session_metrics import get_person_from_expand, get_session_from_expand
@@ -81,10 +81,9 @@ class SummerScenarioWriteService:
 
         if request.copy_from_scenario:
             logger.info(f"Copying assignments from scenario: {request.copy_from_scenario}")
-            copy_source_assignments = await asyncio.to_thread(
-                self.pb.collection(BUNK_ASSIGNMENTS_DRAFT).get_full_list,
-                batch=PB_PAGE_SIZE,
-                query_params={
+            copy_source_assignments = await pb_read_all(
+                self.pb.collection(BUNK_ASSIGNMENTS_DRAFT),
+                {
                     "filter": f'scenario = "{pb_escape(request.copy_from_scenario)}" && ({session_filter_relation}) && year = {ctx.year}',
                     "expand": "person,session,bunk,bunk_plan",
                     "sort": STABLE_SORT,
@@ -92,10 +91,9 @@ class SummerScenarioWriteService:
             )
         elif request.should_copy_from_production:
             logger.info("Copying assignments from production for all related sessions")
-            copy_source_assignments = await asyncio.to_thread(
-                self.pb.collection(BUNK_ASSIGNMENTS).get_full_list,
-                batch=PB_PAGE_SIZE,
-                query_params={
+            copy_source_assignments = await pb_read_all(
+                self.pb.collection(BUNK_ASSIGNMENTS),
+                {
                     "filter": f"({session_filter_relation}) && year = {ctx.year}",
                     "expand": "person,session,bunk",
                     "sort": STABLE_SORT,
@@ -104,7 +102,7 @@ class SummerScenarioWriteService:
             if copy_source_assignments:
                 # CampMinder's cabins hold the counselors too. A scenario places campers, and the nightly clean-up
                 # would remove a counselor's row anyway.
-                enrolled = await asyncio.to_thread(enrolled_person_cm_ids, self.pb, session_filter_relation, ctx.year)
+                enrolled = await pb_read(enrolled_person_cm_ids, self.pb, session_filter_relation, ctx.year)
                 # A row whose person did not expand stays in, so the loop below still reports it.
                 copy_source_assignments = [
                     a
@@ -208,10 +206,9 @@ class SummerScenarioWriteService:
         raises into `create_scenario`'s own rollback try/except, exactly as a
         failed draft-assignment copy already does above.
         """
-        groups = await asyncio.to_thread(
-            self.pb.collection(LOCKED_GROUPS).get_full_list,
-            batch=PB_PAGE_SIZE,
-            query_params={
+        groups = await pb_read_all(
+            self.pb.collection(LOCKED_GROUPS),
+            {
                 "filter": f'scenario = "{pb_escape(from_scenario)}" && year = {year}',
                 "sort": STABLE_SORT,
             },
@@ -234,10 +231,8 @@ class SummerScenarioWriteService:
             group_id_map[group.id] = new_group.id
 
         member_filter = " || ".join(f'group = "{pb_escape(gid)}"' for gid in group_id_map)
-        members = await asyncio.to_thread(
-            self.pb.collection(LOCKED_GROUP_MEMBERS).get_full_list,
-            batch=PB_PAGE_SIZE,
-            query_params={"filter": member_filter, "sort": STABLE_SORT},
+        members = await pb_read_all(
+            self.pb.collection(LOCKED_GROUP_MEMBERS), {"filter": member_filter, "sort": STABLE_SORT}
         )
         for member in members:
             new_group_id = group_id_map.get(getattr(member, "group", ""))
