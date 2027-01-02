@@ -125,13 +125,17 @@ describe('the files that read sessions or sign-ups', () => {
 const ONE_CAMPERS_REQUESTS: readonly string[] = [
   'hooks/camper/fetchCamperRequests.ts',
   'hooks/useCohortRequestRelations.ts',
+  'services/sessionUploadChanges.ts',
   'utils/requestRepeats.ts',
 ]
+
+/** In a filter: `requester_id = ${id}`, `requester_id = {:id}`, or the column handed to a helper that writes it. */
+const ASKS_FOR_A_CAMPER = /\brequester_id\s*=\s*(?:\$\{|\{:)|\(\s*['"`]requester_id['"`]/
 
 describe("the files that read one camper's requests", () => {
   it('go through fetchCamperRequests, or name the session', () => {
     const readers = [...scanned.keys()].filter((file) =>
-      /requester_id = \$\{/.test(withoutComments(readFileSync(join(SRC, file), 'utf-8')))
+      ASKS_FOR_A_CAMPER.test(withoutComments(readFileSync(join(SRC, file), 'utf-8')))
     )
     expect(readers.toSorted()).toEqual(ONE_CAMPERS_REQUESTS)
   })

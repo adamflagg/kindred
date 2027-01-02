@@ -294,7 +294,6 @@ describe('the pages', () => {
   })
 })
 
-/** The address, by name or id, and coming from last year's: nothing opens, and nothing says why. */
 describe("one camper's requests, of every session of the season", () => {
   const CAMPER = 2001
   const ask = (id: string, session_id: number, name: string, status = 'resolved'): Row => ({
@@ -371,6 +370,7 @@ describe("one camper's requests, of every session of the season", () => {
   })
 })
 
+/** The address, by name or id, and coming from last year's: nothing opens, and nothing says why. */
 describe("a cancelled session's own address", () => {
   const before: Row = { ...SESSIONS[0]!, year: YEAR - 1 }
   const every: Row[] = [...SESSIONS, before]

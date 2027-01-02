@@ -39,7 +39,8 @@ export function useAllBunkRequests(
       // Admin-debug fetch: intentionally does NOT filter status = "resolved"
       // so the full-page CamperDetail's ParsedRequestsPanel can show every
       // row (pending and declined included) for staff audit. A request merged into
-      // another is not a row of its own: it would read as a live wish.
+      // another is not a row of its own: it would read as a live wish. One written for
+      // a session marked cancelled is left out too, until the mark comes off.
       // Satisfaction-facing consumers downstream filter at their own
       // boundary — see useSatisfactionData (per-row pills) and
       // bunking.satisfaction.aggregate.session_satisfaction (counted totals).
