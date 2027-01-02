@@ -683,7 +683,7 @@ export const solverService = {
   async leavePair(
     { sessionCmId, year, campers, said }: LeftPairKey & { said: string },
     fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>
-  ): Promise<PairLeft> {
+  ): Promise<PairLeft & { is_yours: boolean }> {
     const response = await fetchWithAuth(`${SOLVER_API_URL}/solver/left-pairs`, {
       method: 'PUT',
       headers: {
@@ -692,7 +692,7 @@ export const solverService = {
       body: JSON.stringify({ session_cm_id: sessionCmId, year, camper_cm_ids: campers, said }),
     })
     if (!response.ok) throw await toApiError(response, 'Failed to leave the pair', ApiError)
-    return (await response.json()) as PairLeft
+    return (await response.json()) as PairLeft & { is_yours: boolean }
   },
 
   /** Undo of "Leave both": the pair asks again. */

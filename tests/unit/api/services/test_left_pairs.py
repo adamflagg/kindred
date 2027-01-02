@@ -88,7 +88,7 @@ async def test_another_session_or_year_does_not_see_it(pb: Any) -> None:
 async def test_two_staff_at_once_give_one_row_and_the_first_one_stands(pb: Any, table: _Table) -> None:
     await _leave(pb, by="Robin")
     table.hide_once = True  # the second one looked before the first row was there
-    left = await _leave(pb, campers=(WALTER, TOBIAS), by="Jordan")
+    left = await _leave(pb, campers=(WALTER, TOBIAS), by="Indigo")
     assert left.by == "Robin"
     assert [r.left_by for r in table.rows] == ["Robin"]
 
@@ -97,9 +97,9 @@ async def test_two_staff_at_once_give_one_row_and_the_first_one_stands(pb: Any, 
 async def test_leaving_it_again_after_a_change_takes_the_new_answers_and_the_new_name(pb: Any, table: _Table) -> None:
     await _leave(pb, by="Robin")
     table.clock = "2026-06-10 20:00:00.000Z"
-    left = await _leave(pb, said=SAID_LATER, by="Jordan")
-    assert (left.by, left.day) == ("Jordan", "2026-06-10")
-    assert [(r.said, r.left_by) for r in table.rows] == [(SAID_LATER, "Jordan")]
+    left = await _leave(pb, said=SAID_LATER, by="Indigo")
+    assert (left.by, left.day) == ("Indigo", "2026-06-10")
+    assert [(r.said, r.left_by) for r in table.rows] == [(SAID_LATER, "Indigo")]
 
 
 @pytest.mark.asyncio

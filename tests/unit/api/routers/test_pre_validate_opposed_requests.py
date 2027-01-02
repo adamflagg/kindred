@@ -240,7 +240,7 @@ def test_leave_both_is_saved_under_the_signed_in_name(route: _Route) -> None:
     with patch("api.routers.solver.leave_pair", new_callable=AsyncMock) as leave:
         leave.return_value = Left(by="Test Admin", day="2026-06-03")
         resp = route.client.put("/api/solver/left-pairs", json=_leave_body())
-    assert (resp.status_code, resp.json()) == (200, {"by": "Test Admin", "day": "2026-06-03"})
+    assert (resp.status_code, resp.json()) == (200, {"by": "Test Admin", "day": "2026-06-03", "is_yours": True})
     assert leave.await_args is not None
     assert leave.await_args.kwargs == {
         "session_cm_id": 1000001,
@@ -249,6 +249,13 @@ def test_leave_both_is_saved_under_the_signed_in_name(route: _Route) -> None:
         "said": "a" * 64,
         "by": "Test Admin",
     }
+
+
+def test_leave_both_says_when_somebody_else_was_first(route: _Route) -> None:
+    with patch("api.routers.solver.leave_pair", new_callable=AsyncMock) as leave:
+        leave.return_value = Left(by="Robin Thistlewood", day="2026-06-03")
+        resp = route.client.put("/api/solver/left-pairs", json=_leave_body())
+    assert resp.json() == {"by": "Robin Thistlewood", "day": "2026-06-03", "is_yours": False}
 
 
 @pytest.mark.parametrize(

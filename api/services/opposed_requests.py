@@ -23,7 +23,7 @@ from bunking.satisfaction.bucket import compute_material_request_ids
 from bunking.satisfaction.request_registry import is_hard_separation
 from bunking.solver.impossibility import ImpossibilityReport
 from bunking.sync.bunk_request_processor.services.staff_note_parser import parse_multi_staff_notes
-from bunking.sync.bunk_request_processor.shared.constants import SourceField
+from bunking.sync.bunk_request_processor.shared.constants import SourceField, strip_na_prefix
 
 TOGETHER = "bunk_with"
 APART = "not_bunk_with"
@@ -245,6 +245,17 @@ def _side(row: Any, stored: Mapping[AnswerKey, str], unused: Collection[str]) ->
     )
 
 
+def _words(answer: Answer) -> str:
+    """An answer's words for `_said`: without what differs between two readings of the same answer."""
+    if answer.source_field == SourceField.MANUAL:
+        return ""
+    words = " ".join(answer.text.split())
+    if answer.source_field == SourceField.BUNK_REQUEST_FORM:
+        # A request's own text has lost the form's "N/A," already, the stored answer of a merged one has not.
+        words = strip_na_prefix(words) or words
+    return words.casefold()
+
+
 def _said(sides: Iterable[Side]) -> str:
     """What the two sides say, as one short code: the same answers read again give the same one.
 
@@ -254,12 +265,7 @@ def _said(sides: Iterable[Side]) -> str:
     words of theirs. A code and not the words, so that no family's words stand in one more table.
     """
     said = {
-        (
-            side.requester_cm_id,
-            side.request_type,
-            answer.source_field,
-            "" if answer.source_field == SourceField.MANUAL else " ".join(answer.text.split()).casefold(),
-        )
+        (side.requester_cm_id, side.request_type, answer.source_field, _words(answer))
         for side in sides
         for answer in side.answers
         if answer.source_field not in _NOTES

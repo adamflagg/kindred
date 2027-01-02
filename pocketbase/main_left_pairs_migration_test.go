@@ -44,7 +44,7 @@ func TestLeftPairsTable(t *testing.T) {
 	if err := save(nil); err != nil {
 		t.Fatalf("a pair: %v", err)
 	}
-	if save(map[string]any{"left_by": "Jordan Lee"}) == nil {
+	if save(map[string]any{"left_by": "Indigo Arakawa"}) == nil {
 		t.Error("the same pair twice on one board was accepted")
 	}
 	for name, other := range map[string]any{

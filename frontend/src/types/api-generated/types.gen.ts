@@ -11122,6 +11122,12 @@ export type LeftPairResponse = {
    * Day
    */
   day: string | null
+  /**
+   * Is Yours
+   *
+   * False when somebody else had left it first, with the same answers
+   */
+  is_yours: boolean
 }
 
 /**

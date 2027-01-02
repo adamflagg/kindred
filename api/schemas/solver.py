@@ -125,3 +125,4 @@ class LeftPairResponse(BaseModel):
 
     by: str
     day: str | None
+    is_yours: bool = Field(description="False when somebody else had left it first, with the same answers")

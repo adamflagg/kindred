@@ -273,7 +273,7 @@ describe('Leave both', () => {
   const board = { sessionCmId: 1000001, year: 2026, campers: [11, 12] }
 
   it('changes no request: the pair stops asking, at its place, and the server is told what it said', async () => {
-    mocks.leave.mockResolvedValue(left)
+    mocks.leave.mockResolvedValue({ ...left, is_yours: true })
     const other = makePair({ campers: [TOBIAS, { ...WALTER, cm_id: 13, name: 'Stellan Huckaby' }] })
     await open(reply([open_, other]), reply([{ ...open_, left }, other]))
     await userEvent.click(within(row(PAIR)).getByRole('button', { name: 'Leave both' }))
@@ -287,6 +287,15 @@ describe('Leave both', () => {
     expect(line.parentElement).toHaveTextContent('Left both. Just now by you.')
     expect(line.compareDocumentPosition(row(/Stellan/))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect(head()).toHaveTextContent('1 pair to settle')
+  })
+
+  it('names the colleague who left it first, while this window was open', async () => {
+    mocks.leave.mockResolvedValue({ ...left, is_yours: false })
+    await open(reply([open_]), reply([{ ...open_, left }]))
+    await userEvent.click(within(row(PAIR)).getByRole('button', { name: 'Leave both' }))
+    const line = await screen.findByText(/Walter Ravenscroft: Left both\./)
+    await waitFor(() => expect(mocks.check).toHaveBeenCalledTimes(2))
+    expect(line.parentElement).toHaveTextContent('Left both. By Robin Thistlewood, Jun 3.')
   })
 
   it('a pair left earlier says who and when, and does not count', async () => {
@@ -317,7 +326,7 @@ describe('Leave both', () => {
   })
 
   it('waits again at once when an answer changed since the window was opened', async () => {
-    mocks.leave.mockResolvedValue(left)
+    mocks.leave.mockResolvedValue({ ...left, is_yours: true })
     await open(reply([open_]), reply([{ ...open_, said: 'b'.repeat(64) }]))
     await userEvent.click(within(row(PAIR)).getByRole('button', { name: 'Leave both' }))
     await waitFor(() => expect(mocks.check).toHaveBeenCalledTimes(2))

@@ -193,7 +193,7 @@ Check a solver request for impossible requests, and for planned cabins with fewe
 
 Pre-Check's "Leave both" and its Undo. Requires `bunking.manage`. Neither changes a request.
 
-`PUT` takes `{session_cm_id, year, camper_cm_ids: [a, b], said}`, with `said` as the reply on screen had it, and answers `{by, day}`. The pair then comes back with `left` in every scenario of the session, until `said` changes: a new answer, a changed text or a side that is gone. Spaces, letter case, an answer read again and a note never change it. `DELETE` takes the same without `said`, as query parameters, and answers 204.
+`PUT` takes `{session_cm_id, year, camper_cm_ids: [a, b], said}`, with `said` as the reply on screen had it, and answers `{by, day, is_yours}`; `is_yours` is false when somebody else had left it first. The pair then comes back with `left` in every scenario of the session, until `said` changes: a new answer, a changed text or a side that is gone. Spaces, letter case, an answer read again and a note never change it. `DELETE` takes the same without `said`, as query parameters, and answers 204.
 
 ---
 

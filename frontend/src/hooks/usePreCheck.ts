@@ -169,7 +169,7 @@ export function usePreCheck({ sessionCmId, year, scenarioId, lockedBunkCmIds, on
       pair,
       answer: kept,
       undo,
-    }: SettledPair & { undo: boolean }): Promise<PairLeft | null> => {
+    }: SettledPair & { undo: boolean }): Promise<(PairLeft & { is_yours: boolean }) | null> => {
       if (kept === 'left') {
         const key = { sessionCmId, year, campers: pair.campers.map((camper) => camper.cm_id) }
         if (!undo) return solverService.leavePair({ ...key, said: pair.said }, fetchWithAuth)
@@ -205,7 +205,10 @@ export function usePreCheck({ sessionCmId, year, scenarioId, lockedBunkCmIds, on
               shown.results,
               pairs.map((pair) => (pairKey(pair) === key ? { ...pair, left } : pair))
             ),
-            leftHere: [...shown.leftHere.filter((one) => one !== key), ...(undo ? [] : [key])],
+            leftHere: [
+              ...shown.leftHere.filter((one) => one !== key),
+              ...(left?.is_yours ? [key] : []),
+            ],
           }
         const others = pairs.filter((pair) => pairKey(pair) !== key)
         const settled = shown.settled.filter(({ pair }) => pairKey(pair) !== key)

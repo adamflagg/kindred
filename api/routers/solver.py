@@ -483,15 +483,16 @@ async def leave_both(
     request: LeavePairRequest, user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE))
 ) -> LeftPairResponse:
     """Pre-Check's "Leave both": the pair stops asking until one side says something else. No request changes."""
+    name = user.display_name or user.username or user.email
     left = await leave_pair(
         pb,
         session_cm_id=request.session_cm_id,
         year=request.year,
         campers=request.camper_cm_ids,
         said=request.said,
-        by=user.display_name or user.username or user.email,
+        by=name,
     )
-    return LeftPairResponse(by=left.by, day=left.day)
+    return LeftPairResponse(by=left.by, day=left.day, is_yours=left.by == name[:200])
 
 
 @router.delete("/solver/left-pairs", status_code=204)

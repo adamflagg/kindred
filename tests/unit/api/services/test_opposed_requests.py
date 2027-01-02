@@ -453,6 +453,12 @@ class TestAPairLeftAsItIs:
         answers = {(TOBIAS, FORM): "Walter  please", (TOBIAS, NOTE): "Wants Walter"}
         assert self._said(merged, self._field(), answers=answers) == self._said(self._wish(), self._field())
 
+    def test_a_form_that_starts_with_na_says_the_same_before_and_after_a_merge(self) -> None:
+        """The request of one form has its text without the "N/A", the stored answer of a merged one still has it."""
+        merged = self._wish("Walter please", source_fields=[FORM, NOTE])
+        answers = {(TOBIAS, FORM): "N/A, Walter please", (TOBIAS, NOTE): "Wants Walter"}
+        assert self._said(merged, self._field(), answers=answers) == self._said(self._wish(), self._field())
+
     def test_a_request_staff_typed_goes_by_who_and_what_alone(self) -> None:
         """Its text is the same made-up sentence every time, and a merge drops it."""
         typed = [
