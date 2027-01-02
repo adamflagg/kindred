@@ -107,17 +107,14 @@ def _attribution() -> LodgingAttributionService:
     return LodgingAttributionService(LodgingRepository(pb))
 
 
-def _weekend_404(year: int, session_cm_id: int) -> HTTPException:
-    """The one 404 this surface raises, worded once.
+def _weekend_404(exc: SessionNotFoundError) -> HTTPException:
+    """The one 404 this surface raises for a weekend, in the service's own words (`running_weekend`).
 
     A write naming a weekend that does not exist is a client error, not a
     silent no-op: the board would otherwise report a successful placement into
     nothing.
     """
-    return HTTPException(
-        status_code=404,
-        detail=f"No family or adult session with CampMinder id {session_cm_id} in {year}",
-    )
+    return HTTPException(status_code=404, detail=str(exc))
 
 
 @router.get("/sessions", response_model=WeekendSessionListResponse)
@@ -203,7 +200,7 @@ async def get_weekend_roster(
             include_bunking_request=_may_read_private_notes(user),
         )
     except SessionNotFoundError as exc:
-        raise _weekend_404(year, session_cm_id) from exc
+        raise _weekend_404(exc) from exc
 
 
 @router.get("/households/{household_cm_id}/journey", response_model=HouseholdJourneyResponse)
@@ -333,7 +330,7 @@ async def upsert_placement(
     try:
         return await _writes().place_party(request)
     except SessionNotFoundError as exc:
-        raise _weekend_404(request.year, request.session_cm_id) from exc
+        raise _weekend_404(exc) from exc
 
 
 @router.delete("/placements", response_model=LodgingWriteResponse)
@@ -354,7 +351,7 @@ async def delete_placement(
     try:
         return await _writes().unplace_party(request)
     except SessionNotFoundError as exc:
-        raise _weekend_404(request.year, request.session_cm_id) from exc
+        raise _weekend_404(exc) from exc
 
 
 @router.post("/swap", response_model=SpaceSwapResponse)
@@ -371,7 +368,7 @@ async def swap_spaces(
     try:
         return await LodgingSwapService(LodgingRepository(pb)).swap(request)
     except SessionNotFoundError as exc:
-        raise _weekend_404(request.year, request.session_cm_id) from exc
+        raise _weekend_404(exc) from exc
     except SwapRefusedError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -399,7 +396,7 @@ async def copy_placements_from_mirror(
     try:
         return await _writes().copy_from_mirror(request)
     except SessionNotFoundError as exc:
-        raise _weekend_404(request.year, request.session_cm_id) from exc
+        raise _weekend_404(exc) from exc
     except ScenarioNotEmptyError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -473,7 +470,7 @@ async def set_availability(
     except (JotformNotFoundError, JotformValidationError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except SessionNotFoundError as exc:
-        raise _weekend_404(request.year, request.session_cm_id) from exc
+        raise _weekend_404(exc) from exc
     except WriteInRenameConflictError as exc:
         # kindred#2583 step 4. `previous_occupant_name` is a compare-and-swap
         # and this is the failed swap: the request is well formed and the
@@ -529,7 +526,7 @@ async def delete_write_in(
     try:
         return await _writes().remove_write_in(request)
     except SessionNotFoundError as exc:
-        raise _weekend_404(request.year, request.session_cm_id) from exc
+        raise _weekend_404(exc) from exc
 
 
 @router.get("/push/preview", response_model=PushPreviewResponse)
@@ -564,7 +561,7 @@ async def get_push_preview(
     try:
         return await _writes().preview_push(year, session_cm_id, scenario)
     except SessionNotFoundError as exc:
-        raise _weekend_404(year, session_cm_id) from exc
+        raise _weekend_404(exc) from exc
 
 
 @router.get("/compare", response_model=ScenarioCompareResponse)
@@ -601,7 +598,7 @@ async def get_scenario_compare(
     try:
         return await _compare().compare_scenario(year, session_cm_id, scenario)
     except SessionNotFoundError as exc:
-        raise _weekend_404(year, session_cm_id) from exc
+        raise _weekend_404(exc) from exc
 
 
 @router.get("/attribution/cabin-names", response_model=SessionAttributionCabinNamesResponse)
@@ -698,7 +695,7 @@ async def execute_push(
     except PushDecisionsIncompleteError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except SessionNotFoundError as exc:
-        raise _weekend_404(request.year, request.session_cm_id) from exc
+        raise _weekend_404(exc) from exc
 
 
 @router.post("/push/{push_id}/unpush", response_model=UnpushResponse)
@@ -726,7 +723,7 @@ async def unpush(
     except UnpushDriftError as exc:
         raise HTTPException(status_code=409, detail={"reason": "drift", "buildings": exc.buildings}) from exc
     except SessionNotFoundError as exc:
-        raise _weekend_404(year, session_cm_id) from exc
+        raise _weekend_404(exc) from exc
 
 
 @router.put("/merge", response_model=LodgingWriteResponse)
@@ -753,4 +750,4 @@ async def set_slot_merge(
     try:
         return await _writes().set_slot_merge(request)
     except SessionNotFoundError as exc:
-        raise _weekend_404(request.year, request.session_cm_id) from exc
+        raise _weekend_404(exc) from exc

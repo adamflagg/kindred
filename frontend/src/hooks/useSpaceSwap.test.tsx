@@ -140,6 +140,16 @@ describe('useSpaceSwap', () => {
     expect(toastSuccess).not.toHaveBeenCalled()
   })
 
+  it('says why when the weekend was cancelled', async () => {
+    const sentence = "This weekend was cancelled, so its board can't be changed."
+    swapSpaces.mockRejectedValue(new BatchMoveError(sentence, 404))
+    const result = renderSwap()
+    await act(() => result.current.swap(INTENT))
+
+    expect(where()).toEqual(UNTOUCHED)
+    expect(toastError.mock.calls.map((call) => call[0] as string)).toEqual([sentence])
+  })
+
   it('says nobody was moved when the save failed', async () => {
     swapSpaces.mockRejectedValue(new BatchMoveError('boom', 500))
     const result = renderSwap()

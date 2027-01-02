@@ -102,7 +102,7 @@ from api.services.person_housing_rules import (
 )
 from api.services.session_lineage_loader import load_session_lineages
 from api.utils.age import is_past_season
-from api.utils.cancelled import is_cancelled
+from api.utils.cancelled import closed_words, is_cancelled
 from api.utils.location_label import person_location
 from bunking.households.family_name import (
     distinct_nickname,
@@ -155,7 +155,17 @@ HOUSING_SYNC_SERVICE_BY_SESSION_TYPE: Mapping[str, str] = {
 
 
 class SessionNotFoundError(LookupError):
-    """No family/adult session matches the requested (year, cm_id)."""
+    """No family/adult session matches the requested (year, cm_id), or it was cancelled. Its text is for staff."""
+
+
+async def running_weekend(repository: LodgingRepository, year: int, session_cm_id: int) -> Any:
+    """The weekend's row, or raise. Every read and write of a weekend asks here, so a missing and a cancelled one are
+    refused in the same words everywhere."""
+    session = await repository.fetch_session(year, session_cm_id)
+    if session is not None:
+        return session
+    marked = await repository.fetch_session(year, session_cm_id, with_cancelled=True)
+    raise SessionNotFoundError(closed_words(marked, year, kind="weekend"))
 
 
 class _Placement(NamedTuple):
@@ -2604,9 +2614,7 @@ class LodgingRosterService:
         read, issued identically with or without a scenario -- a burst pipe
         closes a cabin in every plan for that weekend. See the TaskGroup below.
         """
-        session = await self.repository.fetch_session(year, session_cm_id)
-        if session is None:
-            raise SessionNotFoundError(f"No weekend session {session_cm_id} in {year}")
+        session = await running_weekend(self.repository, year, session_cm_id)
 
         # TWO IDS, and the difference is kindred#2042. The lodging tables are
         # keyed on the weekend's CampMinder id (migration 1500000147 re-keyed

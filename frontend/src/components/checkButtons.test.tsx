@@ -79,7 +79,12 @@ describe.each([
     ],
     [
       'a session that is gone',
-      api(404, 'Session with CampMinder ID 1000001 not found for year 2026'),
+      api(404, 'This session was not found for year 2026.'),
+      "couldn't run: this session is no longer in the 2026 data. Pick another session.",
+    ],
+    [
+      'a session that was cancelled',
+      api(404, "This session was cancelled, so its board can't be changed."),
       "couldn't run: this session is no longer in the 2026 data. Pick another session.",
     ],
   ])('says in plain words, with its name, why it failed: %s', async (_why, error, words) => {

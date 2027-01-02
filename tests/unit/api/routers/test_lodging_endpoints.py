@@ -223,7 +223,7 @@ class TestRosterEndpoint:
         response = client.get("/api/lodging/roster", params={"year": 2026, "session_cm_id": 9999999})
 
         assert response.status_code == 404
-        assert "9999999" in response.json()["detail"]
+        assert response.json()["detail"] == "This weekend was not found for year 2026."
 
     def test_returns_the_roster_shape(self, admin_client: tuple[TestClient, MagicMock]) -> None:
         client, mock_pb = admin_client
@@ -945,7 +945,7 @@ class TestSwapWrites:
             response = client.post("/api/lodging/swap", json={**self.BODY, "session_cm_id": 1000009})
 
         assert response.status_code == 404
-        assert "1000009" in response.json()["detail"]
+        assert response.json()["detail"] == "This weekend was not found for year 2026."
 
 
 class TestPlacementWrites:

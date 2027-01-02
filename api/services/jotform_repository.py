@@ -83,13 +83,15 @@ class JotformRepository:
         )
         return rows
 
-    async def fetch_jotform_sessions(self, year: int) -> list[Any]:
+    async def fetch_jotform_sessions(self, year: int, *, with_cancelled: bool = False) -> list[Any]:
         """The season's Jotform sessions -- its adult weekends and Adult Reg
-        sessions -- built dynamically, never a hardcoded list. A cancelled one is not among them."""
+        sessions -- built dynamically, never a hardcoded list. A cancelled one is not among them: `with_cancelled` is
+        for telling staff why a weekend was refused, nothing else."""
         return await self._page(
             CAMP_SESSIONS,
             query_params={
-                "filter": f"year = {year} && {_jotform_types('session_type')} && {RUNNING_FILTER}",
+                "filter": f"year = {year} && {_jotform_types('session_type')}"
+                + ("" if with_cancelled else f" && {RUNNING_FILTER}"),
                 "sort": f"start_date,{STABLE_SORT}",
             },
         )

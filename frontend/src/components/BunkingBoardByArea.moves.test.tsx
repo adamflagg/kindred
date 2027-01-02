@@ -218,6 +218,25 @@ describe('one move, one message', () => {
     expect(said).toEqual(['error: Failed to move camper'])
   })
 
+  it('a move on a session that was cancelled meanwhile, with the reason alone', async () => {
+    const sentence = "This session was cancelled, so its board can't be changed."
+    fetchWithAuth.mockImplementation(() => Promise.resolve(answer(404, { detail: sentence })))
+    show(withOthers(0))
+    await drag(`1:${MAIN}`, 'bunk-g10')
+    fireEvent.click(screen.getByText('Unassign Pilar Birdsong'))
+    await vi.waitFor(() => expect(said).toHaveLength(2))
+    expect(said).toEqual([`error: ${sentence}`, `error: ${sentence}`])
+  })
+
+  it('a group move on one too', async () => {
+    const sentence = "This session was cancelled, so its board can't be changed."
+    group = [1, 2, 3]
+    fetchWithAuth.mockResolvedValue(answer(404, { detail: sentence }))
+    show(withOthers(0))
+    await drag(`1:${MAIN}`, 'bunk-g10')
+    expect(said).toEqual(['note: Moving 3 campers as a group', `error: ${sentence}`])
+  })
+
   it('claims no move when the server changed nothing', async () => {
     fetchWithAuth.mockImplementation(() => Promise.resolve(answer(200, { changed: false })))
     show(withOthers(0))

@@ -44,7 +44,7 @@ from api.schemas.lodging_friend_groups import (
     FriendGroupMember,
     FriendGroupUpdateRequest,
 )
-from api.services.lodging_roster_service import SessionNotFoundError
+from api.services.lodging_roster_service import running_weekend
 from api.services.pb_read import pb_read
 from api.utils.pb_error import batch_error_to_http, pb_error_to_http
 from api.utils.pb_filters import pb_escape
@@ -172,9 +172,7 @@ class LodgingFriendGroupService:
         so a summer cm_id 404s here instead of silently authoring a group
         against a session this surface does not own.
         """
-        session = await self.sessions.fetch_session(year, session_cm_id)
-        if session is None:
-            raise SessionNotFoundError(f"No weekend session {session_cm_id} in {year}")
+        session = await running_weekend(self.sessions, year, session_cm_id)
         return str(getattr(session, "id", ""))
 
     async def _compose(self, year: int, session_cm_id: int, rows: list[Any]) -> list[FriendGroup]:

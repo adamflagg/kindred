@@ -48,7 +48,7 @@ from ..constants.collections import (
 from ..dependencies import graph_cache, pb
 from ..services.session_context import SessionContext, build_session_context
 from ..services.sweep_input_snapshot import snapshot_session_input
-from ..utils.cancelled import is_cancelled
+from ..utils.cancelled import closed_words, is_cancelled
 from ..utils.pb_error import PocketBaseRoute, batch_error_to_http, pb_error_to_http
 from ..utils.pb_filters import pb_escape
 from ..utils.session_metrics import get_session_from_expand
@@ -89,11 +89,12 @@ def _expanded_session(scenario_record: Any) -> Any:
 
 
 async def _plan_of_a_running_session(scenario_id: str) -> Any:
-    """The plan, its session expanded. One of a cancelled session is not found, like the session itself: these
+    """The plan, its session expanded. One of a cancelled session is a 404, like the session itself: these
     routes don't change or delete it while the mark is on, or taking the mark off would not bring it back."""
     scenario = await pb_read(pb.collection(SAVED_SCENARIOS).get_one, scenario_id, {"expand": "session"})
-    if is_cancelled(_expanded_session(scenario)):
-        raise HTTPException(status_code=404, detail=f"Scenario {scenario_id} was not found")
+    session = _expanded_session(scenario)
+    if is_cancelled(session):
+        raise HTTPException(status_code=404, detail=closed_words(session, int(getattr(scenario, "year", 0) or 0)))
     return scenario
 
 

@@ -4,22 +4,21 @@ Session utilities for the Bunking API.
 This module provides session-related utility functions used across multiple routers.
 """
 
+from typing import Any
+
 from fastapi import HTTPException
 
 from api.services.pb_read import pb_read_all
-from api.utils.cancelled import is_cancelled
+from api.utils.cancelled import closed_words, is_cancelled
 from bunking.logging_config import get_logger
 from pocketbase import PocketBase
 
 logger = get_logger(__name__)
 
 
-def session_not_found(session_cm_id: int, year: int) -> HTTPException:
-    """The answer for a session that does not exist. A cancelled one gets the same."""
-    return HTTPException(
-        status_code=404,
-        detail=f"Session with CampMinder ID {session_cm_id} not found for year {year}",
-    )
+def session_not_found(cancelled: Any | None, year: int) -> HTTPException:
+    """The answer for a session that does not exist (None), or for the row of one that was cancelled."""
+    return HTTPException(status_code=404, detail=closed_words(cancelled, year))
 
 
 async def refuse_cancelled_session(session_cm_id: int, year: int, pb_client: PocketBase) -> None:
@@ -27,8 +26,9 @@ async def refuse_cancelled_session(session_cm_id: int, year: int, pb_client: Poc
     sessions = await pb_read_all(
         pb_client.collection("camp_sessions"), {"filter": f"cm_id = {session_cm_id} && year = {year}"}
     )
-    if any(is_cancelled(session) for session in sessions):
-        raise session_not_found(session_cm_id, year)
+    cancelled = next((session for session in sessions if is_cancelled(session)), None)
+    if cancelled is not None:
+        raise session_not_found(cancelled, year)
 
 
 async def read_related_session_ids(session_cm_id: int, year: int, pb_client: PocketBase) -> list[int]:

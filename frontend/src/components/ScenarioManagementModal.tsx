@@ -155,8 +155,8 @@ export default function ScenarioManagementModal({
       const message = await clearScenario(scenario.id, currentYear, sessionId)
       toast.success(message)
       confirmDialog.close()
-    } catch {
-      toast.error('Failed to clear scenario')
+    } catch (error) {
+      toast.error(refusalWords(error, 'Failed to clear scenario'))
     } finally {
       setIsProcessing(false)
     }

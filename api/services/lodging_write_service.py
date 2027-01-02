@@ -71,12 +71,12 @@ from api.schemas.lodging import (
 from api.services.jotform_bunking import build_write_in_request, filings_by_write_in
 from api.services.lodging_repository import ADULT_SESSION_TYPE
 from api.services.lodging_roster_service import (
-    SessionNotFoundError,
     _BathroomIndex,
     _capacity_by_code,
     _i_or_none,
     placement_grain,
     resolved_units,
+    running_weekend,
 )
 from api.services.lodging_rules import PushBuilding, PushRow, classify_push, push_digest, unit_capacity
 from api.utils.pb_error import batch_error_to_http, pb_error_to_http
@@ -309,9 +309,7 @@ class LodgingWriteService:
         `session_cm_id`, which survives a camp_sessions record being recreated
         rather than updated. See migration 1500000147.
         """
-        session = await self.repository.fetch_session(year, session_cm_id)
-        if session is None:
-            raise SessionNotFoundError(f"No weekend session {session_cm_id} in {year}")
+        session = await running_weekend(self.repository, year, session_cm_id)
         return str(getattr(session, "id", ""))
 
     def _log_recovered_race(self, what: str, exc: ClientResponseError, **context: Any) -> None:
@@ -1586,7 +1584,7 @@ class LodgingWriteService:
         `lodging_roster_service`'s `_capacity_by_code`/`_effective_sleeps`
         walk rather than re-deriving it: that walk is already the one place
         this computation lives, and importing it here creates no cycle --
-        this module already imports `SessionNotFoundError`/`placement_grain`/
+        this module already imports `running_weekend`/`placement_grain`/
         `resolved_units` from `lodging_roster_service`, which does not import
         back from this module.
 

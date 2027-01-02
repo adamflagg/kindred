@@ -20,6 +20,7 @@ import {
   type SolverDiagnostics,
 } from '../../services/solver'
 import { moveFailureMessage } from '../../services/batchMove'
+import { refusalWords } from '../../utils/cancelled'
 import type { SkippedCamper } from '../../types/api-generated'
 import { queryKeys } from '../../utils/queryKeys'
 import { invalidateAssignmentDerivedQueries } from '../../utils/queryInvalidation'
@@ -254,7 +255,7 @@ export function useSolverOperations({
       toast.success(message)
     } catch (error) {
       console.error('Failed to clear assignments:', error)
-      toast.error('Failed to clear assignments')
+      toast.error(refusalWords(error, 'Failed to clear assignments'))
     }
   }, [currentScenario, currentYear, selectedSession, fetchWithAuth, queryClient])
 

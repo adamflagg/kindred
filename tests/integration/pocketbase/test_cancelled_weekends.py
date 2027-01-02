@@ -14,6 +14,7 @@ from tests.integration.pocketbase.conftest import ScratchPocketBase
 pytestmark = pytest.mark.asyncio
 
 MARKED = "2026-05-01 12:00:00.000Z"
+CANCELLED = "This weekend was cancelled, so its board can't be changed."
 
 
 def _mark(weekend: Any, value: str = MARKED) -> None:
@@ -73,9 +74,8 @@ async def test_mark_look_unmark(scratch_pocketbase: ScratchPocketBase) -> None:
     _mark(weekend)
     assert await _listed(weekend) == (False, False)
     assert await _listed(other) == (True, True)
-    missing = f"SessionNotFoundError: No weekend session {weekend.cm_id} in 2026"
-    assert await _look(weekend) == dict.fromkeys(before, missing)
-    with pytest.raises(LookupError, match="No weekend session"):
+    assert await _look(weekend) == dict.fromkeys(before, f"SessionNotFoundError: {CANCELLED}")
+    with pytest.raises(LookupError, match=CANCELLED):
         await weekend.group(*parties[1:])
 
     _mark(weekend, "")
@@ -254,7 +254,7 @@ async def test_jotform_leaves_a_cancelled_weekend_out(scratch_pocketbase: Scratc
 
     _mark(weekend)
     assert await look() == (False, 0, 0)
-    with pytest.raises(JotformNotFoundError):
+    with pytest.raises(JotformNotFoundError, match=CANCELLED):
         await jotform.build_queue(2026, session_cm_id=weekend.cm_id)
 
     _mark(weekend, "")
@@ -299,6 +299,7 @@ async def test_an_open_board_changes_nothing_on_a_cancelled_weekend(
     from fastapi.routing import APIRoute
     from fastapi.testclient import TestClient
 
+    from api.dependencies import lodging_cache
     from api.routers import jotform, lodging, lodging_friend_groups, scenarios, subject_notes
     from bunking.auth_middleware import AuthUser, get_current_user
     from bunking.rbac.permissions import Permission
@@ -399,15 +400,38 @@ async def test_an_open_board_changes_nothing_on_a_cancelled_weekend(
             table: {row.id: vars(row) for row in weekend.pb.collection(table).get_full_list()} for table in _OWN_TABLES
         }
 
-    before = rows()
+    def send(skip: frozenset[tuple[str, str]] = frozenset()) -> dict[tuple[str, str], tuple[int, str, list[str]]]:
+        """Each write's status, the words staff read, and the tables it changed."""
+        answers = {}
+        before = rows()
+        for sent, (path, body) in writes.items():
+            if sent in skip:
+                continue
+            answer = board.request(sent[0], path, json=body)
+            after = rows()
+            words = answer.json().get("detail", "") if answer.content else ""
+            answers[sent] = (
+                answer.status_code,
+                words,
+                [table for table in _OWN_TABLES if after[table] != before[table]],
+            )
+            before = after
+        return answers
+
     _mark(weekend)
-    answers: dict[tuple[str, str], tuple[int, list[str]]] = {}
-    for sent, (path, body) in writes.items():
-        answer = board.request(sent[0], path, json=body)
-        after = rows()
-        answers[sent] = (answer.status_code, [table for table in _OWN_TABLES if after[table] != before[table]])
-        before = after
-    assert {sent: seen for sent, seen in answers.items() if seen != (404, [])} == {}
+    assert {sent: seen for sent, seen in send().items() if seen != (404, CANCELLED, [])} == {}
+
+    # The number of a weekend of another season, cancelled there or not, was never cancelled in this one. Clear names a
+    # plan, not a weekend.
+    sessions = weekend.pb.collection("camp_sessions")
+    sessions.update(weekend.session, {"year": 2025})
+    lodging_cache.invalidate_all()
+    not_there: list[tuple[int, str, list[str]]] = [
+        (404, f"This {kind} was not found for year 2026.", []) for kind in ("weekend", "session")
+    ]
+    answers = send(skip=frozenset({("POST", "/api/scenarios/{scenario_id}/clear")}))
+    assert {sent: seen for sent, seen in answers.items() if seen not in not_there} == {}
+    sessions.update(weekend.session, {"year": 2026})
 
     _mark(weekend, "")
     path, body = writes["PATCH", "/api/lodging/friend-groups/{group_id}"]
