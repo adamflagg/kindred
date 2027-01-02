@@ -406,7 +406,20 @@ describe('ListCard', () => {
   })
 })
 
-const BOXES = new Set(['Card', 'ChartFrame', 'StatTile', 'MetricCard'])
+/** The page boxes, and the pieces that hand their own `className` on to one. */
+const BOXES = new Set([
+  'Card',
+  'ChartFrame',
+  'StatTile',
+  'MetricCard',
+  'ChartCard',
+  'ComparisonSummaryTable',
+  'HorizontalBarChart',
+  'StackedHorizontalBarChart',
+  'VerticalBarChart',
+  'VerticalGroupedBarChart',
+  'VerticalStackedBarChart',
+])
 
 /** The page boxes in a source whose own `className` carries a `hover:`. */
 function litBoxes(source: string): string[] {
@@ -443,6 +456,7 @@ describe('a box that lights up can be clicked', () => {
     ['after a > in a prop', "<Card className={clsx(n > 0 && 'hover:border-primary/50')}>x</Card>"],
     ['behind another variant', '<Card className="dark:hover:bg-muted">x</Card>'],
     ['on a chart frame', '<ChartFrame className="hover:bg-muted">x</ChartFrame>'],
+    ['on a piece that hands it on', '<ChartCard className="hover:bg-muted">x</ChartCard>'],
   ])('sees a hover %s', (_, source) => {
     expect(litBoxes(source)).toHaveLength(1)
   })

@@ -1,4 +1,4 @@
-// Kit capture 02b (cards): AllCamperRequestsModal's request card (an <article> on the flat card
+// Kit capture 02b (cards): AllCamperRequestsModal's request card (an <article> on the page box
 // surface). Mocks follow components/AllCamperRequestsModal.test.tsx; data is fictional.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'

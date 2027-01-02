@@ -915,6 +915,7 @@ describe('another season picked in the header', () => {
 
     await show(2027)
     expect(bar()).not.toBeInTheDocument()
+    expect(document.querySelector('.pb-20'), 'room for a bar nobody opened').toBeNull()
 
     tick('Select Cabin B')
     fireEvent.click(screen.getByRole('button', { name: 'Confirm 1 selected' }))

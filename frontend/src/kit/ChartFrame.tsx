@@ -3,9 +3,9 @@ import type { ReactNode } from 'react'
 import { CARD_BOX } from './tokens'
 
 /**
- * Chart frames (C1 capture, provisional): the card a chart sits in and the head above it,
- * copied class for class from the chart call sites. Axes, legends and tooltips stay with the
- * chart; this owns only the frame and the empty body.
+ * Chart frames: the page box (`CARD_BOX`) a chart sits in, and the head above it (C1 capture, provisional: copied
+ * class for class from the chart call sites). Axes, legends and tooltips stay with the chart; this owns only the frame
+ * and the empty body.
  */
 
 export type ChartFrameBody = 'block' | 'column'

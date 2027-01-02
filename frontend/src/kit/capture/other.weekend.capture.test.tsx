@@ -106,7 +106,7 @@ describe('plan 13 capture: weekend', () => {
     const box = view.container.querySelector('div.card-box.overflow-hidden')
     if (!box) throw new Error('lander box not found')
     expectFixture('lander', 'weekend-session-list', normalisedOuterHtml(box))
-    // Kit capture 02b: the same element is also the stone-xl card surface.
+    // Kit capture 02b: the same element is also the page box.
     expectFixture('card', 'weekend-session-list-375', normalisedOuterHtml(box))
   })
 

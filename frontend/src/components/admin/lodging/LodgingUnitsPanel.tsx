@@ -102,6 +102,7 @@ export function LodgingUnitsPanel({ cabinsToMeasure = NO_CABINS }: LodgingUnitsP
   if (season !== currentYear) {
     setSeason(currentYear)
     setSelected(new Set())
+    setBarRoom(false)
   }
   const formRef = useRef<HTMLDivElement>(null)
 

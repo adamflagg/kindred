@@ -30,7 +30,7 @@ const ROWS: ReadonlyArray<readonly [ToolbarRowVariant, readonly string[]]> = [
     'graphHead',
     ['border-border relative z-30 border-b px-4 py-2', 'flex items-center justify-between gap-3'],
   ],
-  // the inner row only: the lodge card is kit Card's (card.lodge), used around this row
+  // the inner row only: the page box is kit Card's (card.box), used around this row
   ['geoLayers', ['flex flex-wrap items-center gap-x-4 gap-y-2']],
   ['auditCountLine', ['text-muted-foreground flex justify-between px-0.5 pt-2 text-sm']],
   [
