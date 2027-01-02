@@ -1,8 +1,9 @@
-"""One wish, one request, whichever night each answer is read (owner, 2027-01-01).
+"""One speaker, one request, whichever night each answer is read (owner, 2027-01-01).
 
-A friend named in the form and again in a staff note is one request, also when the note is read a week later or the form
-is filled in after it. The requests that earlier runs saved for the same wish are put into the batch beside the new ones,
-each as its own answer made it, so the deduplicator decides both by the same rules and every order ends the same.
+What the family asks for in the form and in the dropdown is one request, and so is what staff ask for in their own field
+and in the two notes, also when one of them is read a week later. The family's and staff's are never joined. The requests
+that earlier runs saved for the same are put into the batch beside the new ones, each as its own answer made it, so the
+deduplicator decides both by the same rules and every order ends the same.
 
 What staff did stays. Their request is never put into the batch: a later answer goes behind it and changes nothing about
 it. Two requests staff split stay two.
@@ -21,10 +22,11 @@ from ..core.models import BunkRequest, RequestStatus, RequestType
 from ..data.repositories.request_repository import StoredRequest
 from ..shared.constants import JOINED_INTO, SPLIT_APART, SourceField
 from .deduplicator import (
-    HARD_SEPARATION,
-    SOURCE_FIELD_PRIORITY,
     Deduplicator,
     RequestKey,
+    hidden_by,
+    is_clear,
+    may_hide,
     request_key,
     source_rank,
     source_record,
@@ -41,7 +43,7 @@ class JoinedBatch:
 
     # The requests that stay live, each with those to hide in `behind`. One with an id was there already.
     kept: list[BunkRequest] = field(default_factory=list)
-    # The run's requests that are another one's now, or the same wish twice in one answer
+    # The run's requests that are another one's now, or the same twice in one answer
     absorbed: list[BunkRequest] = field(default_factory=list)
     # The stored ones in it, by id, as they are in the database
     stored_as: dict[str, BunkRequest] = field(default_factory=dict)
@@ -68,11 +70,10 @@ def join_with_stored(
             logger.error(f"Could not read the requests {camper} has already: {e}")
             result.unread += requests
             continue
-        same_wish = _by(stored, lambda s: request_key(s.request))
+        same = _by(stored, _stored_key)
         for key, asked in _by(requests, request_key).items():
-            there = same_wish.get(key, [])
-            there += _declined_separation(key, asked, same_wish) if all(s.request.merged_into for s in there) else []
-            batch += _beside_stored(asked, there, key, deduplicator, result)
+            read = {s.request.source_field for s in stored if _same_place(s.request, asked[0])}
+            batch += _beside_stored(asked, same.get(key, []), read, key, deduplicator, result)
 
     joined = deduplicator.deduplicate_batch(batch)
     result.kept += joined.kept_requests
@@ -80,37 +81,40 @@ def join_with_stored(
     return result
 
 
-def _declined_separation(
-    key: RequestKey, asked: list[BunkRequest], same_wish: dict[RequestKey, list[StoredRequest]]
-) -> list[StoredRequest]:
-    """The hard separation of the same two campers that staff declined, when only a staff note asks for it again.
+def _stored_key(stored: StoredRequest) -> RequestKey:
+    """Its key, with the older or younger as staff last left it."""
+    key = request_key(stored.request)
+    return (key[0], stored.age_preference or None, *key[2:]) if key[2] == RequestType.AGE_PREFERENCE else key
 
-    A hard separation has a key of its own, so that nothing softer takes its place. Once staff have declined it there is
-    none in force, and the note would bring it back. What a family asks for itself stays a request of its own.
-    """
-    if any(source_rank(r) >= SOURCE_FIELD_PRIORITY[SourceField.STAFF_NOT_BUNK_WITH] for r in asked):
-        return []
-    hard = same_wish.get((*key[:3], HARD_SEPARATION, *key[4:]), []) if not key[3] else []
-    return [
-        s for s in hard if s.staff_work and s.request.status == RequestStatus.DECLINED and not s.request.merged_into
-    ]
+
+def _same_place(stored: BunkRequest, asked: BunkRequest) -> bool:
+    """Whether the database has one place for the two (the unique index), if the same answer makes them. It has one for
+    older and younger together."""
+    return (stored.request_type, stored.session_cm_id) == (asked.request_type, asked.session_cm_id) and (
+        asked.request_type == RequestType.AGE_PREFERENCE
+        or (stored.requested_cm_id or 0) == (asked.requested_cm_id or 0)
+    )
 
 
 def _beside_stored(
     asked: list[BunkRequest],
     stored: list[StoredRequest],
+    read: set[str],
     key: RequestKey,
     deduplicator: Deduplicator,
     result: JoinedBatch,
 ) -> list[BunkRequest]:
-    """What goes into the batch for one wish: the run's own requests, and the stored ones to join them with."""
-    # The same answer read again. The database refuses a second one, and the run counts it as already there.
-    there = {s.request.source_field for s in stored}
-    result.kept += [r for r in asked if r.source_field in there]
-    asked = [r for r in asked if r.source_field not in there]
+    """What goes into the batch for one key: the run's own requests, and the stored ones to join them with.
 
-    # Two with no camper named are not the same wish because of that.
-    if not (key[1] or key[2] == RequestType.AGE_PREFERENCE):
+    Args:
+        read: The answers that have a request in the same place already
+    """
+    # The same answer read again. The database refuses a second one, and the run counts it as already there.
+    result.kept += [r for r in asked if r.source_field in read]
+    asked = [r for r in asked if r.source_field not in read]
+
+    # Two that name nobody, or are unclear about the age, do not ask for the same because of that.
+    if not is_clear(key):
         return asked
     live = [s for s in stored if not s.request.merged_into]
     if any(s.split_apart for s in live):  # staff wanted these two apart, so a reworded one stays apart too
@@ -119,7 +123,7 @@ def _beside_stored(
         result.kept += asked
         return []
     if key[2] == RequestType.AGE_PREFERENCE:
-        live = _asking_for_the_same_age(asked, live)
+        live = [s for s in live if _only_asks(s, key[1])]
     if not live:
         return asked
 
@@ -129,8 +133,9 @@ def _beside_stored(
         _finish_hiding(live, result)
         return []
     if staffs:
-        return _beside_staffs_own(asked, _strongest(staffs), deduplicator, result)
-    if not asked and len(live) == 1:
+        asked = _beside_staffs_own(asked, _strongest(staffs), deduplicator, result)
+        live = [s for s in live if s not in staffs]
+    if not asked and (staffs or len(live) == 1):
         return []
 
     for leader in live:
@@ -149,56 +154,43 @@ def _strongest(stored: list[StoredRequest]) -> StoredRequest:
     return next(s for s in stored if s.request is first)
 
 
-def _asking_for_the_same_age(asked: list[BunkRequest], live: list[StoredRequest]) -> list[StoredRequest]:
-    """The stored older or younger requests to join: those that ask for the same as the strongest of them all.
-
-    One that asks for the opposite stays a request of its own. Whether the form's and the dropdown's then wait for staff
-    is RequestRepository.settle_age_answers' to say.
-    """
-    if not live:
-        return []
-    strongest_stored = _strongest(live)
-    wish = strongest_stored.age_preference
-    if asked:
-        ours = strongest_first(asked)[0]
-        if strongest_first([ours, strongest_stored.request])[0] is ours:
-            wish = ours.metadata.get("age_preference") or ""
-        elif ours.metadata.get("age_preference") != wish:
-            return []
-
-    def same(stored: StoredRequest) -> bool:
-        # A dropdown joined before every answer kept its own request is only on this list, and may ask for the opposite.
-        own = stored.request.source_fields or [stored.request.source_field]
-        listed = stored.request.metadata.get("merged_sources") or []
-        others = [source.get("age_preference") for source in listed if source.get("source_field") not in own]
-        return bool(wish) and all(ask == wish for ask in [stored.age_preference, *others])
-
-    return [s for s in live if same(s)]
+def _only_asks(stored: StoredRequest, age: int | str | None) -> bool:
+    """Whether every answer it lists asks for that age. A dropdown joined before every answer kept a request of its own
+    is only on this list, and may ask for the opposite."""
+    own = stored.request.source_fields or [stored.request.source_field]
+    listed = stored.request.metadata.get("merged_sources") or []
+    return all(source.get("age_preference") == age for source in listed if source.get("source_field") not in own)
 
 
 def _beside_staffs_own(
     asked: list[BunkRequest], staffs: StoredRequest, deduplicator: Deduplicator, result: JoinedBatch
 ) -> list[BunkRequest]:
-    """Join the run's requests with the one staff worked on. Returns those that are not the same wish after all."""
+    """Join the run's requests with the one staff worked on. Returns those that are not joined with it."""
     staffs_own = staffs.request
-    result.stored_as[str(staffs_own.id)] = deepcopy(staffs_own)
-    if source_rank(strongest_first(asked)[0]) > source_rank(staffs_own):
-        joined = deduplicator.deduplicate_batch(asked)
-        result.absorbed += [r for group in joined.duplicate_groups for r in group.duplicates]
-        _lead_staffs_own(joined.kept_requests[0], staffs_own)
-        result.kept += joined.kept_requests
-        return []
+    declined_age = staffs_own.request_type == RequestType.AGE_PREFERENCE and staffs_own.status == RequestStatus.DECLINED
+    # Declining the form's older or younger says nothing about what the family picks in the dropdown after that.
+    theirs = [r for r in strongest_first(asked) if not (declined_age and r.source_field == SourceField.SOCIALIZE_WITH)]
 
-    rest = []
-    if staffs_own.request_type == RequestType.AGE_PREFERENCE:
-        # Declining the form's older or younger says nothing about what the family picks in the dropdown after that.
-        own = {SourceField.SOCIALIZE_WITH} if staffs_own.status == RequestStatus.DECLINED else set()
-        rest = [r for r in asked if r.metadata.get("age_preference") != staffs.age_preference or r.source_field in own]
-    same = [r for r in strongest_first(asked) if r not in rest]
-    _go_behind_staffs_own(list({r.source_field: r for r in reversed(same)}.values())[::-1], staffs_own)
-    result.absorbed += same
-    result.kept.append(staffs_own)
-    return rest
+    stronger = [r for r in theirs if source_rank(r) > source_rank(staffs_own)]
+    leader = next((r for r in stronger if may_hide(r, staffs_own)), None)
+    if leader:
+        hidden = hidden_by(leader, [r for r in theirs if r is not leader])
+        if hidden:
+            deduplicator.join(leader, hidden)
+    else:
+        hidden = hidden_by(staffs_own, [r for r in theirs if not any(r is s for s in stronger)])
+
+    if leader or hidden:
+        result.stored_as[str(staffs_own.id)] = deepcopy(staffs_own)
+        result.absorbed += hidden
+    if leader:
+        _lead_staffs_own(leader, staffs_own)
+        result.kept.append(leader)
+    elif hidden:
+        _go_behind_staffs_own(list({r.source_field: r for r in reversed(hidden)}.values())[::-1], staffs_own)
+        result.kept.append(staffs_own)
+    joined = [leader, *hidden]
+    return [r for r in asked if not any(r is j for j in joined)]
 
 
 def _finish_hiding(live: list[StoredRequest], result: JoinedBatch) -> None:

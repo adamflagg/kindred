@@ -345,7 +345,7 @@ class RequestRepository:
 
         When they disagree both requests wait for staff, and when they agree both are resolved again. A request staff
         worked on is never changed, and the other one then only when it was made just now: the same words read again
-        do not ask staff a second time. The deduplicator does the first for two answers read in one run.
+        do not ask staff a second time. Also for two answers read in one run.
         Raises when a request cannot be read or saved.
 
         Args:
