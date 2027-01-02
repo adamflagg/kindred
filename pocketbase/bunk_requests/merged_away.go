@@ -124,8 +124,8 @@ func freeMerged(app core.App, gone *core.Record, behind []*core.Record) error {
 
 // waitForStaff puts up for review what the processor had hidden behind a request that is gone, when staff had
 // declined that one or said it was about somebody or something else, or had declined another behind it and not
-// decided since: approved again, it would undo what they decided without a word. What staff merged by hand comes back as it was, and so does the family's pick in the
-// dropdown, which is always approved.
+// decided since: approved again, it would undo what they decided without a word. What staff merged by hand comes
+// back as it was, and so does the family's pick in the dropdown, which is always approved.
 func waitForStaff(app core.App, gone *core.Record, behind []*core.Record) error {
 	wasLeft, _ := standing(gone)
 	for _, r := range behind {

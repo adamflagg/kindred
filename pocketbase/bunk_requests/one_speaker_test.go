@@ -115,33 +115,19 @@ func TestWhatWasBehindAStaffDecisionWaitsForStaff(t *testing.T) {
 func TestANoteDoesNotComeBackApprovedBesideOneStaffDeclined(t *testing.T) {
 	const declinedID = "declinedrequest"
 	type fields = map[string]any
+	goes := func(app core.App, leading *core.Record) error { return app.Delete(leading) }
+	changes := func(app core.App, leading *core.Record) error {
+		behind, err := mergedInto(app, leadingID)
+		return errors.Join(err, comeApart(app, leading, behind, nil))
+	}
 	for _, tc := range []struct {
 		name, wantStatus string
 		leading          fields
-		leave            func(t *testing.T, app *tests.TestApp)
+		leave            func(app core.App, leading *core.Record) error
 	}{
-		{"the field goes", "pending", fields{"status": "pending"}, func(t *testing.T, app *tests.TestApp) {
-			t.Helper()
-			if err := app.Delete(stored(t, app, leadingID)); err != nil {
-				t.Fatal(err)
-			}
-		}},
-		{"staff approved the field since", "resolved", fields{"staff_touched": true}, func(t *testing.T, app *tests.TestApp) {
-			t.Helper()
-			if err := app.Delete(stored(t, app, leadingID)); err != nil {
-				t.Fatal(err)
-			}
-		}},
-		{"staff change the kind of the field", "pending", fields{"status": "pending"}, func(t *testing.T, app *tests.TestApp) {
-			t.Helper()
-			behind, err := mergedInto(app, leadingID)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := comeApart(app, stored(t, app, leadingID), behind, nil); err != nil {
-				t.Fatal(err)
-			}
-		}},
+		{"the field goes", "pending", fields{"status": "pending"}, goes},
+		{"staff approved the field since", "resolved", fields{"staff_touched": true}, goes},
+		{"staff change the kind of the field", "pending", fields{"status": "pending"}, changes},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			app := testapp.FromTemplate(testing.TB(t), "setupStaffWritableRequests", setupStaffWritableRequests)
@@ -155,7 +141,9 @@ func TestANoteDoesNotComeBackApprovedBesideOneStaffDeclined(t *testing.T) {
 			if err := app.Save(declined); err != nil {
 				t.Fatal(err)
 			}
-			tc.leave(t, app)
+			if err := tc.leave(app, stored(t, app, leadingID)); err != nil {
+				t.Fatal(err)
+			}
 			got := stored(t, app, behindID)
 			if got.GetString("merged_into") != "" || got.GetString("status") != tc.wantStatus {
 				t.Errorf("it is %q behind %q, want %q in the open",
