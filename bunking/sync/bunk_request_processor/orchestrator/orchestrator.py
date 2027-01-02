@@ -74,7 +74,6 @@ from ..services.request_builder import RequestBuilder
 from ..services.staff_name_detector import StaffNameDetector
 from ..services.staff_note_parser import parse_multi_staff_notes
 from ..shared.constants import (
-    AGE_ANSWERS,
     ALL_PROCESSING_FIELDS,
     KEPT_FOR_STAFF,
     NOTES_FIELDS,
@@ -2411,7 +2410,6 @@ class RequestOrchestrator:
             List of newly created requests
         """
         saved_requests = []
-        in_place = []
 
         for bunk_request in validated_requests:
             try:
@@ -2427,9 +2425,6 @@ class RequestOrchestrator:
                 logger.error(f"Failed to save bunk request: {e}")
                 outcome = CreateOutcome.FAILED
 
-            if outcome is not CreateOutcome.FAILED:
-                in_place.append(bunk_request)
-
             if outcome is CreateOutcome.CREATED:
                 saved_requests.append(bunk_request)
             elif outcome is CreateOutcome.EXISTS:
@@ -2441,42 +2436,10 @@ class RequestOrchestrator:
         if self._stats["requests_skipped_existing"]:
             logger.info(f"Skipped {self._stats['requests_skipped_existing']} request(s) that already exist")
 
-        self._settle_age_answers(in_place, saved_requests)
         for bunk_request in saved_requests:
             self._track_request_stats(bunk_request)
 
         return saved_requests
-
-    def _settle_age_answers(self, in_place: list[BunkRequest], created: list[BunkRequest]) -> None:
-        """Once every request is saved, see whether the older or younger from the form and the dropdown still agree.
-
-        Args:
-            in_place: The requests this run made or found already there
-            created: Those it made
-        """
-        made_now = {id(request) for request in created}
-        campers: dict[tuple[int, int, int], list[BunkRequest]] = {}
-        for request in in_place:
-            # The dropdown's answer can also be merged into a staff note's request.
-            merged = (source["source_field"] for source in request.metadata.get("merged_sources", []))
-            if request.request_type == RequestType.AGE_PREFERENCE and {request.source_field, *merged} & {*AGE_ANSWERS}:
-                camper = (request.requester_cm_id, request.year, request.session_cm_id)
-                campers.setdefault(camper, []).append(request)
-
-        for (requester, year, session), requests in campers.items():
-            new = {request.source_field for request in requests if id(request) in made_now}
-            try:
-                changed = self.request_repository.settle_age_answers(requester, year, session, new)
-            except Exception as e:
-                # Both could be resolved against each other, so the answers wait for the next run.
-                logger.error(f"Could not compare the form's and the dropdown's age preference of {requester}: {e}")
-                for field in AGE_ANSWERS:
-                    if source_id := self._source_request_ids.get((requester, field)):
-                        self._failed_source_request_ids.add(source_id)
-                continue
-            for request in requests:  # the run counts and shows each one as it was left
-                if request.source_field in changed:
-                    request.status, request.disposition_reason = changed[request.source_field]
 
     def _hold_back_failed_ai_calls(self, ai_parse_results: list[ParseResult]) -> None:
         """Hold back each answer whose AI call failed (rejected, still failing after the retries, or its whole batch).

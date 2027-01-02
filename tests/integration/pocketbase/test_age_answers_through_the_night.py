@@ -1,6 +1,7 @@
-"""A family can ask for older or younger kids in the form's text and in the dropdown. When the two disagree both requests
-wait, and what staff then do with them stays (owner, 2027-01-01). These tests run the nights that follow: the real sync jobs (reconcile_request_lifecycle and the import of the
-uploaded file) on a real PocketBase, then the real request processing. Only the AI's reading of the text is made up.
+"""A family can ask for older or younger kids in the form's text and in the dropdown. Both are approved, also when they
+ask for the opposite, and what staff then do with them stays (owner, 2027-01-01). These tests run the nights that
+follow: the real sync jobs (reconcile_request_lifecycle and the import of the uploaded file) on a real PocketBase, then
+the real request processing. Only the AI's reading of the text is made up.
 
 All campers go through the same nights together, one camper for each case, so the nights run once for the whole file.
 """
@@ -214,23 +215,23 @@ def _shown(form: str = "", dropdown: str = "") -> list[tuple[str, str, str]]:
 CHANGED_LATER = [
     ("did nothing", NOW_OLDER, _shown(form="older resolved")),
     ("did nothing", NOW_YOUNGER, _shown(form="younger resolved")),
-    ("did nothing", REWORDED, _shown("older pending", "younger pending")),
+    ("did nothing", REWORDED, _shown("older resolved", "younger resolved")),
     ("did nothing", EMPTIED, _shown(form="older resolved")),
     ("did nothing", NO_FORM, _shown(dropdown="younger resolved")),
     ("merged to the form's, approved", NOW_OLDER, _shown(form="older resolved")),
     ("merged to the form's, approved", EMPTIED, _shown(form="older resolved")),
-    ("merged to the form's, approved", REWORDED, _shown("older pending", "younger pending")),
-    ("merged to the dropdown's, approved", REWORDED, _shown("older pending", "younger resolved")),
+    ("merged to the form's, approved", REWORDED, _shown("older resolved", "younger resolved")),
+    ("merged to the dropdown's, approved", REWORDED, _shown("older resolved", "younger resolved")),
     ("merged to the dropdown's, approved", NOW_YOUNGER, _shown(form="younger resolved")),
     ("merged to the dropdown's, approved", NOW_OLDER, _shown(form="older resolved")),
     ("declined the form's", NOW_OLDER, _shown("older declined", "older resolved")),
-    ("declined the form's", REWORDED, _shown("older pending", "younger pending")),
+    ("declined the form's", REWORDED, _shown("older resolved", "younger resolved")),
     ("declined the form's", EMPTIED, _shown(form="older declined")),
     ("declined the dropdown's", REWORDED, _shown("older resolved", "younger declined")),
     ("declined the dropdown's", EMPTIED, _shown(form="older resolved")),
     ("approved the form's", NOW_OLDER, _shown(form="older resolved")),
     ("approved the form's", EMPTIED, _shown(form="older resolved")),
-    ("approved the dropdown's", REWORDED, _shown("older pending", "younger resolved")),
+    ("approved the dropdown's", REWORDED, _shown("older resolved", "younger resolved")),
     ("approved the dropdown's", NO_FORM, _shown(dropdown="younger resolved")),
 ]
 
@@ -309,11 +310,11 @@ def test_what_staff_did_stays(nights: Nights, staff: str, when: str) -> None:
 
 
 @pytest.mark.parametrize("when", LATER)
-def test_both_wait_when_they_disagree(nights: Nights, when: str) -> None:
+def test_both_are_approved_when_they_disagree(nights: Nights, when: str) -> None:
     rows = nights.as_staff_left_it["did nothing", when]
     assert {(r["source_field"], r["status"], r["disposition_reason"]) for r in rows} == {
-        (FORM, "pending", "form_and_dropdown_disagree"),
-        (DROPDOWN, "pending", "form_and_dropdown_disagree"),
+        (FORM, "resolved", "directional_preference"),
+        (DROPDOWN, "resolved", "directional_preference"),
     }
 
 

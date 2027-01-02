@@ -632,7 +632,7 @@ func (s *BunkRequestsSync) withdrawAnswer(answers []*core.Record, key answerKey,
 			}
 			deleted++
 		}
-		return letWaitingAgesGo(txApp, key, year)
+		return takeDropdownOffLists(txApp, key, year)
 	})
 	if err != nil {
 		return fmt.Errorf("withdrawing a cleared answer for person %d field %s: %w", key.personCMID, key.field, err)
@@ -641,14 +641,12 @@ func (s *BunkRequestsSync) withdrawAnswer(answers []*core.Record, key answerKey,
 	return nil
 }
 
-// letWaitingAgesGo resolves the camper's older or younger requests that waited for staff only because the
-// emptied answer asked for the opposite: the form's text and the dropdown are compared in Python
-// (RequestRepository.settle_age_answers), which does not run again for an answer that is gone. An emptied
-// dropdown also leaves the requests it was merged into, and a request set aside because the camper changed
-// session (declineForMove) no longer waits if they come back. What staff worked on stays as it is, and so does
-// one that waits for another reason: it is unclear, or staff declined the same.
-func letWaitingAgesGo(app core.App, key answerKey, year int) error {
-	if key.field != "bunk_request_form" && key.field != socializeWithField {
+// takeDropdownOffLists takes an emptied dropdown answer off the camper's older or younger requests that list it
+// as one of their answers. Before every answer kept a request of its own (2027-01-01), the list was all there
+// was of the weaker answers. What staff worked on stays as it is. The processor does the same for a dropdown
+// answer that changed (_take_dropdown_off_lists in request_repository.py).
+func takeDropdownOffLists(app core.App, key answerKey, year int) error {
+	if key.field != socializeWithField {
 		return nil
 	}
 	rows, err := app.FindRecordsByFilter("bunk_requests",
@@ -657,42 +655,24 @@ func letWaitingAgesGo(app core.App, key answerKey, year int) error {
 	if err != nil {
 		return fmt.Errorf("finding the older or younger requests: %w", err)
 	}
-	const resolved, directional = "resolved", "directional_preference"
 	for _, br := range rows {
 		metadata := requestMetadata(br)
 		_, merged := metadata["merged_from"]
 		if _, split := metadata[bunkrequests.SplitApartKey]; split || merged || isStaffWork(br) {
 			continue
 		}
-		changed := false
-		if sources, _ := metadata["merged_sources"].([]any); key.field == socializeWithField {
-			left := slices.DeleteFunc(slices.Clone(sources), func(source any) bool {
-				from, _ := source.(map[string]any)
-				return from["source_field"] == socializeWithField
-			})
-			if len(left) < len(sources) {
-				metadata["merged_sources"] = left
-				br.Set("metadata", metadata)
-				changed = true
-			}
-		}
-		before, _ := metadata[bunkrequests.SessionMoveKey].(map[string]any)
-		if before["disposition_reason"] == "form_and_dropdown_disagree" {
-			before["status"], before["disposition_reason"] = resolved, directional
-			br.Set("metadata", metadata)
-			changed = true
-		}
-		if br.GetString("status") == "pending" && br.GetString("age_preference_target") != "" &&
-			br.GetString("disposition_reason") == "form_and_dropdown_disagree" {
-			br.Set("status", resolved)
-			br.Set("disposition_reason", directional)
-			changed = true
-		}
-		if !changed {
+		sources, _ := metadata["merged_sources"].([]any)
+		left := slices.DeleteFunc(slices.Clone(sources), func(source any) bool {
+			from, _ := source.(map[string]any)
+			return from["source_field"] == socializeWithField
+		})
+		if len(left) == len(sources) {
 			continue
 		}
+		metadata["merged_sources"] = left
+		br.Set("metadata", metadata)
 		if err := app.Save(br); err != nil {
-			return fmt.Errorf("letting request %s go: %w", br.Id, err)
+			return fmt.Errorf("taking the dropdown off request %s: %w", br.Id, err)
 		}
 	}
 	return nil
