@@ -94,11 +94,12 @@ def _written_name(request: BunkRequest) -> str:
     return str(request.metadata.get("target_name") or request.requested_name or "").strip().lower()
 
 
-def may_hide(leader: BunkRequest, other: BunkRequest) -> bool:
+def may_hide(leader: BunkRequest, other: BunkRequest, *, staff_declined: bool = False) -> bool:
     """Whether `other`, which asks for the same, can go out of sight behind `leader`.
 
     An approved one never goes behind one that is not in force: it would stop counting until somebody decides. Staff's
-    own request is the exception, whatever they left it as. One that waits for staff never goes behind one that does
+    own request is the exception, whatever they left it as, and so is one that waits because staff declined what is
+    behind it (`staff_declined`): beside it, the approved one would undo the decline. One that waits for staff never goes behind one that does
     not, unless both write the same name: nobody would see the doubt about who is meant. A first name alone is settled
     by the fuller name (Deduplicator._settle_by_full_name), and older or younger has no doubt about who is meant.
     """
@@ -107,7 +108,7 @@ def may_hide(leader: BunkRequest, other: BunkRequest) -> bool:
     if FIRST_NAME_NOT_ENOUGH in leader.metadata or FIRST_NAME_NOT_ENOUGH in other.metadata:
         return True
     if other.status == RequestStatus.RESOLVED and leader.status != RequestStatus.RESOLVED:
-        return leader.staff_touched
+        return leader.staff_touched or staff_declined
     if other.status == RequestStatus.PENDING and leader.status != RequestStatus.PENDING:
         return _written_name(leader) == _written_name(other)
     return True
@@ -136,7 +137,7 @@ def strongest_first(requests: Iterable[BunkRequest]) -> list[BunkRequest]:
     return sorted(requests, key=strength, reverse=True)
 
 
-def hidden_by(leader: BunkRequest, others: list[BunkRequest]) -> list[BunkRequest]:
+def hidden_by(leader: BunkRequest, others: list[BunkRequest], *, staff_declined: bool = False) -> list[BunkRequest]:
     """Those of `others`, sorted by strongest_first, that go behind `leader`.
 
     One answer has one place in the database, so a child it names twice is always one request, and the surest reading
@@ -145,7 +146,8 @@ def hidden_by(leader: BunkRequest, others: list[BunkRequest]) -> list[BunkReques
     readings: dict[str, BunkRequest] = {}
     for request in others:
         readings.setdefault(request.source_field, request)
-    fields = {field for field, reading in readings.items() if may_hide(leader, reading)} | {leader.source_field}
+    hides = {name for name, reading in readings.items() if may_hide(leader, reading, staff_declined=staff_declined)}
+    fields = hides | {leader.source_field}
     return [request for request in others if request.source_field in fields]
 
 

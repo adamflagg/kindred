@@ -645,8 +645,8 @@ func (s *BunkRequestsSync) withdrawAnswer(answers []*core.Record, key answerKey,
 // emptied answer asked for the opposite: the form's text and the dropdown are compared in Python
 // (RequestRepository.settle_age_answers), which does not run again for an answer that is gone. An emptied
 // dropdown also leaves the requests it was merged into, and a request set aside because the camper changed
-// session (declineForMove) no longer waits if they come back. What staff worked on stays as it is, and a
-// request without an older or younger waits for another reason.
+// session (declineForMove) no longer waits if they come back. What staff worked on stays as it is, and so does
+// one that waits for another reason: it is unclear, or staff declined the same.
 func letWaitingAgesGo(app core.App, key answerKey, year int) error {
 	if key.field != "bunk_request_form" && key.field != socializeWithField {
 		return nil
@@ -682,7 +682,8 @@ func letWaitingAgesGo(app core.App, key answerKey, year int) error {
 			br.Set("metadata", metadata)
 			changed = true
 		}
-		if br.GetString("status") == "pending" && br.GetString("age_preference_target") != "" {
+		if br.GetString("status") == "pending" && br.GetString("age_preference_target") != "" &&
+			br.GetString("disposition_reason") == "form_and_dropdown_disagree" {
 			br.Set("status", resolved)
 			br.Set("disposition_reason", directional)
 			changed = true

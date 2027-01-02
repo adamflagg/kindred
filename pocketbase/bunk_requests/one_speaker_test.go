@@ -2,6 +2,7 @@ package bunkrequests
 
 import (
 	"errors"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -104,6 +105,118 @@ func TestWhatWasBehindAStaffDecisionWaitsForStaff(t *testing.T) {
 			}
 			if tc.wantStatus == "pending" && got.GetString("disposition_reason") != "needs_review" {
 				t.Errorf("it waits with the reason %q", got.GetString("disposition_reason"))
+			}
+		})
+	}
+}
+
+// Staff declined a note, so their own field waits with that note and the other one behind it. However those come back,
+// the other note is not approved beside the one they declined.
+func TestANoteDoesNotComeBackApprovedBesideOneStaffDeclined(t *testing.T) {
+	const declinedID = "declinedrequest"
+	type fields = map[string]any
+	for _, tc := range []struct {
+		name, wantStatus string
+		leading          fields
+		leave            func(t *testing.T, app *tests.TestApp)
+	}{
+		{"the field goes", "pending", fields{"status": "pending"}, func(t *testing.T, app *tests.TestApp) {
+			t.Helper()
+			if err := app.Delete(stored(t, app, leadingID)); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"staff approved the field since", "resolved", fields{"staff_touched": true}, func(t *testing.T, app *tests.TestApp) {
+			t.Helper()
+			if err := app.Delete(stored(t, app, leadingID)); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"staff change the kind of the field", "pending", fields{"status": "pending"}, func(t *testing.T, app *tests.TestApp) {
+			t.Helper()
+			behind, err := mergedInto(app, leadingID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := comeApart(app, stored(t, app, leadingID), behind, nil); err != nil {
+				t.Fatal(err)
+			}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			app := testapp.FromTemplate(testing.TB(t), "setupStaffWritableRequests", setupStaffWritableRequests)
+			wireHooks(app)
+			saveJoined(t, app, tc.leading, nil)
+			declined := core.NewRecord(stored(t, app, leadingID).Collection())
+			declined.Load(stored(t, app, behindID).FieldsData())
+			declined.Id = declinedID
+			declined.Load(fields{"source_field": "staff_not_bunk_with", "source_fields": []string{"staff_not_bunk_with"},
+				"status": "declined", "staff_touched": true})
+			if err := app.Save(declined); err != nil {
+				t.Fatal(err)
+			}
+			tc.leave(t, app)
+			got := stored(t, app, behindID)
+			if got.GetString("merged_into") != "" || got.GetString("status") != tc.wantStatus {
+				t.Errorf("it is %q behind %q, want %q in the open",
+					got.GetString("status"), got.GetString("merged_into"), tc.wantStatus)
+			}
+			if status := stored(t, app, declinedID).GetString("status"); status != "declined" {
+				t.Errorf("the one staff declined is %q", status)
+			}
+		})
+	}
+}
+
+// The camper left the session, so both requests are declined with a note of what they were. What comes apart meanwhile
+// changes that note, or the camper's return would bring it back approved.
+func TestWhatComesApartWhileTheCamperIsAwayWaitsWhenTheyReturn(t *testing.T) {
+	type fields = map[string]any
+	before := func(status, reason string) fields { return fields{"status": status, "disposition_reason": reason} }
+	away := func(metadata fields) fields {
+		return fields{"status": "declined", "disposition_reason": ReasonSessionMismatch, "metadata": metadata}
+	}
+	const waits = "first_name_grades_apart"
+	for _, tc := range []struct {
+		name            string
+		leading, behind fields
+		goes, left      string
+		want            fields
+	}{
+		{
+			"staff had declined the one that led",
+			fields{"status": "declined", "staff_touched": true},
+			away(fields{JoinedIntoKey: leadingID, SessionMoveKey: before("resolved", "auto_resolved")}),
+			leadingID, behindID, before("pending", "needs_review"),
+		},
+		{
+			"the note with the full name goes",
+			away(fields{
+				"merged_sources": []any{fields{"source_field": "bunking_notes"}, fields{"source_field": "internal_notes"}},
+				BeforeJoinKey: fields{"name": fields{"by": "internal_notes", "note": waits,
+					"was": []any{"pending", waits}, "now": []any{"resolved", "exact_match"}}},
+				SessionMoveKey: before("resolved", "exact_match"),
+			}),
+			nil, behindID, leadingID, before("pending", waits),
+		},
+		{
+			"the leading one was only declined by the move",
+			away(fields{SessionMoveKey: before("resolved", "auto_resolved")}),
+			away(fields{JoinedIntoKey: leadingID, SessionMoveKey: before("resolved", "auto_resolved")}),
+			leadingID, behindID, before("resolved", "auto_resolved"),
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			app := testapp.FromTemplate(testing.TB(t), "setupStaffWritableRequests", setupStaffWritableRequests)
+			wireHooks(app)
+			saveJoined(t, app, tc.leading, tc.behind)
+			if err := app.Delete(stored(t, app, tc.goes)); err != nil {
+				t.Fatal(err)
+			}
+			left := stored(t, app, tc.left)
+			note, _ := metadataOf(left)[SessionMoveKey].(map[string]any)
+			if left.GetString("status") != "declined" || !maps.Equal(note, tc.want) {
+				t.Errorf("it is %q and comes back as %v, want %v", left.GetString("status"), note, tc.want)
 			}
 		})
 	}

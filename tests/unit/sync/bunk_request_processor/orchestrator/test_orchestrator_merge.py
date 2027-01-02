@@ -62,9 +62,6 @@ class TestOrchestratorSaveCreatePath:
         """
         request = self._create_request(
             source_field="bunk_request_form",
-            metadata={
-                "original_request_id": "orig_req_789",
-            },
         )
 
         mock_request_repo = Mock()
@@ -80,6 +77,7 @@ class TestOrchestratorSaveCreatePath:
             orchestrator.request_repository = mock_request_repo
             orchestrator.source_link_repository = mock_source_link_repo
             orchestrator._stats = defaultdict(int)
+            orchestrator._source_request_ids = {(request.requester_cm_id, "bunk_request_form"): "orig_req_789"}
 
             orchestrator._save_bunk_requests([request])
 
@@ -91,9 +89,6 @@ class TestOrchestratorSaveCreatePath:
         """New requests have their source link marked as primary."""
         request = self._create_request(
             source_field="bunk_request_form",
-            metadata={
-                "original_request_id": "orig_req_789",
-            },
         )
 
         mock_request_repo = Mock()
@@ -109,6 +104,7 @@ class TestOrchestratorSaveCreatePath:
             orchestrator.request_repository = mock_request_repo
             orchestrator.source_link_repository = mock_source_link_repo
             orchestrator._stats = defaultdict(int)
+            orchestrator._source_request_ids = {(request.requester_cm_id, "bunk_request_form"): "orig_req_789"}
 
             # Set a PB ID on the request (simulating what create does)
             def set_id_on_create(req):
@@ -125,6 +121,7 @@ class TestOrchestratorSaveCreatePath:
             original_request_id="orig_req_789",
             is_primary=True,
             source_field="bunk_request_form",
+            parse_notes=None,
         )
 
 

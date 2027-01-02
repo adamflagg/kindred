@@ -63,7 +63,7 @@ def join_with_stored(
     """
     result = JoinedBatch()
     batch: list[BunkRequest] = []
-    for (camper, year), requests in _by(new, lambda r: (r.requester_cm_id, r.year)).items():
+    for (camper, year), requests in _by(_one_age_an_answer(new), lambda r: (r.requester_cm_id, r.year)).items():
         try:
             stored = list(stored_requests(camper, year))
         except Exception as e:
@@ -79,6 +79,24 @@ def join_with_stored(
     result.kept += joined.kept_requests
     result.absorbed += [r for group in joined.duplicate_groups for r in group.duplicates if not r.id]
     return result
+
+
+def _one_age_an_answer(new: list[BunkRequest]) -> list[BunkRequest]:
+    """The run's requests, with one older or younger for each answer: the database has one place for it (_same_place).
+
+    Of an answer that asks for both, the first counts. One that is unclear counts only when it says nothing clearer.
+    """
+    ages = [r for r in new if r.request_type == RequestType.AGE_PREFERENCE]
+    counts = [
+        next((r for r in said if is_clear(request_key(r))), said[0])
+        for said in _by(ages, lambda r: (r.requester_cm_id, r.year, r.session_cm_id, r.source_field)).values()
+    ]
+    # Said twice alike, they are joined as any other request is
+    asks = {(r.source_field, request_key(r)) for r in counts}
+    kept = [r for r in new if r.request_type != RequestType.AGE_PREFERENCE or (r.source_field, request_key(r)) in asks]
+    if len(kept) < len(new):
+        logger.info(f"Left out {len(new) - len(kept)} older or younger that the same answer asks for differently")
+    return kept
 
 
 def _stored_key(stored: StoredRequest) -> RequestKey:
@@ -133,7 +151,12 @@ def _beside_stored(
         _finish_hiding(live, result)
         return []
     if staffs:
-        asked = _beside_staffs_own(asked, _strongest(staffs), deduplicator, result)
+        own = _strongest(staffs)
+        declined = any(
+            s.request.staff_touched and s.request.status == RequestStatus.DECLINED
+            for s in [own, *behind.get(own.request.id, [])]
+        )
+        asked = _beside_staffs_own(asked, own, declined, deduplicator, result)
         live = [s for s in live if s not in staffs]
     if not asked and (staffs or len(live) == 1):
         return []
@@ -163,9 +186,13 @@ def _only_asks(stored: StoredRequest, age: int | str | None) -> bool:
 
 
 def _beside_staffs_own(
-    asked: list[BunkRequest], staffs: StoredRequest, deduplicator: Deduplicator, result: JoinedBatch
+    asked: list[BunkRequest], staffs: StoredRequest, declined: bool, deduplicator: Deduplicator, result: JoinedBatch
 ) -> list[BunkRequest]:
-    """Join the run's requests with the one staff worked on. Returns those that are not joined with it."""
+    """Join the run's requests with the one staff worked on. Returns those that are not joined with it.
+
+    Args:
+        declined: Staff declined it, or one behind it
+    """
     staffs_own = staffs.request
     declined_age = staffs_own.request_type == RequestType.AGE_PREFERENCE and staffs_own.status == RequestStatus.DECLINED
     # Declining the form's older or younger says nothing about what the family picks in the dropdown after that.
@@ -174,11 +201,12 @@ def _beside_staffs_own(
     stronger = [r for r in theirs if source_rank(r) > source_rank(staffs_own)]
     leader = next((r for r in stronger if may_hide(r, staffs_own)), None)
     if leader:
-        hidden = hidden_by(leader, [r for r in theirs if r is not leader])
+        hidden = hidden_by(leader, [r for r in theirs if r is not leader], staff_declined=declined)
         if hidden:
             deduplicator.join(leader, hidden)
     else:
-        hidden = hidden_by(staffs_own, [r for r in theirs if not any(r is s for s in stronger)])
+        weaker = [r for r in theirs if not any(r is s for s in stronger)]
+        hidden = hidden_by(staffs_own, weaker, staff_declined=declined)
 
     if leader or hidden:
         result.stored_as[str(staffs_own.id)] = deepcopy(staffs_own)

@@ -44,8 +44,7 @@ class JoinedCamper(Camper):
     def night(self, *requests: BunkRequest) -> None:
         for request in requests:
             request.requester_cm_id, request.session_cm_id, request.year = self.cm_id, SESSION, YEAR
-            request.metadata["original_request_id"] = self.answers[request.source_field]
-        run = night(self.pb, *requests)  # type: ignore[arg-type]
+        run = night(self.pb, *requests, answers=self.answers)  # type: ignore[arg-type]
         assert run._stats["requests_save_failed"] == 0
 
     def answer_goes(self, field: str) -> None:
@@ -94,6 +93,18 @@ async def test_the_sources_of_a_join_are_linked_as_a_staff_merge_links_them(camp
     camper.night(apart(STAFF_NOT))
     camper.night(apart(INTERNAL))
     assert camper.links() == {(STAFF_NOT, STAFF_NOT, True), (STAFF_NOT, NOTES, False), (STAFF_NOT, INTERNAL, False)}
+
+
+async def test_a_request_saved_before_links_were_kept_gets_its_own_when_it_is_joined(camper: JoinedCamper) -> None:
+    camper.night(apart(STAFF_NOT))
+    (link,) = camper.pb.collection("bunk_request_sources").get_full_list(
+        query_params={"filter": f'bunk_request = "{camper.rows()[STAFF_NOT].id}"'}
+    )
+    camper.pb.collection("bunk_request_sources").delete(link.id)
+
+    camper.night(apart(NOTES))
+
+    assert camper.links() == {(STAFF_NOT, STAFF_NOT, True), (STAFF_NOT, NOTES, False)}
 
 
 @pytest.mark.parametrize("together", [True, False], ids=["read in one run", "read in two"])
@@ -166,10 +177,7 @@ async def test_a_note_that_goes_takes_what_it_brought_with_it(camper: JoinedCamp
     assert field.parse_notes == ""
     alone = JoinedCamper(camper.scratch, camper.routes)
     alone.night(_first_name_alone(STAFF_NOT))
-    assert {**field.metadata, "original_request_id": ""} == {
-        **alone.rows()[STAFF_NOT].metadata,
-        "original_request_id": "",
-    }, "nothing of the note is left"
+    assert field.metadata == alone.rows()[STAFF_NOT].metadata, "nothing of the note is left"
     assert camper.links() == {(STAFF_NOT, STAFF_NOT, True)}
 
 

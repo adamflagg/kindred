@@ -9,6 +9,7 @@ import contextlib
 import itertools
 import re
 from collections.abc import Iterator
+from copy import deepcopy
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, Mock, patch
@@ -58,7 +59,11 @@ class _Table:
                 rows = [r for r in rows if r["status_id"] == 2]
             if people := re.findall(r"person_id = (\d+)", text):
                 rows = [r for r in rows if str(r["person_id"]) in people]
-        return [SimpleNamespace(**r) for r in rows]
+        return [self._answered(r) for r in rows]
+
+    def _answered(self, row: dict[str, Any]) -> Any:
+        """A copy, as PocketBase answers: what the caller does with it changes nothing stored."""
+        return SimpleNamespace(**(deepcopy(row) if self.name == "bunk_requests" else row))
 
     def get_full_list(self, *_: Any, query_params: dict[str, Any] | None = None, **__: Any) -> list[Any]:
         return self._found(query_params)
@@ -76,7 +81,7 @@ class _Table:
         return self.rows[row_id]
 
     def get_one(self, row_id: str, *_: Any, **__: Any) -> Any:
-        return SimpleNamespace(**self._row(row_id))
+        return self._answered(self._row(row_id))
 
     def create(self, data: dict[str, Any]) -> Any:
         if self.name == "bunk_requests" and any(
@@ -91,7 +96,7 @@ class _Table:
         return SimpleNamespace(**row)
 
     def update(self, row_id: str, data: dict[str, Any]) -> Any:
-        self._row(row_id).update(data)
+        self._row(row_id).update(deepcopy(data))
         return SimpleNamespace(**self.rows[row_id])
 
     def delete(self, row_id: str) -> bool:

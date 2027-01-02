@@ -120,3 +120,22 @@ async def test_the_trace_of_each_answer_names_its_own_request() -> None:
         NOTE: ("RESOLVED", ids[NOTE]),
         OTHER_NOTE: ("DEDUPED", ids[NOTE]),
     }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("nights", [1, 2])
+async def test_a_real_run_links_every_answer_to_the_request_staff_see(nights: int) -> None:
+    """Contributing Sources on the Requests page shows the words behind these links."""
+    camp = _camp()
+    for field in (NOTE, OTHER_NOTE):
+        camp.says("Quiana Voss", field=field)
+        if nights == 2:
+            await _run(camp)
+    await _run(camp)
+
+    (row,) = camp.shown()
+    links = camp.tables["bunk_request_sources"].values()
+    assert {(link["bunk_request"], link["original_request"], link["is_primary"]) for link in links} == {
+        (row["id"], f"{NOTE} {camp.pilar.id}", True),
+        (row["id"], f"{OTHER_NOTE} {camp.pilar.id}", False),
+    }

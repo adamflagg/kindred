@@ -123,27 +123,65 @@ func freeMerged(app core.App, gone *core.Record, behind []*core.Record) error {
 }
 
 // waitForStaff puts up for review what the processor had hidden behind a request that is gone, when staff had
-// declined that one or said it was about somebody or something else: approved again, it would undo what they
-// decided without a word. What staff merged by hand comes back as it was, and so does the family's pick in the
+// declined that one or said it was about somebody or something else, or had declined another behind it and not
+// decided since: approved again, it would undo what they decided without a word. What staff merged by hand comes back as it was, and so does the family's pick in the
 // dropdown, which is always approved.
 func waitForStaff(app core.App, gone *core.Record, behind []*core.Record) error {
-	if !gone.GetBool("staff_touched") {
-		return nil
-	}
+	wasLeft, _ := standing(gone)
 	for _, r := range behind {
-		decided := gone.GetString("status") == "declined" || len(asksElse(gone, r)) > 0
-		if !decided || r.GetString("status") != statusResolved || !joinedInto(r, gone.Id) ||
-			r.GetString("source_field") == "socialize_with" {
+		decided := gone.GetBool("staff_touched") && (wasLeft == "declined" || len(asksElse(gone, r)) > 0) ||
+			wasLeft != statusResolved && staffDeclinedTheSame(behind, r)
+		if !decided || !joinedInto(r, gone.Id) || !askStaff(r) {
 			continue
 		}
 		r.Set("merged_into", "")
-		r.Set("status", "pending")
-		r.Set("disposition_reason", "needs_review")
 		if err := app.Save(r); err != nil {
 			return fmt.Errorf("put request %s up for review after %s went: %w", r.Id, gone.Id, err)
 		}
 	}
 	return nil
+}
+
+// staffDeclinedTheSame reports whether staff declined another of these requests that asks for what r does.
+func staffDeclinedTheSame(among []*core.Record, r *core.Record) bool {
+	return slices.ContainsFunc(among, func(other *core.Record) bool {
+		status, _ := standing(other)
+		return other.Id != r.Id && other.GetBool("staff_touched") && status == "declined" && len(asksElse(other, r)) == 0
+	})
+}
+
+// askStaff has an approved request wait for staff, and reports whether it did. The family's pick in the dropdown
+// is always approved.
+func askStaff(r *core.Record) bool {
+	if status, _ := standing(r); status != statusResolved || r.GetString("source_field") == "socialize_with" {
+		return false
+	}
+	metadata := metadataOf(r)
+	setStanding(r, metadata, "pending", "needs_review")
+	r.Set("metadata", metadata)
+	return true
+}
+
+// standing is a request's status and reason. One declined only because its camper left the session has those it
+// comes back with.
+func standing(r *core.Record) (status, reason string) {
+	if before, ok := metadataOf(r)[SessionMoveKey].(map[string]any); ok {
+		status, _ = before["status"].(string)
+		reason, _ = before["disposition_reason"].(string)
+		return status, reason
+	}
+	return r.GetString("status"), r.GetString("disposition_reason")
+}
+
+// setStanding changes what standing reads: on the request, or in the note it comes back with, which is in metadata.
+// The caller saves metadata.
+func setStanding(r *core.Record, metadata map[string]any, status, reason any) {
+	if before, ok := metadata[SessionMoveKey].(map[string]any); ok {
+		before["status"], before["disposition_reason"] = status, reason
+		return
+	}
+	r.Set("status", status)
+	r.Set("disposition_reason", reason)
 }
 
 // whatItAsks is who or what a request is about. Requests are only joined when all of it is the same.
@@ -195,7 +233,7 @@ func saveStaffEdit(e *core.RecordRequestEvent) error {
 }
 
 // comeApart makes each of free a request of its own, as it was, and takes its answers off kept. The caller saves
-// kept.
+// kept. One that asks for what staff declined in another of them waits for staff.
 func comeApart(app core.App, kept *core.Record, free, still []*core.Record) error {
 	if len(free) == 0 {
 		return nil
@@ -206,6 +244,9 @@ func comeApart(app core.App, kept *core.Record, free, still []*core.Record) erro
 		delete(metadata, JoinedIntoKey)
 		r.Set("metadata", metadata)
 		r.Set("merged_into", "")
+		if staffDeclinedTheSame(slices.Concat(free, still), r) {
+			askStaff(r)
+		}
 		if err := app.Save(r); err != nil {
 			return fmt.Errorf("bring request %s back from behind %s: %w", r.Id, kept.Id, err)
 		}
@@ -327,7 +368,7 @@ func takeBack(kept *core.Record, metadata map[string]any, leaving []string, stil
 	}
 	if name, _ := taken["name"].(map[string]any); leaves(name["by"]) {
 		if i := slices.IndexFunc(staying, settlesName); i >= 0 {
-			settleBy(kept, name, staying[i])
+			settleBy(kept, metadata, name, staying[i])
 		} else {
 			delete(taken, "name")
 			waitAgain(kept, metadata, name)
@@ -388,38 +429,42 @@ func strongestFirst(requests []*core.Record, sources []any) []*core.Record {
 // alone (_settle_by_full_name in deduplicator.py).
 func settlesName(r *core.Record) bool {
 	_, waits := metadataOf(r)["first_name_not_enough"]
-	return !waits && r.GetString("disposition_reason") != "stale_dated_note"
+	_, reason := standing(r)
+	return !waits && reason != "stale_dated_note"
 }
 
 // givesFullerName is _note_fuller_name in deduplicator.py.
 func givesFullerName(r *core.Record) bool {
 	written, _ := metadataOf(r)["target_name"].(string)
-	sure := r.GetString("status") == statusResolved || r.GetString("disposition_reason") == "boy_and_girl"
+	status, reason := standing(r)
+	sure := status == statusResolved || reason == "boy_and_girl"
 	return sure && len(strings.Fields(written)) > 1
 }
 
 // settleBy has another answer's request settle the name from now on. An enrollment job may have changed the
 // status since the join, and then that stands.
-func settleBy(kept *core.Record, name map[string]any, other *core.Record) {
+func settleBy(kept *core.Record, metadata, name map[string]any, other *core.Record) {
 	name["by"] = other.GetString("source_field")
-	now, _ := name["now"].([]any)
-	if len(now) == 2 && kept.GetString("status") == now[0] && kept.GetString("disposition_reason") == now[1] {
-		kept.Set("status", other.GetString("status"))
-		kept.Set("disposition_reason", other.GetString("disposition_reason"))
-		name["now"] = []any{other.GetString("status"), other.GetString("disposition_reason")}
+	if stillAs(kept, name["now"]) {
+		status, reason := standing(other)
+		setStanding(kept, metadata, status, reason)
+		name["now"] = []any{status, reason}
 	}
+}
+
+// stillAs reports whether a request has the status and reason the join gave it.
+func stillAs(kept *core.Record, given any) bool {
+	now, _ := given.([]any)
+	status, reason := standing(kept)
+	return len(now) == 2 && status == now[0] && reason == now[1]
 }
 
 // waitAgain gives a request written with a first name alone its own status back: the answer with the fuller
 // name is gone. An enrollment job may have changed it since, and then that stands.
 func waitAgain(kept *core.Record, metadata, name map[string]any) {
 	metadata["first_name_not_enough"] = name["note"]
-	was, _ := name["was"].([]any)
-	now, _ := name["now"].([]any)
-	if len(was) == 2 && len(now) == 2 &&
-		kept.GetString("status") == now[0] && kept.GetString("disposition_reason") == now[1] {
-		kept.Set("status", was[0])
-		kept.Set("disposition_reason", was[1])
+	if was, _ := name["was"].([]any); len(was) == 2 && stillAs(kept, name["now"]) {
+		setStanding(kept, metadata, was[0], was[1])
 	}
 }
 

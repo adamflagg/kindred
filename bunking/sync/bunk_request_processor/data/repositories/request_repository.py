@@ -166,6 +166,13 @@ class RequestRepository:
             for row in rows
         ]
 
+    def has_changed(self, was: BunkRequest) -> bool:
+        """Whether a stored request is no longer as the run read it. Raises when it cannot be read.
+
+        A run reads every camper's requests and saves much later, and staff may have decided about one in between.
+        """
+        return self._map_from_db(self.pb.collection("bunk_requests").get_one(str(was.id))) != was
+
     def save_joined(self, request: BunkRequest, was: BunkRequest) -> None:
         """Store what a join made of a request that was there already, if anything. Raises when it cannot be saved.
 
@@ -333,7 +340,9 @@ class RequestRepository:
             before = metadata.get(SESSION_MOVE_KEY) or {}
             if before.get("disposition_reason") == FORM_AND_DROPDOWN_DISAGREE:
                 changes["metadata"] = {**metadata, SESSION_MOVE_KEY: {**before, **resolved}}
-            if row.age_preference_target and row.status == RequestStatus.PENDING.value:
+            # One that waits for another reason (staff declined the same) keeps waiting.
+            now = (row.status, row.disposition_reason)
+            if row.age_preference_target and now == (RequestStatus.PENDING.value, FORM_AND_DROPDOWN_DISAGREE):
                 changes |= resolved
             if changes:
                 self.pb.collection("bunk_requests").update(row.id, changes)

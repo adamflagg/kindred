@@ -2415,6 +2415,7 @@ class RequestOrchestrator:
 
         for bunk_request in validated_requests:
             try:
+                self._refuse_if_changed_since(bunk_request)
                 if bunk_request.id:  # an earlier run saved it, and this one joined something with it
                     self.request_repository.save_joined(bunk_request, self._stored_as[bunk_request.id])
                     outcome = CreateOutcome.EXISTS
@@ -2517,17 +2518,34 @@ class RequestOrchestrator:
         if outcome is not CreateOutcome.CREATED:
             return outcome
 
-        # Add source link if we have original_request_id
-        original_request_id = request.metadata.get("original_request_id")
-        if original_request_id and request.id:
+        if request.id:
+            self._link_answer(request.id, request, is_primary=True)
+        return CreateOutcome.CREATED
+
+    def _link_answer(self, request_id: str, answer: BunkRequest, *, is_primary: bool) -> None:
+        """Link a request to what the family or staff wrote in `answer`, which the Requests page shows."""
+        original_id = self._source_request_ids.get((answer.requester_cm_id, answer.source_field))
+        if original_id is None and answer.id:  # one of an earlier run
+            original_id = self.source_link_repository.find_original(
+                answer.requester_cm_id, answer.year, answer.source_field
+            )
+        if original_id:
             self.source_link_repository.add_source_link(
-                bunk_request_id=request.id,
-                original_request_id=original_request_id,
-                is_primary=True,
-                source_field=request.source_field,
+                bunk_request_id=request_id,
+                original_request_id=original_id,
+                is_primary=is_primary,
+                source_field=answer.source_field,
+                parse_notes=answer.metadata.get("parse_notes"),
             )
 
-        return CreateOutcome.CREATED
+    def _refuse_if_changed_since(self, leader: BunkRequest) -> None:
+        """Raise when staff changed a stored request after this run read it, before anything of the join is saved.
+
+        The next run reads the answer again, and sees what they did.
+        """
+        for request in (leader, *leader.behind):
+            if request.id and self.request_repository.has_changed(self._stored_as[request.id]):
+                raise ValueError(f"The {request.source_field} request changed while this run was reading")
 
     def _hide_behind(self, leader: BunkRequest) -> None:
         """Keep each weaker answer's own request, hidden behind the one that leads, as a staff merge does.
@@ -2545,13 +2563,10 @@ class RequestOrchestrator:
                     continue
             elif self.request_repository.create(request) is CreateOutcome.FAILED:
                 raise ValueError(f"The {request.source_field} request was not saved")
-            if original_request_id := request.metadata.get("original_request_id"):
-                self.source_link_repository.add_source_link(
-                    bunk_request_id=leader.id,
-                    original_request_id=original_request_id,
-                    is_primary=False,
-                    source_field=request.source_field,
-                )
+            self._link_answer(leader.id, request, is_primary=False)
+        # One saved before links were kept has none to its own answer
+        if leader.id in self._stored_as and not self.source_link_repository.mark_own(leader.id, leader.source_field):
+            self._link_answer(leader.id, leader, is_primary=True)
 
     def _apply_validation_pipeline(
         self, requests: list[BunkRequest]

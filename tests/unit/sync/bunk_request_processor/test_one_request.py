@@ -61,7 +61,6 @@ def ask(
         status=status,
         disposition_reason=reason,
         metadata={
-            "original_request_id": f"answer {field}",
             "original_text": f"words of {field}",
             "target_name": "Tariq Castellanos",
             **metadata,
@@ -78,8 +77,13 @@ def age(field: str, which: str | None, **extra: Any) -> BunkRequest:
     return ask(field, AGE, friend=None, reason="directional_preference", age_preference=which, **extra)
 
 
-def night(store: _Store, *requests: BunkRequest) -> Any:
-    """One run's last steps: join, then save."""
+def night(store: _Store, *requests: BunkRequest, answers: dict[str, str] | None = None) -> Any:
+    """One run's last steps: join, then save.
+
+    Args:
+        answers: The id of each answer, by question
+    """
+    answers = answers or {r.source_field: f"answer {r.source_field}" for r in requests}
     run: Any = object.__new__(RequestOrchestrator)
     run.year = YEAR
     run.request_repository = RequestRepository(store)  # type: ignore[arg-type]
@@ -87,7 +91,7 @@ def night(store: _Store, *requests: BunkRequest) -> Any:
     run.deduplicator = Deduplicator()
     run.self_reference_rule = Mock(validate=Mock(return_value=Mock(is_valid=True)))
     run._stats = defaultdict(int)
-    run._source_request_ids = {(r.requester_cm_id, r.source_field): r.metadata["original_request_id"] for r in requests}
+    run._source_request_ids = {(r.requester_cm_id, r.source_field): answers[r.source_field] for r in requests}
     run._failed_source_request_ids = set()
     kept, run.joined = run._apply_validation_pipeline(list(requests))
     run.saved = run._save_bunk_requests(kept)
@@ -252,8 +256,8 @@ def test_an_old_note_never_leads_a_current_answer(
 ) -> None:
     """The rules declined it for its age. Leading, it would take the answer that counts out of sight."""
     store = _Store()
-    old = replace(old, status=DECLINED, disposition_reason="stale_dated_note", metadata={**old.metadata})
-    current = replace(current, metadata={**current.metadata})
+    old = replace(old, status=DECLINED, disposition_reason="stale_dated_note", metadata={**old.metadata}, behind=[])
+    current = replace(current, metadata={**current.metadata}, behind=[])
     answers = [old, current] if old_first else [current, old]
     for run in [[answer] for answer in answers] if two_runs else [answers]:
         night(store, *run)
@@ -545,6 +549,52 @@ def test_a_stronger_answer_about_a_child_staff_declined_waits_for_staff() -> Non
     assert of(store, NOTES)["status"] == "declined"
 
 
+@pytest.mark.parametrize(
+    "nights", [[[STAFF_NOT], [INTERNAL]], [[INTERNAL], [STAFF_NOT]], [[STAFF_NOT, INTERNAL]]], ids=str
+)
+@pytest.mark.parametrize("doubtful", [False, True])
+def test_no_other_note_brings_back_what_staff_declined_past_a_field_that_waits(
+    nights: list[list[str]], doubtful: bool
+) -> None:
+    """Staff declined the note, so their own field waits for them. The other note says the same, and approved on its
+    own it would undo the decline."""
+    store = _Store()
+    night(store, apart(NOTES))
+    of(store, NOTES).update(_touched("declined"))
+    for answers in nights:
+        night(store, *(_doubtful(f) if doubtful and f == STAFF_NOT else apart(f) for f in answers))
+    assert {r["source_field"]: r["status"] for r in live(store)} == {STAFF_NOT: "pending"}
+
+
+@pytest.mark.parametrize("leads", [STAFF_NOT, NOTES])
+def test_what_staff_decide_while_a_run_is_saving_stays(leads: str) -> None:
+    """The run read the note's request before staff declined it. It saves nothing about it, and the next run sees it."""
+    store = _Store()
+    first, second = (NOTES, STAFF_NOT) if leads == STAFF_NOT else (NOTES, INTERNAL)
+    night(store, apart(first))
+    table = type(store.collection("bunk_requests"))
+    read = table.get_full_list
+
+    def read_then_staff_decline(self: Any, *args: Any, **kwargs: Any) -> Any:
+        rows = read(self, *args, **kwargs)
+        if self.name == "bunk_requests":
+            of(store, first).update(_touched("declined"))
+        return rows
+
+    table.get_full_list = read_then_staff_decline  # type: ignore[method-assign]
+    try:
+        run = night(store, apart(second))
+    finally:
+        table.get_full_list = read  # type: ignore[method-assign]
+    assert {r["source_field"]: r["status"] for r in store.requests().values()} == {first: "declined"}
+    assert run._failed_source_request_ids == {f"answer {second}"}
+
+    night(store, apart(second))
+    assert {r["source_field"]: r["status"] for r in live(store)} == {
+        leads: "pending" if leads == STAFF_NOT else "declined"
+    }
+
+
 def test_split_stays_split() -> None:
     store = _Store()
     night(store, apart(STAFF_NOT), apart(NOTES))
@@ -690,6 +740,66 @@ def test_the_age_staff_declined_stays_declined(declined: str, later: str, stays_
     night(store, age(later, "older"))
     expected = {(declined, "declined"), *([(later, "resolved")] if stays_apart else [])}
     assert {(r["source_field"], r["status"]) for r in live(store)} == expected
+
+
+@pytest.mark.parametrize("unclear", [False, True])
+@pytest.mark.parametrize("other_asks", ["older", "younger"])
+@pytest.mark.parametrize(("twice", "other"), [(FORM, DROPDOWN), (NOTES, INTERNAL)])
+def test_one_answer_that_asks_for_two_ages_keeps_the_first_and_the_other_answer_is_saved(
+    twice: str, other: str, other_asks: str, unclear: bool
+) -> None:
+    """The database has one place for an answer's older or younger."""
+    store = _Store()
+    said = (
+        [age(twice, None, status=PENDING), age(twice, "older")]
+        if unclear
+        else [age(twice, "older"), age(twice, "younger")]
+    )
+    run = night(store, *said, age(other, other_asks))
+    assert run._stats["requests_save_failed"] == 0
+    assert of(store, twice)["age_preference_target"] == "older"
+    assert len(store.requests()) == 2
+    assert {r["source_field"] for r in live(store)} == ({twice} if other_asks == "older" else {twice, other})
+
+
+@pytest.mark.parametrize("field", [FORM, DROPDOWN])
+def test_an_age_that_waits_because_staff_declined_it_is_not_approved_when_the_other_answer_changes(field: str) -> None:
+    """Only one that waits because the form and the dropdown disagree is let go."""
+    store = _Store()
+    night(store, age(DROPDOWN, "older"))
+    of(store, DROPDOWN).update(_touched("declined"))
+    night(store, age(FORM, "older"))
+    assert (of(store, FORM)["status"], of(store, FORM)["disposition_reason"]) == ("pending", "needs_review")
+
+    RequestRepository(store)._let_waiting_ages_go(PILAR_BIRDSONG, field, YEAR, None, answer_changed=True)  # type: ignore[arg-type]
+
+    assert of(store, FORM)["status"] == "pending"
+
+
+# --- What the Requests page lists under Contributing Sources
+
+
+def test_every_source_link_has_the_notes_of_its_own_answer() -> None:
+    store = _Store()
+    night(store, apart(STAFF_NOT, parse_notes="from the field"), apart(NOTES, parse_notes="from the note"))
+    night(store, apart(INTERNAL, parse_notes="from the other note"))
+    assert {link["source_field"]: link["parse_notes"] for link in store.tables["bunk_request_sources"].values()} == {
+        STAFF_NOT: "from the field",
+        NOTES: "from the note",
+        INTERNAL: "from the other note",
+    }
+
+
+@pytest.mark.parametrize(("stored", "later"), [(STAFF_NOT, NOTES), (NOTES, STAFF_NOT), (NOTES, INTERNAL)])
+def test_a_request_saved_without_a_link_gets_it_when_it_is_joined(stored: str, later: str) -> None:
+    """No request saved before this rule has one."""
+    store = _Store()
+    store.answer(stored, "words")
+    child = {"requestee_id": TARIQ_CASTELLANOS, "request_type": "not_bunk_with", "confidence_score": 0.9}
+    store.request("before", stored, csv_position=1, metadata={"target_name": "Tariq Castellanos"}, **child)
+    night(store, apart(later))
+    leads = STAFF_NOT if STAFF_NOT in (stored, later) else NOTES
+    assert links(store) == {(leads, stored, stored == leads), (leads, later, later == leads)}
 
 
 # --- When something fails

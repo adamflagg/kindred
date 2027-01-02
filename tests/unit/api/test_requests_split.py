@@ -141,6 +141,36 @@ class TestSplitEndpointSuccess:
         assert store.row(form)["source_fields"] == ["bunk_request_form", "internal_notes"]
         assert response.json()["updated_source_fields"] == ["bunk_request_form", "internal_notes"]
 
+    def test_what_was_behind_the_one_split_off_is_no_longer_listed(
+        self, store: FakeRequestStore, client: TestClient
+    ) -> None:
+        """Staff declined a note with the other note behind it, and then their own field led both."""
+        listed = [{"source_field": f} for f in ("staff_not_bunk_with", "bunking_notes", "internal_notes")]
+        field = store.request(
+            "field",
+            "staff_not_bunk_with",
+            "not_bunk_with",
+            status="pending",
+            source_fields=[s["source_field"] for s in listed],
+            metadata={"merged_sources": listed},
+        )
+        note = store.request(
+            "note",
+            "bunking_notes",
+            "not_bunk_with",
+            status="declined",
+            staff_touched=True,
+            source_fields=["bunking_notes", "internal_notes"],
+            merged_into=field,
+            metadata={"joined_into": field},
+        )
+        store.request("other", "internal_notes", "not_bunk_with", merged_into=note, metadata={"joined_into": note})
+
+        assert split(client, field, note).status_code == 200
+
+        assert store.row(field)["source_fields"] == ["staff_not_bunk_with"]
+        assert "merged_sources" not in store.row(field)["metadata"]
+
     def test_split_keeps_a_source_field_another_request_still_has(
         self, store: FakeRequestStore, client: TestClient
     ) -> None:

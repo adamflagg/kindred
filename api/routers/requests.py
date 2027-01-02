@@ -178,14 +178,13 @@ def _take_out_of_join(kept: BunkRequest, leaving: list[BunkRequest], staying: li
     What the sync joined is taken apart and joined again with what stays. On a request staff worked on, only the list of
     answers behind it gets shorter: what it says is theirs.
     """
+    stay = {field for r in staying for field in _source_fields(r)}
+    gone = {field for r in leaving for field in _source_fields(r)} - stay
     if not (kept.staff_touched or "merged_from" in kept.metadata):
-        take_apart(kept, {r.source_field for r in [*leaving, *staying]})
+        take_apart(kept, gone | {r.source_field for r in staying})
         if staying:
             Deduplicator().join(kept, strongest_first(staying))
         return
-    gone = {field for r in leaving for field in _source_fields(r)} - {
-        field for r in staying for field in _source_fields(r)
-    }
     if sources := kept.metadata.get("merged_sources"):
         kept.metadata["merged_sources"] = [
             s for s in sources if s.get("source_field") == kept.source_field or s.get("source_field") not in gone
