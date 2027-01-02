@@ -11,6 +11,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from api.services.data_fetcher import fetch_request_answers
+from api.services.opposed_requests import Left, LeftPair
 from bunking.auth_middleware import AuthUser, get_current_user
 from bunking.models_v2 import DirectBunk, DirectBunkAssignment, DirectBunkRequest, DirectPerson, DirectSolverInput
 from bunking.solver.impossibility import ImpossibilityReport, ImpossibleItem
@@ -77,8 +78,9 @@ def _board(rows: list[SimpleNamespace]) -> DirectSolverInput:
 class _Route:
     """The route with its reads replaced: what the board holds goes in, the reply comes out."""
 
-    def __init__(self, client: TestClient, mocks: dict[str, Any]) -> None:
-        self.client = client
+    def __init__(self, app: FastAPI, mocks: dict[str, Any]) -> None:
+        self.app = app
+        self.client = TestClient(app)
         self.mocks = mocks
 
     def post(
@@ -123,6 +125,7 @@ def route() -> Iterator[_Route]:
                 "fetch_session_data_v2",
                 "fetch_lock_groups",
                 "fetch_request_answers",
+                "fetch_left_pairs",
             )
         }
         for name in ("pb", "prepare_direct_solver_input", "validate_impossibility", "ConfigLoader"):
@@ -130,7 +133,8 @@ def route() -> Iterator[_Route]:
         mocks["build_session_context"].return_value = ctx
         mocks["fetch_lock_groups"].return_value = {}
         mocks["fetch_request_answers"].return_value = {}
-        yield _Route(TestClient(app), mocks)
+        mocks["fetch_left_pairs"].return_value = {}
+        yield _Route(app, mocks)
 
 
 def test_an_own_form_against_the_field_is_in_the_reply(route: _Route) -> None:
@@ -159,6 +163,7 @@ def test_a_board_without_any_reads_nothing_more(route: _Route) -> None:
     assert body["opposed_requests"] == {"pairs": [], "ages": []}
     route.mocks["fetch_request_answers"].assert_not_awaited()
     route.mocks["fetch_lock_groups"].assert_not_awaited()
+    route.mocks["fetch_left_pairs"].assert_not_awaited()
 
 
 def test_note_days_and_the_scenarios_friend_group_are_read(route: _Route) -> None:
@@ -210,3 +215,65 @@ async def test_the_stored_answers_are_read_by_camper_field_and_year() -> None:
     assert f"requester.cm_id = {TOBIAS}" in wanted["filter"]
     assert f"requester.cm_id = {WALTER}" in wanted["filter"]
     assert wanted["expand"] == "requester"
+
+
+WISH_AND_FIELD = (("w", "bunk_with", "bunk_request_form"), ("f", "not_bunk_with", "staff_not_bunk_with"))
+
+
+def test_a_pair_left_as_it_is_says_who_and_when(route: _Route) -> None:
+    rows = [_row(*one) for one in WISH_AND_FIELD]
+    [pair] = route.post(rows)["opposed_requests"]["pairs"]
+    assert pair["left"] is None
+    route.mocks["fetch_left_pairs"].return_value = {
+        (TOBIAS, WALTER): LeftPair(said=pair["said"], by="Robin Thistlewood", day="2026-06-03")
+    }
+    [again] = route.post(rows, scenario="sc1")["opposed_requests"]["pairs"]
+    assert again["left"] == {"by": "Robin Thistlewood", "day": "2026-06-03"}
+    assert route.mocks["fetch_left_pairs"].await_args.kwargs == {"session_cm_id": 1000001, "year": 2026}
+
+
+def _leave_body(**more: Any) -> dict[str, Any]:
+    return {"session_cm_id": 1000001, "year": 2026, "camper_cm_ids": [WALTER, TOBIAS], "said": "a" * 64} | more
+
+
+def test_leave_both_is_saved_under_the_signed_in_name(route: _Route) -> None:
+    with patch("api.routers.solver.leave_pair", new_callable=AsyncMock) as leave:
+        leave.return_value = Left(by="Test Admin", day="2026-06-03")
+        resp = route.client.put("/api/solver/left-pairs", json=_leave_body())
+    assert (resp.status_code, resp.json()) == (200, {"by": "Test Admin", "day": "2026-06-03"})
+    assert leave.await_args is not None
+    assert leave.await_args.kwargs == {
+        "session_cm_id": 1000001,
+        "year": 2026,
+        "campers": (WALTER, TOBIAS),
+        "said": "a" * 64,
+        "by": "Test Admin",
+    }
+
+
+@pytest.mark.parametrize(
+    "wrong", [{"camper_cm_ids": [TOBIAS, TOBIAS]}, {"camper_cm_ids": [TOBIAS]}, {"said": "x"}, {"year": 0}], ids=str
+)
+def test_leave_both_refuses_what_is_not_a_pair(route: _Route, wrong: dict[str, Any]) -> None:
+    with patch("api.routers.solver.leave_pair", new_callable=AsyncMock) as leave:
+        assert route.client.put("/api/solver/left-pairs", json=_leave_body(**wrong)).status_code == 422
+    leave.assert_not_awaited()
+
+
+def test_undo_of_leave_both(route: _Route) -> None:
+    with patch("api.routers.solver.forget_left_pair", new_callable=AsyncMock) as forget:
+        resp = route.client.delete(
+            "/api/solver/left-pairs",
+            params={"session_cm_id": 1000001, "year": 2026, "camper_cm_ids": [WALTER, TOBIAS]},
+        )
+    assert resp.status_code == 204
+    assert forget.await_args is not None
+    assert forget.await_args.kwargs == {"session_cm_id": 1000001, "year": 2026, "campers": (WALTER, TOBIAS)}
+
+
+@pytest.mark.parametrize("method", ["PUT", "DELETE"])
+def test_only_who_may_manage_bunking_leaves_a_pair_or_undoes_it(route: _Route, method: str) -> None:
+    user = AuthUser(username="viewer", email="v@example.com", display_name="Viewer", groups=[], is_admin=False)
+    route.app.dependency_overrides[get_current_user] = lambda: user
+    resp = route.client.request(method, "/api/solver/left-pairs", json=_leave_body())
+    assert resp.status_code == 403

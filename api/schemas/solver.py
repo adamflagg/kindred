@@ -2,9 +2,9 @@
 Pydantic schemas for solver endpoints.
 """
 
-from typing import Any
+from typing import Annotated, Any
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import AfterValidator, BaseModel, Field, model_validator
 
 from bunking.pb_ids import PBRecordId
 
@@ -95,3 +95,33 @@ class SweepResponse(BaseModel):
 
     sweep_id: str
     run_ids: list[str]
+
+
+def _two_different(campers: tuple[int, int]) -> tuple[int, int]:
+    if campers[0] == campers[1]:
+        raise ValueError("A pair is two different campers")
+    return campers
+
+
+_CamperId = Annotated[int, Field(gt=0)]
+
+
+class LeftPairKey(BaseModel):
+    """Two campers on one session's board in one season, in either order."""
+
+    session_cm_id: int = Field(gt=0)
+    year: int = Field(ge=2000, le=2100)
+    camper_cm_ids: Annotated[tuple[_CamperId, _CamperId], AfterValidator(_two_different)]
+
+
+class LeavePairRequest(LeftPairKey):
+    """ "Leave both" in Pre-Check."""
+
+    said: str = Field(pattern=r"^[0-9a-f]{64}$", description="The pair's `said` in the reply staff were looking at")
+
+
+class LeftPairResponse(BaseModel):
+    """Who left the pair as it is, and the West Coast day."""
+
+    by: str
+    day: str | None

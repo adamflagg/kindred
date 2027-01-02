@@ -25,6 +25,7 @@ SOLVER_RUNS = "solver_runs"
 SAVED_SCENARIOS = "saved_scenarios"
 LOCKED_GROUPS = "locked_groups"
 LOCKED_GROUP_MEMBERS = "locked_group_members"
+LEFT_PAIRS = "left_pairs"  # Pre-Check's "Leave both": two campers, one board, what both sides said
 
 # Metrics & snapshots
 ENROLLMENT_SNAPSHOTS = "enrollment_snapshots"
