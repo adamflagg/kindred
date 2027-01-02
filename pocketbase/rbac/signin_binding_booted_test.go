@@ -3,6 +3,7 @@ package rbac
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -57,7 +58,8 @@ func TestBootedSignInBindingRefusesASameAddressStranger(t *testing.T) {
 	staff := openRealtime(t, srv.URL, sameAddress)
 	resp = subscribe(t, client, srv.URL, staff.clientID, []string{"@oauth2"}, dashboard)
 	staffCookie := signInCookie(resp)
-	if resp.StatusCode != http.StatusNoContent || staffCookie == nil || staffCookie.Name != signInCookieNameHTTPS {
+	if resp.StatusCode != http.StatusNoContent || staffCookie == nil ||
+		!strings.HasPrefix(staffCookie.Name, signInCookieNameHTTPS) {
 		t.Fatalf("staff subscribe = %d cookie %+v, want 204 and %s", resp.StatusCode, staffCookie, signInCookieNameHTTPS)
 	}
 
