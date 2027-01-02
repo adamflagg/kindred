@@ -322,8 +322,8 @@ process_requests(raw_requests, clear_existing, progress_callback)
     │   ├─ _filter_temporal_conflicts()
     │   │   ├─ Pass 1: Remove is_superseded=true requests
     │   │   └─ Pass 2: Group by target; of bunk_with and not_bunk_with the later temporal_date
-    │   │       replaces the earlier. Without two different dates both stay and both are approved:
-    │   │       Pre-Check shows the pair (owner, 2027-01-01)
+    │   │       replaces the earlier. Without two different dates both stay and both are approved
+    │   │       (owner, 2027-01-01). Pre-Check's self_conflict leaves a pair from staff's notes alone
     │   └─ _validate_target_names_in_source()
     │       ├─ Reject hallucinated names not found in source text
     │       │   (hyphens, apostrophes, dots and accents don't count: "J.J." is found in "JJ")
@@ -797,9 +797,9 @@ The key varies by request type:
 
 **AGE_PREFERENCE cross-field dedup:** If `bunk_with` produces AGE_PREFERENCE OLDER (AI-parsed from "I want older kids") and `socialize_with` also produces AGE_PREFERENCE OLDER (dropdown), both are the family's, get the same key, and are one request.
 
-**When the form and the dropdown disagree** on older or younger, each is a request of its own and both are approved (owner, 2027-01-01): reading finds out what each answer asks for and settles no conflict. Optimize and Pre-Check do.
+**When the form and the dropdown disagree** on older or younger, each is a request of its own and both are approved (owner, 2027-01-01): reading finds out what each answer asks for and settles no conflict. That is for Optimize and for staff.
 
-- **The dropdown's request never goes behind one that is not approved** (`may_hide`). A form answer that says neither older nor younger waits alone, and declining it leaves the dropdown's. A form request that waits, or that staff or an enrollment job declined, does not take a new dropdown answer behind it either, also when both ask for the same age.
+- **The dropdown's request never goes behind one that is not approved** (`may_hide`). A form answer that says neither older nor younger waits alone, and declining it leaves the dropdown's. A form request that waits, or that staff or an enrollment job declined, does not take a new dropdown answer behind it either, also when both ask for the same age. Nor does one that waits because staff declined the same age typed in by hand.
 - **When an answer changes or is emptied**, its own request goes and the other answer's stays as it is. A dropdown answer also leaves the `merged_sources` of the requests it was merged into (`_take_dropdown_off_lists` for a changed answer, `takeDropdownOffLists` in the Go import for an emptied one): before every answer kept a request of its own, that list was all there was of it.
 - **What staff did stays.** A request staff edited, made, merged or split again is never changed by a later answer. The answer that changed is another matter: its old request goes with staff's work on it, as for every request type.
 - **A staff note** about older or younger is staff's own request, and is not compared with the family's.

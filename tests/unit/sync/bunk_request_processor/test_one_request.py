@@ -812,6 +812,19 @@ def test_a_dropdown_never_goes_behind_a_form_request_that_is_not_approved(form: 
     assert (of(store, DROPDOWN)["status"], of(store, DROPDOWN)["merged_into"] or "") == ("resolved", "")
 
 
+@pytest.mark.parametrize("nights", [[[FORM, DROPDOWN]], [[FORM], [DROPDOWN]], [[DROPDOWN], [FORM]]], ids=str)
+def test_a_dropdown_never_goes_behind_a_form_that_waits_for_staffs_decline(nights: list[list[str]]) -> None:
+    """Staff declined the same age typed in by hand, so the form's waits for them. It does not take the dropdown along."""
+    store = _Store()
+    night(store, age(BY_HAND, "older"))
+    of(store, BY_HAND).update(_touched("declined"))
+
+    for answers in nights:
+        night(store, *(age(field, "older") for field in answers))
+
+    assert {(r["source_field"], r["status"]) for r in live(store)} == {(FORM, "pending"), (DROPDOWN, "resolved")}
+
+
 def test_an_age_that_waits_because_staff_declined_it_is_not_approved_when_the_other_answer_changes() -> None:
     store = _Store()
     night(store, age(DROPDOWN, "older"))

@@ -20,7 +20,7 @@ from bunking.logging_config import get_logger
 
 from ..core.models import BunkRequest, RequestStatus, RequestType
 from ..data.repositories.request_repository import StoredRequest
-from ..shared.constants import JOINED_INTO, SPLIT_APART, UNDIRECTED_PREFERENCE
+from ..shared.constants import JOINED_INTO, SPLIT_APART, UNDIRECTED_PREFERENCE, SourceField
 from .deduplicator import (
     Deduplicator,
     RequestKey,
@@ -205,7 +205,9 @@ def _beside_staffs_own(
         declined: Staff declined it, or one behind it
     """
     staffs_own = staffs.request
-    theirs = strongest_first(asked)
+    # A stronger answer waits once it leads one staff declined (_lead_staffs_own). The dropdown's never goes behind it.
+    turned_down = staffs_own.status == RequestStatus.DECLINED
+    theirs = [r for r in strongest_first(asked) if not (turned_down and r.source_field == SourceField.SOCIALIZE_WITH)]
 
     stronger = [r for r in theirs if source_rank(r) > source_rank(staffs_own)]
     leader = next((r for r in stronger if may_hide(r, staffs_own)), None)

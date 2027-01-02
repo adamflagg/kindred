@@ -487,8 +487,8 @@ class RequestOrchestrator:
         1. Remove requests where is_superseded=True (AI's semantic judgment)
         2. For remaining conflicts (same target, opposite types):
            a. The later temporal_date replaces the earlier ones
-           b. Without two different dates nobody can say which is newer, so both stay. Reading settles no conflict:
-              Pre-Check shows the pair (owner, 2027-01-01)
+           b. Without two different dates nobody can say which is newer, so both stay. Reading settles no conflict
+              (owner, 2027-01-01)
 
         This handles cases like:
         "6/4 wants separate bunks | 6/5 changed minds, wants together"
