@@ -27,6 +27,7 @@ class DirectBunkRequest(BaseModel):
 
     # Additional fields for context
     original_text: str | None = None
+    requested_person_name: str | None = None  # whom the family named, also when that camper is not on the board
     age_preference_target: str | None = None  # 'older', 'younger'
     request_source: str | None = None  # 'csv_explicit', 'socialize_field', 'prior_year', 'manual_entry'
     source_field: str | None = None  # Which CSV field it came from

@@ -45,6 +45,20 @@ const RED_SECTION = {
   impossibility_report: makeImpossibilityReport({
     total_impossible: 1,
     affected_campers: 1,
+    by_reason: {
+      cross_session: [
+        {
+          request_id: 'r1',
+          reason_code: 'cross_session',
+          reason_message: '',
+          request_type: 'bunk_with',
+          requester: { cm_id: 500, name: 'Olivia Chen', grade: 6, gender: 'F' },
+          requestee: null,
+          detail: {},
+          bucket: 'material_parent' as const,
+        },
+      ],
+    },
     mp_campers_entirely_impossible: [
       {
         cm_id: 500,
@@ -74,13 +88,13 @@ describe('state capture: validation modals', () => {
         isOpen
         onClose={() => {}}
         results={NO_ISSUES}
-        sessionLookup={() => 'Session'}
+        onOpenPending={() => {}}
       />
     )
     expectFixture(
       'state',
       'pre-validation-results-modal-all-clear',
-      stateOuterHtml(screen.getByText(/No conflicts found\./).parentElement as Element)
+      stateOuterHtml(screen.getByText(/Nothing is in the way\./).parentElement as Element)
     )
   })
   it('PreValidationResultsModal camper fallback', async () => {
@@ -90,7 +104,7 @@ describe('state capture: validation modals', () => {
         isOpen
         onClose={() => {}}
         results={RED_SECTION}
-        sessionLookup={() => 'Session'}
+        onOpenPending={() => {}}
       />
     )
     fireEvent.click(screen.getByRole('button', { name: /Olivia Chen/ }))

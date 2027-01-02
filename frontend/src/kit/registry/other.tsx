@@ -647,46 +647,15 @@ export const entries: KitEntry[] = [
     specimen: () => <DisclosureButton variant="iconOnly" open={false} onToggle={() => {}} />,
   },
   {
-    id: 'disclosure.details-danger',
+    id: 'disclosure.details',
     family: 'disclosure',
     export: 'DisclosureDetails',
-    variant: 'danger',
-    status: 'provisional',
-    origin: ['frontend/src/components/PreValidationResultsModal.tsx'],
-    nearest: ['disclosure.details-warn'],
-    note: 'a white card under a red strip, count pill',
-    specimen: () => (
-      <DisclosureDetails variant="danger" summary="Olivia Chen" count={1} open>
-        <span>Detail</span>
-      </DisclosureDetails>
-    ),
-  },
-  {
-    id: 'disclosure.details-warn',
-    family: 'disclosure',
-    export: 'DisclosureDetails',
-    variant: 'warn',
-    status: 'provisional',
-    origin: ['frontend/src/components/PreValidationResultsModal.tsx'],
-    nearest: ['disclosure.details-danger'],
-    note: 'amber twin',
-    specimen: () => (
-      <DisclosureDetails variant="warn" summary="Liam Garcia" count={1} open>
-        <span>Detail</span>
-      </DisclosureDetails>
-    ),
-  },
-  {
-    id: 'disclosure.details-plain',
-    family: 'disclosure',
-    export: 'DisclosureDetails',
-    variant: 'plain',
     status: 'provisional',
     origin: ['frontend/src/pages/summer/SolverDebugPage/DrillDownDrawer.tsx'],
     nearest: ['disclosure.section'],
     note: 'muted box, uppercase summary',
     specimen: () => (
-      <DisclosureDetails variant="plain" summary="Config snapshot">
+      <DisclosureDetails summary="Config snapshot">
         <span>Detail</span>
       </DisclosureDetails>
     ),

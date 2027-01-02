@@ -178,7 +178,7 @@ describe('BunkPlanReport (PDF)', () => {
       expect(flat).toMatch(/GENDERPLACEDENROLLEDGirls6265Boys5758All-gender910/i)
       expect(flat).toMatch(/IMPOSSIBLEBYREASON/)
       // Friendly reason label (NOT uppercased — appears as regular cell text)
-      expect(result.text).toMatch(/Grade range too wide|grade_compatibility/i)
+      expect(result.text).toMatch(/Grades too far apart|grade_compatibility/i)
     }, 30000)
   })
 
@@ -552,7 +552,7 @@ describe('BunkPlanReport (PDF) — Impossibility detail pages', () => {
 
     expect(flat).toMatch(/IMPOSSIBILITYDETAIL/)
     // Reason heading with count
-    expect(text).toMatch(/Grade range too wide \(2\)/)
+    expect(text).toMatch(/Grades too far apart \(2\)/)
     // Each requester + requestee visible
     expect(text).toMatch(/Emma Johnson/)
     expect(text).toMatch(/Liam Garcia/)
@@ -657,7 +657,7 @@ describe('BunkPlanReport (PDF) — keep-aparts stay off it (owner, 2026-12-23)',
       )
     ).join('\n')
     expect(text).not.toMatch(
-      /Yilmaz|Wojcik|Different sessions|not_bunk_with|No impossible requests/
+      /Yilmaz|Wojcik|One is in all-gender|not_bunk_with|No impossible requests/
     )
     expect(text).toContain('None to print.')
     expect(text).toContain(KEEP_APART_LINE)

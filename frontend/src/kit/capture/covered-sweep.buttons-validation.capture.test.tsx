@@ -5,8 +5,6 @@ import type { ReactNode } from 'react'
 import { describe, it, vi } from 'vitest'
 
 import PostValidationResultsModal from '../../components/PostValidationResultsModal'
-import PreValidationResultsModal from '../../components/PreValidationResultsModal'
-import { makeImpossibilityReport } from '../../test/impossibilityReport'
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
 
@@ -99,51 +97,6 @@ describe('button faces, validation modals (12d2, unmigrated)', () => {
       'button',
       'post-validation-results-modal-1286',
       normalisedOuterHtml(screen.getByText(/details by request source/i).closest('button')!)
-    )
-  })
-
-  it('pre-validation-results-modal:607 renders as captured', () => {
-    const item = {
-      request_id: 'r1',
-      reason_code: 'grade_compatibility',
-      reason_message: 'Emma and Riley Sam span 2 grade levels',
-      request_type: 'bunk_with',
-      requester: { cm_id: 1, name: 'Emma', grade: 3, gender: 'F' },
-      requestee: { cm_id: 2, name: 'Riley Sam', grade: 5, gender: 'F' },
-      detail: { gap: 2, max_gap_allowed: 1 },
-      bucket: 'material_parent' as const,
-    }
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen
-        onClose={() => {}}
-        sessionLookup={() => 'Session'}
-        results={{
-          valid: true,
-          errors: [],
-          warnings: [],
-          statistics: {
-            total_campers: 30,
-            total_bunks: 4,
-            total_capacity: 48,
-            total_requests: 25,
-            campers_with_requests: 18,
-            campers_without_requests: 12,
-          },
-          impossibility_report: makeImpossibilityReport({
-            total_impossible: 1,
-            affected_campers: 2,
-            by_reason: { grade_compatibility: [item] },
-            flat: [item],
-          }),
-        }}
-      />
-    )
-    expectFixture(
-      'button',
-      'pre-validation-results-modal-607',
-      normalisedOuterHtml(screen.getByText('Details for nerds').closest('button')!)
     )
   })
 })

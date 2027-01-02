@@ -9,7 +9,7 @@ import pytest
 
 from bunking.config import ConfigLoader
 from bunking.direct_solver import DirectBunkingSolver
-from bunking.models_v2 import DirectBunk, DirectPerson
+from bunking.models_v2 import DirectBunk, DirectPerson, DirectSolverInput
 from bunking.solver.feasibility import cabin_stops
 from bunking.solver.planned_cabins import planned_cabins_warning
 from tests.unit.bunking.solver.conftest import build_direct_solver_input, create_bunk, create_person
@@ -381,13 +381,18 @@ SAYS = {
 }
 
 
+def _said(solver_input: DirectSolverInput) -> str:
+    warning = planned_cabins_warning(solver_input, AG)
+    return warning.words if warning else ""
+
+
 @pytest.mark.parametrize("case", SAYS)
 def test_the_sentence_gives_the_reason(config: Any, case: str) -> None:
     campers, cabins, locked, _ = CASES[case]
     solver_input = build_direct_solver_input(persons=campers, bunks=cabins)
     solver_input.locked_bunks = locked
 
-    said = planned_cabins_warning(solver_input, AG) or ""
+    said = _said(solver_input)
     assert said[said.find(STOP) :] == STOP + SAYS[case]
 
 
@@ -395,7 +400,7 @@ def test_the_sentence_names_one_of_the_three_whose_ages_do_not_fit(config: Any) 
     campers, cabins, _, _ = CASES["three girls two years off their grades, and two cabins that may take them"]
     solver_input = build_direct_solver_input(persons=campers, bunks=cabins)
 
-    said, _, who = (planned_cabins_warning(solver_input, AG) or "").rpartition(" without ")
+    said, _, who = _said(solver_input).rpartition(" without ")
     assert said == STOP + (
         "the girls' ages don't fit the cabins (at most 2 years apart in a cabin, except in the lowest and the highest), "
         "but they would"
@@ -428,7 +433,7 @@ def test_who_does_not_fit_is_named_up_to_five(
     solver_input = build_direct_solver_input(
         persons=_by_grade("F", *grades) + _by_grade("M", (8, 5, 2015), start=50), bunks=[*cabins, BOYS]
     )
-    said = planned_cabins_warning(solver_input, AG) or ""
+    said = _said(solver_input)
     assert ends in said
     assert ("but they would" in said) == ("without" in ends)
 
@@ -472,7 +477,7 @@ def test_doing_what_the_sentence_says_lets_it_finish(config: Any, case: str, by_
     solver_input = build_direct_solver_input(persons=campers, bunks=cabins)
     solver_input.locked_bunks = {**locked, **{cabin: list(who) for cabin, who in by_hand.items()}}
 
-    assert STOP not in (planned_cabins_warning(solver_input, AG) or "")
+    assert STOP not in _said(solver_input)
     result = DirectBunkingSolver(solver_input, config).solve(time_limit_seconds=30)
     assert result is not None
     assert len(result.assignments) == len(campers), result.infeasibility_diagnosis
@@ -487,7 +492,8 @@ def test_nobody_left_to_place_keeps_the_locked_cabins(config: Any, open_cabins: 
     solver_input.locked_bunks = {1: list(range(1, 10)), 2: list(range(10, 18))}
 
     assert planned_cabins_warning(solver_input, AG) == (
-        "Every camper is already in a locked cabin, so Optimize has nobody to place."
+        "Every camper is already in a locked cabin, so Optimize has nobody to place.",
+        False,
     )
     result = DirectBunkingSolver(solver_input, config).solve(time_limit_seconds=30)
     assert result is not None
@@ -513,7 +519,9 @@ def test_names_the_areas_the_solver_cannot_place(
     solver_input.locked_bunks = locked
 
     assert set(cabin_stops(solver_input, AG)) == stopped
-    assert ("Optimize will stop" in (planned_cabins_warning(solver_input, AG) or "")) == bool(stopped)
+    assert ("Optimize will stop" in _said(solver_input)) == bool(stopped)
+    warning = planned_cabins_warning(solver_input, AG)
+    assert bool(warning and warning.stops) == bool(stopped)
 
     result = DirectBunkingSolver(solver_input, config).solve(time_limit_seconds=30)
     assert result is not None

@@ -511,7 +511,7 @@ describe('countHits (plan 13: details, kbd, dl)', () => {
   })
 
   it('the replacement files are exempt', () => {
-    expect(exemptHits('nativeDetails', 'kit/Disclosure.tsx', 2)).toBe(0)
+    expect(exemptHits('nativeDetails', 'kit/Disclosure.tsx', 1)).toBe(0)
     expect(exemptHits('rawKbd', 'kit/Keycap.tsx', 1)).toBe(0)
     expect(exemptHits('rawDl', 'kit/KeyValue.tsx', 1)).toBe(0)
   })

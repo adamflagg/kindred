@@ -556,9 +556,9 @@ describe('PostValidationResultsModal — Impossibility by reason section (TG-4.6
       />
     )
     // The populated reason renders its tile.
-    expect(screen.getByText('Grade range too wide')).toBeInTheDocument()
+    expect(screen.getByText('Grades too far apart')).toBeInTheDocument()
     // The empty reason must NOT render a ghost tile.
-    expect(screen.queryByText('Different sessions')).not.toBeInTheDocument()
+    expect(screen.queryByText('One is in all-gender')).not.toBeInTheDocument()
   })
 
   it('does not render "Impossible by reason" when by_reason is empty', () => {

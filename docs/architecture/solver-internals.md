@@ -134,6 +134,12 @@ registered predicates and returns a structured report. Both
 this shared function — there is exactly one classification path, eliminating
 the historical drift where the two surfaces disagreed.
 
+Pre-check also lists requests that go against each other, notes and the staff
+field included (`api/services/opposed_requests.py`). That list is only shown:
+the solver never reads it. See `request-classification.md`. Its window names
+every check it makes, found something or not, and shows the picked one
+(`frontend/src/components/preCheck/checks.ts` holds the order and the words).
+
 ### Drift defense
 
 `tests/unit/solver/impossibility/test_registry.py` asserts that every predicate

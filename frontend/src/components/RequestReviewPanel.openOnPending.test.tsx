@@ -1,7 +1,8 @@
-/** The Sessions page's "N review" number links here with ?status=pending: the list then holds every request it counted. */
-import { render, screen, waitFor } from '@testing-library/react'
+/** The Sessions page's "N review" number and Pre-Check link here with ?status=pending: the list then holds every request
+ * they counted. */
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter, useLocation } from 'react-router'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router'
 import { beforeEach, expect, it, vi } from 'vitest'
 
 const asked = vi.hoisted((): { filters: string[] } => ({ filters: [] }))
@@ -28,6 +29,10 @@ const REMEMBERED = {
   searchQuery: 'voss',
 }
 const Search = () => <div data-testid="search">{useLocation().search}</div>
+const PreCheckLink = () => {
+  const navigate = useNavigate()
+  return <button onClick={() => void navigate('?status=pending&year=2026')}>Open Pending</button>
+}
 
 let stored: Map<string, string>
 function open(at: string) {
@@ -36,6 +41,7 @@ function open(at: string) {
       <MemoryRouter initialEntries={[at]}>
         <RequestReviewPanel sessionId={sessionId} year={year} />
         <Search />
+        <PreCheckLink />
       </MemoryRouter>
     </QueryClientProvider>
   )
@@ -66,6 +72,17 @@ it('opens on Pending alone, whatever the session was last filtered to, and keeps
     filters: { requestTypes: [], statuses: ['pending'], searchQuery: '' },
   })
   // Gone from the address, so a reload keeps the filters picked since; the season stays.
+  await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(/^\?year=2026$/))
+})
+
+it('opens on Pending from Pre-Check too, when the tab was open before with other filters', async () => {
+  open('/summer/session/2/requests?year=2026')
+  await waitFor(() => expect(screen.getByPlaceholderText(/search/i)).toHaveValue('voss'))
+  asked.filters = []
+
+  fireEvent.click(screen.getByRole('button', { name: 'Open Pending' }))
+  await waitFor(() => expect(asked.filters.at(-1)).toMatch(/&& \(status = 'pending'\)$/))
+  expect(screen.getByPlaceholderText(/search/i)).toHaveValue('')
   await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(/^\?year=2026$/))
 })
 

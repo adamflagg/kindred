@@ -52,6 +52,7 @@ def _mock_request(id_: str, requester_id: int, is_first_requested: bool) -> Mock
     m.confidence_score = 0.95
     m.status = "resolved"
     m.original_text = "test"
+    m.requested_person_name = ""
     m.age_preference_target = None
     m.source_field = "bunk_request_form"
     return m

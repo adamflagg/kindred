@@ -92,6 +92,10 @@ export interface ImpossibilityReportItem {
   } | null
   detail: Record<string, unknown>
   bucket: 'material_parent' | 'immaterial_parent' | 'staff' | null
+  /** The friend as the request names them: all there is when they are not on the board. */
+  requested_name?: string | null
+  /** The answer the request was read from. */
+  wrote?: string | null
 }
 
 export interface EntirelyImpossibleMpCamper {
@@ -113,6 +117,67 @@ export interface ImpossibilityReport {
   // missing/legacy payload — see the defensive-rendering test in
   // SolverDebugImpossibilityModal.test.tsx.
   by_bucket_count?: Record<string, number>
+}
+
+export interface OpposedCamper {
+  cm_id: number
+  name: string
+  grade: number
+  gender: string | null
+  /** The cabin on this board now. */
+  cabin: string | null
+}
+
+/** One request of a pair, or of a camper asked older and younger. */
+export interface OpposedSide {
+  request_id: string
+  requester_cm_id: number
+  requestee_cm_id: number | null
+  request_type: string
+  source_field: string
+  source_fields: string[]
+  direction: string | null
+  /** The part of the answer the request was read from. */
+  fragment: string | null
+  /** One per field behind the request; a note has one per line, newest first. `day` is "2026-06-12". */
+  answers: { source_field: string; day: string | null; text: string }[]
+  /** Optimize throws it out: the same family says the opposite. */
+  unused: boolean
+  staff_touched: boolean
+}
+
+export interface OpposedPair {
+  campers: OpposedCamper[]
+  sides: OpposedSide[]
+  code: 'hard_apart' | 'neither' | 'one_of_two' | 'likely_together' | 'likely_apart' | 'locked'
+  /** The family, on the form or typed in by hand, or staff's field says apart. Only notes saying it is advice. */
+  to_settle: boolean
+  /** How many campers are in the friend group that holds both. */
+  friend_group: number | null
+}
+
+export interface OpposedAges {
+  camper: OpposedCamper
+  sides: OpposedSide[]
+  code: 'form_counts' | 'none_counts' | 'one_of_two'
+  friend_first: boolean
+}
+
+/** Requests that go against each other (api/services/opposed_requests.py). */
+export interface OpposedRequests {
+  pairs: OpposedPair[]
+  ages: OpposedAges[]
+}
+
+/** A request nobody has approved or declined yet, of a camper on the board. Optimize doesn't use it. */
+export interface PendingRequest {
+  request_id: string
+  camper: { cm_id: number; name: string; grade: number; gender: string | null }
+  request_type: string
+  source_field: string
+  /** The friend it names; empty for an older or younger request. */
+  requested_name: string
+  wrote: string
 }
 
 export interface SolverLocalizationCamper {
@@ -174,6 +239,8 @@ interface ValidationResult {
   valid: boolean
   errors: string[]
   warnings: string[]
+  /** Optimize can't place everybody. Warnings without it, such as too few beds on paper, leave the run as it is. */
+  will_stop?: boolean
   statistics: {
     total_campers: number
     total_bunks: number
@@ -188,6 +255,10 @@ interface ValidationResult {
     }
   }
   impossibility_report: ImpossibilityReport
+  /** Only Pre-Check's own window reads it. */
+  opposed_requests?: OpposedRequests
+  /** Only Pre-Check's own window reads it. */
+  pending_requests?: PendingRequest[]
 }
 
 /** Full statistics payload returned by the post-check validation endpoint. */
@@ -290,6 +361,8 @@ export interface ValidationStatistics {
 // Shared cache type for the pre-check query — written by PreValidateRequestsButton
 // (via queryClient.setQueryData) and read by ValidateBunkingButton's useQuery.
 // Exporting the inferred return type keeps the writer and reader locked together.
+/** What Pre-Check's window reads. */
+export type PreCheckResults = ValidationResult
 export type PreCheckCacheValue = Awaited<ReturnType<typeof solverService.preValidateRequests>>
 
 interface BunkingValidationResult {

@@ -142,10 +142,12 @@ describe('button capture 12a: Summer board chrome', () => {
   it('components/PreValidateRequestsButton.tsx:76 and ValidateBunkingButton.tsx:137', () => {
     render(
       <QueryClientProvider client={qc()}>
-        <ScenarioContext value={ctx()}>
-          <PreValidateRequestsButton sessionCmId={1000001} year={2026} onFailed={vi.fn()} />
-          <ValidateBunkingButton sessionCmId={1000001} year={2026} onFailed={vi.fn()} />
-        </ScenarioContext>
+        <MemoryRouter>
+          <ScenarioContext value={ctx()}>
+            <PreValidateRequestsButton sessionCmId={1000001} year={2026} onFailed={vi.fn()} />
+            <ValidateBunkingButton sessionCmId={1000001} year={2026} onFailed={vi.fn()} />
+          </ScenarioContext>
+        </MemoryRouter>
       </QueryClientProvider>
     )
     expectFixture('button', 'pre-validate-requests-button-76', snip(byText('Pre-Check')))

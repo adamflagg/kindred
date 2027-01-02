@@ -16,6 +16,7 @@ import { RequestContext } from '../../components/pipeline-debug/sidebar/RequestC
 import type { TraceData } from '../../components/pipeline-debug/types'
 import type { ImpossibilityReport, SolverDiagnostics } from '../../services/solver'
 import { makeImpossibilityReport } from '../../test/impossibilityReport'
+import { makePair } from '../../test/opposedRequests'
 import { expectFixture } from './fixture'
 import { snip } from './snip'
 
@@ -268,13 +269,13 @@ describe('button capture 12b: modal faces', () => {
           statistics: preStats,
           impossibility_report: makeImpossibilityReport(),
         }}
-        sessionLookup={() => 'Session'}
+        onOpenPending={() => {}}
       />
     )
     expectFixture(
       'button',
       'pre-validation-results-modal-451-good',
-      snip([screen.getByText('Got it!')])
+      snip([screen.getByText('Close')])
     )
     unmount()
     render(
@@ -285,17 +286,12 @@ describe('button capture 12b: modal faces', () => {
         results={{
           valid: true,
           errors: [],
-          warnings: [
-            "The planned cabins can't hold everyone enrolled. Boys: 97 enrolled, 96 beds.",
-          ],
+          warnings: [],
           statistics: preStats,
-          impossibility_report: makeImpossibilityReport({
-            total_impossible: 1,
-            affected_campers: 1,
-            mp_campers_entirely_impossible: [olivia],
-          }),
+          impossibility_report: makeImpossibilityReport(),
+          opposed_requests: { pairs: [makePair()], ages: [] },
         }}
-        sessionLookup={() => 'Session'}
+        onOpenPending={() => {}}
       />
     )
     expectFixture(
@@ -319,10 +315,24 @@ describe('button capture 12b: modal faces', () => {
           impossibility_report: makeImpossibilityReport({
             total_impossible: 1,
             affected_campers: 1,
+            by_reason: {
+              target_not_in_solver: [
+                {
+                  request_id: 'r1',
+                  reason_code: 'target_not_in_solver',
+                  reason_message: '',
+                  request_type: 'bunk_with',
+                  requester: { cm_id: 500, name: 'Olivia Chen', grade: 6, gender: 'F' },
+                  requestee: null,
+                  detail: {},
+                  bucket: 'material_parent' as const,
+                },
+              ],
+            },
             mp_campers_entirely_impossible: [olivia],
           }),
         }}
-        sessionLookup={() => 'Session'}
+        onOpenPending={() => {}}
       />
     )
     fireEvent.click(screen.getByText('Olivia Chen'))

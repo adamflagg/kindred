@@ -116,8 +116,6 @@ export const KIT_HERO_CARD = 'rounded-xl border border-border bg-card px-[18px] 
 export const KIT_BODY = 'text-[13.5px] leading-normal'
 /** cs-label 13.5/600: a fold line's or a row's label. */
 export const KIT_LABEL = 'text-foreground text-[13.5px] leading-normal font-semibold'
-/** A card's sub-head, 12.5/18.75 600 (spec §6.2 D: "Which years count", "Applications and Round 1"). */
-export const KIT_SUBHEAD = 'text-foreground text-[12.5px] leading-[18.75px] font-semibold'
 export const KIT_MUTED = HH_NOTE
 /** cs-small 12/16 muted. */
 export const KIT_SMALL = 'text-muted-foreground text-xs'
@@ -159,7 +157,7 @@ export const KIT_AMBER_NOTE = HH_AMBER_NOTE
  * warn band (`KIT_BAND_WARN`) with its amber border, and `KIT_WARN_INK` for the line's bold lead.
  */
 export const KIT_WARN_LINE = `${KIT_BAND_WARN} rounded-lg border border-amber-300 dark:border-amber-800`
-/** The strip and the count of a list a check found: `ListCard`, and `DisclosureDetails` where the list folds. */
+/** The strip and the count of a list a check found: `ListCard`. */
 export const LIST_STRIP = {
   /** Somebody must act on it. */
   stop: { strip: KIT_BAND_STOP, chip: 'red' },
@@ -314,6 +312,14 @@ export const KIT_ROW_BTN_MAIN =
 /** Rule 29: Mark Reviewed under the main action, small and grey: "I looked, and nothing needs changing". */
 export const KIT_ROW_BTN_QUIET =
   'border-border bg-card text-muted-foreground hover:bg-muted box-border inline-flex h-[18px] flex-none cursor-pointer items-center rounded-[6px] border px-1.5 text-[11px] leading-[14px] font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45'
+// A line of a list that is itself the button: 13.5/20, left.
+const LIST_ROW = 'cursor-pointer text-left text-[13.5px] leading-5 disabled:cursor-default'
+/** A whole row that opens in place (a pair in Pre-Check). */
+export const KIT_OPEN_ROW = `${LIST_ROW} hover:bg-muted/50`
+/** A line of a list on the left whose pick shows on the right (Pre-Check's checks). */
+export const KIT_PICK_ROW = `${LIST_ROW} enabled:hover:bg-card/70 rounded-lg px-2 py-1`
+/** The picked one of them. */
+export const KIT_PICK_ROW_ON = `${LIST_ROW} bg-card dark:bg-forest-800/60 rounded-lg px-2 py-1 shadow-sm`
 /** Rule 29: the session tag before a stacked main action ("S3 Cancel Request…"), so two fixes on one row say which is which. */
 export const KIT_ROW_ACTION_TAG =
   'inline-block min-w-[34px] text-[11.5px] font-bold text-muted-foreground'

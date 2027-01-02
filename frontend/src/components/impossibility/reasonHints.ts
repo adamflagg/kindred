@@ -1,12 +1,7 @@
-// Reason-code copy for impossibility modals.
+// What the app calls each reason a request can't be done, in Pre-Check, Check Bunking and its PDF (ruled Jan 1, 2027).
 //
-// Two parallel views on the same set of codes:
-//   - REASON_HINTS — action copy ("what should staff do?")
-//   - FRIENDLY_REASON_LABELS — short noun phrase ("what is this?") for chips
-//
-// Typed against the shared ReasonCode union so adding a new code in one map
-// without the other is a compile error — the gap that 931045ca's self_conflict
-// fix patched at runtime.
+// Typed against the shared ReasonCode union so a new code without words is a compile error: the gap that 931045ca's
+// self_conflict fix patched at runtime.
 
 export type ReasonCode =
   | 'target_not_in_solver'
@@ -17,24 +12,42 @@ export type ReasonCode =
   | 'malformed'
   | 'self_conflict'
 
-export const REASON_HINTS: Record<ReasonCode, string> = {
-  target_not_in_solver: 'check enrollment — requested camper not on roster',
-  grade_compatibility: 'grade gap too wide — confirm priority with the family',
-  cross_session: 'requested friend is in a different session — confirm intent',
-  pair_no_shared_bunk: 'cross-gender request — confirm with the family',
-  age_pref_no_eligible_grade: 'no peers in the requested direction — preference may not be met',
-  malformed: 'request is missing a name — needs parent resubmission',
-  self_conflict: 'contradicting requests — confirm which preference the family meant',
-}
+/** The reasons Pre-Check lists as "Can't be done". A form against itself stands with the pairs instead. */
+export type DeadReason = Exclude<ReasonCode, 'self_conflict'>
 
 export const FRIENDLY_REASON_LABELS: Record<ReasonCode, string> = {
-  target_not_in_solver: 'Friend not enrolled',
-  grade_compatibility: 'Grade range too wide',
-  cross_session: 'Different sessions',
-  pair_no_shared_bunk: "Can't share a cabin",
-  age_pref_no_eligible_grade: 'No matching age group available',
-  malformed: 'Incomplete request',
-  self_conflict: 'Contradicting requests',
+  target_not_in_solver: 'Friend not in this session',
+  grade_compatibility: 'Grades too far apart',
+  pair_no_shared_bunk: 'Boy and girl',
+  cross_session: 'One is in all-gender',
+  age_pref_no_eligible_grade: 'No older or younger kids',
+  malformed: 'No camper named',
+  self_conflict: 'Together and apart',
+}
+
+/** The sentence beside the name in Pre-Check. */
+export const REASON_NOTES: Record<DeadReason, string> = {
+  target_not_in_solver: 'Not enrolled here. They may be in another session.',
+  grade_compatibility: 'A cabin holds two grades, one right after the other.',
+  pair_no_shared_bunk:
+    'Only an all-gender cabin holds both. Staff approved it by hand: from a form it is declined at once.',
+  cross_session: 'The all-gender session has its own cabins.',
+  age_pref_no_eligible_grade: 'Nobody of the age they asked for is here.',
+  malformed: "The request is approved, but doesn't say for whom.",
+}
+
+/** What staff can do for a camper who gets nothing. `friend`: the first name, when one is known. */
+export function reasonAdvice(code: DeadReason, friend: string): string {
+  switch (code) {
+    case 'target_not_in_solver':
+      return `See if ${friend || 'the friend'} is still coming.`
+    case 'age_pref_no_eligible_grade':
+      return 'Nothing to do.'
+    case 'malformed':
+      return 'Ask the family who they mean.'
+    default:
+      return 'Ask the family for another friend.'
+  }
 }
 
 // Severity for impossibility reasons folded into the post-check.
@@ -50,30 +63,10 @@ export const REASON_SEVERITY: Record<ReasonCode, 'red' | 'amber'> = {
   age_pref_no_eligible_grade: 'amber',
 }
 
-// Both lookups below take a `code` that came off the wire as an arbitrary
-// string, so the entry genuinely may not exist and the `??` fallbacks are
-// load-bearing (pinned by this module's tests).
-//
-// They used to say `MAP[code as ReasonCode]`, and that cast was the defect:
-// it told TypeScript the lookup always succeeds, which made the real fallback
-// look like dead code to `no-unnecessary-condition`. Widening the map to a
-// partial string-keyed record instead says the true thing -- the lookup can
-// miss -- with no cast at all, and the exhaustiveness guarantee on the map
-// literals above is untouched. #2669.
-type ReasonLookup<T> = Partial<Record<string, T>>
+// `code` came off the wire as an arbitrary string, so the lookup can miss. A partial string-keyed record says so without
+// a cast, and the map above stays exhaustive (#2669).
 
 export function friendlyReasonLabel(code: string): string {
-  const labels: ReasonLookup<string> = FRIENDLY_REASON_LABELS
+  const labels: Partial<Record<string, string>> = FRIENDLY_REASON_LABELS
   return labels[code] ?? code
-}
-
-// Sorted before joining so the same code set always renders identically,
-// regardless of the order the backend emits reason_codes.
-export function camperActionHints(reasonCodes: string[]): string {
-  const hints = new Set<string>()
-  for (const code of reasonCodes) {
-    const hintsByCode: ReasonLookup<string> = REASON_HINTS
-    hints.add(hintsByCode[code] ?? 'review request')
-  }
-  return Array.from(hints).sort().join(' / ')
 }

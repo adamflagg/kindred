@@ -67,6 +67,10 @@ class ImpossibleItem:
     # directly (e.g., tests/unit/api/routers/test_pre_validate_endpoint.py)
     # don't have to be updated for this additive change.
     bucket: str | None = None
+    # The request's own words. A friend who is not on the board has no requestee record, only the name.
+    source_field: str | None = None
+    requested_name: str | None = None
+    wrote: str | None = None
 
 
 @dataclass
@@ -202,6 +206,9 @@ def _record_item(
         requestee=_camper_dict(requestee) if requestee else None,
         detail=reason.detail,
         bucket=bucket,
+        source_field=req.source_field,
+        requested_name=req.requested_person_name,
+        wrote=req.original_text,
     )
     report.flat.append(item)
     report.by_reason.setdefault(reason.code, []).append(item)

@@ -8,12 +8,14 @@ This service handles:
 
 import asyncio
 from collections import defaultdict
+from collections.abc import Collection
 from itertools import batched
 from typing import Any
 
 from fastapi import HTTPException
 from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
+from api.constants.collections import BUNK_REQUESTS, ORIGINAL_BUNK_REQUESTS
 from api.constants.filters import ACTIVE_ENROLLED_FILTER, NOT_MERGED_AWAY_FILTER
 from api.utils.age import past_ages_as_of
 from api.utils.cancelled import is_cancelled
@@ -32,10 +34,12 @@ from bunking.direct_solver import (
 from bunking.logging_config import get_logger
 from bunking.session_lineage import SessionLineages
 from bunking.solver.constants import DEFAULT_BUNK_CAPACITY
+from bunking.sync.bunk_request_processor.shared.constants import SourceField
 from pocketbase import PocketBase
 
 from ..dependencies import pb
 from .metrics_repository import MetricsRepository
+from .pb_read import pb_read_all
 from .session_context import SessionContext, build_session_context
 from .session_lineage_loader import load_session_lineages
 
@@ -379,6 +383,48 @@ async def fetch_lock_groups(
     return result
 
 
+async def fetch_request_answers(
+    wanted: Collection[tuple[int, str]], year: int, pb_client: PocketBase
+) -> dict[tuple[int, str], str]:
+    """The stored CampMinder answers asked for, by camper and field. One that is not stored is left out."""
+    found: dict[tuple[int, str], str] = {}
+    for campers in batched(sorted({cm_id for cm_id, _ in wanted}), 50, strict=False):
+        who = " || ".join(f"requester.cm_id = {int(cm_id)}" for cm_id in campers)
+        rows = await pb_read_all(
+            pb_client.collection(ORIGINAL_BUNK_REQUESTS),
+            {"filter": f"year = {int(year)} && ({who})", "expand": "requester"},
+        )
+        for row in rows:
+            person = (getattr(row, "expand", None) or {}).get("requester")
+            key = (getattr(person, "cm_id", 0), getattr(row, "field", ""))
+            if key in wanted:
+                found[key] = getattr(row, "content", "") or ""
+    return found
+
+
+async def fetch_typed_in_notes(behind: Collection[str], pb_client: PocketBase) -> dict[str, str]:
+    """What staff wrote down for the requests typed in by hand that were merged into these, by the one they went into."""
+    found: dict[str, str] = {}
+    for ids in batched(sorted(behind), 50, strict=False):
+        into = " || ".join(f'merged_into = "{pb_escape(request_id)}"' for request_id in ids)
+        rows = await pb_read_all(
+            pb_client.collection(BUNK_REQUESTS),
+            {"filter": f'source_field = "{pb_escape(SourceField.MANUAL)}" && ({into})'},
+        )
+        found |= {row.merged_into: getattr(row, "parse_notes", "") or "" for row in rows}
+    return found
+
+
+async def fetch_pending_requests(ctx: SessionContext, pb_client: PocketBase) -> list[Any]:
+    """The requests of the board's sessions nobody has approved or declined yet."""
+    return await pb_read_all(
+        pb_client.collection(BUNK_REQUESTS),
+        {
+            "filter": f'({ctx.session_id_filter}) && year = {int(ctx.year)} && status = "pending" && {NOT_MERGED_AWAY_FILTER}'
+        },
+    )
+
+
 def prepare_direct_solver_input(
     attendees: list[Any],
     bunks: list[Any],
@@ -507,6 +553,7 @@ def prepare_direct_solver_input(
             confidence_score=getattr(req, "confidence_score", 0.0),
             status=getattr(req, "status", "pending"),
             original_text=getattr(req, "original_text", None),
+            requested_person_name=getattr(req, "requested_person_name", None),
             age_preference_target=getattr(req, "age_preference_target", None),
             source_field=getattr(req, "source_field", None),
         )

@@ -2,14 +2,12 @@ import { ChevronDown, ChevronRight, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 
 import { Chip } from './Chip'
-import { KIT_BODY, KIT_CARD_TITLE, LIST_STRIP } from './tokens'
 
 /**
  * Disclosures. PROVISIONAL (kit capture 13): captured as-is from the pipeline debug
  * CollapsibleSection (section), the camper details panel (accent), the
  * sync tab (phase, rowEnd), the sweep panel (iconOnly) and the native details of the
- * pre-validation modal and the drill-down drawer (danger, warn, plain). Tones and titles come in
- * as props; no module is imported.
+ * drill-down drawer (details). Tones and titles come in as props; no module is imported.
  */
 
 /** Owns its open state, as the debug CollapsibleSection does. */
@@ -130,44 +128,20 @@ export function DisclosureButton({
   )
 }
 
-export type DisclosureDetailsVariant = 'danger' | 'warn' | 'plain'
-
+/** The native fold: its words are the summary's direct text. */
 export function DisclosureDetails({
-  variant,
   summary,
-  count,
   open,
   children,
 }: {
-  readonly variant: DisclosureDetailsVariant
-  /** 'danger', 'warn': wrapped in a bare span before the pill. 'plain': the summary's direct text. */
   readonly summary: ReactNode
-  /** 'danger', 'warn': the pill. */
-  readonly count?: number
   readonly open?: boolean
   readonly children: ReactNode
 }) {
-  if (variant === 'plain') {
-    return (
-      <details open={open} className="bg-muted rounded-lg">
-        <summary className="text-muted-foreground cursor-pointer px-4 py-3 text-xs font-medium tracking-wide uppercase">
-          {summary}
-        </summary>
-        {children}
-      </details>
-    )
-  }
-  // `ListCard`'s look, for a list that folds: the colour is the strip's, the words stand on the card.
-  const { strip, chip } = LIST_STRIP[variant === 'danger' ? 'stop' : 'warn']
   return (
-    <details open={open} className="border-border bg-card overflow-hidden rounded-xl border">
-      <summary
-        className={`${strip} ${KIT_BODY} ${KIT_CARD_TITLE} text-foreground flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 [&::-webkit-details-marker]:hidden`}
-      >
-        <span>{summary}</span>
-        <Chip shape="pill" tone={chip} className="flex-none">
-          {count}
-        </Chip>
+    <details open={open} className="bg-muted rounded-lg">
+      <summary className="text-muted-foreground cursor-pointer px-4 py-3 text-xs font-medium tracking-wide uppercase">
+        {summary}
       </summary>
       {children}
     </details>

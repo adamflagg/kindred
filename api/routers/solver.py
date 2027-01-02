@@ -29,12 +29,14 @@ from api.utils.retired import LIVE_FILTER
 from bunking.auth_middleware import AuthUser
 from bunking.config import ConfigLoader
 from bunking.logging_config import get_logger
+from bunking.models_v2 import DirectBunk, DirectSolverInput
 from bunking.pb_ids import SolverRunKey
 from bunking.pocketbase_batch import BatchError, BatchTransportError
 from bunking.rbac.dependencies import require_admin, require_permission
 from bunking.rbac.permissions import Permission
 from bunking.satisfaction.bucket import is_counted_request
-from bunking.solver.impossibility import filter_immaterial_requests, validate_impossibility
+from bunking.solver.constraints.helpers import is_ag_session
+from bunking.solver.impossibility import ImpossibilityReport, filter_immaterial_requests, validate_impossibility
 from bunking.solver.planned_cabins import beds_by_area, planned_cabins, planned_cabins_warning
 
 from ..constants.collections import (
@@ -55,9 +57,17 @@ from ..schemas import (
 )
 from ..schemas.solver import SweepRequest, SweepResponse
 from ..services.camp_calendar import default_season_year
-from ..services.data_fetcher import fetch_session_data_v2, prepare_direct_solver_input
+from ..services.data_fetcher import (
+    fetch_lock_groups,
+    fetch_pending_requests,
+    fetch_request_answers,
+    fetch_session_data_v2,
+    fetch_typed_in_notes,
+    prepare_direct_solver_input,
+)
 from ..services.id_cache import IDLookupCache
-from ..services.session_context import build_session_context
+from ..services.opposed_requests import OpposedRequests, answers_to_read, find_opposed_requests, typed_in_to_read
+from ..services.session_context import SessionContext, build_session_context
 from ..services.solver_runner import resolve_locked_bunk_occupants, resolve_session_relation, run_solver_task_v2
 from ..services.summer_assignment_service import DraftWrite, SummerAssignmentService
 from ..services.sweep_input_snapshot import snapshot_session_input
@@ -436,6 +446,77 @@ async def get_solver_run(
     }
 
 
+async def _opposed_requests(
+    request: SolverRequest,
+    rows: list[Any],
+    board: DirectSolverInput,
+    report: ImpossibilityReport,
+    ctx: SessionContext,
+) -> OpposedRequests:
+    """The board's requests that go against each other, with the note days and the friend groups that only the lists
+    with a pair on them need."""
+    locked = {cm_id for campers in board.locked_bunks.values() for cm_id in campers}
+    cabins_of_session: defaultdict[int, list[DirectBunk]] = defaultdict(list)
+    for bunk in board.bunks:
+        cabins_of_session[bunk.session_cm_id].append(bunk)
+    all_gender = {p.campminder_person_id for p in board.persons if is_ag_session(cabins_of_session[p.session_cm_id])}
+    found = find_opposed_requests(rows, board.persons, report, answers={}, locked=locked, all_gender=all_gender)
+    if not found.pairs:
+        return found
+    wanted = answers_to_read(rows, board.persons, report)
+    answers = await fetch_request_answers(wanted, request.year, pb) if wanted else {}
+    behind = typed_in_to_read(rows, board.persons, report)
+    typed_in = await fetch_typed_in_notes(behind, pb) if behind else {}
+    groups = (
+        await fetch_lock_groups(request.scenario, request.session_cm_id, request.year, pb, ctx)
+        if request.scenario
+        else {}
+    )
+    cabin_names = {bunk.campminder_id: bunk.name for bunk in board.bunks}
+    return find_opposed_requests(
+        rows,
+        board.persons,
+        report,
+        answers=answers,
+        typed_in=typed_in,
+        friend_groups=groups.values(),
+        cabin_of={
+            a.person_cm_id: cabin_names[a.bunk_cm_id] for a in board.existing_assignments if a.bunk_cm_id in cabin_names
+        },
+        locked=locked,
+        all_gender=all_gender,
+    )
+
+
+def _pending_requests(rows: list[Any], board: DirectSolverInput) -> list[dict[str, Any]]:
+    """What still waits for an answer on the Requests tab, for the campers on the board, by grade and name."""
+    campers = {
+        p.campminder_person_id: {
+            "cm_id": p.campminder_person_id,
+            "name": f"{p.first_name} {p.last_name}".strip(),
+            "grade": p.grade,
+            "gender": p.gender,
+            "session_cm_id": p.session_cm_id,
+        }
+        for p in board.persons
+    }
+    waiting = [
+        {
+            "request_id": row.id,
+            "camper": campers[row.requester_id],
+            "request_type": row.request_type,
+            "source_field": row.source_field or "",
+            # One typed in by hand names its camper by number only.
+            "requested_name": getattr(row, "requested_person_name", None)
+            or campers.get(row.requestee_id, {}).get("name", ""),
+            "wrote": row.original_text or "",
+        }
+        for row in rows
+        if row.requester_id in campers
+    ]
+    return sorted(waiting, key=lambda r: (r["camper"]["grade"], r["camper"]["name"], r["request_id"]))
+
+
 @router.post("/solver/pre-validate")
 async def pre_validate_solver(
     request: SolverRequest, user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE))
@@ -473,24 +554,19 @@ async def pre_validate_solver(
         config_service = ConfigLoader.get_instance()
 
         # --- Impossibility detection (delegates to shared predicate registry) ---
-        report = validate_impossibility(solver_input, config_service)
+        whole_report = validate_impossibility(solver_input, config_service)
         # Filter IMMATERIAL_PARENT entries — staff treat these as background noise,
         # not actionable signals (Group 65 #1537).
-        report = filter_immaterial_requests(report)
+        report = filter_immaterial_requests(whole_report)
 
         # --- Statistics ---
         cabins = planned_cabins(solver_input)
         total_capacity = sum(b.capacity for b in cabins.values())
-        total_requests = sum(1 for r in solver_input.requests if is_counted_request(r))
-        requests_by_person: dict[int, list[Any]] = {}
-        for req in solver_input.requests:
-            pid = req.requester_person_cm_id
-            if pid not in requests_by_person:
-                requests_by_person[pid] = []
-            requests_by_person[pid].append(req)
-
+        # Said in one breath, "N requests from M campers", so both leave the age dropdown out.
+        counted = [r for r in solver_input.requests if is_counted_request(r)]
+        total_requests = len(counted)
         total_campers = len(solver_input.persons)
-        campers_with_requests = len(requests_by_person)
+        campers_with_requests = len({r.requester_person_cm_id for r in counted})
         campers_without_requests = total_campers - campers_with_requests
 
         # --- Gender-segmented capacity (preserved from old endpoint) ---
@@ -514,17 +590,15 @@ async def pre_validate_solver(
             [b for b in request.locked_bunk_cm_ids if b in cabins],
             [(a.person_cm_id, a.bunk_cm_id) for a in solver_input.existing_assignments],
         )
+        opposed = await _opposed_requests(request, requests_data, solver_input, whole_report, ctx)
         # In a thread: it may solve a small model of who fits where.
         if cabins_warning := await asyncio.to_thread(planned_cabins_warning, solver_input, ag_session_ids):
-            warnings.append(cabins_warning)
+            warnings.append(cabins_warning.words)
 
         if not cabins:
             errors.append("Session has no bunks configured.")
         if total_campers == 0:
             errors.append("Session has no campers.")
-
-        if report.affected_campers > 0:
-            warnings.append(f"{report.affected_campers} camper(s) have one or more requests that cannot be honored.")
 
         # --- Session breakdown (fetch session names for UI display) ---
         attendees_by_session: defaultdict[int, int] = defaultdict(int)
@@ -560,6 +634,8 @@ async def pre_validate_solver(
             "valid": len(errors) == 0,
             "errors": errors,
             "warnings": warnings,
+            # An error or cabins that can't hold the campers. A warning without it leaves the run as it is.
+            "will_stop": bool(errors) or bool(cabins_warning and cabins_warning.stops),
             "statistics": {
                 "total_campers": total_campers,
                 "total_bunks": len(cabins),
@@ -575,6 +651,10 @@ async def pre_validate_solver(
             # and crashed the modal. Keep the dataclass as the single source of
             # truth for the response shape.
             "impossibility_report": asdict(report),
+            # Requests that go against each other. A list of its own: what the report holds is thrown out of a run.
+            "opposed_requests": asdict(opposed),
+            # Optimize uses only what is approved, so the window names what it leaves aside.
+            "pending_requests": _pending_requests(await fetch_pending_requests(ctx, pb), solver_input),
             "session_breakdown": session_breakdown,
             "related_sessions": ctx.related_session_ids,
         }

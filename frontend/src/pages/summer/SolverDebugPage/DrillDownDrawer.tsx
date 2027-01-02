@@ -282,7 +282,6 @@ export function DrillDownDrawer({ run, onClose }: Props) {
 
         {d.config_snapshot ? (
           <DisclosureDetails
-            variant="plain"
             summary={
               <>Config snapshot at run time ({Object.keys(d.config_snapshot).length} keys)</>
             }

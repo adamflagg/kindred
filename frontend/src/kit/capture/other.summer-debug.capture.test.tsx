@@ -1,5 +1,5 @@
 // Commit A for plan 13 (summer debug tools): key/value and disclosure looks in the pipeline
-// panels, ParsedRequestsPanel, RawDataPanel, PreValidationResultsModal, the solver debug drawer and
+// panels, ParsedRequestsPanel, RawDataPanel, the solver debug drawer and
 // sweep panel, and the prompt editor hint, pinned on the unmigrated code. Trace data is copied from
 // components/pipeline-debug/panels/DetailPanels.test.tsx (fictional names).
 import { fireEvent, render, screen } from '@testing-library/react'
@@ -8,7 +8,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { ParsedRequestsPanel } from '../../components/camper/ParsedRequestsPanel'
 import { RawDataPanel } from '../../components/camper/RawDataPanel'
 import { PromptEditorTab } from '../../components/debug/PromptEditorTab'
-import PreValidationResultsModal from '../../components/PreValidationResultsModal'
 import { BatchSignalsDetail } from '../../components/pipeline-debug/panels/BatchSignalsDetail'
 import { ConflictDetail } from '../../components/pipeline-debug/panels/ConflictDetail'
 import { DedupDetail } from '../../components/pipeline-debug/panels/DedupDetail'
@@ -34,8 +33,6 @@ import type {
 import { DrillDownDrawer } from '../../pages/summer/SolverDebugPage/DrillDownDrawer'
 import { SweepPanel } from '../../pages/summer/SolverDebugPage/SweepPanel'
 import type { SolverRun } from '../../hooks/useSolverRuns'
-import { makeImpossibilityReport } from '../../test/impossibilityReport'
-import { KIT_BAND_STOP, KIT_BAND_WARN } from '../tokens'
 import { expectFixture } from './fixture'
 import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
 
@@ -393,66 +390,6 @@ describe('plan 13 capture: summer debug', () => {
       />
     )
     expectFixture('keyvalue', 'raw-data-panel', normalisedHtml(view.container))
-  })
-
-  it('disclosure: pre-validation danger and warn details', () => {
-    const item = {
-      request_id: 'r1',
-      reason_code: 'grade_compatibility',
-      reason_message: 'Emma and Riley Sam span 2 grade levels',
-      request_type: 'bunk_with',
-      requester: { cm_id: 1, name: 'Emma', grade: 3, gender: 'F' },
-      requestee: { cm_id: 2, name: 'Riley Sam', grade: 5, gender: 'F' },
-      detail: { gap: 2, max_gap_allowed: 1 },
-      bucket: 'material_parent' as const,
-    }
-    const results = {
-      valid: true,
-      errors: [],
-      warnings: [],
-      statistics: {
-        total_campers: 30,
-        total_bunks: 4,
-        total_capacity: 48,
-        total_requests: 25,
-        campers_with_requests: 18,
-        campers_without_requests: 12,
-      },
-      impossibility_report: makeImpossibilityReport({
-        total_impossible: 1,
-        affected_campers: 2,
-        by_reason: { grade_compatibility: [item] },
-        flat: [item],
-        mp_campers_entirely_impossible: [
-          {
-            cm_id: 500,
-            name: 'Olivia Chen',
-            grade: 6,
-            gender: 'F',
-            reason_codes: ['target_not_in_solver'],
-            session_cm_id: 1000001,
-          },
-        ],
-      }),
-    }
-    render(
-      <PreValidationResultsModal
-        sessionCmId={1000001}
-        isOpen
-        onClose={() => {}}
-        results={results}
-        sessionLookup={() => 'Session'}
-      />
-    )
-    const details = Array.from(document.querySelectorAll('details'))
-    const danger = details.find((d) =>
-      d.querySelector('summary')?.className.includes(KIT_BAND_STOP)
-    )
-    const warn = details.find((d) => d.querySelector('summary')?.className.includes(KIT_BAND_WARN))
-    expect(danger).toBeDefined()
-    expect(warn).toBeDefined()
-    expectFixture('disclosure', 'prevalidation-danger', normalisedOuterHtml(danger!))
-    expectFixture('disclosure', 'prevalidation-warn', normalisedOuterHtml(warn!))
   })
 
   it('disclosure: drill-down config and sweep toggle', () => {

@@ -204,7 +204,7 @@ describe('Check Bunking, its words and counts in light mode', () => {
       within(list)
         .getAllByRole('listitem')
         .map((li) => li.textContent)
-    ).toEqual(["Can't share a cabin2", 'Different sessions1'])
+    ).toEqual(['Boy and girl2', 'One is in all-gender1'])
     const count = within(list).getByText('2')
     expect(count).toHaveClass('font-semibold')
     expect(count.className).not.toMatch(/muted/)

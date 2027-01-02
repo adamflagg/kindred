@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { KIT_FORM_SECTION } from '../kit/captionLooks'
 import { REPORT_TITLE } from '../kit/reportStyles'
 import { TEXT_LOOK } from '../kit/textLooks'
-import { KIT_CARD_HEADING, KIT_HERO_TITLE, KIT_SUBHEAD } from '../kit/tokens'
+import { KIT_CARD_HEADING, KIT_HERO_TITLE } from '../kit/tokens'
 
 /**
  * Headings of 14px and under are set like the words around them; larger ones keep the serif
@@ -81,7 +81,6 @@ const SHARED: Readonly<Record<string, string>> = {
   KIT_CARD_HEADING,
   KIT_FORM_SECTION,
   KIT_HERO_TITLE,
-  KIT_SUBHEAD,
   REPORT_TITLE,
   'TEXT_LOOK.groupHeading': TEXT_LOOK.groupHeading,
 }
