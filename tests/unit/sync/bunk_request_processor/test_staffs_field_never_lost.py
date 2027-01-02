@@ -182,6 +182,31 @@ class TestWhatTheAIDoesNotRead:
         assert _from(camp) == [QUIANA_WAITS, TARIQ_WAITS]
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("words", "other"),
+        [
+            ("Quiana Voss, Orson Marchetti", ["Orson Marchetti"]),  # not enrolled
+            ("Quiana Voss & Tari Castellanos.", ["Tari Castellanos"]),  # not quite his name
+            ("Quiana Voss and Quinnie", ["Quinnie"]),
+            ("Quiana Voss, they fought last year", []),
+            ("Pilar Birdsong, Quiana Voss", []),
+        ],
+    )
+    async def test_a_name_beside_a_full_one_is_not_lost_either(
+        self, camp: _Summer, ai: _AI, words: str, other: list[str]
+    ) -> None:
+        camp.says(words, field=FIELD)
+        ai.gives(words, [])
+
+        await _run(camp)
+
+        names = [name for _, _, name, _ in _from(camp)]
+        assert len(names) == 1 + len(other)
+        assert {status for *_, status in _from(camp)} == {"pending"}
+        kept = [r["source_fragment"] for r in camp.requests().values()]
+        assert kept == ["Quiana Voss", *other]
+
+    @pytest.mark.asyncio
     async def test_of_two_names_the_one_not_read_waits(self, camp: _Summer, ai: _AI) -> None:
         camp.says("Quiana Voss and Tariq Castellanos", field=FIELD)
         ai.gives("Quiana Voss and Tariq Castellanos", ["Quiana Voss"])

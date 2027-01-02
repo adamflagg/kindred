@@ -1,10 +1,11 @@
 """What becomes of staff's "not bunk with" answer when the AI does not read it as a request.
 
-Each enrolled camper the answer names in full and the AI left out gets a request of her own. When there is no such name
-and no request either, staff's own words are the name on it. These requests are matched as usual and always wait for
+Each enrolled camper the answer names in full and the AI left out gets a request of her own. When the AI made none at all,
+so does any other name that stands beside such a one, and without one staff's own words are the name on it. These requests are matched as usual and always wait for
 staff, whatever other answers say of the same camper (owner, 2027-01-01).
 """
 
+import re
 from collections.abc import Mapping, Sequence
 from functools import lru_cache
 
@@ -13,6 +14,8 @@ from ..shared.constants import KEPT_FOR_STAFF, WHOLE_ANSWER, asks_for_nothing
 from ..shared.name_utils import spellings
 
 _spelled = lru_cache(maxsize=8192)(spellings)
+
+_BETWEEN_NAMES_RE = re.compile(r"[,;/&+\n]|\band\b")
 
 
 def names_in_full(text: str, names: Mapping[int, Sequence[str]]) -> list[str]:
@@ -53,6 +56,18 @@ def names_left_out(text: str, asked: Sequence[str], names: Mapping[int, Sequence
     return left
 
 
+def _names_beside(text: str, found: Sequence[str]) -> list[str]:
+    """What stands between the commas as a name does, each word with a capital, and is none of those `found`."""
+    parts = (part.strip(" .!") for part in _BETWEEN_NAMES_RE.split(text))
+    return [
+        part
+        for part in parts
+        if part
+        and all(word[0].isupper() for word in part.split())
+        and not any(_spelled(name)[0] in _spelled(part)[0] for name in found)
+    ]
+
+
 def requests_for_staff(
     answer: ParseRequest, asked: Sequence[ParsedRequest], names: Mapping[int, Sequence[str]]
 ) -> list[ParsedRequest]:
@@ -61,6 +76,8 @@ def requests_for_staff(
     if asks_for_nothing(text):
         return []
     left = names_left_out(text, [request.target_name or "" for request in asked], names)
+    if left and not asked:
+        left += _names_beside(text, [*left, answer.requester_name])
     kept = {name: name for name in left} if left or asked else {text: WHOLE_ANSWER}
     return [
         ParsedRequest(
