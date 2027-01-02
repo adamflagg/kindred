@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { isCancelled, RUNNING_FILTER, runningOnly } from './cancelled'
+import { isCancelled, refusalWords, RUNNING_FILTER, runningOnly } from './cancelled'
 
 const MARK = '2026-03-05 18:30:00.000Z'
 
@@ -32,5 +32,30 @@ describe('runningOnly', () => {
 describe('RUNNING_FILTER', () => {
   it('asks PocketBase for an empty date', () => {
     expect(RUNNING_FILTER).toBe('cancelled_at = ""')
+  })
+})
+
+describe('refusalWords', () => {
+  const SESSION = "This session was cancelled, so its board can't be changed."
+  const WEEKEND = "This weekend was cancelled, so its board can't be changed."
+
+  it.each([
+    ['a session', SESSION, SESSION],
+    ['a weekend', WEEKEND, WEEKEND],
+    [
+      'an answer still in its envelope',
+      `Solver API error: ${JSON.stringify({ detail: SESSION })}`,
+      SESSION,
+    ],
+  ])("is the server's own sentence for %s", (_what, message, sentence) => {
+    expect(refusalWords(new Error(message), 'Failed')).toBe(sentence)
+  })
+
+  it.each([
+    ['one that is not there', new Error('This weekend was not found for year 2026.')],
+    ['no connection', new TypeError('Failed to fetch')],
+    ['something that is no error', SESSION],
+  ])('keeps the words given for %s', (_what, error) => {
+    expect(refusalWords(error, 'Failed')).toBe('Failed')
   })
 })

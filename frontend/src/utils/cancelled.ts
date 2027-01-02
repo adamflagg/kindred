@@ -24,11 +24,15 @@ export function runningOnly<T extends { cancelled_at?: string | null | undefined
   return sessions.filter((session) => !isCancelled(session.cancelled_at))
 }
 
+/** The server's own sentence, also inside an answer a service passed on whole (`services/solver.ts`). */
+const CANCELLED_SENTENCE = /This (?:session|weekend) was cancelled, so [^".]+\./
+
 /**
- * What to tell staff when a write failed: the server's own sentence when it refused because the session was marked
- * cancelled while their page was open (pocketbase/rbac/cancelled_session_guard.go), otherwise `words`.
+ * What to tell staff when a write failed: the server's own sentence when it refused because the session or weekend was
+ * marked cancelled while their page was open (pocketbase/rbac/cancelled_session_guard.go, api/utils/cancelled.py),
+ * otherwise `words`.
  */
 export function refusalWords(error: unknown, words: string): string {
   const said = error instanceof Error ? error.message : ''
-  return said.startsWith('This session was cancelled, so ') ? said : words
+  return CANCELLED_SENTENCE.exec(said)?.[0] ?? words
 }

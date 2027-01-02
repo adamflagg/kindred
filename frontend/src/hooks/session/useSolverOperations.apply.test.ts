@@ -23,6 +23,8 @@ const BOARD_KEYS = [
   queryKeys.postCheckPrefix(),
 ]
 
+const CANCELLED = "This session was cancelled, so its board can't be changed."
+
 const SKIPPED = [
   { person_cm_id: 101, name: 'Pilar Birdsong', reason: 'not enrolled in this session' },
   { person_cm_id: 102, name: 'Tariq Castellanos', reason: 'cabin G-9 was not found' },
@@ -97,6 +99,11 @@ describe('saving the results', () => {
     expect(result.current.isApplyingResults).toBe(false)
   })
 
+  it('says why when the session was cancelled while the solver ran', async () => {
+    answer = () => Promise.resolve(json(404, { detail: CANCELLED }))
+    expect(await run(solver())).toMatchObject({ saveFailed: true, errorMessage: CANCELLED })
+  })
+
   it.each([
     ['the server lost PocketBase', () => Promise.resolve(json(504, { detail: 'Unknown.' }))],
     ['the proxy answered', () => Promise.resolve(new Response('Bad gateway', { status: 502 }))],
@@ -134,6 +141,13 @@ describe('saving the results', () => {
 })
 
 describe("clearing the scenario from the board's own button", () => {
+  it('says why when the session was cancelled', async () => {
+    answer = () => Promise.resolve(json(404, { detail: CANCELLED }))
+    const result = solver()
+    await act(() => result.current.handleClearAssignments())
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(CANCELLED)
+  })
+
   it('refreshes the board after a failure too, because part of the clear may have landed', async () => {
     answer = () => Promise.resolve(json(500, { detail: 'Internal error' }))
     const result = solver()

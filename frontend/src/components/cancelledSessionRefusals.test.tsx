@@ -1,6 +1,6 @@
 /**
  * A board left open after its session was marked cancelled: the server refuses what would be lost and says why
- * (pocketbase/rbac/cancelled_session_guard.go). Staff read that sentence, not "Failed to". Any other failure keeps
+ * (pocketbase/rbac/cancelled_session_guard.go, api/utils/cancelled.py). Staff read that sentence, not "Failed to". Any other failure keeps
  * its words.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -83,7 +83,7 @@ const openGroups = () => {
   )
 }
 
-async function deleteScenario() {
+async function inScenarioWindow(title: string, button: string) {
   const scenario = {
     id: 'scenario-1',
     name: 'Plan A',
@@ -100,15 +100,18 @@ async function deleteScenario() {
     isMutating: false,
     error: null,
     deleteScenario: () => Promise.reject(db.refusal),
+    clearScenario: () => Promise.reject(db.refusal),
   } as unknown as ScenarioContextType
   open(
     <ScenarioContext value={context}>
       <ScenarioManagementModal isOpen onClose={vi.fn()} sessionId={1000002} />
     </ScenarioContext>
   )
-  await userEvent.click(screen.getByTitle('Delete scenario'))
-  await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+  await userEvent.click(screen.getByTitle(title))
+  await userEvent.click(screen.getByRole('button', { name: button }))
 }
+const deleteScenario = () => inScenarioWindow('Delete scenario', 'Delete')
+const clearScenario = () => inScenarioWindow('Clear assignments', 'Clear')
 
 async function deleteGroup() {
   openGroups()
@@ -127,6 +130,18 @@ describe.each([
     deleteScenario,
     "This session was cancelled, so its scenarios can't be changed.",
     'Failed to delete scenario',
+  ],
+  [
+    'clearing a scenario',
+    clearScenario,
+    "This session was cancelled, so its board can't be changed.",
+    'Failed to clear scenario',
+  ],
+  [
+    "clearing a weekend's scenario",
+    clearScenario,
+    "This weekend was cancelled, so its board can't be changed.",
+    'Failed to clear scenario',
   ],
   [
     'deleting a friend group',
