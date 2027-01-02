@@ -70,8 +70,8 @@ constraint is not added for them.
 
 ### Staff separations yield to keep one family wish
 
-A hard staff/manual separation (`HARD_MNT`, `constraints/staff_separation.py`)
-can block a family `bunk_with`. If separations would block **every** possible
+A hard separation (`HARD_MNT`, `constraints/staff_separation.py`: staff's, or one
+a family told us, typed in by hand) can block a family `bunk_with`. If separations would block **every** possible
 MP request of a camper, the MSO above would be infeasible and the whole session
 would fall into break-glass, which relaxes every separation. Instead exactly one
 wish is rescued: the camper's first blocked `bunk_with` in request order (the
@@ -124,7 +124,7 @@ class defines only these two):
 
 | Layer | Signature | Catches |
 |---|---|---|
-| **request** | `check_request(req, ctx)` | Malformed payload, missing target, self-contradiction (family rows only — a staff/manual separation is left to `staff_separation`, other staff rows (notes, a manual bunk-with) to the objective) |
+| **request** | `check_request(req, ctx)` | Malformed payload, missing target, self-contradiction (family rows only, and never a "not with" typed in by hand, which stays in force — a staff separation is left to `staff_separation`, staff notes to the objective) |
 | **pair** | `check_pair(req, ctx)` | Gender mismatch, session boundary, grade gap |
 
 `validate_impossibility(input_data, config) → ImpossibilityReport` runs all

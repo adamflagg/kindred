@@ -596,7 +596,7 @@ func readSharersAgain(app core.App, requests []*core.Record, key answerKey, year
 
 // withdrawAnswer deletes a cleared answer and the requests made from it, together: a request left
 // behind would still be placed by, with no answer to check it against. Staff's edits of those requests
-// go too (owner, 2026-12-23). One staff made by hand stays, as in the sweeps.
+// go too (owner, 2026-12-23). One typed in by hand stays, as in the sweeps.
 //
 // It also runs with no answer row left, for the requests of an answer cleared before this rule, or
 // cleared while the processor was still reading it.
@@ -919,7 +919,7 @@ func (s *BunkRequestsSync) purgeOrphanedRequests(year int) (map[int]bool, error)
 }
 
 // enrolledThisYear is the one retention rule both request sweeps share: a
-// request staff made by hand is kept only while its camper has an active
+// request typed in by hand is kept only while its camper has an active
 // enrollment (status_id = 2, the solver's "active enrolled") in any session of
 // the year, and is swept with the rest once they do not. A camper's absence
 // from the CSV says nothing about a hand-made request, enrollment does.
@@ -998,7 +998,7 @@ func findZombieBRPersonIDs(csvPersonIDs, obrPersonIDs map[int]bool, brRequesterI
 
 // purgeZombieBRs deletes BRs whose requesters have no OBRs and are not in the CSV.
 // This runs AFTER the OBR-based purge to catch BRs that survived because their OBRs
-// were already deleted in a prior purge cycle. Requests staff made by hand are kept
+// were already deleted in a prior purge cycle. Requests typed in by hand are kept
 // while the camper is enrolled this year (see enrolledThisYear), and every request of a camper whose
 // summer is over (withSummerAhead).
 func (s *BunkRequestsSync) purgeZombieBRs(year int, obrPersonIDs map[int]bool) error {
