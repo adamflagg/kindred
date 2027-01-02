@@ -130,6 +130,53 @@ async def test_forecast_of_a_mix_leaves_out_the_cancelled_one(camp: Any) -> None
     assert (total.enrolled, total.prior_year_count, total.participants_vs_prior_year) == (600, 450, 50)
 
 
+# Everything 2025 offers was cancelled in 2024, which also ran a Session 1 that 2025 does not have: 100, and 40 beside it
+ONLY_CANCELLED = {2023: {TASTE: 90, FIRST: 400}, 2024: {TASTE: 0, FIRST: 40}, 2025: {TASTE: 100}}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("picked", [Picked(), Picked(lengths=["1-week", "3-week"])])
+async def test_forecast_shows_no_loss_where_last_year_cancelled_all_this_year_offers(
+    other_camp: Any, picked: Picked
+) -> None:
+    """Nothing is left to compare with, so a session not offered any more is no loss either (owner, Jan 1, 2027: "we'd
+    understandably have nothing to compare it to")."""
+    camp = other_camp(ONLY_CANCELLED)
+    page = await ForecastService(camp).calculate_forecast(year=2025, session_types=CAMP, picked=picked, today=OVER)
+    assert page.lengths is not None
+    assert page.lengths.total is not None
+    for total in (page.grand_total, page.section_totals["camp"], page.lengths.total):
+        assert (total.enrolled, total.prior_year_count, total.participants_vs_prior_year) == (100, 40, None)
+    assert page.grand_total.compared_enrolled is None  # nobody is compared, which is not "0 compared"
+    assert {r.length: r.participants_vs_prior_year for r in page.lengths.rows} == {"1-week": None, "3-week": None}
+
+
+@pytest.mark.asyncio
+async def test_forecast_of_the_cancelled_session_and_a_kind_shows_no_loss(other_camp: Any) -> None:
+    page = await ForecastService(other_camp(ONLY_CANCELLED)).calculate_forecast(
+        year=2025, session_types=CAMP, picked=Picked(TASTE, kinds=("main",)), today=OVER
+    )
+    for total in (page.grand_total, page.section_totals["camp"]):
+        assert (total.enrolled, total.prior_year_count, total.participants_vs_prior_year) == (100, 40, None)
+
+
+@pytest.mark.asyncio
+async def test_forecast_still_counts_a_session_not_offered_beside_one_that_compares(other_camp: Any) -> None:
+    camp = other_camp({2024: {TASTE: 0, FIRST: 40, SECOND: 50}, 2025: {TASTE: 100, SECOND: 55}})
+    page = await ForecastService(camp).calculate_forecast(year=2025, session_types=CAMP, today=OVER)
+    for total in (page.grand_total, page.section_totals["camp"]):
+        assert (total.enrolled, total.prior_year_count, total.participants_vs_prior_year) == (155, 90, 55 - 90)
+
+
+@pytest.mark.asyncio
+async def test_session_fill_shows_no_loss_there_either(other_camp: Any) -> None:
+    page = await TodayService(other_camp(ONLY_CANCELLED)).session_fill(2025, CAMP, today=LIVE)
+    assert page.total is not None
+    assert (page.total.prior, page.total.compared_enrolled) == (40, None)
+    assert page.not_compared is not None
+    assert page.not_compared.nothing_left
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # Today: always beside last year on the same day of registration
 # ---------------------------------------------------------------------------------------------------------------------

@@ -52,8 +52,9 @@ class TodayTotal(BaseModel):
     """Session fill's total, by Forecast's rule: every session this year against every session last year."""
 
     prior: int | None = Field(description="Last year's side at the same registration day; None when it ran none")
-    compared_enrolled: int = Field(
-        description="This year's side: the rows' enrolled, unless a picked length holds only part of a split"
+    compared_enrolled: int | None = Field(
+        description="This year's side: the rows' enrolled, without what last year cancelled, unless a picked length holds "
+        "only part of a split. None when last year cancelled all of it: no change then, whatever else last year ran"
     )
     outside_rows: dict[str, list[ForecastOutsideRow]] = Field(description="Forecast's grey rows, by section")
 

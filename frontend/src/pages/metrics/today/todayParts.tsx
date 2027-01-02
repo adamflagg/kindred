@@ -19,13 +19,14 @@ export function Change({
   kind = 'up-good',
   testId,
 }: {
-  now: number
+  /** Null: last year cancelled all of this year's, so there is no change whatever else it ran. */
+  now: number | null
   prior: number | null | undefined
   kind?: DeltaKind
   testId?: string
 }) {
   const waiting = useWaiting()
-  if (prior == null) {
+  if (now === null || prior == null) {
     return (
       <span data-testid={testId} className={DELTA_INK.neutral}>
         —

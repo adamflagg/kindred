@@ -104,6 +104,15 @@ export function lengthSum({
   return `${parts.join(', ')}, make ${signed(total)}`
 }
 
+/** The same line where last year cancelled all this year offers: "nothing to compare, less 3 weeks' 40 with no match". */
+export const nothingButLosses = (losses: ReadonlyArray<readonly [string, number]>): string =>
+  [
+    'nothing to compare',
+    ...losses.map(
+      ([length, n]) => `less ${possessive(lengthPhrase(length))} ${formatCount(n)} with no match`
+    ),
+  ].join(', ')
+
 /**
  * What a by-length total counts, when that is not the campers Total Enrolled counts: a camper in two sessions is in each,
  * under the table and on the length bar alike (owner, 2026-12-23). One entry per season shown; null when they all agree.

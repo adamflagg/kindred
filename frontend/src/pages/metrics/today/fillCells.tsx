@@ -83,7 +83,7 @@ export function SameDay({
   kind,
   children,
 }: {
-  now: number
+  now: number | null
   prior: number | null
   parts: readonly ApiTodayPriorPart[] | null
   data: { year: number; prior_year: number }

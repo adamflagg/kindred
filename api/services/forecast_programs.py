@@ -712,7 +712,7 @@ class ForecastProgramsService:
             not_compared=NotCompared(this_year=apart, prior=off_last, two_year=off_older)
             if apart or off_last or off_older
             else None,
-            total=_total(name, rows, *totals, apart=_campers(apart)),
+            total=_total(name, rows, *totals, apart=apart),
         )
         return section, ran_none
 
@@ -740,11 +740,22 @@ def _campers(apart: Iterable[ApartSession]) -> int:
     return sum(one.campers or 0 for one in apart)
 
 
+def _change(enrolled: int, rows: int, apart: Sequence[ApartSession], prior: int | None) -> int | None:
+    """A total's change: without the programs ``apart``, which last year cancelled. None when those are all of its
+    ``rows``, by the rule of summer's totals (``forecast_comparison.nothing_compared``)."""
+    compared = enrolled - _campers(apart)
+    return None if apart and len(apart) == rows and compared == 0 else _less(compared, prior)
+
+
 def _total(
-    name: str, rows: Sequence[ProgramForecast], prior: int | None, two_year: int | None, *, apart: int
+    name: str,
+    rows: Sequence[ProgramForecast],
+    prior: int | None,
+    two_year: int | None,
+    *,
+    apart: Sequence[ApartSession],
 ) -> ProgramForecast:
-    """The rows added up. The change leaves out the ``apart`` people, whose programs are in no comparison. % of goal, vs
-    budget and the revenue change count only the programs with a goal, as summer's total does; 0 is not a goal."""
+    """The rows added up. The change leaves out the programs ``apart``, which are in no comparison (``_change``). % of goal, vs budget and the revenue change count only the programs with a goal, as summer's total does; 0 is not a goal."""
     with_goal = [r for r in rows if r.participant_goal]
     budgeted = [r for r in with_goal if r.budget_revenue is not None]
     enrolled = sum(r.enrolled for r in rows)
@@ -757,7 +768,7 @@ def _total(
         participant_goal=_known(r.participant_goal for r in with_goal),
         goal_enrolled=_known(r.enrolled for r in with_goal),
         prior_year_count=prior,
-        participants_vs_prior_year=_less(enrolled - apart, prior),
+        participants_vs_prior_year=_change(enrolled, len(rows), apart, prior),
         two_year_prior_count=two_year,
         budget_revenue=_known(r.budget_revenue for r in budgeted),
         actual_revenue=_known(r.actual_revenue for r in rows),
@@ -785,7 +796,8 @@ def _everyone(
     )
     enrolled = top.enrolled + sum(t.enrolled for t in totals)
     sets = [*summer.not_compared.values(), *(s.not_compared for s, _ran_none in sections if s.not_compared)]
-    apart = sum(_campers(found.this_year) for found in sets)
+    apart = [one for found in sets for one in found.this_year]
+    rows = sum(r.parent_cm_id is None for r in summer.sessions) + sum(len(s.rows) for s, _ran_none in sections)
     has_goals = top.participant_goal is not None and all(
         section.total.participant_goal is not None for section, _ran_none in sections if section.rows
     )
@@ -796,7 +808,7 @@ def _everyone(
         enrolled=enrolled,
         waitlisted=_known([top.waitlisted, *(t.waitlisted for t in totals)]),
         prior_year_count=last,
-        participants_vs_prior_year=_less(enrolled - apart, last),
+        participants_vs_prior_year=_change(enrolled, rows, apart, last),
         two_year_prior_count=older,
         actual_revenue=_known([top.actual_revenue, *(t.actual_revenue for t in totals)]),
     )

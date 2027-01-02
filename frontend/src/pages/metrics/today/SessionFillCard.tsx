@@ -171,7 +171,7 @@ export function SessionFillTable({
   }
 
   const sameCell = (
-    now: number,
+    now: number | null,
     prior: number | null,
     isNew: boolean,
     priorParts: FillRow['priorParts'],
@@ -288,7 +288,7 @@ export function SessionFillTable({
                 </td>
                 <td className={LOOK.tdNum}>
                   <SameDay
-                    now={r.enrolled ?? 0}
+                    now={total.compared === null ? null : (r.enrolled ?? 0)}
                     prior={r.prior_year_count ?? 0}
                     parts={r.prior_parts ?? null}
                     data={data}
@@ -322,7 +322,9 @@ export function SessionFillTable({
                   total.prior,
                   false,
                   total.priorParts,
-                  total.prior === null || total.compared === total.enrolled
+                  total.prior === null ||
+                    total.compared === null ||
+                    total.compared === total.enrolled
                     ? null
                     : `${formatCount(total.compared)} compared`
                 )}

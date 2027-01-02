@@ -102,6 +102,9 @@ Staff mark a session cancelled on Manage > Registration (`cancelled_at`, owner, 
 nowhere in its own season: no list, picker, total, goal or revenue, on every date asked for. Both metrics repositories leave them
 out. Only the lineage reads keep the session, so its match can still be found.
 
+It still dates the summer: SCIT and TLI count when they overlap the main sessions' days, and those run from the first main
+session on file to the last, cancelled or not (`running_sessions` in `api/utils/season_sessions.py`).
+
 **Beside another season, the match of a cancelled session is not compared.** One place decides it, `left_out(season, year,
 other_year, lineages)` in `api/services/season_pairing.py`: the sessions of one season whose every match in the other was
 cancelled. A guard test (`tests/unit/api/services/test_left_out.py`) fails on a second one.
@@ -111,6 +114,9 @@ cancelled. A guard test (`tests/unit/api/services/test_left_out.py`) fails on a 
   an Adult Registration go with their main session, and so does a session added in to one that is left out.
 - A session that ran in parts is left out only when every part was cancelled.
 - A session that is new, or no longer offered, was not cancelled: it counts in the change as ever.
+- Where last season cancelled everything a total counts of this season, that total has no change, and a session no longer
+  offered is no loss in it: a dash, in the rows and the total, and the line under the lengths says "nothing to compare, less
+  3 weeks' 40 with no match". Each total by its own sessions (`nothing_compared` in `api/services/forecast_comparison.py`).
 - A season with nothing left gives no comparison, in either direction. Never a 0, and no gain from zero.
 - Retention and Session Flow follow people, who can return to another session: nobody is left out there. Only a note.
 

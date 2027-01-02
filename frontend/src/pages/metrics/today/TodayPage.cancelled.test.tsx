@@ -193,6 +193,36 @@ describe('Today beside a season that cancelled a session', () => {
     expect(hero()).toHaveTextContent('Loading 2025')
   })
 
+  it('shows no loss in Session fill where last year cancelled all there is', () => {
+    const gone = [{ name: 'Session 1', prior: 40, folded: false }]
+    show(
+      q({
+        ...SESSIONS,
+        rows: SESSIONS.rows.slice(0, 1),
+        total: {
+          prior: 40,
+          compared_enrolled: null,
+          outside_rows: {
+            camp: [{ kind: 'not_offered', prior_year_count: 40, prior_parts: gone }],
+          },
+        },
+        headline_compared: 0,
+        lengths: {
+          rows: [
+            SESSIONS.lengths!.rows[0],
+            { length: '3-week', session_cm_ids: [], prior: 40, prior_sessions: gone },
+          ],
+        },
+        not_compared: { ...SESSIONS.not_compared, nothing_left: true },
+      })
+    )
+    const fill = screen.getByTestId('today-fill')
+    expect(fill).toHaveTextContent("nothing to compare, less 3 weeks' 40 with no match.")
+    expect(fill).not.toHaveTextContent(/▼|compared\b/)
+    for (const name of [/^1 session/, /^At Camp/, /^Not offered in 2025/])
+      expect(rowOf(name)[0]).toHaveTextContent(/— · 40/)
+  })
+
   it('compares with nothing when every session of last year was cancelled', () => {
     show(
       q({

@@ -20909,7 +20909,7 @@ export type SessionForecast = {
   /**
    * Participants Vs Prior Year
    *
-   * enrolled (or compared_enrolled) - prior_year_count
+   * enrolled (or compared_enrolled) - prior_year_count. On a total, None beside a prior_year_count when last year cancelled every session of this year's: nothing is compared, so there is no loss either
    */
   participants_vs_prior_year?: number | null
   /**
@@ -23781,9 +23781,9 @@ export type TodayTotal = {
   /**
    * Compared Enrolled
    *
-   * This year's side: the rows' enrolled, unless a picked length holds only part of a split
+   * This year's side: the rows' enrolled, without what last year cancelled, unless a picked length holds only part of a split. None when last year cancelled all of it: no change then, whatever else last year ran
    */
-  compared_enrolled: number
+  compared_enrolled: number | null
   /**
    * Outside Rows
    *

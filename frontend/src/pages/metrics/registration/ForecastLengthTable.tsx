@@ -18,6 +18,7 @@ import type {
   ForecastResponse,
 } from '../../../types/forecast'
 import { countedWith } from '../../../utils/countedWith'
+import { nothingButLosses } from '../../../utils/lengthComparisonData'
 import { formatCount } from '../../../utils/numberFormat'
 import type { SortValue } from '../../../utils/tableSort'
 import {
@@ -41,7 +42,7 @@ import {
   Term,
   type ForecastRead,
 } from './forecastParts'
-import { PRIOR_FIELDS, maxCountsLessThanEnrolled } from './forecastRows'
+import { PRIOR_FIELDS, comparesNothing, maxCountsLessThanEnrolled } from './forecastRows'
 
 const LOOK = narrowSides(TABLE_LOOK.figures, 'px-1.5')
 const MUTED = 'text-muted-foreground'
@@ -241,7 +242,17 @@ function totalNote(
   /** Lengths are picked: the total is theirs, not At Camp's. */
   picked: boolean
 ): ReactNode {
-  if (total.participants_vs_prior_year == null) return null
+  const label = <Term>{picked ? 'Total' : 'At Camp'}</Term>
+  const losses = rows.filter((r) => !r.sessions.length && (r.prior_year_count ?? 0) > 0)
+  if (total.participants_vs_prior_year == null) {
+    // Last year cancelled all this year offers: what it ran beside that is no loss
+    const gone = losses.map((r) => [r.length ?? '', r.prior_year_count ?? 0] as const)
+    return gone.length > 0 && comparesNothing(total) ? (
+      <>
+        {label}: {nothingButLosses(gone)}.
+      </>
+    ) : null
+  }
   const gains = rows
     .filter((r) => !r.prior_sessions.length)
     .map((r) => ({
@@ -249,7 +260,6 @@ function totalNote(
       enrolled: r.enrolled - cancelledLastYear(r).reduce((n, s) => n + s.count, 0),
     }))
     .filter((r) => r.enrolled > 0)
-  const losses = rows.filter((r) => !r.sessions.length && (r.prior_year_count ?? 0) > 0)
   if (!gains.length && !losses.length) return null
   const parts = [
     andList(
@@ -265,8 +275,7 @@ function totalNote(
   ].filter(Boolean)
   return (
     <>
-      <Term>{picked ? 'Total' : 'At Camp'}</Term>: {parts.join(', ')}, make{' '}
-      {fmtSigned(total.participants_vs_prior_year)}.
+      {label}: {parts.join(', ')}, make {fmtSigned(total.participants_vs_prior_year)}.
     </>
   )
 }

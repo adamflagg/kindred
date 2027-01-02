@@ -41,12 +41,13 @@ const isIt = (sessions: readonly ApiApartSession[]) =>
 const campersOf = (sessions: readonly ApiApartSession[]) =>
   sessions.reduce((n, s) => n + (s.campers ?? 0), 0)
 
+/** As the page prints them, each in the season that ran it. */
+const namesIn = (sessions: readonly ApiApartSession[], season: number) =>
+  sessions.map((s) => pickedSessionName({ name: s.name, year: season }))
+
 /** "Taste of Camp and River Quest were cancelled in 2024", each named as `season`, which ran them, calls it. */
 const cancelledIn = (sessions: readonly ApiApartSession[], season: number, cancelled: number) =>
-  `${andList(sessions.map((s) => pickedSessionName({ name: s.name, year: season })))} ${were(sessions)} cancelled in ${String(cancelled)}`
-
-const sameNames = (a: readonly ApiApartSession[], b: readonly ApiApartSession[]) =>
-  a.map((s) => s.name).join('\n') === b.map((s) => s.name).join('\n')
+  `${andList(namesIn(sessions, season))} ${were(sessions)} cancelled in ${String(cancelled)}`
 
 /** The line in place of a comparison that a cancellation leaves nothing of; null while there is one. */
 export function nothingToCompare(
@@ -139,7 +140,8 @@ function earlier(on: NotComparedOn, told: Told, { year, otherYear }: Seasons): s
         `${lead(prior, otherYear)}. ${prior.length === 1 ? 'Its' : 'Their'} ${String(otherYear)} campers could return to another session.`,
       ]
   }
-  if (prior.length > 0 && older.length > 0 && sameNames(prior, older))
+  const sameNames = andList(namesIn(prior, otherYear)) === andList(namesIn(older, otherYear - 1))
+  if (prior.length > 0 && older.length > 0 && sameNames)
     return [
       `${lead(prior, otherYear)}, so ${figure(prior, otherYear)} and ${figure(older, otherYear - 1)} leave ${it(prior)} out too.`,
     ]

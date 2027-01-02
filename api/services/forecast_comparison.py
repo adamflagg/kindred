@@ -406,6 +406,13 @@ def apart_enrolled(rows: Iterable[SessionForecast], sessions: Mapping[int, Any],
     return sum(r.enrolled for r in rows if r.parent_cm_id is None and prior.apart(r, sessions))
 
 
+def nothing_compared(rows: Iterable[SessionForecast], sessions: Mapping[int, Any], prior: PriorSeason | None) -> bool:
+    """Whether last year cancelled every session of these ``rows``. Then a total of theirs has no change: what last
+    year ran and nobody offers now is no loss either, with nothing to compare it with (``nothing_left``, for one view)."""
+    here = [r for r in rows if r.parent_cm_id is None]
+    return prior is not None and bool(here) and all(prior.apart(r, sessions) for r in here)
+
+
 def not_compared(
     rows: Sequence[SessionForecast],
     sessions: Mapping[int, Any],
@@ -645,6 +652,7 @@ def length_table(
     if picked:
         out = [r for r in out if r.length in picked]
         then, older = ({k: v for k, v in season.items() if k in picked} for season in (then, older))
+        nothing = nothing_compared((r for length in picked for r in now.get(length, ())), sessions, prior)
         camp = _compared(
             camp,
             {
@@ -654,6 +662,8 @@ def length_table(
                 "two_year_prior_count": _sum_known(r.two_year_prior_count for r in out),
             },
         )
+        if nothing:
+            camp.participants_vs_prior_year = None
     return ForecastLengthTable(
         rows=out,
         total=None

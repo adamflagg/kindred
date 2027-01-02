@@ -21,7 +21,7 @@ import {
 } from '../../../utils/sessionName'
 import { hasLength } from '../../../utils/sessionTypePredicates'
 import { lengthPhrase, noProgramIn } from '../../../utils/noProgramIn'
-import { lengthSum } from '../../../utils/lengthComparisonData'
+import { lengthSum, nothingButLosses } from '../../../utils/lengthComparisonData'
 import { maxGap, maxWaits, placesLeft } from '../../../utils/sessionMax'
 
 /**
@@ -229,8 +229,9 @@ export interface FillTotal {
   readonly goalEnrolled: number
   /** Last year in every session; null when it ran none. */
   readonly prior: number | null
-  /** This year's side of the change: Enrolled, unless a split is compared once (one picked, or in two lengths). */
-  readonly compared: number
+  /** This year's side of the change: Enrolled, unless a split is compared once (one picked, or in two lengths). Null
+   *  when last year cancelled all of it: no change, whatever else last year ran. */
+  readonly compared: number | null
   /**
    * PR 8b, with one session picked: when anything folded in, last year's session by name (each part named), then
    * each folded session, added up by name.
@@ -394,7 +395,10 @@ export function lengthFill(data: {
   const fill = fillTotal(scopeRows(camp, false, types, year))
   const total = {
     ...fill,
-    compared: fill.enrolled - sum(rows.map((r) => r.apart)),
+    compared:
+      camp.length > 0 && camp.every((r) => isApart(data.not_compared, r))
+        ? null
+        : fill.enrolled - sum(rows.map((r) => r.apart)),
     prior: ran.length ? sum(ran) : null,
   }
   const picked = data.durations ?? []
@@ -415,12 +419,14 @@ function lengthNote(
   const gains = rows.filter((r) => r.prior === null && r.enrolled > r.apart)
   const losses = rows.filter((r) => !r.ran && (r.prior ?? 0) > 0)
   if (prior === null || gains.length + losses.length === 0) return null
+  const lost = losses.map((r) => [r.length, r.prior ?? 0] as const)
+  if (compared === null) return `${nothingButLosses(lost)}.`
   return `${lengthSum({
     changes: rows.flatMap((r) =>
       r.ran && r.prior !== null ? [r.enrolled - r.apart - r.prior] : []
     ),
     gains: gains.map((r) => [r.length, r.enrolled - r.apart]),
-    losses: losses.map((r) => [r.length, r.prior ?? 0]),
+    losses: lost,
     year,
     total: compared - prior,
   })}.`

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { listedBeside, nothingToCompare, notComparedNote, type NotComparedOn } from './notCompared'
+import { setSessionNames } from './sessionNameBook'
 
 const taste = (campers: number | null = null) => ({
   cm_id: 1000401,
@@ -73,6 +74,27 @@ describe('the note about a cancelled session, on a page that always compares', (
       'Not compared: Taste of Camp was cancelled in 2024, so 2023 (90) leaves it out too. ' +
         'Taste of Camp and River Quest were cancelled in 2024, so 2022 (92) leaves them out too.'
     )
+  })
+
+  it('names it once when CampMinder wrote its name another way two years back', () => {
+    const named = (year: number, name: string, short_name: string) => ({
+      ...{ year, cm_id: 1000401, session_type: 'embedded', parent_id: 0 },
+      name,
+      short_name,
+      tiny_name: short_name,
+    })
+    setSessionNames([
+      named(2023, 'A Taste of Camp', 'Taste of Camp'),
+      named(2022, 'Taste of Camp!', 'Taste of Camp'),
+    ])
+    const gone = told({
+      prior: [{ ...taste(90), name: 'A Taste of Camp' }],
+      two_year: [{ ...taste(80), name: 'Taste of Camp!' }],
+    })
+    expect(said('forecast', gone, 2024)).toBe(
+      'Not compared: Taste of Camp was cancelled in 2024, so 2023 (90) and 2022 (80) leave it out too.'
+    )
+    setSessionNames([])
   })
 
   it('says several in one sentence, and both directions in two', () => {

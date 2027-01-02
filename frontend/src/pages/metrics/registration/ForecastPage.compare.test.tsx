@@ -1134,6 +1134,71 @@ describe('Forecast beside a season that cancelled a session (owner, Jan 1, 2027)
     expect(document.body).not.toHaveTextContent('Taste of Camp was cancelled')
   })
 
+  /** Session 2 is not offered this year, and last year cancelled all there is: 100, and 40 beside it. */
+  const nothingLeft = (): Partial<ForecastResponse> => {
+    const total = row({
+      session_cm_id: 0,
+      session_name: 'Total',
+      session_type: 'total',
+      enrolled: 100,
+      prior_year_count: 40,
+    })
+    return {
+      ...thirdSeason,
+      sessions: [TASTE],
+      grand_total: total,
+      section_totals: { camp: total },
+      outside_rows: {
+        camp: [
+          {
+            kind: 'not_offered',
+            prior_year_count: 40,
+            prior_parts: [{ name: 'Session 2', prior: 40, folded: false }],
+          },
+        ],
+      },
+      lengths: {
+        rows: [
+          thirdSeason.lengths!.rows[0]!,
+          length({
+            length: '3-week',
+            prior_sessions: [{ name: 'Session 2', count: 40 }],
+            enrolled: 0,
+            prior_year_count: 40,
+          }),
+        ],
+        total: length({ length: null, enrolled: 100, prior_year_count: 40 }),
+      },
+    }
+  }
+
+  it('shows no loss where last year cancelled all there is, and says what has no match', async () => {
+    show(nothingLeft())
+    await sessionTable()
+    expect(screen.getByTestId('forecast-length-notes')).toHaveTextContent(
+      "At Camp: nothing to compare, less 3 weeks' 40 with no match."
+    )
+    for (const table of [await sessionTable(), await lengthTable()]) {
+      const total = within(table).getAllByRole('row').at(-1)!
+      expect(cells(total)).toContain('40')
+      expect(cells(total)).toContain('---')
+    }
+    const grey = within(await sessionTable())
+      .getAllByRole('row')
+      .find((r) => r.textContent.startsWith('Not offered in 2027'))!
+    expect(cells(grey).slice(2, 4)).toEqual(['40', '---'])
+    const every = screen.getAllByRole('cell').map((cell) => cell.textContent)
+    expect(every.filter((text) => /[-−]\d/.test(text))).toEqual([])
+  })
+
+  it('writes no loss into the files either', async () => {
+    show(nothingLeft())
+    await csvNames()
+    expect(vi.mocked(downloadCsv).mock.calls.at(-1)![0]).not.toMatch(/[-−]40/)
+    fireEvent.click(screen.getAllByRole('button', { name: /CSV/ })[1]!)
+    expect(vi.mocked(downloadCsv).mock.calls.at(-1)![0]).not.toMatch(/[-−]40/)
+  })
+
   it('writes the same into the files', async () => {
     show(thirdSeason)
     const names = await csvNames()

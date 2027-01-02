@@ -150,7 +150,9 @@ class SessionForecast(BaseModel):
     two_year_split_length: SessionLength | None = Field(None, description="The same for `two_year_split_with`")
     participants_vs_budget: int | None = Field(None, description="enrolled - participant_goal")
     participants_vs_prior_year: int | None = Field(
-        None, description="enrolled (or compared_enrolled) - prior_year_count"
+        None,
+        description="enrolled (or compared_enrolled) - prior_year_count. On a total, None beside a prior_year_count when "
+        "last year cancelled every session of this year's: nothing is compared, so there is no loss either",
     )
     budget_revenue: float | None = Field(None, description="goal * fee")
     actual_revenue: float | None = Field(None, description="enrolled * fee")
