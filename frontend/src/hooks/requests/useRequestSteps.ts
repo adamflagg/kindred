@@ -5,6 +5,7 @@ import { needsAgeAnswer } from '../../components/requestEditableHelpers'
 import {
   inWords,
   isAge,
+  isKnown,
   isSetAside,
   nameOf,
   SESSION_MOVE_KEY,
@@ -256,4 +257,4 @@ async function saveEach(rows: readonly Req[], save: (r: Req) => Promise<unknown>
 }
 
 /** An Approve of several can't ask anything, so one that names nobody, or neither older nor younger, stays as it is. */
-export const canApprove = (r: Req) => (isAge(r) ? !needsAgeAnswer(r) : r.requestee_id > 0)
+export const canApprove = (r: Req) => (isAge(r) ? !needsAgeAnswer(r) : isKnown(r))

@@ -28,12 +28,16 @@ export function camper(
 }
 
 let made = 0
+/** A name nobody was found for is kept under a number below 0 (`generate_unresolved_person_id`). */
+const unmatched = (written: string) =>
+  -1_000_000 - [...written.toLowerCase()].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 999_999, 7)
+
 export function request(requester_id: number, more: Partial<Req> = {}): Req {
   made += 1
   return {
     id: `r${String(made)}`,
     requester_id,
-    requestee_id: 0,
+    requestee_id: more.requested_person_name ? unmatched(more.requested_person_name) : 0,
     requested_person_name: '',
     request_type: 'bunk_with',
     age_preference_target: '',

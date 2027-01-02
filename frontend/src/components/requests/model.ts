@@ -64,11 +64,13 @@ export const isFriend = (r: Req) => r.request_type === 'bunk_with'
 export const isApart = (r: Req) => r.request_type === 'not_bunk_with'
 export const isAge = (r: Req) => r.request_type === 'age_preference'
 const counts = (r: Req) => r.status !== 'declined'
+/** Kindred knows which camper is meant. A name nobody was found for is kept under a number below 0. */
+export const isKnown = (r: Req) => r.requestee_id > 0
 
 /** Who or what it asks for, as every list writes it. */
 export function target(r: Req, book: Book): string {
   if (isAge(r)) return ageWord(r.age_preference_target)
-  if (r.requestee_id) return nameOf(r.requestee_id, book)
+  if (isKnown(r)) return nameOf(r.requestee_id, book)
   const said = bare(r.requested_person_name)
   return said ? `“${said}”` : 'Nobody named'
 }
@@ -96,7 +98,7 @@ export const noteWord = (r: Req) => (isNote(r) ? 'note' : '')
 
 /** The opposite request between the same two campers, whoever wrote it. */
 export const opposite = (r: Req, book: Book) =>
-  isAge(r) || !r.requestee_id
+  isAge(r) || !isKnown(r)
     ? []
     : book.requests.filter(
         (y) =>
@@ -288,7 +290,7 @@ export const KINDS: ReadonlyArray<{ value: Kind; label: string }> = [
 export const kindOf = (r: Req): Kind =>
   isAge(r)
     ? 'age'
-    : !r.requestee_id
+    : !isKnown(r)
       ? 'who'
       : ['target_waitlisted', 'enrollment_change'].includes(r.disposition_reason)
         ? 'changed'
@@ -474,7 +476,7 @@ export function kindredSays(r: Req): { sure: string; note: string } | undefined 
   const written = (r.parse_notes ?? '').trim()
   const note = SAYS_NOTHING.test(written) ? '' : written
   const guess =
-    !r.staff_touched && r.confidence_score < SURE && (!!r.requestee_id || !!r.age_preference_target)
+    !r.staff_touched && r.confidence_score < SURE && (isKnown(r) || !!r.age_preference_target)
   const sure = guess ? `${String(Math.round(r.confidence_score * 100))}% sure` : ''
   return note || sure ? { sure, note } : undefined
 }

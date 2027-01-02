@@ -15,6 +15,7 @@ import { RED_INK } from './ink'
 import {
   choiceOf,
   isAge,
+  isKnown,
   isApart,
   isFound,
   isSetAside,
@@ -346,7 +347,7 @@ function Kindred({ r }: { readonly r: Req }) {
 
 /** The answers in every state: who fits while it waits, the one who was meant once it is settled, both ages always. */
 function answersOf(r: Req, asked: Ask, book: Book): readonly Choice[] {
-  if (isAge(r) || r.status === 'pending' || !r.requestee_id) return asked.choices
+  if (isAge(r) || r.status === 'pending' || !isKnown(r)) return asked.choices
   const person = book.people.get(r.requestee_id)
   return person ? [choiceOf(r, person, book, '1')] : []
 }

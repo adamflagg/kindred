@@ -27,6 +27,7 @@ import MergeRequestsModal, { type MergeOffer } from './MergeRequestsModal'
 import { RepeatedRequestDialog } from './RepeatedRequestDialog'
 import { CamperRail } from './requests/CamperRail'
 import {
+  isKnown,
   ask,
   byGrade,
   isFirst,
@@ -143,7 +144,7 @@ export default function RequestReviewPanel({
         .filter(
           (r) =>
             isFound(find, book.people.get(r.requester_id), book.people.get(r.requestee_id)) ||
-            (!r.requestee_id &&
+            (!isKnown(r) &&
               r.requested_person_name.toLowerCase().includes(find.trim().toLowerCase()))
         )
         .toSorted(

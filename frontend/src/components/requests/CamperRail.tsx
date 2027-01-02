@@ -8,6 +8,7 @@ import {
   isAge,
   isApart,
   isFriend,
+  isKnown,
   name,
   nameOf,
   noteWord,
@@ -39,7 +40,10 @@ function linesOf(cmId: number, book: Book): Line[] {
     if (isAge(r)) continue
     if (r.requester_id === cmId) {
       const written = bare(r.requested_person_name).toLowerCase() || r.id
-      lineOf(r.requestee_id ? `#${String(r.requestee_id)}` : written, r.requestee_id).out.push(r)
+      lineOf(
+        isKnown(r) ? `#${String(r.requestee_id)}` : written,
+        isKnown(r) ? r.requestee_id : 0
+      ).out.push(r)
     } else if (r.requestee_id === cmId) {
       lineOf(`#${String(r.requester_id)}`, r.requester_id).back.push(r)
     }
