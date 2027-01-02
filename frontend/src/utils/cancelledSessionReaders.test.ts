@@ -118,6 +118,25 @@ describe('the files that read sessions or sign-ups', () => {
   })
 })
 
+/**
+ * A request holds the CampMinder id of its session and no relation, so no filter above can ask for the mark. One
+ * camper's requests over the whole season go through the first of these; the others name the session.
+ */
+const ONE_CAMPERS_REQUESTS: readonly string[] = [
+  'hooks/camper/fetchCamperRequests.ts',
+  'hooks/useCohortRequestRelations.ts',
+  'utils/requestRepeats.ts',
+]
+
+describe("the files that read one camper's requests", () => {
+  it('go through fetchCamperRequests, or name the session', () => {
+    const readers = [...scanned.keys()].filter((file) =>
+      /requester_id = \$\{/.test(withoutComments(readFileSync(join(SRC, file), 'utf-8')))
+    )
+    expect(readers.toSorted()).toEqual(ONE_CAMPERS_REQUESTS)
+  })
+})
+
 describe('the scan', () => {
   it.each([
     "pb.collection('camp_sessions').getFullList()",

@@ -17,6 +17,7 @@ const YEAR = 2026
 const GONE = 1000002
 const GONE_AG = 1000012
 const RUNS = 1000003
+const MARKED_AT = '2026-05-01 19:00:00.000Z'
 
 type Row = Record<string, unknown> & { expand?: { session?: Row } }
 const db = vi.hoisted(() => ({
@@ -34,12 +35,16 @@ function read(table: string, filter = ''): Row[] {
   const hides = (session: Row | undefined, field: string) =>
     new RegExp(`(?<![.\\w])${field.replace('.', '\\.')}cancelled_at = ""`).test(filter) &&
     isMarked(session)
-  return ((db.tables[table] ?? []) as Row[]).filter(
-    (row) =>
-      !(table === 'camp_sessions' && hides(row, '')) &&
-      !hides(row.expand?.session, 'session.') &&
-      (parent === undefined || row['parent_id'] === Number(parent))
-  )
+  return ((db.tables[table] ?? []) as Row[])
+    .filter(
+      (row) =>
+        !(table === 'camp_sessions' && hides(row, '')) &&
+        !hides(row.expand?.session, 'session.') &&
+        (parent === undefined || row['parent_id'] === Number(parent))
+    )
+    .map((row) =>
+      table === 'camp_sessions' && isMarked(row) ? { ...row, cancelled_at: MARKED_AT } : row
+    )
 }
 
 const session = (cm_id: number, name: string, session_type = 'main', parent_id = 0): Row => ({
@@ -290,6 +295,82 @@ describe('the pages', () => {
 })
 
 /** The address, by name or id, and coming from last year's: nothing opens, and nothing says why. */
+describe("one camper's requests, of every session of the season", () => {
+  const CAMPER = 2001
+  const ask = (id: string, session_id: number, name: string, status = 'resolved'): Row => ({
+    id,
+    requester_id: CAMPER,
+    requestee_id: 0,
+    requested_person_name: name,
+    request_type: 'bunk_with',
+    source_field: 'bunk_request_form',
+    status,
+    session_id,
+    year: YEAR,
+  })
+  beforeEach(() => {
+    db.tables['bunk_requests'] = [
+      ask('r1', GONE, 'Bianca Quesada'),
+      ask('r2', GONE_AG, 'Katya Popescu', 'pending'),
+      ask('r3', RUNS, 'Priya Greenhalgh'),
+      ask('r4', 1000099, 'Leila Crowhurst'),
+    ]
+  })
+
+  it("the camper's page", async () => {
+    const { useAllBunkRequests } = await import('../hooks/camper/useAllBunkRequests')
+    const ids = async () => {
+      const { result, unmount } = renderHook(() => useAllBunkRequests(CAMPER, YEAR), {
+        wrapper: ({ children }) => app(children),
+      })
+      await waitFor(() => expect(result.current.isLoading).toBe(false))
+      const read = result.current.allBunkRequests.map((r) => r.id)
+      unmount()
+      return read
+    }
+    expect(await ids()).toEqual(['r1', 'r2', 'r3', 'r4'])
+    db.marked = true
+    // A session nobody marked stays, also one the year does not have.
+    expect(await ids()).toEqual(['r3', 'r4'])
+    db.marked = false
+    expect(await ids()).toEqual(['r1', 'r2', 'r3', 'r4'])
+  })
+
+  it('the lines under an open row of the Requests page', async () => {
+    const { CamperRequestSummary } = await import('../components/CamperRequestSummary')
+    for (const marked of [false, true]) {
+      db.marked = marked
+      render(app(<CamperRequestSummary requesterCmId={CAMPER} year={YEAR} currentRequestId="r3" />))
+      expect(await screen.findByText(/Priya Greenhalgh/)).toBeInTheDocument()
+      expect(screen.queryAllByText(/Bianca Quesada|Katya Popescu/)).toHaveLength(marked ? 0 : 2)
+      cleanup()
+    }
+  })
+
+  it('the window with all of them, and its counts', async () => {
+    const { AllCamperRequestsModal } = await import('../components/AllCamperRequestsModal')
+    for (const marked of [false, true]) {
+      db.marked = marked
+      render(
+        app(
+          <AllCamperRequestsModal
+            isOpen
+            onClose={vi.fn()}
+            requesterCmId={CAMPER}
+            requesterName="Quiana Voss"
+            year={YEAR}
+            currentRequestId={null}
+          />
+        )
+      )
+      expect(await screen.findByText(/Priya Greenhalgh/)).toBeInTheDocument()
+      expect(screen.queryAllByText(/Bianca Quesada|Katya Popescu/)).toHaveLength(marked ? 0 : 2)
+      expect(screen.getByText(marked ? /^2 requests/ : /^4 requests/)).toBeInTheDocument()
+      cleanup()
+    }
+  })
+})
+
 describe("a cancelled session's own address", () => {
   const before: Row = { ...SESSIONS[0]!, year: YEAR - 1 }
   const every: Row[] = [...SESSIONS, before]

@@ -8,10 +8,10 @@ import { AllCamperRequestsModal } from './AllCamperRequestsModal'
 import { queryKeys } from '../utils/queryKeys'
 import { KIT_BTN2 } from '../kit/tokens'
 import { Chip } from '../kit/Chip'
-import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
+import type { PersonsResponse } from '../types/pocketbase-types'
 import { StateLine } from '../kit/States'
 import { Busy, FailedLine } from '../kit/QueryGuard'
-import { NOT_MERGED_AWAY } from '../utils/bunkRequestFilters'
+import { fetchCamperRequests } from '../hooks/camper/fetchCamperRequests'
 import { unreadWords } from '../utils/failedReads'
 import { groupWishes } from '../utils/sameWish'
 
@@ -49,12 +49,7 @@ export function CamperRequestSummary({
     refetch,
   } = useQuery({
     queryKey: queryKeys.camperRequestSummary(requesterCmId, year),
-    queryFn: async () => {
-      return pb.collection<BunkRequestsResponse>('bunk_requests').getFullList({
-        filter: `requester_id = ${requesterCmId} && year = ${year} && ${NOT_MERGED_AWAY}`,
-        sort: '-is_first_requested,request_type',
-      })
-    },
+    queryFn: () => fetchCamperRequests(requesterCmId, year),
     staleTime: 30000,
     enabled: !isAuthLoading && !!user && requesterCmId > 0,
   })

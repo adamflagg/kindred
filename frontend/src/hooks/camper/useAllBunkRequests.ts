@@ -8,7 +8,7 @@ import { pb } from '../../lib/pocketbase'
 import type { BunkRequest } from '../../types/app-types'
 import type { PersonsResponse } from '../../types/pocketbase-types'
 import { queryKeys } from '../../utils/queryKeys'
-import { NOT_MERGED_AWAY } from '../../utils/bunkRequestFilters'
+import { fetchCamperRequests } from './fetchCamperRequests'
 
 // Extended bunk request with optional person name
 export type EnhancedBunkRequest = BunkRequest & {
@@ -43,11 +43,7 @@ export function useAllBunkRequests(
       // Satisfaction-facing consumers downstream filter at their own
       // boundary — see useSatisfactionData (per-row pills) and
       // bunking.satisfaction.aggregate.session_satisfaction (counted totals).
-      const filter = `requester_id = ${personCmId} && year = ${currentYear} && ${NOT_MERGED_AWAY}`
-      const requests = await pb.collection<BunkRequest>('bunk_requests').getFullList({
-        filter,
-        sort: '-is_first_requested,request_type',
-      })
+      const requests = await fetchCamperRequests<BunkRequest>(personCmId, currentYear)
 
       // Collect unique requested person CM IDs (excluding negative IDs for unresolved names)
       const requestedPersonCmIds = new Set<number>()

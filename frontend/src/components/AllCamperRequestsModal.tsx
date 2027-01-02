@@ -24,7 +24,7 @@ import type { ChipTone } from '../kit/chipLooks'
 import { Chip } from '../kit/Chip'
 import { Card } from '../kit/CardSurface'
 import { KIT_BTN, KIT_GLYPH_BTN, KIT_GLYPH_BTN_DANGER } from '../kit/tokens'
-import { NOT_MERGED_AWAY } from '../utils/bunkRequestFilters'
+import { fetchCamperRequests } from '../hooks/camper/fetchCamperRequests'
 import { unreadWords } from '../utils/failedReads'
 import { saveRefusedWords } from '../utils/requestRepeats'
 
@@ -238,11 +238,7 @@ export function AllCamperRequestsModal({
     refetch,
   } = useQuery({
     queryKey: queryKeys.camperRequestSummary(requesterCmId, year),
-    queryFn: async () =>
-      pb.collection<BunkRequestsResponse>('bunk_requests').getFullList({
-        filter: `requester_id = ${requesterCmId} && year = ${year} && ${NOT_MERGED_AWAY}`,
-        sort: '-is_first_requested,request_type',
-      }),
+    queryFn: () => fetchCamperRequests(requesterCmId, year),
     enabled: isOpen && !isAuthLoading && !!user && requesterCmId > 0,
     staleTime: 30_000,
   })
