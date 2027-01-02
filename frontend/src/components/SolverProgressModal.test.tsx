@@ -252,14 +252,14 @@ describe('SolverProgressModal parent-NBW override (#1638 Stream C)', () => {
 })
 
 describe('SolverProgressModal failures', () => {
-  function Failed({ how }: { how?: 'save' }) {
+  function Failed({ how, words = 'What went wrong' }: { how?: 'save'; words?: string }) {
     const { state, start, fail } = useSolverProgress()
     return (
       <>
         <button
           onClick={() => {
             start(60)
-            fail('What went wrong', how)
+            fail(words, how)
           }}
         >
           go
@@ -276,6 +276,20 @@ describe('SolverProgressModal failures', () => {
     expect(screen.getByText('Unable to find a solution')).toBeInTheDocument()
     expect(screen.getByText(/Pre-Check/)).toBeInTheDocument()
   })
+
+  it.each(['session', 'weekend'])(
+    'says only that the %s was cancelled: no search failed, and Pre-Check can not help',
+    (kind) => {
+      const words = `This ${kind} was cancelled, so its board can't be changed.`
+      render(<Failed words={words} />)
+      fireEvent.click(screen.getByText('go'))
+      expect(screen.getByText('Failed')).toBeInTheDocument()
+      expect(screen.getByText('Nothing was changed')).toBeInTheDocument()
+      expect(screen.getByTestId('solver-failure')).toHaveTextContent(new RegExp(`^${words}$`))
+      expect(screen.queryByText('Unable to find a solution')).not.toBeInTheDocument()
+      expect(screen.queryByText(/Pre-Check/)).not.toBeInTheDocument()
+    }
+  )
 
   it('a failure has its mark beside the title and one red note, not a panel of its own', () => {
     render(<Failed />)

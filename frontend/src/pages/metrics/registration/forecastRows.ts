@@ -99,12 +99,24 @@ export const cabinLabel = (cabin: SessionForecast, year: number) =>
 export const outsideLabel = (kind: ForecastOutsideRow['kind'], year: number) =>
   kind === 'not_offered' ? `Not offered in ${String(year)}` : 'Second place, same camper'
 
+interface Compared {
+  readonly prior_year_count?: number | null | undefined
+  readonly participants_vs_prior_year?: number | null | undefined
+}
+
+/**
+ * Last year cancelled every session this total counts, so it has no change though last year has a figure. A session not
+ * offered any more is then no loss either.
+ */
+export const comparesNothing = (total: Compared | null | undefined) =>
+  total?.prior_year_count != null && total.participants_vs_prior_year == null
+
 /**
  * The part of the total's change no session shows: last year's campers in a session nothing continues, or the second
  * places a split (this year's) and a merge (last year's) are compared without.
  */
-export const outsideChange = (row: ForecastOutsideRow) =>
-  row.enrolled == null && row.prior_year_count == null
+export const outsideChange = (row: ForecastOutsideRow, total: Compared | null | undefined) =>
+  comparesNothing(total) || (row.enrolled == null && row.prior_year_count == null)
     ? null
     : (row.enrolled ?? 0) - (row.prior_year_count ?? 0)
 
@@ -287,7 +299,7 @@ export function forecastCsvRows(
       out.push(
         csvLine(columns, section.label, outsideLabel(row.kind, year), null, {
           prior_year_count: row.prior_year_count ?? null,
-          participants_vs_prior_year: outsideChange(row),
+          participants_vs_prior_year: outsideChange(row, section.total),
           two_year_prior_count: row.two_year_prior_count ?? null,
         })
       )

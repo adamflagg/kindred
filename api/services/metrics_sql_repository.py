@@ -15,6 +15,7 @@ from typing import Any
 
 from api.services.camp_calendar import REGISTRATION_PHASE_KEYS
 from api.utils.cancelled import RUNNING_FILTER
+from api.utils.season_sessions import running_sessions
 from api.utils.session_metrics import parse_teen_config_key
 from bunking.session_fees import (
     FeeSession,
@@ -292,18 +293,18 @@ class MetricsSQLRepository:
 
         `retired_at` is '' while live: a session CampMinder no longer returns, with nobody in it, did not run."""
         sql = f"""SELECT id, cm_id, name, session_type, parent_id,
-                        start_date, end_date, retired_at
-                 FROM camp_sessions WHERE year = ? AND {RUNNING_FILTER}"""
+                        start_date, end_date, retired_at, cancelled_at
+                 FROM camp_sessions WHERE year = ? AND ({RUNNING_FILTER} OR session_type = 'main')"""
         params: list[Any] = [year]
 
         if session_types:
+            # The main sessions always: they date the summer (running_sessions)
             placeholders = ",".join("?" for _ in session_types)
-            sql += f" AND session_type IN ({placeholders})"
+            sql += f" AND session_type IN ('main', {placeholders})"
             params.extend(session_types)
 
-        rows = self._query(sql, params)
-        return {
-            int(r["cm_id"]): SimpleNamespace(
+        filed = [
+            SimpleNamespace(
                 id=r["id"],
                 cm_id=int(r["cm_id"]),
                 name=r["name"],
@@ -312,9 +313,11 @@ class MetricsSQLRepository:
                 start_date=r["start_date"],
                 end_date=r["end_date"],
                 retired_at=r["retired_at"] or "",
+                cancelled_at=r["cancelled_at"] or "",
             )
-            for r in rows
-        }
+            for r in self._query(sql, params)
+        ]
+        return running_sessions(filed, session_types)
 
     # ------------------------------------------------------------------
     # fetch_session_lineage_rows / fetch_lineage_sessions (session lineages)

@@ -39,6 +39,7 @@ from api.services.forecast_comparison import (
     compared_with_partners,
     length_table,
     not_compared,
+    nothing_compared,
     of_lengths,
     outside_rows,
     session_rows,
@@ -188,8 +189,11 @@ def _sum_known(values: Iterable[int | None]) -> int | None:
     return sum(known) if known else None
 
 
-def _comparing(total: SessionForecast, compared: int) -> SessionForecast:
-    """``total`` with this year's side of its comparison, said only where it is not Enrolled."""
+def _comparing(total: SessionForecast, compared: int, *, nothing: bool) -> SessionForecast:
+    """``total`` with this year's side of its comparison, said only where it is not Enrolled. ``nothing``: last year
+    cancelled all of this year's (``nothing_compared``), so there is no change."""
+    if nothing:
+        return total.model_copy(update={"participants_vs_prior_year": None})
     if compared == total.enrolled or total.prior_year_count is None:
         return total
     return total.model_copy(
@@ -605,15 +609,20 @@ class ForecastService:
         everything = grand_total.enrolled
         if picked.lengths:
             compared["camp"] = everything = compared_with_partners(rows, prior)
+        in_section = {k: [r for r in rows if SECTION_BY_TYPE.get(r.session_type) == k] for k in section_totals}
         section_totals = {
             k: _comparing(
                 total,
-                compared[k]
-                - apart_enrolled((r for r in rows if SECTION_BY_TYPE.get(r.session_type) == k), season, prior),
+                compared[k] - apart_enrolled(in_section[k], season, prior),
+                nothing=nothing_compared(in_section[k], season, prior),
             )
             for k, total in section_totals.items()
         }
-        grand_total = _comparing(grand_total, everything - apart_enrolled(rows, season, prior))
+        grand_total = _comparing(
+            grand_total,
+            everything - apart_enrolled(rows, season, prior),
+            nothing=nothing_compared(rows, season, prior),
+        )
 
         lengths: ForecastLengthTable | None = None
         if by_length:

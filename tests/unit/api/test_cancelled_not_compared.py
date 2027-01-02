@@ -28,7 +28,7 @@ from api.services.velocity_service import VelocityService
 from api.services.waitlist_service import WaitlistService
 from api.utils.cancelled import RUNNING_FILTER, RUNNING_SIGN_UPS_FILTER
 from api.utils.session_metrics import Picked
-from tests.unit.api.cancelled_seasons import CAMP, FIRST, LIVE, OVER, SECOND, TASTE, seasons
+from tests.unit.api.cancelled_seasons import CAMP, CANCELLED, FIRST, LIVE, OVER, SECOND, TASTE, seasons
 
 
 @pytest.fixture(scope="module")
@@ -128,6 +128,69 @@ async def test_forecast_of_a_mix_leaves_out_the_cancelled_one(camp: Any) -> None
     )
     total = page.grand_total
     assert (total.enrolled, total.prior_year_count, total.participants_vs_prior_year) == (600, 450, 50)
+
+
+# Everything 2025 offers was cancelled in 2024, which also ran a Session 1 that 2025 does not have: 100, and 40 beside it
+ONLY_CANCELLED = {2023: {TASTE: 90, FIRST: 400}, 2024: {TASTE: 0, FIRST: 40}, 2025: {TASTE: 100}}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("picked", [Picked(), Picked(lengths=["1-week", "3-week"])])
+async def test_forecast_shows_no_loss_where_last_year_cancelled_all_this_year_offers(
+    other_camp: Any, picked: Picked
+) -> None:
+    """Nothing is left to compare with, so a session not offered any more is no loss either (owner, Jan 1, 2027: "we'd
+    understandably have nothing to compare it to")."""
+    camp = other_camp(ONLY_CANCELLED)
+    page = await ForecastService(camp).calculate_forecast(year=2025, session_types=CAMP, picked=picked, today=OVER)
+    assert page.lengths is not None
+    assert page.lengths.total is not None
+    for total in (page.grand_total, page.section_totals["camp"], page.lengths.total):
+        assert (total.enrolled, total.prior_year_count, total.participants_vs_prior_year) == (100, 40, None)
+    assert page.grand_total.compared_enrolled is None  # nobody is compared, which is not "0 compared"
+    assert {r.length: r.participants_vs_prior_year for r in page.lengths.rows} == {"1-week": None, "3-week": None}
+
+
+@pytest.mark.asyncio
+async def test_forecast_of_the_cancelled_session_and_a_kind_shows_no_loss(other_camp: Any) -> None:
+    page = await ForecastService(other_camp(ONLY_CANCELLED)).calculate_forecast(
+        year=2025, session_types=CAMP, picked=Picked(TASTE, kinds=("main",)), today=OVER
+    )
+    for total in (page.grand_total, page.section_totals["camp"]):
+        assert (total.enrolled, total.prior_year_count, total.participants_vs_prior_year) == (100, 40, None)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("picked", [Picked(), Picked(lengths=["1-week", "3-week"])])
+async def test_a_session_that_did_not_run_this_year_compares_nothing(other_camp: Any, picked: Picked) -> None:
+    """CampMinder dropped this year's Session 2, which has nobody in it: that is no session to compare with."""
+    repo = other_camp({2024: {TASTE: 0, FIRST: 40}, 2025: {TASTE: 100, SECOND: 0}}, left=0, waiting=0)
+    repo._conn.execute("UPDATE camp_sessions SET retired_at = ? WHERE cm_id = ?", (CANCELLED, SECOND))
+    page = await ForecastService(repo).calculate_forecast(year=2025, session_types=CAMP, picked=picked, today=OVER)
+    assert page.lengths is not None
+    assert page.lengths.total is not None
+    for total in (page.grand_total, page.section_totals["camp"], page.lengths.total):
+        assert (total.enrolled, total.prior_year_count, total.participants_vs_prior_year) == (100, 40, None)
+    fill = await TodayService(repo).session_fill(2025, CAMP, picked=picked, today=LIVE)
+    assert fill.total is not None
+    assert (fill.total.prior, fill.total.compared_enrolled) == (40, None)
+
+
+@pytest.mark.asyncio
+async def test_forecast_still_counts_a_session_not_offered_beside_one_that_compares(other_camp: Any) -> None:
+    camp = other_camp({2024: {TASTE: 0, FIRST: 40, SECOND: 50}, 2025: {TASTE: 100, SECOND: 55}})
+    page = await ForecastService(camp).calculate_forecast(year=2025, session_types=CAMP, today=OVER)
+    for total in (page.grand_total, page.section_totals["camp"]):
+        assert (total.enrolled, total.prior_year_count, total.participants_vs_prior_year) == (155, 90, 55 - 90)
+
+
+@pytest.mark.asyncio
+async def test_session_fill_shows_no_loss_there_either(other_camp: Any) -> None:
+    page = await TodayService(other_camp(ONLY_CANCELLED)).session_fill(2025, CAMP, today=LIVE)
+    assert page.total is not None
+    assert (page.total.prior, page.total.compared_enrolled) == (40, None)
+    assert page.not_compared is not None
+    assert page.not_compared.nothing_left
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -352,6 +415,25 @@ async def test_geo_data_reads_no_cancelled_session(monkeypatch: pytest.MonkeyPat
     assert [collection for collection, _ in asked] == [CAMP_SESSIONS, ATTENDEES] * 2
     for collection, query in asked:
         assert (RUNNING_FILTER if collection == CAMP_SESSIONS else RUNNING_SIGN_UPS_FILTER) in query
+
+
+@pytest.mark.asyncio
+async def test_geo_data_dates_the_summer_by_every_main_session_on_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A teen program that ran beside a main session since cancelled stays on the page."""
+    filed = [
+        SimpleNamespace(cm_id=FIRST, session_type="main", start_date="2025-06-08", end_date="2025-06-14"),
+        SimpleNamespace(cm_id=SECOND, session_type="main", start_date="2025-07-06", end_date="2025-07-25"),
+        SimpleNamespace(cm_id=1000410, session_type="tli", start_date="2025-06-09", end_date="2025-06-18"),
+    ]
+    for session in filed:
+        session.parent_id, session.cancelled_at = None, CANCELLED if session.cm_id == FIRST else ""
+
+    async def page(_self: Any, _collection: str, _query: dict[str, str]) -> list[Any]:
+        return filed
+
+    monkeypatch.setattr(GeoService, "_page", page)
+    service = GeoService(MagicMock())
+    assert await service._resolve_scope_cm_ids(2025, ["main", "tli"], Picked()) == {SECOND, 1000410}
 
 
 # ---------------------------------------------------------------------------------------------------------------------

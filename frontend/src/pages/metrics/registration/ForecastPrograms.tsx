@@ -443,6 +443,7 @@ export function ForecastPrograms({
                       prior_year_count: gone.prior_year_count ?? null,
                       two_year_prior_count: gone.two_year_prior_count ?? null,
                     }}
+                    total={total}
                     read={{ year }}
                     withMax={false}
                   />

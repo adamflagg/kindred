@@ -828,6 +828,32 @@ describe('beside a season that cancelled a program (owner, Jan 1, 2027)', () => 
     expect(downloads.csv.mock.calls.at(-1)![0]).toContain(line)
   })
 
+  it('shows no loss where last year cancelled every weekend of this year', async () => {
+    serve({
+      ...PROGRAMS,
+      weekend: {
+        ...PROGRAMS.weekend,
+        rows: [{ ...WOMENS, prior_year_count: null, participants_vs_prior_year: null }],
+        not_compared: { this_year: [sweet(20)], prior: [], two_year: [] },
+        total: {
+          ...PROGRAMS.weekend.total,
+          prior_year_count: 26,
+          participants_vs_prior_year: null,
+        },
+      },
+    })
+    show()
+    const weekend = await table("Women's Weekend")
+    const gone = within(weekend)
+      .getAllByRole('row')
+      .find((r) => r.textContent.startsWith('Not offered in 2027'))!
+    expect(gone).toHaveTextContent('26---')
+    await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }))
+    const file = String(downloads.csv.mock.calls.at(-1)![0])
+    expect(file).toMatch(/Not offered in 2027.*,26,/)
+    expect(file).not.toMatch(/,26,-26,/)
+  })
+
   it('marks it in the file', async () => {
     serve(withTold({ this_year: [sweet(20)], prior: [], two_year: [] }))
     show()

@@ -19,6 +19,7 @@ import { ForecastFrame, ForecastSortHead, NoMax, type ForecastRead } from './for
 import {
   cabinLabel,
   comparedWords,
+  comparesNothing,
   outsideChange,
   outsideLabel,
   type ForecastField,
@@ -256,10 +257,13 @@ export function SessionRow({
 /** Only the prior figures: nothing this year continues these sessions, or a row above counts the camper once. */
 export function OutsideRow({
   row,
+  total,
   read,
   withMax,
 }: {
   row: ForecastOutsideRow
+  /** The section's: where it has no change, this row is no loss. */
+  total: Parameters<typeof outsideChange>[1]
   read: Pick<ForecastRead, 'year'>
   /** A session's table has a Max column; a program's has none. */
   withMax: boolean
@@ -274,13 +278,15 @@ export function OutsideRow({
         {formatCount(value)}
       </FoldedFigure>
     )
-  const change = outsideChange(row)
+  const change = outsideChange(row, total)
   return (
     <tr className={`${LOOK.rowMid} ${MUTED}`}>
       <td className={LOOK.tdMuted}>{outsideLabel(row.kind, read.year)}</td>
       <td colSpan={withMax ? 7 : 6} className={LOOK.td} />
       <td className={LOOK.tdNum}>{figure(row.prior_year_count, row.prior_parts, 1)}</td>
-      <td className={LOOK.tdNum}>{change !== null && fmtSigned(change)}</td>
+      <td className={LOOK.tdNum}>
+        {(change !== null || comparesNothing(total)) && fmtSigned(change)}
+      </td>
       <td className={LOOK.tdNum}>{figure(row.two_year_prior_count, row.two_year_parts, 2)}</td>
       <td colSpan={4} className={`hidden ${LOOK.td} lg:table-cell`} />
     </tr>
@@ -318,7 +324,7 @@ export function ForecastSessionTable({
           )),
         ])}
         {section.outside.map((row) => (
-          <OutsideRow key={row.kind} row={row} read={read} withMax />
+          <OutsideRow key={row.kind} row={row} total={section.total} read={read} withMax />
         ))}
       </tbody>
       {section.withTotal && section.total && (

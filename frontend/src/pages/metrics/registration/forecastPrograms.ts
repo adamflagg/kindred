@@ -8,7 +8,13 @@ import type {
 import { formatCount } from '../../../utils/numberFormat'
 import { seasonNamer, sessionName } from '../../../utils/sessionName'
 import type { PriorBasis } from './forecastFormat'
-import { csvLine, outsideLabel, type CsvColumns, type CsvLine } from './forecastRows'
+import {
+  comparesNothing,
+  csvLine,
+  outsideLabel,
+  type CsvColumns,
+  type CsvLine,
+} from './forecastRows'
 
 type NamedProgram = Pick<ApiProgramForecast, 'name' | 'program_type'>
 
@@ -93,7 +99,9 @@ export function programCsvRows(data: ApiForecastPrograms, columns: CsvColumns): 
             csvLine(columns, section.total.name, outsideLabel('not_offered', data.year), null, {
               prior_year_count: gone.prior_year_count ?? null,
               participants_vs_prior_year:
-                gone.prior_year_count == null ? null : -gone.prior_year_count,
+                gone.prior_year_count == null || comparesNothing(section.total)
+                  ? null
+                  : -gone.prior_year_count,
               two_year_prior_count: gone.two_year_prior_count ?? null,
             }),
           ]

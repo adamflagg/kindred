@@ -60,6 +60,7 @@ from api.services.forecast_comparison import (
     PriorSeason,
     apart_enrolled,
     compared_with_partners,
+    nothing_compared,
     of_lengths,
     outside_rows,
     total_priors,
@@ -396,7 +397,9 @@ def build_total(
     shown = of_lengths(every, sessions, lengths) if lengths else every
     return TodayTotal(
         prior=sum(priors.values()) if priors else None,
-        compared_enrolled=compared_with_partners(shown, prior) - apart_enrolled(shown, sessions, prior),
+        compared_enrolled=None
+        if nothing_compared(shown, sessions, prior)
+        else compared_with_partners(shown, prior) - apart_enrolled(shown, sessions, prior),
         outside_rows=outside_rows(
             every,
             sessions,

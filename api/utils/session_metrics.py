@@ -143,8 +143,12 @@ def get_summer_window(sessions: dict[int, Any]) -> tuple[str, str] | None:
     """Return (earliest main start_date, latest main end_date) as YYYY-MM-DD, or None.
 
     Defines the per-year "summer" span from the main camp sessions, used to gate
-    which scit/tli sessions count as summer teen programs.
+    which scit/tli sessions count as summer teen programs. Every main session on file
+    dates it, a cancelled one included (``season_sessions.running_sessions``).
     """
+    for s in sessions.values():
+        if isinstance(window := getattr(s, "summer_window", None), tuple):
+            return window
     starts: list[str] = []
     ends: list[str] = []
     for s in sessions.values():
@@ -377,10 +381,11 @@ def newest_year_with_sessions(sessions_by_year: Mapping[int, Mapping[int, Any]],
 
 
 async def fetch_summer_windows(repo: Any, years: Iterable[int]) -> dict[int, tuple[str, str] | None]:
-    """Each year's summer window from that year's ``main`` sessions, for compute_first_summer_years."""
+    """Each year's summer window, for compute_first_summer_years. The teen sessions are read along: in a year whose
+    every main session was cancelled, only they can say when its summer was (``season_sessions.running_sessions``)."""
     windows: dict[int, tuple[str, str] | None] = {}
     for year in sorted(set(years)):
-        windows[year] = get_summer_window(await repo.fetch_sessions(year, ["main"]))
+        windows[year] = get_summer_window(await repo.fetch_sessions(year, ["main", *SUMMER_TEEN_TYPES]))
     return windows
 
 

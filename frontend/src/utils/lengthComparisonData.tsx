@@ -71,23 +71,30 @@ export function buildLengthComparisonData(
 /** "2.5 weeks" to "2.5 weeks'", "1 week" to "1 week's". */
 const possessive = (words: string) => (words.endsWith('s') ? `${words}'` : `${words}'s`)
 
+/** "less 1 week's 40 with no match": what last year ran at a length whose every session of this year it cancelled. */
+export const lessNoMatch = ([length, n]: readonly [string, number]): string =>
+  `less ${possessive(lengthPhrase(length))} ${formatCount(n)} with no match`
+
 /** A figure's sign as Forecast writes it: "−10", "+24", "0". */
 const signed = (n: number) => formatSignedCount(n)
 
 /**
  * How the lengths make their change: "−10, +24 and −73, plus 2.5 weeks' 58 with no match, make −1". `changes` are the
- * lengths both seasons ran; a length only one of them ran is a gain or a loss, by its filter name.
+ * lengths both seasons ran; a length only one of them ran is a gain or a loss, by its filter name. `unmatched` are the
+ * ones this year runs too, but only in sessions last year cancelled.
  */
 export function lengthSum({
   changes,
   gains,
   losses,
+  unmatched = [],
   year,
   total,
 }: {
   changes: readonly number[]
   gains: ReadonlyArray<readonly [string, number]>
   losses: ReadonlyArray<readonly [string, number]>
+  unmatched?: ReadonlyArray<readonly [string, number]>
   year: number
   total: number
 }): string {
@@ -100,9 +107,14 @@ export function lengthSum({
       ([length, n]) =>
         `less ${possessive(lengthPhrase(length))} ${formatCount(n)} that ${String(year)} doesn't run`
     ),
+    ...unmatched.map(lessNoMatch),
   ].filter(Boolean)
   return `${parts.join(', ')}, make ${signed(total)}`
 }
+
+/** The same line where last year cancelled all this year offers: "nothing to compare, less 3 weeks' 40 with no match". */
+export const nothingButLosses = (losses: ReadonlyArray<readonly [string, number]>): string =>
+  ['nothing to compare', ...losses.map(lessNoMatch)].join(', ')
 
 /**
  * What a by-length total counts, when that is not the campers Total Enrolled counts: a camper in two sessions is in each,

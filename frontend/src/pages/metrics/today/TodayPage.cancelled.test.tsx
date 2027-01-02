@@ -193,6 +193,60 @@ describe('Today beside a season that cancelled a session', () => {
     expect(hero()).toHaveTextContent('Loading 2025')
   })
 
+  it('shows no loss in Session fill where last year cancelled all there is', () => {
+    const gone = [{ name: 'Session 1', prior: 40, folded: false }]
+    show(
+      q({
+        ...SESSIONS,
+        rows: SESSIONS.rows.slice(0, 1),
+        total: {
+          prior: 40,
+          compared_enrolled: null,
+          outside_rows: {
+            camp: [{ kind: 'not_offered', prior_year_count: 40, prior_parts: gone }],
+          },
+        },
+        headline_compared: 0,
+        lengths: {
+          rows: [
+            SESSIONS.lengths!.rows[0],
+            { length: '3-week', session_cm_ids: [], prior: 40, prior_sessions: gone },
+          ],
+        },
+        not_compared: { ...SESSIONS.not_compared, nothing_left: true },
+      })
+    )
+    const fill = screen.getByTestId('today-fill')
+    expect(fill).toHaveTextContent("nothing to compare, less 3 weeks' 40 with no match.")
+    expect(fill).not.toHaveTextContent(/▼|compared\b/)
+    for (const name of [/^1 session/, /^At Camp/, /^Not offered in 2025/])
+      expect(rowOf(name)[0]).toHaveTextContent(/— · 40/)
+  })
+
+  const STARTER = [{ name: 'Starter Camp', prior: 40, folded: false }]
+  /** Last year cancelled the only 1-week session of this year, and ran another 1-week one: 40. */
+  const week = { ...SESSIONS.lengths!.rows[0], prior: 40, prior_sessions: STARTER }
+
+  it('shows no loss on a length whose every session last year cancelled, whatever else of it ran', () => {
+    const total = { prior: 40, compared_enrolled: null, outside_rows: {} }
+    show(q({ ...SESSIONS, rows: SESSIONS.rows.slice(0, 1), total, lengths: { rows: [week] } }))
+    expect(rowOf(/^1 week/)[0]).toHaveTextContent(
+      /— · 402024: Starter Camp · Taste of Camp cancelled/
+    )
+    expect(screen.getByTestId('length-sum')).toHaveTextContent(
+      "At Camp: nothing to compare, less 1 week's 40 with no match."
+    )
+  })
+
+  it('says what such a length takes off a total that compares', () => {
+    const total = { prior: 990, compared_enrolled: 1000, outside_rows: {} }
+    show(q({ ...SESSIONS, total, lengths: { rows: [week, SESSIONS.lengths!.rows[1]] } }))
+    expect(rowOf(/^1 week/)[0]).toHaveTextContent(/— · 40/)
+    expect(screen.getByTestId('length-sum')).toHaveTextContent(
+      "At Camp: +50, less 1 week's 40 with no match, make +10."
+    )
+  })
+
   it('compares with nothing when every session of last year was cancelled', () => {
     show(
       q({
