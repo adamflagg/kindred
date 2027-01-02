@@ -238,7 +238,7 @@ export function SessionRow({
           {compared && <span className={`${ROW_WORDS} block`}>{compared}</span>}
         </>
       }
-      max={row.max == null ? <NoMax /> : formatCount(row.max)}
+      max={row.max == null ? <NoMax unread={read.maxUnread} /> : formatCount(row.max)}
       third={<Genders boys={row.enrolled_boys} girls={row.enrolled_girls} muted={muted} />}
       prior={
         read.showPrior && (

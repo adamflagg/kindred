@@ -80,8 +80,16 @@ function sortValue(row: ForecastLengthRow, field: LengthField, at: number): Sort
   }
 }
 
-function OfMax({ pct, max }: { pct: number | null; max: number | null | undefined }) {
-  if (pct === null) return <NoMax />
+function OfMax({
+  pct,
+  max,
+  unread = false,
+}: {
+  pct: number | null
+  max: number | null | undefined
+  unread?: boolean
+}) {
+  if (pct === null) return <NoMax unread={unread} />
   return (
     <>
       {String(pct)}% <span className={`${MUTED} text-xs font-normal`}>of {formatCount(max)}</span>
@@ -220,7 +228,9 @@ function LengthRow({
       )}
       <td className={num}>{fmt(row.participant_goal)}</td>
       <td className={`${strong} ${pctColor(row.pct_of_goal)}`}>{fmtPct(row.pct_of_goal)}</td>
-      <td className={num}>{ran ? <OfMax pct={filled(row)} max={row.max} /> : NO_FIGURE}</td>
+      <td className={num}>
+        {ran ? <OfMax pct={filled(row)} max={row.max} unread={read.maxUnread} /> : NO_FIGURE}
+      </td>
       {showPriorMax && (
         <td className={num}>
           {row.prior_year_count == null ? (

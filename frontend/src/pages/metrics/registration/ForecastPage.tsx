@@ -163,11 +163,15 @@ export default function ForecastPage() {
   const wholeSeason = showPrior
     ? nothingToCompare(data, { year: currentYear, otherYear: currentYear - 1 })
     : null
+  const unread = data.not_loaded ?? []
   const read: ForecastRead = {
     year: currentYear,
     priorBasis: data.prior_basis,
     showPrior,
-    hasPriorDay: !data.opening || data.prior_as_of_date != null,
+    hasPriorDay: !unread.includes('prior') && (!data.opening || data.prior_as_of_date != null),
+    // Last year's Maxes can be the ones that failed: this year's were read when any session has one
+    maxUnread: unread.includes('maxes') && data.sessions.every((s) => s.max == null),
+    pairingUnread: unread.includes('pairing'),
     picked: durations,
     // Said once for the season, never per session, when all of it was cancelled
     notCompared: wholeSeason === null ? (data.not_compared ?? {}) : {},

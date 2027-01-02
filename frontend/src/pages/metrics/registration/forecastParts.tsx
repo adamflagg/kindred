@@ -5,6 +5,7 @@ import { TABLE_LOOK, narrowSides } from '../../../kit/tableLooks'
 import { KIT_NOTES, KIT_SMALL } from '../../../kit/tokens'
 import type { ApiNotCompared } from '../../../types/api-types'
 import { maxGap } from '../../../utils/sessionMax'
+import { NO_FIGURE } from './forecastFormat'
 
 /** 14 columns with dollars in fit a 1280px screen at 6px a side; Forecast's other tables stand on the same. */
 const LOOK = narrowSides(TABLE_LOOK.figures, 'px-1.5')
@@ -15,8 +16,12 @@ export interface ForecastRead {
   readonly priorBasis: 'same_point' | 'final' | 'unavailable'
   /** MG-8: false when the season's dates can't be used: the prior columns have no comparison to show. */
   readonly showPrior: boolean
-  /** False at Day 1 of an opening last year did not have: there is no day to read last year at. */
+  /** False when last year has nothing to show: its read failed, or it is Day 1 of an opening it did not have. */
   readonly hasPriorDay: boolean
+  /** The Maxes could not be read: a blank one is not "not set". */
+  readonly maxUnread: boolean
+  /** The list that matches sessions could not be read: a session with no match is not "no match". */
+  readonly pairingUnread: boolean
   /** The session length picked. Rows of any other length are out of view. */
   readonly picked: readonly string[]
   /** By section, what a season cancelled, so nothing compares it. */
@@ -117,9 +122,9 @@ export function Joined({ items, mark }: { items: readonly ReactNode[]; mark: str
   ))
 }
 
-/** No Max typed: said in words, in no colour, never as open space (#2942). */
-export const NoMax = () => (
-  <span className="text-muted-foreground text-xs font-normal">{maxGap()}</span>
+/** No Max typed: said in words, in no colour, never as open space (#2942). A Max that could not be read is a dash. */
+export const NoMax = ({ unread }: { unread: boolean }) => (
+  <span className="text-muted-foreground text-xs font-normal">{unread ? NO_FIGURE : maxGap()}</span>
 )
 
 /** A note's lead term. */
