@@ -1048,6 +1048,23 @@ describe("last year's fees, once ticked", () => {
     ])
   })
 
+  it("give a session marked cancelled the whole-dollar fee copied into its empty box, never last year's cents", async () => {
+    backend.sessions = [
+      ...SESSIONS,
+      ...bothYears(7001, 'B*Mitzvah Year 1', 'bmitzvah'),
+      ...bothYears(7002, 'B*Mitzvah Year 2', 'bmitzvah'),
+      session(2026, 7003, 'B*Mitzvah Year 3', 'bmitzvah', { cancelled_at: MARKED_AT }),
+    ]
+    facts({ previous: [...LAST_FEES, factsPrice(7001, 900.5), factsPrice(7002, 900)] })
+    await copyFees()
+    expect(pricePuts()[0]?.map((p) => [p.cm_id, p.price])).toEqual([
+      [1001, 3400],
+      [1002, 6800],
+      [7002, 900],
+      [7003, 900],
+    ])
+  })
+
   // SCIT, TLI and B*Mitzvah each have one fee box for all their sessions. What it shows is what Copy reads: a session
   // with no fee yet, behind a box with this year's, took last year's, and if it came first the next Save spread it.
   describe('behind one shared box', () => {
