@@ -1019,6 +1019,15 @@ describe("last year's fees, once ticked", () => {
     expect(document.body.textContent).not.toContain('Marked')
   })
 
+  it('the panel says a set fee changes only on a cancelled session that shares it', async () => {
+    await open()
+    expect(
+      await screen.findByText(
+        "Fills blanks only. Nothing already set for 2026 changes, except a cancelled session's shared fee."
+      )
+    ).toBeVisible()
+  })
+
   // The server refuses cents, and one refused fee refuses the whole PUT: every other copied fee would be lost.
   it('leave a session marked cancelled alone when the fee it shares has cents', async () => {
     backend.sessions = [
@@ -1118,6 +1127,21 @@ describe("last year's fees, once ticked", () => {
     expect(screen.getByText(why)).toBeInTheDocument()
     await user.click(await copyButton())
     await waitFor(() => expect(pricePuts()[0]?.map((p) => p.cm_id)).toEqual([1001, 1002, 4001]))
+  })
+
+  it('leave out a fee with cents, say why, and carry the rest', async () => {
+    facts({ previous: [factsPrice(1001, 3400), factsPrice(1002, 6800.5)] })
+    const { user } = await open()
+    await copyButton()
+    await user.click(tick(FEES))
+    expect(screen.getByText('Not copied, set these fees yourself:')).toBeVisible()
+    expect(
+      screen.getByText("Session 2: last year's fee had cents; fees are whole dollars")
+    ).toBeVisible()
+    await user.click(await copyButton())
+    await waitFor(() =>
+      expect(pricePuts()[0]?.map((p) => [p.cm_id, p.price])).toEqual([[1001, 3400]])
+    )
   })
 
   it('names a half-filled fee even when there is no other fee to tick', async () => {

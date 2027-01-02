@@ -1062,6 +1062,67 @@ describe('buildPreview skips a half-filled Family Camp row and says why (a)', ()
   })
 })
 
+describe('buildPreview skips a fee with cents and says why', () => {
+  const match = (cm_id: number, session_type: string): SessionMatch => ({
+    currentSession: makeSession(cm_id, `Session ${cm_id}`, session_type, 2026),
+    previousSession: makeSession(cm_id, `Session ${cm_id}`, session_type, 2025),
+    matchType: 'cm_id',
+  })
+  const row = (cm_id: number, price: number | null, std: number | null, infant: number | null) => ({
+    cm_id,
+    price,
+    family_rate_standard: std,
+    family_rate_infant: infant,
+  })
+
+  // The server takes whole dollars, and one refused fee refuses every other in the PUT.
+  it('carries the whole-dollar fees, and never rounds one with cents', () => {
+    const result = buildPreview(
+      [
+        match(1001, 'main'),
+        match(1002, 'main'),
+        match(4001, 'family'),
+        match(4002, 'family'),
+        match(4003, 'family'),
+        match(4004, 'family'),
+      ],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      2026,
+      {
+        previous: [
+          row(1001, 3400, null, null),
+          row(1002, 3400.5, null, null),
+          row(4001, null, 440, 110),
+          row(4002, null, 440.25, 110),
+          row(4003, null, 440, 110.75),
+          row(4004, null, 440.25, 110.75),
+        ],
+        current: [],
+        locked: false,
+      }
+    )
+    expect(result.priceItems.map((i) => i.targetCmId)).toEqual([1001, 4001])
+    expect(result.priceSkipped).toEqual([
+      { sessionName: 'Session 1002', reason: "last year's fee had cents; fees are whole dollars" },
+      { sessionName: 'Session 4002', reason: "last year's fee had cents; fees are whole dollars" },
+      {
+        sessionName: 'Session 4003',
+        reason: "last year's infant fee had cents; fees are whole dollars",
+      },
+      {
+        sessionName: 'Session 4004',
+        reason: "last year's fee and infant fee had cents; fees are whole dollars",
+      },
+    ])
+    expect(result.summary.toCreate).toBe(2)
+  })
+})
+
 describe('buildPreview counts a budget row as set only for the goal it holds (c)', () => {
   const matches: SessionMatch[] = [
     {
