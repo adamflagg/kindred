@@ -409,7 +409,7 @@ async def fetch_typed_in_notes(behind: Collection[str], pb_client: PocketBase) -
         into = " || ".join(f'merged_into = "{pb_escape(request_id)}"' for request_id in ids)
         rows = await pb_read_all(
             pb_client.collection(BUNK_REQUESTS),
-            {"filter": f'source_field = "{SourceField.MANUAL}" && ({into})'},
+            {"filter": f'source_field = "{pb_escape(SourceField.MANUAL)}" && ({into})'},
         )
         found |= {row.merged_into: getattr(row, "parse_notes", "") or "" for row in rows}
     return found
