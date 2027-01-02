@@ -8,12 +8,14 @@ This service handles:
 
 import asyncio
 from collections import defaultdict
+from collections.abc import Collection
 from itertools import batched
 from typing import Any
 
 from fastapi import HTTPException
 from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
+from api.constants.collections import ORIGINAL_BUNK_REQUESTS
 from api.constants.filters import ACTIVE_ENROLLED_FILTER, NOT_MERGED_AWAY_FILTER
 from api.utils.age import past_ages_as_of
 from api.utils.cancelled import is_cancelled
@@ -377,6 +379,25 @@ async def fetch_lock_groups(
         logger.info(f"Lock group {group_id}: {len(person_ids)} members")
 
     return result
+
+
+async def fetch_request_answers(
+    wanted: Collection[tuple[int, str]], year: int, pb_client: PocketBase
+) -> dict[tuple[int, str], str]:
+    """The stored CampMinder answers asked for, by camper and field. One that is not stored is left out."""
+    found: dict[tuple[int, str], str] = {}
+    for campers in batched(sorted({cm_id for cm_id, _ in wanted}), 50, strict=False):
+        who = " || ".join(f"requester.cm_id = {int(cm_id)}" for cm_id in campers)
+        rows = await asyncio.to_thread(
+            pb_client.collection(ORIGINAL_BUNK_REQUESTS).get_full_list,
+            query_params={"filter": f"year = {int(year)} && ({who})", "expand": "requester"},
+        )
+        for row in rows:
+            person = (getattr(row, "expand", None) or {}).get("requester")
+            key = (getattr(person, "cm_id", 0), getattr(row, "field", ""))
+            if key in wanted:
+                found[key] = getattr(row, "content", "") or ""
+    return found
 
 
 def prepare_direct_solver_input(

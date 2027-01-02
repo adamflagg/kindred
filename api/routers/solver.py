@@ -29,12 +29,13 @@ from api.utils.retired import LIVE_FILTER
 from bunking.auth_middleware import AuthUser
 from bunking.config import ConfigLoader
 from bunking.logging_config import get_logger
+from bunking.models_v2 import DirectSolverInput
 from bunking.pb_ids import SolverRunKey
 from bunking.pocketbase_batch import BatchError, BatchTransportError
 from bunking.rbac.dependencies import require_admin, require_permission
 from bunking.rbac.permissions import Permission
 from bunking.satisfaction.bucket import is_counted_request
-from bunking.solver.impossibility import filter_immaterial_requests, validate_impossibility
+from bunking.solver.impossibility import ImpossibilityReport, filter_immaterial_requests, validate_impossibility
 from bunking.solver.planned_cabins import beds_by_area, planned_cabins, planned_cabins_warning
 
 from ..constants.collections import (
@@ -55,9 +56,15 @@ from ..schemas import (
 )
 from ..schemas.solver import SweepRequest, SweepResponse
 from ..services.camp_calendar import default_season_year
-from ..services.data_fetcher import fetch_session_data_v2, prepare_direct_solver_input
+from ..services.data_fetcher import (
+    fetch_lock_groups,
+    fetch_request_answers,
+    fetch_session_data_v2,
+    prepare_direct_solver_input,
+)
 from ..services.id_cache import IDLookupCache
-from ..services.session_context import build_session_context
+from ..services.opposed_requests import OpposedRequests, answers_to_read, find_opposed_requests
+from ..services.session_context import SessionContext, build_session_context
 from ..services.solver_runner import resolve_locked_bunk_occupants, resolve_session_relation, run_solver_task_v2
 from ..services.summer_assignment_service import DraftWrite, SummerAssignmentService
 from ..services.sweep_input_snapshot import snapshot_session_input
@@ -436,6 +443,38 @@ async def get_solver_run(
     }
 
 
+async def _opposed_requests(
+    request: SolverRequest,
+    rows: list[Any],
+    board: DirectSolverInput,
+    report: ImpossibilityReport,
+    ctx: SessionContext,
+) -> OpposedRequests:
+    """The board's requests that go against each other, with the note days and the friend groups that only the lists
+    with a pair on them need."""
+    found = find_opposed_requests(rows, board.persons, report, answers={})
+    if not found.pairs:
+        return found
+    wanted = answers_to_read(rows, board.persons, report)
+    answers = await fetch_request_answers(wanted, request.year, pb) if wanted else {}
+    groups = (
+        await fetch_lock_groups(request.scenario, request.session_cm_id, request.year, pb, ctx)
+        if request.scenario
+        else {}
+    )
+    cabin_names = {bunk.campminder_id: bunk.name for bunk in board.bunks}
+    return find_opposed_requests(
+        rows,
+        board.persons,
+        report,
+        answers=answers,
+        friend_groups=groups.values(),
+        cabin_of={
+            a.person_cm_id: cabin_names[a.bunk_cm_id] for a in board.existing_assignments if a.bunk_cm_id in cabin_names
+        },
+    )
+
+
 @router.post("/solver/pre-validate")
 async def pre_validate_solver(
     request: SolverRequest, user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE))
@@ -474,6 +513,7 @@ async def pre_validate_solver(
 
         # --- Impossibility detection (delegates to shared predicate registry) ---
         report = validate_impossibility(solver_input, config_service)
+        opposed = await _opposed_requests(request, requests_data, solver_input, report, ctx)
         # Filter IMMATERIAL_PARENT entries — staff treat these as background noise,
         # not actionable signals (Group 65 #1537).
         report = filter_immaterial_requests(report)
@@ -522,9 +562,6 @@ async def pre_validate_solver(
             errors.append("Session has no bunks configured.")
         if total_campers == 0:
             errors.append("Session has no campers.")
-
-        if report.affected_campers > 0:
-            warnings.append(f"{report.affected_campers} camper(s) have one or more requests that cannot be honored.")
 
         # --- Session breakdown (fetch session names for UI display) ---
         attendees_by_session: defaultdict[int, int] = defaultdict(int)
@@ -575,6 +612,8 @@ async def pre_validate_solver(
             # and crashed the modal. Keep the dataclass as the single source of
             # truth for the response shape.
             "impossibility_report": asdict(report),
+            # Requests that go against each other. A list of its own: what the report holds is thrown out of a run.
+            "opposed_requests": asdict(opposed),
             "session_breakdown": session_breakdown,
             "related_sessions": ctx.related_session_ids,
         }
