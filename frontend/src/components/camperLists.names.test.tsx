@@ -3,10 +3,12 @@
  * a full name finds a camper who has a nickname, a name keeps its own capitals, and a nickname that only repeats the
  * first name is left out. Fictional names only.
  */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { createWrapper } from '../test/testUtils'
+import { everyReadIn } from '../test/everyReadIn'
 import type { Camper } from '../types/app-types'
 
 const SESSION = {
@@ -93,8 +95,16 @@ const LISTS = [
 describe.each(LISTS)('%s', (_name, brunoCalledRook, list) => {
   const open = async (...campers: Camper[]) => {
     state.campers = campers
-    render(list(campers), { wrapper: createWrapper() })
-    await waitFor(() => expect(rows()).toHaveLength(campers.length))
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>{list(campers)}</MemoryRouter>
+      </QueryClientProvider>
+    )
+    // Both lists hold their rows back for 100 ms. This timer starts after theirs, so it also ends after it.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)))
+    await everyReadIn(client)
+    expect(rows()).toHaveLength(campers.length)
   }
   const type = (value: string) =>
     fireEvent.change(screen.getByPlaceholderText('Search campers...'), { target: { value } })
