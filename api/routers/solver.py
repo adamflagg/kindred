@@ -17,10 +17,10 @@ from dataclasses import asdict
 from datetime import UTC, datetime
 from itertools import batched
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 from uuid import uuid4
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
 from api.constants.paging import PB_PAGE_SIZE
@@ -54,7 +54,7 @@ from ..schemas import (
     SolverRequest,
     SolverResponse,
 )
-from ..schemas.solver import SweepRequest, SweepResponse
+from ..schemas.solver import LeavePairRequest, LeftPairKey, LeftPairResponse, SweepRequest, SweepResponse
 from ..services.camp_calendar import default_season_year
 from ..services.data_fetcher import (
     fetch_lock_groups,
@@ -63,6 +63,7 @@ from ..services.data_fetcher import (
     prepare_direct_solver_input,
 )
 from ..services.id_cache import IDLookupCache
+from ..services.left_pairs import fetch_left_pairs, forget_left_pair, leave_pair
 from ..services.opposed_requests import OpposedRequests, answers_to_read, find_opposed_requests
 from ..services.session_context import SessionContext, build_session_context
 from ..services.solver_runner import resolve_locked_bunk_occupants, resolve_session_relation, run_solver_task_v2
@@ -473,7 +474,33 @@ async def _opposed_requests(
             a.person_cm_id: cabin_names[a.bunk_cm_id] for a in board.existing_assignments if a.bunk_cm_id in cabin_names
         },
         locked={cm_id for campers in board.locked_bunks.values() for cm_id in campers},
+        left_pairs=await fetch_left_pairs(pb, session_cm_id=request.session_cm_id, year=request.year),
     )
+
+
+@router.put("/solver/left-pairs", response_model=LeftPairResponse)
+async def leave_both(
+    request: LeavePairRequest, user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE))
+) -> LeftPairResponse:
+    """Pre-Check's "Leave both": the pair stops asking until one side says something else. No request changes."""
+    name = user.display_name or user.username or user.email
+    left = await leave_pair(
+        pb,
+        session_cm_id=request.session_cm_id,
+        year=request.year,
+        campers=request.camper_cm_ids,
+        said=request.said,
+        by=name,
+    )
+    return LeftPairResponse(by=left.by, day=left.day, is_yours=left.by == name[:200])
+
+
+@router.delete("/solver/left-pairs", status_code=204)
+async def undo_leave_both(
+    pair: Annotated[LeftPairKey, Query()], user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE))
+) -> None:
+    """Undo of "Leave both": the pair asks again."""
+    await forget_left_pair(pb, session_cm_id=pair.session_cm_id, year=pair.year, campers=pair.camper_cm_ids)
 
 
 @router.post("/solver/pre-validate")

@@ -58,6 +58,8 @@ export function makePair(over: Partial<OpposedPair> = {}): OpposedPair {
     code: 'hard_apart',
     to_settle: true,
     friend_group: null,
+    said: 'a'.repeat(64),
+    left: null,
     ...over,
   }
 }

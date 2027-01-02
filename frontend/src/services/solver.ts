@@ -150,6 +150,22 @@ export interface OpposedPair {
   to_settle: boolean
   /** How many campers are in the friend group that holds both. */
   friend_group: number | null
+  /** A code over what both sides say now. It goes back with "Leave both". */
+  said: string
+  /** Staff left the pair as it is, and both sides still say the same. `day` is "2026-06-12". */
+  left: PairLeft | null
+}
+
+export interface PairLeft {
+  by: string
+  day: string | null
+}
+
+/** Two campers on one session's board in one season. */
+export interface LeftPairKey {
+  sessionCmId: number
+  year: number
+  campers: number[]
 }
 
 export interface OpposedAges {
@@ -661,6 +677,35 @@ export const solverService = {
       console.error('Pre-validation error:', error)
       throw error
     }
+  },
+
+  /** "Leave both": the pair stops asking until one side says something else than `said`. */
+  async leavePair(
+    { sessionCmId, year, campers, said }: LeftPairKey & { said: string },
+    fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>
+  ): Promise<PairLeft & { is_yours: boolean }> {
+    const response = await fetchWithAuth(`${SOLVER_API_URL}/solver/left-pairs`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ session_cm_id: sessionCmId, year, camper_cm_ids: campers, said }),
+    })
+    if (!response.ok) throw await toApiError(response, 'Failed to leave the pair', ApiError)
+    return (await response.json()) as PairLeft & { is_yours: boolean }
+  },
+
+  /** Undo of "Leave both": the pair asks again. */
+  async undoLeavePair(
+    { sessionCmId, year, campers }: LeftPairKey,
+    fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>
+  ): Promise<void> {
+    const pair = new URLSearchParams({ session_cm_id: String(sessionCmId), year: String(year) })
+    for (const camper of campers) pair.append('camper_cm_ids', String(camper))
+    const response = await fetchWithAuth(`${SOLVER_API_URL}/solver/left-pairs?${pair.toString()}`, {
+      method: 'DELETE',
+    })
+    if (!response.ok) throw await toApiError(response, 'Failed to undo', ApiError)
   },
 
   // Update assignment in a scenario (draft mode)

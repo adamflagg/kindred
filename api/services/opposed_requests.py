@@ -8,6 +8,7 @@ narrow on purpose; this list may be wide, because nothing it finds changes who i
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from collections import defaultdict
@@ -22,7 +23,7 @@ from bunking.satisfaction.bucket import compute_material_request_ids
 from bunking.satisfaction.request_registry import is_hard_separation
 from bunking.solver.impossibility import ImpossibilityReport
 from bunking.sync.bunk_request_processor.services.staff_note_parser import parse_multi_staff_notes
-from bunking.sync.bunk_request_processor.shared.constants import SourceField
+from bunking.sync.bunk_request_processor.shared.constants import SourceField, strip_na_prefix
 
 TOGETHER = "bunk_with"
 APART = "not_bunk_with"
@@ -34,6 +35,8 @@ _STAMP = re.compile(r"([A-Za-z]{3})[a-z]*\s+(\d{1,2})\s+(\d{4})(?:\s+(\d{1,2}:\d
 
 # (the camper asked about, the field): one answer as CampMinder holds it.
 AnswerKey = tuple[int, str]
+# Two campers, the lower id first.
+CamperPair = tuple[int, int]
 
 
 @dataclass
@@ -75,6 +78,21 @@ class Side:
     staff_touched: bool
 
 
+@dataclass(frozen=True)
+class Left:
+    """Who left a pair as it is, and the West Coast day."""
+
+    by: str
+    day: str | None
+
+
+@dataclass(frozen=True)
+class LeftPair(Left):
+    """A stored decision to leave a pair as it is. It holds as long as both sides say what they said then."""
+
+    said: str
+
+
 @dataclass
 class OpposedPair:
     campers: list[OpposedCamper]
@@ -85,6 +103,10 @@ class OpposedPair:
     to_settle: bool
     # How many campers the friend group has that holds both.
     friend_group: int | None
+    # What the two sides say, see `_said`. Stored with "Leave both".
+    said: str
+    # Staff left it as it is, and nothing but a note has changed since.
+    left: Left | None
 
 
 @dataclass
@@ -223,6 +245,40 @@ def _side(row: Any, stored: Mapping[AnswerKey, str], unused: Collection[str]) ->
     )
 
 
+def _words(answer: Answer) -> str:
+    """An answer's words for `_said`: without what differs between two readings of the same answer."""
+    if answer.source_field == SourceField.MANUAL:
+        return ""
+    words = " ".join(answer.text.split())
+    if answer.source_field == SourceField.BUNK_REQUEST_FORM:
+        # A request's own text has lost the form's "N/A," already, the stored answer of a merged one has not.
+        words = strip_na_prefix(words) or words
+    return words.casefold()
+
+
+def _said(sides: Iterable[Side]) -> str:
+    """What the two sides say, as one short code: the same answers read again give the same one.
+
+    Its parts are every answer that is not a note: the camper asked about, together or apart, the field, the words.
+    Not in it is what reading an answer again can change: ids, days, the marked part, how many requests were made or
+    merged, their order, spaces and letter case. A note is advice, so it never counts. A request typed by staff has no
+    words of theirs. A code and not the words, so that no family's words stand in one more table.
+    """
+    said = {
+        (side.requester_cm_id, side.request_type, answer.source_field, _words(answer))
+        for side in sides
+        for answer in side.answers
+        if answer.source_field not in _NOTES
+    }
+    return hashlib.sha256(json.dumps(sorted(said)).encode()).hexdigest()
+
+
+def _left(campers: Collection[int], said: str, left_pairs: Mapping[CamperPair, LeftPair]) -> Left | None:
+    low, high = sorted(campers)
+    kept = left_pairs.get((low, high))
+    return Left(kept.by, kept.day) if kept and kept.said == said else None
+
+
 def _pair_code(pair: Sequence[Any], unused: Collection[str], locked: Collection[int]) -> str:
     """What Optimize does with the pair, by the field the solver itself goes by. The first that fits."""
     apart = [row for row in pair if row.request_type == APART]
@@ -263,11 +319,13 @@ def find_opposed_requests(
     friend_groups: Iterable[Collection[int]] = (),
     cabin_of: Mapping[int, str] | None = None,
     locked: Collection[int] = (),
+    left_pairs: Mapping[CamperPair, LeftPair] | None = None,
 ) -> OpposedRequests:
     """One entry per pair of campers, however many requests, and one per camper asked older and younger.
 
     ``requests`` are the raw request rows of the board. ``report`` is the whole one, before
-    `filter_immaterial_requests`. ``answers`` holds what `answers_to_read` names, ``locked`` the campers in locked cabins.
+    `filter_immaterial_requests`. ``answers`` holds what `answers_to_read` names, ``locked`` the campers in locked cabins,
+    ``left_pairs`` what staff left as it is on this board, in any scenario.
     """
     roster = {p.campminder_person_id: p for p in persons}
     cabins = cabin_of or {}
@@ -286,13 +344,17 @@ def find_opposed_requests(
         both = {row.requester_id for row in pair} | {row.requestee_id for row in pair}
         # The camper on whose record most of it stands comes first.
         campers = sorted((camper(c) for c in both), key=lambda c: (-asks.count(c.cm_id), c.grade, c.name))
+        sides = [_side(row, answers, unused) for row in sorted(pair, key=lambda r: r.request_type == APART)]
+        said = _said(sides)
         pairs.append(
             OpposedPair(
                 campers=campers,
-                sides=[_side(row, answers, unused) for row in sorted(pair, key=lambda r: r.request_type == APART)],
+                sides=sides,
                 code=_pair_code(pair, unused, locked),
                 to_settle=any(set(_fields(row)) - _NOTES for row in pair if row.request_type == APART),
                 friend_group=next((len(group) for group in groups if both <= group), None),
+                said=said,
+                left=_left(both, said, left_pairs or {}),
             )
         )
     pairs.sort(key=lambda p: (_ORDER.index(p.code), min(c.grade for c in p.campers), [c.name for c in p.campers]))

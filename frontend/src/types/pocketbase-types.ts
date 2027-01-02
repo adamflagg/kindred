@@ -76,6 +76,7 @@ export const Collections = {
   JotformAnswers: 'jotform_answers',
   JotformForms: 'jotform_forms',
   JotformSubmissions: 'jotform_submissions',
+  LeftPairs: 'left_pairs',
   LockedGroupMembers: 'locked_group_members',
   LockedGroups: 'locked_groups',
   LodgingAreas: 'lodging_areas',
@@ -1941,6 +1942,18 @@ export type JotformSubmissionsRecord = {
   year: number
 }
 
+export type LeftPairsRecord = {
+  created: IsoAutoDateString
+  high_person_cm_id: number
+  id: string
+  left_by?: string
+  low_person_cm_id: number
+  said: string
+  session_cm_id: number
+  updated: IsoAutoDateString
+  year: number
+}
+
 export type LockedGroupMembersRecord = {
   added_by?: string
   attendee: RecordIdString
@@ -3101,6 +3114,8 @@ export type JotformFormsResponse<
   BaseSystemFields<Texpand>
 export type JotformSubmissionsResponse<Texpand = unknown> = Required<JotformSubmissionsRecord> &
   BaseSystemFields<Texpand>
+export type LeftPairsResponse<Texpand = unknown> = Required<LeftPairsRecord> &
+  BaseSystemFields<Texpand>
 export type LockedGroupMembersResponse<Texpand = unknown> = Required<LockedGroupMembersRecord> &
   BaseSystemFields<Texpand>
 export type LockedGroupsResponse<Texpand = unknown> = Required<LockedGroupsRecord> &
@@ -3292,6 +3307,7 @@ export type CollectionRecords = {
   jotform_answers: JotformAnswersRecord
   jotform_forms: JotformFormsRecord
   jotform_submissions: JotformSubmissionsRecord
+  left_pairs: LeftPairsRecord
   locked_group_members: LockedGroupMembersRecord
   locked_groups: LockedGroupsRecord
   lodging_areas: LodgingAreasRecord
@@ -3410,6 +3426,7 @@ export type CollectionResponses = {
   jotform_answers: JotformAnswersResponse
   jotform_forms: JotformFormsResponse
   jotform_submissions: JotformSubmissionsResponse
+  left_pairs: LeftPairsResponse
   locked_group_members: LockedGroupMembersResponse
   locked_groups: LockedGroupsResponse
   lodging_areas: LodgingAreasResponse

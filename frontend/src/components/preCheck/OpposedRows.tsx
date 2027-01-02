@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { CheckCircle2, ChevronRight, Heart, Undo2 } from 'lucide-react'
 import { Permission } from '../../constants/permissions'
 import { usePermissions } from '../../hooks/usePermissions'
-import type { PreCheckActions, SettledPair } from '../../hooks/usePreCheck'
+import { pairKey, type PreCheckActions, type SettledPair } from '../../hooks/usePreCheck'
 import type { OpposedAges, OpposedCamper, OpposedPair, OpposedSide } from '../../services/solver'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
 import { Chip } from '../../kit/Chip'
@@ -14,6 +14,7 @@ import {
   ageSource,
   agesSentence,
   answerLabel,
+  leftWords,
   onlyNotes,
   optimizeSentence,
   settledWords,
@@ -57,6 +58,12 @@ const TogetherMark = () => (
     className="text-forest-600 dark:text-forest-300 flex-none fill-current"
   />
 )
+
+const ANSWERED: Record<PairAnswer, string> = {
+  bunk_with: 'Together',
+  not_bunk_with: 'Apart',
+  left: 'Left both',
+}
 
 const names = (pair: OpposedPair) => pair.campers.map((camper) => camper.name).join(' and ')
 
@@ -134,23 +141,16 @@ function SettleButtons({ pair, actions }: { pair: OpposedPair; actions: PreCheck
       disabled={actions.savingKey !== null}
       onClick={() => actions.settle(pair, answer)}
     >
-      {answer === 'bunk_with' ? (
-        <>
-          <TogetherMark />
-          Together
-        </>
-      ) : (
-        <>
-          <ApartMark />
-          Apart
-        </>
-      )}
+      {answer === 'bunk_with' && <TogetherMark />}
+      {answer === 'not_bunk_with' && <ApartMark />}
+      {answer === 'left' ? 'Leave both' : ANSWERED[answer]}
     </button>
   )
   return (
     <span className="flex flex-none gap-1.5">
       {button('bunk_with')}
       {button('not_bunk_with')}
+      {button('left')}
     </span>
   )
 }
@@ -241,28 +241,42 @@ export function NoteRow(props: RowProps) {
   )
 }
 
-/** What staff answered, in the place the pair had. */
-export function SettledRow({ done, actions }: { done: SettledPair; actions: PreCheckActions }) {
+/** What staff answered, in the place the pair had. One left as it is stands here in every later check too. */
+export function SettledRow({
+  done,
+  year,
+  actions,
+}: {
+  done: SettledPair
+  year: number
+  actions: PreCheckActions | undefined
+}) {
+  const { hasPermission } = usePermissions()
+  const isJustNow = actions?.leftHere.includes(pairKey(done.pair)) ?? false
   const warning = warningSentence(done.pair, done.answer)
   return (
     <div className={`px-4 py-2 ${LINE}`}>
       <div className="flex items-center gap-2">
         <CheckCircle2 className="text-forest-600 dark:text-forest-300 h-4 w-4 flex-none" />
         <span className="text-foreground min-w-0">
-          <span className="font-medium">
-            {`${names(done.pair)}: ${done.answer === 'bunk_with' ? 'Together' : 'Apart'}.`}
-          </span>{' '}
-          <span className="text-muted-foreground">{settledWords(done.pair, done.answer)}</span>
+          <span className="font-medium">{`${names(done.pair)}: ${ANSWERED[done.answer]}.`}</span>{' '}
+          <span className="text-muted-foreground">
+            {done.answer === 'left'
+              ? leftWords(done.pair, isJustNow, year)
+              : settledWords(done.pair, done.answer)}
+          </span>
         </span>
-        <button
-          type="button"
-          className={`${KIT_LINK_SM} ml-auto inline-flex flex-none items-center gap-1`}
-          disabled={actions.savingKey !== null}
-          onClick={() => actions.undo(done)}
-        >
-          <Undo2 className="h-3 w-3" />
-          Undo
-        </button>
+        {actions && hasPermission(Permission.BUNKING_MANAGE) && (
+          <button
+            type="button"
+            className={`${KIT_LINK_SM} ml-auto inline-flex flex-none items-center gap-1`}
+            disabled={actions.savingKey !== null}
+            onClick={() => actions.undo(done)}
+          >
+            <Undo2 className="h-3 w-3" />
+            Undo
+          </button>
+        )}
       </div>
       {warning && <p className={`${KIT_WARN_INK} pl-6 text-[13px]`}>{warning}</p>}
     </div>

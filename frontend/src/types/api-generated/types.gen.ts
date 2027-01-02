@@ -10894,6 +10894,32 @@ export type LeaveLineIn = {
 }
 
 /**
+ * LeavePairRequest
+ *
+ * "Leave both" in Pre-Check.
+ */
+export type LeavePairRequest = {
+  /**
+   * Session Cm Id
+   */
+  session_cm_id: number
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * Camper Cm Ids
+   */
+  camper_cm_ids: [number, number]
+  /**
+   * Said
+   *
+   * The pair's `said` in the reply staff were looking at
+   */
+  said: string
+}
+
+/**
  * LedgerFamilyOut
  */
 export type LedgerFamilyOut = {
@@ -11080,6 +11106,28 @@ export type LedgerTicksOut = {
    * Lowered
    */
   lowered?: number
+}
+
+/**
+ * LeftPairResponse
+ *
+ * Who left the pair as it is, and the West Coast day.
+ */
+export type LeftPairResponse = {
+  /**
+   * By
+   */
+  by: string
+  /**
+   * Day
+   */
+  day: string | null
+  /**
+   * Is Yours
+   *
+   * False when somebody else had left it first, with the same answers
+   */
+  is_yours: boolean
 }
 
 /**
@@ -26019,6 +26067,73 @@ export type GetSolverRunApiSolverRunRunIdGetResponses = {
 
 export type GetSolverRunApiSolverRunRunIdGetResponse =
   GetSolverRunApiSolverRunRunIdGetResponses[keyof GetSolverRunApiSolverRunRunIdGetResponses]
+
+export type UndoLeaveBothApiSolverLeftPairsDeleteData = {
+  body?: never
+  path?: never
+  query: {
+    /**
+     * Session Cm Id
+     */
+    session_cm_id: number
+    /**
+     * Year
+     */
+    year: number
+    /**
+     * Camper Cm Ids
+     */
+    camper_cm_ids: [number, number]
+  }
+  url: '/api/solver/left-pairs'
+}
+
+export type UndoLeaveBothApiSolverLeftPairsDeleteErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type UndoLeaveBothApiSolverLeftPairsDeleteError =
+  UndoLeaveBothApiSolverLeftPairsDeleteErrors[keyof UndoLeaveBothApiSolverLeftPairsDeleteErrors]
+
+export type UndoLeaveBothApiSolverLeftPairsDeleteResponses = {
+  /**
+   * Successful Response
+   */
+  204: void
+}
+
+export type UndoLeaveBothApiSolverLeftPairsDeleteResponse =
+  UndoLeaveBothApiSolverLeftPairsDeleteResponses[keyof UndoLeaveBothApiSolverLeftPairsDeleteResponses]
+
+export type LeaveBothApiSolverLeftPairsPutData = {
+  body: LeavePairRequest
+  path?: never
+  query?: never
+  url: '/api/solver/left-pairs'
+}
+
+export type LeaveBothApiSolverLeftPairsPutErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type LeaveBothApiSolverLeftPairsPutError =
+  LeaveBothApiSolverLeftPairsPutErrors[keyof LeaveBothApiSolverLeftPairsPutErrors]
+
+export type LeaveBothApiSolverLeftPairsPutResponses = {
+  /**
+   * Successful Response
+   */
+  200: LeftPairResponse
+}
+
+export type LeaveBothApiSolverLeftPairsPutResponse =
+  LeaveBothApiSolverLeftPairsPutResponses[keyof LeaveBothApiSolverLeftPairsPutResponses]
 
 export type PreValidateSolverApiSolverPreValidatePostData = {
   body: SolverRequest

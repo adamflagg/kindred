@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useApiWithAuth } from './useApiWithAuth'
 import { pb } from '../lib/pocketbase'
 import { solverService } from '../services/solver'
-import type { OpposedPair, PreCheckCacheValue } from '../services/solver'
+import type { OpposedPair, PairLeft, PreCheckCacheValue } from '../services/solver'
 import { declinedSides, type PairAnswer } from '../components/preCheck/opposedWords'
 import { checkFailureWords } from '../utils/checkFailure'
 import { invalidateRequestQueries, queryKeys } from '../utils/queryKeys'
@@ -21,6 +21,8 @@ export interface SettledPair {
 export interface PreCheckActions {
   year: number
   settled: SettledPair[]
+  /** The pairs left as they are in this window, by `pairKey`. Who left any other one stands on the pair. */
+  leftHere: string[]
   /** The pairs whose answer or Undo is being saved. */
   savingKey: string | null
   settle: (pair: OpposedPair, answer: PairAnswer) => void
@@ -45,9 +47,11 @@ interface ShownPair {
   done?: SettledPair
 }
 
-/** The list as shown: the pairs that wait, with each settled one where it stood. */
-export function pairsShown(waiting: OpposedPair[], settled: SettledPair[]): ShownPair[] {
-  const rows: ShownPair[] = waiting.map((pair) => ({ pair }))
+/** The list as shown: the pairs of the answer, one left as it is being done, with each settled one where it stood. */
+export function pairsShown(pairs: OpposedPair[], settled: SettledPair[]): ShownPair[] {
+  const rows: ShownPair[] = pairs.map((pair, at) =>
+    pair.left ? { pair, done: { pair, answer: 'left', at } } : { pair }
+  )
   for (const done of [...settled].sort((a, b) => a.at - b.at))
     rows.splice(done.at, 0, { pair: done.pair, done })
   return rows
@@ -64,6 +68,7 @@ interface Board {
 interface Answer {
   results: PreCheckCacheValue
   settled: SettledPair[]
+  leftHere: string[]
 }
 
 function withPairs(results: PreCheckCacheValue, pairs: OpposedPair[]): PreCheckCacheValue {
@@ -114,7 +119,7 @@ export function usePreCheck({ sessionCmId, year, scenarioId, lockedBunkCmIds, on
       if (results) {
         setRecheckFailed(null)
         isOpen.current = true
-        setAnswer({ results, settled: [] })
+        setAnswer({ results, settled: [], leftHere: [] })
       }
     } catch (err) {
       console.error('Pre-validation failed:', err)
@@ -137,6 +142,7 @@ export function usePreCheck({ sessionCmId, year, scenarioId, lockedBunkCmIds, on
         results,
         // One that is still there, or there again, waits for an answer.
         settled: (shown?.settled ?? []).filter(({ pair }) => !live.has(pairKey(pair))),
+        leftHere: shown?.leftHere ?? [],
       }))
     } catch (err) {
       console.error('Pre-validation failed:', err)
@@ -159,7 +165,17 @@ export function usePreCheck({ sessionCmId, year, scenarioId, lockedBunkCmIds, on
   }
 
   const save = useMutation({
-    mutationFn: async ({ pair, answer: kept, undo }: SettledPair & { undo: boolean }) => {
+    mutationFn: async ({
+      pair,
+      answer: kept,
+      undo,
+    }: SettledPair & { undo: boolean }): Promise<(PairLeft & { is_yours: boolean }) | null> => {
+      if (kept === 'left') {
+        const key = { sessionCmId, year, campers: pair.campers.map((camper) => camper.cm_id) }
+        if (!undo) return solverService.leavePair({ ...key, said: pair.said }, fetchWithAuth)
+        await solverService.undoLeavePair(key, fetchWithAuth)
+        return null
+      }
       // All of the pair's requests or none.
       const batch = pb.createBatch()
       for (const side of declinedSides(pair, kept)) {
@@ -175,31 +191,51 @@ export function usePreCheck({ sessionCmId, year, scenarioId, lockedBunkCmIds, on
           )
       }
       await batch.send()
+      return null
     },
-    onSuccess: (_saved, { undo, ...done }) => {
+    onSuccess: (left, { undo, ...done }) => {
       const key = pairKey(done.pair)
       setAnswer((shown) => {
         if (!shown) return shown
         const pairs = shown.results.opposed_requests?.pairs ?? []
+        if (done.answer === 'left')
+          return {
+            ...shown,
+            results: withPairs(
+              shown.results,
+              pairs.map((pair) => (pairKey(pair) === key ? { ...pair, left } : pair))
+            ),
+            leftHere: [
+              ...shown.leftHere.filter((one) => one !== key),
+              ...(left?.is_yours ? [key] : []),
+            ],
+          }
         const others = pairs.filter((pair) => pairKey(pair) !== key)
         const settled = shown.settled.filter(({ pair }) => pairKey(pair) !== key)
-        if (!undo) return { results: withPairs(shown.results, others), settled: [...settled, done] }
+        if (!undo)
+          return {
+            ...shown,
+            results: withPairs(shown.results, others),
+            settled: [...settled, done],
+          }
         const back = pairsShown(others, [...settled, done])
-          .filter((row) => !row.done || row.done === done)
+          .filter((row) => !row.done || row.done === done || row.pair.left)
           .map((row) => row.pair)
-        return { results: withPairs(shown.results, back), settled }
+        return { ...shown, results: withPairs(shown.results, back), settled }
       })
     },
-    onError: (error, { undo }) => {
+    onError: (error, { undo, answer: kept }) => {
       console.error('Failed to settle a pair:', error)
-      // No answer at all (the SDK's status 0): it may still have been saved. The read below tells.
-      const unanswered = (error as { status?: unknown }).status === 0
+      // No answer at all (the SDK's status 0, fetch's TypeError): it may still have been saved. The read below tells.
+      const unanswered = (error as { status?: unknown }).status === 0 || error instanceof TypeError
       toast.error(
         unanswered
           ? 'Lost the connection while saving. Check the pair before trying again.'
           : undo
             ? 'Failed to undo'
-            : 'Failed to update the requests'
+            : kept === 'left'
+              ? 'Failed to save'
+              : 'Failed to update the requests'
       )
     },
     onSettled: () => {
@@ -221,6 +257,7 @@ export function usePreCheck({ sessionCmId, year, scenarioId, lockedBunkCmIds, on
     actions: {
       year,
       settled: answer?.settled ?? [],
+      leftHere: answer?.leftHere ?? [],
       savingKey: save.isPending ? pairKey(save.variables.pair) : null,
       settle: (pair, kept) => {
         const waiting = answer?.results.opposed_requests?.pairs ?? []

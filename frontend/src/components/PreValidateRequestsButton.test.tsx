@@ -8,13 +8,21 @@ const mocks = vi.hoisted(() => ({
   check: vi.fn(),
   update: vi.fn(),
   send: vi.fn(),
+  leave: vi.fn(),
+  undoLeave: vi.fn(),
   toastError: vi.fn(),
   canManage: { value: true },
   fetchWithAuth: vi.fn(),
 }))
 /** A save of the window with all requests, which can end after that window was closed. */
 const saved = vi.hoisted(() => ({ now: undefined as ((requestId: string) => void) | undefined }))
-vi.mock('../services/solver', () => ({ solverService: { preValidateRequests: mocks.check } }))
+vi.mock('../services/solver', () => ({
+  solverService: {
+    preValidateRequests: mocks.check,
+    leavePair: mocks.leave,
+    undoLeavePair: mocks.undoLeave,
+  },
+}))
 vi.mock('../hooks/useApiWithAuth', () => ({
   useApiWithAuth: () => ({ fetchWithAuth: mocks.fetchWithAuth }),
 }))
@@ -256,6 +264,116 @@ describe('an answer', () => {
     await act(async () => oldRead(reply([makePair()])))
     expect(await screen.findByText(/No conflicts found/)).toBeInTheDocument()
     expect(mocks.check).toHaveBeenCalledTimes(3)
+  })
+})
+
+describe('Leave both', () => {
+  const left = { by: 'Robin Thistlewood', day: '2026-06-03' }
+  const open_ = makePair({ code: 'one_of_two' })
+  const board = { sessionCmId: 1000001, year: 2026, campers: [11, 12] }
+
+  it('changes no request: the pair stops asking, at its place, and the server is told what it said', async () => {
+    mocks.leave.mockResolvedValue({ ...left, is_yours: true })
+    const other = makePair({ campers: [TOBIAS, { ...WALTER, cm_id: 13, name: 'Stellan Huckaby' }] })
+    await open(reply([open_, other]), reply([{ ...open_, left }, other]))
+    await userEvent.click(within(row(PAIR)).getByRole('button', { name: 'Leave both' }))
+    const line = await screen.findByText(/Walter Ravenscroft: Left both\./)
+    expect(mocks.leave).toHaveBeenCalledExactlyOnceWith(
+      { ...board, said: open_.said },
+      mocks.fetchWithAuth
+    )
+    expect(mocks.send).not.toHaveBeenCalled()
+    await waitFor(() => expect(mocks.check).toHaveBeenCalledTimes(2))
+    expect(line.parentElement).toHaveTextContent('Left both. Just now by you.')
+    expect(line.compareDocumentPosition(row(/Stellan/))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(head()).toHaveTextContent('1 pair to settle')
+  })
+
+  it('names the colleague who left it first, while this window was open', async () => {
+    mocks.leave.mockResolvedValue({ ...left, is_yours: false })
+    await open(reply([open_]), reply([{ ...open_, left }]))
+    await userEvent.click(within(row(PAIR)).getByRole('button', { name: 'Leave both' }))
+    const line = await screen.findByText(/Walter Ravenscroft: Left both\./)
+    await waitFor(() => expect(mocks.check).toHaveBeenCalledTimes(2))
+    expect(line.parentElement).toHaveTextContent('Left both. By Robin Thistlewood, Jun 3.')
+  })
+
+  it('a pair left earlier says who and when, and does not count', async () => {
+    await open(reply([{ ...open_, left }]))
+    expect(screen.queryByRole('group', { name: PAIR })).toBeNull()
+    expect(screen.getByText(/Walter Ravenscroft: Left both\./).parentElement).toHaveTextContent(
+      'Left both. By Robin Thistlewood, Jun 3.'
+    )
+    expect(head()).toHaveTextContent('Ready to Run!')
+    expect(head()).toHaveTextContent('1 pair settled')
+  })
+
+  it("one left against staff's line keeps its warning", async () => {
+    await open(reply([makePair({ left })]))
+    expect(screen.getByText(WARN)).toBeVisible()
+    expect(head()).toHaveTextContent('Ready to Run, with a warning')
+    expect(head()).toHaveTextContent('See the line under the pair left as it is')
+  })
+
+  it('Undo makes the pair wait again, whoever left it', async () => {
+    mocks.undoLeave.mockResolvedValue(undefined)
+    await open(reply([{ ...open_, left }]), reply([open_]))
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(row(PAIR)).toBeInTheDocument())
+    expect(mocks.undoLeave).toHaveBeenCalledExactlyOnceWith(board, mocks.fetchWithAuth)
+    expect(mocks.send).not.toHaveBeenCalled()
+    expect(head()).toHaveTextContent('1 pair to settle')
+  })
+
+  it('waits again at once when an answer changed since the window was opened', async () => {
+    mocks.leave.mockResolvedValue({ ...left, is_yours: true })
+    await open(reply([open_]), reply([{ ...open_, said: 'b'.repeat(64) }]))
+    await userEvent.click(within(row(PAIR)).getByRole('button', { name: 'Leave both' }))
+    await waitFor(() => expect(mocks.check).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(row(PAIR)).toBeInTheDocument())
+  })
+
+  it('keeps the pair open when the save fails, and says so', async () => {
+    mocks.leave.mockRejectedValueOnce(new Error('no'))
+    await open(reply([open_]), reply([open_]))
+    await userEvent.click(within(row(PAIR)).getByRole('button', { name: 'Leave both' }))
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledExactlyOnceWith('Failed to save'))
+    expect(row(PAIR)).toBeInTheDocument()
+  })
+
+  it('says the connection was lost when no answer came at all', async () => {
+    mocks.leave.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await open(reply([open_]), reply([open_]))
+    await userEvent.click(within(row(PAIR)).getByRole('button', { name: 'Leave both' }))
+    await waitFor(() =>
+      expect(mocks.toastError).toHaveBeenCalledExactlyOnceWith(
+        'Lost the connection while saving. Check the pair before trying again.'
+      )
+    )
+  })
+
+  it('stays in the list when the answer to another pair is undone', async () => {
+    const other = makePair({ campers: [TOBIAS, { ...WALTER, cm_id: 13, name: 'Stellan Huckaby' }] })
+    await open(reply([{ ...open_, left }, other]), reply([{ ...open_, left }]))
+    await userEvent.click(within(row(/Stellan/)).getByRole('button', { name: 'Apart' }))
+    await waitFor(() => expect(mocks.check).toHaveBeenCalledTimes(2))
+    mocks.check.mockRejectedValueOnce(new Error('no')) // what stands is then the window's own
+    await userEvent.click(screen.getAllByRole('button', { name: 'Undo' })[1]!)
+    await waitFor(() => expect(row(/Stellan/)).toBeInTheDocument())
+    expect(screen.getByText(/Walter Ravenscroft: Left both\./)).toBeInTheDocument()
+  })
+
+  it('draws no Undo for somebody who may not change requests', async () => {
+    mocks.canManage.value = false
+    await open(reply([{ ...open_, left }]))
+    expect(screen.getByText(/Walter Ravenscroft: Left both\./)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+  })
+
+  it('a note left as it is stays in its fold', async () => {
+    await open(reply([makeNotePair({ left })]))
+    const fold = screen.getByText("A note against a family's form").closest('details')!
+    expect(fold).toHaveTextContent('Left both. By Robin Thistlewood, Jun 3.')
   })
 })
 
