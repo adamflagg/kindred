@@ -116,9 +116,9 @@ export interface FillRow {
    * sessions this year continue one of last year's), the campers in all its parts, each once.
    */
   readonly compared: number
-  /** A part of a split: the other parts' names on the row with the comparison, that row's name on the rest. */
   /** Last year cancelled it: in every figure of this year, and nothing stands beside it. */
   readonly apart: boolean
+  /** A part of a split: the other parts' names on the row with the comparison, that row's name on the rest. */
   readonly splitWith: readonly string[] | null
   /** How long the row it is counted with runs, as a length pick can leave that row out of view. */
   readonly splitLength: string | null

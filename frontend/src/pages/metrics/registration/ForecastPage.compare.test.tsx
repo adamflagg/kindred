@@ -1109,6 +1109,22 @@ describe('Forecast beside a season that cancelled a session (owner, Jan 1, 2027)
     )
   })
 
+  it('says it under the last table when this season cancelled a whole section, which then has none', async () => {
+    const quest = { cm_id: 9100009, name: 'River Quest', session_type: 'quest', campers: 60 }
+    show({
+      ...thirdSeason,
+      not_compared: {
+        ...thirdSeason.not_compared,
+        quest: { this_year: [], prior: [quest], two_year: [] },
+      },
+    })
+    await sessionTable()
+    expect(screen.getByTestId('forecast-total-notes')).toHaveTextContent(
+      'Not compared: River Quest was cancelled in 2027, so 2026 (60) leaves it out too.'
+    )
+    expect(screen.getByTestId('forecast-total-notes')).not.toHaveTextContent('Taste of Camp')
+  })
+
   it('names the season when all of it was cancelled, and no session', async () => {
     show({ ...thirdSeason, cancelled_seasons: [2026], lengths: null })
     await sessionTable()

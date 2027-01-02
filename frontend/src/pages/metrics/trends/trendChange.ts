@@ -15,7 +15,7 @@ export type TrendChange =
       kind: 'change'
       /** The season the change is measured from, when a pick moved it off the first season shown. */
       since: number | null
-      /** Seasons from there to the newest, both included. */
+      /** Seasons from there to the newest, both included, with one left out between them (cancelled whole) counted. */
       seasons: number
       totalChange: number
       /** Null for a gain from nobody: it has no percent. */
@@ -47,7 +47,7 @@ export function trendChange(
     if (years[startIndex] === last) return { kind: 'none', reason: `First season of ${them}` }
   }
   const first = years[startIndex]
-  const seasons = years.length - startIndex
+  const seasons = first && last ? last.year - first.year + 1 : 0
   const totalChange = first && last ? last.total_enrolled - first.total_enrolled : 0
   const fromNobody = totalChange === 0 ? 0 : null
   const percentChange =

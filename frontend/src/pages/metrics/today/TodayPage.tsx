@@ -536,11 +536,11 @@ export default function TodayPage() {
             // (never last year's unfolded count in its place); with neither picked the hero does not read it
             error:
               primary.error ?? comparison?.error ?? (heroReadsFill ? sessions.error : null) ?? null,
-            // #51's headline reads Session fill, which may still hold the previous session's figure
+            // Session fill may still hold the last view: #51's headline, and what last year cancelled of it
             isPlaceholderData:
               primary.isPlaceholderData ||
               comparison?.isPlaceholderData === true ||
-              (heroReadsFill && sessions.isPlaceholderData),
+              sessions.isPlaceholderData,
           }}
           onRetry={retryHero}
           busyWhat={busyWhat}

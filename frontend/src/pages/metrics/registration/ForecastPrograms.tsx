@@ -254,12 +254,16 @@ function notOfferedNote({ not_offered: gone }: ProgramSectionInView, year: numbe
 }
 
 /** The programs a season cancelled, in summer's words. */
-function notComparedNotes({ not_compared }: ProgramSectionInView, year: number): Note[] {
+function notComparedNotes(
+  { not_compared }: Pick<ProgramSectionInView, 'not_compared'>,
+  year: number,
+  key = 'not-compared'
+): Note[] {
   const note = notComparedNote('forecast', not_compared, { year, otherYear: year - 1 })
   return note
     ? [
         {
-          key: 'not-compared',
+          key,
           text: (
             <>
               <Term>{note.label}</Term> {note.text}
@@ -375,6 +379,13 @@ export function ForecastPrograms({
           },
         ]
       : []
+  // This season cancelled every one of its programs, so it has no table to say it under
+  const undrawn = (['weekend', 'bay_area'] as const).filter(
+    (key) => !sections.some((s) => s.key === key)
+  )
+  const undrawnNotes = showPrior
+    ? undrawn.flatMap((key) => notComparedNotes(data[key], year, `not-compared-${key}`))
+    : []
   return (
     <>
       {sections.map((section, i) => {
@@ -463,7 +474,7 @@ export function ForecastPrograms({
         </ForecastFrame>
         <ForecastNotes
           testId="forecast-all-notes"
-          notes={[...allLeavesOut, ...goalNote(all, [], year)]}
+          notes={[...undrawnNotes, ...allLeavesOut, ...goalNote(all, [], year)]}
         />
       </div>
     </>

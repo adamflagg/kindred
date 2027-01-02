@@ -9,9 +9,10 @@ import { setSessionNames } from '../../../utils/sessionNameBook'
 import SessionFlowPage from './SessionFlowPage'
 
 const read = vi.hoisted((): { added: object[]; flow: object[] } => ({ added: [], flow: [] }))
+const cancelled = vi.hoisted((): { told: object | null } => ({ told: null }))
 vi.mock('../../../hooks/useNotCompared', async () => {
   const { nothingCancelled } = await import('../../../test/nothingCancelled')
-  return { useNotCompared: () => nothingCancelled }
+  return { useNotCompared: () => ({ ...nothingCancelled, ...cancelled.told }) }
 })
 vi.mock('../../../hooks/useMetrics', () => ({
   useRetentionMetrics: () => ({
@@ -55,6 +56,7 @@ vi.mock('../../../components/metrics/SessionFlowSankey', () => ({
 
 beforeEach(() => {
   picked.id = 9100012
+  cancelled.told = null
   read.added = [{ name: 'Session 2a', prior: 14, folded: true }]
   read.flow = [
     { source: 'Session 2a', target: 'Session 2', value: 9 },
@@ -81,6 +83,16 @@ describe('SessionFlowPage', () => {
     set()
     render(<SessionFlowPage />)
     expect(screen.queryByText(/^To compare fairly,/)).not.toBeInTheDocument()
+  })
+
+  it('says why there is no flow when last year was cancelled', () => {
+    read.flow = []
+    cancelled.told = { data: { cancelled_seasons: [2025], nothing_left: true } }
+    render(<SessionFlowPage />)
+    expect(screen.getByText('No session flow data available')).toBeInTheDocument()
+    expect(
+      screen.getByText('2025 is not compared: all its sessions were cancelled.')
+    ).toBeInTheDocument()
   })
 
   describe('sessions staff gave a short name', () => {

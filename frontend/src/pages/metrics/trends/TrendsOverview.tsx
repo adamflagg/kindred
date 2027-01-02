@@ -400,7 +400,7 @@ export default function TrendsOverview() {
           />
           <MetricCard
             title="Latest Enrollment"
-            value={latestYear?.total_enrolled ?? 0}
+            value={latestYear?.cancelled_in_view ? '—' : (latestYear?.total_enrolled ?? 0)}
             subtitle={`${latestYear?.year ?? ''} total campers`}
           />
           {change.kind === 'change' ? (

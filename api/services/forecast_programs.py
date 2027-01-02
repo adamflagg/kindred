@@ -743,8 +743,8 @@ def _campers(apart: Iterable[ApartSession]) -> int:
 def _total(
     name: str, rows: Sequence[ProgramForecast], prior: int | None, two_year: int | None, *, apart: int
 ) -> ProgramForecast:
-    """The rows added up, less the ``apart`` people of the ones in no comparison in the change. % of goal, vs budget and the revenue change count only the programs with a goal, as summer's
-    total does; 0 is not a goal."""
+    """The rows added up. The change leaves out the ``apart`` people, whose programs are in no comparison. % of goal, vs
+    budget and the revenue change count only the programs with a goal, as summer's total does; 0 is not a goal."""
     with_goal = [r for r in rows if r.participant_goal]
     budgeted = [r for r in with_goal if r.budget_revenue is not None]
     enrolled = sum(r.enrolled for r in rows)

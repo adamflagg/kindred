@@ -809,6 +809,25 @@ describe('beside a season that cancelled a program (owner, Jan 1, 2027)', () => 
     )
   })
 
+  it('says it under the last row, and in the file, when this season cancelled every weekend', async () => {
+    serve({
+      ...PROGRAMS,
+      weekend: {
+        ...PROGRAMS.weekend,
+        rows: [],
+        not_offered: null,
+        not_compared: { this_year: [], prior: [sweet(14, 'Quiet Weekend', 3011)], two_year: [] },
+      },
+    })
+    show()
+    const line =
+      'Not compared: Quiet Weekend was cancelled in 2027, so 2026 (14) leaves it out too.'
+    expect(await screen.findByTestId('forecast-all-notes')).toHaveTextContent(line)
+    expect(screen.queryByTestId('forecast-weekend')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }))
+    expect(downloads.csv.mock.calls.at(-1)![0]).toContain(line)
+  })
+
   it('marks it in the file', async () => {
     serve(withTold({ this_year: [sweet(20)], prior: [], two_year: [] }))
     show()

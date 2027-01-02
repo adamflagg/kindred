@@ -188,6 +188,11 @@ describe('Today beside a season that cancelled a session', () => {
     expect(within(hero()).getByTestId('hero-change')).toHaveTextContent('—')
   })
 
+  it('is busy while Session fill still says what the last view leaves out', () => {
+    show(q(SESSIONS, { isPlaceholderData: true }))
+    expect(hero()).toHaveTextContent('Loading 2025')
+  })
+
   it('compares with nothing when every session of last year was cancelled', () => {
     show(
       q({

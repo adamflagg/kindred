@@ -34,6 +34,11 @@ describe('trendChange with nothing picked', () => {
     })
   })
 
+  it('counts the years between the two ends, with a season cancelled whole left out between them', () => {
+    const shown = seasons(1000, 1050, 0, 1150, 1200).filter((s) => s.total_enrolled > 0)
+    expect(trendChange(shown, null)).toMatchObject({ seasons: 5, totalChange: 200, avgGrowth: 50 })
+  })
+
   it('does not move for one season', () => {
     expect(trendChange(seasons(50), null)).toMatchObject({
       kind: 'change',

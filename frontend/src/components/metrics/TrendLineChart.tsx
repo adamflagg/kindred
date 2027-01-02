@@ -67,6 +67,10 @@ export function TrendLineChart({
       data.map((yearData) => {
         const base = { year: yearData.year }
 
+        // Camp cancelled every session in view: a gap, never 0
+        if (yearData.cancelled_in_view)
+          return { ...base, total: null, new: null, returning: null, cancellation_rate: null }
+
         if (metric === 'total') {
           return { ...base, total: yearData.total_enrolled }
         }

@@ -48,7 +48,13 @@ import {
   type ForecastField,
   type SectionInView,
 } from './forecastRows'
-import { ForecastFrame, ForecastHeading, ForecastNotes, type ForecastRead } from './forecastParts'
+import {
+  ForecastFrame,
+  ForecastHeading,
+  ForecastNotes,
+  Term,
+  type ForecastRead,
+} from './forecastParts'
 import { ForecastLengthTable } from './ForecastLengthTable'
 import { ForecastPrograms } from './ForecastPrograms'
 import { csvBasisOf, programCsvRows, sectionsOf } from './forecastPrograms'
@@ -219,7 +225,26 @@ export default function ForecastPage() {
   // The goal's total compares only the sessions that have one, as Today's does; Enrolled stays everyone
   const headlineEnrolled = grand_total.goal_enrolled ?? grand_total.enrolled
   const everySession = sections.flatMap((s) => s.groups.map((g) => g.session))
-  const grandNotes = showGrandTotal
+  const seasons = { year: currentYear, otherYear: currentYear - 1 }
+  // This season cancelled a whole section, which then has no table of its own to say it under
+  const undrawnNotes = Object.entries(showPrior ? read.notCompared : {}).flatMap(([key, told]) => {
+    const note = sections.some((s) => s.key === key)
+      ? null
+      : notComparedNote('forecast', told, seasons)
+    return note
+      ? [
+          {
+            key: `not-compared-${key}`,
+            text: (
+              <>
+                <Term>{note.label}</Term> {note.text}
+              </>
+            ),
+          },
+        ]
+      : []
+  })
+  const goalNotes = showGrandTotal
     ? [
         ...(countsLessThanEnrolled(grand_total)
           ? [
@@ -252,11 +277,10 @@ export default function ForecastPage() {
     notCompared: read.notCompared,
   }
 
-  const seasons = { year: currentYear, otherYear: currentYear - 1 }
   const fileNotes = showPrior
     ? [
         ...Object.values(read.notCompared),
-        ...(shown ? sectionsOf(shown).map((section) => section.not_compared) : []),
+        ...(shown && withPrograms ? [shown.weekend.not_compared, shown.bay_area.not_compared] : []),
       ].map((told) => notComparedNote('forecast', told, seasons))
     : []
   const page = (
@@ -391,7 +415,7 @@ export default function ForecastPage() {
               </tbody>
             </ForecastFrame>
           )}
-          <ForecastNotes testId="forecast-total-notes" notes={grandNotes} />
+          <ForecastNotes testId="forecast-total-notes" notes={[...undrawnNotes, ...goalNotes]} />
           {programsNotLoaded && !notLoaded?.includes(programsNotLoaded) && (
             <FailedLine className="" onRetry={() => void programs.refetch()}>
               {programsNotLoaded}
