@@ -401,6 +401,25 @@ describe('ReportTable', () => {
       expect(find).not.toHaveClass('py-2')
     })
 
+    it('draws no line between columns when asked, with room before a column in its place (Today, 465)', () => {
+      renderTable({
+        noLines: true,
+        columns: [COLUMNS[0]!, COLUMNS[1]!, { ...COLUMNS[2]!, apart: true }],
+      })
+      const table = screen.getByRole('table')
+      expect(table.querySelectorAll('.border-l')).toHaveLength(0)
+      for (const row of table.querySelectorAll('tr')) {
+        expect(row.lastElementChild).toHaveClass('pl-6')
+        expect(row.children[1]).not.toHaveClass('pl-6')
+      }
+    })
+
+    it('keeps its lines in every other table', () => {
+      renderTable()
+      for (const cell of screen.getByRole('table').querySelectorAll('td:not(:first-child)'))
+        expect(cell).toHaveClass('border-l')
+    })
+
     it('opens sorted by defaultSort with the end row and totals last, and the arrow shows', () => {
       renderTable({ sortable: true, defaultSort: { key: 'campers', dir: 'desc' } })
       expect(bodyTexts()).toEqual(['00012', '00010', 'Outside the US', 'All · 2 ZIPs'])

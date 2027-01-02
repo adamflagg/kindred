@@ -150,6 +150,8 @@ export interface ReportColumn {
    * offered on, its two % columns: the final mock's `.cf-dec`).
    */
   readonly tone?: 'decided' | 'decided-ink' | undefined
+  /** In a table without lines: 24px before the column, where one would stand (Today). */
+  readonly apart?: true | undefined
   /** `before`: a line left of the column, between a table's words and its figures (the mock's `.bl`). */
   readonly divider?: 'before' | undefined
   /** Body cells in the monospace font (ZIP codes, so the digits line up). */

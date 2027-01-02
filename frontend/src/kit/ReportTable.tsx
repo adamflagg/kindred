@@ -7,6 +7,7 @@ import { KIT_BOUNDED, KIT_CUT, KIT_LINK_CELL, KIT_SEARCH, KIT_TOOLBAR_STATUS } f
 import { CopyButton, CsvButton } from './CsvButton'
 import { DefRef, type DefinitionNote } from './DefinitionNotes'
 import { KIT_BAND, KIT_RULE, TABLE_CARD, TH_AMBER, TH_GREY } from './kitStyles'
+import { COLUMN_APART } from './tableLooks'
 import { Money } from './MoneyText'
 import {
   formatCount,
@@ -65,6 +66,8 @@ export interface ReportTableProps {
   readonly showHeading?: boolean | undefined
   /** Fixed column widths (every column's `width`; the first takes the rest), so a long label cuts. */
   readonly fixed?: boolean | undefined
+  /** No lines between columns (Today; every Camperships table has them). `ReportColumn.apart` gives the room instead. */
+  readonly noLines?: boolean | undefined
   /** A find box over the body rows (ZIP codes). */
   readonly find?: boolean | undefined
   /** Sortable headers (the sort lives in the URL under `urlPrefix`). */
@@ -175,6 +178,12 @@ function cellClass(column: ReportColumn | undefined, index: number, kind: string
   return column?.divider === 'before' ? strong.replace(KIT_RULE, DIVIDER_BEFORE) : strong
 }
 
+/** A head or a cell of a table without column lines, with its column's room in place of one. */
+const lineless = (classes: string, column: ReportColumn | undefined) => {
+  const plain = classes.replace(` ${KIT_RULE}`, '').replace(/ ?first:border-l-0/, '')
+  return column?.apart ? `${plain} ${COLUMN_APART}` : plain
+}
+
 /** A cell's native title: the cell's own, else a text cell's words (it may be cut); a figure has none. */
 function cellTitle(cell: ReportValue): string | undefined {
   if (cell.title !== undefined) return cell.title
@@ -239,6 +248,7 @@ export function ReportTable({
   link,
   showHeading = true,
   fixed = false,
+  noLines = false,
   find = false,
   sortable = false,
   urlPrefix = '',
@@ -350,7 +360,8 @@ export function ReportTable({
     // One line unless the column opts into wrapping (the mock's `wrap`).
     const wrapped = column.wrap ? rule.replace('whitespace-nowrap', 'whitespace-normal') : rule
     // A bounded card pins its header row (z-[2]: above the pinned totals row's z-[1]).
-    const thClass = bounded ? `${wrapped} sticky top-0 z-[2]` : wrapped
+    const ruledOrNot = noLines ? lineless(wrapped, column) : wrapped
+    const thClass = bounded ? `${ruledOrNot} sticky top-0 z-[2]` : ruledOrNot
     const label = (
       <>
         {column.header}
@@ -577,7 +588,9 @@ export function ReportTable({
                           }
                           title={cellTitle(cell)}
                           className={[
-                            cellClass(columns[index], index, row.kind),
+                            noLines
+                              ? lineless(cellClass(columns[index], index, row.kind), columns[index])
+                              : cellClass(columns[index], index, row.kind),
                             cell.muted ? 'text-muted-foreground' : '',
                             // 27px: one header row here (5 + 16 + 5 + 1); a grouped (two-row) header would need its own offset.
                             pinned ? `sticky top-[27px] z-[1] ${KIT_BAND}` : '',

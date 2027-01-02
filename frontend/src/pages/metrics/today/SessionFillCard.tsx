@@ -15,7 +15,7 @@ import { Segmented } from '../../../kit/Segmented'
 import { DefRef } from '../../../kit/DefinitionNotes'
 import { KIT_CARD_HEADING, KIT_LINK_SM, KIT_SMALL } from '../../../kit/tokens'
 import { StatusPill } from '../../../kit/Pills'
-import { TABLE_LOOK, levelHead } from '../../../kit/tableLooks'
+import { COLUMN_APART, TABLE_LOOK, levelHead, noLines } from '../../../kit/tableLooks'
 import { countedWith } from '../../../utils/countedWith'
 import { noProgramIn } from '../../../utils/noProgramIn'
 import { formatCount } from '../../../utils/numberFormat'
@@ -37,7 +37,7 @@ import {
 } from './todayModel'
 import { keepPick } from '../../../utils/analyticsPick'
 
-const LOOK = levelHead(TABLE_LOOK.figures)
+const LOOK = noLines(levelHead(TABLE_LOOK.figures))
 
 /** The picked session when the table is its cabin groups; null when it lists sessions (a picked split's parts). */
 const cabinsOf = (data: ApiTodaySessions, oneSession: string | null) =>
@@ -148,7 +148,11 @@ export function SessionFillTable({
     const place = showMax ? openPlaces(r, data.limited_threshold) : null
     return (
       place && (
-        <StatusPill tone={place.full ? 'amber' : 'muted'} className="flex-none">
+        // Half a pixel higher than its line otherwise, and its row with it: every row is 31
+        <StatusPill
+          tone={place.full ? 'amber' : 'muted'}
+          className="-my-0.5 flex-none align-middle"
+        >
           {place.words}
         </StatusPill>
       )
@@ -195,9 +199,9 @@ export function SessionFillTable({
         {basisCols > 0 && (
           <BasisCells enrolled={r.enrolled} of={showMax ? r.max : r.goal} basis={basis} gap={gap} />
         )}
-        {hasPills && <td className={LOOK.td}>{pillOf(r)}</td>}
+        {hasPills && <td className={`${LOOK.td} ${COLUMN_APART}`}>{pillOf(r)}</td>}
         <td className={`${LOOK.tdNum} text-muted-foreground`}>{formatCount(r.waitlisted)}</td>
-        <td className={LOOK.tdNum}>
+        <td className={`${LOOK.tdNum} ${COLUMN_APART}`}>
           {r.prior == null && r.splitWith ? (
             <span className={SPLIT_LINE}>
               {countedWith(r.splitWith, r.splitLength, data.durations)}
@@ -234,7 +238,7 @@ export function SessionFillTable({
               <col style={{ width: 48 }} />
             </>
           )}
-          {hasPills && <col style={{ width: 112 }} />}
+          {hasPills && <col style={{ width: 124 }} />}
           <col style={{ width: 62 }} />
           <col style={{ width: 150 }} />
         </colgroup>
@@ -248,14 +252,14 @@ export function SessionFillTable({
                   {showMax ? 'Max' : 'Goal'}
                   {notes.fill !== undefined && <DefRef n={notes.fill} />}
                 </th>
-                <th className={LOOK.th}>Fill</th>
+                <th className={`${LOOK.th} ${COLUMN_APART}`}>Fill</th>
                 <th className={LOOK.thNum}>%</th>
               </>
             )}
-            {hasPills && <th className={LOOK.th}>Open places</th>}
+            {hasPills && <th className={`${LOOK.th} ${COLUMN_APART}`}>Open places</th>}
             <th className={LOOK.thNum}>Waitlist</th>
             {/* With no same day the column's header is hidden (owner call 2026-10-26) */}
-            <th className={LOOK.thNum}>
+            <th className={`${LOOK.thNum} ${COLUMN_APART}`}>
               {compared === 'same_point' && same}
               {compared === 'same_point' && notes.same !== undefined && <DefRef n={notes.same} />}
             </th>
@@ -286,7 +290,7 @@ export function SessionFillTable({
                     ),
                   ].join(' · ')}
                 </td>
-                <td className={LOOK.tdNum}>
+                <td className={`${LOOK.tdNum} ${COLUMN_APART}`}>
                   <SameDay
                     now={total.compared === null ? null : (r.enrolled ?? 0)}
                     prior={r.prior_year_count ?? 0}
@@ -314,9 +318,9 @@ export function SessionFillTable({
                   gap={totalBasis == null ? (showMax ? 'Max not set' : 'goal not set yet') : null}
                 />
               )}
-              {hasPills && <td className={LOOK.totalCell}>{totalPill}</td>}
+              {hasPills && <td className={`${LOOK.totalCell} ${COLUMN_APART}`}>{totalPill}</td>}
               <td className={LOOK.totalNum}>{formatCount(total.waitlisted)}</td>
-              <td className={LOOK.totalNum}>
+              <td className={`${LOOK.totalNum} ${COLUMN_APART}`}>
                 {sameCell(
                   total.compared,
                   total.prior,

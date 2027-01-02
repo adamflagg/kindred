@@ -4,7 +4,7 @@
 import type { ReactNode } from 'react'
 import { FoldedFigure } from '../../../components/metrics/FoldedFigure'
 import { FillMeter } from '../../../kit/charts/Bars'
-import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { COLUMN_APART, TABLE_LOOK, noLines } from '../../../kit/tableLooks'
 import { KIT_SMALL } from '../../../kit/tokens'
 import type { ApiTodayPriorPart } from '../../../types/api-types'
 import type { DeltaKind } from '../../../utils/deltaTokens'
@@ -12,7 +12,10 @@ import { formatCount } from '../../../utils/numberFormat'
 import { Change } from './todayParts'
 import { fillPct, type FillBasis } from './todayModel'
 
-const LOOK = TABLE_LOOK.figures
+/** Session fill's two files draw one table: figures without lines (owner, 2027-01-01, 465). */
+const LOOK = noLines(TABLE_LOOK.figures)
+/** The words across Max, Fill and % start where the bars start: past Max's 52px and the bar's own 24. */
+const AT_THE_BARS = 'pl-[76px]'
 /** A line of small words across the figures it stands for; a long one wraps, so no session's name is cut. */
 export const SMALL = `${LOOK.tdWrap} text-muted-foreground text-xs`
 
@@ -56,7 +59,10 @@ export function BasisCells({
 }) {
   if (gap !== null) {
     return (
-      <td colSpan={3} className={total ? `${LOOK.totalCell} text-muted-foreground text-xs` : SMALL}>
+      <td
+        colSpan={3}
+        className={`${total ? `${LOOK.totalCell} text-muted-foreground text-xs` : SMALL} ${AT_THE_BARS}`}
+      >
         {gap}
       </td>
     )
@@ -64,7 +70,7 @@ export function BasisCells({
   return (
     <>
       <td className={total ? LOOK.totalNum : LOOK.tdNum}>{formatCount(of)}</td>
-      <td className={total ? LOOK.totalCell : LOOK.td}>
+      <td className={`${total ? LOOK.totalCell : LOOK.td} ${COLUMN_APART}`}>
         <FillBar enrolled={enrolled} of={of} basis={basis} />
       </td>
       {/* 4px at its left: a full session's 100% is 2px too wide for the column otherwise, and would be cut */}

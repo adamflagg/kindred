@@ -35,13 +35,10 @@ const LISTS = [
 ]
 
 /** Figures: read down their columns. */
-const FIGURES = [
-  'table/day1-page',
-  'table/forecast-page',
-  'table/lodging-aliases-panel',
-  'table/session-fill-table',
-  'table/session-fill-table-goal',
-]
+const FIGURES = ['table/day1-page', 'table/forecast-page', 'table/lodging-aliases-panel']
+
+/** Today's Session fill: figures without lines, its rows as tight as the others' (owner, 2027-01-01, 465). */
+const TODAY = ['table/session-fill-table', 'table/session-fill-table-goal']
 
 /** Figures in a card: no light lines, rows of 37 (owner, 2027-01-01, 449 a and 450 a). */
 const PLAIN_FIGURES = [
@@ -83,6 +80,31 @@ describe('a table of figures has light lines and close rows', () => {
           expect(cell).toHaveClass(...KIT_BAND.split(' '))
       } else {
         expect(shapeOfTable(table)).toEqual(FIGURES_SHAPE)
+      }
+    }
+  })
+})
+
+describe("Today's table of figures has no lines, rows of 31 and room where a line stood (465)", () => {
+  it.each(TODAY)('%s', (file) => {
+    for (const table of tablesIn(file)) {
+      expect(table.querySelectorAll('.border-l')).toHaveLength(0)
+      const { greyHeads, close, airy } = shapeOfTable(table)
+      expect({ greyHeads, close, airy }).toEqual({ greyHeads: 'all', close: 'all', airy: 'none' })
+      const heads = [...table.querySelectorAll('thead th')]
+      const fill = heads.findIndex((head) => head.textContent === 'Fill')
+      expect(heads[fill]).toHaveClass('pl-6')
+      expect(heads.at(-1)).toHaveClass('pl-6')
+      const places = heads.find((head) => head.textContent === 'Open places')
+      if (places) expect(places).toHaveClass('pl-6')
+      for (const row of table.querySelectorAll('tbody tr')) {
+        if (row.children.length === heads.length) {
+          expect(row.children[fill]).toHaveClass('pl-6')
+          expect(row.lastElementChild).toHaveClass('pl-6')
+        }
+        // "goal not set yet" starts where the bars start
+        for (const words of row.querySelectorAll('td[colspan="3"]:not(:first-child)'))
+          expect(words).toHaveClass('pl-[76px]')
       }
     }
   })
@@ -290,7 +312,7 @@ describe('a row lights up only when a click opens it', () => {
 
 describe('a short cell stands at the middle of a row with two lines, as it always did', () => {
   // The Audit Log's cells always stood at the top
-  const LEVEL = [...LISTS, ...FIGURES, ...PLAIN_FIGURES, ...HEAT_MAPS].filter(
+  const LEVEL = [...LISTS, ...FIGURES, ...TODAY, ...PLAIN_FIGURES, ...HEAT_MAPS].filter(
     (file) => !file.includes('audit-log')
   )
   it.each(LEVEL)('%s', (file) => {

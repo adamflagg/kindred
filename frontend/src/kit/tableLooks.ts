@@ -34,6 +34,11 @@ export type TableLookClasses = Readonly<Record<string, string>>
 
 /** A head or a cell without its column line. */
 const noLine = (classes: string) => classes.replace(` ${KIT_RULE} first:border-l-0`, '')
+/**
+ * 24px before a column, in place of a line: where a figure at the right of one column would run into a bar, a pill or
+ * words at the left of the next (Today, owner, 2027-01-01, 465). Goes after a look's own class.
+ */
+export const COLUMN_APART = 'pl-6'
 /** With no lines to hold the columns, a list stands 12px clear of its card at both ends. */
 const LIST_EDGE = 'first:pl-3 last:pr-3'
 

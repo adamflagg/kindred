@@ -1444,6 +1444,17 @@ describe('Today › by program length (owner, 2026-12-22)', () => {
     expect(table()).not.toHaveTextContent(/NEW|GONE/)
   })
 
+  it('has no lines between columns, and room before the bars and the last column (465)', () => {
+    show(WITH_LENGTHS, '/analytics/today?fill=goal')
+    const lengths = within(table()).getByRole('table')
+    expect(lengths.querySelectorAll('.border-l')).toHaveLength(0)
+    for (const row of lengths.querySelectorAll('tr')) {
+      expect(row.lastElementChild).toHaveClass('pl-6')
+      expect(row.children[3]).toHaveClass('pl-6')
+      expect(row.children[2]).not.toHaveClass('pl-6')
+    }
+  })
+
   it("follows the Fill switch, and its total is Session fill's", async () => {
     show(WITH_LENGTHS, '/analytics/today?fill=max')
     expect(within(table()).getByRole('columnheader', { name: /^Max/ })).toBeInTheDocument()
