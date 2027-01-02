@@ -11,7 +11,7 @@ from collections.abc import Iterator
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
-import httpx
+import httpx2
 import pytest
 from openai import APITimeoutError
 
@@ -295,7 +295,9 @@ class TestAFailedCall:
     @pytest.mark.asyncio
     @pytest.mark.parametrize("empty_first", [False, True])
     @pytest.mark.parametrize(
-        "failure", ["refused", APITimeoutError(request=httpx.Request("POST", "http://ai"))], ids=["refused", "time-out"]
+        "failure",
+        ["refused", APITimeoutError(request=httpx2.Request("POST", "http://ai"))],
+        ids=["refused", "time-out"],
     )
     async def test_it_makes_no_request_and_the_next_run_reads_it(
         self, camp: _Summer, ai: _AI, failure: Any, empty_first: bool

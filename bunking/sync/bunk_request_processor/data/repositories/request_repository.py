@@ -303,7 +303,7 @@ class RequestRepository:
         rows: list[Any] = self.pb.collection("bunk_requests").get_full_list(
             query_params={
                 "filter": f"requester_id = {int(requester_cm_id)} && year = {int(year)}"
-                f" && source_field = '{SourceField.STAFF_NOT_BUNK_WITH}'"
+                f" && source_field = '{pb_escape(SourceField.STAFF_NOT_BUNK_WITH)}'"
             },
         )
         kept = ((row.session_id, self._metadata(row).get(KEPT_FOR_STAFF)) for row in rows)
