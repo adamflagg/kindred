@@ -1,7 +1,7 @@
 /**
  * A board left open after its session was marked cancelled: the server refuses what would be lost and says why
- * (pocketbase/rbac/cancelled_session_guard.go, api/utils/cancelled.py). Staff read that sentence, not "Failed to". Any other failure keeps
- * its words.
+ * (pocketbase/rbac/cancelled_session_guard.go, api/utils/cancelled.py). Staff read that sentence, not "Failed to". Any
+ * other failure keeps its words.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'

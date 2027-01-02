@@ -79,7 +79,7 @@ describe.each([
     ],
     [
       'a session that is gone',
-      api(404, 'Session with CampMinder ID 1000001 not found for year 2026'),
+      api(404, 'This session was not found for year 2026.'),
       "couldn't run: this session is no longer in the 2026 data. Pick another session.",
     ],
     [
