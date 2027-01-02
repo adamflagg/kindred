@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 
-const MARK_CLASS = 'bg-amber-200 dark:bg-amber-800/50 rounded px-0.5'
+const MARK_CLASS =
+  'bg-amber-200 dark:bg-amber-800/50 text-foreground dark:text-amber-50 rounded px-0.5'
 
 /**
  * Highlight the AI's captured source fragment inside the original source text.

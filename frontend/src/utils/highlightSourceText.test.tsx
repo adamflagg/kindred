@@ -93,3 +93,9 @@ describe('highlightSourceText', () => {
     expect(html).toContain('Felix Gyamfi')
   })
 })
+
+it('sets the marked words in ink that reads on the mark in both themes', () => {
+  // A browser writes a <mark> in black, which the dark amber swallows.
+  const { container } = render(<>{highlightSourceText('Walter R. and Stellan', 'Walter R.')}</>)
+  expect(container.querySelector('mark')).toHaveClass('text-foreground', 'dark:text-amber-50')
+})
