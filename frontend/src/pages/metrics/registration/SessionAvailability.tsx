@@ -18,7 +18,7 @@ import { Chip, ChipButton } from '../../../kit/Chip'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { WaitlistTooltip } from '../../../components/metrics/WaitlistTooltip'
 import { useDrilldown } from '../../../hooks/useDrilldown'
-import { useTableSort } from '../../../hooks/useTableSort'
+import { useTableSort, type SortHeads } from '../../../hooks/useTableSort'
 import { TableSortHeader } from '../../../kit/TableSortHeader'
 import { HEAD_TINT, TABLE_LOOK, roomy } from '../../../kit/tableLooks'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
@@ -105,11 +105,6 @@ function availSortValue(
     case 'boysWl':
       return session.boys.waitlisted
   }
-}
-
-interface AvailSort {
-  direction: (field: AvailField) => 'ascending' | 'descending' | null
-  toggle: (field: AvailField) => void
 }
 
 /** What the file holds, its grade columns included: those of the tables on the page. */
@@ -470,7 +465,7 @@ function SessionsTable({
 }: {
   sessions: SessionAvailabilityData[]
   handlers: WaitlistHandlers
-  sort: AvailSort
+  sort: SortHeads<AvailField>
 }) {
   return (
     <div className="overflow-x-auto">
@@ -482,8 +477,7 @@ function SessionsTable({
               rowSpan={2}
               label="Session"
               align="left"
-              direction={sort.direction('name')}
-              onSort={() => sort.toggle('name')}
+              {...sort.head('name')}
               className={`${LOOK.th} ${PIN}`}
             />
             <TableSortHeader
@@ -492,8 +486,7 @@ function SessionsTable({
               label="Girls' Availability"
               align="center"
               title="Sort by places available"
-              direction={sort.direction('girls')}
-              onSort={() => sort.toggle('girls')}
+              {...sort.head('girls')}
               className={HEAD.girlsTop}
             />
             <th rowSpan={2} className={GAP} aria-hidden="true" />
@@ -503,8 +496,7 @@ function SessionsTable({
               label="Boys' Availability"
               align="center"
               title="Sort by places available"
-              direction={sort.direction('boys')}
-              onSort={() => sort.toggle('boys')}
+              {...sort.head('boys')}
               className={HEAD.boysTop}
             />
           </tr>
@@ -519,8 +511,7 @@ function SessionsTable({
               label="WL"
               align="center"
               title="Sort by waitlisted"
-              direction={sort.direction('girlsWl')}
-              onSort={() => sort.toggle('girlsWl')}
+              {...sort.head('girlsWl')}
               className={HEAD.girls}
             />
             {GRADES.map((g) => (
@@ -533,8 +524,7 @@ function SessionsTable({
               label="WL"
               align="center"
               title="Sort by waitlisted"
-              direction={sort.direction('boysWl')}
-              onSort={() => sort.toggle('boysWl')}
+              {...sort.head('boysWl')}
               className={HEAD.boys}
             />
           </tr>

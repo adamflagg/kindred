@@ -371,19 +371,17 @@ export function ReportTable({
             sort?.key === column.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : null
           }
           onSort={() => toggleSort(column.key)}
-          indicator={
-            <>
-              {column.note ? <DefRef n={column.note} title={noteWords(column.note)} /> : null}
-              {sort?.key === column.key ? (
-                <span className="text-primary ml-0.5 font-bold">
-                  {sort.dir === 'asc' ? '↑' : '↓'}
-                </span>
-              ) : null}
-            </>
+          align={numeric || column.tone !== undefined ? 'right' : 'left'}
+          // the button's name is the label alone
+          labelSuffix={
+            column.note ? (
+              <span aria-hidden="true">
+                <DefRef n={column.note} title={noteWords(column.note)} />
+              </span>
+            ) : undefined
           }
           className={thClass}
           title={column.title}
-          buttonClassName={numeric || column.tone !== undefined ? 'justify-end' : ''}
           // the note mark rides the label's baseline like an inline <sup> (the mock's `.cf-sort`)
           layoutClassName="items-baseline"
           style={column.width ? { width: column.width } : undefined}

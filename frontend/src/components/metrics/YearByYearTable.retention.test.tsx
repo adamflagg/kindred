@@ -80,9 +80,7 @@ describe('buildYearRows retention (#90)', () => {
 describe('YearByYearTable retention columns', () => {
   it('heads them % and Change under Retention, after the existing columns', () => {
     render(<YearByYearTable years={YEARS} live={null} retention={RETENTION_FINAL} />)
-    const headers = screen
-      .getAllByRole('columnheader')
-      .map((h) => h.textContent.replace(/[↕↑↓]/g, ''))
+    const headers = screen.getAllByRole('columnheader').map((h) => h.textContent)
     expect(headers.slice(0, 4)).toEqual(['Enrollment', 'Gender identity', 'Cancelled', 'Retention'])
     expect(headers.slice(-4)).toEqual(['Count2', '%3', '%4', 'Change'])
     const row = screen.getByText('2024').closest('tr')!

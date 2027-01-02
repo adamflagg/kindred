@@ -214,27 +214,19 @@ export function ComparisonSummaryTable({
                     look={LOOK}
                     label={categoryLabel}
                     align="left"
-                    direction={sort.direction('name')}
-                    onSort={() => sort.toggle('name')}
+                    {...sort.head('name')}
                   />
                   <TableSortHeader
                     look={LOOK}
                     label={String(primaryYear)}
-                    direction={sort.direction('primary')}
-                    onSort={() => sort.toggle('primary')}
+                    {...sort.head('primary')}
                   />
                   <TableSortHeader
                     look={LOOK}
                     label={String(compareYear)}
-                    direction={sort.direction('compare')}
-                    onSort={() => sort.toggle('compare')}
+                    {...sort.head('compare')}
                   />
-                  <TableSortHeader
-                    look={LOOK}
-                    label="Change"
-                    direction={sort.direction('change')}
-                    onSort={() => sort.toggle('change')}
-                  />
+                  <TableSortHeader look={LOOK} label="Change" {...sort.head('change')} />
                 </>
               ) : (
                 <>

@@ -415,9 +415,12 @@ describe("SessionDetailsTable: each session's Max (#2942, owner 2026-12-23)", ()
 
   it('heads the columns with Capacity, the word for what the page is about (owner, 2026-12-26)', () => {
     show([s('Session A', 10)])
-    expect(
-      screen.getAllByRole('columnheader').map((h) => h.textContent.replace(/[↑↓↕]/g, ''))
-    ).toEqual(['Session', 'Enrolled', 'Capacity', 'Utilization'])
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
+      'Session',
+      'Enrolled',
+      'Capacity',
+      'Utilization',
+    ])
   })
 
   it('says "not set" and gives no percent when none is typed, naming the cabin it waits on', () => {

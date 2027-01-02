@@ -246,7 +246,7 @@ export default function StaffCabinAnalysisPage() {
                         direction={sortDirectionFor('name')}
                         onSort={() => handleSort('name')}
                         className={`${LOOK.th} ${PIN}`}
-                        buttonClassName="hover:text-foreground font-semibold select-none"
+                        buttonClassName="select-none"
                       />
                       {sortedSessions.map((session) => (
                         <th
@@ -263,7 +263,9 @@ export default function StaffCabinAnalysisPage() {
                         direction={sortDirectionFor('overall')}
                         onSort={() => handleSort('overall')}
                         className={`${LOOK.thMid} ${PIN_END}`}
-                        buttonClassName="hover:text-foreground justify-center text-center font-semibold select-none"
+                        align="center"
+                        firstSort="descending"
+                        buttonClassName="select-none"
                       />
                     </tr>
                   </thead>

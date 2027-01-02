@@ -329,7 +329,7 @@ export default function SolverDebugImpossibilityModal({
                         handleSort('reason')
                       }}
                       className={LOOK.th}
-                      buttonClassName="hover:text-foreground text-left select-none"
+                      buttonClassName="select-none"
                     />
                     <SortableColumnHeader
                       label="Camper A"
@@ -340,7 +340,7 @@ export default function SolverDebugImpossibilityModal({
                         handleSort('name')
                       }}
                       className={LOOK.th}
-                      buttonClassName="hover:text-foreground text-left select-none"
+                      buttonClassName="select-none"
                     />
                     <th className={LOOK.th}>Camper B</th>
                     <SortableColumnHeader
@@ -352,7 +352,7 @@ export default function SolverDebugImpossibilityModal({
                         handleSort('type')
                       }}
                       className={LOOK.th}
-                      buttonClassName="hover:text-foreground text-left select-none"
+                      buttonClassName="select-none"
                     />
                     <th className={LOOK.th}>Detail</th>
                   </tr>

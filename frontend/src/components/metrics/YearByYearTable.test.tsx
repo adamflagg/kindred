@@ -190,7 +190,7 @@ describe('YearByYearTable: one line per row, under four group headings', () => {
   const heads = (row: number) =>
     within(screen.getAllByRole('row')[row]!)
       .getAllByRole('columnheader')
-      .map((h) => h.textContent.replace(/[↕↑↓\d]/g, '').trim())
+      .map((h) => h.textContent.replace(/\d/g, '').trim())
 
   it('groups the columns, with short names under each group', () => {
     render(<YearByYearTable years={[answered(2024)]} live={null} />)

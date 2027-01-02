@@ -1243,7 +1243,7 @@ describe("SessionAvailability: today's layout, coloured by each session's one Ma
     await show({ sessions: [group('Session 2', 'limited', { girls })] })
     const heads = screen.getAllByRole('columnheader').map((h) => h.textContent)
     const grades = ['2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th', 'WL']
-    expect(heads.map((h) => h.replace(/[↕↑↓]/, '')).filter(Boolean)).toEqual([
+    expect(heads.filter(Boolean)).toEqual([
       'Session',
       "Girls' Availability",
       "Boys' Availability",

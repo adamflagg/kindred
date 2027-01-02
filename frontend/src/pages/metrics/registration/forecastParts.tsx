@@ -1,5 +1,6 @@
 /** The pieces Forecast's session table and length table share: the frame, the headers, the notes. */
 import { Fragment, type ReactNode } from 'react'
+import type { SortHeads } from '../../../hooks/useTableSort'
 import { TableSortHeader } from '../../../kit/TableSortHeader'
 import { TABLE_LOOK, narrowSides } from '../../../kit/tableLooks'
 import { KIT_NOTES, KIT_SMALL } from '../../../kit/tokens'
@@ -64,10 +65,7 @@ export function ForecastSortHead<F extends string>({
 }: {
   label: string
   field: F
-  sort: {
-    direction: (field: F) => 'ascending' | 'descending' | null
-    toggle: (field: F) => void
-  }
+  sort: SortHeads<F>
   align?: 'left' | 'right'
   /** Shown from the lg width up. */
   wide?: boolean
@@ -79,8 +77,7 @@ export function ForecastSortHead<F extends string>({
       label={label}
       labelSuffix={suffix}
       align={align}
-      direction={sort.direction(field)}
-      onSort={() => sort.toggle(field)}
+      {...sort.head(field)}
       className={`${wide ? 'hidden lg:table-cell' : ''} ${align === 'left' ? LOOK.th : LOOK.thNum}`}
     />
   )

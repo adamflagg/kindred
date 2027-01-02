@@ -33,7 +33,7 @@ export function UnitsTableHeader({ sort, onToggleSort }: UnitsTableHeaderProps) 
               onToggleSort(col.field)
             }}
             className={LOOK.th}
-            buttonClassName="hover:text-foreground focus-visible:ring-forest-500 select-none focus-visible:ring-2 focus-visible:outline-none"
+            buttonClassName="focus-visible:ring-forest-500 select-none focus-visible:ring-2 focus-visible:outline-none"
           />
         ))}
         <th className={LOOK.th} />

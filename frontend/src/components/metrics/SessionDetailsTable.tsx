@@ -202,47 +202,24 @@ export function SessionDetailsTable({
           </colgroup>
           <thead>
             <tr>
-              <TableSortHeader
-                look={LOOK}
-                label="Session"
-                align="left"
-                direction={sort.direction('name')}
-                onSort={() => sort.toggle('name')}
-              />
-              <TableSortHeader
-                look={LOOK}
-                label="Enrolled"
-                direction={sort.direction('enrolled')}
-                onSort={() => sort.toggle('enrolled')}
-              />
-              <TableSortHeader
-                look={LOOK}
-                label="Capacity"
-                direction={sort.direction('capacity')}
-                onSort={() => sort.toggle('capacity')}
-              />
+              <TableSortHeader look={LOOK} label="Session" align="left" {...sort.head('name')} />
+              <TableSortHeader look={LOOK} label="Enrolled" {...sort.head('enrolled')} />
+              <TableSortHeader look={LOOK} label="Capacity" {...sort.head('capacity')} />
               <TableSortHeader
                 look={LOOK}
                 label="Utilization"
                 align="left"
                 className="pl-7"
-                direction={sort.direction('utilization')}
-                onSort={() => sort.toggle('utilization')}
+                {...sort.head('utilization')}
               />
               {comparing && (
                 <>
                   <TableSortHeader
                     look={LOOK}
                     label={`${String(compareYear)} Enrolled`}
-                    direction={sort.direction('prior')}
-                    onSort={() => sort.toggle('prior')}
+                    {...sort.head('prior')}
                   />
-                  <TableSortHeader
-                    look={LOOK}
-                    label="Delta"
-                    direction={sort.direction('delta')}
-                    onSort={() => sort.toggle('delta')}
-                  />
+                  <TableSortHeader look={LOOK} label="Delta" {...sort.head('delta')} />
                 </>
               )}
             </tr>

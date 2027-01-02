@@ -404,7 +404,10 @@ describe('ReportTable', () => {
     it('opens sorted by defaultSort with the end row and totals last, and the arrow shows', () => {
       renderTable({ sortable: true, defaultSort: { key: 'campers', dir: 'desc' } })
       expect(bodyTexts()).toEqual(['00012', '00010', 'Outside the US', 'All · 2 ZIPs'])
-      expect(screen.getByRole('columnheader', { name: /Campers/ })).toHaveTextContent('↓')
+      expect(screen.getByRole('columnheader', { name: /Campers/ })).toHaveAttribute(
+        'aria-sort',
+        'descending'
+      )
     })
 
     it('lets the URL sort win over defaultSort', () => {
@@ -450,14 +453,14 @@ describe('ReportTable', () => {
       expect((writeText.mock.calls[0]?.[0] ?? '').split('\n')[4]).toBe('00010\t4\t$1,200')
     })
 
-    // reports-zip.html `.cf-sort`: the note mark sits on the label ("Campers¹↓"), the arrow primary and bold, 2px off.
-    it("sets a sortable header's note mark against its label and its arrow in the primary tone", async () => {
+    // reports-zip.html `.cf-sort`: the note mark sits on the label ("Campers¹"); the arrow is the whole app's.
+    it("sets a sortable header's note mark against its label, and the sorted word in full ink", async () => {
       renderTable({ sortable: true })
       const button = screen.getByRole('button', { name: 'Campers' })
       expect(button.className).toContain('items-baseline')
       expect(button.className).not.toMatch(/\bgap-1\b/)
       await userEvent.click(button)
-      expect(screen.getByText('↑')).toHaveClass('text-primary', 'ml-0.5', 'font-bold')
+      expect(button).toHaveClass('text-foreground')
     })
 
     it('right-aligns a sortable number header over its numbers', () => {

@@ -1252,7 +1252,7 @@ describe('VelocityPage: what By Session compares with (owner, 2026-12-22)', () =
   const headers = () =>
     table()
       .getAllByRole('columnheader')
-      .map((th) => th.textContent.replace(/[↑↓↕]/, ''))
+      .map((th) => th.textContent)
   const cells = (row: number) =>
     within(table().getAllByRole('row')[row]!)
       .getAllByRole('cell')

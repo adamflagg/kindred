@@ -321,8 +321,11 @@ describe('UsersTable', () => {
       'aria-sort',
       'descending'
     )
-    expect(screen.getByRole('columnheader', { name: 'Joined' })).toHaveTextContent('↓')
     expect(screen.getByRole('columnheader', { name: 'Person' })).not.toHaveAttribute('aria-sort')
+    const arrowOf = (name: string) =>
+      screen.getByRole('columnheader', { name }).querySelector('button svg')
+    expect(arrowOf('Joined')).not.toHaveClass('opacity-0')
+    expect(arrowOf('Person')).toHaveClass('opacity-0')
   })
 
   it('sorts by Last active for somebody without a role', () => {
