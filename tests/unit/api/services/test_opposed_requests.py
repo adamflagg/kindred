@@ -240,8 +240,8 @@ class TestWords:
     @pytest.mark.parametrize("turned", [False, True])
     def test_a_note_gives_every_line_newest_first_undated_last(self, turned: bool) -> None:
         lines = [
-            "Should not be with Walter ROBIN LEE (Apr 7 2026  9:02AM)",
-            "Ok to keep with Walter ROBIN LEE (Jun 12 2026  1:58PM)",
+            "Should not be with Walter ROBIN THISTLEWOOD (Apr 7 2026  9:02AM)",
+            "Ok to keep with Walter ROBIN THISTLEWOOD (Jun 12 2026  1:58PM)",
             "Ask again in June",
         ]
         note = _request("n", TOBIAS, "apart", WALTER, source=NOTE, created="2026-07-06 05:43:00.000Z")
@@ -260,7 +260,7 @@ class TestWords:
 
     def test_a_request_that_stands_for_two_fields_shows_both_answers(self) -> None:
         wish = _request("w", TOBIAS, "with", WALTER, source_fields=[NOTE, FORM], original_text="Walter please")
-        answers = {(TOBIAS, NOTE): "Wants Walter ROBIN LEE (Jun 1 2026 1:00PM)"}
+        answers = {(TOBIAS, NOTE): "Wants Walter ROBIN THISTLEWOOD (Jun 1 2026 1:00PM)"}
         pair = _only(_find(wish, _request("f", TOBIAS, "apart", WALTER, source=FIELD), answers=answers))
         assert [(a.source_field, a.day, a.text) for a in pair.sides[0].answers] == [
             (FORM, "2026-04-21", "Walter please"),

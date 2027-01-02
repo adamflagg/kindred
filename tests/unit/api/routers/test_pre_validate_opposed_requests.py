@@ -147,7 +147,7 @@ def test_a_board_without_any_reads_nothing_more(route: _Route) -> None:
 
 def test_note_days_and_the_scenarios_friend_group_are_read(route: _Route) -> None:
     route.mocks["fetch_request_answers"].return_value = {
-        (TOBIAS, "bunking_notes"): "Not with Walter ROBIN LEE (Jun 3 2026 9:00AM)"
+        (TOBIAS, "bunking_notes"): "Not with Walter ROBIN THISTLEWOOD (Jun 3 2026 9:00AM)"
     }
     route.mocks["fetch_lock_groups"].return_value = {"g1": [TOBIAS, WALTER]}
     rows = [_row("w", "bunk_with", "bunk_request_form"), _row("n", "not_bunk_with", "bunking_notes")]
