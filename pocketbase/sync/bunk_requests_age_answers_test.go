@@ -6,15 +6,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
-
-	bunkrequests "github.com/camp/kindred/pocketbase/bunk_requests"
 )
 
-// A family can ask for older or younger kids in the form and in the dropdown, and while the two disagree
-// both requests wait for staff (settle_age_answers in Python). These tests pin what the import does with
-// the one that is left when the family empties the other.
+// A family can ask for older or younger kids in the form and in the dropdown, and neither answer says anything
+// about the other's request. These tests pin that the one that is left stays as it is when the family empties
+// the other, and that an emptied dropdown leaves the lists it is on.
 
 const (
 	ageForm, ageDropdown, ageNote = "bunk_request_form", "socialize_with", "bunking_notes"
@@ -37,61 +34,47 @@ func newAgeFixture(t *testing.T) *uploadFixture {
 	return f
 }
 
-// waiting stores an older or younger of uploadStaysCM's that waits because the other answer disagrees.
-func (f *uploadFixture) waiting(t *testing.T, field, age string, extra map[string]any) *core.Record {
+// asks stores an older or younger of uploadStaysCM's.
+func (f *uploadFixture) asks(t *testing.T, field, age string, extra map[string]any) *core.Record {
 	t.Helper()
 	row := map[string]any{
 		"requester_id": uploadStaysCM, "year": uploadYear, "source_field": field, "source_fields": []string{field},
 		"request_type": "age_preference", "age_preference_target": age, "metadata": map[string]any{},
-		"status": "pending", "disposition_reason": "form_and_dropdown_disagree",
+		"status": "resolved", "disposition_reason": "directional_preference",
 	}
 	maps.Copy(row, extra)
 	return saveRec(t, f.app, "bunk_requests", row)
 }
 
-func TestBunkRequestsSync_AnEmptiedAgeAnswerLetsTheOtherGo(t *testing.T) {
+func TestBunkRequestsSync_AnEmptiedAgeAnswerLeavesTheOther(t *testing.T) {
 	t.Parallel()
-	for name, tc := range map[string]struct{ emptied, words, left, age string }{
-		"the dropdown": {ageDropdown, "one grade below", ageForm, "older"},
-		"the form":     {ageForm, "older kids please", ageDropdown, "younger"},
+	for name, tc := range map[string]struct{ emptied, words, left string }{
+		"the dropdown": {ageDropdown, "one grade below", ageForm},
+		"the form":     {ageForm, "older kids please", ageDropdown},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			f := newAgeFixture(t)
-			f.waiting(t, ageForm, "older", nil)
-			f.waiting(t, ageDropdown, "younger", nil)
-			unclear := f.waiting(t, ageNote, "", map[string]any{"disposition_reason": "undirected_preference"})
-			friend := f.waiting(t, ageNote, "", map[string]any{
-				"request_type": "bunk_with", "requestee_id": 9001, "disposition_reason": "needs_review"})
-			declined := f.waiting(t, ageNote, "older", map[string]any{"disposition_reason": "needs_review", "session_id": 9})
-			other := f.waiting(t, ageForm, "older", map[string]any{"requester_id": uploadNewCM})
-			lastYear := f.waiting(t, ageForm, "older", map[string]any{"year": uploadYear - 1})
+			both := map[string]*core.Record{
+				ageForm: f.asks(t, ageForm, "older", nil), ageDropdown: f.asks(t, ageDropdown, "younger", nil),
+			}
+			waits := f.asks(t, ageNote, "older", map[string]any{"status": "pending", "disposition_reason": "needs_review"})
+			left := reloadMoved(t, f.app, both[tc.left])
 
 			f.importCSV(t, strings.Replace(ageFile, tc.words, "", 1))
 
-			rows, err := f.app.FindRecordsByFilter("bunk_requests",
-				"requester_id = {:cm} && year = {:year} && request_type = 'age_preference' && source_field != {:note}",
-				"", 0, 0, dbx.Params{"cm": uploadStaysCM, "year": uploadYear, "note": ageNote})
-			if err != nil || len(rows) != 1 {
-				t.Fatalf("%d older or younger requests are left (%v), want 1", len(rows), err)
+			if _, err := f.app.FindRecordById("bunk_requests", both[tc.emptied].Id); err == nil {
+				t.Errorf("the request from %s is still there", tc.emptied)
 			}
-			if got := rows[0].GetString("source_field"); got != tc.left {
-				t.Errorf("the request left is from %s, want %s", got, tc.left)
+			if got := reloadMoved(t, f.app, left); !reflect.DeepEqual(got.FieldsData(), left.FieldsData()) {
+				t.Errorf("the other request is now %v, want it as it was: %v", got.FieldsData(), left.FieldsData())
 			}
-			if got := rows[0].GetString("age_preference_target"); got != tc.age {
-				t.Errorf("it asks for %s, want %s", got, tc.age)
-			}
-			assertRequest(t, f.app, rows[0], "resolved", "directional_preference")
-			assertRequest(t, f.app, unclear, "pending", "undirected_preference")
-			assertRequest(t, f.app, friend, "pending", "needs_review")
-			assertRequest(t, f.app, declined, "pending", "needs_review") // staff declined the same: not about the other answer
-			assertRequest(t, f.app, other, "pending", "form_and_dropdown_disagree")
-			assertRequest(t, f.app, lastYear, "pending", "form_and_dropdown_disagree")
+			assertRequest(t, f.app, waits, "pending", "needs_review")
 		})
 	}
 }
 
-// Read without the form, the dropdown's answer is merged into the staff note's request.
+// Before every answer kept a request of its own (2027-01-01), the dropdown's was only on the staff note's list.
 func TestBunkRequestsSync_AnEmptiedDropdownLeavesAStaffNotesRequest(t *testing.T) {
 	t.Parallel()
 	f := newAgeFixture(t)
@@ -102,12 +85,10 @@ func TestBunkRequestsSync_AnEmptiedDropdownLeavesAStaffNotesRequest(t *testing.T
 		}
 		return map[string]any{"metadata": map[string]any{"merged_sources": merged, "parse_notes": "kept"}}
 	}
-	form := f.waiting(t, ageForm, "older", nil)
-	note := f.waiting(t, ageNote, "younger", sources(ageNote, ageDropdown))
+	note := f.asks(t, ageNote, "younger", sources(ageNote, ageDropdown))
 
 	f.importCSV(t, strings.Replace(ageFile, "one grade below", "", 1))
 
-	assertRequest(t, f.app, form, "resolved", "directional_preference")
 	assertRequest(t, f.app, note, "resolved", "directional_preference")
 	got, want := requestMetadata(reloadMoved(t, f.app, note)), sources(ageNote)["metadata"]
 	if !reflect.DeepEqual(got, want) {
@@ -118,14 +99,19 @@ func TestBunkRequestsSync_AnEmptiedDropdownLeavesAStaffNotesRequest(t *testing.T
 func TestBunkRequestsSync_AnEmptiedDropdownLeavesStaffWorkAlone(t *testing.T) {
 	t.Parallel()
 	work := staffWork()
-	delete(work, "hand-made") // its own question, so it never waits for an answer
 	work["merged and split again"] = map[string]any{"metadata": map[string]any{"merged_from": []string{}}}
 	work["joined by the processor and split"] = map[string]any{"metadata": map[string]any{"split_apart": true}}
 	for name, extra := range work {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			f := newAgeFixture(t)
-			form := reloadMoved(t, f.app, f.waiting(t, ageForm, "older", extra))
+			metadata := map[string]any{"merged_sources": []any{map[string]any{"source_field": ageDropdown}}}
+			if own, ok := extra["metadata"].(map[string]any); ok {
+				maps.Copy(metadata, own)
+			}
+			row := maps.Clone(extra)
+			row["metadata"] = metadata
+			form := reloadMoved(t, f.app, f.asks(t, ageForm, "older", row))
 
 			f.importCSV(t, strings.Replace(ageFile, "one grade below", "", 1))
 
@@ -134,30 +120,4 @@ func TestBunkRequestsSync_AnEmptiedDropdownLeavesStaffWorkAlone(t *testing.T) {
 			}
 		})
 	}
-}
-
-// A camper who changed session has the old session's requests declined with a note of what they were, and
-// restoreAfterReturn puts them back as the note says.
-func TestBunkRequestsSync_AnEmptiedAgeAnswerLetsARequestSetAsideGo(t *testing.T) {
-	t.Parallel()
-	f := newAgeFixture(t)
-	setAside := func(field, age, reason string) *core.Record {
-		before := map[string]any{"status": "pending", "disposition_reason": reason}
-		return f.waiting(t, field, age, map[string]any{"status": "declined", "disposition_reason": "session_mismatch",
-			"metadata": map[string]any{bunkrequests.SessionMoveKey: before}})
-	}
-	form := setAside(ageForm, "older", "form_and_dropdown_disagree")
-	unclear := setAside(ageNote, "", "undirected_preference")
-	setAside(ageDropdown, "younger", "form_and_dropdown_disagree")
-
-	f.importCSV(t, strings.Replace(ageFile, "one grade below", "", 1))
-
-	for _, br := range []*core.Record{form, unclear} {
-		assertRequest(t, f.app, br, "declined", "session_mismatch")
-		if _, err := restoreAfterReturn(f.app, reloadMoved(t, f.app, br)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	assertRequest(t, f.app, form, "resolved", "directional_preference")
-	assertRequest(t, f.app, unclear, "pending", "undirected_preference")
 }

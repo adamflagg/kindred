@@ -72,9 +72,8 @@ from ..services.phase2_resolution_service import Phase2ResolutionService
 from ..services.phase3_disambiguation_service import Phase3DisambiguationService
 from ..services.request_builder import RequestBuilder
 from ..services.staff_name_detector import StaffNameDetector
-from ..services.staff_note_parser import parse_multi_staff_notes
+from ..services.staff_note_parser import oldest_first, parse_multi_staff_notes
 from ..shared.constants import (
-    AGE_ANSWERS,
     ALL_PROCESSING_FIELDS,
     KEPT_FOR_STAFF,
     NOTES_FIELDS,
@@ -487,8 +486,9 @@ class RequestOrchestrator:
         Filtering order:
         1. Remove requests where is_superseded=True (AI's semantic judgment)
         2. For remaining conflicts (same target, opposite types):
-           a. Compare temporal_date if both have parsed dates
-           b. Fall back to csv_position (higher = more recent)
+           a. The later temporal_date replaces the earlier ones
+           b. Without two different dates nobody can say which is newer, so both stay. Reading settles no conflict
+              (owner, 2027-01-01)
 
         This handles cases like:
         "6/4 wants separate bunks | 6/5 changed minds, wants together"
@@ -540,22 +540,18 @@ class RequestOrchestrator:
                     continue
 
                 # Check for bunk_with vs not_bunk_with conflict
-                bunk_with = [r for r in reqs if r.request_type == RequestType.BUNK_WITH]
-                not_bunk = [r for r in reqs if r.request_type == RequestType.NOT_BUNK_WITH]
-                other = [r for r in reqs if r.request_type not in (RequestType.BUNK_WITH, RequestType.NOT_BUNK_WITH)]
-
-                if bunk_with and not_bunk:
-                    # Conflict exists - resolve by date then position
-                    all_conflicting = bunk_with + not_bunk
-                    winner = self._resolve_by_date_or_position(all_conflicting)
-                    # The winner, and every request of another type
-                    final_requests.extend([winner, *other])
-                    kept_count += 1 + len(other)
-                    filtered_count += len(all_conflicting) - 1
+                conflicting = [r for r in reqs if r.request_type in (RequestType.BUNK_WITH, RequestType.NOT_BUNK_WITH)]
+                if len({r.request_type for r in conflicting}) > 1:
+                    newest = max((r.temporal_date for r in conflicting if r.temporal_date), default=None)
+                    replaced = [r for r in conflicting if r.temporal_date and r.temporal_date != newest]
+                    left = [r for r in reqs if not any(r is old for old in replaced)]
+                    final_requests.extend(left)
+                    kept_count += len(left)
+                    filtered_count += len(replaced)
                     logger.info(
-                        f"Resolved a bunk_with/not_bunk_with conflict for requester "
+                        f"A note asks for both with and apart about one child, for requester "
                         f"{result.parse_request.requester_cm_id if result.parse_request else 'unknown'}: "
-                        f"kept {winner.request_type.value}"
+                        f"{len(replaced)} replaced by a later date"
                     )
                 else:
                     # No conflict - keep all
@@ -568,25 +564,6 @@ class RequestOrchestrator:
                 self._note_why_without(result, TAKEN_BACK)
 
         return kept_count, filtered_count
-
-    def _resolve_by_date_or_position(self, requests: list[ParsedRequest]) -> ParsedRequest:
-        """Resolve conflicting requests by date (preferred) or position (fallback).
-
-        Args:
-            requests: List of conflicting requests (same target, opposite types)
-
-        Returns:
-            The most recent request based on temporal_date or csv_position
-        """
-        # Try date comparison first
-        dated_requests = [(r, r.temporal_date) for r in requests if r.temporal_date]
-        if len(dated_requests) >= 2:
-            # Sort by date, return most recent
-            dated_requests.sort(key=lambda x: x[1])
-            return dated_requests[-1][0]
-
-        # Fall back to csv_position
-        return max(requests, key=lambda r: r.csv_position)
 
     def _validate_target_names_in_source(self, parse_results: list[ParseResult]) -> tuple[int, int]:
         """Validate that AI-returned target names appear in the source text.
@@ -1947,7 +1924,7 @@ class RequestOrchestrator:
                 # bunking_notes has STAFFNAME (DATETIME) patterns; internal_notes does not
                 staff_metadata = None
                 if field_name == SourceField.BUNKING_NOTES:
-                    parsed_notes = parse_multi_staff_notes(request_text)
+                    parsed_notes = oldest_first(parse_multi_staff_notes(request_text))
 
                     request_text = " | ".join([n["content"] for n in parsed_notes if n["content"]])
                     # Extract staff metadata from parsed notes
@@ -2411,7 +2388,6 @@ class RequestOrchestrator:
             List of newly created requests
         """
         saved_requests = []
-        in_place = []
 
         for bunk_request in validated_requests:
             try:
@@ -2427,9 +2403,6 @@ class RequestOrchestrator:
                 logger.error(f"Failed to save bunk request: {e}")
                 outcome = CreateOutcome.FAILED
 
-            if outcome is not CreateOutcome.FAILED:
-                in_place.append(bunk_request)
-
             if outcome is CreateOutcome.CREATED:
                 saved_requests.append(bunk_request)
             elif outcome is CreateOutcome.EXISTS:
@@ -2441,42 +2414,10 @@ class RequestOrchestrator:
         if self._stats["requests_skipped_existing"]:
             logger.info(f"Skipped {self._stats['requests_skipped_existing']} request(s) that already exist")
 
-        self._settle_age_answers(in_place, saved_requests)
         for bunk_request in saved_requests:
             self._track_request_stats(bunk_request)
 
         return saved_requests
-
-    def _settle_age_answers(self, in_place: list[BunkRequest], created: list[BunkRequest]) -> None:
-        """Once every request is saved, see whether the older or younger from the form and the dropdown still agree.
-
-        Args:
-            in_place: The requests this run made or found already there
-            created: Those it made
-        """
-        made_now = {id(request) for request in created}
-        campers: dict[tuple[int, int, int], list[BunkRequest]] = {}
-        for request in in_place:
-            # The dropdown's answer can also be merged into a staff note's request.
-            merged = (source["source_field"] for source in request.metadata.get("merged_sources", []))
-            if request.request_type == RequestType.AGE_PREFERENCE and {request.source_field, *merged} & {*AGE_ANSWERS}:
-                camper = (request.requester_cm_id, request.year, request.session_cm_id)
-                campers.setdefault(camper, []).append(request)
-
-        for (requester, year, session), requests in campers.items():
-            new = {request.source_field for request in requests if id(request) in made_now}
-            try:
-                changed = self.request_repository.settle_age_answers(requester, year, session, new)
-            except Exception as e:
-                # Both could be resolved against each other, so the answers wait for the next run.
-                logger.error(f"Could not compare the form's and the dropdown's age preference of {requester}: {e}")
-                for field in AGE_ANSWERS:
-                    if source_id := self._source_request_ids.get((requester, field)):
-                        self._failed_source_request_ids.add(source_id)
-                continue
-            for request in requests:  # the run counts and shows each one as it was left
-                if request.source_field in changed:
-                    request.status, request.disposition_reason = changed[request.source_field]
 
     def _hold_back_failed_ai_calls(self, ai_parse_results: list[ParseResult]) -> None:
         """Hold back each answer whose AI call failed (rejected, still failing after the retries, or its whole batch).

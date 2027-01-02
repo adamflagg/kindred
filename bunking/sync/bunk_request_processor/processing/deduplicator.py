@@ -100,16 +100,15 @@ def may_hide(leader: BunkRequest, other: BunkRequest, *, staff_declined: bool = 
 
     An approved one never goes behind one that is not in force: it would stop counting until somebody decides. Staff's
     own request is the exception, whatever they left it as, and so is one that waits because staff declined what is
-    behind it (`staff_declined`): beside it, the approved one would undo the decline. One that waits for staff never goes behind one that does
-    not, unless both write the same name: nobody would see the doubt about who is meant. A first name alone is settled
-    by the fuller name (Deduplicator._settle_by_full_name), and older or younger has no doubt about who is meant.
+    behind it (`staff_declined`): beside it, the approved one would undo the decline. Neither goes for the dropdown: the
+    family filled it in, so it is approved whatever became of the form's request (owner, 2027-01-01). One that waits for
+    staff never goes behind one that does not, unless both write the same name: nobody would see the doubt about who is
+    meant. A first name alone is settled by the fuller name (Deduplicator._settle_by_full_name).
     """
-    if leader.request_type == RequestType.AGE_PREFERENCE:
-        return True
     if FIRST_NAME_NOT_ENOUGH in leader.metadata or FIRST_NAME_NOT_ENOUGH in other.metadata:
         return True
     if other.status == RequestStatus.RESOLVED and leader.status != RequestStatus.RESOLVED:
-        return leader.staff_touched or staff_declined
+        return other.source_field != SourceField.SOCIALIZE_WITH and (leader.staff_touched or staff_declined)
     if other.status == RequestStatus.PENDING and leader.status != RequestStatus.PENDING:
         return _written_name(leader) == _written_name(other)
     return True

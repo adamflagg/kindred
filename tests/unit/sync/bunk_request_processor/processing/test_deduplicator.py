@@ -709,8 +709,7 @@ class TestAgePreferenceDeduplication:
         ],
     )
     def test_older_and_younger_both_stay(self, deduplicator, base_request, one, other):
-        """Nobody's answer is hidden behind one that asks for the opposite. That a form and a dropdown which disagree
-        wait for staff is settled on the stored ones (RequestRepository.settle_age_answers)."""
+        """Nobody's answer is hidden behind one that asks for the opposite, and both stay approved."""
         ask = {"requested_cm_id": None, "request_type": RequestType.AGE_PREFERENCE}
         older = copy.replace(base_request, **ask, source_field=one, metadata={"age_preference": "older"})
         younger = copy.replace(base_request, **ask, source_field=other, metadata={"age_preference": "younger"})
@@ -998,8 +997,8 @@ class TestParentAgePreferenceDeduplication:
 
 
 class TestFormAndDropdownAge:
-    """The form's text and the dropdown, when both say older or younger. What happens when they disagree is in
-    test_older_and_younger_both_stay and, with both stored, in test_form_and_dropdown_age.py."""
+    """The form's text and the dropdown, when both say older or younger. One older and one younger is in
+    test_older_and_younger_both_stay and, whichever run reads them, in test_form_and_dropdown_age.py."""
 
     @pytest.fixture
     def deduplicator(self):

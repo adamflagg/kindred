@@ -283,6 +283,9 @@ process_requests(raw_requests, clear_existing, progress_callback)
     │   │       ├─ Staff attribution: "FIRST LAST (datetime)"
     │   │       ├─ Cleaned content (staff signatures removed)
     │   │       └─ staff_metadata {name, timestamp}
+    │   │   └─ oldest_first(): CampMinder often has the newest line on top, and the prompt and
+    │   │       staff_metadata take the last one for the newest. Only when every line has a date
+    │   │       that can be read; otherwise the order stays
     │   ├─ Session validation: skip if person not enrolled or not in target sessions
     │   ├─ SPECIAL: socialize_with field → NO AI needed
     │   │   └─ _parse_socialize_preference() maps dropdown values directly:
@@ -318,8 +321,9 @@ process_requests(raw_requests, clear_existing, progress_callback)
     │   │   └─ Enforce field→type rules (not_bunk_with must be NOT_BUNK_WITH, etc.)
     │   ├─ _filter_temporal_conflicts()
     │   │   ├─ Pass 1: Remove is_superseded=true requests
-    │   │   └─ Pass 2: Group by target, resolve bunk_with vs not_bunk_with
-    │   │       conflicts by temporal_date or csv_position (higher = newer)
+    │   │   └─ Pass 2: Group by target; of bunk_with and not_bunk_with the later temporal_date
+    │   │       replaces the earlier. Without two different dates both stay and both are approved
+    │   │       (owner, 2027-01-01). Pre-Check's self_conflict leaves a pair from staff's notes alone
     │   └─ _validate_target_names_in_source()
     │       ├─ Reject hallucinated names not found in source text
     │       │   (hyphens, apostrophes, dots and accents don't count: "J.J." is found in "JJ")
@@ -560,7 +564,7 @@ Reciprocity and household co-requests are batch signals, detected across the who
 
 **A boy and a girl** (`disposition/boy_and_girl.py`; owner, 2027-01-01): no cabin outside the all-gender sessions holds both, so a wish the rules would resolve is declined instead, a friend who asks back included. A match they are not sure of (a last name given as one initial, a name that only sounds alike) was probably meant for somebody else, and staff don't look for that among the declined ones: it keeps waiting as `needs_review`. It goes by CampMinder's gender field (`persons.gender`), which the cabins and the solver follow, never by gender identity. A missing or "Other" gender stops nothing, and a wish to be kept apart is never declined for it. The other declines come first: where the friend is can change, and the enrollment sweep brings such a request back by its reason. A first name alone waits too, however sure the match. The solver loses nothing by it: it set such a request aside before. But a camper whose only requests are declined is on neither check's list, as with a friend in another session.
 
-**AGE_PREFERENCE:** Two resolution paths with different confidence levels. A directional preference resolves (`directional_preference`); an undirected one stays PENDING (`undirected_preference`). A directional one waits too while the family's other answer asks for the opposite (`form_and_dropdown_disagree`; see "When the form and the dropdown disagree" under deduplication).
+**AGE_PREFERENCE:** Two resolution paths with different confidence levels. A directional preference resolves (`directional_preference`); an undirected one stays PENDING (`undirected_preference`). An answer that asks for both older and younger is undirected: the database has one place for an answer's age, and nobody can say which one it means. The dropdown is a plain choice no AI reads, so a filled-in one is always approved (owner, 2027-01-01).
 
 | Source | Direction | Confidence | Method |
 |---|---|---|---|
@@ -793,12 +797,13 @@ The key varies by request type:
 
 **AGE_PREFERENCE cross-field dedup:** If `bunk_with` produces AGE_PREFERENCE OLDER (AI-parsed from "I want older kids") and `socialize_with` also produces AGE_PREFERENCE OLDER (dropdown), both are the family's, get the same key, and are one request.
 
-**When the form and the dropdown disagree** on older or younger, both requests stay and both wait for staff (`pending`, `form_and_dropdown_disagree`; owner, 2027-01-01), so the solver uses neither.
+**When the form and the dropdown disagree** on older or younger, each is a request of its own and both are approved (owner, 2027-01-01): reading finds out what each answer asks for and settles no conflict. That is for Optimize and for staff.
 
-- **Once a run has saved its requests**, also when it read both, `RequestRepository.settle_age_answers` compares the two as stored: both wait when they disagree, and both are resolved again when they agree. Two that ask for the same are one request. A dropdown answer that a run before 2027-01-01 joined with a staff note is only on that request's list, and that one waits for it.
-- **When an answer changes or is emptied**, its request goes, and one that waited only because of it (`form_and_dropdown_disagree`) is resolved (`_let_waiting_ages_go` for a changed answer, `letWaitingAgesGo` in the Go import for an emptied one). A dropdown answer also leaves the `merged_sources` of the requests it was merged into. A request set aside because the camper changed session gets the same in its `before_session_move` note, so it does not come back waiting. The new words are then compared like any others.
-- **What staff did stays.** A request staff edited, made, merged or split again is never changed by this, even when the two agree later. The other one is then changed only when it was made in this run: the same words read again do not ask staff twice, and a new answer that disagrees waits beside the one staff approved. The answer that changed is another matter: its old request goes with staff's work on it, as for every request type.
+- **The dropdown's request never goes behind one that is not approved** (`may_hide`). A form answer that says neither older nor younger waits alone, and declining it leaves the dropdown's. A form request that waits, or that staff or an enrollment job declined, does not take a new dropdown answer behind it either, also when both ask for the same age. Nor does one that waits because staff declined the same age typed in by hand.
+- **When an answer changes or is emptied**, its own request goes and the other answer's stays as it is. A dropdown answer also leaves the `merged_sources` of the requests it was merged into (`_take_dropdown_off_lists` for a changed answer, `takeDropdownOffLists` in the Go import for an emptied one): before every answer kept a request of its own, that list was all there was of it.
+- **What staff did stays.** A request staff edited, made, merged or split again is never changed by a later answer. The answer that changed is another matter: its old request goes with staff's work on it, as for every request type.
 - **A staff note** about older or younger is staff's own request, and is not compared with the family's.
+- **Which one counts** is for Optimize. It gives the dropdown no weight, so of two that disagree the form's counts. If the dropdown ever gets weight for a family that has nothing else, "nothing else" must also mean no approved older or younger from the form.
 
 `tests/integration/pocketbase/test_age_answers_through_the_night.py` runs these cases through the real jobs.
 

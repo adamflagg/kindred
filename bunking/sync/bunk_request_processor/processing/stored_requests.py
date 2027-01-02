@@ -20,7 +20,7 @@ from bunking.logging_config import get_logger
 
 from ..core.models import BunkRequest, RequestStatus, RequestType
 from ..data.repositories.request_repository import StoredRequest
-from ..shared.constants import JOINED_INTO, SPLIT_APART, SourceField
+from ..shared.constants import JOINED_INTO, SPLIT_APART, UNDIRECTED_PREFERENCE, SourceField
 from .deduplicator import (
     Deduplicator,
     RequestKey,
@@ -84,19 +84,30 @@ def join_with_stored(
 def _one_age_an_answer(new: list[BunkRequest]) -> list[BunkRequest]:
     """The run's requests, with one older or younger for each answer: the database has one place for it (_same_place).
 
-    Of an answer that asks for both, the first counts. One that is unclear counts only when it says nothing clearer.
+    Of an answer that says it clearly and unclearly, the clear one counts. One that asks for older and for younger does
+    not say which, so it is unclear and waits for staff.
     """
     ages = [r for r in new if r.request_type == RequestType.AGE_PREFERENCE]
-    counts = [
-        next((r for r in said if is_clear(request_key(r))), said[0])
-        for said in _by(ages, lambda r: (r.requester_cm_id, r.year, r.session_cm_id, r.source_field)).values()
-    ]
+    counts = []
+    for said in _by(ages, lambda r: (r.requester_cm_id, r.year, r.session_cm_id, r.source_field)).values():
+        clear = [r for r in said if is_clear(request_key(r))]
+        if len({request_key(r) for r in clear}) > 1:
+            _unclear(clear[0])
+            clear = clear[:1]
+        counts.append((clear or said)[0])
     # Said twice alike, they are joined as any other request is
     asks = {(r.source_field, request_key(r)) for r in counts}
     kept = [r for r in new if r.request_type != RequestType.AGE_PREFERENCE or (r.source_field, request_key(r)) in asks]
     if len(kept) < len(new):
         logger.info(f"Left out {len(new) - len(kept)} older or younger that the same answer asks for differently")
     return kept
+
+
+def _unclear(age: BunkRequest) -> None:
+    """Make an older or younger one that does not say which. An old note stays declined for its age."""
+    age.metadata["age_preference"] = None
+    if age.status == RequestStatus.RESOLVED:
+        age.status, age.disposition_reason = RequestStatus.PENDING, UNDIRECTED_PREFERENCE
 
 
 def _stored_key(stored: StoredRequest) -> RequestKey:
@@ -194,9 +205,9 @@ def _beside_staffs_own(
         declined: Staff declined it, or one behind it
     """
     staffs_own = staffs.request
-    declined_age = staffs_own.request_type == RequestType.AGE_PREFERENCE and staffs_own.status == RequestStatus.DECLINED
-    # Declining the form's older or younger says nothing about what the family picks in the dropdown after that.
-    theirs = [r for r in strongest_first(asked) if not (declined_age and r.source_field == SourceField.SOCIALIZE_WITH)]
+    # A stronger answer waits once it leads one staff declined (_lead_staffs_own). The dropdown's never goes behind it.
+    turned_down = staffs_own.status == RequestStatus.DECLINED
+    theirs = [r for r in strongest_first(asked) if not (turned_down and r.source_field == SourceField.SOCIALIZE_WITH)]
 
     stronger = [r for r in theirs if source_rank(r) > source_rank(staffs_own)]
     leader = next((r for r in stronger if may_hide(r, staffs_own)), None)

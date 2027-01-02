@@ -13,6 +13,7 @@ This service extracts these patterns to:
 """
 
 import re
+from datetime import datetime
 from typing import Any
 
 # Pattern for staff attribution at end of text: STAFFNAME (DATETIME)
@@ -117,3 +118,26 @@ def parse_multi_staff_notes(note_text: str | None) -> list[dict[str, Any]]:
             parsed_notes.append({"content": entry, "staff": None, "timestamp": None})
 
     return parsed_notes
+
+
+def oldest_first(notes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The lines of one note, oldest first, when every one of them has a date that can be read.
+
+    CampMinder often has the newest line on top, and what reads the note takes the last one for the newest. A line
+    without a date may belong to the one above or below it, so then the order stays as it is.
+    """
+    written = [_written(note["timestamp"]) for note in notes]
+    dates = [date for date in written if date]
+    if len(dates) < len(notes):
+        return notes
+    return [note for _, note in sorted(zip(dates, notes, strict=True), key=lambda dated: dated[0])]
+
+
+def _written(timestamp: str | None) -> datetime | None:
+    """When a line was written: "Jun 12 2026  1:20PM", also with the month in full."""
+    for month in ("%b", "%B"):
+        try:
+            return datetime.strptime(" ".join((timestamp or "").split()), f"{month} %d %Y %I:%M%p")
+        except ValueError:
+            continue
+    return None

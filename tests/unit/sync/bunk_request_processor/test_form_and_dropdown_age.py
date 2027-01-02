@@ -1,6 +1,7 @@
-"""The form's text and the dropdown can each ask for older or younger kids. When the two disagree both requests wait
-for staff, and when the family corrects one of them both are matched again, whichever run reads which answer. What staff
-did with either one stays (owner, 2027-01-01).
+"""The form's text and the dropdown can each ask for older or younger kids. The dropdown is a plain choice, so a
+filled-in one is always an approved request, and so is a form that says which. When the two ask for the opposite both are
+approved: reading settles no conflict, Optimize and Pre-Check do. What staff did with either one stays (owner,
+2027-01-01).
 
 The runs are the real ones over an in-memory PocketBase. Only the AI's reading of the text is made up.
 """
@@ -20,17 +21,12 @@ from bunking.sync.bunk_request_processor.core.models import (
     ParseResult,
     RequestType,
 )
-from bunking.sync.bunk_request_processor.data.repositories import RequestRepository
 from bunking.sync.bunk_request_processor.integration.openai_provider import OpenAIProvider
 from bunking.sync.bunk_request_processor.services.phase1_parse_service import Phase1ParseService
 
 from .test_changed_answers import (
     MODULE,
     OLDER,
-    OTHER_SESSION,
-    PILAR_BIRDSONG,
-    SESSION,
-    YEAR,
     YOUNGER,
     _nightly,
     _no_ai,  # noqa: F401 — autouse here too
@@ -44,8 +40,8 @@ UNCLEAR = "Kids of the right age please"
 REWORDED = {age: f"{text}, as in past summers" for age, text in TEXT.items()}
 READS = {UNCLEAR: None, **{texts[age]: age for texts in (TEXT, REWORDED) for age in AgePreference}}
 NO_WISH = "No wishes this year"
-DISAGREE = {FORM: ("older", "pending"), DROPDOWN: ("younger", "pending")}
-WHY = "form_and_dropdown_disagree"
+BOTH = {FORM: ("older", "resolved"), DROPDOWN: ("younger", "resolved")}
+WHY = "directional_preference"
 
 
 @contextlib.contextmanager
@@ -122,13 +118,13 @@ async def _both_older() -> _Store:
 
 
 @pytest.mark.asyncio
-async def test_a_dropdown_changed_later_sends_both_to_staff() -> None:
+async def test_a_dropdown_changed_later_has_its_own_request() -> None:
     store = await _both_older()
 
     store.answer(DROPDOWN, YOUNGER, changed=True)
     await _nightly(store)
 
-    assert _age_rows(store) == DISAGREE
+    assert _age_rows(store) == BOTH
     assert _reasons(store) == {FORM: WHY, DROPDOWN: WHY}
     assert DROPDOWN not in _merged_sources(store, FORM), "the family took that dropdown answer back"
 
@@ -149,7 +145,31 @@ async def test_a_text_that_cannot_be_read_is_not_joined_with_the_dropdown() -> N
 
 
 @pytest.mark.asyncio
-async def test_a_form_text_added_later_sends_both_to_staff() -> None:
+@pytest.mark.parametrize("first", [FORM, DROPDOWN, None])
+async def test_declining_an_unclear_form_leaves_the_dropdown(first: str | None) -> None:
+    """One request for both would take the dropdown's away with the form's."""
+    store = _Store()
+    answers = {FORM: UNCLEAR, DROPDOWN: YOUNGER}
+    if first:
+        store.answer(first, answers.pop(first))
+        await _nightly(store)
+    for field, text in answers.items():
+        store.answer(field, text)
+    await _nightly(store)
+    assert _age_rows(store)[DROPDOWN] == ("younger", "resolved")
+    assert _stored(store, FORM)["status"] == "pending"
+
+    _stored(store, FORM).update(status="declined", staff_touched=True)
+    store.answer(FORM, UNCLEAR)
+    store.answer(DROPDOWN, YOUNGER)
+    await _nightly(store)
+
+    assert _age_rows(store)[DROPDOWN] == ("younger", "resolved")
+    assert _stored(store, FORM)["status"] == "declined"
+
+
+@pytest.mark.asyncio
+async def test_a_form_text_added_later_has_its_own_request() -> None:
     store = _Store()
     store.answer(DROPDOWN, YOUNGER)
     await _nightly(store)
@@ -157,33 +177,33 @@ async def test_a_form_text_added_later_sends_both_to_staff() -> None:
     store.answer(FORM, TEXT[AgePreference.OLDER])
     result = await _nightly(store)
 
-    assert _age_rows(store) == DISAGREE
+    assert _age_rows(store) == BOTH
     assert _reasons(store) == {FORM: WHY, DROPDOWN: WHY}
-    assert result["statistics"]["status_pending"] == 1, "the run counts the request it made as it was left"
-    assert result["statistics"]["status_resolved"] == 0
+    assert result["statistics"]["status_pending"] == 0
+    assert result["statistics"]["status_resolved"] == 1
 
 
 @pytest.mark.asyncio
-async def test_both_read_in_one_run_wait() -> None:
+async def test_both_read_in_one_run_are_approved() -> None:
     store = _Store()
     store.answer(FORM, TEXT[AgePreference.OLDER])
     store.answer(DROPDOWN, YOUNGER)
     result = await _nightly(store)
 
-    assert _age_rows(store) == DISAGREE
+    assert _age_rows(store) == BOTH
     assert _reasons(store) == {FORM: WHY, DROPDOWN: WHY}
-    assert result["statistics"]["status_pending"] == 2
-    assert result["statistics"]["status_resolved"] == 0
+    assert result["statistics"]["status_pending"] == 0
+    assert result["statistics"]["status_resolved"] == 2
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("corrected", [FORM, DROPDOWN])
-async def test_both_are_matched_again_once_the_family_corrects_one(corrected: str) -> None:
+async def test_they_are_one_request_once_the_family_corrects_one(corrected: str) -> None:
     store = _Store()
     store.answer(FORM, TEXT[AgePreference.OLDER])
     store.answer(DROPDOWN, YOUNGER)
     await _nightly(store)
-    assert _age_rows(store) == DISAGREE
+    assert _age_rows(store) == BOTH
 
     if corrected == FORM:
         store.answer(FORM, TEXT[AgePreference.YOUNGER], changed=True)
@@ -205,7 +225,7 @@ async def test_both_are_matched_again_once_the_family_corrects_one(corrected: st
         (DROPDOWN, NO_WISH, {FORM: ("older", "resolved")}),
     ],
 )
-async def test_an_answer_changed_to_ask_for_nothing_lets_the_other_go(
+async def test_an_answer_changed_to_ask_for_nothing_takes_only_its_own_request(
     field: str, new: str, left: dict[str, tuple[str, str]]
 ) -> None:
     store = _Store()
@@ -221,7 +241,7 @@ async def test_an_answer_changed_to_ask_for_nothing_lets_the_other_go(
 
 
 @pytest.mark.asyncio
-async def test_a_form_read_again_by_hand_that_asks_for_nothing_now_lets_the_dropdown_go() -> None:
+async def test_a_form_read_again_by_hand_that_asks_for_nothing_now_leaves_the_dropdown() -> None:
     store = _Store()
     store.answer(FORM, TEXT[AgePreference.OLDER])
     store.answer(DROPDOWN, YOUNGER)
@@ -233,46 +253,9 @@ async def test_a_form_read_again_by_hand_that_asks_for_nothing_now_lets_the_drop
     assert _age_rows(store) == {DROPDOWN: ("younger", "resolved")}
 
 
-def test_clearing_one_session_leaves_what_waits_in_another() -> None:
-    """A run over some sessions deletes only theirs (session_cm_ids), and both answers still stand in the other."""
-    store: Any = _Store()
-    waiting = {"status": "pending", "disposition_reason": WHY, "metadata": {}}
-    for session in (SESSION, OTHER_SESSION):
-        store.request(f"form {session}", FORM, age_preference_target="older", session_id=session, **waiting)
-        store.request(f"dropdown {session}", DROPDOWN, age_preference_target="younger", session_id=session, **waiting)
-
-    RequestRepository(store).clear_by_source_fields(PILAR_BIRDSONG, [FORM], YEAR, [OTHER_SESSION])
-
-    assert {row_id: row["status"] for row_id, row in store.requests().items()} == {
-        f"form {SESSION}": "pending",
-        f"dropdown {SESSION}": "pending",
-        f"dropdown {OTHER_SESSION}": "resolved",
-    }
-
-
-@pytest.mark.asyncio
-async def test_a_request_set_aside_for_a_move_no_longer_waits_when_the_camper_comes_back() -> None:
-    """reconcile_request_lifecycle puts a declined request back as its note says it was."""
-    store = _Store()
-    moved = {"session_id": OTHER_SESSION, "status": "declined", "disposition_reason": "session_mismatch"}
-    note = {"status": "pending", "disposition_reason": WHY}
-    store.request("form", FORM, age_preference_target="older", metadata={"before_session_move": note}, **moved)
-    store.request("dropdown", DROPDOWN, age_preference_target="younger", metadata={}, **moved)
-
-    store.answer(DROPDOWN, NO_WISH, changed=True)
-    await _nightly(store)
-
-    (form,) = store.requests().values()
-    assert form["status"] == "declined"
-    assert form["metadata"]["before_session_move"] == {
-        "status": "resolved",
-        "disposition_reason": "directional_preference",
-    }
-
-
 @pytest.mark.asyncio
 @pytest.mark.parametrize("note", list(AgePreference))
-async def test_a_staff_note_read_with_them_does_not_hide_that_they_disagree(note: AgePreference) -> None:
+async def test_a_staff_note_read_with_them_is_approved_too(note: AgePreference) -> None:
     """The note is staff's, and keeps a request of its own."""
     store = _Store()
     store.answer(FORM, TEXT[AgePreference.OLDER])
@@ -280,13 +263,13 @@ async def test_a_staff_note_read_with_them_does_not_hide_that_they_disagree(note
     store.answer(NOTE, TEXT[note])
     await _nightly(store)
 
-    assert _age_rows(store) == {**DISAGREE, NOTE: (note.value, "resolved")}
+    assert _age_rows(store) == {**BOTH, NOTE: (note.value, "resolved")}
     assert all(_merged_sources(store, field) == [] for field in (FORM, DROPDOWN, NOTE))
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("note", list(AgePreference))
-async def test_a_corrected_dropdown_settles_it_with_a_staff_note_there_too(note: AgePreference) -> None:
+async def test_a_corrected_dropdown_joins_the_form_with_a_staff_note_there_too(note: AgePreference) -> None:
     store = _Store()
     store.answer(FORM, TEXT[AgePreference.OLDER])
     store.answer(DROPDOWN, YOUNGER)
@@ -301,21 +284,20 @@ async def test_a_corrected_dropdown_settles_it_with_a_staff_note_there_too(note:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(("dropdown", "status"), [(YOUNGER, "pending"), (OLDER, "resolved")])
-async def test_a_dropdown_listed_in_an_old_staff_notes_request_is_compared_too(dropdown: str, status: str) -> None:
+async def test_a_changed_dropdown_leaves_the_list_of_an_old_staff_notes_request() -> None:
     """Before every answer kept a request of its own, the dropdown's answer was only on the note's list."""
     store = _Store()
     store.answer(NOTE, TEXT[AgePreference.YOUNGER])
     await _nightly(store)
     listed = [{"source_field": NOTE, "age_preference": "younger"}]
-    asks = "younger" if dropdown == YOUNGER else "older"
     row = _stored(store, NOTE)
-    row["metadata"] = {"merged_sources": [*listed, {"source_field": DROPDOWN, "age_preference": asks}]}
+    row["metadata"] = {"merged_sources": [*listed, {"source_field": DROPDOWN, "age_preference": "younger"}]}
 
-    store.answer(FORM, TEXT[AgePreference.OLDER])
+    store.answer(DROPDOWN, OLDER, changed=True)
     await _nightly(store)
 
-    assert _age_rows(store) == {FORM: ("older", status), NOTE: ("younger", status)}
+    assert _age_rows(store) == {DROPDOWN: ("older", "resolved"), NOTE: ("younger", "resolved")}
+    assert _merged_sources(store, NOTE) == [NOTE]
 
 
 STAFF_WORK = {
@@ -341,9 +323,7 @@ async def test_a_request_staff_worked_on_is_never_changed(work: dict[str, Any], 
     await _nightly(store)
 
     assert store.requests()["form"] == before
-    # The dropdown's answer is new, and a new one that disagrees waits, unless the form's is merged away.
-    waits = dropdown == YOUNGER and not work.get("merged_into")
-    assert _age_rows(store)[DROPDOWN][1] == ("pending" if waits else "resolved")
+    assert _age_rows(store)[DROPDOWN][1] == "resolved"
 
 
 @pytest.mark.asyncio
@@ -379,33 +359,12 @@ async def test_a_new_form_text_never_changes_what_staff_did_with_the_dropdown() 
 
     store.answer(FORM, REWORDED[AgePreference.OLDER], changed=True)
     await _nightly(store)
-    assert _age_rows(store) == {FORM: ("older", "pending"), DROPDOWN: ("younger", "resolved")}
+    assert _age_rows(store) == BOTH
 
     store.answer(FORM, TEXT[AgePreference.YOUNGER], changed=True)
     await _nightly(store)
     assert _age_rows(store) == {FORM: ("younger", "resolved")}, "with what staff decided"
     assert _stored(store, FORM)["staff_touched"]
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "dropdown",
-    [
-        {"status": "declined", "staff_touched": True},
-        {"merged_into": "a note", "staff_touched": True},
-        {"age_preference_target": ""},
-        {"session_id": OTHER_SESSION},
-    ],
-    ids=["declined", "merged away", "no older or younger", "another session"],
-)
-async def test_only_a_live_dropdown_request_of_the_same_session_counts(dropdown: dict[str, Any]) -> None:
-    store = _Store()
-    store.request("dropdown", DROPDOWN, **{"age_preference_target": "younger", **dropdown})
-
-    store.answer(FORM, TEXT[AgePreference.OLDER])
-    await _nightly(store)
-
-    assert _age_rows(store)[FORM] == ("older", "resolved")
 
 
 @pytest.mark.asyncio
@@ -416,34 +375,4 @@ async def test_a_declined_form_request_stays_declined() -> None:
     store.answer(DROPDOWN, OLDER)
     await _nightly(store)
 
-    assert _age_rows(store)[FORM] == ("older", "declined")
-
-
-@pytest.mark.asyncio
-async def test_an_answer_that_could_not_be_compared_is_read_again() -> None:
-    store = await _both_older()
-    store.answer(DROPDOWN, YOUNGER, changed=True)
-
-    with patch.object(RequestRepository, "settle_age_answers", side_effect=ConnectionError("busy")):
-        await _nightly(store)
-    assert not store.stored_answer(DROPDOWN)["processed"]
-
-    await _nightly(store)
-    assert _age_rows(store) == DISAGREE
-    assert store.stored_answer(DROPDOWN)["processed"]
-
-
-@pytest.mark.asyncio
-async def test_a_dropdown_in_a_notes_request_that_could_not_be_compared_is_read_again() -> None:
-    store = _Store()
-    store.answer(FORM, TEXT[AgePreference.OLDER])
-    await _nightly(store)
-    store.answer(DROPDOWN, YOUNGER)
-    store.answer(NOTE, TEXT[AgePreference.YOUNGER])
-
-    with patch.object(RequestRepository, "settle_age_answers", side_effect=ConnectionError("busy")):
-        await _nightly(store)
-    assert not store.stored_answer(DROPDOWN)["processed"]
-
-    await _nightly(store)
-    assert _age_rows(store)[FORM] == ("older", "pending")
+    assert _age_rows(store) == {FORM: ("older", "declined"), DROPDOWN: ("older", "resolved")}

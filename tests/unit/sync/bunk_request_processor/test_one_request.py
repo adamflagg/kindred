@@ -686,19 +686,20 @@ def test_answers_of_one_speaker_that_ask_for_the_same_age_are_one_request(order:
 
 
 @pytest.mark.parametrize("order", list(itertools.permutations([FORM, DROPDOWN])), ids=" then ".join)
-def test_a_form_and_a_dropdown_that_disagree_both_wait(order: tuple[str, ...]) -> None:
+def test_a_form_and_a_dropdown_that_disagree_are_both_approved(order: tuple[str, ...]) -> None:
+    """Reading settles no conflict (owner, 2027-01-01)."""
     for nights in ([[field] for field in order], [list(order)]):
         store = _Store()
         for answers in nights:
             night(store, *(age(field, "older" if field == FORM else "younger") for field in answers))
-        assert {(r["source_field"], r["status"]) for r in live(store)} == {(FORM, "pending"), (DROPDOWN, "pending")}
+        assert {(r["source_field"], r["status"]) for r in live(store)} == {(FORM, "resolved"), (DROPDOWN, "resolved")}
 
 
 def test_ages_end_the_same_in_every_order() -> None:
     """Older and younger from both speakers: nobody's answer goes behind one that asks for the opposite."""
     answers = [age(FORM, "older"), age(DROPDOWN, "younger"), age(NOTES, "older"), age(INTERNAL, "younger")]
     for nights in _in_every_way(*answers):
-        assert _shown(nights) == {FORM: "pending", DROPDOWN: "pending", NOTES: "resolved", INTERNAL: "resolved"}
+        assert _shown(nights) == dict.fromkeys([FORM, DROPDOWN, NOTES, INTERNAL], "resolved")
 
 
 @pytest.mark.parametrize("unclear", [None, ""])
@@ -742,36 +743,96 @@ def test_the_age_staff_declined_stays_declined(declined: str, later: str, stays_
     assert {(r["source_field"], r["status"]) for r in live(store)} == expected
 
 
-@pytest.mark.parametrize("unclear", [False, True])
 @pytest.mark.parametrize("other_asks", ["older", "younger"])
 @pytest.mark.parametrize(("twice", "other"), [(FORM, DROPDOWN), (NOTES, INTERNAL)])
-def test_one_answer_that_asks_for_two_ages_keeps_the_first_and_the_other_answer_is_saved(
-    twice: str, other: str, other_asks: str, unclear: bool
+@pytest.mark.parametrize("clear_first", [True, False])
+def test_an_answer_that_is_also_clear_about_the_age_counts_as_clear(
+    twice: str, other: str, other_asks: str, clear_first: bool
 ) -> None:
     """The database has one place for an answer's older or younger."""
     store = _Store()
-    said = (
-        [age(twice, None, status=PENDING), age(twice, "older")]
-        if unclear
-        else [age(twice, "older"), age(twice, "younger")]
-    )
-    run = night(store, *said, age(other, other_asks))
+    said = [age(twice, "older"), age(twice, None, status=PENDING)]
+    run = night(store, *(said if clear_first else reversed(said)), age(other, other_asks))
     assert run._stats["requests_save_failed"] == 0
-    assert of(store, twice)["age_preference_target"] == "older"
+    assert (of(store, twice)["age_preference_target"], of(store, twice)["status"]) == ("older", "resolved")
     assert len(store.requests()) == 2
     assert {r["source_field"] for r in live(store)} == ({twice} if other_asks == "older" else {twice, other})
 
 
-@pytest.mark.parametrize("field", [FORM, DROPDOWN])
-def test_an_age_that_waits_because_staff_declined_it_is_not_approved_when_the_other_answer_changes(field: str) -> None:
-    """Only one that waits because the form and the dropdown disagree is let go."""
+@pytest.mark.parametrize("first", ["older", "younger"])
+@pytest.mark.parametrize(("twice", "other"), [(FORM, DROPDOWN), (NOTES, INTERNAL)])
+def test_one_answer_that_asks_for_older_and_younger_is_unclear(twice: str, other: str, first: str) -> None:
+    """Nobody can say which one it means, so it waits, as one request, and the other answer counts."""
+    store = _Store()
+    unclear = replace(age(twice, None, status=PENDING), disposition_reason="undirected_preference")
+    said = [age(twice, "older"), age(twice, "younger"), unclear]
+    run = night(store, *(said if first == "older" else reversed(said)), age(other, "older"))
+    assert run._stats["requests_save_failed"] == 0
+    assert len(store.requests()) == 2
+    row = of(store, twice)
+    assert (row["age_preference_target"] or "", row["status"], row["disposition_reason"]) == (
+        "",
+        "pending",
+        "undirected_preference",
+    )
+    assert of(store, other)["status"] == "resolved"
+    assert {r["source_field"] for r in live(store)} == {twice, other}
+
+
+def test_an_old_note_that_asks_for_older_and_younger_stays_declined() -> None:
+    store = _Store()
+    old = {"status": DECLINED, "confidence": 0.9}
+    night(store, *(replace(age(NOTES, asks, **old), disposition_reason="stale_dated_note") for asks in _AGES))
+    assert (of(store, NOTES)["status"], of(store, NOTES)["disposition_reason"]) == ("declined", "stale_dated_note")
+
+
+_AGES = ("older", "younger")
+
+
+@pytest.mark.parametrize(
+    "form",
+    [
+        {"status": "pending", "disposition_reason": "needs_review"},
+        {"status": "pending", "staff_touched": True},
+        {"status": "declined", "staff_touched": True},
+        {"status": "declined", "disposition_reason": "session_mismatch"},
+    ],
+    ids=["waits", "left waiting by staff", "declined by staff", "declined by an enrollment job"],
+)
+def test_a_dropdown_never_goes_behind_a_form_request_that_is_not_approved(form: dict[str, Any]) -> None:
+    """Filling in the dropdown is always an approved request (owner, 2027-01-01), also when the form asks for the same."""
+    store = _Store()
+    night(store, age(FORM, "older"))
+    of(store, FORM).update(form)
+    before = dict(of(store, FORM))
+
+    night(store, age(DROPDOWN, "older"))
+
+    assert of(store, FORM) == before
+    assert (of(store, DROPDOWN)["status"], of(store, DROPDOWN)["merged_into"] or "") == ("resolved", "")
+
+
+@pytest.mark.parametrize("nights", [[[FORM, DROPDOWN]], [[FORM], [DROPDOWN]], [[DROPDOWN], [FORM]]], ids=str)
+def test_a_dropdown_never_goes_behind_a_form_that_waits_for_staffs_decline(nights: list[list[str]]) -> None:
+    """Staff declined the same age typed in by hand, so the form's waits for them. It does not take the dropdown along."""
+    store = _Store()
+    night(store, age(BY_HAND, "older"))
+    of(store, BY_HAND).update(_touched("declined"))
+
+    for answers in nights:
+        night(store, *(age(field, "older") for field in answers))
+
+    assert {(r["source_field"], r["status"]) for r in live(store)} == {(FORM, "pending"), (DROPDOWN, "resolved")}
+
+
+def test_an_age_that_waits_because_staff_declined_it_is_not_approved_when_the_other_answer_changes() -> None:
     store = _Store()
     night(store, age(DROPDOWN, "older"))
     of(store, DROPDOWN).update(_touched("declined"))
     night(store, age(FORM, "older"))
     assert (of(store, FORM)["status"], of(store, FORM)["disposition_reason"]) == ("pending", "needs_review")
 
-    RequestRepository(store)._let_waiting_ages_go(PILAR_BIRDSONG, field, YEAR, None, answer_changed=True)  # type: ignore[arg-type]
+    RequestRepository(store).delete_from_answer(PILAR_BIRDSONG, DROPDOWN, YEAR)  # type: ignore[arg-type]
 
     assert of(store, FORM)["status"] == "pending"
 

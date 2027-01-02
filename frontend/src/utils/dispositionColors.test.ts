@@ -160,7 +160,6 @@ describe('formatDispositionReason', () => {
       ['undirected_preference', 'Unclear age preference'],
       ['first_name_grades_apart', '2+ grades apart'],
       ['first_name_boy_and_girl', 'Boy and girl'],
-      ['form_and_dropdown_disagree', 'Form and dropdown disagree'],
     ])('maps %s to "%s"', (reason, expected) => {
       expect(formatDispositionReason(reason)).toBe(expected)
     })
@@ -413,17 +412,6 @@ describe('reasonInStatus', () => {
     const waiting = { disposition_reason: reason, request_type: 'bunk_with' }
     expect(reasonInStatus(request({ ...waiting, requestee_id: 1003 }))).toBe(words)
     expect(reasonInStatus(request({ ...waiting, requestee_id: 0 }))).toBeNull()
-  })
-
-  it('says why an older or younger waits for the other answer, but not once it is another type', () => {
-    const waiting = {
-      disposition_reason: 'form_and_dropdown_disagree',
-      age_preference_target: 'older',
-    }
-    expect(reasonInStatus(request(waiting))).toBe('Form and dropdown disagree')
-    expect(reasonInStatus(request({ ...waiting, request_type: 'bunk_with' }))).toBeNull()
-    expect(reasonInStatus(request({ ...waiting, status: 'resolved' }))).toBeNull()
-    expect(dispositionTone('form_and_dropdown_disagree')).toBe('amber')
   })
 
   it('gives nothing where the Status column shows no reason', () => {
