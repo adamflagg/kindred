@@ -24,6 +24,7 @@ from ...shared.constants import (
     AGE_ANSWERS,
     DIRECTIONAL_PREFERENCE,
     FORM_AND_DROPDOWN_DISAGREE,
+    KEPT_FOR_STAFF,
     SESSION_MOVE_KEY,
     SourceField,
 )
@@ -293,6 +294,20 @@ class RequestRepository:
                 )
                 changed[row.source_field] = now
         return changed
+
+    def kept_for_staff(self, requester_cm_id: int, year: int) -> list[tuple[int, str]]:
+        """(session, what it stands for) of each request kept for staff from the camper's "not bunk with" answer.
+
+        Also one staff merged into another. Raises when they cannot be read.
+        """
+        rows: list[Any] = self.pb.collection("bunk_requests").get_full_list(
+            query_params={
+                "filter": f"requester_id = {int(requester_cm_id)} && year = {int(year)}"
+                f" && source_field = '{SourceField.STAFF_NOT_BUNK_WITH}'"
+            },
+        )
+        kept = ((row.session_id, self._metadata(row).get(KEPT_FOR_STAFF)) for row in rows)
+        return [(session_id, stands_for) for session_id, stands_for in kept if stands_for]
 
     def _age_requests(self, requester_cm_id: int, year: int, session_cm_ids: list[int] | None = None) -> list[Any]:
         sessions = " || ".join(f"session_id = {int(session)}" for session in session_cm_ids or [])

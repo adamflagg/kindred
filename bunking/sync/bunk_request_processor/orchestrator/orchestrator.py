@@ -57,6 +57,7 @@ from ..processing.batch_signals import ResolvedRequest as BSResolvedRequest
 from ..processing.batch_signals import detect_batch_signals
 from ..processing.deduplicator import Deduplicator
 from ..processing.one_name_read_as_two import find_only_child, join_names_read_as_two
+from ..processing.staffs_field_answers import names_in_full, requests_for_staff, same_name
 from ..resolution.interfaces import ResolutionResult
 from ..resolution.resolution_pipeline import ResolutionPipeline
 from ..resolution.strategies.exact_match import ExactMatchStrategy
@@ -80,7 +81,9 @@ from ..shared.constants import (
     UNRESOLVED_ID_MAX,
     UNRESOLVED_ID_MIN,
     VALID_AGE_TARGETS,
+    WHOLE_ANSWER,
     SourceField,
+    asks_for_nothing,
     is_no_preference,
     strip_na_prefix,
 )
@@ -89,6 +92,18 @@ from ..shared.request_session import session_to_count_in
 from ..social.social_graph import SocialGraph
 from ..validation.request_type_validator import validate_request_type_for_field
 from ..validation.rules.self_reference import SelfReferenceRule
+from .answers_read import (
+    A_UNIT,
+    AI_FOUND_NOTHING,
+    NEXT_RUN,
+    NO_NAME,
+    NOT_ENROLLED,
+    NOT_IN_THE_ANSWER,
+    NOT_MADE,
+    ONLY_NA,
+    TAKEN_BACK,
+    AnswerRead,
+)
 from .reconciliation import log_obr_reconciliation
 from .target_enrollment_reconcile import reconcile_targets
 
@@ -324,6 +339,10 @@ class RequestOrchestrator:
             "target_declined_errors": 0,
         }
         self._phase1_first_error: str | None = None
+        # What became of this run's answers, by (requester_cm_id, source_field): those a request was made of, and why
+        # one has none when it is not simply that the AI found nothing (answers_read.py)
+        self._with_request: set[tuple[int, str]] = set()
+        self._why_without: dict[tuple[int, str], str] = {}
         # (requester_cm_id, source_field) -> original_bunk_requests id, for the rows of the current
         # run, and the ids among them whose request could not be saved.
         self._source_request_ids: dict[tuple[int, str], str] = {}
@@ -449,6 +468,7 @@ class RequestOrchestrator:
             # Mark result as invalid if all requests were rejected
             if not validated_requests and result.is_valid:
                 result.is_valid = False
+                self._note_why_without(result, NO_NAME)
 
         return validated_count, rejected_count
 
@@ -535,6 +555,8 @@ class RequestOrchestrator:
 
             # Update the result with filtered requests
             result.parsed_requests = final_requests
+            if not final_requests:
+                self._note_why_without(result, TAKEN_BACK)
 
         return kept_count, filtered_count
 
@@ -587,6 +609,7 @@ class RequestOrchestrator:
                 source_text = result.parse_request.request_text
 
             validated_requests = []
+            reason = NOT_IN_THE_ANSWER
             for parsed_req in result.parsed_requests:
                 # Skip age_preference request types (target_name is None)
                 if parsed_req.request_type == RequestType.AGE_PREFERENCE:
@@ -613,6 +636,7 @@ class RequestOrchestrator:
                 if target_lower in UNIT_NAMES:
                     logger.warning(f"Rejected unit name target '{target}' — this is a cabin unit, not a person")
                     self._stats["unit_name_rejected"] += 1
+                    reason = A_UNIT
                     rejected_count += 1
                     continue
 
@@ -636,8 +660,13 @@ class RequestOrchestrator:
             result.parsed_requests = validated_requests
             if not validated_requests and result.is_valid:
                 result.is_valid = False
+                self._note_why_without(result, reason)
 
         return kept_count, rejected_count
+
+    def _note_why_without(self, result: ParseResult, reason: str) -> None:
+        if result.parse_request:
+            self._why_without[result.parse_request.requester_cm_id, result.parse_request.field_name] = reason
 
     def _join_names_read_as_two(self, parse_results: list[ParseResult]) -> None:
         """Make one request of a child's full name that the AI gave back as two (one_name_read_as_two.py).
@@ -665,6 +694,36 @@ class RequestOrchestrator:
             joined += before - len(result.parsed_requests)
         if joined:
             logger.info(f"Read {joined} pair(s) of single names as one child's full name")
+
+    def _keep_unread_answers_for_staff(self, parse_results: list[ParseResult]) -> None:
+        """Add what the AI left out of staff's "not bunk with" answers, to wait for staff (staffs_field_answers.py).
+
+        Not for an answer whose AI call failed: the next run reads it.
+        """
+        for result in parse_results:
+            answer = result.parse_request
+            if (
+                not answer
+                or answer.field_name != SourceField.STAFF_NOT_BUNK_WITH
+                or "failure_reason" in result.metadata
+            ):
+                continue
+            kept = requests_for_staff(answer, result.parsed_requests, self._other_campers(answer.requester_cm_id))
+            if kept:
+                result.parsed_requests = [*result.parsed_requests, *kept]
+                result.is_valid = True
+                logger.info(f"Kept {len(kept)} request(s) of staff's answer about {answer.requester_cm_id} for staff")
+
+    def _other_campers(self, requester_cm_id: int) -> dict[int, list[str]]:
+        """The full names of every enrolled camper but this one, with the first and the preferred name."""
+        people = (self.temporal_name_cache.get_person(cm_id) for cm_id in self._enrolled_sessions)
+        return {
+            person.cm_id: [
+                f"{first} {person.last_name}" for first in (person.first_name, person.preferred_name) if first
+            ]
+            for person in people
+            if person and person.last_name and person.cm_id != requester_cm_id
+        }
 
     def _initialize_components(self) -> None:
         """Initialize all components with proper dependency injection.
@@ -950,6 +1009,7 @@ class RequestOrchestrator:
             for field, original_id in row.get("_original_request_ids", {}).items()
         }
         self._failed_source_request_ids = set()
+        self._with_request, self._why_without = set(), {}
 
         # Convert raw requests to ParseRequest objects
         parse_requests, pre_parsed_results = await self._prepare_parse_requests(raw_requests)
@@ -969,7 +1029,30 @@ class RequestOrchestrator:
             before_save=clear_old_requests,
         )
         result["failed_source_request_ids"] = sorted(self._failed_source_request_ids)
+        result["answers"] = self._answers_read(raw_requests)
         return result
+
+    def _answers_read(self, raw_requests: list[dict[str, Any]]) -> list[AnswerRead]:
+        """What became of each answer of this run."""
+        answers = []
+        for row in raw_requests:
+            camper = int(row["requester_cm_id"])
+            for field, source_id in row.get("_original_request_ids", {}).items():
+                text = str(row.get(field) or "")
+                if str(source_id) in self._failed_source_request_ids:
+                    because = NEXT_RUN
+                elif (camper, field) in self._with_request:
+                    because = ""
+                elif not text.strip() or asks_for_nothing(text):
+                    because = ONLY_NA
+                elif camper not in self._person_sessions:
+                    because = NOT_ENROLLED
+                else:
+                    because = self._why_without.get((camper, field), AI_FOUND_NOTHING)
+                unread = field == SourceField.BUNK_REQUEST_FORM and because not in ("", ONLY_NA, NEXT_RUN)
+                named = unread and bool(names_in_full(text, self._other_campers(camper)))
+                answers.append(AnswerRead(camper, field, because, named))
+        return answers
 
     async def process_from_parse_requests(
         self,
@@ -1219,6 +1302,7 @@ class RequestOrchestrator:
         logger.info(f"Cache ready: {cache_stats['persons_loaded']} persons, {cache_stats['unique_names']} name keys")
 
         self._join_names_read_as_two(parse_results)
+        self._keep_unread_answers_for_staff(parse_results)
 
         # Initialize social graph between Phase 1 and Phase 2 — needed for
         # confidence scoring and resolution.
@@ -2068,6 +2152,9 @@ class RequestOrchestrator:
             if parse_result.parse_request is None:
                 continue
 
+            # Why there is none, unless one is made of it after all
+            self._note_why_without(parse_result, NOT_MADE)
+
             # Process each parsed request with its corresponding resolution
             for req_idx, (parsed_req, resolution_result) in enumerate(
                 zip(parse_result.parsed_requests, resolution_list, strict=False)
@@ -2241,6 +2328,8 @@ class RequestOrchestrator:
         """
         # Build BunkRequest objects using the request builder
         pending_requests = self.request_builder.build_requests(resolved_requests)
+        self._with_request = {(r.requester_cm_id, r.source_field) for r in pending_requests}
+        pending_requests = self._without_those_staff_have(pending_requests)
 
         # #943: capture pre-dedup count for the end-of-pipeline reconciliation log
         self._stats["pre_dedup_requests"] = len(pending_requests)
@@ -2255,6 +2344,37 @@ class RequestOrchestrator:
 
         # Save validated requests to database
         return self._save_bunk_requests(validated_requests), deduped_keys
+
+    def _without_those_staff_have(self, requests: list[BunkRequest]) -> list[BunkRequest]:
+        """Leave out what an earlier run already kept for staff from the same "not bunk with" answer.
+
+        Staff may have said who was meant, so the unique index no longer knows it. One with staff's own words as its name
+        stands for the whole answer. A changed answer starts over: its requests are deleted by now.
+        """
+        left: list[BunkRequest] = []
+        kept: dict[int, list[str] | None] = {}
+        for request in requests:
+            camper = request.requester_cm_id
+            if request.source_field != SourceField.STAFF_NOT_BUNK_WITH:
+                left.append(request)
+                continue
+            if camper not in kept:
+                try:
+                    stored = self.request_repository.kept_for_staff(camper, self.year)
+                    here = self._enrolled_sessions.get(camper, [])  # one left behind in an old session does not count
+                    kept[camper] = [stands_for for session, stands_for in stored if session in here]
+                except Exception as e:
+                    logger.error(f"Could not read the requests kept for staff about {camper}: {e}")
+                    kept[camper] = None
+            there = kept[camper]
+            name = str(request.metadata.get("target_name") or "")
+            if there is None:
+                self._record_save_failure(request)
+            elif any(stands_for == WHOLE_ANSWER or same_name(stands_for, name) for stands_for in there):
+                self._stats["requests_skipped_existing"] += 1
+            else:
+                left.append(request)
+        return left
 
     def _save_bunk_requests(self, validated_requests: list[BunkRequest]) -> list[BunkRequest]:
         """Save validated bunk requests to the database.
@@ -2338,15 +2458,15 @@ class RequestOrchestrator:
                     request.status, request.disposition_reason = changed[request.source_field]
 
     def _hold_back_failed_ai_calls(self, ai_parse_results: list[ParseResult]) -> None:
-        """Hold back each answer whose AI call failed (rejected, or still failing after the retries).
+        """Hold back each answer whose AI call failed (rejected, still failing after the retries, or its whole batch).
 
         The model never read those answers, so marking them processed would lose them. An answer the
         model read and found no request in is a good parse, so it is processed like any other.
         """
         api_errors = [r for r in ai_parse_results if not r.is_valid and r.metadata.get("error_type")]
         self._stats["phase1_api_errors"] = len(api_errors)
-        for result in api_errors:
-            if result.parse_request is None:
+        for result in ai_parse_results:
+            if result.is_valid or result.parse_request is None:
                 continue
             key = (result.parse_request.requester_cm_id, result.parse_request.field_name)
             source_id = self._source_request_ids.get(key)

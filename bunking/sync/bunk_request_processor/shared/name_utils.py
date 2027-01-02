@@ -210,6 +210,16 @@ def is_name_in_text(name: str, text: str) -> bool:
     return False
 
 
+def spellings(text: str) -> tuple[str, str]:
+    """The text folded to words between spaces, once with what joins a name as a space and once without it.
+
+    So " mary kate " and " marykate " are both found in "Mary-Kate". Punctuation and a new line are a "|" between words.
+    """
+    folded = " | ".join(_fold(line) for line in text.splitlines())
+    apart, together = (" ".join(_JOINERS_RE.sub(gap, folded).split()) for gap in (" ", ""))
+    return f" {apart} ", f" {together} "
+
+
 def stand_side_by_side(first: str, last: str, text: str) -> bool:
     """Whether the text says `last` only right after `first`, on one line and with nothing but a space between.
 
