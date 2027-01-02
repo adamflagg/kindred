@@ -11,6 +11,7 @@ import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { useOverviewPairs } from '../../../hooks/useOverviewPairs'
 import { picked } from '../../../test/pickedContext'
 import type { MetricsSession } from '../../../hooks/useMetricsSessions'
+import { downloadCsv } from '../../../utils/csvExport'
 import { setSessionNames } from '../../../utils/sessionNameBook'
 
 const session = (session_cm_id: number, session_name: string, count: number) => ({
@@ -44,6 +45,10 @@ const NAMES: Record<number, string> = {
   1000060: 'Session 6',
 }
 
+vi.mock('../../../utils/csvExport', async (original) => ({
+  ...(await original<typeof import('../../../utils/csvExport')>()),
+  downloadCsv: vi.fn(),
+}))
 vi.mock('../../../hooks/useWaitingForApproval', () => ({ useWaitingForApproval: () => null }))
 vi.mock('../../../hooks/useSessionLineages', async () => {
   const { lineageMap, loadedLineages } = await import('../../../test/lineageFixtures')
@@ -209,6 +214,20 @@ describe('RegistrationOverview when the split and merged sessions could not be r
       expect(read.map((r) => r.slice(-2))).toEqual(rows.map(() => ['—', '—']))
       expect(read.map((r) => r[1])).toEqual(expect.arrayContaining(['48', '40']))
       expect(table).not.toHaveTextContent(/NEW|GONE|not offered|89/)
+    }
+  })
+
+  it("says so in both tables' files too, where the columns are blank", () => {
+    fails(THREE)
+    const files = screen.getAllByRole('button', { name: /CSV/ })
+    for (const title of ['Session Enrollment Comparison', 'Session Details']) {
+      const card = screen.getByText(title).closest('.card-lodge') as HTMLElement
+      const button = within(card).getByRole('button', { name: /CSV/ })
+      expect(files).toContain(button)
+      fireEvent.click(button)
+      const file = vi.mocked(downloadCsv).mock.calls.at(-1)![0]
+      expect(file).toMatch(/Session 3 North,48,.*,$/m)
+      expect(file).toMatch(words)
     }
   })
 

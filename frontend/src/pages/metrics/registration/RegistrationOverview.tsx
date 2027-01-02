@@ -368,10 +368,10 @@ export default function RegistrationOverview() {
   // Without the list of splits, merges and added sessions no session's own match is known, so none is compared
   const pairsUnread =
     compData !== undefined && linksSessions && !samePairs && sessionPairs.error != null
+  const pairsUnreadWords = `Which sessions split, merged or were added since ${String(compareYear)} could not be loaded, so no session is compared with ${String(compareYear)}.`
   const pairsUnreadLine = pairsUnread && (
     <FailedLine className="" onRetry={() => void sessionPairs.refetch()}>
-      Which sessions split, merged or were added since {compareYear} could not be loaded, so no
-      session is compared with {compareYear}.
+      {pairsUnreadWords}
     </FailedLine>
   )
   // Sessions both seasons ran, with nobody enrolled in one of them: rows at 0 for the two session tables alone
@@ -1164,5 +1164,11 @@ export default function RegistrationOverview() {
       </WaitingScope>
     </Busy>
   )
-  return <FileNotes value={notComparedInFiles(notComparedLine)}>{page}</FileNotes>
+  return (
+    <FileNotes
+      value={[...notComparedInFiles(notComparedLine), ...(pairsUnread ? [pairsUnreadWords] : [])]}
+    >
+      {page}
+    </FileNotes>
+  )
 }

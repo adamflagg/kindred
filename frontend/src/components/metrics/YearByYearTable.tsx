@@ -2,7 +2,7 @@ import { FileNotes } from './fileNotes'
 import { notComparedInFiles, notComparedNote } from '../../utils/notCompared'
 import { NotComparedLine } from './NotComparedLine'
 import { formatShortDate } from '../../kit/dates'
-import { Fragment } from 'react'
+import { Fragment, useContext } from 'react'
 import type { RetentionTrendsResponse, YearMetrics } from '../../types/metrics'
 import { useTableSort } from '../../hooks/useTableSort'
 import { DELTA_INK, deltaInk } from '../../utils/deltaTokens'
@@ -199,6 +199,8 @@ export function YearByYearTable({
 }) {
   const csvFile = useCsvFilename()
   const hasRetention = retention !== undefined
+  // What the page says over its tables: a read that failed
+  const pageNotes = useContext(FileNotes)
   const noEnrollmentText = scoped ? 'None enrolled' : 'No camp'
   const liveN = liveNoteN(hasRetention)
   const natural = buildYearRows(years, live, retention, withheldYear, changeWaitsYear, onePick)
@@ -415,5 +417,7 @@ export function YearByYearTable({
       <DefinitionNotes notes={yearNotes(live, fallbackSeasons, retention)} boldTerm />
     </>
   )
-  return <FileNotes value={notComparedInFiles(...notes.values())}>{table}</FileNotes>
+  return (
+    <FileNotes value={[...notComparedInFiles(...notes.values()), ...pageNotes]}>{table}</FileNotes>
+  )
 }

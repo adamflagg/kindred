@@ -49,6 +49,7 @@ import { groupCounts } from '../../../components/metrics/genderNotes'
 import { genderGroupSegments } from '../../../components/metrics/genderColors'
 import { groupColor, YEAR_PALETTE } from '../../../kit/charts/chartLook'
 import { Busy, FailedLine, LoadError } from '../../../kit/QueryGuard'
+import { FileNotes } from '../../../components/metrics/fileNotes'
 import { andList } from '../../../utils/andList'
 import { EmptyPanel, LoadingBlock } from '../../../kit/States'
 import { Checkbox } from '@/kit/Checkbox'
@@ -365,7 +366,9 @@ export default function TrendsOverview() {
     return val === '1' ? '1 Summer' : `${val} Summers`
   }
 
-  return (
+  const cancellationsWords = `The cancellations of ${andList(cancellationsUnread.map((y) => String(y.year)))} could not be loaded.`
+  const datesWords = `The registration dates of ${andList(datesUnread.map(String))} could not be loaded, so ${String(currentYear)}'s retention is not compared with ${datesUnread.length > 1 ? 'them' : 'it'}.`
+  const page = (
     // The Year-by-Year table mixes both reads, so the page dims until both show this pick
     <Busy
       busy={isPlaceholderData || trendsIsLastPick || failed.askingAgain}
@@ -376,17 +379,10 @@ export default function TrendsOverview() {
       onRetry={failed.retry}
     >
       {cancellationsUnread.length > 0 && (
-        <FailedLine onRetry={() => void historyRead.refetch()}>
-          The cancellations of {andList(cancellationsUnread.map((y) => String(y.year)))} could not
-          be loaded.
-        </FailedLine>
+        <FailedLine onRetry={() => void historyRead.refetch()}>{cancellationsWords}</FailedLine>
       )}
       {datesUnread.length > 0 && (
-        <FailedLine onRetry={() => void trendsRead.refetch()}>
-          The registration dates of {andList(datesUnread.map(String))} could not be loaded, so{' '}
-          {currentYear}&apos;s retention is not compared with{' '}
-          {datesUnread.length > 1 ? 'them' : 'it'}.
-        </FailedLine>
+        <FailedLine onRetry={() => void trendsRead.refetch()}>{datesWords}</FailedLine>
       )}
       <div className="space-y-6">
         {/* Summary Cards */}
@@ -738,4 +734,11 @@ export default function TrendsOverview() {
       </div>
     </Busy>
   )
+  // A file is read without the page, so it says itself why a cell is blank
+  const inFiles = [
+    ...(failed.compareUnread && failed.words ? [failed.words] : []),
+    ...(cancellationsUnread.length > 0 ? [cancellationsWords] : []),
+    ...(datesUnread.length > 0 ? [datesWords] : []),
+  ]
+  return <FileNotes value={inFiles}>{page}</FileNotes>
 }

@@ -272,6 +272,8 @@ export default function ForecastPage() {
   // what summer's line does not
   const notLoaded = forecastNotLoaded(currentYear, data)
   const programsNotLoaded = forecastNotLoaded(currentYear, shown)
+  const programsAlone =
+    programsNotLoaded && !notLoaded?.includes(programsNotLoaded) ? programsNotLoaded : undefined
   const csvColumns = {
     withSection: showSectionHeadings || withPrograms,
     showPrior,
@@ -420,9 +422,9 @@ export default function ForecastPage() {
             </ForecastFrame>
           )}
           <ForecastNotes testId="forecast-total-notes" notes={[...undrawnNotes, ...goalNotes]} />
-          {programsNotLoaded && !notLoaded?.includes(programsNotLoaded) && (
+          {programsAlone && (
             <FailedLine className="" onRetry={() => void programs.refetch()}>
-              {programsNotLoaded}
+              {programsAlone}
             </FailedLine>
           )}
           {shown && (
@@ -448,5 +450,9 @@ export default function ForecastPage() {
       </WaitingScope>
     </Busy>
   )
-  return <FileNotes value={notComparedInFiles(...fileNotes)}>{page}</FileNotes>
+  // A file is read without the page, so it says itself why a column is blank
+  const unreadInFiles = [notLoaded, programsAlone].filter((words) => words !== undefined)
+  return (
+    <FileNotes value={[...notComparedInFiles(...fileNotes), ...unreadInFiles]}>{page}</FileNotes>
+  )
 }

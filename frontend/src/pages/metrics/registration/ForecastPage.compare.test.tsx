@@ -1287,6 +1287,17 @@ describe('Forecast when a part could not be read', () => {
     expect(cells(four)).toContain('Max not set')
   })
 
+  it('says in its files why columns are blank', async () => {
+    show(unread('maxes', 'prior'))
+    await sessionTable()
+    for (const button of screen.getAllByRole('button', { name: /CSV/ })) {
+      fireEvent.click(button)
+      expect(vi.mocked(downloadCsv).mock.calls.at(-1)![0]).toContain(
+        '2026 could not be loaded, so nothing is compared with it. Max could not be loaded.'
+      )
+    }
+  })
+
   it('calls no session unmatched when the list that matches them was not read', async () => {
     show({
       ...unread('pairing'),

@@ -3,7 +3,7 @@
  * the live point and its change (PM-9 A replaced the dashed same-day line) and the Year-by-Year table's Retention columns, while live; finals after.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 // --- module mocks ---
@@ -117,7 +117,13 @@ function renderWithClient() {
   )
 }
 
+vi.mock('../../../utils/csvExport', async (original) => ({
+  ...(await original<typeof import('../../../utils/csvExport')>()),
+  downloadCsv: vi.fn(),
+}))
+
 import TrendsOverview from './TrendsOverview'
+import { downloadCsv } from '../../../utils/csvExport'
 import { useRetentionTrends } from '../../../hooks/useRetentionTrends'
 import { useHistoricalTrends, useRegistrationMetrics } from '../../../hooks/useMetrics'
 
@@ -263,6 +269,14 @@ describe("while registration is live, with an earlier season's registration date
     expect(
       screen.getByText(/compared with every other earlier year at the same registration day/)
     ).toBeInTheDocument()
+  })
+
+  it('says it in the file of the table too', () => {
+    unread([2024])
+    fireEvent.click(screen.getByRole('button', { name: /CSV/ }))
+    expect(vi.mocked(downloadCsv).mock.calls.at(-1)![0]).toContain(
+      "The registration dates of 2024 could not be loaded, so 2026's retention is not compared with it."
+    )
   })
 
   it("keeps this season's point to date, with no change, when last year's are the ones missing", () => {
