@@ -12,6 +12,7 @@ from ..integration.ai_service import AIProvider, AIRequestContext
 from ..integration.batch_processor import MAX_PHASE_RETRY_ROUNDS, PHASE_RETRY_DELAYS_SECONDS, BatchProcessor
 from ..integration.openai_provider import is_transient_error_string
 from ..security import RiskLevel, SecureSanitizer, create_secure_sanitizer
+from ..shared.constants import SourceField, asks_for_nothing
 from .context_builder import ContextBuilder
 
 logger = get_logger(__name__)
@@ -114,6 +115,8 @@ class Phase1ParseService:
                     if retry_result.is_valid:
                         self._stats["recovered_in_retry"] += 1
 
+        await self._ask_staffs_field_again(requests, contexts, results)
+
         # Count all failures (transient and permanent) after retries
         all_failed = [r for r in results if not r.is_valid]
         self._stats["permanently_failed"] = len(all_failed)
@@ -131,6 +134,28 @@ class Phase1ParseService:
         )
 
         return results
+
+    async def _ask_staffs_field_again(
+        self, requests: list[ParseRequest], contexts: list[AIRequestContext], results: list[ParseResult]
+    ) -> None:
+        """Ask once more about each of staff's "not bunk with" answers the AI found no name in. The second reply counts.
+
+        Only this field: it always names someone, while a form or a note often asks for nothing.
+        """
+        again = [
+            i
+            for i, result in enumerate(results)
+            if result.is_valid
+            and requests[i].field_name == SourceField.STAFF_NOT_BUNK_WITH
+            and not any(parsed.target_name for parsed in result.parsed_requests)
+            and not asks_for_nothing(requests[i].request_text)
+        ]
+        if not again:
+            return
+        logger.info(f"Phase 1: asking once more about {len(again)} staff answer(s) with no name found in them")
+        second = await self._run_batch([requests[i] for i in again], [contexts[i] for i in again], None)
+        for i, result in zip(again, second, strict=True):
+            results[i] = result
 
     async def _run_batch(
         self,

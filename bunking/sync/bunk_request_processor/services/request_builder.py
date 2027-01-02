@@ -21,7 +21,7 @@ from ..disposition.disposition_rules import determine_disposition
 from ..disposition.first_name_alone import METADATA_KEY, why_first_name_is_not_enough
 from ..disposition.stale_note import is_stale_dated_note
 from ..processing.first_request_detector import detect_first_request
-from ..shared.constants import SourceField
+from ..shared.constants import KEPT_FOR_STAFF, SourceField
 
 logger = get_logger(__name__)
 
@@ -158,7 +158,10 @@ class RequestBuilder:
             session_cm_id=resolution_info.get("session_cm_id", 0),
             is_first_requested=is_first,
             priority_keyword_detected=keyword_detected,
-            confidence_score=resolution_info.get("confidence", parsed_req.confidence),
+            # None for what the AI did not read: the enrollment sweep approves a separation by its confidence.
+            confidence_score=0.0
+            if KEPT_FOR_STAFF in parsed_req.metadata
+            else resolution_info.get("confidence", parsed_req.confidence),
             source_field=parsed_req.source_field,
             csv_position=parsed_req.csv_position,
             year=self.year,
@@ -222,6 +225,9 @@ class RequestBuilder:
             "locally_resolved": not ai_parsed,
         }
 
+        if KEPT_FOR_STAFF in parsed_req.metadata:
+            metadata[KEPT_FOR_STAFF] = parsed_req.metadata[KEPT_FOR_STAFF]
+
         # Set source_detail based on source type
         requester_name = resolution_info.get("requester_name", "")
         if requester_name:
@@ -281,6 +287,11 @@ class RequestBuilder:
 
         person_cm_id = resolution_info.get("person_cm_id")
         conflict_type = resolution_info.get("conflict_type")
+
+        # The AI did not read it as a request, so only staff can say it is one.
+        if KEPT_FOR_STAFF in parsed_req.metadata:
+            matched = person_cm_id is not None and person_cm_id > 0
+            return RequestStatus.PENDING, "needs_review" if matched else ""
 
         if stale:
             # requester_not_attending has priority 0 in disposition_rules —

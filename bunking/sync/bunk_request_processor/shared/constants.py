@@ -164,6 +164,23 @@ def is_no_preference(text: str) -> bool:
     return any(pattern.match(text) for pattern in NO_PREFERENCE_PATTERNS)
 
 
+# An answer of "N/A", "no" or "none" with nothing but punctuation around it, e.g. "N/A -", "None.", or only a "-"
+_NOTHING_PATTERN: Pattern[str] = re.compile(
+    r"^\W*(?:n/?a|no(?:ne|body|thing| one)?(?: (?:at this time|right now|for now|yet))?)?\W*$", re.IGNORECASE
+)
+
+
+def asks_for_nothing(text: str) -> bool:
+    """Whether the whole answer is "no preference", "none", "no" or "N/A"."""
+    return is_no_preference(text) or bool(_NOTHING_PATTERN.match(text))
+
+
+# In the metadata of a request made from an answer of staff's "not bunk with" that the AI did not read as one: the name it
+# stands for, or WHOLE_ANSWER when staff's own words are the name (processing/staffs_field_answers.py).
+KEPT_FOR_STAFF = "kept_for_staff"
+WHOLE_ANSWER = "*"
+
+
 # Pattern to match N/A prefix with separator and trailing content
 # Captures the text after the N/A prefix for continued processing
 # Examples: "N/A; their own grade/younger" -> "their own grade/younger"

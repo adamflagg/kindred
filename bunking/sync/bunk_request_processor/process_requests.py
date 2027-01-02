@@ -30,6 +30,7 @@ from .data.repositories import SessionRepository
 from .debug.trace_collector import NoOpTraceCollector, TraceCollector
 from .integration.openai_provider import OpenAIProvider
 from .orchestrator import RequestOrchestrator
+from .orchestrator.answers_read import report_answers
 from .orchestrator.orchestrator import EnrollmentLoadError
 from .orchestrator.target_enrollment_reconcile import reconcile_targets
 from .shared.constants import ALL_PROCESSING_FIELDS, validate_source_fields
@@ -243,7 +244,11 @@ async def process_bunk_requests(
             result.setdefault("warnings", []).extend(model_warnings)
 
         # Mark original_bunk_requests as processed (unless dry run)
+        answers = result.pop("answers", [])
         if not dry_run and result.get("success") and raw_requests:
+            if without_request := report_answers(answers):
+                result.setdefault("warnings", []).extend(without_request)
+
             # Get loader from first row metadata
             loader = raw_requests[0].get("_loader")
             if loader:
