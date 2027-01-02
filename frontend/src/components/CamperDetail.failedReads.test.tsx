@@ -93,6 +93,8 @@ beforeEach(async () => {
   }
   rows['persons'] = [PERSON]
   rows['attendees'] = [ATTENDEE]
+  rows['bunk_requests'] = []
+  rows['camp_sessions'] = []
 })
 
 describe('CamperDetail when a read fails', () => {
@@ -255,6 +257,50 @@ describe('CamperDetail when a read fails', () => {
     expect(screen.queryByText('No bunk requests on file')).not.toBeInTheDocument()
 
     await act(async () => answer())
+    expect(await screen.findByText('No bunk requests on file')).toBeInTheDocument()
+  })
+})
+
+describe('CamperDetail for a camper without bunk requests', () => {
+  const HERE = 1001
+  const GONE = 1002
+  const OTHER = 1003
+  const ask = (session_id: number, status = 'resolved') => ({
+    id: `r-${session_id}-${status}`,
+    requester_id: 1000001,
+    requestee_id: 0,
+    requested_person_name: 'Priya Greenhalgh',
+    request_type: 'bunk_with',
+    source_field: 'bunk_request_form',
+    status,
+    session_id,
+    year: 2026,
+  })
+  const openWith = async (requests: unknown[]) => {
+    const { rows } = (await import('../lib/pocketbase')) as unknown as {
+      rows: Record<string, unknown[]>
+    }
+    rows['bunk_requests'] = requests
+    rows['camp_sessions'] = [
+      { cm_id: HERE, cancelled_at: '' },
+      { cm_id: GONE, cancelled_at: '2026-05-01 19:00:00.000Z' },
+      { cm_id: OTHER, cancelled_at: '' },
+    ]
+    open()
+  }
+
+  it('whose requests were all for a cancelled session, names the session that has none', async () => {
+    await openWith([ask(GONE), ask(GONE, 'pending')])
+    expect(await screen.findByText('No bunk requests for Session 2')).toBeInTheDocument()
+    expect(screen.queryByText('No bunk requests on file')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['who never asked', []],
+    ['with one still to review here', [ask(GONE), ask(HERE, 'pending')]],
+    ['with one for another session that runs', [ask(GONE), ask(OTHER)]],
+  ])('%s, keeps its words', async (_who, requests) => {
+    await openWith(requests)
     expect(await screen.findByText('No bunk requests on file')).toBeInTheDocument()
   })
 })

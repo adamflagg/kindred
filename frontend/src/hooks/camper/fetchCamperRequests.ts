@@ -13,8 +13,17 @@ export async function fetchCamperRequests<T extends { session_id: number } = Bun
   year: number,
   { resolvedOnly = false } = {}
 ): Promise<T[]> {
+  return (await readCamperRequests<T>(personCmId, year, { resolvedOnly })).requests
+}
+
+/** The same, and whether the camper asked only for a cancelled session: then "no requests on file" is not true. */
+export async function readCamperRequests<T extends { session_id: number } = BunkRequestsResponse>(
+  personCmId: number,
+  year: number,
+  { resolvedOnly = false } = {}
+): Promise<{ requests: T[]; onlyForCancelled: boolean }> {
   const status = resolvedOnly ? ' && status = "resolved"' : ''
-  const [requests, sessions] = await Promise.all([
+  const [all, sessions] = await Promise.all([
     pb.collection<T>('bunk_requests').getFullList({
       filter: `requester_id = ${personCmId} && year = ${year}${status} && ${NOT_MERGED_AWAY}`,
       sort: '-is_first_requested,request_type',
@@ -25,5 +34,6 @@ export async function fetchCamperRequests<T extends { session_id: number } = Bun
     }),
   ])
   const cancelled = new Set(sessions.filter((s) => isCancelled(s.cancelled_at)).map((s) => s.cm_id))
-  return requests.filter((request) => !cancelled.has(request.session_id))
+  const requests = all.filter((request) => !cancelled.has(request.session_id))
+  return { requests, onlyForCancelled: requests.length === 0 && all.length > 0 }
 }

@@ -5,6 +5,7 @@ import { useScenario } from '../hooks/useScenario'
 import { useYear } from '../hooks/useCurrentYear'
 import { useSyncStatusAPI } from '../hooks/useSyncStatusAPI'
 import { freshnessRun } from '../utils/syncFreshness'
+import { refusalWords } from '../utils/cancelled'
 import { useRetainedDialog } from '../hooks/useRetainedDialog'
 import ScenarioEditModal from './ScenarioEditModal'
 import NewScenarioModal from './NewScenarioModal'
@@ -138,8 +139,8 @@ export default function ScenarioManagementModal({
       await deleteScenario(scenario.id)
       toast.success(`Deleted scenario: ${scenario.name}`)
       confirmDialog.close()
-    } catch {
-      toast.error('Failed to delete scenario')
+    } catch (error) {
+      toast.error(refusalWords(error, 'Failed to delete scenario'))
     } finally {
       setIsProcessing(false)
     }

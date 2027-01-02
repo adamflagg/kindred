@@ -34,6 +34,7 @@ import {
 import { normalizeGender } from '../utils/genderUtils'
 import { isAgSession } from '../utils/sessionTypePredicates'
 import { calledFullName, matchesPersonName } from '../utils/nickname'
+import { refusalWords } from '../utils/cancelled'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
 import { LIST_START, useListPlace } from '../kit/useListPlace'
 import { KIT_GLYPH_BTN, KIT_QUIET_LINK_CELL } from '../kit/tokens'
@@ -485,7 +486,7 @@ function LockGroupPanel({
     },
     onError: (error) => {
       console.error('Failed to delete group:', error)
-      toast.error('Failed to delete friend group')
+      toast.error(refusalWords(error, 'Failed to delete friend group'))
     },
     // After a failure too: a lost connection does not say whether the delete landed.
     onSettled: (_data, _error, { board }) => {
@@ -501,7 +502,7 @@ function LockGroupPanel({
     },
     onError: (error) => {
       console.error('Failed to remove group member:', error)
-      toast.error('Failed to remove the camper from the friend group')
+      toast.error(refusalWords(error, 'Failed to remove the camper from the friend group'))
     },
     onSettled: (_data, _error, { board }) => {
       readMembersAgain(board)

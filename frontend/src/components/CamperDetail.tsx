@@ -89,6 +89,7 @@ interface CamperDetailBodyProps {
   appCurrentYear: number
   person: PersonsResponse | null | undefined
   allBunkRequests: EnhancedBunkRequest[]
+  onlyForCancelled: boolean
   requestsLoading: boolean
   /** The read failed and there are no rows to show in its place. */
   requestsFailed: boolean
@@ -121,6 +122,7 @@ function CamperDetailBody({
   appCurrentYear,
   person,
   allBunkRequests,
+  onlyForCancelled,
   requestsLoading,
   requestsFailed,
   onRetryFailedReads,
@@ -265,6 +267,7 @@ function CamperDetailBody({
                 enrolledCampers={enrolledCampers}
                 sessionShortName={sessionShortName}
                 allBunkRequests={allBunkRequests}
+                onlyForCancelled={onlyForCancelled}
                 requestsLoading={requestsLoading}
                 requestsFailed={requestsFailed}
                 onRetryRequests={onRetryFailedReads}
@@ -411,6 +414,7 @@ export default function CamperDetail() {
   // Fetch all bunk requests using extracted hook
   const {
     allBunkRequests,
+    onlyForCancelled,
     isLoading: requestsLoading,
     unread: requestsUnread,
     refreshFailed: requestsStale,
@@ -525,6 +529,7 @@ export default function CamperDetail() {
         appCurrentYear={appCurrentYear}
         person={person}
         allBunkRequests={allBunkRequests}
+        onlyForCancelled={onlyForCancelled}
         requestsLoading={requestsLoading}
         requestsFailed={requestsUnread}
         onRetryFailedReads={retryFailedReads}

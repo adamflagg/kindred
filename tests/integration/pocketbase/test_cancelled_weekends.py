@@ -390,7 +390,7 @@ async def test_an_open_board_changes_nothing_on_a_cancelled_weekend(
         for module in routers
         for route in module.router.routes
         if isinstance(route, APIRoute)
-        for method in route.methods - {"GET"}
+        for method in (route.methods or set()) - {"GET"}
     }
     assert offered - _NOT_FROM_A_WEEKEND_BOARD == set(writes)
 
@@ -401,13 +401,13 @@ async def test_an_open_board_changes_nothing_on_a_cancelled_weekend(
 
     before = rows()
     _mark(weekend)
-    answers = {}
-    for route, (path, body) in writes.items():
-        status = board.request(route[0], path, json=body).status_code
+    answers: dict[tuple[str, str], tuple[int, list[str]]] = {}
+    for sent, (path, body) in writes.items():
+        answer = board.request(sent[0], path, json=body)
         after = rows()
-        answers[route] = (status, [table for table in _OWN_TABLES if after[table] != before[table]])
+        answers[sent] = (answer.status_code, [table for table in _OWN_TABLES if after[table] != before[table]])
         before = after
-    assert {route: answer for route, answer in answers.items() if answer != (404, [])} == {}
+    assert {sent: seen for sent, seen in answers.items() if seen != (404, [])} == {}
 
     _mark(weekend, "")
     path, body = writes["PATCH", "/api/lodging/friend-groups/{group_id}"]
