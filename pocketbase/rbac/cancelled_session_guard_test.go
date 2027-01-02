@@ -23,7 +23,7 @@ const (
 	csMembersURL   = "/api/collections/locked_group_members/records"
 
 	csScenarioRefused = "This session was cancelled, so its scenarios can't be changed."
-	csGroupRefused    = "This session was cancelled, so its friend groups can't be deleted."
+	csGroupRefused    = "This session was cancelled, so its friend groups can't be deleted or moved."
 	csMemberRefused   = "This session was cancelled, so nobody can be taken out of its friend groups."
 )
 
@@ -198,6 +198,27 @@ func TestAScenarioCannotMoveAcrossACancelledSession(t *testing.T) {
 		status, answer := send(http.MethodPatch, csScenariosURL+"/"+from, `{"session":"`+to+`"}`)
 		if status != http.StatusBadRequest || !strings.Contains(answer, csScenarioRefused) {
 			t.Errorf("%s to %s: got %d %s, want it refused", from, to, status, answer)
+		}
+	}
+}
+
+// TestACancelledSessionsFriendGroupCannotBeMovedAway: a changed row can take somebody out of a group, or the group out
+// of its session, as surely as a delete.
+func TestACancelledSessionsFriendGroupCannotBeMovedAway(t *testing.T) {
+	app := newPlansApp(t)
+	defer app.Cleanup()
+	send := csSend(t, app, createUser(t, app, viewAsEmail, false, []string{"bunking.manage"}))
+	for _, w := range []struct{ name, url, body, refusal string }{
+		{"a camper to another group", csMembersURL + "/" + csOfCancelled.member,
+			`{"group":"` + csOfRunning.group + `"}`, csMemberRefused},
+		{"a group to another session", csGroupsURL + "/" + csOfCancelled.group,
+			`{"session":"` + csRunningID + `"}`, csGroupRefused},
+		{"a group to another scenario", csGroupsURL + "/" + csOfCancelled.group,
+			`{"scenario":"` + csOfRunning.scenario + `"}`, csGroupRefused},
+	} {
+		status, answer := send(http.MethodPatch, w.url, w.body)
+		if status != http.StatusBadRequest || !strings.Contains(answer, w.refusal) {
+			t.Errorf("%s: got %d %s, want 400 %q", w.name, status, answer, w.refusal)
 		}
 	}
 }

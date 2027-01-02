@@ -25,10 +25,22 @@ func registerCancelledSessionGuard(app core.App) {
 	app.OnRecordUpdateRequest("saved_scenarios").BindFunc(scenarios)
 	app.OnRecordDeleteRequest("saved_scenarios").BindFunc(scenarios)
 
-	app.OnRecordDeleteRequest("locked_groups").BindFunc(refuseIfCancelled(
-		"This session was cancelled, so its friend groups can't be deleted.", ownSession))
-	app.OnRecordDeleteRequest("locked_group_members").BindFunc(refuseIfCancelled(
-		"This session was cancelled, so nobody can be taken out of its friend groups.", groupsSession))
+	// A group that only gets another color or name still saves.
+	groups := refuseIfCancelled("This session was cancelled, so its friend groups can't be deleted or moved.", ownSession)
+	app.OnRecordDeleteRequest("locked_groups").BindFunc(groups)
+	app.OnRecordUpdateRequest("locked_groups").BindFunc(func(e *core.RecordRequestEvent) error {
+		was := e.Record.Original()
+		if e.Record.GetString("session") == was.GetString("session") &&
+			e.Record.GetString("scenario") == was.GetString("scenario") {
+			return e.Next() //nolint:wrapcheck // standard PocketBase hook pattern
+		}
+		return groups(e)
+	})
+
+	members := refuseIfCancelled(
+		"This session was cancelled, so nobody can be taken out of its friend groups.", groupsSession)
+	app.OnRecordDeleteRequest("locked_group_members").BindFunc(members)
+	app.OnRecordUpdateRequest("locked_group_members").BindFunc(members)
 }
 
 // refuseIfCancelled refuses a person's write with message when the session sessionOf names is cancelled, before the
