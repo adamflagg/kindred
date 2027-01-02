@@ -126,4 +126,54 @@ describe('BunkRetentionPage', () => {
     // Data exists but by_session_bunk is undefined — should show empty message, not blank
     expect(screen.getByText('No bunk retention data available')).toBeInTheDocument()
   })
+
+  describe('Copy and Download CSV (463 a)', () => {
+    const bunks = {
+      by_session_bunk: [
+        {
+          session: 'Session 2',
+          bunk: 'B-3',
+          base_count: 10,
+          returned_count: 6,
+          retention_rate: 0.6,
+        },
+      ],
+    }
+    const show = (result: object) => {
+      ;(useRetentionMetrics as Mock).mockReturnValue({
+        data: undefined,
+        isLoading: false,
+        error: null,
+        ...result,
+      })
+      renderPage()
+    }
+    const buttons = () => screen.queryAllByRole('button', { name: /^(Copy|Download CSV)$/ })
+
+    it('stand beside the page title, whose file holds every table under it', () => {
+      show({ data: bunks })
+      const title = screen.getByRole('heading', { name: 'Returning Campers by 2025 Bunk' })
+      expect(buttons()).toHaveLength(2)
+      for (const button of buttons()) {
+        expect(title.parentElement?.parentElement).toContainElement(button)
+        expect(button.closest('.card-lodge')).toBeNull()
+      }
+    })
+
+    it("wait while last season's rows still stand there", () => {
+      show({ data: bunks, isPlaceholderData: true })
+      expect(buttons()).toHaveLength(2)
+      for (const button of buttons()) expect(button).toBeDisabled()
+    })
+
+    it.each([
+      ['it loads', { isLoading: true }],
+      ['it failed', { error: new Error('Network error') }],
+      ['there is nothing', {}],
+      ['no cabin came', { data: { by_session_bunk: [] } }],
+    ])('are not there when %s', (_, result) => {
+      show(result)
+      expect(buttons()).toHaveLength(0)
+    })
+  })
 })

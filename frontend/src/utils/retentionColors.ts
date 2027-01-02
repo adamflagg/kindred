@@ -3,11 +3,18 @@
  *
  * Green (>=60%), amber (40-60%), red (<40%).
  */
-import { HEAT_TONE } from '../kit/charts/chartLook'
+import { HEAT_TONE, HEAT_WASH } from '../kit/charts/chartLook'
+import { CELL_BG } from '../kit/kitStyles'
 
-export function getRetentionCellColor(rate: number): string {
+function bandOf(rate: number): keyof typeof HEAT_TONE {
   const pct = Math.round(rate * 100)
-  if (pct >= 60) return `${HEAT_TONE.high} text-white`
-  if (pct >= 40) return `${HEAT_TONE.mid} text-white`
-  return `${HEAT_TONE.low} text-white`
+  if (pct >= 60) return 'high'
+  return pct >= 40 ? 'mid' : 'low'
 }
+
+export const getRetentionCellColor = (rate: number): string =>
+  `${HEAT_TONE[bandOf(rate)]} text-white`
+
+/** The same colour for a pinned cell, over the card's own fill. */
+export const getPinnedRetentionColor = (rate: number): string =>
+  `${CELL_BG} ${HEAT_WASH[bandOf(rate)]} text-white`

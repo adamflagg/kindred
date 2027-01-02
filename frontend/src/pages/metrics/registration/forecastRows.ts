@@ -1,5 +1,5 @@
 /** Forecast's session rows: what each is called, how a column sorts them, and the file they export to. */
-import type { useTableSort } from '../../../hooks/useTableSort'
+import type { SortHeads } from '../../../hooks/useTableSort'
 import type { ApiProgramForecast } from '../../../types/api-types'
 import type { ForecastOutsideRow, SessionForecast } from '../../../types/forecast'
 import { countedWith } from '../../../utils/countedWith'
@@ -34,10 +34,7 @@ export type ForecastField =
   | 'revDelta'
   | 'revPct'
 
-export type ForecastSort = Pick<
-  ReturnType<typeof useTableSort<ForecastField>>,
-  'direction' | 'toggle'
->
+export type ForecastSort = SortHeads<ForecastField>
 
 /** The columns that compare with prior years: gone when the season has no comparison (MG-8). */
 export const PRIOR_FIELDS: ReadonlySet<string> = new Set(['prior', 'vsPrior', 'twoYear'])

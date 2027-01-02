@@ -84,7 +84,8 @@ describe('a header footnote mark (§12)', () => {
     const mark = document.querySelector('thead sup[title^="Decided"]') as HTMLElement
     // A flex row centres the mark's box and ignores vertical-align, so the mark floated high and 4px off.
     const button = mark.closest('button') as HTMLElement
-    expect(button).toHaveClass('items-baseline!', 'gap-0!')
+    expect(button).toHaveClass('items-baseline')
+    expect(button.className).not.toContain('gap-')
   })
 
   it('draws it beside a help header too, and keeps the header name clean', () => {

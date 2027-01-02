@@ -501,7 +501,7 @@ describe('Forecast by program length', () => {
     expect(
       within(table)
         .getAllByRole('columnheader')
-        .map((h) => h.textContent.replace(/[↑↓↕]/g, ''))
+        .map((h) => h.textContent)
     ).toEqual([
       'Length',
       'Sessions counted',

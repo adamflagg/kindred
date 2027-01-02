@@ -116,8 +116,8 @@ export function SessionBreakdownTable({
                     label={col.header}
                     align={col.className?.includes('text-right') ? 'right' : 'left'}
                     className={clear(col, i)}
+                    {...sort.head(col.header)}
                     direction={directionOf(col.header)}
-                    onSort={() => sort.toggle(col.header)}
                   />
                 ) : (
                   <th

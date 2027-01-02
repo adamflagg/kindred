@@ -18,8 +18,7 @@ import { formatCount } from '../../utils/numberFormat'
 import { Fragment, useState, useMemo, useEffect } from 'react'
 import { Link, useLocation } from 'react-router'
 import { keepSeason } from '../../utils/programUrls'
-import { X, ArrowUpDown } from 'lucide-react'
-import { SortIcon } from './SortIcon'
+import { X } from 'lucide-react'
 import {
   SortableColumnHeader,
   type SortDirection as HeaderSortDirection,
@@ -54,7 +53,6 @@ import type { OneOrMore, PickedSessions } from '../../utils/analyticsPick'
 
 /** A list of people, with air (owner, 2026-12-31). */
 const LOOK = roomy(TABLE_LOOK.list)
-const HEAD_BTN = 'hover:text-foreground font-semibold'
 /** A head's note mark, in a line of its own: as the button's own flex item it can't be raised, and reads as a figure. */
 const HEAD_NOTE = (
   <span>
@@ -472,19 +470,6 @@ export function DrillDownModal({
   const headerDirection = (field: SortField): HeaderSortDirection | null =>
     sortField === field ? (sortDirection === 'desc' ? 'descending' : 'ascending') : null
 
-  /** Same faint ArrowUpDown-when-inactive treatment for every column — unlike
-   *  the other two sites converted for #2068, this one shows a sort affordance
-   *  even before a column is ever clicked. */
-  const headerIndicator = (field: SortField) => (
-    <SortIcon
-      field={field}
-      activeField={sortField}
-      direction={sortDirection}
-      inactiveIcon={ArrowUpDown}
-      inactiveClassName="h-3 w-3 opacity-50"
-    />
-  )
-
   const downloadCsv = () => {
     // Zip and Caregivers are CSV-only (decisions 13, 44); Age is the server's season-year rule.
     const lead: CsvColumn[] = [
@@ -819,43 +804,35 @@ export function DrillDownModal({
                 label="Name"
                 direction={headerDirection('name')}
                 onSort={() => handleSort('name')}
-                indicator={headerIndicator('name')}
                 className={LOOK.th}
-                buttonClassName={HEAD_BTN}
               />
               <SortableColumnHeader
                 label="Grade"
                 direction={headerDirection('grade')}
                 onSort={() => handleSort('grade')}
-                indicator={headerIndicator('grade')}
                 className={LOOK.thMid}
-                buttonClassName={`${HEAD_BTN} justify-center`}
+                align="center"
               />
               <SortableColumnHeader
                 label="Gender"
                 direction={headerDirection('gender')}
                 onSort={() => handleSort('gender')}
-                indicator={headerIndicator('gender')}
                 className={LOOK.thMid}
-                buttonClassName={`${HEAD_BTN} justify-center`}
+                align="center"
               />
               {!isWaitlistDrilldown && !isRetentionDrilldown && !isCancellationSpecial && (
                 <SortableColumnHeader
                   label="School"
                   direction={headerDirection('school')}
                   onSort={() => handleSort('school')}
-                  indicator={headerIndicator('school')}
                   className={LOOK.th}
-                  buttonClassName={HEAD_BTN}
                 />
               )}
               <SortableColumnHeader
                 label="City"
                 direction={headerDirection('city')}
                 onSort={() => handleSort('city')}
-                indicator={headerIndicator('city')}
                 className={LOOK.th}
-                buttonClassName={HEAD_BTN}
               />
               <SortableColumnHeader
                 label={
@@ -869,9 +846,7 @@ export function DrillDownModal({
                 }
                 direction={headerDirection('session')}
                 onSort={() => handleSort('session')}
-                indicator={headerIndicator('session')}
                 className={LOOK.th}
-                buttonClassName={HEAD_BTN}
               />
               {isWaitlistDrilldown && (
                 <SortableColumnHeader
@@ -879,9 +854,7 @@ export function DrillDownModal({
                   direction={headerDirection('enrolled')}
                   onSort={() => handleSort('enrolled')}
                   labelSuffix={HEAD_NOTE}
-                  indicator={headerIndicator('enrolled')}
                   className={LOOK.th}
-                  buttonClassName={HEAD_BTN}
                 />
               )}
               {isWaitlistDrilldown && (
@@ -889,9 +862,7 @@ export function DrillDownModal({
                   label="Applied"
                   direction={headerDirection('registration')}
                   onSort={() => handleSort('registration')}
-                  indicator={headerIndicator('registration')}
                   className={LOOK.th}
-                  buttonClassName={HEAD_BTN}
                 />
               )}
               {isRetentionDrilldown && (
@@ -899,9 +870,7 @@ export function DrillDownModal({
                   label="Session"
                   direction={headerDirection('enrolled_current')}
                   onSort={() => handleSort('enrolled_current')}
-                  indicator={headerIndicator('enrolled_current')}
                   className={LOOK.th}
-                  buttonClassName={HEAD_BTN}
                 />
               )}
               {isCancellationSpecial && (
@@ -911,25 +880,19 @@ export function DrillDownModal({
                     direction={headerDirection('enrolled')}
                     onSort={() => handleSort('enrolled')}
                     labelSuffix={HEAD_NOTE}
-                    indicator={headerIndicator('enrolled')}
                     className={LOOK.th}
-                    buttonClassName={HEAD_BTN}
                   />
                   <SortableColumnHeader
                     label="Registered"
                     direction={headerDirection('registration')}
                     onSort={() => handleSort('registration')}
-                    indicator={headerIndicator('registration')}
                     className={LOOK.th}
-                    buttonClassName={HEAD_BTN}
                   />
                   <SortableColumnHeader
                     label="Cancelled"
                     direction={headerDirection('cancelled')}
                     onSort={() => handleSort('cancelled')}
-                    indicator={headerIndicator('cancelled')}
                     className={LOOK.th}
-                    buttonClassName={HEAD_BTN}
                   />
                 </>
               )}
@@ -938,9 +901,7 @@ export function DrillDownModal({
                   label="Registered"
                   direction={headerDirection('registration')}
                   onSort={() => handleSort('registration')}
-                  indicator={headerIndicator('registration')}
                   className={LOOK.th}
-                  buttonClassName={HEAD_BTN}
                 />
               )}
               {showEnrolledOn && (
@@ -949,18 +910,15 @@ export function DrillDownModal({
                   direction={headerDirection('enrolled_on')}
                   onSort={() => handleSort('enrolled_on')}
                   labelSuffix={HEAD_NOTE}
-                  indicator={headerIndicator('enrolled_on')}
                   className={LOOK.th}
-                  buttonClassName={HEAD_BTN}
                 />
               )}
               <SortableColumnHeader
                 label="Years"
                 direction={headerDirection('years')}
                 onSort={() => handleSort('years')}
-                indicator={headerIndicator('years')}
                 className={LOOK.thMid}
-                buttonClassName={`${HEAD_BTN} justify-center`}
+                align="center"
               />
             </tr>
           </thead>

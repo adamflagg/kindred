@@ -100,7 +100,7 @@ export function LengthFillTable({
     ...(hasBasis
       ? ([
           { key: 'of', header: showMax ? 'Max' : 'Goal', note: notes.fill, width: 52 },
-          { key: 'fill', header: 'Fill', align: 'left' },
+          { key: 'fill', header: 'Fill', align: 'left', apart: true },
           { key: 'pct', header: '%', width: 48 },
         ] as const)
       : []),
@@ -109,6 +109,7 @@ export function LengthFillTable({
       header: compared ? basisWords('same_point', data.prior_year) : '',
       note: compared ? notes.same : undefined,
       width: 212,
+      apart: true,
     },
   ]
   const totalRow: ReportRow = {
@@ -162,6 +163,7 @@ export function LengthFillTable({
     <div data-testid="today-lengths" className="mt-2">
       <ReportTable
         fixed
+        noLines
         tools={false}
         heading={{
           title: 'By program length',

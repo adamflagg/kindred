@@ -19,6 +19,7 @@ import {
   HEAT_TONE,
   HERO_KEY_TONE,
   KEY_ICON_TONE,
+  SESSION_HUES,
   SESSION_PALETTE,
   SESSION_PALETTE_NONE,
   SPEND_OVER_STRIPES,
@@ -61,16 +62,21 @@ describe('chartLook', () => {
   })
 
   /** OKLab, where equal distances look equally far apart. */
-  const lab = (hsl: string) => {
-    const [h = 0, s = 0, l = 0] = (hsl.match(/[\d.]+/g) ?? []).map(Number)
-    const f = (n: number) => {
+  const lab = (color: string) => {
+    const [h = 0, s = 0, l = 0] = (color.match(/[\d.]+/g) ?? []).map(Number)
+    const part = (n: number, at: number) => {
+      if (color.startsWith('#')) return parseInt(color.slice(at, at + 2), 16) / 255
       const k = (n + h / 30) % 12
-      const c =
+      return (
         l / 100 -
         (s / 100) * Math.min(l / 100, 1 - l / 100) * Math.max(-1, Math.min(k - 3, 9 - k, 1))
+      )
+    }
+    const f = (n: number, at: number) => {
+      const c = part(n, at)
       return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
     }
-    const [r, g, b] = [f(0), f(8), f(4)]
+    const [r, g, b] = [f(0, 1), f(8, 3), f(4, 5)]
     const L = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
     const M = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
     const S = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
@@ -84,6 +90,7 @@ describe('chartLook', () => {
   it.each([
     ['CATEGORY_PALETTE', CATEGORY_PALETTE],
     ['YEAR_PALETTE', YEAR_PALETTE],
+    ['SESSION_HUES', SESSION_HUES],
   ])(
     'gives 15 groups 15 colours you can tell apart, the first ones as they were: %s',
     (_, palette) => {
@@ -128,6 +135,7 @@ describe('chartLook', () => {
       '#65a30d',
     ])
     expect(SESSION_PALETTE_NONE).toBe('#9ca3af')
+    expect(SESSION_HUES.slice(0, 8)).toEqual(SESSION_PALETTE)
   })
 
   it("keeps the tones as today's class strings", () => {

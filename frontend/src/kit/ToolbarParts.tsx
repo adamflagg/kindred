@@ -10,6 +10,7 @@ import { KIT_FLABEL, KIT_TOOLBAR } from './tokens'
 export type ToolbarRowVariant =
   | 'list'
   | 'listCard'
+  | 'listCardEdge'
   | 'listDialog'
   | 'picked'
   | 'heroBand'
@@ -29,6 +30,8 @@ const TOOLBAR_ROWS: Record<ToolbarRowVariant, readonly string[]> = {
   list: [LIST_ROW],
   // the same row as the first line of the list's own card, and of a dialog
   listCard: ['border-border border-b px-3.5 py-1.5', LIST_ROW],
+  // over a table whose end columns stand 16px in (`cardEdge`)
+  listCardEdge: ['border-border border-b px-4 py-1.5', LIST_ROW],
   listDialog: ['border-border border-b px-6 py-2.5', LIST_ROW],
   // Over the list, so the list keeps room under its last row while this shows (the call site's pb-20).
   picked: [

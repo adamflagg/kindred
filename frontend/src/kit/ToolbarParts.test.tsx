@@ -21,6 +21,7 @@ const PICKED =
 const ROWS: ReadonlyArray<readonly [ToolbarRowVariant, readonly string[]]> = [
   ['list', [LIST]],
   ['listCard', ['border-border border-b px-3.5 py-1.5', LIST]],
+  ['listCardEdge', ['border-border border-b px-4 py-1.5', LIST]],
   ['listDialog', ['border-border border-b px-6 py-2.5', LIST]],
   ['picked', [PICKED]],
   // one level: the gradient frame is kit PageBandFrame's (page-head.band-frame), not restated here

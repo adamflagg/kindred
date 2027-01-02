@@ -3,7 +3,7 @@
  * from `TABLE_LOOK`: it imports it, and no class string of its looks (3 or more tokens) is still written
  * as a quoted literal. A literal that is not a table class but happens to equal one goes in `allow`.
  */
-import { readFileSync } from 'node:fs'
+import { globSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { TABLE_LOOK, type TableLook } from '../tableLooks'
@@ -110,4 +110,23 @@ describe('table call sites draw from TABLE_LOOK', () => {
       expect(offenders).toEqual([])
     })
   }
+})
+
+describe('one sort arrow in the whole app (owner, 2027-01-01, 462 a)', () => {
+  const sources = globSync('**/*.{ts,tsx}', { cwd: SRC }).filter(
+    (file) => !/\.test\.|__fixtures__|^test\//.test(file)
+  )
+  const sorting = sources.filter((file) =>
+    /<(SortableColumnHeader|TableSortHeader)\b/.test(readFileSync(resolve(SRC, file), 'utf8'))
+  )
+
+  it('finds the tables that sort', () => {
+    expect(sorting.length).toBeGreaterThan(10)
+  })
+
+  it.each(sorting)('%s leaves the arrow to SortableColumnHeader', (file) => {
+    const source = readFileSync(resolve(SRC, file), 'utf8')
+    expect(source).not.toMatch(/['">][↑↓↕]['"<]/)
+    expect(source).not.toMatch(/<(ArrowUp|ArrowDown|ArrowUpDown|ChevronUp|SortIcon)\b/)
+  })
 })

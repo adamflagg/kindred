@@ -13,8 +13,6 @@ import {
   CheckCircle,
   CheckCheck,
   XCircle,
-  ChevronDown,
-  ChevronUp,
   AlertCircle,
   Plus,
   GitMerge,
@@ -50,7 +48,7 @@ import { KIT_BTN, KIT_BTN2, KIT_BTN_DANGER } from '../kit/tokens'
 
 const LOOK = TABLE_LOOK.list
 /** A sort button over its whole heading cell (`relative`), padding and all. */
-const HEAD_BTN = 'hover:text-foreground after:absolute after:inset-0'
+const HEAD_BTN = 'after:absolute after:inset-0'
 
 interface RequestReviewPanelProps {
   sessionId: number
@@ -1212,15 +1210,6 @@ export default function RequestReviewPanel({
               onSort={() => handleSort('requester')}
               className={`${LOOK.th} relative`}
               buttonClassName={HEAD_BTN}
-              indicator={
-                sortBy === 'requester' ? (
-                  sortOrder === 'asc' ? (
-                    <ChevronUp className="text-primary h-3 w-3" />
-                  ) : (
-                    <ChevronDown className="text-primary h-3 w-3" />
-                  )
-                ) : null
-              }
             />
             <SortableColumnHeader
               as="div"
@@ -1229,15 +1218,6 @@ export default function RequestReviewPanel({
               onSort={() => handleSort('request')}
               className={`${LOOK.th} relative`}
               buttonClassName={HEAD_BTN}
-              indicator={
-                sortBy === 'request' ? (
-                  sortOrder === 'asc' ? (
-                    <ChevronUp className="text-primary h-3 w-3" />
-                  ) : (
-                    <ChevronDown className="text-primary h-3 w-3" />
-                  )
-                ) : null
-              }
             />
             <div className={LOOK.th}>Type</div>
             <SortableColumnHeader
@@ -1246,16 +1226,8 @@ export default function RequestReviewPanel({
               direction={sortDirectionFor('confidence')}
               onSort={() => handleSort('confidence')}
               className={`${LOOK.thMid} relative`}
-              buttonClassName={`${HEAD_BTN} justify-center`}
-              indicator={
-                sortBy === 'confidence' ? (
-                  sortOrder === 'asc' ? (
-                    <ChevronUp className="text-primary h-3 w-3" />
-                  ) : (
-                    <ChevronDown className="text-primary h-3 w-3" />
-                  )
-                ) : null
-              }
+              align="center"
+              buttonClassName={HEAD_BTN}
             />
             <SortableColumnHeader
               as="div"
@@ -1263,16 +1235,8 @@ export default function RequestReviewPanel({
               direction={sortDirectionFor('status')}
               onSort={() => handleSort('status')}
               className={`${LOOK.thMid} relative`}
-              buttonClassName={`${HEAD_BTN} justify-center`}
-              indicator={
-                sortBy === 'status' ? (
-                  sortOrder === 'asc' ? (
-                    <ChevronUp className="text-primary h-3 w-3" />
-                  ) : (
-                    <ChevronDown className="text-primary h-3 w-3" />
-                  )
-                ) : null
-              }
+              align="center"
+              buttonClassName={HEAD_BTN}
             />
             <div className={LOOK.thNum}>Actions</div>
             <div className={LOOK.th} />

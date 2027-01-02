@@ -12,7 +12,7 @@
  */
 
 import { useMemo, useState } from 'react'
-import { ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react'
+import { Search } from 'lucide-react'
 import type { PipelineSummaryItem, PipelineSummaryFilters } from './types'
 import { formatSourceField } from '../../utils/formatSourceField'
 import { sourceFieldTone } from '../../utils/sourceFieldColors'
@@ -356,19 +356,8 @@ export function PipelineBatchList({
                       onSort={() => {
                         toggleSort(col.field)
                       }}
-                      indicator={
-                        isActive ? (
-                          isDesc ? (
-                            <ArrowDown className="h-3 w-3" />
-                          ) : (
-                            <ArrowUp className="h-3 w-3" />
-                          )
-                        ) : (
-                          <ArrowUpDown className="h-3 w-3 opacity-0 group-hover:opacity-100" />
-                        )
-                      }
-                      className={`${LOOK.th} group ${col.field === 'requester_name' ? LOOK.pin : ''}`}
-                      buttonClassName={`hover:text-foreground text-left select-none ${col.field === 'requester_name' ? CAMPER_IN_VIEW : ''}`}
+                      className={`${LOOK.th} ${col.field === 'requester_name' ? LOOK.pin : ''}`}
+                      buttonClassName={`select-none ${col.field === 'requester_name' ? CAMPER_IN_VIEW : ''}`}
                     />
                   )
                 })}

@@ -61,7 +61,7 @@ import { FoldedFigure } from '../../../components/metrics/FoldedFigure'
 import { genderNote } from '../../../components/metrics/genderNotes'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { Chip } from '../../../kit/Chip'
-import { DELTA_INK, deltaInk } from '../../../utils/deltaTokens'
+import { deltaInk } from '../../../utils/deltaTokens'
 import { changeArrow } from '../../../utils/retentionCompare'
 import { samePointUnavailableLine } from '../../../utils/samePointUnavailable'
 import { EmptyPanel, LoadingBlock } from '../../../kit/States'
@@ -446,9 +446,7 @@ export default function VelocityPage() {
     {
       header: 'New',
       value: newInWeek,
-      accessor: (week) => (
-        <span className={DELTA_INK.good}>{formatSignedCount(newInWeek(week))}</span>
-      ),
+      accessor: (week) => formatSignedCount(newInWeek(week)),
       className: 'text-right',
     },
     ...(enrolledView
@@ -456,19 +454,13 @@ export default function VelocityPage() {
           {
             header: 'Cancelled',
             value: (week) => week.weekly_cancelled,
-            accessor: (week) => (
-              <span className="text-red-600 dark:text-red-400">
-                {formatCount(week.weekly_cancelled)}
-              </span>
-            ),
+            accessor: (week) => formatCount(week.weekly_cancelled),
             className: 'text-right',
           } satisfies DeltaColumnDef,
           {
             header: 'Net Change',
             value: (week) => week.delta,
-            accessor: (week) => (
-              <span className={deltaColorClass(week.delta)}>{formatSignedCount(week.delta)}</span>
-            ),
+            accessor: (week) => formatSignedCount(week.delta),
             className: 'text-right',
           } satisfies DeltaColumnDef,
         ]
@@ -476,9 +468,7 @@ export default function VelocityPage() {
     {
       header: countLabel,
       value: (week) => countOf(week, count),
-      accessor: (week) => (
-        <span className="text-foreground">{formatCount(countOf(week, count))}</span>
-      ),
+      accessor: (week) => formatCount(countOf(week, count)),
       className: 'text-right',
     },
     ...(hasPriorYear && priorWeekMap

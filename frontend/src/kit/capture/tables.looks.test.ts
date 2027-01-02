@@ -14,7 +14,7 @@ import {
   shapeOfTable,
   unlevelRows,
 } from '../../test/tableShape'
-import { KIT_BAND, KIT_RULE_GROUP } from '../kitStyles'
+import { CELL_BG, KIT_BAND, KIT_RULE_GROUP } from '../kitStyles'
 import { FIXTURE_ROOT } from './fixture'
 
 const tablesIn = (file: string) => {
@@ -35,13 +35,10 @@ const LISTS = [
 ]
 
 /** Figures: read down their columns. */
-const FIGURES = [
-  'table/day1-page',
-  'table/forecast-page',
-  'table/lodging-aliases-panel',
-  'table/session-fill-table',
-  'table/session-fill-table-goal',
-]
+const FIGURES = ['table/day1-page', 'table/forecast-page', 'table/lodging-aliases-panel']
+
+/** Today's Session fill: figures without lines, its rows as tight as the others' (owner, 2027-01-01, 465). */
+const TODAY = ['table/session-fill-table', 'table/session-fill-table-goal']
 
 /** Figures in a card: no light lines, rows of 37 (owner, 2027-01-01, 449 a and 450 a). */
 const PLAIN_FIGURES = [
@@ -83,6 +80,31 @@ describe('a table of figures has light lines and close rows', () => {
           expect(cell).toHaveClass(...KIT_BAND.split(' '))
       } else {
         expect(shapeOfTable(table)).toEqual(FIGURES_SHAPE)
+      }
+    }
+  })
+})
+
+describe("Today's table of figures has no lines, rows of 31 and room where a line stood (465)", () => {
+  it.each(TODAY)('%s', (file) => {
+    for (const table of tablesIn(file)) {
+      expect(table.querySelectorAll('.border-l')).toHaveLength(0)
+      const { greyHeads, close, airy } = shapeOfTable(table)
+      expect({ greyHeads, close, airy }).toEqual({ greyHeads: 'all', close: 'all', airy: 'none' })
+      const heads = [...table.querySelectorAll('thead th')]
+      const fill = heads.findIndex((head) => head.textContent === 'Fill')
+      expect(heads[fill]).toHaveClass('pl-6')
+      expect(heads.at(-1)).toHaveClass('pl-6')
+      const places = heads.find((head) => head.textContent === 'Open places')
+      if (places) expect(places).toHaveClass('pl-6')
+      for (const row of table.querySelectorAll('tbody tr')) {
+        if (row.children.length === heads.length) {
+          expect(row.children[fill]).toHaveClass('pl-6')
+          expect(row.lastElementChild).toHaveClass('pl-6')
+        }
+        // "goal not set yet" starts where the bars start
+        for (const words of row.querySelectorAll('td[colspan="3"]:not(:first-child)'))
+          expect(words).toHaveClass('pl-[76px]')
       }
     }
   })
@@ -290,7 +312,7 @@ describe('a row lights up only when a click opens it', () => {
 
 describe('a short cell stands at the middle of a row with two lines, as it always did', () => {
   // The Audit Log's cells always stood at the top
-  const LEVEL = [...LISTS, ...FIGURES, ...PLAIN_FIGURES, ...HEAT_MAPS].filter(
+  const LEVEL = [...LISTS, ...FIGURES, ...TODAY, ...PLAIN_FIGURES, ...HEAT_MAPS].filter(
     (file) => !file.includes('audit-log')
   )
   it.each(LEVEL)('%s', (file) => {
@@ -305,15 +327,28 @@ describe('figures stand digit under digit', () => {
 })
 
 describe('the pinned names of a heat map keep an edge over what scrolls under them', () => {
-  // Staff Analysis never drew one
-  const PINNED = HEAT_MAPS.filter((file) => !file.includes('staff'))
-  it.each(PINNED)('%s', (file) => {
+  it.each(HEAT_MAPS)('%s', (file) => {
     for (const table of tablesIn(file)) {
       const pinned = [...table.querySelectorAll('.sticky.left-0')]
       expect(pinned.length).toBeGreaterThan(0)
       for (const cell of pinned) expect(cell).toHaveClass('border-r')
     }
   })
+})
+
+it("Staff Analysis' pinned Overall lets no cell show through: its colour lies over the card's own fill", () => {
+  const cells = tablesIn('legend/staff-cabin-analysis').flatMap((table) => [
+    ...table.querySelectorAll('tbody .sticky.right-0'),
+  ])
+  expect(cells.length).toBeGreaterThan(0)
+  for (const cell of cells) {
+    expect(cell).toHaveClass(CELL_BG)
+    // A second fill of its own would take the card's place
+    expect(cell.className).not.toMatch(/(^| )bg-(red|amber|emerald)-/)
+    const [, wash] = /(?:^| )from-(\S+)/.exec(cell.className) ?? []
+    expect(wash).toMatch(/^(red-600|amber-500|emerald-600)\/80$/)
+    expect(cell).toHaveClass(`to-${wash}`)
+  }
 })
 
 describe("Today's session fill never cuts a line of words", () => {
@@ -323,5 +358,33 @@ describe("Today's session fill never cuts a line of words", () => {
     ])
     expect(lines.length).toBeGreaterThan(0)
     for (const line of lines) expect(line).not.toHaveClass('overflow-hidden')
+  })
+})
+
+describe("a heat map reaches its card's edges (owner, 2027-01-01, 463 a)", () => {
+  const boxOf = (file: string) => {
+    const box = document.createElement('div')
+    box.innerHTML = readFileSync(join(FIXTURE_ROOT, `${file}.html`), 'utf-8')
+    return box
+  }
+  it.each(HEAT_MAPS)(
+    '%s: its names stand 16px in, its last box of colour ends at the edge',
+    (file) => {
+      for (const row of tablesIn(file).flatMap((table) => [...table.querySelectorAll('tr')])) {
+        const name = row.firstElementChild
+        // Availability's second heading row starts with the grades: Session spans both
+        if (name?.classList.contains('sticky')) expect(name).toHaveClass('first:pl-4')
+        expect(row.lastElementChild).not.toHaveClass('last:pr-4')
+      }
+    }
+  )
+  it.each(HEAT_MAPS)('%s: one line under the last row, brought by what follows', (file) => {
+    for (const table of tablesIn(file)) {
+      const body = table.querySelector('tbody')
+      // Side by side, the shorter of two tables closes with its own line
+      if (!table.closest('.grid')) expect(body).toHaveClass('[&>tr:last-child>*]:border-b-0')
+    }
+    const keys = [...boxOf(file).querySelectorAll('[data-tour$="legend"]')]
+    for (const key of keys) expect(key).toHaveClass('border-t', 'px-4', 'py-2.5')
   })
 })

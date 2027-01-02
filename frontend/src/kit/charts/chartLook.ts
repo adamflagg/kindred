@@ -100,6 +100,13 @@ export const SESSION_PALETTE: readonly string[] = [
   '#65a30d',
 ]
 export const SESSION_PALETTE_NONE = '#9ca3af'
+/** One colour each for fifteen sessions: of the hues after a palette, three look like a session's own, so they come last. */
+export const SESSION_HUES: readonly string[] = [
+  ...SESSION_PALETTE,
+  ...MORE_HUES.filter(
+    (hue) => ![CHART_HUE.lime, CHART_HUE.orange, 'hsl(240, 60%, 56%)'].includes(hue)
+  ),
+]
 
 /** Recharts grid, as every line chart draws it today. */
 export const CHART_GRID = { strokeDasharray: '3 3', className: 'stroke-border' } as const
@@ -137,6 +144,12 @@ export const HEAT_TONE = {
   mid: 'bg-amber-500/80',
   high: 'bg-emerald-600/80',
 } as const
+/** The same colours laid over a cell's own fill, for a pinned one: nothing that scrolls under it shows through. */
+export const HEAT_WASH = {
+  low: 'bg-linear-to-b from-red-600/80 to-red-600/80',
+  mid: 'bg-linear-to-b from-amber-500/80 to-amber-500/80',
+  high: 'bg-linear-to-b from-emerald-600/80 to-emerald-600/80',
+} as const satisfies Record<keyof typeof HEAT_TONE, string>
 export const AVAIL_TONE = {
   open: 'bg-emerald-100 dark:bg-emerald-900/40',
   limited: 'bg-amber-200 dark:bg-amber-800/50',

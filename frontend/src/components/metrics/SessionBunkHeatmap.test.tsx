@@ -7,8 +7,10 @@
  * Cells show retention percentages, color-coded by rate.
  * Missing session-bunk combos show "—".
  */
-import { describe, it, expect } from 'vitest'
-import { render, screen, within, fireEvent } from '@testing-library/react'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
+import { act, render, screen, within, fireEvent } from '@testing-library/react'
+import { bunkFile } from './bunkGrid'
+import { csvFilename } from './exportFilename'
 import { SessionBunkHeatmap } from './SessionBunkHeatmap'
 import type { RetentionBySessionBunk } from '../../types/metrics'
 import type { SessionDateLookup } from '../../utils/sessionUtils'
@@ -46,12 +48,26 @@ function getColumnHeaders(table: HTMLElement): string[] {
 }
 
 describe('SessionBunkHeatmap CSV (#3207 PR 10)', () => {
-  it('offers Copy and Download CSV when it knows the season, and not otherwise', () => {
-    const { unmount } = render(<SessionBunkHeatmap data={sampleData} year={2026} />)
-    expect(screen.getByRole('button', { name: /download csv/i })).toBeInTheDocument()
-    unmount()
+  it('leaves Copy and Download CSV to the page, whose title names all three tables (463 a)', () => {
     render(<SessionBunkHeatmap data={sampleData} />)
-    expect(screen.queryByRole('button', { name: /download csv/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('the file holds one row per session and bunk with data: boys, girls, all-gender, in cabin order', () => {
+    const agBunk = { session: 'AG 2', bunk: 'AG-8', base_count: 3, returned_count: 1 }
+    const file = bunkFile([{ ...agBunk, retention_rate: 1 / 3 }, ...sampleData], {}, 2026)
+    expect(file).toEqual({
+      filename: csvFilename(2026, 'Returning campers by bunk'),
+      headers: ['Session', 'Bunk', 'Campers', 'Returned', 'Retention %'],
+      rows: [
+        ['Session 1', 'B-1', 10, 8, 80],
+        ['Session 1', 'B-2', 12, 3, 25],
+        ['Session 2', 'B-1', 8, 6, 75],
+        ['Session 1', 'G-1', 10, 5, 50],
+        ['Session 2', 'G-2', 9, 1, 11.1],
+        ['AG 2', 'AG-8', 3, 1, 33.3],
+      ],
+    })
   })
 })
 
@@ -514,5 +530,85 @@ describe('SessionBunkHeatmap', () => {
     expect(screen.getByText(/3 of 12 returned/)).toBeInTheDocument()
     expect(screen.queryByText('Emma Johnson')).not.toBeInTheDocument()
     expect(screen.queryByText('Staff')).not.toBeInTheDocument()
+  })
+})
+
+describe('every cabin in view (464 a)', () => {
+  const cabins = (prefix: string, count: number): RetentionBySessionBunk[] =>
+    Array.from({ length: count }, (_, i) => ({
+      session: 'Session 2',
+      bunk: `${prefix}-${i + 1}`,
+      base_count: 10,
+      returned_count: 6,
+      retention_rate: 0.6,
+    }))
+  /** A cabin takes 54px with the usual sides and 43 with the narrow ones, a session's name 110. */
+  let boxWidth = 1200
+  let resized: () => void = () => {}
+  beforeEach(() => {
+    boxWidth = 1200
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => boxWidth)
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (
+      this: HTMLElement
+    ) {
+      const cells = [...this.querySelectorAll('tbody tr:first-child td')]
+      const each = cells[0]?.classList.contains('px-[2.5px]') ? 43 : 54
+      return Math.max(boxWidth, 110 + cells.length * each)
+    })
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          const before = resized
+          resized = () => {
+            before()
+            callback()
+          }
+        }
+        observe() {}
+        disconnect() {}
+      }
+    )
+  })
+  afterEach(() => {
+    resized = () => {}
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+  const cellsOf = (title: string) => [
+    ...getTableInSection(title).querySelectorAll('td, th:not(:first-child)'),
+  ]
+  const narrow = (title: string) =>
+    cellsOf(title).map((cell) =>
+      cell.classList.contains(cell.tagName === 'TH' ? 'px-px' : 'px-[2.5px]')
+    )
+
+  it('the table whose cabins do not fit gets narrow cells, the others keep theirs', () => {
+    render(<SessionBunkHeatmap data={[...cabins('B', 12), ...cabins('G', 25)]} />)
+    expect(new Set(narrow('Girls Cabins'))).toEqual(new Set([true]))
+    expect(new Set(narrow('Boys Cabins'))).toEqual(new Set([false]))
+    for (const cell of cellsOf('Girls Cabins')) expect(cell).not.toHaveClass('px-2')
+  })
+
+  it('the names of the sessions keep their room', () => {
+    render(<SessionBunkHeatmap data={cabins('G', 25)} />)
+    for (const name of getTableInSection('Girls Cabins').querySelectorAll('th:first-child'))
+      expect(name).toHaveClass('px-2', 'first:pl-4')
+  })
+
+  it('takes its usual cells back when the page gets wider', () => {
+    render(<SessionBunkHeatmap data={cabins('G', 25)} />)
+    boxWidth = 1500
+    act(() => resized())
+    expect(new Set(narrow('Girls Cabins'))).toEqual(new Set([false]))
+    boxWidth = 1200
+    act(() => resized())
+    expect(new Set(narrow('Girls Cabins'))).toEqual(new Set([true]))
+  })
+
+  it('looks again when another season brings fewer cabins', () => {
+    const { rerender } = render(<SessionBunkHeatmap data={cabins('G', 25)} />)
+    rerender(<SessionBunkHeatmap data={cabins('G', 15)} />)
+    expect(new Set(narrow('Girls Cabins'))).toEqual(new Set([false]))
   })
 })

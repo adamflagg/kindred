@@ -205,7 +205,7 @@ export const entries: KitEntry[] = [
     status: 'provisional',
     origin: ['frontend/src/components/metrics/MetricSortHeader.tsx'],
     nearest: ['table.sortable-column-header'],
-    note: 'Analytics sortable header with a faint two-way arrow',
+    note: "Analytics sortable header, in its table's own look",
     specimen: () => (
       <table>
         <thead>

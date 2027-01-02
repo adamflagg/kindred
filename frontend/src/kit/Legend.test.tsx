@@ -86,13 +86,13 @@ const ROWS: Record<
   { row: string; item: string; label: string | null; tag: string }
 > = {
   heat: {
-    row: 'mt-4 flex items-center gap-3 text-xs',
+    row: 'border-border flex items-center gap-3 border-t px-4 py-2.5 text-xs',
     item: 'flex items-center gap-1',
     label: null,
     tag: 'DIV',
   },
   availability: {
-    row: 'mt-4 flex flex-wrap items-center gap-3 text-xs',
+    row: 'border-border flex flex-wrap items-center gap-3 border-t px-4 py-2.5 text-xs',
     item: 'flex items-center gap-1',
     label: null,
     tag: 'DIV',

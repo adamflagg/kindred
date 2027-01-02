@@ -1,5 +1,6 @@
 /** The pieces Forecast's session table and length table share: the frame, the headers, the notes. */
 import { Fragment, type ReactNode } from 'react'
+import type { SortHeads } from '../../../hooks/useTableSort'
 import { TableSortHeader } from '../../../kit/TableSortHeader'
 import { TABLE_LOOK, narrowSides } from '../../../kit/tableLooks'
 import { KIT_NOTES, KIT_SMALL } from '../../../kit/tokens'
@@ -9,6 +10,8 @@ import { NO_FIGURE } from './forecastFormat'
 
 /** 14 columns with dollars in fit a 1280px screen at 6px a side; Forecast's other tables stand on the same. */
 const LOOK = narrowSides(TABLE_LOOK.figures, 'px-1.5')
+/** The sort arrow before a word needs 8px at its left to keep 3 from the line. */
+const SORT_NUM = `${LOOK.thNum} pl-2`
 
 /** Which figures the page can show: both tables read the same ones. */
 export interface ForecastRead {
@@ -69,10 +72,7 @@ export function ForecastSortHead<F extends string>({
 }: {
   label: string
   field: F
-  sort: {
-    direction: (field: F) => 'ascending' | 'descending' | null
-    toggle: (field: F) => void
-  }
+  sort: SortHeads<F>
   align?: 'left' | 'right'
   /** Shown from the lg width up. */
   wide?: boolean
@@ -84,9 +84,8 @@ export function ForecastSortHead<F extends string>({
       label={label}
       labelSuffix={suffix}
       align={align}
-      direction={sort.direction(field)}
-      onSort={() => sort.toggle(field)}
-      className={`${wide ? 'hidden lg:table-cell' : ''} ${align === 'left' ? LOOK.th : LOOK.thNum}`}
+      {...sort.head(field)}
+      className={`${wide ? 'hidden lg:table-cell' : ''} ${align === 'left' ? LOOK.th : SORT_NUM}`}
     />
   )
 }

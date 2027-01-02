@@ -392,7 +392,7 @@ export const GRID_COLUMNS: Readonly<Record<GridColumnKey, GridColumnSpec>> = {
   },
   // Blank when the session didn't match (an unsettled request): the cell draws "—".
   // ux3 requests-11 (owner): fits the names on screen, 136 (the mock's width) the cap; a longer one wraps.
-  // Never under its own header sorted: "Session" (~45px at 12px semibold), the 4px gap and ↑ (~11px), plus 16.
+  // Never under its own header sorted: "Session" (~45px at 12px semibold) and the arrow after it (10px), plus 16.
   session: {
     header: 'Session',
     width: 136,

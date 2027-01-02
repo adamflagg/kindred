@@ -54,14 +54,18 @@ describe('TableSortHeader alignment (#3207 PR 10 scan)', () => {
     expect(screen.getByRole('columnheader').className.trim()).toBe(look.thNum)
   })
 
-  it('an arrow hung beside a centred label stands on the line of its words', () => {
-    // Without a top and a foot it starts at the line's middle and hangs under it
-    const button = header({ align: 'center', hangMarks: true })
-    expect(button).toHaveClass('relative')
-    const arrow = [...button.querySelectorAll('.absolute')]
-    expect(arrow).toHaveLength(1)
-    expect(arrow[0]).toHaveTextContent('↕')
-    expect(arrow[0]).toHaveClass('inset-y-0', 'flex', 'items-center')
+  it("a centred header's note number takes no room, so its word stays on the column's middle", () => {
+    const button = header({ align: 'center', labelSuffix: <sup>1</sup> })
+    const mark = screen.getByText('1').parentElement
+    expect(button).toContainElement(mark)
+    expect(mark).toHaveClass('w-0')
+    // ... and the arrow past it has its room on both sides, so the word stays in the middle
+    expect(button).toHaveClass('px-[13px]')
+  })
+
+  it('a note number beside any other header keeps its own room', () => {
+    header({ align: 'right', labelSuffix: <sup>1</sup> })
+    expect(screen.getByText('1').closest('.w-0')).toBeNull()
   })
 
   it("bare keeps only the caller's classes", () => {

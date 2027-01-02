@@ -54,6 +54,7 @@ function kebab(name: string): string {
 const SETTLED = new Set<string>([
   'list',
   'listCard',
+  'listCardEdge',
   'listDialog',
   'listTitle',
   'listLead',
@@ -70,7 +71,6 @@ const ROWS: ReadonlyArray<
     [
       'frontend/src/components/admin/users/UsersTable.tsx',
       'frontend/src/components/admin/audit/AuditLogTab.tsx',
-      'frontend/src/components/admin/lodging/LodgingAliasesPanel.tsx',
       'frontend/src/components/weekend/HouseholdRosterTable.tsx',
       'frontend/src/pages/ScenarioComparisonPage.tsx',
     ],
@@ -86,6 +86,12 @@ const ROWS: ReadonlyArray<
     ],
     ['toolbar.row-list'],
     "the same row as the first line of the list's own card",
+  ],
+  [
+    'listCardEdge',
+    ['frontend/src/components/admin/lodging/LodgingAliasesPanel.tsx'],
+    ['toolbar.row-list-card'],
+    'the same row over a table whose end columns stand 16px in',
   ],
   [
     'listDialog',

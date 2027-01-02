@@ -139,19 +139,19 @@ describe('Trends › gender identity (#2898)', () => {
     const table = card('Year-by-Year Summary')
     const heads = [...table.querySelectorAll('thead tr:last-child th')].map((th) => th.textContent)
     expect(heads).toEqual([
-      'Year↑',
-      'Total↕',
-      'vs final1↕',
-      'New↕',
-      'Returning↕',
-      'New %↕',
-      'Girl/woman↕',
-      'Boy/man↕',
-      'Non-binary↕',
-      'Another↕',
-      'No answer↕',
-      'Count2↕',
-      '%3↕',
+      'Year',
+      'Total',
+      'vs final1',
+      'New',
+      'Returning',
+      'New %',
+      'Girl/woman',
+      'Boy/man',
+      'Non-binary',
+      'Another',
+      'No answer',
+      'Count2',
+      '%3',
     ])
 
     const row2018 = [...table.querySelectorAll('tbody tr')].find((tr) =>

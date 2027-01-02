@@ -744,7 +744,8 @@ export function IntakeTable({
       {
         key: 'campminder',
         header: 'CampMinder aid',
-        width: 118,
+        // The word, its note number, and the sort arrow 3px clear of the line
+        width: 122,
         align: 'right',
         // To the cent: staff match it to CampMinder. The asks beside it are the family's own, in whole dollars.
         totalFormat: 'exact-money',

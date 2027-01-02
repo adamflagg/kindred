@@ -279,9 +279,7 @@ describe("ForecastPage: a session's Max beside its goal (#2942, owner 2026-12-23
   const WITH_MAX = { ...S1, max: 110 }
   const FULL = { ...S2, session_cm_id: 1003, session_name: 'Session 3', max: 28 }
   const cellsOf = async (name: string) => {
-    const at = (await screen.findAllByRole('columnheader')).map((h) =>
-      h.textContent.replace(/[↑↓↕]/g, '')
-    )
+    const at = (await screen.findAllByRole('columnheader')).map((h) => h.textContent)
     const row = within(screen.getByText(name, { selector: 'td' }).closest('tr')!).getAllByRole(
       'cell'
     )

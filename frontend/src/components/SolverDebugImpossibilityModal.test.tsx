@@ -155,8 +155,8 @@ describe('SolverDebugImpossibilityModal — Bucket column', () => {
     )
     const headers = screen.getAllByRole('columnheader').map((h) => h.textContent?.trim())
     // Bucket should be the first column, Reason second
-    expect(headers[0]?.replace(/[↑↓↕]/g, '').trim()).toBe('Bucket')
-    expect(headers[1]?.replace(/[↑↓↕]/g, '').trim()).toBe('Reason')
+    expect(headers[0]?.trim()).toBe('Bucket')
+    expect(headers[1]?.trim()).toBe('Reason')
   })
 
   it('renders one MP/IMP/STAFF chip per row in the Bucket column', () => {

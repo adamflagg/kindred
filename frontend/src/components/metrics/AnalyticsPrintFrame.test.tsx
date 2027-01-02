@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
+import { SortableColumnHeader } from '../../kit/SortableColumnHeader'
 import { AnalyticsPrintFrame } from './AnalyticsPrintFrame'
 
 describe('AnalyticsPrintFrame', () => {
@@ -51,5 +52,33 @@ describe('Analytics print CSS (#68)', () => {
     expect(css).toContain(
       '@media print { body:has([data-print-alone]) [data-app-chrome] { display: none !important; } }'
     )
+  })
+
+  it('leaves the sort arrow off the paper, and the word and its note number on it', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { resolve } = await import('node:path')
+    const css = readFileSync(resolve(__dirname, '../../index.css'), 'utf-8').replace(/\s+/g, ' ')
+    const hidden = /Sort arrows are screen furniture\. \*\/ ([^{]+) \{ display: none; \}/.exec(
+      css
+    )![1]!
+    render(
+      <AnalyticsPrintFrame path="p" season={2026} scope="s">
+        <table>
+          <thead>
+            <tr>
+              <SortableColumnHeader
+                label="Enrolled"
+                direction="ascending"
+                onSort={() => {}}
+                labelSuffix={<span aria-hidden="true">1</span>}
+              />
+            </tr>
+          </thead>
+        </table>
+      </AnalyticsPrintFrame>
+    )
+    const off = [...document.querySelectorAll(hidden)]
+    expect(off).toEqual([...document.querySelectorAll('th svg')])
+    expect(off).toHaveLength(1)
   })
 })

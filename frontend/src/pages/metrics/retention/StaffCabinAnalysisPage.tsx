@@ -21,14 +21,14 @@ import { SortableColumnHeader, type SortDirection } from '../../../kit/SortableC
 import { SessionDatesFailed } from '../../../components/metrics/SessionDatesFailed'
 import { BunkCellTooltip } from '../../../components/metrics/BunkStaffTooltip'
 import type { BunkStaffInfo } from '../../../hooks/useBunkStaff'
-import { getRetentionCellColor } from '../../../utils/retentionColors'
+import { getPinnedRetentionColor, getRetentionCellColor } from '../../../utils/retentionColors'
 import { compareByDateThenName } from '../../../utils/sessionUtils'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
 import { csvFilename } from '../../../components/metrics/exportFilename'
 import { RetiredMark } from '../../../kit/RetiredMark'
 import { HEAT_TONE } from '../../../kit/charts/chartLook'
 import { KeyRow, KeySwatch } from '../../../kit/Legend'
-import { TABLE_LOOK, roomy } from '../../../kit/tableLooks'
+import { TABLE_LOOK, heatInCard } from '../../../kit/tableLooks'
 import { Card } from '../../../kit/CardSurface'
 
 type SortField = 'name' | 'overall'
@@ -40,10 +40,7 @@ interface HoveredCell {
   bunkName: string
 }
 
-const LOOK = roomy(TABLE_LOOK.figures)
-/** The names stay at the left and Overall at the right while the sessions scroll. */
-const PIN = 'sticky left-0 z-10'
-const PIN_END = 'sticky right-0 z-10'
+const LOOK = heatInCard(TABLE_LOOK.figures)
 
 function sortRows(rows: StaffRetentionRow[], field: SortField, dir: SortDir): StaffRetentionRow[] {
   return rows.toSorted((a, b) => {
@@ -178,10 +175,44 @@ export default function StaffCabinAnalysisPage() {
   // Wrap data for QueryGuard: it needs a truthy data object
   const guardData = staffRows.length > 0 ? { staffRows, sessions } : undefined
 
+  const busy = last.busy
+  // What is on the screen, in its order; its buttons stand beside the page's title (463 a) while the table is up
+  const file =
+    guardData === undefined || isLoading || last.isLoading
+      ? null
+      : {
+          filename: csvFilename(currentYear, 'Staff cabin analysis'),
+          headers: [
+            'Staff',
+            ...(hasStatus ? ['Status'] : []),
+            ...sortedSessions.flatMap((session) =>
+              Array.from({ length: cabinsIn(session) }, (_, i) =>
+                i === 0
+                  ? [`${session} bunk`, `${session} retention %`]
+                  : [`${session} bunk ${i + 1}`, `${session} bunk ${i + 1} retention %`]
+              ).flat()
+            ),
+            'Overall retention %',
+          ],
+          rows: sortedRows.map((row) => [
+            row.name,
+            ...(hasStatus ? [row.status ?? ''] : []),
+            ...sortedSessions.flatMap((session) =>
+              Array.from({ length: cabinsIn(session) }, (_, i) => {
+                const cell = row.sessionData.get(session)?.[i]
+                return cell
+                  ? [cell.bunkName, Math.round(cell.retentionRate * 1000) / 10]
+                  : [null, null]
+              }).flat()
+            ),
+            Math.round(row.overallRetention * 1000) / 10,
+          ]),
+        }
+
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-start justify-between">
+      <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-foreground flex items-center gap-2 text-lg font-semibold">
             <Users className="text-primary h-5 w-5" />
@@ -191,10 +222,13 @@ export default function StaffCabinAnalysisPage() {
             Retention rates by staff member across their cabin assignments
           </p>
         </div>
+        {file !== null && (
+          <TableExportButtons {...file} waitingFor={busy ? String(currentYear) : null} />
+        )}
       </div>
 
       <QueryGuard
-        isPlaceholderData={last.busy}
+        isPlaceholderData={busy}
         loadingLabel={String(currentYear)}
         isLoading={isLoading || last.isLoading}
         error={error}
@@ -206,37 +240,7 @@ export default function StaffCabinAnalysisPage() {
         {() => (
           <>
             <SessionDatesFailed last={last} />
-            <Card pad="4" tour="retention-staff-table">
-              <div className="mb-3 flex justify-end">
-                <TableExportButtons
-                  filename={csvFilename(currentYear, 'Staff cabin analysis')}
-                  headers={[
-                    'Staff',
-                    ...(hasStatus ? ['Status'] : []),
-                    ...sortedSessions.flatMap((session) =>
-                      Array.from({ length: cabinsIn(session) }, (_, i) =>
-                        i === 0
-                          ? [`${session} bunk`, `${session} retention %`]
-                          : [`${session} bunk ${i + 1}`, `${session} bunk ${i + 1} retention %`]
-                      ).flat()
-                    ),
-                    'Overall retention %',
-                  ]}
-                  rows={sortedRows.map((row) => [
-                    row.name,
-                    ...(hasStatus ? [row.status ?? ''] : []),
-                    ...sortedSessions.flatMap((session) =>
-                      Array.from({ length: cabinsIn(session) }, (_, i) => {
-                        const cell = row.sessionData.get(session)?.[i]
-                        return cell
-                          ? [cell.bunkName, Math.round(cell.retentionRate * 1000) / 10]
-                          : [null, null]
-                      }).flat()
-                    ),
-                    Math.round(row.overallRetention * 1000) / 10,
-                  ])}
-                />
-              </div>
+            <Card tour="retention-staff-table" className="overflow-clip">
               <div className="overflow-x-auto">
                 <table className={LOOK.tableHeat} role="table">
                   <thead>
@@ -245,8 +249,8 @@ export default function StaffCabinAnalysisPage() {
                         label="Staff"
                         direction={sortDirectionFor('name')}
                         onSort={() => handleSort('name')}
-                        className={`${LOOK.th} ${PIN}`}
-                        buttonClassName="hover:text-foreground font-semibold select-none"
+                        className={`${LOOK.th} ${LOOK.pin}`}
+                        buttonClassName="select-none"
                       />
                       {sortedSessions.map((session) => (
                         <th
@@ -262,15 +266,17 @@ export default function StaffCabinAnalysisPage() {
                         label="Overall"
                         direction={sortDirectionFor('overall')}
                         onSort={() => handleSort('overall')}
-                        className={`${LOOK.thMid} ${PIN_END}`}
-                        buttonClassName="hover:text-foreground justify-center text-center font-semibold select-none"
+                        className={`${LOOK.thMid} ${LOOK.pinEnd}`}
+                        align="center"
+                        firstSort="descending"
+                        buttonClassName="select-none"
                       />
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className={LOOK.bodyEnd}>
                     {sortedRows.map((row) => (
                       <tr key={row.personId} className={LOOK.rowMid}>
-                        <th scope="row" className={`${LOOK.rowHead} ${PIN}`}>
+                        <th scope="row" className={`${LOOK.rowHead} ${LOOK.pin}`}>
                           {row.status && row.status !== 'active' ? (
                             <>
                               <span className="line-through opacity-60">{row.name}</span>{' '}
@@ -321,7 +327,7 @@ export default function StaffCabinAnalysisPage() {
                           ))
                         })}
                         <td
-                          className={`${LOOK.tdTint} ${PIN_END} cursor-help font-bold ${getRetentionCellColor(row.overallRetention)}`}
+                          className={`${LOOK.tdTint} ${LOOK.pinEnd} cursor-help font-bold ${getPinnedRetentionColor(row.overallRetention)}`}
                           onMouseEnter={(e) =>
                             handleMouseEnter(e, row.personId, '__overall__', 'Overall')
                           }

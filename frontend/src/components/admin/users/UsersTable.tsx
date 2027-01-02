@@ -195,9 +195,6 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
                       }
                       onSort={() => url.toggleSort(key)}
                       className={LOOK.th}
-                      {...(sortKey !== key && {
-                        indicator: <span className="opacity-40">↕</span>,
-                      })}
                     />
                   ))}
                   <th className={LOOK.th} />

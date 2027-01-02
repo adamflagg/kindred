@@ -1074,26 +1074,13 @@ export function DataTable<Row>({
               style={pinStyle(c)}
               title={c.headerTitle}
               className={join(thClass, heldClasses(c, 'top-0', 'z-20'))}
+              align={c.align === 'right' ? 'right' : 'left'}
               {...(c.mark
                 ? {
-                    indicator: (
-                      <>
-                        {markOf(c)}
-                        {sort?.key === c.key ? (
-                          <span className="ml-1">{sort.dir === 'asc' ? '↑' : '↓'}</span>
-                        ) : null}
-                      </>
-                    ),
-                  }
-                : {})}
-              {...(c.align === 'right' || c.mark
-                ? {
+                    labelSuffix: <span aria-hidden="true">{markOf(c)}</span>,
                     // A marked label sits on the baseline with no gap, so the mark reads "Decided¹" (§12);
                     // in a centred flex row vertical-align is ignored and the mark floated high and apart.
-                    buttonClassName: join(
-                      c.align === 'right' ? 'justify-end' : '',
-                      c.mark ? 'items-baseline! gap-0!' : ''
-                    ),
+                    layoutClassName: 'items-baseline',
                   }
                 : {})}
             />

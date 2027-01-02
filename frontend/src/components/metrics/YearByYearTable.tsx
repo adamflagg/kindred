@@ -240,20 +240,10 @@ export function YearByYearTable({
     <TableSortHeader
       label={label}
       align={align}
-      direction={sort.direction(field)}
-      onSort={() => sort.toggle(field)}
+      {...sort.head(field)}
       // #3207 PR 11: fifteen columns fit a 1440 screen with tighter cells, the card edges kept (no side scroll)
       bare
-      hangMarks={align === 'center'}
-      // Centred headers hang the arrow and note mark into their side padding: 8px, or 14px beside a mark
-      className={
-        align === 'left'
-          ? oneLine(LOOK.th)
-          : inGroup(
-              field,
-              oneLine(LOOK.thMid).replace('px-2', mark === undefined ? 'px-2' : 'px-3.5')
-            )
-      }
+      className={align === 'left' ? oneLine(LOOK.th) : inGroup(field, oneLine(LOOK.thMid))}
       labelSuffix={mark === undefined ? undefined : <DefRef n={mark} />}
     />
   )
