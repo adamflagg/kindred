@@ -426,7 +426,9 @@ async def test_an_open_board_changes_nothing_on_a_cancelled_weekend(
     sessions = weekend.pb.collection("camp_sessions")
     sessions.update(weekend.session, {"year": 2025})
     lodging_cache.invalidate_all()
-    not_there = [(404, f"This {kind} was not found for year 2026.", []) for kind in ("weekend", "session")]
+    not_there: list[tuple[int, str, list[str]]] = [
+        (404, f"This {kind} was not found for year 2026.", []) for kind in ("weekend", "session")
+    ]
     answers = send(skip=frozenset({("POST", "/api/scenarios/{scenario_id}/clear")}))
     assert {sent: seen for sent, seen in answers.items() if seen not in not_there} == {}
     sessions.update(weekend.session, {"year": 2026})
