@@ -19,6 +19,9 @@ const FIRST_LINE: Record<OpposedPair['code'], string> = {
 /** Over the folded notes, when each of them stands against a form. */
 export const NOTES_FOLD = 'Optimize follows the form. Change one only if the note is right.'
 
+/** Keep friend groups together is ticked unless staff untick it in Optimize's menu. */
+const GROUP_WORDS = 'Optimize keeps them together unless you let it split groups.'
+
 const firstName = (name: string) => name.split(' ')[0] ?? name
 
 function firstNameOf(cmId: number, campers: OpposedCamper[]): string {
@@ -29,7 +32,7 @@ export function optimizeSentence(pair: OpposedPair): string {
   if (pair.friend_group !== null)
     return pair.code === 'hard_apart'
       ? "Staff's line says apart, the friend group says together: Optimize can't do both."
-      : 'Optimize keeps them together: they are in one friend group.'
+      : `They are in one friend group. ${GROUP_WORDS}`
   const unused = pair.sides.find((side) => side.unused)
   if (pair.code === 'neither' && unused)
     return `Optimize uses neither of ${firstNameOf(unused.requester_cm_id, pair.campers)}'s two answers until you decline one.`
@@ -42,7 +45,7 @@ export function warningSentence(pair: OpposedPair, answer?: PairAnswer): string 
   if (pair.code === 'hard_apart')
     return "As long as staff's line stands, Optimize may have to loosen its rules for the whole board."
   return answer && pair.friend_group !== null
-    ? 'They are still in one friend group, so Optimize keeps them together.'
+    ? `They are still in one friend group. ${GROUP_WORDS}`
     : null
 }
 
