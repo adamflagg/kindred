@@ -1,9 +1,11 @@
-"""Deduplicator - Removes duplicate bunk requests based on source priority
+"""Deduplicator - Makes one request of what one speaker asks for in several answers, by source priority
 
-Handles in-batch deduplication only; does not consult the database."""
+It joins what it is given and never reads the database. stored_requests.py puts the requests of earlier runs into the
+batch, so an answer read a week later is joined by these same rules."""
 
-import copy
+from collections.abc import Iterable
 from dataclasses import dataclass, field
+from typing import Any
 
 from bunking.logging_config import get_logger
 
@@ -11,7 +13,14 @@ from ..core.models import BunkRequest, RequestStatus, RequestType, source_from_f
 from ..disposition.boy_and_girl import REASON as BOY_AND_GIRL
 from ..disposition.first_name_alone import FULLER_NAME_KEY, is_first_name_alone
 from ..disposition.first_name_alone import METADATA_KEY as FIRST_NAME_NOT_ENOUGH
-from ..shared.constants import FORM_AND_DROPDOWN_DISAGREE, SourceField
+from ..shared.constants import (
+    ALL_PROCESSING_FIELDS,
+    BEFORE_JOIN,
+    JOINED_INTO,
+    SESSION_MOVE_KEY,
+    SPLIT_APART,
+    SourceField,
+)
 
 logger = get_logger(__name__)
 
@@ -19,10 +28,9 @@ logger = get_logger(__name__)
 # Materiality model: admin authority / material parent intent > staff exclusion >
 # staff observation > immaterial parent input. Higher number = higher priority.
 # confidence_score breaks ties within rank.
-# NBW exception: this table does NOT decide hard vs. soft not_bunk_with merges —
-# those are partitioned by hardness before the tiebreak (see the "hard_mnt" slot
-# in deduplicate_batch), so a parent BUNK_REQUEST_FORM never absorbs a hard
-# STAFF_NOT_BUNK_WITH for the same pair despite outranking it here.
+# It only compares answers of one speaker (request_key), so a parent
+# BUNK_REQUEST_FORM never absorbs a hard STAFF_NOT_BUNK_WITH for the same pair
+# despite outranking it here. Among staff's own, the hard ones come first.
 SOURCE_FIELD_PRIORITY = {
     SourceField.MANUAL: 4,  # admin-UI staff entry (tied with bunk_with — both top-tier positive intent)
     SourceField.BUNK_REQUEST_FORM: 4,  # material parent
@@ -31,6 +39,174 @@ SOURCE_FIELD_PRIORITY = {
     SourceField.INTERNAL_NOTES: 2,  # staff observation (tied with bunking_notes)
     SourceField.SOCIALIZE_WITH: 1,  # immaterial parent
 }
+
+RequestKey = tuple[int, int | str | None, RequestType, str, int, int]
+STALE_NOTE = "stale_dated_note"  # the reason an old staff note is declined with (disposition_rules.py)
+
+# What a join itself writes into the metadata of the request that leads
+_WRITTEN_BY_A_JOIN = (
+    "merged_sources",
+    "is_merged_duplicate",
+    "duplicate_sources",
+    "confidence_boosted_from",
+    FULLER_NAME_KEY,
+    BEFORE_JOIN,
+)
+# What is about one stored request alone, and is never taken over from another
+_OWN_NOTES = {
+    *_WRITTEN_BY_A_JOIN,
+    FIRST_NAME_NOT_ENOUGH,
+    SESSION_MOVE_KEY,
+    JOINED_INTO,
+    SPLIT_APART,
+    "merged_from",
+    "merge_timestamp",
+}
+
+
+def request_key(request: BunkRequest) -> RequestKey:
+    """What one speaker (the family, or staff) asks for. Requests with the same key are one.
+
+    The same child, or the same older or younger, of the same kind in the same session. The unique index also has the
+    source field, which is left out here on purpose. The family and staff never share a key: each keeps its own request
+    and what was decided about it, and staff's unconditional separation is never led by a family's softer one.
+    """
+    # A name nobody was found for has a made-up id of its own; one left without any id counts by how it is written.
+    meant: int | str | None = request.requested_cm_id or _written_name(request) or None
+    if request.request_type == RequestType.AGE_PREFERENCE:
+        meant = request.metadata.get("age_preference") or None
+    return (
+        request.requester_cm_id,
+        meant,
+        request.request_type,
+        _resolve_source(request),
+        request.year,
+        request.session_cm_id,
+    )
+
+
+def is_clear(key: RequestKey) -> bool:
+    """Whether the answer says who or what is meant. One that does not is the same as no other answer."""
+    return key[1] is not None
+
+
+def _written_name(request: BunkRequest) -> str:
+    return str(request.metadata.get("target_name") or request.requested_name or "").strip().lower()
+
+
+def may_hide(leader: BunkRequest, other: BunkRequest, *, staff_declined: bool = False) -> bool:
+    """Whether `other`, which asks for the same, can go out of sight behind `leader`.
+
+    An approved one never goes behind one that is not in force: it would stop counting until somebody decides. Staff's
+    own request is the exception, whatever they left it as, and so is one that waits because staff declined what is
+    behind it (`staff_declined`): beside it, the approved one would undo the decline. One that waits for staff never goes behind one that does
+    not, unless both write the same name: nobody would see the doubt about who is meant. A first name alone is settled
+    by the fuller name (Deduplicator._settle_by_full_name), and older or younger has no doubt about who is meant.
+    """
+    if leader.request_type == RequestType.AGE_PREFERENCE:
+        return True
+    if FIRST_NAME_NOT_ENOUGH in leader.metadata or FIRST_NAME_NOT_ENOUGH in other.metadata:
+        return True
+    if other.status == RequestStatus.RESOLVED and leader.status != RequestStatus.RESOLVED:
+        return leader.staff_touched or staff_declined
+    if other.status == RequestStatus.PENDING and leader.status != RequestStatus.PENDING:
+        return _written_name(leader) == _written_name(other)
+    return True
+
+
+def source_rank(request: BunkRequest) -> int:
+    """SOURCE_FIELD_PRIORITY, with an old note last: the rules declined it for its age, so no current answer may be
+    hidden behind it. Once staff have worked on it, it counts like any other."""
+    declined_for_its_age = request.status == RequestStatus.DECLINED and request.disposition_reason == STALE_NOTE
+    if declined_for_its_age and not request.staff_touched:
+        return 0
+    return SOURCE_FIELD_PRIORITY.get(request.source_field, 0)
+
+
+def strongest_first(requests: Iterable[BunkRequest]) -> list[BunkRequest]:
+    """By source_rank (materiality), then the approved ones, then confidence, then the order the questions are read in.
+
+    The last one only so that two notes that tie end the same whichever was read first.
+    """
+
+    def strength(request: BunkRequest) -> tuple[int, bool, float, int]:
+        field = request.source_field
+        asked = ALL_PROCESSING_FIELDS.index(field) if field in ALL_PROCESSING_FIELDS else len(ALL_PROCESSING_FIELDS)
+        return source_rank(request), request.status == RequestStatus.RESOLVED, request.confidence_score, -asked
+
+    return sorted(requests, key=strength, reverse=True)
+
+
+def hidden_by(leader: BunkRequest, others: list[BunkRequest], *, staff_declined: bool = False) -> list[BunkRequest]:
+    """Those of `others`, sorted by strongest_first, that go behind `leader`.
+
+    One answer has one place in the database, so a child it names twice is always one request, and the surest reading
+    of it says whether that can be hidden.
+    """
+    readings: dict[str, BunkRequest] = {}
+    for request in others:
+        readings.setdefault(request.source_field, request)
+    hides = {name for name, reading in readings.items() if may_hide(leader, reading, staff_declined=staff_declined)}
+    fields = hides | {leader.source_field}
+    return [request for request in others if request.source_field in fields]
+
+
+def _settles_name(others: list[BunkRequest]) -> BunkRequest | None:
+    """The answer that says more than the first name of the same child. An old note was declined for its age and
+    settles nothing."""
+    return next(
+        (r for r in others if FIRST_NAME_NOT_ENOUGH not in r.metadata and r.disposition_reason != STALE_NOTE), None
+    )
+
+
+def take_apart(request: BunkRequest, with_own_request: set[str]) -> None:
+    """Undo a join on the request that leads: it is again as its own answer alone made it.
+
+    What an enrollment job changed since stays: only a status the join itself gave is taken back.
+
+    Args:
+        with_own_request: The source fields that have a request of their own. Requests joined before 2027-01-01 have
+            none for their weaker answers, so what `merged_sources` says of those is kept.
+    """
+    metadata = request.metadata
+    sources = metadata.get("merged_sources") or []
+    taken = metadata.get(BEFORE_JOIN) or {}
+    # More than one when the answer itself says it twice: the surer one counts.
+    own = [
+        s["confidence_score"]
+        for s in sources
+        if s.get("source_field") == request.source_field and s.get("confidence_score")
+    ]
+    request.confidence_score = max(own, default=request.confidence_score)
+    for key in (*_WRITTEN_BY_A_JOIN, *taken.get("added", {})):
+        metadata.pop(key, None)
+    if name := taken.get("name"):
+        metadata[FIRST_NAME_NOT_ENOUGH] = name["note"]
+        if [request.status.value, request.disposition_reason] == name["now"] and not request.staff_touched:
+            request.status, request.disposition_reason = RequestStatus(name["was"][0]), name["was"][1]
+    gone = {request.source_field, *with_own_request}
+    if only_noted := [source for source in sources if source.get("source_field") not in gone]:
+        metadata["merged_sources"] = only_noted
+
+
+def source_record(req: BunkRequest) -> dict[str, Any]:
+    """One answer behind a request, with its own words, as `merged_sources` lists it."""
+    return {
+        # Identifying info
+        "source": _resolve_source(req),
+        "source_field": req.source_field,
+        # AI processing details
+        "confidence_score": req.confidence_score,
+        "original_text": req.metadata.get("original_text"),
+        "age_preference": req.metadata.get("age_preference"),
+        "ai_p1_reasoning": req.metadata.get("ai_p1_reasoning"),
+        "ai_p3_reasoning": req.metadata.get("ai_p3_reasoning"),
+        "parse_notes": req.metadata.get("parse_notes"),
+        "keywords_found": req.metadata.get("keywords_found"),
+        # Position and timing
+        "csv_position": req.csv_position,
+        "is_first_requested": req.is_first_requested,
+    }
 
 
 def _resolve_source(req: BunkRequest) -> str:
@@ -51,34 +227,13 @@ def _resolve_source(req: BunkRequest) -> str:
         return "family"
 
 
-def _split_disagreeing_age_answers(age_requests: list[BunkRequest]) -> list[list[BunkRequest]]:
-    """One camper's age requests as [the form's and what else asks, the dropdown's], the form's first.
-
-    Only when the form's text asks for older and the dropdown for younger, or the other way round; otherwise one
-    list, as given. A staff note always goes with the form's: kept with the dropdown's, it would be read again
-    beside a corrected dropdown and take that answer into its own request.
-    """
-    form = next((r for r in age_requests if r.source_field == SourceField.BUNK_REQUEST_FORM), None)
-    dropdown = next((r for r in age_requests if r.source_field == SourceField.SOCIALIZE_WITH), None)
-    if form is None or dropdown is None:
-        return [age_requests]
-    asked = dropdown.metadata.get("age_preference")
-    if not asked or form.metadata.get("age_preference") in (None, asked):
-        return [age_requests]
-    return [[form, *(r for r in age_requests if r is not form and r is not dropdown)], [dropdown]]
-
-
 @dataclass
 class DuplicateGroup:
     """Represents a group of duplicate requests"""
 
     primary: BunkRequest
     duplicates: list[BunkRequest]
-    # Key: (requester_cm_id, requested_cm_id, request_type, source_slot, year, session_cm_id)
-    # source_slot is "" for cross-field deduplication (intentional), except hard
-    # not_bunk_with rows (staff/manual) use "hard_mnt" to stay partitioned — see
-    # deduplicate_batch.
-    duplicate_key: tuple[int, int | None, RequestType, str, int, int]
+    duplicate_key: RequestKey
 
 
 @dataclass
@@ -91,7 +246,7 @@ class DeduplicationResult:
 
 
 class Deduplicator:
-    """Handles in-batch deduplication of bunk requests (no DB lookups)."""
+    """Joins the requests of one batch that ask for the same thing (no DB lookups)."""
 
     def deduplicate_batch(self, requests: list[BunkRequest]) -> DeduplicationResult:
         """Deduplicate a batch of requests based on source priority.
@@ -102,109 +257,32 @@ class Deduplicator:
         Returns:
             DeduplicationResult with kept requests and statistics
         """
-        # Late import to avoid circular dependency:
-        #   bunking.satisfaction.request_registry
-        #     → bunking.sync.bunk_request_processor.core.models
-        #     → bunking.sync.bunk_request_processor (package __init__)
-        #     → bunking.sync.bunk_request_processor.processing.deduplicator
-        from bunking.satisfaction.request_registry import is_hard_separation  # noqa: PLC0415
-
-        # Group requests by duplicate key
-        request_groups: dict[tuple[int, int | None, RequestType, str, int, int], list[BunkRequest]] = {}
-
+        # Group requests by duplicate key. One that is not clear is only the same as itself, said twice in one answer.
+        request_groups: dict[tuple[RequestKey, str], list[BunkRequest]] = {}
         for request in requests:
-            key: tuple[int, int | None, RequestType, str, int, int]
-            # Check AGE_PREFERENCE FIRST - they have no requestee
-            # but still need deduplication across source fields
-            if request.request_type == RequestType.AGE_PREFERENCE:
-                # Age preferences: group by (requester, None, type, "", year, session)
-                # Dedupes across ALL source fields. Same requester's age preference from
-                # different sources (AI-parsed vs dropdown) is the same intent.
-                # Priority: FAMILY > STAFF during merge — parent-paramount (#1088).
-                key = (
-                    request.requester_cm_id,
-                    None,  # No target for age preferences
-                    request.request_type,
-                    "",  # Empty = dedupe across all source fields
-                    request.year,
-                    request.session_cm_id,
-                )
-            else:
-                # Cross-field dedup: merge duplicates from different form fields
-                # (e.g., same name in bunk_with AND bunking_notes) into one request,
-                # picking the higher-priority source.
-                #
-                # Note: The DB unique constraint DOES include source_field. This in-batch
-                # dedup intentionally excludes it to merge cross-field duplicates before
-                # saving.
-                #
-                # NBW exception: a HARD_MNT separation (staff_not_bunk_with / manual) must
-                # NOT merge into a non-hard NBW (parent bunk_request_form = HARD_MSO, notes
-                # = SOFT) — display-priority would pick the parent source and silently
-                # downgrade the unconditional separation. Partition NBW dedup by hardness so
-                # the hard row survives independently. Hard rows still merge with each other
-                # (same "hard_mnt" slot); everything else merges as before.
-                source_slot = ""
-                if request.request_type == RequestType.NOT_BUNK_WITH and is_hard_separation(
-                    request.source_field, request.request_type.value
-                ):
-                    source_slot = "hard_mnt"
-                key = (
-                    request.requester_cm_id,
-                    request.requested_cm_id,
-                    request.request_type,
-                    source_slot,
-                    request.year,
-                    request.session_cm_id,
-                )
-
-            if key not in request_groups:
-                request_groups[key] = []
-            request_groups[key].append(request)
+            key = request_key(request)
+            request_groups.setdefault((key, "" if is_clear(key) else request.source_field), []).append(request)
 
         # Process each group
         kept_requests: list[BunkRequest] = []
         duplicate_groups = []
         total_duplicates = 0
 
-        # Handle potential duplicate groups
-        for key, group_requests in request_groups.items():
-            if len(group_requests) == 1:
-                # No duplicates in batch
-                kept_requests.append(group_requests[0])
-            else:
-                # Tiebreak: SOURCE_FIELD_PRIORITY (materiality rank), then confidence.
-                # bunk_with > not_bunk_with > bunking_notes/internal_notes (tied) >
-                # socialize_with. Within rank, higher confidence wins.
-                sorted_requests = sorted(
-                    group_requests,
-                    key=lambda r: (
-                        SOURCE_FIELD_PRIORITY.get(r.source_field, 0),
-                        r.confidence_score,
-                    ),
-                    reverse=True,
-                )
-
-                # A form text and a dropdown that disagree on older or younger both stay, and both wait for
-                # staff. RequestRepository.settle_age_answers is the same rule for answers read in different runs.
-                sides = [sorted_requests]
-                if key[2] == RequestType.AGE_PREFERENCE:
-                    sides = _split_disagreeing_age_answers(sorted_requests)
-                if len(sides) > 1:
-                    why = FORM_AND_DROPDOWN_DISAGREE
-                    sides = [
-                        [copy.replace(first, status=RequestStatus.PENDING, disposition_reason=why), *rest]
-                        for first, *rest in sides
-                    ]
-
-                for primary, *duplicates in sides:
-                    kept_requests.append(primary)
-                    if duplicates:
-                        self._merge_metadata(primary, duplicates)
-                        duplicate_groups.append(
-                            DuplicateGroup(primary=primary, duplicates=duplicates, duplicate_key=key)
-                        )
-                        total_duplicates += len(duplicates)
+        for (key, _), group_requests in request_groups.items():
+            left = strongest_first(group_requests)
+            while left:
+                primary, *others = left
+                # A first name alone takes the status of the answer that settles it, so that one says what can hide.
+                settled_by = _settles_name(others) if FIRST_NAME_NOT_ENOUGH in primary.metadata else None
+                own = [r for r in others if r.source_field == primary.source_field]
+                duplicates = hidden_by(settled_by or primary, others)
+                duplicates = [r for r in others if any(r is d for d in (*own, *duplicates))]
+                left = [r for r in others if not any(r is d for d in duplicates)]
+                kept_requests.append(primary)
+                if duplicates:
+                    self.join(primary, duplicates)
+                    duplicate_groups.append(DuplicateGroup(primary=primary, duplicates=duplicates, duplicate_key=key))
+                    total_duplicates += len(duplicates)
 
         # Compile statistics
         statistics = {
@@ -218,7 +296,7 @@ class Deduplicator:
             kept_requests=kept_requests, duplicate_groups=duplicate_groups, statistics=statistics
         )
 
-    def _merge_metadata(self, primary: BunkRequest, duplicates: list[BunkRequest]) -> None:
+    def join(self, primary: BunkRequest, duplicates: list[BunkRequest]) -> None:
         """Merge metadata from duplicate requests into the primary.
 
         Preserves full context from ALL source fields (e.g., when same request
@@ -230,29 +308,27 @@ class Deduplicator:
             duplicates: The duplicate requests
         """
         all_requests = [primary, *duplicates]
-        self._settle_by_full_name(primary, duplicates)
-        self._note_fuller_name(primary, duplicates)
+        taken: dict[str, Any] = {}
+        # Build merged_sources array with full context from each source field, as each was before the join
+        merged_sources = [source_record(req) for req in all_requests]
+        fields = {req.source_field for req in all_requests}
+        merged_sources += [
+            source for source in primary.metadata.get("merged_sources", []) if source["source_field"] not in fields
+        ]
+        if name := self._settle_by_full_name(primary, duplicates):
+            taken["name"] = name
+        if by := self._note_fuller_name(primary, duplicates):
+            taken["fuller_name_by"] = by
 
-        # Build merged_sources array with full context from each source field
-        merged_sources = []
-        for req in all_requests:
-            source_record = {
-                # Identifying info
-                "source": _resolve_source(req),
-                "source_field": req.source_field,
-                # AI processing details
-                "confidence_score": req.confidence_score,
-                "original_text": req.metadata.get("original_text"),
-                "age_preference": req.metadata.get("age_preference"),
-                "ai_p1_reasoning": req.metadata.get("ai_p1_reasoning"),
-                "ai_p3_reasoning": req.metadata.get("ai_p3_reasoning"),
-                "parse_notes": req.metadata.get("parse_notes"),
-                "keywords_found": req.metadata.get("keywords_found"),
-                # Position and timing
-                "csv_position": req.csv_position,
-                "is_first_requested": req.is_first_requested,
-            }
-            merged_sources.append(source_record)
+        # Each weaker answer keeps its own request, hidden behind this one. The same child twice in one answer has
+        # no second place in the database (the unique index).
+        for dup in duplicates:
+            if dup.source_field != primary.source_field and dup.source_field not in {
+                r.source_field for r in primary.behind
+            }:
+                primary.behind.append(dup)
+        if primary.behind:
+            primary.source_fields = [primary.source_field, *(r.source_field for r in primary.behind)]
 
         primary.metadata["merged_sources"] = merged_sources
         primary.metadata["is_merged_duplicate"] = True
@@ -275,35 +351,54 @@ class Deduplicator:
                     break
             primary.confidence_score = highest_conf
 
+        # One answer that names the child twice: its first pick and earliest place count, whichever reading is surer
+        for dup in duplicates:
+            if dup.source_field == primary.source_field:
+                primary.is_first_requested = primary.is_first_requested or dup.is_first_requested
+                primary.csv_position = min(primary.csv_position, dup.csv_position)
+
         # Merge other metadata (primary values take precedence)
+        added = {}
         for dup in duplicates:
             for key, value in dup.metadata.items():
-                if key not in primary.metadata and key != FIRST_NAME_NOT_ENOUGH:
+                if key not in primary.metadata and key not in _OWN_NOTES:
                     primary.metadata[key] = value
+                    added[key] = dup.source_field
+        if added:
+            taken["added"] = added
+        if taken:
+            primary.metadata[BEFORE_JOIN] = taken
 
     @staticmethod
-    def _settle_by_full_name(primary: BunkRequest, duplicates: list[BunkRequest]) -> None:
+    def _settle_by_full_name(primary: BunkRequest, duplicates: list[BunkRequest]) -> dict[str, Any] | None:
         """A first name alone made the kept request wait, but another field says more of the same child's name.
 
-        The two are one request, so the name is known: it gets the status that field's own request got. An old note
-        was declined for its age and settles nothing.
+        The two are one request, so the name is known: it gets the status that field's own request got.
+
+        Returns:
+            What the kept request was before and is now, for take_apart. None when nothing was settled
         """
-        if FIRST_NAME_NOT_ENOUGH not in primary.metadata:
-            return
-        for other in duplicates:
-            if FIRST_NAME_NOT_ENOUGH not in other.metadata and other.disposition_reason != "stale_dated_note":
-                del primary.metadata[FIRST_NAME_NOT_ENOUGH]
-                primary.status, primary.disposition_reason = other.status, other.disposition_reason
-                return
+        other = _settles_name(duplicates) if FIRST_NAME_NOT_ENOUGH in primary.metadata else None
+        if other is None:
+            return None
+        was = [primary.status.value, primary.disposition_reason]
+        note = primary.metadata.pop(FIRST_NAME_NOT_ENOUGH)
+        primary.status, primary.disposition_reason = other.status, other.disposition_reason
+        now = [primary.status.value, primary.disposition_reason]
+        return {"by": other.source_field, "was": was, "now": now, "note": note}
 
     @staticmethod
-    def _note_fuller_name(primary: BunkRequest, duplicates: list[BunkRequest]) -> None:
-        """Keep the fuller name of the same child: the enrollment sweep reads only the kept request, not the other."""
+    def _note_fuller_name(primary: BunkRequest, duplicates: list[BunkRequest]) -> str | None:
+        """Keep the fuller name of the same child: the enrollment sweep reads only the kept request, not the other.
+
+        Returns the source field it came from.
+        """
         if not is_first_name_alone(primary.metadata.get("target_name")):
-            return
+            return None
         for other in duplicates:
             written = other.metadata.get("target_name")
             sure = other.status == RequestStatus.RESOLVED or other.disposition_reason == BOY_AND_GIRL
             if sure and written and not is_first_name_alone(written):
                 primary.metadata[FULLER_NAME_KEY] = written
-                return
+                return other.source_field
+        return None

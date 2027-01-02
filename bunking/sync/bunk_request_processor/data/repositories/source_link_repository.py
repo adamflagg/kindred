@@ -101,6 +101,36 @@ class SourceLinkRepository:
             for row in rows
         ]
 
+    def find_original(self, requester_cm_id: int, year: int, field: str) -> str | None:
+        """The id of what the family or staff wrote in a field about a camper. None when there is nothing."""
+        found = self.pb.collection("original_bunk_requests").get_full_list(
+            query_params={
+                "filter": f"requester.cm_id = {int(requester_cm_id)} && year = {int(year)}"
+                f' && field = "{pb_escape(field)}"'
+            }
+        )
+        return str(found[0].id) if found else None
+
+    def mark_own(self, bunk_request_id: str, source_field: str) -> bool:
+        """Make a request's link to its own answer the primary one. Returns whether it has that link."""
+        own = next((link for link in self.get_links(bunk_request_id) if link.source_field == source_field), None)
+        if own and not own.is_primary:
+            self.pb.collection(COLLECTION_NAME).update(own.id, {"is_primary": True})
+        return own is not None
+
+    def move_links(self, from_request_id: str, to_request_id: str) -> bool:
+        """Move a request's links to the one it is hidden behind, as non-primary. Returns whether it had any."""
+        links = self.get_links(from_request_id)
+        there = {link.original_request_id for link in self.get_links(to_request_id)} if links else set()
+        for link in links:
+            if link.original_request_id in there:
+                self.pb.collection(COLLECTION_NAME).delete(link.id)
+            else:
+                self.pb.collection(COLLECTION_NAME).update(
+                    link.id, {"bunk_request": to_request_id, "is_primary": False}
+                )
+        return bool(links)
+
     @staticmethod
     def new_link_write(
         bunk_request_id: str,

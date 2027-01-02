@@ -32,7 +32,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Protocol
 
-from bunking.sync.bunk_request_processor.core.models import RequestType
+from bunking.sync.bunk_request_processor.core.models import RequestType, source_from_field
 from bunking.sync.bunk_request_processor.shared.constants import SourceField
 
 if TYPE_CHECKING:
@@ -105,6 +105,9 @@ _REGISTRY: dict[tuple[str, str], RequestClass] = {
     (SourceField.MANUAL, _AGE): RequestClass(_STAFF, True, SolverRule.SOFT, None),
 }
 
+# The fields staff speak in; the others are the family's
+_STAFFS_FIELDS = frozenset(field for field, _ in _REGISTRY if source_from_field(field) == "staff")
+
 
 def _build_source_to_group() -> dict[str, RequestBucket]:
     """Project the registry onto source_field, asserting report_group consistency."""
@@ -165,9 +168,8 @@ def report_group_for(source_field: str) -> RequestBucket:
 
 
 def rule_for(source_field: str, request_type: str) -> SolverRule:
-    """Solver rule for a combo. Consumed via `is_hard_separation` by the
-    dedup partition (`deduplicator.py`) and the merge guard
-    (`would_downgrade_hard_separation`)."""
+    """Solver rule for a combo. Consumed via `is_hard_separation` by the merge
+    guard (`would_downgrade_hard_separation`)."""
     return classify(source_field, request_type).rule
 
 
@@ -201,18 +203,17 @@ def _rtype_str(request_type: object) -> str:
 
 
 def would_downgrade_hard_separation(requests: Iterable[_SourcedRequest]) -> bool:
-    """True iff merging this set would fold a HARD_MNT not_bunk_with into a
-    non-hard one — silently downgrading an unconditional separation.
+    """True iff merging this set would fold staff's HARD_MNT not_bunk_with into the
+    family's — silently downgrading an unconditional separation.
 
-    Mirrors the auto-dedup partition: only fires when the set holds 2+
-    not_bunk_with requests spanning the hard / non-hard boundary.
+    Mirrors the sync's join (one speaker, one request): the family's and staff's
+    stay two. Staff's own and a staff note can be one, because the hard one's
+    source outranks a note's and stays the source of the merged request.
     """
     nbw = [r for r in requests if _rtype_str(r.request_type) == _NBW]
-    if len(nbw) < 2:
-        return False
-    has_hard = any(is_hard_separation(r.source_field, _NBW) for r in nbw)
-    has_non_hard = any(not is_hard_separation(r.source_field, _NBW) for r in nbw)
-    return has_hard and has_non_hard
+    return any(is_hard_separation(r.source_field, _NBW) for r in nbw) and any(
+        r.source_field not in _STAFFS_FIELDS for r in nbw
+    )
 
 
 def weight_key_for(source_field: str, request_type: str) -> str | None:

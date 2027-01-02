@@ -291,8 +291,15 @@ class BunkRequest:
     # During initial parsing this is None; after save/merge it contains all contributing fields
     source_fields: list[str] | None = None
 
-    # The request this one was merged into, when staff merged it away (set on DB load)
+    # The request this one was merged into, by staff or by the sync (set on DB load)
     merged_into: str | None = None
+
+    # Staff edited, approved or declined it (set on DB load)
+    staff_touched: bool = False
+
+    # What the same speaker asks for alike in its weaker answers, each a request of its own. They are hidden behind this
+    # one when it is saved, so a split or a changed answer brings them back (set by the deduplicator)
+    behind: list[BunkRequest] = field(default_factory=list)
 
 
 # Three-Phase Processing Models

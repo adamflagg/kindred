@@ -3,6 +3,7 @@
 Handles all database operations related to BunkRequest records."""
 
 import json
+from dataclasses import dataclass
 from enum import Enum
 from typing import Any
 
@@ -24,8 +25,10 @@ from ...shared.constants import (
     AGE_ANSWERS,
     DIRECTIONAL_PREFERENCE,
     FORM_AND_DROPDOWN_DISAGREE,
+    JOINED_INTO,
     KEPT_FOR_STAFF,
     SESSION_MOVE_KEY,
+    SPLIT_APART,
     SourceField,
 )
 from ..pocketbase_wrapper import PocketBaseWrapper
@@ -58,6 +61,30 @@ def _is_unique_violation(error: ClientResponseError) -> bool:
     return all(isinstance(detail, dict) and detail.get("code") == NOT_UNIQUE for detail in fields.values())
 
 
+# The metadata keys that a request's row also holds as a column of its own (_map_to_db)
+_METADATA_COLUMNS = {
+    "source_detail": "source_detail",
+    "original_text": "original_text",
+    "parse_notes": "parse_notes",
+    "keywords_found": "keywords_found",
+    "ai_p1_reasoning": "ai_p1_reasoning",
+    "ai_p3_reasoning": "ai_p3_reasoning",
+    "ai_parsed": "ai_parsed",
+    "is_reciprocal": "is_reciprocal",
+    "age_preference": "age_preference_target",
+}
+
+
+@dataclass
+class StoredRequest:
+    """A request an earlier run saved."""
+
+    request: BunkRequest
+    staff_work: bool  # staff edited, made, merged or split it
+    split_apart: bool  # staff split it from another
+    age_preference: str  # "older" or "younger", as staff last left it; empty for any other kind
+
+
 class RequestRepository:
     """Repository for BunkRequest data access"""
 
@@ -78,7 +105,10 @@ class RequestRepository:
         try:
             data = self._map_to_db(request)
             result = self.pb.collection("bunk_requests").create(data)
-            return CreateOutcome.CREATED if result is not None else CreateOutcome.FAILED
+            if result is None:
+                return CreateOutcome.FAILED
+            request.id = result.id  # its source link and the requests hidden behind it need it
+            return CreateOutcome.CREATED
 
         except ClientResponseError as e:
             if _is_unique_violation(e):
@@ -119,6 +149,64 @@ class RequestRepository:
         except Exception as e:
             logger.warning(f"Error updating bunk request {request.id}: {e}")
             return False
+
+    def stored_requests(self, requester_cm_id: int, year: int) -> list[StoredRequest]:
+        """Every request of one camper, with the ones hidden behind another. Raises when they cannot be read."""
+        rows: list[Any] = self.pb.collection("bunk_requests").get_full_list(
+            batch=PB_PAGE_SIZE,
+            query_params={"filter": f"requester_id = {int(requester_cm_id)} && year = {int(year)}", "sort": "created"},
+        )
+        return [
+            StoredRequest(
+                request=self._map_from_db(row),
+                staff_work=self._is_staff_work(row),
+                split_apart=SPLIT_APART in self._metadata(row),
+                age_preference=row.age_preference_target or "",
+            )
+            for row in rows
+        ]
+
+    def has_changed(self, was: BunkRequest) -> bool:
+        """Whether a stored request is no longer as the run read it. Raises when it cannot be read.
+
+        A run reads every camper's requests and saves much later, and staff may have decided about one in between.
+        """
+        return self._map_from_db(self.pb.collection("bunk_requests").get_one(str(was.id))) != was
+
+    def save_joined(self, request: BunkRequest, was: BunkRequest) -> None:
+        """Store what a join made of a request that was there already, if anything. Raises when it cannot be saved.
+
+        Args:
+            was: The request as stored
+        """
+        if body := self.joined_changes(request, was):
+            self.pb.collection("bunk_requests").update(str(was.id), body)
+
+    @staticmethod
+    def joined_changes(request: BunkRequest, was: BunkRequest) -> dict[str, Any]:
+        """The columns a join, or taking one apart, changed."""
+        body: dict[str, Any] = {
+            column: value
+            for column, value, before in (
+                ("confidence_score", request.confidence_score, was.confidence_score),
+                ("status", request.status.value, was.status.value),
+                ("disposition_reason", request.disposition_reason, was.disposition_reason),
+                ("merged_into", request.merged_into or "", was.merged_into or ""),
+                # Left empty on a request that was never joined
+                (
+                    "source_fields",
+                    request.source_fields or [request.source_field],
+                    was.source_fields or [was.source_field],
+                ),
+            )
+            if value != before
+        }
+        if request.metadata != was.metadata:
+            body["metadata"] = request.metadata
+            for key, column in _METADATA_COLUMNS.items():
+                if request.metadata.get(key) != was.metadata.get(key):
+                    body[column] = request.metadata.get(key)
+        return body
 
     def clear_by_source_fields(
         self, requester_cm_id: int, source_fields: list[str], year: int, session_cm_ids: list[int] | None = None
@@ -252,7 +340,9 @@ class RequestRepository:
             before = metadata.get(SESSION_MOVE_KEY) or {}
             if before.get("disposition_reason") == FORM_AND_DROPDOWN_DISAGREE:
                 changes["metadata"] = {**metadata, SESSION_MOVE_KEY: {**before, **resolved}}
-            if row.age_preference_target and row.status == RequestStatus.PENDING.value:
+            # One that waits for another reason (staff declined the same) keeps waiting.
+            now = (row.status, row.disposition_reason)
+            if row.age_preference_target and now == (RequestStatus.PENDING.value, FORM_AND_DROPDOWN_DISAGREE):
                 changes |= resolved
             if changes:
                 self.pb.collection("bunk_requests").update(row.id, changes)
@@ -264,7 +354,7 @@ class RequestRepository:
 
         When they disagree both requests wait for staff, and when they agree both are resolved again. A request staff
         worked on is never changed, and the other one then only when it was made just now: the same words read again
-        do not ask staff a second time. The deduplicator does the first for two answers read in one run.
+        do not ask staff a second time. Also for two answers read in one run.
         Raises when a request cannot be read or saved.
 
         Args:
@@ -325,7 +415,8 @@ class RequestRepository:
     def _dropdown(self, by_field: dict[str, Any]) -> tuple[Any, str]:
         """The request that holds the dropdown's answer, and what it asks for: its own, or else the staff note's it
         was merged into."""
-        if own := by_field.get(SourceField.SOCIALIZE_WITH):
+        own = by_field.get(SourceField.SOCIALIZE_WITH)
+        if own and not (own.merged_into and self._metadata(own).get(JOINED_INTO) == own.merged_into):
             return own, str(own.age_preference_target)
         for row in by_field.values():
             for source in self._metadata(row).get("merged_sources") or []:
@@ -335,12 +426,15 @@ class RequestRepository:
 
     def _is_staff_work(self, row: Any) -> bool:
         """Whether staff edited, made, merged or split the request by hand (isStaffWork in
-        pocketbase/sync/reconcile_request_lifecycle.go, and a split, which leaves an empty merged_from)."""
+        pocketbase/sync/reconcile_request_lifecycle.go, and a split). One the sync itself hid behind another is not."""
+        metadata = self._metadata(row)
         return bool(
             row.staff_touched
-            or row.merged_into
+            or (row.merged_into and metadata.get(JOINED_INTO) != row.merged_into)
+            or row.source_field == SourceField.MANUAL
             or SourceField.MANUAL in (self._string_list(row.source_fields) or [])
-            or "merged_from" in self._metadata(row)
+            or "merged_from" in metadata
+            or SPLIT_APART in metadata
         )
 
     @staticmethod
@@ -362,7 +456,7 @@ class RequestRepository:
         - requestee_id (not requested_person_id)
         - session_id (still a direct number field with CM ID)
         """
-        data = {
+        data: dict[str, Any] = {
             "requester_id": request.requester_cm_id,
             "requestee_id": request.requested_cm_id,
             "requested_person_name": request.requested_name,  # Store target name for GUI display
@@ -404,6 +498,13 @@ class RequestRepository:
                 data["is_reciprocal"] = request.metadata["is_reciprocal"]
             if "age_preference" in request.metadata:
                 data["age_preference_target"] = request.metadata["age_preference"]
+
+        if request.source_fields:
+            data["source_fields"] = request.source_fields
+        if request.merged_into:
+            data["merged_into"] = request.merged_into
+        if request.staff_touched:
+            data["staff_touched"] = True
 
         # Write promoted fields from BunkRequest (not metadata)
         data["disposition_reason"] = request.disposition_reason
@@ -466,14 +567,29 @@ class RequestRepository:
     # with `send_batch`, so it saves everything or nothing (api/routers/requests.py).
 
     @staticmethod
-    def absorb_write(record_id: str, merged_into_id: str) -> BatchRequest:
-        """Hide a request behind the one it was merged into. The row keeps all its data, so a split can bring it back."""
-        return BatchRequest.update("bunk_requests", record_id, {"merged_into": merged_into_id})
+    def absorb_write(request: BunkRequest, merged_into_id: str) -> BatchRequest:
+        """Hide a request behind the one it was merged into. The row keeps all its data, so a split can bring it back.
+
+        But for the mark of an earlier split: staff put the two together again.
+        """
+        body: dict[str, Any] = {"merged_into": merged_into_id}
+        if SPLIT_APART in request.metadata:
+            body["metadata"] = {key: value for key, value in request.metadata.items() if key != SPLIT_APART}
+        return BatchRequest.update("bunk_requests", str(request.id), body)
 
     @staticmethod
-    def restore_write(record_id: str) -> BatchRequest:
-        """Bring a merged-away request back, as it was."""
-        return BatchRequest.update("bunk_requests", record_id, {"merged_into": ""})
+    def restore_write(request: BunkRequest) -> BatchRequest:
+        """Bring a merged-away request back, as it was. Marked, so the sync does not join it again."""
+        metadata = {key: value for key, value in request.metadata.items() if key != JOINED_INTO}
+        return BatchRequest.update(
+            "bunk_requests", str(request.id), {"merged_into": "", "metadata": {**metadata, SPLIT_APART: True}}
+        )
+
+    @staticmethod
+    def split_write(request: BunkRequest, was: BunkRequest, source_field: str) -> BatchRequest:
+        """Update the request a split leaves in place: what it gave back, and the source that counts now."""
+        body = {**RequestRepository.joined_changes(request, was), "source_field": source_field}
+        return BatchRequest.update("bunk_requests", str(was.id), {**body, "source_fields": request.source_fields})
 
     @staticmethod
     def kept_request_write(
@@ -561,15 +677,17 @@ class RequestRepository:
             session_cm_id=get_field(db_record, "session_id"),
             is_first_requested=bool(get_field(db_record, "is_first_requested", False)),
             priority_keyword_detected=bool(get_field(db_record, "priority_keyword_detected", False)),
-            confidence_score=get_field(db_record, "confidence_score"),
+            confidence_score=get_field(db_record, "confidence_score") or 0.0,
             source_field=get_field(db_record, "source_field"),
             csv_position=get_field(db_record, "csv_position"),
             year=get_field(db_record, "year"),
             status=RequestStatus(get_field(db_record, "status")),
+            disposition_reason=get_field(db_record, "disposition_reason") or "",
             metadata=self._metadata(db_record),
             id=get_field(db_record, "id"),  # PocketBase record ID for updates
             source_fields=self._string_list(get_field(db_record, "source_fields")),
             merged_into=get_field(db_record, "merged_into") or None,
+            staff_touched=bool(get_field(db_record, "staff_touched", False)),
         )
 
         return request

@@ -18,6 +18,7 @@ from .test_changed_answers import PILAR_BIRDSONG, _no_ai  # noqa: F401 — autou
 from .test_first_name_alone_waits import NAMESAKE, QUIANA, _Summer
 from .test_friend_in_second_session import (
     FIRST,
+    FORM,
     LONG_AGO,
     SECOND,
     _run,
@@ -100,14 +101,14 @@ async def test_a_first_name_alone_still_waits() -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(("form", "note"), [("Quiana", "Quiana Voss"), ("Quiana Voss", "Quiana")])
-async def test_a_full_name_in_the_other_answer_settles_it(form: str, note: str) -> None:
-    """The form and the staff note become one request, and one of them says which Quiana."""
+@pytest.mark.parametrize(("one", "other"), [("Quiana", "Quiana Voss"), ("Quiana Voss", "Quiana")])
+async def test_a_full_name_in_the_other_note_settles_it(one: str, other: str) -> None:
+    """Staff's two notes become one request, and one of them says which Quiana."""
     camp = _Summer()
     camp.child(QUIANA, "Quiana Voss", gender="M")
     camp.child(NAMESAKE, "Quiana Huckaby", SECOND)
-    camp.says(form)
-    camp.says(note, field="bunking_notes")
+    camp.says(one, field="internal_notes")
+    camp.says(other, field="bunking_notes")
 
     await _run(camp)
 
@@ -231,11 +232,11 @@ def test_every_other_decline_comes_first(given: dict[str, Any], reason: str) -> 
 # What a later night makes of a stored request (Phase C, and an answer read again)
 
 
-async def _stored(camp: _Summer, written: str = "Quiana Voss", **staff: Any) -> dict[str, Any]:
-    """Pilar's one request after a first night, with what staff then did to it."""
-    camp.says(written)
+async def _stored(camp: _Summer, written: str = "Quiana Voss", field: str = FORM, **staff: Any) -> dict[str, Any]:
+    """Pilar's request from that answer after a first night, with what staff then did to it."""
+    camp.says(written, field=field)
     await _run(camp)
-    (row,) = camp.requests().values()
+    (row,) = (r for r in camp.shown() if r["source_field"] == field)
     row["metadata"] = json.loads(row["metadata"])  # as PocketBase answers
     row.update(staff)
     return row
@@ -405,12 +406,12 @@ async def test_the_field_changing_leaves_what_staff_approved(staff: dict[str, An
 
 @pytest.mark.asyncio
 async def test_a_keep_apart_her_full_name_settled_stays_approved() -> None:
-    """The form's "Quiana" is the request that is kept, and the staff note said which one."""
+    """The surer note's "Quiana" is the request that is kept, and the other note said which one."""
     camp = _Summer()
     camp.child(QUIANA, "Quiana Voss", gender="M")
     camp.child(NAMESAKE, "Quiana Huckaby", SECOND)
-    camp.says("not Quiana Voss", field="bunking_notes")
-    assert (await _stored(camp, "not Quiana"))["disposition_reason"] == "auto_resolved"
+    camp.says("not Quiana Voss", field="internal_notes")
+    assert (await _stored(camp, "not Quiana", "staff_not_bunk_with"))["disposition_reason"] == "auto_resolved"
 
     await _run(camp)
 
@@ -419,25 +420,27 @@ async def test_a_keep_apart_her_full_name_settled_stays_approved() -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("note", "becomes"),
+    ("field", "text", "other_note", "becomes"),
     [
-        ("Quiana Voss", DECLINED),
-        ("Quiana V", (QUIANA, "pending", "first_name_boy_and_girl")),  # matching is not sure of that one either
+        ("staff_not_bunk_with", "not Quiana", "not Quiana Voss", (QUIANA, "resolved", "auto_resolved")),
+        # matching is not sure of that one either, so the two stand beside each other
+        ("bunking_notes", "Quiana", "Quiana V", (QUIANA, "pending", "first_name_boy_and_girl")),
     ],
 )
 async def test_the_field_changing_goes_by_the_fuller_name_when_matching_was_sure_of_it(
-    note: str, becomes: tuple[int, str, str]
+    field: str, text: str, other_note: str, becomes: tuple[int, str, str]
 ) -> None:
     camp = _Summer()
     quiana = camp.child(QUIANA, "Quiana Voss")
     camp.child(NAMESAKE, "Quiana Huckaby", SECOND)
-    camp.says(note, field="bunking_notes")
-    assert (await _stored(camp, "Quiana"))["status"] == "resolved"
+    camp.says(other_note, field="internal_notes")
+    assert (await _stored(camp, text, field))["status"] == "resolved"
     quiana.gender = "M"
 
     await _run(camp)
 
-    assert camp.pilars() == [becomes]
+    (one,) = (r for r in camp.shown() if r["source_field"] == field)
+    assert (one["requestee_id"], one["status"], one["disposition_reason"]) == becomes
 
 
 @pytest.mark.asyncio
@@ -466,7 +469,7 @@ async def test_a_first_name_alone_keeps_waiting() -> None:
     camp.child(NAMESAKE, "Quiana Huckaby", SECOND)
     camp.says("Quiana")
     await _run(camp)
-    (row,) = camp.requests().values()
+    (row,) = camp.shown()
     row["metadata"] = json.loads(row["metadata"])
 
     await _run(camp)

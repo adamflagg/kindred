@@ -13,16 +13,34 @@ test_dir = Path(__file__).resolve().parent
 project_root = test_dir.parent.parent.parent.parent
 sys.path.insert(0, str(project_root))
 
+from bunking.satisfaction.request_registry import is_hard_separation
 from bunking.sync.bunk_request_processor.core.models import (
     BunkRequest,
     RequestStatus,
     RequestType,
-    source_from_field,
 )
 from bunking.sync.bunk_request_processor.processing.deduplicator import (
     Deduplicator,
 )
 from bunking.sync.bunk_request_processor.shared.constants import SourceField
+
+
+@pytest.fixture
+def base_request():
+    """Create a base request for modification in tests"""
+    return BunkRequest(
+        requester_cm_id=12345,
+        requested_cm_id=67890,
+        request_type=RequestType.BUNK_WITH,
+        session_cm_id=1000002,
+        is_first_requested=False,
+        confidence_score=0.95,
+        source_field="bunk_request_form",
+        csv_position=0,
+        year=2025,
+        status=RequestStatus.RESOLVED,
+        metadata={},
+    )
 
 
 class TestDeduplicator:
@@ -32,23 +50,6 @@ class TestDeduplicator:
     def deduplicator(self):
         """Create a Deduplicator"""
         return Deduplicator()
-
-    @pytest.fixture
-    def base_request(self):
-        """Create a base request for modification in tests"""
-        return BunkRequest(
-            requester_cm_id=12345,
-            requested_cm_id=67890,
-            request_type=RequestType.BUNK_WITH,
-            session_cm_id=1000002,
-            is_first_requested=False,
-            confidence_score=0.95,
-            source_field="bunk_request_form",
-            csv_position=0,
-            year=2025,
-            status=RequestStatus.RESOLVED,
-            metadata={},
-        )
 
     def test_no_duplicates_single_request(self, deduplicator, base_request):
         """Test that single request has no duplicates"""
@@ -63,9 +64,14 @@ class TestDeduplicator:
         assert result.statistics["duplicates_removed"] == 0
 
     def test_an_old_note_with_the_full_name_does_not_settle_a_first_name_alone(self, deduplicator, base_request):
-        """The note was declined for its age: what the form says now still waits."""
+        """The note was declined for its age: what the other note says now still waits."""
         waits = {"status": RequestStatus.PENDING, "disposition_reason": "first_name_grades_apart"}
-        form = copy.replace(base_request, **waits, metadata={"first_name_not_enough": "first_name_grades_apart"})
+        other = copy.replace(
+            base_request,
+            source_field="internal_notes",
+            **waits,
+            metadata={"first_name_not_enough": "first_name_grades_apart"},
+        )
         note = copy.replace(
             base_request,
             source_field="bunking_notes",
@@ -74,42 +80,24 @@ class TestDeduplicator:
             metadata={},
         )
 
-        (kept,) = deduplicator.deduplicate_batch([note, form]).kept_requests
+        (kept,) = deduplicator.deduplicate_batch([note, other]).kept_requests
 
         assert (kept.status, kept.disposition_reason) == (RequestStatus.PENDING, "first_name_grades_apart")
 
-    def test_cross_source_bunk_with_requests_are_deduplicated(self, deduplicator, base_request):
-        """Test that bunk_with requests from different sources ARE deduplicated.
+    @pytest.mark.parametrize("note", [SourceField.BUNKING_NOTES, SourceField.INTERNAL_NOTES])
+    def test_the_familys_and_staffs_request_about_one_friend_both_stay(self, deduplicator, base_request, note):
+        """One speaker, one request (owner, 2027-01-01): each keeps its own, with its own confidence and words."""
+        form = copy.replace(base_request, source_field=SourceField.BUNK_REQUEST_FORM, metadata={})
+        staffs = copy.replace(form, source_field=note, confidence_score=0.80, metadata={})
 
-        Changed behavior (2025-01): Cross-source deduplication now occurs for
-        most fields (share_bunk_with, bunking_notes, internal_notes, do_not_share_with).
-        This matches the DB unique constraint which does NOT include source_field.
+        result = deduplicator.deduplicate_batch([form, staffs])
 
-        Exception: socialize_with field is never deduplicated (see separate test).
-        """
-        # Create request from notes source (different source, same requester→target)
-        notes_request = BunkRequest(
-            requester_cm_id=12345,
-            requested_cm_id=67890,
-            request_type=RequestType.BUNK_WITH,
-            session_cm_id=1000002,
-            is_first_requested=False,
-            confidence_score=0.80,
-            source_field="bunking_notes",
-            csv_position=0,
-            year=2025,
-            status=RequestStatus.RESOLVED,
-            metadata={},
-        )
-
-        requests = [base_request, notes_request]
-        result = deduplicator.deduplicate_batch(requests)
-
-        # Now deduplicated - only highest confidence kept
-        assert len(result.kept_requests) == 1
-        assert result.kept_requests[0].confidence_score == 0.95  # Higher confidence wins
-        assert len(result.duplicate_groups) == 1
-        assert result.statistics["duplicates_removed"] == 1
+        assert {r.source_field: r.confidence_score for r in result.kept_requests} == {
+            form.source_field: 0.95,
+            note: 0.80,
+        }
+        assert result.duplicate_groups == []
+        assert all("merged_sources" not in r.metadata for r in result.kept_requests)
 
     def test_same_source_dedup_by_confidence(self, deduplicator):
         """Test that same-source duplicates are deduplicated by confidence.
@@ -357,7 +345,7 @@ class TestDeduplicator:
 
         socialize_with only produces AGE_PREFERENCE requests in production
         (caught by the first branch). If a BUNK_WITH somehow came from
-        socialize_with, it should dedupe across fields like any other source.
+        socialize_with, it should be joined with the form's like any other answer of the family.
         """
         # Request from socialize_with field
         socialize_request = BunkRequest(
@@ -374,22 +362,22 @@ class TestDeduplicator:
             metadata={},
         )
 
-        # Same requester→target from bunking_notes
-        notes_request = BunkRequest(
+        # Same requester→target from the form
+        form_request = BunkRequest(
             requester_cm_id=12345,
             requested_cm_id=67890,
             request_type=RequestType.BUNK_WITH,
             session_cm_id=1000002,
             is_first_requested=False,
             confidence_score=0.80,
-            source_field="bunking_notes",
+            source_field="bunk_request_form",
             csv_position=0,
             year=2025,
             status=RequestStatus.RESOLVED,
             metadata={},
         )
 
-        result = deduplicator.deduplicate_batch([socialize_request, notes_request])
+        result = deduplicator.deduplicate_batch([socialize_request, form_request])
 
         # Cross-field dedup merges them — same requester→target pair
         assert len(result.kept_requests) == 1
@@ -397,30 +385,20 @@ class TestDeduplicator:
         assert result.statistics["duplicates_removed"] == 1
 
     def test_bunk_with_deduplicated_across_source_fields(self, deduplicator):
-        """Test that bunk_with/bunking_notes/internal_notes deduplicate across source fields.
-
-        Unlike socialize_with, the other source fields should deduplicate when
-        they have the same requester→target pair. This matches the database
-        unique constraint which does NOT include source_field.
-
-        Example: Parent mentions "wants to bunk with Sarah" in both:
-        - share_bunk_with field (family form)
-        - bunking_notes field (free text)
-        → Only ONE request should be kept (FAMILY source wins — parent-paramount, #1088).
-        """
-        # Request from share_bunk_with field
-        form_request = BunkRequest(
+        """Staff's two notes about the same friend are one request. They rank the same, so the surer one leads."""
+        # Request from internal_notes
+        internal_request = BunkRequest(
             requester_cm_id=12345,
             requested_cm_id=67890,
             request_type=RequestType.BUNK_WITH,
             session_cm_id=1000002,
             is_first_requested=False,
             confidence_score=0.95,
-            source_field="bunk_request_form",  # Family form field
+            source_field="internal_notes",
             csv_position=0,
             year=2025,
             status=RequestStatus.RESOLVED,
-            metadata={"origin": "form"},
+            metadata={"origin": "internal"},
         )
 
         # Same requester→target from bunking_notes
@@ -438,56 +416,13 @@ class TestDeduplicator:
             metadata={"origin": "notes"},
         )
 
-        result = deduplicator.deduplicate_batch([form_request, notes_request])
+        result = deduplicator.deduplicate_batch([internal_request, notes_request])
 
-        # Should deduplicate - only ONE kept (source priority first, then max confidence)
+        # Only ONE kept
         assert len(result.kept_requests) == 1
-        # FAMILY source wins over STAFF (#1088 parent-paramount flip), keeps max confidence from both
-        assert source_from_field(result.kept_requests[0].source_field) == "family"
+        assert result.kept_requests[0].source_field == "internal_notes"
         assert result.kept_requests[0].confidence_score == 0.95  # Max confidence from both
-        assert result.kept_requests[0].metadata["origin"] == "form"
-        assert result.statistics["duplicates_removed"] == 1
-
-    def test_internal_notes_deduplicated_across_source_fields(self, deduplicator):
-        """Test that internal_notes also deduplicates with other non-socialize fields.
-
-        internal_notes (staff internal notes) should deduplicate with
-        share_bunk_with and bunking_notes for the same requester→target.
-        """
-        # Request from share_bunk_with
-        form_request = BunkRequest(
-            requester_cm_id=100,
-            requested_cm_id=200,
-            request_type=RequestType.BUNK_WITH,
-            session_cm_id=1000002,
-            is_first_requested=False,
-            confidence_score=0.90,
-            source_field="bunk_request_form",
-            csv_position=0,
-            year=2025,
-            status=RequestStatus.RESOLVED,
-            metadata={},
-        )
-
-        # Same pair from internal_notes
-        internal_request = BunkRequest(
-            requester_cm_id=100,
-            requested_cm_id=200,
-            request_type=RequestType.BUNK_WITH,
-            session_cm_id=1000002,
-            is_first_requested=False,
-            confidence_score=0.85,
-            source_field="internal_notes",  # Staff internal notes
-            csv_position=0,
-            year=2025,
-            status=RequestStatus.RESOLVED,
-            metadata={},
-        )
-
-        result = deduplicator.deduplicate_batch([form_request, internal_request])
-
-        # Should deduplicate
-        assert len(result.kept_requests) == 1
+        assert result.kept_requests[0].metadata["origin"] == "internal"
         assert result.statistics["duplicates_removed"] == 1
 
 
@@ -617,13 +552,13 @@ class TestSimplifiedSourcePriority:
         assert SOURCE_FIELD_PRIORITY[SourceField.BUNKING_NOTES] == SOURCE_FIELD_PRIORITY[SourceField.INTERNAL_NOTES]
         assert SOURCE_FIELD_PRIORITY[SourceField.BUNKING_NOTES] > SOURCE_FIELD_PRIORITY[SourceField.SOCIALIZE_WITH]
 
-    def test_not_bunk_with_beats_socialize_with_in_dedup(self):
+    def test_not_bunk_with_beats_bunking_notes_in_dedup(self):
         """Stage 3 ordering: not_bunk_with (STAFF exclusion, rank 3) outranks
-        socialize_with (FAMILY immaterial, rank 1) regardless of confidence.
+        bunking_notes (STAFF observation, rank 2) regardless of confidence.
 
         Same dedup key (same requester/year/session, AGE_PREFERENCE).
         Lower-confidence not_bunk_with row must win over higher-confidence
-        socialize_with row — proves rank dominates confidence.
+        bunking_notes row — proves rank dominates confidence.
         """
         not_bunk_with_req = BunkRequest(
             requester_cm_id=44444,
@@ -639,14 +574,14 @@ class TestSimplifiedSourcePriority:
             metadata={"age_preference": "younger"},
         )
 
-        socialize_with_req = BunkRequest(
+        bunking_notes_req = BunkRequest(
             requester_cm_id=44444,
             requested_cm_id=None,
             request_type=RequestType.AGE_PREFERENCE,
             session_cm_id=1000002,
             is_first_requested=False,
             confidence_score=0.95,  # Higher confidence
-            source_field=SourceField.SOCIALIZE_WITH,
+            source_field=SourceField.BUNKING_NOTES,
             csv_position=0,
             year=2025,
             status=RequestStatus.RESOLVED,
@@ -654,55 +589,11 @@ class TestSimplifiedSourcePriority:
         )
 
         deduplicator = Deduplicator()
-        result = deduplicator.deduplicate_batch([socialize_with_req, not_bunk_with_req])
+        result = deduplicator.deduplicate_batch([bunking_notes_req, not_bunk_with_req])
 
         assert len(result.kept_requests) == 1
         assert result.kept_requests[0].source_field == SourceField.STAFF_NOT_BUNK_WITH, (
-            f"Expected not_bunk_with to win over socialize_with; got {result.kept_requests[0].source_field}"
-        )
-
-    def test_bunking_notes_beats_socialize_with_in_dedup(self):
-        """Stage 3 ordering: bunking_notes (STAFF observation, rank 2) outranks
-        socialize_with (FAMILY immaterial, rank 1) regardless of confidence.
-
-        Same dedup key (same requester/year/session, AGE_PREFERENCE).
-        Lower-confidence bunking_notes row must win over higher-confidence
-        socialize_with row.
-        """
-        bunking_notes_req = BunkRequest(
-            requester_cm_id=55555,
-            requested_cm_id=None,
-            request_type=RequestType.AGE_PREFERENCE,
-            session_cm_id=1000002,
-            is_first_requested=False,
-            confidence_score=0.70,  # Lower confidence
-            source_field=SourceField.BUNKING_NOTES,
-            csv_position=0,
-            year=2025,
-            status=RequestStatus.RESOLVED,
-            metadata={"age_preference": "older"},
-        )
-
-        socialize_with_req = BunkRequest(
-            requester_cm_id=55555,
-            requested_cm_id=None,
-            request_type=RequestType.AGE_PREFERENCE,
-            session_cm_id=1000002,
-            is_first_requested=False,
-            confidence_score=0.95,  # Higher confidence
-            source_field=SourceField.SOCIALIZE_WITH,
-            csv_position=0,
-            year=2025,
-            status=RequestStatus.RESOLVED,
-            metadata={"age_preference": "older"},
-        )
-
-        deduplicator = Deduplicator()
-        result = deduplicator.deduplicate_batch([socialize_with_req, bunking_notes_req])
-
-        assert len(result.kept_requests) == 1
-        assert result.kept_requests[0].source_field == SourceField.BUNKING_NOTES, (
-            f"Expected bunking_notes to win over socialize_with; got {result.kept_requests[0].source_field}"
+            f"Expected not_bunk_with to win over bunking_notes; got {result.kept_requests[0].source_field}"
         )
 
     def test_bunking_notes_and_internal_notes_tied_confidence_breaks(self):
@@ -755,12 +646,8 @@ class TestSimplifiedSourcePriority:
 class TestAgePreferenceDeduplication:
     """Test age_preference request deduplication across source fields.
 
-    Bug fix: age_preference requests from different sources (e.g., AI-parsed from
-    bunking_notes vs dropdown from ret_parent_socialize_with_best) were NOT being
-    deduplicated, causing DB unique constraint violations.
-
-    The DB unique constraint is: (requester_id, requestee_id, request_type, year, session_id)
-    It does NOT include source_field, so we must dedupe across all source fields.
+    One speaker's answers that ask for the same age are one request. The family's and staff's, and older against
+    younger, stay apart.
     """
 
     @pytest.fixture
@@ -769,18 +656,10 @@ class TestAgePreferenceDeduplication:
         return Deduplicator()
 
     def test_age_preference_from_different_sources_deduplicated(self, deduplicator):
-        """Test that age_preference from different sources ARE deduplicated.
-
-        This is the bug fix test. Previously, age_preference requests from bunking_notes
-        and socialize_with had different dedup keys and both attempted to save to the
-        DB, violating the unique constraint.
-
-        Under #1142 Stage 3 materiality ordering: bunking_notes (rank 2, staff
-        observation) outranks socialize_with (rank 1, immaterial parent). The
-        bunking_notes row survives as primary; confidence is boosted to max via
-        merge_metadata.
+        """The form's text and the dropdown ask for the same: the form's row survives as primary, and its
+        confidence is boosted to the dropdown's.
         """
-        # Age preference from bunking_notes (AI-parsed)
+        # Age preference from the form's text (AI-parsed)
         ai_parsed = BunkRequest(
             requester_cm_id=12345,
             requested_cm_id=None,  # age_preference has no target
@@ -788,7 +667,7 @@ class TestAgePreferenceDeduplication:
             session_cm_id=1000002,
             is_first_requested=False,
             confidence_score=0.85,
-            source_field=SourceField.BUNKING_NOTES,  # AI-parsed from staff notes
+            source_field=SourceField.BUNK_REQUEST_FORM,
             csv_position=0,
             year=2025,
             status=RequestStatus.RESOLVED,
@@ -812,14 +691,11 @@ class TestAgePreferenceDeduplication:
 
         result = deduplicator.deduplicate_batch([ai_parsed, dropdown_parsed])
 
-        # MUST deduplicate - only ONE kept (otherwise DB constraint violation)
         assert len(result.kept_requests) == 1
         assert result.statistics["duplicates_removed"] == 1
 
-        # bunking_notes (rank 2) outranks socialize_with (rank 1) under #1142 Stage 3
         kept = result.kept_requests[0]
-        assert source_from_field(kept.source_field) == "staff"
-        assert kept.source_field == SourceField.BUNKING_NOTES
+        assert kept.source_field == SourceField.BUNK_REQUEST_FORM
 
         # Confidence is boosted to max from all sources via merge_metadata
         assert kept.confidence_score == 1.0
@@ -827,59 +703,26 @@ class TestAgePreferenceDeduplication:
         # Metadata should be merged
         assert kept.metadata.get("is_merged_duplicate") is True
 
-    def test_age_preference_conflicting_values_highest_priority_wins(self, deduplicator):
-        """Test that conflicting age preferences resolve to highest priority source.
+    @pytest.mark.parametrize(
+        ("one", "other"),
+        [
+            (SourceField.BUNKING_NOTES, SourceField.INTERNAL_NOTES),
+            (SourceField.BUNK_REQUEST_FORM, SourceField.SOCIALIZE_WITH),
+            (SourceField.BUNKING_NOTES, SourceField.SOCIALIZE_WITH),
+        ],
+    )
+    def test_older_and_younger_both_stay(self, deduplicator, base_request, one, other):
+        """Nobody's answer is hidden behind one that asks for the opposite. That a form and a dropdown which disagree
+        wait for staff is settled on the stored ones (RequestRepository.settle_age_answers)."""
+        ask = {"requested_cm_id": None, "request_type": RequestType.AGE_PREFERENCE}
+        older = copy.replace(base_request, **ask, source_field=one, metadata={"age_preference": "older"})
+        younger = copy.replace(base_request, **ask, source_field=other, metadata={"age_preference": "younger"})
 
-        Edge case: bunking_notes says "older" and socialize_with says "younger".
-        Under #1142 Stage 3 materiality ordering, bunking_notes (rank 2, staff
-        observation) outranks socialize_with (rank 1, immaterial parent), so
-        the bunking_notes row's "older" value survives.
+        result = deduplicator.deduplicate_batch([older, younger])
 
-        Note: the conflict-target demotion path (_split_disagreeing_age_answers)
-        only fires for BUNK_WITH vs SOCIALIZE_WITH source fields — this case uses
-        bunking_notes vs socialize_with, so it falls through to the normal tiebreak.
-        Confidence is still boosted to max via merge_metadata.
-        """
-        # AI-parsed says "older" (STAFF source, bunking_notes — rank 2)
-        older_request = BunkRequest(
-            requester_cm_id=12345,
-            requested_cm_id=None,
-            request_type=RequestType.AGE_PREFERENCE,
-            session_cm_id=1000002,
-            is_first_requested=False,
-            confidence_score=0.80,
-            source_field=SourceField.BUNKING_NOTES,
-            csv_position=0,
-            year=2025,
-            status=RequestStatus.RESOLVED,
-            metadata={"age_preference": "older"},
-        )
-
-        # Dropdown says "younger" (FAMILY source, socialize_with — rank 1)
-        younger_request = BunkRequest(
-            requester_cm_id=12345,
-            requested_cm_id=None,
-            request_type=RequestType.AGE_PREFERENCE,
-            session_cm_id=1000002,
-            is_first_requested=False,
-            confidence_score=1.0,  # Higher confidence — but rank dominates
-            source_field=SourceField.SOCIALIZE_WITH,
-            csv_position=0,
-            year=2025,
-            status=RequestStatus.RESOLVED,
-            metadata={"age_preference": "younger"},
-        )
-
-        result = deduplicator.deduplicate_batch([older_request, younger_request])
-
-        # Deduplicated — bunking_notes (rank 2) wins over socialize_with (rank 1) under #1142 Stage 3
-        assert len(result.kept_requests) == 1
-        kept = result.kept_requests[0]
-        assert source_from_field(kept.source_field) == "staff"
-        assert kept.source_field == SourceField.BUNKING_NOTES
-        assert kept.metadata["age_preference"] == "older"
-        # Confidence boosted to max from all sources via merge_metadata
-        assert kept.confidence_score == 1.0
+        kept = {r.source_field: (r.metadata["age_preference"], r.status) for r in result.kept_requests}
+        assert kept == {one: ("older", RequestStatus.RESOLVED), other: ("younger", RequestStatus.RESOLVED)}
+        assert result.statistics["duplicates_removed"] == 0
 
     def test_age_preference_same_source_same_field_deduplicated(self, deduplicator):
         """Test that multiple age_preference from same source/field are deduplicated."""
@@ -992,7 +835,7 @@ class TestAgePreferenceDeduplication:
     def test_age_preference_not_duplicated(self, deduplicator):
         """AGE_PREFERENCE requests must not be added twice.
 
-        AGE_PREFERENCE requests get a valid dedup key (requester, None, type, "", year, session)
+        AGE_PREFERENCE requests get a valid dedup key (requester, age, type, speaker, year, session)
         and should be processed via request_groups — not added unconditionally via a
         separate placeholder branch (the now-deleted is_placeholder dead branch).
 
@@ -1024,14 +867,8 @@ class TestAgePreferenceDeduplication:
         assert result.statistics["duplicates_removed"] == 0
 
     def test_age_preference_deduplicates_across_sources(self, deduplicator):
-        """Test that AGE_PREFERENCE requests deduplicate across sources.
-
-        Multiple AGE_PREFERENCE requests for the same requester/session/year from
-        different sources should deduplicate to 1.
-
-        Under #1142 Stage 3, bunking_notes (rank 2) outranks socialize_with (rank 1).
-        """
-        # AI-parsed from bunking_notes (STAFF source — rank 2)
+        """Staff's two notes that ask for the same age are one request, and the surer one leads."""
+        # AI-parsed from bunking_notes
         ai_parsed = BunkRequest(
             requester_cm_id=12345,
             requested_cm_id=None,
@@ -1046,22 +883,22 @@ class TestAgePreferenceDeduplication:
             metadata={"age_preference": "older", "origin": "ai_parsed"},
         )
 
-        # Dropdown selection (FAMILY source, socialize_with — rank 1)
-        dropdown = BunkRequest(
+        # AI-parsed from internal_notes
+        internal = BunkRequest(
             requester_cm_id=12345,
             requested_cm_id=None,
             request_type=RequestType.AGE_PREFERENCE,
             session_cm_id=1000002,
             is_first_requested=False,
             confidence_score=1.0,
-            source_field=SourceField.SOCIALIZE_WITH,
+            source_field=SourceField.INTERNAL_NOTES,
             csv_position=0,
             year=2025,
             status=RequestStatus.RESOLVED,
-            metadata={"age_preference": "older", "origin": "dropdown"},
+            metadata={"age_preference": "older", "origin": "internal"},
         )
 
-        result = deduplicator.deduplicate_batch([ai_parsed, dropdown])
+        result = deduplicator.deduplicate_batch([ai_parsed, internal])
 
         # Should deduplicate to 1 (not 2 from dedup, and not 4 from double-add bug)
         assert len(result.kept_requests) == 1, (
@@ -1069,9 +906,7 @@ class TestAgePreferenceDeduplication:
             f"Possible bugs: double-add or no dedup across sources."
         )
         assert result.statistics["duplicates_removed"] == 1
-        # bunking_notes (rank 2) wins over socialize_with (rank 1) under #1142 Stage 3
-        assert source_from_field(result.kept_requests[0].source_field) == "staff"
-        assert result.kept_requests[0].source_field == SourceField.BUNKING_NOTES
+        assert result.kept_requests[0].source_field == SourceField.INTERNAL_NOTES
 
 
 class TestParentAgePreferenceDeduplication:
@@ -1111,7 +946,7 @@ class TestParentAgePreferenceDeduplication:
             csv_position=0,
             year=year,
             status=RequestStatus.RESOLVED,
-            metadata={},
+            metadata={"age_preference": "older"},
         )
 
     def test_dedupe_prefers_bunk_with_over_socialize_with_on_parent_age_pref_tie(self, deduplicator):
@@ -1151,31 +986,23 @@ class TestParentAgePreferenceDeduplication:
     def test_rank_dominates_confidence_when_both_non_bunk_with(self, deduplicator):
         """Even when neither request is bunk_with, source_field rank dominates confidence.
 
-        Under #1142 Stage 3 materiality ordering, bunking_notes (rank 2) outranks
-        socialize_with (rank 1). The lower-confidence bunking_notes row wins —
+        Under #1142 Stage 3 materiality ordering, staff_not_bunk_with (rank 3) outranks
+        bunking_notes (rank 2). The lower-confidence staff_not_bunk_with row wins —
         confidence only breaks ties WITHIN the same rank (e.g., bunking_notes
         vs internal_notes, both rank 2).
         """
-        high_conf = self._age_pref(SourceField.SOCIALIZE_WITH, confidence=1.0)
-        low_conf = self._age_pref(SourceField.BUNKING_NOTES, confidence=0.75)
+        high_conf = self._age_pref(SourceField.BUNKING_NOTES, confidence=1.0)
+        low_conf = self._age_pref(SourceField.STAFF_NOT_BUNK_WITH, confidence=0.75)
 
         result = deduplicator.deduplicate_batch([low_conf, high_conf])
 
         assert len(result.kept_requests) == 1
-        # bunking_notes (rank 2) beats socialize_with (rank 1) regardless of confidence
-        assert result.kept_requests[0].source_field == SourceField.BUNKING_NOTES
+        assert result.kept_requests[0].source_field == SourceField.STAFF_NOT_BUNK_WITH
 
 
-class TestConflictTargetDemotion:
-    """Test Stage 3a: conflict-target case demotes bunk_with-parsed age_preference to pending.
-
-    When a parent submits BOTH bunk_with prose (AI-parsed to age_preference) AND a
-    socialize_with boolean (also age_preference), and their targets differ (e.g., prose
-    says "older" but boolean says "younger"), the bunk_with-parsed row is demoted to
-    status=pending for staff review. The socialize_with row stays resolved.
-
-    Both rows survive in output (no merge).
-    """
+class TestFormAndDropdownAge:
+    """The form's text and the dropdown, when both say older or younger. What happens when they disagree is in
+    test_older_and_younger_both_stay and, with both stored, in test_form_and_dropdown_age.py."""
 
     @pytest.fixture
     def deduplicator(self):
@@ -1205,66 +1032,6 @@ class TestConflictTargetDemotion:
             metadata={"age_preference": age_target},
         )
 
-    def test_form_and_dropdown_that_disagree_both_wait(self, deduplicator):
-        """The form's text asks for older and the dropdown for younger: both stay, and both wait for staff
-        (owner, 2027-01-01).
-
-        Represents Olivia Chen (cm_id=4001) whose prose says "older" but
-        checkbox says "younger".
-        """
-        bunk_with_row = self._age_pref(
-            source_field=SourceField.BUNK_REQUEST_FORM,
-            age_target="older",
-            confidence=0.85,
-        )
-        socialize_row = self._age_pref(
-            source_field=SourceField.SOCIALIZE_WITH,
-            age_target="younger",
-            confidence=1.0,
-        )
-
-        result = deduplicator.deduplicate_batch([bunk_with_row, socialize_row])
-
-        # Both rows must survive (no merge happened)
-        assert len(result.kept_requests) == 2, f"Expected 2 rows (no merge), got {len(result.kept_requests)}"
-
-        # Find each row by source_field
-        kept_by_field = {r.source_field: r for r in result.kept_requests}
-        assert SourceField.BUNK_REQUEST_FORM in kept_by_field, "bunk_with row must be in output"
-        assert SourceField.SOCIALIZE_WITH in kept_by_field, "socialize_with row must be in output"
-
-        # bunk_with-parsed row demoted to pending
-        bunk_with_kept = kept_by_field[SourceField.BUNK_REQUEST_FORM]
-        assert bunk_with_kept.status == RequestStatus.PENDING, (
-            f"Expected bunk_with row status=pending, got {bunk_with_kept.status!r}"
-        )
-
-        # and so is the dropdown's, each with the reason staff read
-        socialize_kept = kept_by_field[SourceField.SOCIALIZE_WITH]
-        assert socialize_kept.status == RequestStatus.PENDING
-        assert {r.disposition_reason for r in result.kept_requests} == {"form_and_dropdown_disagree"}
-
-    def test_form_younger_and_dropdown_older_both_wait_too(self, deduplicator):
-        """The same the other way round."""
-        bunk_with_row = self._age_pref(
-            source_field=SourceField.BUNK_REQUEST_FORM,
-            age_target="younger",
-            confidence=0.88,
-        )
-        socialize_row = self._age_pref(
-            source_field=SourceField.SOCIALIZE_WITH,
-            age_target="older",
-            confidence=1.0,
-        )
-
-        result = deduplicator.deduplicate_batch([bunk_with_row, socialize_row])
-
-        assert len(result.kept_requests) == 2
-
-        kept_by_field = {r.source_field: r for r in result.kept_requests}
-        assert kept_by_field[SourceField.BUNK_REQUEST_FORM].status == RequestStatus.PENDING
-        assert kept_by_field[SourceField.SOCIALIZE_WITH].status == RequestStatus.PENDING
-
     def test_same_target_age_preference_still_merges(self, deduplicator):
         """Regression: when bunk_with prose parses age_pref=older AND boolean is older,
         they merge as before — bunk_with-source survivor at standard priority.
@@ -1292,193 +1059,24 @@ class TestConflictTargetDemotion:
         # Merged row stays resolved
         assert result.kept_requests[0].status == RequestStatus.RESOLVED
 
-    def test_null_age_target_falls_back_to_same_target_merge(self, deduplicator):
-        """When the bunk_with row's age_preference is None (parse failure),
-        the conflict-target check returns False, so the same-target merge
-        path runs and produces ONE surviving row — the bunk_with row,
-        which beats socialize_with under the standard preference order.
-        Status stays resolved.
-        """
-        bunk_with_row = self._age_pref(
-            source_field=SourceField.BUNK_REQUEST_FORM,
-            age_target="older",
-            confidence=0.85,
-        )
-        # Override to None to simulate parse failure
-        bunk_with_row.metadata["age_preference"] = None
+    def test_a_form_that_is_unclear_about_the_age_is_not_joined_with_the_dropdown(self, deduplicator):
+        """Nobody can say they ask for the same, so the dropdown's answer is not hidden behind it."""
+        unclear = self._age_pref(source_field=SourceField.BUNK_REQUEST_FORM, age_target="older", confidence=0.85)
+        unclear.metadata["age_preference"] = None
+        dropdown = self._age_pref(source_field=SourceField.SOCIALIZE_WITH, age_target="younger", confidence=1.0)
 
-        socialize_row = self._age_pref(
-            source_field=SourceField.SOCIALIZE_WITH,
-            age_target="younger",
-            confidence=1.0,
-        )
+        result = deduplicator.deduplicate_batch([unclear, dropdown])
 
-        result = deduplicator.deduplicate_batch([bunk_with_row, socialize_row])
-
-        assert len(result.kept_requests) == 1, (
-            f"None target falls back to same-target merge → exactly 1 row; "
-            f"got {len(result.kept_requests)}: "
-            f"{[(r.source_field, r.status) for r in result.kept_requests]}"
-        )
-        survivor = result.kept_requests[0]
-        assert survivor.source_field == SourceField.BUNK_REQUEST_FORM, (
-            f"bunk_with must beat socialize_with in fallback merge; got source_field={survivor.source_field}"
-        )
-        assert survivor.status == RequestStatus.RESOLVED, (
-            f"fallback merge must NOT promote to pending (only conflicting "
-            f"non-null targets do); got status={survivor.status}"
-        )
+        assert {r.source_field for r in result.kept_requests} == {
+            SourceField.BUNK_REQUEST_FORM,
+            SourceField.SOCIALIZE_WITH,
+        }
+        assert all(not r.behind for r in result.kept_requests)
 
 
-class TestFamilyParamountTiebreak:
-    """Test #1088: FAMILY beats STAFF in dedup tiebreak (parent-paramount policy).
-
-    Origin of intent is authoritative — a parent-sourced request must survive
-    as primary even when staff also records the same logical request.
-
-    These tests lock in the FAMILY > STAFF policy introduced in #1088.
-    """
-
-    @pytest.fixture
-    def deduplicator(self):
-        return Deduplicator()
-
-    def test_family_beats_staff_bunk_with_tiebreak(self, deduplicator):
-        """When a bunk_with row and a bunking_notes row share the same dedup key,
-        the bunk_with row must survive as primary (#1142 materiality model).
-
-        Scenario: Emma Johnson's parent submits "bunk with Liam Garcia" via the family
-        form (source_field=bunk_with, rank 4). Staff also notes it in bunking_notes
-        (rank 2). bunk_with outranks bunking_notes — material parent intent wins.
-        Test name preserved for CI stability; original rationale was FAMILY > STAFF.
-        """
-        family_request = BunkRequest(
-            requester_cm_id=11111,
-            requested_cm_id=22222,
-            request_type=RequestType.BUNK_WITH,
-            session_cm_id=1000001,
-            is_first_requested=False,
-            confidence_score=0.90,
-            source_field=SourceField.BUNK_REQUEST_FORM,
-            csv_position=0,
-            year=2025,
-            status=RequestStatus.RESOLVED,
-            metadata={"source_detail": "parent_form", "original_text": "Please bunk with Liam Garcia"},
-        )
-
-        staff_request = BunkRequest(
-            requester_cm_id=11111,
-            requested_cm_id=22222,
-            request_type=RequestType.BUNK_WITH,
-            session_cm_id=1000001,
-            is_first_requested=False,
-            confidence_score=0.85,
-            source_field=SourceField.BUNKING_NOTES,
-            csv_position=1,
-            year=2025,
-            status=RequestStatus.RESOLVED,
-            metadata={"source_detail": "staff_observation", "original_text": "Liam Garcia - bunk with"},
-        )
-
-        result = deduplicator.deduplicate_batch([family_request, staff_request])
-
-        assert len(result.kept_requests) == 1
-        assert result.statistics["duplicates_removed"] == 1
-
-        survivor = result.kept_requests[0]
-
-        # FAMILY is primary — origin of intent is authoritative
-        assert source_from_field(survivor.source_field) == "family", (
-            f"Expected FAMILY to be primary (parent-paramount); got {source_from_field(survivor.source_field)}"
-        )
-        assert survivor.source_field == SourceField.BUNK_REQUEST_FORM, (
-            f"Expected source_field=bunk_with on survivor; got {survivor.source_field}"
-        )
-
-        # Staff row is the dropped duplicate
-        assert len(result.duplicate_groups) == 1
-        assert source_from_field(result.duplicate_groups[0].primary.source_field) == "family"
-        dropped = result.duplicate_groups[0].duplicates
-        assert len(dropped) == 1
-        assert source_from_field(dropped[0].source_field) == "staff"
-
-        # _merge_metadata must have folded the staff row's metadata into the survivor
-        assert survivor.metadata.get("is_merged_duplicate") is True
-        merged_sources = survivor.metadata.get("merged_sources", [])
-        assert len(merged_sources) == 2, (
-            f"merged_sources should have 2 entries (family + staff); got {len(merged_sources)}"
-        )
-        # Both family and staff sources are represented in merged_sources
-        merged_source_values = [s.get("source") for s in merged_sources]
-        assert "family" in merged_source_values, "FAMILY source must appear in merged_sources"
-        assert "staff" in merged_source_values, "STAFF source must appear in merged_sources (preserved as metadata)"
-        # The staff row's original_text must appear in merged_sources
-        merged_texts = [s.get("original_text") for s in merged_sources]
-        assert "Liam Garcia - bunk with" in merged_texts, (
-            "Staff row's original_text must be preserved in merged_sources metadata"
-        )
-
-    def test_family_beats_staff_age_preference_tiebreak(self, deduplicator):
-        """When an age_preference row from bunk_with and one from bunking_notes
-        share the same dedup key, the bunk_with row wins (#1142 materiality model).
-
-        Scenario: Liam Garcia's parent writes "prefers younger bunk-mates" in the
-        bunk_with text field (AI-parsed to age_preference, rank 4). Staff also notes
-        the same preference in bunking_notes (rank 2). bunk_with outranks
-        bunking_notes — material parent intent wins. Test name preserved for CI
-        stability; original rationale was FAMILY > STAFF.
-        """
-        family_age_pref = BunkRequest(
-            requester_cm_id=33333,
-            requested_cm_id=None,
-            request_type=RequestType.AGE_PREFERENCE,
-            session_cm_id=1000001,
-            is_first_requested=False,
-            confidence_score=0.88,
-            source_field=SourceField.BUNK_REQUEST_FORM,  # Parent prose AI-parsed to age_preference
-            csv_position=0,
-            year=2025,
-            status=RequestStatus.RESOLVED,
-            metadata={"age_preference": "younger", "original_text": "prefers younger bunk-mates"},
-        )
-
-        staff_age_pref = BunkRequest(
-            requester_cm_id=33333,
-            requested_cm_id=None,
-            request_type=RequestType.AGE_PREFERENCE,
-            session_cm_id=1000001,
-            is_first_requested=False,
-            confidence_score=0.80,
-            source_field=SourceField.BUNKING_NOTES,
-            csv_position=1,
-            year=2025,
-            status=RequestStatus.RESOLVED,
-            metadata={"age_preference": "younger", "original_text": "Liam likes younger kids"},
-        )
-
-        result = deduplicator.deduplicate_batch([family_age_pref, staff_age_pref])
-
-        assert len(result.kept_requests) == 1
-        assert result.statistics["duplicates_removed"] == 1
-
-        survivor = result.kept_requests[0]
-
-        # FAMILY wins as primary — parent-paramount
-        assert source_from_field(survivor.source_field) == "family", (
-            f"Expected FAMILY to win age_preference tiebreak (parent-paramount); got {source_from_field(survivor.source_field)}"
-        )
-
-        # Staff row recorded as the dropped duplicate
-        assert len(result.duplicate_groups) == 1
-        dropped = result.duplicate_groups[0].duplicates
-        assert len(dropped) == 1
-        assert source_from_field(dropped[0].source_field) == "staff"
-
-
-class TestNotBunkWithHardSeparationPartition:
-    """NBW dedup must not fold a HARD_MNT (staff_not_bunk_with/manual) row into a
-    non-hard (parent/notes) row — that silently downgrades an unconditional
-    separation. See 2026-05-27-nbw-hard-separation-dedup-guard spec."""
+class TestNotBunkWithHardSeparation:
+    """A hard separation (staff's field, or one made by hand) is never led by anything softer: the family's keeps a
+    request of its own, and staff's notes go behind it."""
 
     @pytest.fixture
     def deduplicator(self):
@@ -1525,15 +1123,23 @@ class TestNotBunkWithHardSeparationPartition:
         assert SourceField.MANUAL in kept_fields
         assert SourceField.BUNK_REQUEST_FORM in kept_fields
 
-    def test_parent_and_notes_nbw_still_merge(self, deduplicator):
+    @pytest.mark.parametrize("hard", [SourceField.STAFF_NOT_BUNK_WITH, SourceField.MANUAL])
+    @pytest.mark.parametrize("note", [SourceField.BUNKING_NOTES, SourceField.INTERNAL_NOTES])
+    def test_a_staff_note_goes_behind_the_hard_one_however_sure_it_is(self, deduplicator, hard, note):
+        result = deduplicator.deduplicate_batch([self._nbw(note, confidence=0.99), self._nbw(hard, confidence=0.80)])
+        (kept,) = result.kept_requests
+        assert kept.source_field == hard
+        assert is_hard_separation(kept.source_field, kept.request_type.value)
+        assert [r.source_field for r in kept.behind] == [note]
+
+    def test_parent_and_notes_nbw_kept_separate(self, deduplicator):
         result = deduplicator.deduplicate_batch(
             [
                 self._nbw(SourceField.BUNK_REQUEST_FORM, confidence=0.95),
                 self._nbw(SourceField.BUNKING_NOTES, confidence=0.80),
             ]
         )
-        assert len(result.kept_requests) == 1, "parent + soft note NBW must still merge"
-        assert result.kept_requests[0].source_field == SourceField.BUNK_REQUEST_FORM
+        assert len(result.kept_requests) == 2
 
     def test_two_staff_nbw_still_merge(self, deduplicator):
         result = deduplicator.deduplicate_batch(
@@ -1544,27 +1150,6 @@ class TestNotBunkWithHardSeparationPartition:
         )
         assert len(result.kept_requests) == 1
         assert result.kept_requests[0].source_field == SourceField.STAFF_NOT_BUNK_WITH
-
-    def test_bunk_with_cross_source_unchanged(self, deduplicator):
-        def _bw(source_field: str, confidence: float) -> BunkRequest:
-            return BunkRequest(
-                requester_cm_id=100,
-                requested_cm_id=200,
-                request_type=RequestType.BUNK_WITH,
-                session_cm_id=1000002,
-                is_first_requested=False,
-                confidence_score=confidence,
-                source_field=source_field,
-                csv_position=0,
-                year=2025,
-                status=RequestStatus.RESOLVED,
-                metadata={},
-            )
-
-        result = deduplicator.deduplicate_batch(
-            [_bw(SourceField.BUNK_REQUEST_FORM, 0.95), _bw(SourceField.BUNKING_NOTES, 0.80)]
-        )
-        assert len(result.kept_requests) == 1
 
 
 if __name__ == "__main__":

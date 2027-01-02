@@ -5,6 +5,7 @@ This router provides endpoints for merging and splitting bunk_requests.
 """
 
 import asyncio
+from copy import deepcopy
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -39,8 +40,13 @@ from bunking.sync.bunk_request_processor.data.repositories.source_link_repositor
 )
 from bunking.sync.bunk_request_processor.disposition.first_name_alone import FULLER_NAME_KEY
 from bunking.sync.bunk_request_processor.disposition.first_name_alone import METADATA_KEY as FIRST_NAME_NOT_ENOUGH
-from bunking.sync.bunk_request_processor.processing.deduplicator import SOURCE_FIELD_PRIORITY
-from bunking.sync.bunk_request_processor.shared.constants import SourceField
+from bunking.sync.bunk_request_processor.processing.deduplicator import (
+    SOURCE_FIELD_PRIORITY,
+    Deduplicator,
+    strongest_first,
+    take_apart,
+)
+from bunking.sync.bunk_request_processor.shared.constants import BEFORE_JOIN, JOINED_INTO, SPLIT_APART, SourceField
 
 from ..constants.collections import ORIGINAL_BUNK_REQUESTS, PERSONS
 from ..dependencies import graph_cache, pb
@@ -53,7 +59,7 @@ SESSION_MOVE_KEY = "before_session_move"
 
 # Notes about one request alone, which a merge never copies to another. The second says its own answer gave only a
 # first name, the third that another answer behind it gave more.
-_OWN_NOTES = (SESSION_MOVE_KEY, FIRST_NAME_NOT_ENOUGH, FULLER_NAME_KEY)
+_OWN_NOTES = (SESSION_MOVE_KEY, FIRST_NAME_NOT_ENOUGH, FULLER_NAME_KEY, BEFORE_JOIN, JOINED_INTO, SPLIT_APART)
 
 router = APIRouter(prefix="/api", tags=["requests"], route_class=PocketBaseRoute)
 
@@ -164,6 +170,25 @@ def _sources_left(kept: BunkRequest, own: list[str], still_merged_in: list[BunkR
         source_field = max(left, key=lambda field: SOURCE_FIELD_PRIORITY.get(field, 0))
     listed = _source_fields(kept)
     return source_field, [f for f in listed if f in left] + [f for f in left if f not in listed]
+
+
+def _take_out_of_join(kept: BunkRequest, leaving: list[BunkRequest], staying: list[BunkRequest]) -> None:
+    """Give back what the kept request took from the answers that leave it.
+
+    What the sync joined is taken apart and joined again with what stays. On a request staff worked on, only the list of
+    answers behind it gets shorter: what it says is theirs.
+    """
+    stay = {field for r in staying for field in _source_fields(r)}
+    gone = {field for r in leaving for field in _source_fields(r)} - stay
+    if not (kept.staff_touched or "merged_from" in kept.metadata):
+        take_apart(kept, gone | {r.source_field for r in staying})
+        if staying:
+            Deduplicator().join(kept, strongest_first(staying))
+        return
+    if sources := kept.metadata.get("merged_sources"):
+        kept.metadata["merged_sources"] = [
+            s for s in sources if s.get("source_field") == kept.source_field or s.get("source_field") not in gone
+        ]
 
 
 def _pick_survivor(chosen: BunkRequest, others: list[BunkRequest], final_type: str) -> tuple[BunkRequest, str]:
@@ -442,16 +467,17 @@ async def merge_requests(
             detail="All requests must be in the same session to merge",
         )
 
-    # Guard: a hard staff/manual "do not bunk with" and a parent/notes "do not
-    # bunk with" for the same pair are kept as SEPARATE rows (mirrors the
-    # auto-dedup partition in deduplicator.py) so the hard separation is always
-    # preserved. Refuse a manual merge that would collapse them.
+    # Guard: a hard staff/manual "do not bunk with" and a parent's for the same
+    # pair are kept as SEPARATE rows (one speaker, one request, as the sync's
+    # join in deduplicator.py) so the hard separation is always preserved.
+    # Refuse a manual merge that would collapse them. Staff's own and a staff
+    # note can be merged: the hard one stays the source.
     if would_downgrade_hard_separation(requests_to_merge):
         raise HTTPException(
             status_code=400,
             detail=(
                 "Cannot merge a hard staff/manual 'do not bunk with' request with a "
-                "parent or notes 'do not bunk with' for the same pair: they are kept "
+                "parent 'do not bunk with' for the same pair: they are kept "
                 "as separate rows to preserve the hard separation."
             ),
         )
@@ -475,6 +501,7 @@ async def merge_requests(
                 continue
             if key not in combined_metadata:
                 combined_metadata[key] = value
+    combined_metadata.pop(SPLIT_APART, None)  # staff put it together again
 
     kept_id = _record_id(kept)
     absorbed_ids = [_record_id(r) for r in absorbed]
@@ -512,7 +539,7 @@ async def merge_requests(
                 source_field=source_field,
                 staff_changes=staff_changes,
             ),
-            *(request_repo.absorb_write(absorbed_id, kept_id) for absorbed_id in absorbed_ids),
+            *(request_repo.absorb_write(r, kept_id) for r in absorbed),
             *link_writes,
         ],
         would_repeat=MERGE_WOULD_REPEAT,
@@ -601,20 +628,21 @@ async def split_requests(
             source_field, kept_request.request_type.value, "Change this request's type, then split again."
         )
 
-    metadata = kept_request.metadata or {}
-    merged_from = metadata.get("merged_from", [])
-    if merged_from:
-        metadata = {**metadata, "merged_from": [rid for rid in merged_from if rid not in restored_request_ids]}
+    was = deepcopy(kept_request)
+    _take_out_of_join(
+        kept_request,
+        leaving=[merged_by_id[rid] for rid in restored_request_ids],
+        staying=[r for rid, r in merged_by_id.items() if rid not in restored_request_ids],
+    )
+    kept_request.source_fields = updated_source_fields
+    if merged_from := kept_request.metadata.get("merged_from"):
+        kept_request.metadata["merged_from"] = [rid for rid in merged_from if rid not in restored_request_ids]
+    kept_request.metadata[SPLIT_APART] = True
 
     await _save_together(
         [
-            request_repo.kept_request_write(
-                kept_request.id,
-                source_fields=updated_source_fields,
-                metadata=metadata if merged_from else None,
-                source_field=source_field,
-            ),
-            *(request_repo.restore_write(rid) for rid in restored_request_ids),
+            request_repo.split_write(kept_request, was, source_field),
+            *(request_repo.restore_write(merged_by_id[rid]) for rid in restored_request_ids),
         ],
         would_repeat=(
             SPLIT_WOULD_REPEAT_AS_ITSELF if source_field in own_source_fields else SPLIT_WOULD_REPEAT_A_MERGED_ONE

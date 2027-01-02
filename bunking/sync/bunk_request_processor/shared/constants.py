@@ -26,6 +26,15 @@ FORM_AND_DROPDOWN_DISAGREE = "form_and_dropdown_disagree"
 # the request back like that if they return (SessionMoveKey in pocketbase/bunk_requests/hooks.go).
 SESSION_MOVE_KEY = "before_session_move"
 
+# Three notes in the metadata of requests that are one from several answers (processing/stored_requests.py).
+# On a hidden request: the one the sync itself hid it behind. Any other `merged_into` is a staff merge
+# (JoinedIntoKey in pocketbase/bunk_requests/merged_away.go).
+JOINED_INTO = "joined_into"
+# On the request that leads: what it took from the others, to give back when one of them leaves (BeforeJoinKey there).
+BEFORE_JOIN = "before_join"
+# On both requests of a merge that staff split: the sync never joins them again (SplitApartKey there).
+SPLIT_APART = "split_apart"
+
 # CampMinder attendee status IDs — used in session enrollment filtering
 ENROLLED_STATUS_ID = 2  # Active enrolled attendee
 

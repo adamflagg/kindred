@@ -41,16 +41,22 @@ class TestRequestRepositorySoftDelete:
         return RequestRepository(mock_client)
 
     def test_absorb_write_sets_only_merged_into(self, repository: Any) -> None:
-        write = repository.absorb_write("absorbedreq0000", "keptreq00000000")
+        write = repository.absorb_write(Mock(id="absorbedreq0000", metadata={"a": 1}), "keptreq00000000")
 
         assert (write.method, write.url) == ("PATCH", "/api/collections/bunk_requests/records/absorbedreq0000")
         assert write.body == {"merged_into": "keptreq00000000"}
 
-    def test_restore_write_clears_only_merged_into(self, repository: Any) -> None:
-        write = repository.restore_write("mergedreq000000")
+    def test_absorb_write_forgets_an_earlier_split(self, repository: Any) -> None:
+        write = repository.absorb_write(Mock(id="absorbedreq0000", metadata={"a": 1, "split_apart": True}), "kept")
+
+        assert write.body == {"merged_into": "kept", "metadata": {"a": 1}}
+
+    def test_restore_write_brings_it_back_and_says_that_staff_split_it(self, repository: Any) -> None:
+        hidden_by_the_sync = {"a": 1, "joined_into": "keptreq00000000"}
+        write = repository.restore_write(Mock(id="mergedreq000000", metadata=hidden_by_the_sync))
 
         assert (write.method, write.url) == ("PATCH", "/api/collections/bunk_requests/records/mergedreq000000")
-        assert write.body == {"merged_into": ""}
+        assert write.body == {"merged_into": "", "metadata": {"a": 1, "split_apart": True}}
 
     def test_get_merged_requests_returns_requests_merged_into_kept(
         self, repository: Any, mock_pb_client: tuple[Mock, Mock]

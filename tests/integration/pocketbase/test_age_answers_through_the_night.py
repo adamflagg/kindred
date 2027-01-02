@@ -210,25 +210,25 @@ def _shown(form: str = "", dropdown: str = "") -> list[tuple[str, str, str]]:
 
 # What staff did, what the family says a while later, and what staff see the next morning. An answer that changed is
 # read as a new one and its old request goes, with staff's work on it, as for every kind of request (owner, 2026-12-23).
-# The other request keeps what staff did with it.
+# The other request keeps what staff did with it. Once the two ask for the same they are one request, the form's.
 CHANGED_LATER = [
-    ("did nothing", NOW_OLDER, _shown("older resolved", "older resolved")),
-    ("did nothing", NOW_YOUNGER, _shown("younger resolved", "younger resolved")),
+    ("did nothing", NOW_OLDER, _shown(form="older resolved")),
+    ("did nothing", NOW_YOUNGER, _shown(form="younger resolved")),
     ("did nothing", REWORDED, _shown("older pending", "younger pending")),
     ("did nothing", EMPTIED, _shown(form="older resolved")),
     ("did nothing", NO_FORM, _shown(dropdown="younger resolved")),
-    ("merged to the form's, approved", NOW_OLDER, _shown("older resolved", "older resolved")),
+    ("merged to the form's, approved", NOW_OLDER, _shown(form="older resolved")),
     ("merged to the form's, approved", EMPTIED, _shown(form="older resolved")),
     ("merged to the form's, approved", REWORDED, _shown("older pending", "younger pending")),
     ("merged to the dropdown's, approved", REWORDED, _shown("older pending", "younger resolved")),
-    ("merged to the dropdown's, approved", NOW_YOUNGER, _shown("younger resolved", "younger resolved")),
+    ("merged to the dropdown's, approved", NOW_YOUNGER, _shown(form="younger resolved")),
     ("merged to the dropdown's, approved", NOW_OLDER, _shown(form="older resolved")),
     ("declined the form's", NOW_OLDER, _shown("older declined", "older resolved")),
     ("declined the form's", REWORDED, _shown("older pending", "younger pending")),
     ("declined the form's", EMPTIED, _shown(form="older declined")),
     ("declined the dropdown's", REWORDED, _shown("older resolved", "younger declined")),
     ("declined the dropdown's", EMPTIED, _shown(form="older resolved")),
-    ("approved the form's", NOW_OLDER, _shown("older resolved", "older resolved")),
+    ("approved the form's", NOW_OLDER, _shown(form="older resolved")),
     ("approved the form's", EMPTIED, _shown(form="older resolved")),
     ("approved the dropdown's", REWORDED, _shown("older pending", "younger resolved")),
     ("approved the dropdown's", NO_FORM, _shown(dropdown="younger resolved")),

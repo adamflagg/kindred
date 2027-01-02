@@ -93,7 +93,7 @@ async def process_requests(pb: Any, year: int, session_cm_id: int) -> None:
 
 
 def _age_rows(store: _Store) -> dict[str, tuple[str, str]]:
-    return {r["source_field"]: (r["age_preference_target"], r["status"]) for r in store.requests().values()}
+    return {r["source_field"]: (r["age_preference_target"], r["status"]) for r in store.shown()}
 
 
 def _stored(store: _Store, field: str) -> dict[str, Any]:
@@ -101,7 +101,7 @@ def _stored(store: _Store, field: str) -> dict[str, Any]:
 
 
 def _reasons(store: _Store) -> dict[str, str]:
-    return {r["source_field"]: r["disposition_reason"] for r in store.requests().values()}
+    return {r["source_field"]: r["disposition_reason"] for r in store.shown()}
 
 
 def _merged_sources(store: _Store, field: str) -> list[str]:
@@ -134,19 +134,18 @@ async def test_a_dropdown_changed_later_sends_both_to_staff() -> None:
 
 
 @pytest.mark.asyncio
-async def test_a_text_that_cannot_be_read_drops_the_old_dropdown_answer_too() -> None:
+async def test_a_text_that_cannot_be_read_is_not_joined_with_the_dropdown() -> None:
+    """The form's request waits as it did, and the dropdown's counts."""
     store = _Store()
     store.answer(FORM, UNCLEAR)
-    store.answer(DROPDOWN, OLDER)
     await _nightly(store)
-    assert _merged_sources(store, FORM) == [FORM, DROPDOWN]
     was = _stored(store, FORM)["status"]
-
-    store.answer(DROPDOWN, YOUNGER, changed=True)
-    await _nightly(store)
-
-    assert _merged_sources(store, FORM) == [FORM]
-    assert _stored(store, FORM)["status"] == was
+    for answer, age in ((OLDER, "older"), (YOUNGER, "younger")):
+        store.answer(DROPDOWN, answer, changed=True)
+        await _nightly(store)
+        assert _age_rows(store)[DROPDOWN] == (age, "resolved")
+        assert _stored(store, FORM)["status"] == was
+        assert _merged_sources(store, FORM) == []
 
 
 @pytest.mark.asyncio
@@ -193,7 +192,8 @@ async def test_both_are_matched_again_once_the_family_corrects_one(corrected: st
     await _nightly(store)
 
     age = "younger" if corrected == FORM else "older"
-    assert _age_rows(store) == {FORM: (age, "resolved"), DROPDOWN: (age, "resolved")}
+    assert _age_rows(store) == {FORM: (age, "resolved")}, "they ask for the same now, so they are one request"
+    assert _stored(store, DROPDOWN)["merged_into"]
     assert set(_reasons(store).values()) == {"directional_preference"}
 
 
@@ -273,16 +273,15 @@ async def test_a_request_set_aside_for_a_move_no_longer_waits_when_the_camper_co
 @pytest.mark.asyncio
 @pytest.mark.parametrize("note", list(AgePreference))
 async def test_a_staff_note_read_with_them_does_not_hide_that_they_disagree(note: AgePreference) -> None:
-    """The note is kept with the form's request, as it is when all three agree."""
+    """The note is staff's, and keeps a request of its own."""
     store = _Store()
     store.answer(FORM, TEXT[AgePreference.OLDER])
     store.answer(DROPDOWN, YOUNGER)
     store.answer(NOTE, TEXT[note])
     await _nightly(store)
 
-    assert _age_rows(store) == DISAGREE
-    assert _merged_sources(store, FORM) == [FORM, NOTE]
-    assert _merged_sources(store, DROPDOWN) == []
+    assert _age_rows(store) == {**DISAGREE, NOTE: (note.value, "resolved")}
+    assert all(_merged_sources(store, field) == [] for field in (FORM, DROPDOWN, NOTE))
 
 
 @pytest.mark.asyncio
@@ -294,44 +293,29 @@ async def test_a_corrected_dropdown_settles_it_with_a_staff_note_there_too(note:
     store.answer(NOTE, TEXT[note])
     await _nightly(store)
 
-    # The import has every other answer held by the old request read again (readSharersAgain in bunk_requests.go).
-    for sharer in set(_merged_sources(store, DROPDOWN)) - {DROPDOWN}:
-        store.stored_answer(sharer)["processed"] = ""
     store.answer(DROPDOWN, OLDER, changed=True)
     await _nightly(store)
 
-    assert _age_rows(store) == {FORM: ("older", "resolved"), DROPDOWN: ("older", "resolved")}
+    assert _age_rows(store) == {FORM: ("older", "resolved"), NOTE: (note.value, "resolved")}
+    assert _merged_sources(store, FORM) == [FORM, DROPDOWN]
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("form_first", [True, False])
 @pytest.mark.parametrize(("dropdown", "status"), [(YOUNGER, "pending"), (OLDER, "resolved")])
-async def test_a_dropdown_held_in_a_staff_notes_request_is_compared_too(
-    form_first: bool, dropdown: str, status: str
-) -> None:
-    """Read without the form, the dropdown's answer is merged into the note's request and has none of its own, so the
-    note's request waits for it."""
+async def test_a_dropdown_listed_in_an_old_staff_notes_request_is_compared_too(dropdown: str, status: str) -> None:
+    """Before every answer kept a request of its own, the dropdown's answer was only on the note's list."""
     store = _Store()
-    if form_first:
-        store.answer(FORM, TEXT[AgePreference.OLDER])
-        await _nightly(store)
-    store.answer(DROPDOWN, dropdown)
     store.answer(NOTE, TEXT[AgePreference.YOUNGER])
     await _nightly(store)
-    if not form_first:
-        store.answer(FORM, TEXT[AgePreference.OLDER])
-        await _nightly(store)
+    listed = [{"source_field": NOTE, "age_preference": "younger"}]
+    asks = "younger" if dropdown == YOUNGER else "older"
+    row = _stored(store, NOTE)
+    row["metadata"] = {"merged_sources": [*listed, {"source_field": DROPDOWN, "age_preference": asks}]}
+
+    store.answer(FORM, TEXT[AgePreference.OLDER])
+    await _nightly(store)
 
     assert _age_rows(store) == {FORM: ("older", status), NOTE: ("younger", status)}
-
-    store.answer(DROPDOWN, OLDER, changed=True)
-    await _nightly(store)
-    assert _age_rows(store) == {
-        FORM: ("older", "resolved"),
-        NOTE: ("younger", "resolved"),
-        DROPDOWN: ("older", "resolved"),
-    }
-    assert DROPDOWN not in _merged_sources(store, NOTE)
 
 
 STAFF_WORK = {
@@ -399,7 +383,8 @@ async def test_a_new_form_text_never_changes_what_staff_did_with_the_dropdown() 
 
     store.answer(FORM, TEXT[AgePreference.YOUNGER], changed=True)
     await _nightly(store)
-    assert _age_rows(store) == {FORM: ("younger", "resolved"), DROPDOWN: ("younger", "resolved")}
+    assert _age_rows(store) == {FORM: ("younger", "resolved")}, "with what staff decided"
+    assert _stored(store, FORM)["staff_touched"]
 
 
 @pytest.mark.asyncio

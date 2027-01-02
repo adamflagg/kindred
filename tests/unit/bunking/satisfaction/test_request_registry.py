@@ -301,6 +301,16 @@ class TestWouldDowngradeHardSeparation:
     def test_parent_plus_manual_nbw_downgrades(self):
         assert would_downgrade_hard_separation([_r(SourceField.BUNK_REQUEST_FORM), _r(SourceField.MANUAL)]) is True
 
+    @pytest.mark.parametrize("hard", [SourceField.STAFF_NOT_BUNK_WITH, SourceField.MANUAL])
+    @pytest.mark.parametrize("note", [SourceField.BUNKING_NOTES, SourceField.INTERNAL_NOTES])
+    def test_staffs_own_and_a_staff_note_no_downgrade(self, hard, note):
+        """Both are staff's, and the merged request has the source of the hard one: it stays a rule."""
+        assert would_downgrade_hard_separation([_r(note), _r(hard)]) is False
+
+    def test_staffs_own_a_note_and_the_parents_downgrades(self):
+        everyone = [SourceField.STAFF_NOT_BUNK_WITH, SourceField.BUNKING_NOTES, SourceField.BUNK_REQUEST_FORM]
+        assert would_downgrade_hard_separation([_r(field) for field in everyone]) is True
+
     def test_two_parent_nbw_no_downgrade(self):
         assert (
             would_downgrade_hard_separation([_r(SourceField.BUNK_REQUEST_FORM), _r(SourceField.BUNK_REQUEST_FORM)])

@@ -63,6 +63,7 @@ func TestBunkRequestsSync_AnEmptiedAgeAnswerLetsTheOtherGo(t *testing.T) {
 			unclear := f.waiting(t, ageNote, "", map[string]any{"disposition_reason": "undirected_preference"})
 			friend := f.waiting(t, ageNote, "", map[string]any{
 				"request_type": "bunk_with", "requestee_id": 9001, "disposition_reason": "needs_review"})
+			declined := f.waiting(t, ageNote, "older", map[string]any{"disposition_reason": "needs_review", "session_id": 9})
 			other := f.waiting(t, ageForm, "older", map[string]any{"requester_id": uploadNewCM})
 			lastYear := f.waiting(t, ageForm, "older", map[string]any{"year": uploadYear - 1})
 
@@ -83,6 +84,7 @@ func TestBunkRequestsSync_AnEmptiedAgeAnswerLetsTheOtherGo(t *testing.T) {
 			assertRequest(t, f.app, rows[0], "resolved", "directional_preference")
 			assertRequest(t, f.app, unclear, "pending", "undirected_preference")
 			assertRequest(t, f.app, friend, "pending", "needs_review")
+			assertRequest(t, f.app, declined, "pending", "needs_review") // staff declined the same: not about the other answer
 			assertRequest(t, f.app, other, "pending", "form_and_dropdown_disagree")
 			assertRequest(t, f.app, lastYear, "pending", "form_and_dropdown_disagree")
 		})
@@ -118,6 +120,7 @@ func TestBunkRequestsSync_AnEmptiedDropdownLeavesStaffWorkAlone(t *testing.T) {
 	work := staffWork()
 	delete(work, "hand-made") // its own question, so it never waits for an answer
 	work["merged and split again"] = map[string]any{"metadata": map[string]any{"merged_from": []string{}}}
+	work["joined by the processor and split"] = map[string]any{"metadata": map[string]any{"split_apart": true}}
 	for name, extra := range work {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

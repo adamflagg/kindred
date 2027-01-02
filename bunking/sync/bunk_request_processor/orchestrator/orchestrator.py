@@ -58,6 +58,7 @@ from ..processing.batch_signals import detect_batch_signals
 from ..processing.deduplicator import Deduplicator
 from ..processing.one_name_read_as_two import find_only_child, join_names_read_as_two
 from ..processing.staffs_field_answers import names_in_full, one_name, requests_for_staff
+from ..processing.stored_requests import hidden_behind, join_with_stored
 from ..resolution.interfaces import ResolutionResult
 from ..resolution.resolution_pipeline import ResolutionPipeline
 from ..resolution.strategies.exact_match import ExactMatchStrategy
@@ -112,6 +113,11 @@ logger = get_logger(__name__)
 
 
 _TRACE_KEY_CACHE_SENTINEL = "_trace_key_cache"
+
+
+def _trace_request_key(request: BunkRequest) -> tuple[int, int | None, str, str]:
+    """One request in the debug traces: whose, about whom, the name, and the answer it came from."""
+    return request.requester_cm_id, request.requested_cm_id, request.requested_name or "", request.source_field
 
 
 def _get_trace_key(parse_result: ParseResult) -> str:
@@ -348,6 +354,8 @@ class RequestOrchestrator:
         # run, and the ids among them whose request could not be saved.
         self._source_request_ids: dict[tuple[int, str], str] = {}
         self._failed_source_request_ids: set[str] = set()
+        # The requests of earlier runs that this one joins with its own, as they are in the database
+        self._stored_as: dict[str, BunkRequest] = {}
 
     def _load_ai_config(self) -> dict[str, Any]:
         """Load AI provider/model settings from env via ConfigLoader.
@@ -1553,7 +1561,7 @@ class RequestOrchestrator:
         resolved_requests = self.conflict_detector.apply_conflict_resolution(resolved_requests, conflict_result)
 
         # Create bunk requests (skipped in dry_run mode)
-        deduped_keys: set[tuple[int, int | None, str]] = set()
+        deduped_keys: set[tuple[int, int | None, str, str]] = set()
         if dry_run:
             logger.info("=== Skipping Bunk Request Creation (dry_run=True) ===")
             created_requests: list[Any] = []
@@ -1573,19 +1581,21 @@ class RequestOrchestrator:
         else:
             resolution_results_for_trace = list(resolution_results)
 
-        # Build a map from (requester_cm_id, requested_cm_id, target_name) to created BunkRequest for trace linking
-        # Key includes requested_cm_id to avoid collisions when different targets share the same name (#788)
-        created_by_key: dict[tuple[int, int | None, str], Any] = {}
+        # Build a map from (requester_cm_id, requested_cm_id, target_name, source_field) to created BunkRequest for trace
+        # linking. Key includes requested_cm_id to avoid collisions when different targets share the same name (#788).
+        # An answer hidden behind another one links to that one's request.
+        created_by_key: dict[tuple[int, int | None, str, str], Any] = {}
         if self.trace_collector.enabled:
             for req in created_requests:
-                req_key = (req.requester_cm_id, req.requested_cm_id, getattr(req, "requested_name", "") or "")
-                created_by_key.setdefault(req_key, req)
+                for answer in (req, *req.behind):
+                    created_by_key.setdefault(_trace_request_key(answer), req)
 
         for pr, res_list in resolution_results_for_trace:
             trace_key = _get_trace_key(pr)
             if not trace_key:
                 continue
             requester_cm_id = pr.parse_request.requester_cm_id if pr.parse_request else 0
+            answer_field = pr.parse_request.field_name if pr.parse_request else ""
             final_bunk_requests = []
             # Track post-pipeline enrichments across all intents for this trace
             any_self_ref = False
@@ -1596,7 +1606,7 @@ class RequestOrchestrator:
                 # Find the matching created BunkRequest (if any)
                 target_name = parsed_req.target_name or ""
                 resolved_cm_id = rr.person.cm_id if rr.person else None
-                matched_br = created_by_key.get((requester_cm_id, resolved_cm_id, target_name))
+                matched_br = created_by_key.get((requester_cm_id, resolved_cm_id, target_name, answer_field))
                 br_meta = matched_br.metadata if matched_br and hasattr(matched_br, "metadata") else {}
                 br_meta = br_meta or {}
 
@@ -1609,9 +1619,10 @@ class RequestOrchestrator:
 
                 # Check if this request was removed by deduplication
                 # Key includes requested_cm_id to avoid collisions when different targets share the
-                # same name (#788) — without it, a surviving request could be marked as DEDUPED
+                # same name (#788), and the answer: the family's and staff's each keep a request about one
+                # friend — without them, a surviving request could be marked as DEDUPED
                 resolved_name = rr.person.full_name if rr.person and hasattr(rr.person, "full_name") else target_name
-                is_deduped = (requester_cm_id, resolved_cm_id, resolved_name or "") in deduped_keys
+                is_deduped = (requester_cm_id, resolved_cm_id, resolved_name or "", answer_field) in deduped_keys
                 if is_deduped:
                     any_dedup = True
 
@@ -2313,7 +2324,7 @@ class RequestOrchestrator:
 
     async def _create_bunk_requests(
         self, resolved_requests: list[tuple[ParsedRequest, dict[str, Any]]]
-    ) -> tuple[list[BunkRequest], set[tuple[int, int | None, str]]]:
+    ) -> tuple[list[BunkRequest], set[tuple[int, int | None, str, str]]]:
         """Create bunk request records in the database.
 
         This method:
@@ -2323,7 +2334,7 @@ class RequestOrchestrator:
 
         Returns:
             Tuple of (saved_requests, deduped_keys) where deduped_keys is a set of
-            (requester_cm_id, requested_cm_id, requested_name) tuples for requests
+            (requester_cm_id, requested_cm_id, requested_name, source_field) tuples for requests
             removed by dedup. Includes requested_cm_id to avoid trace key collisions
             when different targets share the same name (#788).
         """
@@ -2336,7 +2347,7 @@ class RequestOrchestrator:
         self._stats["pre_dedup_requests"] = len(pending_requests)
 
         # Apply validation pipeline to all requests
-        deduped_keys: set[tuple[int, int | None, str]] = set()
+        deduped_keys: set[tuple[int, int | None, str, str]] = set()
         if pending_requests:
             logger.info(f"=== Applying Validation Pipeline to {len(pending_requests)} requests ===")
             validated_requests, deduped_keys = self._apply_validation_pipeline(pending_requests)
@@ -2385,10 +2396,11 @@ class RequestOrchestrator:
     def _save_bunk_requests(self, validated_requests: list[BunkRequest]) -> list[BunkRequest]:
         """Save validated bunk requests to the database.
 
-        Each request ends one of three ways:
+        Each request ends one of four ways, and takes those in its `behind` with it:
         - Created: counted in the run's stats and returned.
         - Already there (the unique index holds it): skipped and counted as skipped. The request
           is in place, so the source answer behind it is done.
+        - Joined: an earlier run saved it, and what this run joined with it is stored. Not returned, as it is not new.
         - Not saved: counted as an error, and the source answer behind it is remembered so the
           caller leaves it unprocessed and the next run retries it.
 
@@ -2403,11 +2415,14 @@ class RequestOrchestrator:
 
         for bunk_request in validated_requests:
             try:
-                # Create new request with primary source link. Cross-run DB merge is
-                # intentionally unsupported: duplicate avoidance is handled upstream. The import
-                # marks an answer whose text changed, and _clear_changed_answers removes what the
-                # old text made, so the deduplicator never flags a DB match to merge.
-                outcome = self._save_new_request_with_source_link(bunk_request)
+                self._refuse_if_changed_since(bunk_request)
+                if bunk_request.id:  # an earlier run saved it, and this one joined something with it
+                    self.request_repository.save_joined(bunk_request, self._stored_as[bunk_request.id])
+                    outcome = CreateOutcome.EXISTS
+                else:
+                    outcome = self._save_new_request_with_source_link(bunk_request)
+                if bunk_request.behind:
+                    self._hide_behind(bunk_request)
             except Exception as e:
                 logger.error(f"Failed to save bunk request: {e}")
                 outcome = CreateOutcome.FAILED
@@ -2418,7 +2433,7 @@ class RequestOrchestrator:
             if outcome is CreateOutcome.CREATED:
                 saved_requests.append(bunk_request)
             elif outcome is CreateOutcome.EXISTS:
-                self._stats["requests_skipped_existing"] += 1
+                self._stats["requests_skipped_existing"] += 0 if bunk_request.id else 1
             else:
                 logger.warning(f"Failed to save bunk request for {bunk_request.requester_cm_id}")
                 self._record_save_failure(bunk_request)
@@ -2480,11 +2495,15 @@ class RequestOrchestrator:
                 self._failed_source_request_ids.add(source_id)
 
     def _record_save_failure(self, request: BunkRequest) -> None:
-        """Count a refused save and hold its source answer back from being marked processed."""
+        """Count a refused save and hold its source answers back from being marked processed.
+
+        With a request goes what was to be hidden behind it: the next run reads those answers again and joins them.
+        """
         self._stats["requests_save_failed"] += 1
-        source_id = self._source_request_ids.get((request.requester_cm_id, request.source_field))
-        if source_id:
-            self._failed_source_request_ids.add(source_id)
+        for unsaved in (request, *request.behind):
+            source_id = self._source_request_ids.get((unsaved.requester_cm_id, unsaved.source_field))
+            if source_id:
+                self._failed_source_request_ids.add(source_id)
 
     def _save_new_request_with_source_link(self, request: BunkRequest) -> CreateOutcome:
         """Create a new bunk request with primary source link.
@@ -2499,33 +2518,71 @@ class RequestOrchestrator:
         if outcome is not CreateOutcome.CREATED:
             return outcome
 
-        # Add source link if we have original_request_id
-        original_request_id = request.metadata.get("original_request_id")
-        if original_request_id and request.id:
+        if request.id:
+            self._link_answer(request.id, request, is_primary=True)
+        return CreateOutcome.CREATED
+
+    def _link_answer(self, request_id: str, answer: BunkRequest, *, is_primary: bool) -> None:
+        """Link a request to what the family or staff wrote in `answer`, which the Requests page shows."""
+        original_id = self._source_request_ids.get((answer.requester_cm_id, answer.source_field))
+        if original_id is None and answer.id:  # one of an earlier run
+            original_id = self.source_link_repository.find_original(
+                answer.requester_cm_id, answer.year, answer.source_field
+            )
+        if original_id:
             self.source_link_repository.add_source_link(
-                bunk_request_id=request.id,
-                original_request_id=original_request_id,
-                is_primary=True,
-                source_field=request.source_field,
+                bunk_request_id=request_id,
+                original_request_id=original_id,
+                is_primary=is_primary,
+                source_field=answer.source_field,
+                parse_notes=answer.metadata.get("parse_notes"),
             )
 
-        return CreateOutcome.CREATED
+    def _refuse_if_changed_since(self, leader: BunkRequest) -> None:
+        """Raise when staff changed a stored request after this run read it, before anything of the join is saved.
+
+        The next run reads the answer again, and sees what they did.
+        """
+        for request in (leader, *leader.behind):
+            if request.id and self.request_repository.has_changed(self._stored_as[request.id]):
+                raise ValueError(f"The {request.source_field} request changed while this run was reading")
+
+    def _hide_behind(self, leader: BunkRequest) -> None:
+        """Keep each weaker answer's own request, hidden behind the one that leads, as a staff merge does.
+
+        So a split, or a change of the leading answer, brings it back. Raises when one cannot be saved.
+        """
+        if not leader.id:
+            raise ValueError("The request to hide the others behind was not saved")
+        for request in leader.behind:
+            hidden_behind(request, leader.id)
+            if request.id:
+                was = self._stored_as[request.id]
+                self.request_repository.save_joined(request, was)
+                if was.merged_into == leader.id or self.source_link_repository.move_links(request.id, leader.id):
+                    continue
+            elif self.request_repository.create(request) is CreateOutcome.FAILED:
+                raise ValueError(f"The {request.source_field} request was not saved")
+            self._link_answer(leader.id, request, is_primary=False)
+        # One saved before links were kept has none to its own answer
+        if leader.id in self._stored_as and not self.source_link_repository.mark_own(leader.id, leader.source_field):
+            self._link_answer(leader.id, leader, is_primary=True)
 
     def _apply_validation_pipeline(
         self, requests: list[BunkRequest]
-    ) -> tuple[list[BunkRequest], set[tuple[int, int | None, str]]]:
+    ) -> tuple[list[BunkRequest], set[tuple[int, int | None, str, str]]]:
         """Apply the validation pipeline to a list of BunkRequest objects.
 
         This pipeline runs in order:
         1. Self-reference validation (mark and modify, keep for staff review)
-        2. Deduplication (remove duplicate requests, keep highest priority)
+        2. Joining (what one speaker asks for in several answers, also of earlier runs, becomes one request)
 
         Args:
             requests: List of BunkRequest objects to validate
 
         Returns:
             Tuple of (validated_requests, deduped_keys) where deduped_keys is a set of
-            (requester_cm_id, requested_cm_id, requested_name) tuples for requests
+            (requester_cm_id, requested_cm_id, requested_name, source_field) tuples for requests
             removed by dedup. Includes requested_cm_id to avoid trace key collisions
             when different targets share the same name (#788).
         """
@@ -2571,19 +2628,18 @@ class RequestOrchestrator:
         if self_ref_count > 0:
             logger.info(f"Marked {self_ref_count} self-referential request(s) for staff review")
 
-        # Step 2: Deduplicate requests (in-batch only - Go clears DB before reprocessing)
-        dedup_result = self.deduplicator.deduplicate_batch(validated_requests)
-        deduplicated_requests = dedup_result.kept_requests
+        # Step 2: One speaker, one request: join what several answers ask for alike, with the requests of earlier runs too
+        joined = join_with_stored(validated_requests, self.request_repository.stored_requests, self.deduplicator)
+        self._stored_as = joined.stored_as
+        for request in joined.unread:
+            self._record_save_failure(request)
 
         # Build set of deduped-out request keys for trace accuracy
         # Key includes requested_cm_id to avoid collisions when different targets
         # share the same name (#788)
-        deduped_keys: set[tuple[int, int | None, str]] = set()
-        for group in dedup_result.duplicate_groups:
-            for dup in group.duplicates:
-                deduped_keys.add((dup.requester_cm_id, dup.requested_cm_id, dup.requested_name or ""))
+        deduped_keys = {_trace_request_key(r) for r in joined.absorbed}
 
-        duplicates_removed = dedup_result.statistics.get("duplicates_removed", 0)
+        duplicates_removed = len(joined.absorbed)
         self._stats["duplicates_removed"] = duplicates_removed
 
         if duplicates_removed > 0:
@@ -2592,7 +2648,7 @@ class RequestOrchestrator:
         # Reciprocal detection now happens in batch_signals stage before request building.
         # Stats are recorded there.
 
-        return deduplicated_requests, deduped_keys
+        return joined.kept, deduped_keys
 
     async def close(self) -> None:
         """Clean up resources held by the orchestrator.

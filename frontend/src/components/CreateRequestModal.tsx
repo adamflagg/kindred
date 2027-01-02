@@ -217,6 +217,7 @@ export default function CreateRequestModal({
           type: BunkRequestsRequestTypeOptions[requestType],
           sessionId: requestSessionId,
           year,
+          sourceField: 'manual',
         })
         if (!stillShown()) return // closed since, so nothing is wanted any more
         if (existing) {

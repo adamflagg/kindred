@@ -9,6 +9,7 @@ import contextlib
 import itertools
 import re
 from collections.abc import Iterator
+from copy import deepcopy
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, Mock, patch
@@ -51,12 +52,18 @@ class _Table:
                 rows = [r for r in rows if r["request_type"] == kind[1]]
             if fields := re.findall(r"source_field = '(\w+)'", text):
                 rows = [r for r in rows if r["source_field"] in fields]
+        if self.name == "bunk_request_sources" and (behind := re.search(r'bunk_request = "(\w+)"', text)):
+            rows = [r for r in rows if r["bunk_request"] == behind[1]]
         if self.name == "attendees":
             if "status = 'enrolled'" in text:
                 rows = [r for r in rows if r["status_id"] == 2]
             if people := re.findall(r"person_id = (\d+)", text):
                 rows = [r for r in rows if str(r["person_id"]) in people]
-        return [SimpleNamespace(**r) for r in rows]
+        return [self._answered(r) for r in rows]
+
+    def _answered(self, row: dict[str, Any]) -> Any:
+        """A copy, as PocketBase answers: what the caller does with it changes nothing stored."""
+        return SimpleNamespace(**(deepcopy(row) if self.name == "bunk_requests" else row))
 
     def get_full_list(self, *_: Any, query_params: dict[str, Any] | None = None, **__: Any) -> list[Any]:
         return self._found(query_params)
@@ -74,7 +81,7 @@ class _Table:
         return self.rows[row_id]
 
     def get_one(self, row_id: str, *_: Any, **__: Any) -> Any:
-        return SimpleNamespace(**self._row(row_id))
+        return self._answered(self._row(row_id))
 
     def create(self, data: dict[str, Any]) -> Any:
         if self.name == "bunk_requests" and any(
@@ -83,13 +90,13 @@ class _Table:
             not_unique = {f: {"code": "validation_not_unique", "message": "Value must be unique."} for f in UNIQUE}
             raise ClientResponseError("not unique", status=400, data={"data": not_unique})
         # PocketBase answers with every column, also those the writer left out.
-        unset = {"merged_into": "", "staff_touched": False, "source_fields": None}
+        unset = {"merged_into": "", "staff_touched": False, "source_fields": None, "age_preference_target": ""}
         row = {**(unset if self.name == "bunk_requests" else {}), **data, "id": f"new{next(self.store.new_ids)}"}
         self.rows[row["id"]] = row
         return SimpleNamespace(**row)
 
     def update(self, row_id: str, data: dict[str, Any]) -> Any:
-        self._row(row_id).update(data)
+        self._row(row_id).update(deepcopy(data))
         return SimpleNamespace(**self.rows[row_id])
 
     def delete(self, row_id: str) -> bool:
@@ -97,6 +104,11 @@ class _Table:
             raise ClientResponseError("busy", status=503, data={})
         self._row(row_id)
         del self.rows[row_id]
+        if (
+            self.name == "bunk_requests"
+        ):  # merged_into is a relation: PocketBase empties it on every row that pointed here
+            for row in self.rows.values():
+                row["merged_into"] = "" if row.get("merged_into") == row_id else row.get("merged_into", "")
         return True
 
 
@@ -163,6 +175,10 @@ class _Store:
 
     def requests(self) -> dict[str, dict[str, Any]]:
         return self.tables.get("bunk_requests", {})
+
+    def shown(self) -> list[dict[str, Any]]:
+        """Without those hidden behind another: what staff see."""
+        return [r for r in self.requests().values() if not r["merged_into"]]
 
     def preferences(self) -> list[str]:
         return [r["age_preference_target"] for r in self.requests().values() if r["request_type"] == "age_preference"]
