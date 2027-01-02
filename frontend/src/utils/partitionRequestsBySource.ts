@@ -7,7 +7,7 @@
 // type that carries targetPerson (or not), without requiring changes to the
 // EnhancedBunkRequest type itself.
 
-import { SourceField } from '../types/sourceField'
+import { safeSourceFromField } from './sourceFromField'
 
 type SortableTarget = { first_name?: string; last_name?: string } | null | undefined
 
@@ -37,10 +37,7 @@ export function partitionRequestsBySource<T extends PartitionableRequest>(
       age.push(r)
       continue
     }
-    if (
-      r.source_field === SourceField.BUNK_REQUEST_FORM ||
-      r.source_field === SourceField.SOCIALIZE_WITH
-    ) {
+    if (safeSourceFromField(r.source_field) === 'family') {
       parent.push(r)
       continue
     }

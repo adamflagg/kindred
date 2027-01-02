@@ -21,7 +21,7 @@ class TestSourceFromFieldMapping:
             (SourceField.STAFF_NOT_BUNK_WITH, "staff"),
             (SourceField.BUNKING_NOTES, "staff"),
             (SourceField.INTERNAL_NOTES, "staff"),
-            (SourceField.MANUAL, "staff"),
+            (SourceField.MANUAL, "family"),
         ],
         ids=[
             "bunk_with→family",
@@ -29,7 +29,7 @@ class TestSourceFromFieldMapping:
             "not_bunk_with→staff",
             "bunking_notes→staff",
             "internal_notes→staff",
-            "manual→staff",
+            "manual→family",
         ],
     )
     def test_source_from_field_classification(self, source_field_value: str, expected_source: str) -> None:
@@ -58,8 +58,7 @@ class TestSourceFromFieldMapping:
         assert source_from_field(SourceField.SOCIALIZE_WITH) == "family"
 
     def test_all_notes_fields_are_staff(self) -> None:
-        """All four staff-written channels map to "staff"."""
+        """All three staff-written channels map to "staff"."""
         assert source_from_field(SourceField.STAFF_NOT_BUNK_WITH) == "staff"
         assert source_from_field(SourceField.BUNKING_NOTES) == "staff"
         assert source_from_field(SourceField.INTERNAL_NOTES) == "staff"
-        assert source_from_field(SourceField.MANUAL) == "staff"

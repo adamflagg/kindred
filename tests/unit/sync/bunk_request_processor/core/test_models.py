@@ -258,11 +258,11 @@ class TestBunkRequest:
 class TestSourceFromField:
     """Pin the canonical source_field → "family"/"staff" projection (6→2 after #1142)."""
 
-    def test_manual_returns_staff(self):
-        """'manual' is the admin-UI input channel — admin entry is always staff entry."""
+    def test_manual_returns_family(self):
+        """'manual' is typed in by staff, but it is what the family told them (owner, 2027-01-01)."""
         from bunking.sync.bunk_request_processor.core.models import source_from_field
 
-        assert source_from_field("manual") == "staff"
+        assert source_from_field("manual") == "family"
 
     def test_canonical_family_fields_return_family(self):
         from bunking.sync.bunk_request_processor.core.models import source_from_field

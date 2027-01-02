@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 
 from bunking.logging_config import get_logger
 from bunking.models import Bunk, BunkAssignment, BunkRequest, Person, Session
-from bunking.satisfaction.bucket import MaterialReqRow, compute_material_request_ids
+from bunking.satisfaction.bucket import MaterialReqRow, compute_material_request_ids, is_material_parent_request
 from bunking.satisfaction.predicate import is_request_satisfied
 from bunking.solver.constants import (
     DEFAULT_BUNK_CAPACITY,
@@ -35,6 +35,7 @@ from bunking.sync.bunk_request_processor.shared.constants import (
 # entry here, and all input variations are handled automatically.
 _SOURCEFIELD_TO_STATS_KEY: dict[str, str] = {
     SourceField.BUNK_REQUEST_FORM: "share_bunk_with",
+    SourceField.MANUAL: "manual",
     SourceField.STAFF_NOT_BUNK_WITH: "do_not_share_with",
     SourceField.BUNKING_NOTES: "bunking_notes",
     SourceField.INTERNAL_NOTES: "internal_notes",
@@ -181,6 +182,7 @@ class ValidationStatistics(BaseModel):
     field_stats: dict[str, dict[str, int | float]] = Field(
         default_factory=lambda: {
             "share_bunk_with": {"total": 0, "satisfied": 0, "satisfaction_rate": 0.0},
+            "manual": {"total": 0, "satisfied": 0, "satisfaction_rate": 0.0},
             "do_not_share_with": {"total": 0, "satisfied": 0, "satisfaction_rate": 0.0},
             "bunking_notes": {"total": 0, "satisfied": 0, "satisfaction_rate": 0.0},
             "internal_notes": {"total": 0, "satisfied": 0, "satisfaction_rate": 0.0},
@@ -255,7 +257,7 @@ class ValidationStatistics(BaseModel):
     # the satisfaction loop — only unsatisfied ones appear here.
     priority_unsuccessfuls: list[PriorityUnsuccessful] = Field(default_factory=list)
 
-    # Camper-level two-tier MP coverage (bunk_request_form source only).
+    # Camper-level two-tier MP coverage (the form and what is typed in by hand).
     # mp_campers_total = number of distinct requesters with ≥1 MP request.
     # mp_campers_with_at_least_one_satisfied = campers where ≥1 of their MP requests is satisfied.
     # mp_campers_with_all_satisfied = campers where ALL of their MP requests are satisfied.
@@ -754,7 +756,7 @@ class BunkingValidator:
             # Only consider valid requests (resolved status)
             if request.status in valid_statuses:
                 # Bin by source_field for material vs best-effort parent tracking.
-                # material = bunk_with source_field; best_effort = socialize_with source_field.
+                # material = the form or typed in by hand; best_effort = socialize_with source_field.
                 # Staff binning derived from source_field via source_from_field helper (#1142).
                 raw_source_field = getattr(request, "source_field", None)
                 try:
@@ -778,9 +780,7 @@ class BunkingValidator:
                 # #1664/#1671: a form age-pref suppressed from material_request_ids
                 # is not a material request — drop it from material/alerting (it
                 # becomes an immaterial, uncounted row like socialize_with).
-                is_material = (
-                    raw_source_field == SourceField.BUNK_REQUEST_FORM and (request.id or "") in material_request_ids
-                )
+                is_material = is_material_parent_request(request) and (request.id or "") in material_request_ids
 
                 # Skip requests from campers who have no bunk assignment.
                 # An unassigned requester cannot be evaluated for satisfaction,

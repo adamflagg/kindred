@@ -45,11 +45,6 @@ def test_resolve_source_unknown_field_falls_back_to_family() -> None:
     assert _resolve_source(_req("garbage_value")) == "family"
 
 
-def test_resolve_source_manual_field_returns_staff() -> None:
-    """source_field='manual' is the admin-UI input channel — always staff-entered.
-
-    Manually-created bunk requests (CreateRequestModal) write source_field='manual'
-    as a marker. The 5-CSV-fields → 2-source projection must extend to recognize
-    'manual' as the 6th canonical value, mapping to STAFF.
-    """
-    assert _resolve_source(_req("manual")) == "staff"
+def test_resolve_source_manual_field_returns_family() -> None:
+    """source_field='manual' (CreateRequestModal) is what a family told us, typed in by hand."""
+    assert _resolve_source(_req("manual")) == "family"

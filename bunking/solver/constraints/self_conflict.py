@@ -1,10 +1,13 @@
 """Self-conflict impossibility: a family asked both to bunk with and not to bunk with the same child.
 
-Scope is the family's own input only. A pair where either row came from staff
-(the staff do-not-bunk-with form, an admin-UI manual entry, or AI-parsed staff
-notes — every source the registry files under the STAFF bucket) is not a
-contradiction for the family to resolve, so it is left alone here:
-``staff_separation`` enforces a staff/manual separation, or yields it when it
+Scope is the family's own input only: the form, and what is typed in by hand
+after a call. A "not with" typed in by hand is a ban that stays in force, so of
+such a pair only the other request is flagged.
+
+A pair where either row came from staff (the staff do-not-bunk-with form or
+AI-parsed staff notes — every source the registry files under the STAFF bucket)
+is not a contradiction for the family to resolve, so it is left alone here:
+``staff_separation`` enforces a staff separation, or yields it when it
 would leave the camper no family wish to honor and records the yield; soft
 staff notes are weighed by the objective.
 """
@@ -17,6 +20,7 @@ from bunking.solver.impossibility import (
     ImpossibilityReason,
     register,
 )
+from bunking.sync.bunk_request_processor.shared.constants import SourceField
 
 _OPPOSITE: dict[str, str] = {
     "bunk_with": "not_bunk_with",
@@ -57,6 +61,8 @@ class SelfConflictImpossibility(HardConstraintImpossibility):
             return None  # malformed — MalformedRequestImpossibility owns this
         if _is_staff_sourced(req):
             return None
+        if req.source_field == SourceField.MANUAL and req.request_type == "not_bunk_with":
+            return None  # what the family said last, and a ban: it holds
 
         target_cm_id = req.requested_person_cm_id
         opposite_type = _OPPOSITE[req.request_type]

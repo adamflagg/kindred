@@ -26,7 +26,13 @@ from bunking.pocketbase_batch import (
 )
 from bunking.rbac.dependencies import require_permission
 from bunking.rbac.permissions import Permission
-from bunking.satisfaction.request_registry import is_hard_separation, rule_for, would_downgrade_hard_separation
+from bunking.satisfaction.bucket import is_material_parent_request
+from bunking.satisfaction.request_registry import (
+    is_hard_separation,
+    is_staff_separation,
+    rule_for,
+    would_downgrade_hard_separation,
+)
 from bunking.sync.bunk_request_processor.core.models import (
     BunkRequest,
     RequestStatus,
@@ -43,6 +49,7 @@ from bunking.sync.bunk_request_processor.disposition.first_name_alone import MET
 from bunking.sync.bunk_request_processor.processing.deduplicator import (
     SOURCE_FIELD_PRIORITY,
     Deduplicator,
+    source_priority,
     strongest_first,
     take_apart,
 )
@@ -138,9 +145,22 @@ def _record_id(request: BunkRequest) -> str:
     return request.id
 
 
+def _source_strength(request: BunkRequest) -> int:
+    """source_priority as in the sync merge (#1666), but the form and one typed in by hand tie.
+
+    The form's requests are deleted when that answer is read again, and no answer brings back one typed in by hand, so
+    that one must not take the form's name. A "not bunk with" typed in leads, unless staff declined it.
+    """
+    if request.source_field != SourceField.MANUAL:
+        return SOURCE_FIELD_PRIORITY.get(request.source_field, 0)
+    if request.request_type == RequestType.NOT_BUNK_WITH and request.status != RequestStatus.DECLINED:
+        return source_priority(request.source_field, request.request_type)
+    return SOURCE_FIELD_PRIORITY[SourceField.BUNK_REQUEST_FORM]
+
+
 def _strongest_source_field(kept: BunkRequest, absorbed: list[BunkRequest]) -> str:
-    """The source that counts, by SOURCE_FIELD_PRIORITY as in the sync merge (#1666). A tie goes to the kept one."""
-    return max([kept, *absorbed], key=lambda r: SOURCE_FIELD_PRIORITY.get(r.source_field, 0)).source_field
+    """The source that counts. A tie goes to the kept one."""
+    return max([kept, *absorbed], key=_source_strength).source_field
 
 
 def _own_source_fields(kept: BunkRequest, merged_in: list[BunkRequest], links: SourceLinkRepository) -> list[str]:
@@ -167,7 +187,7 @@ def _sources_left(kept: BunkRequest, own: list[str], still_merged_in: list[BunkR
     left = list(dict.fromkeys([*own, *(field for r in still_merged_in for field in _source_fields(r))]))
     source_field = kept.source_field
     if source_field not in left:
-        source_field = max(left, key=lambda field: SOURCE_FIELD_PRIORITY.get(field, 0))
+        source_field = max(left, key=lambda field: source_priority(field, kept.request_type))
     listed = _source_fields(kept)
     return source_field, [f for f in listed if f in left] + [f for f in left if f not in listed]
 
@@ -216,14 +236,15 @@ def _pick_survivor(chosen: BunkRequest, others: list[BunkRequest], final_type: s
     return chosen, chosen.source_field
 
 
-def _staff_separations(requests: list[BunkRequest]) -> list[BunkRequest]:
-    """The merged requests that are a staff "do not bunk with": a rule for the solver, not a wish."""
+def _separations(requests: list[BunkRequest]) -> list[BunkRequest]:
+    """The merged requests that are a rule for the solver: staff's "do not bunk with", and one typed in by hand for a
+    family."""
     return [r for r in requests if is_hard_separation(r.source_field, r.request_type.value)]
 
 
 def _merged_status(requests: list[BunkRequest], chosen: BunkRequest) -> str:
-    """The status of the request staff chose, but a staff separation that is in force stays in force."""
-    if any(r.status == RequestStatus.RESOLVED for r in _staff_separations(requests)):
+    """The status of the request staff chose, but a separation that is in force stays in force."""
+    if any(r.status == RequestStatus.RESOLVED for r in _separations(requests)):
         return RequestStatus.RESOLVED.value
     return chosen.status.value
 
@@ -234,7 +255,7 @@ def _solver_decides(requests: list[BunkRequest]) -> bool:
     The solver settles that pair itself (parent paramount), so both requests stay (owner, 2026-12-23). It reads
     approved requests only, so with one of them pending or declined there is nothing for it to settle.
     """
-    separations = _staff_separations(requests)
+    separations = [r for r in requests if is_staff_separation(r.source_field, r.request_type.value)]
     others = [r for r in requests if r not in separations]
     targets = {r.requested_cm_id or 0 for r in requests}
     return (
@@ -242,32 +263,34 @@ def _solver_decides(requests: list[BunkRequest]) -> bool:
         and all(r.status == RequestStatus.RESOLVED for r in requests)
         and len(targets) == 1
         and min(targets) > 0
-        and all(
-            r.source_field == SourceField.BUNK_REQUEST_FORM and r.request_type == RequestType.BUNK_WITH for r in others
-        )
+        and all(is_material_parent_request(r) and r.request_type == RequestType.BUNK_WITH for r in others)
     )
 
 
 def _refuse_unsafe_type(requests: list[BunkRequest], chosen: BunkRequest, final_type: str, source_field: str) -> None:
     """Refuse a merge whose result (``final_type`` from ``source_field``, about the chosen target) would weaken a
-    staff separation, or that the solver has no rule for.
+    separation, or that the solver has no rule for.
 
     A separation whose camper was never found (no id, or a negative one) may take the chosen target: naming them is
     what such a merge is for.
     """
-    separations = _staff_separations(requests)
+    separations = _separations(requests)
+    staffs = any(is_staff_separation(r.source_field, r.request_type.value) for r in separations)
+    # Staff's rule stays staff's: as the family's alone it would be gone.
+    holds = (is_staff_separation if staffs else is_hard_separation)(source_field, final_type)
     about_someone_else = any(
         (r.requested_cm_id or 0) > 0 and r.requested_cm_id != chosen.requested_cm_id for r in separations
     )
-    if separations and (about_someone_else or not is_hard_separation(source_field, final_type)):
+    if separations and (about_someone_else or not holds):
         if _solver_decides(requests):
             detail = (
                 "Nothing was changed. Staff want these two kept apart and the camper's family asked for them together, "
                 "so both requests are kept and the solver decides between them. If you don't want one of them, reject it."
             )
         else:
+            whose = "a staff 'do not bunk with'" if staffs else "a 'do not bunk with' the family told us"
             detail = (
-                "This merge would weaken a staff 'do not bunk with', so nothing was changed. "
+                f"This merge would weaken {whose}, so nothing was changed. "
                 "Leave that request on its own and reject the one you don't want."
             )
         raise HTTPException(status_code=400, detail=detail)
@@ -467,7 +490,7 @@ async def merge_requests(
             detail="All requests must be in the same session to merge",
         )
 
-    # Guard: a hard staff/manual "do not bunk with" and a parent's for the same
+    # Guard: a hard staff "do not bunk with" and a family's for the same
     # pair are kept as SEPARATE rows (one speaker, one request, as the sync's
     # join in deduplicator.py) so the hard separation is always preserved.
     # Refuse a manual merge that would collapse them. Staff's own and a staff
@@ -476,7 +499,7 @@ async def merge_requests(
         raise HTTPException(
             status_code=400,
             detail=(
-                "Cannot merge a hard staff/manual 'do not bunk with' request with a "
+                "Cannot merge a hard staff 'do not bunk with' request with a "
                 "parent 'do not bunk with' for the same pair: they are kept "
                 "as separate rows to preserve the hard separation."
             ),

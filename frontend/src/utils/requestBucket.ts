@@ -10,6 +10,7 @@
  */
 export type RequestSourceField =
   | 'bunk_request_form'
+  | 'manual'
   | 'socialize_with'
   | 'staff_not_bunk_with'
   | 'bunking_notes'

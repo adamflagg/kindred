@@ -48,7 +48,7 @@ _SOURCE_FIELD_MAP: dict[str, Literal["family", "staff"]] = {
     SourceField.STAFF_NOT_BUNK_WITH: "staff",
     SourceField.BUNKING_NOTES: "staff",
     SourceField.INTERNAL_NOTES: "staff",
-    SourceField.MANUAL: "staff",
+    SourceField.MANUAL: "family",
 }
 
 
@@ -62,10 +62,11 @@ def source_from_field(source_field: str) -> Literal["family", "staff"]:
         source_field: One of the 6 canonical SourceField values.
 
     Returns:
-        "family" for parent-visible fields (bunk_with, socialize_with).
-        "staff" for staff-entered channels (not_bunk_with, bunking_notes,
-        internal_notes, manual). 'manual' is the admin-UI input channel for
-        CreateRequestModal — admin entry is staff entry by definition.
+        "family" for what the family asks for: the form, the dropdown, and
+        'manual', which staff type in for the family after a call
+        (CreateRequestModal). Staff have no requests of their own there.
+        "staff" for staff's own fields (staff_not_bunk_with, bunking_notes,
+        internal_notes).
 
     Raises:
         ValueError: If source_field is not one of the 6 known values.

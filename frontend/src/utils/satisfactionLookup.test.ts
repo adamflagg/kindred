@@ -220,14 +220,12 @@ describe('resolveBadgeBucket — #1172 centralized-bucket-with-source-field-fall
     expect(result).toEqual({ isMaterialAgePref: false, isStaffBadge: false })
   })
 
-  it('undefined bucket + source_field=manual → S badge (admin-UI staff entry)', () => {
-    // CreateRequestModal writes source_field='manual' for staff-created requests.
-    // Manual entry is staff entry by definition — recognize 'manual' as a 6th
-    // canonical source_field value mapping to STAFF (#1142 stage 4 follow-up).
+  it('undefined bucket + source_field=manual → P badge, as a line of the form', () => {
+    // CreateRequestModal writes source_field='manual' for what a family told us.
     const result = resolveBadgeBucket(undefined, {
       source_field: 'manual',
       request_type: 'age_preference',
     })
-    expect(result).toEqual({ isMaterialAgePref: false, isStaffBadge: true })
+    expect(result).toEqual({ isMaterialAgePref: true, isStaffBadge: false })
   })
 })

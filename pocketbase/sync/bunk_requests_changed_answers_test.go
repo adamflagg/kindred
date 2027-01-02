@@ -107,6 +107,37 @@ func TestBunkRequestsSync_AClearedAnswerTakesItsRequestsAlong(t *testing.T) {
 	}
 }
 
+// What a family told us, typed in by hand, outlives every upload (owner, 2027-01-01). The form named the same
+// friend, so the processor put the form's request in front of it. When the family empties the form, only the
+// form's goes: the one typed in has a row of its own, and is shown again.
+func TestBunkRequestsSync_AnUploadNeverTakesARequestTypedInByHand(t *testing.T) {
+	t.Parallel()
+	for name, form := range map[string]string{"other words": "Harriet Ramaswamy", "emptied": ""} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newUploadFixture(t)
+			f.importCSV(t, newerCSV)
+			seedZombieBR(t, f.app, uploadStaysCM, uploadYear, "manual", []string{"manual"})
+			saveRec(t, f.app, "bunk_requests", map[string]any{
+				"requester_id": uploadStaysCM, "year": uploadYear, "source_field": "bunk_request_form",
+				"source_fields": []string{"bunk_request_form", "manual"}, "staff_touched": true,
+				"metadata": map[string]any{"merged_sources": []map[string]any{
+					{"source_field": "bunk_request_form"}, {"source_field": "manual"},
+				}},
+			})
+
+			words := f.answer(t, uploadStaysCM, "bunk_request_form").GetString("content")
+			f.importCSV(t, strings.Replace(newerCSV, words, form, 1))
+
+			left := map[string]int{"manual": 1, "bunk_request_form": 1} // the processor replaces it when it reads the words
+			if form == "" {
+				left["bunk_request_form"] = 0
+			}
+			f.wantRequests(t, "after the form came with "+name, uploadStaysCM, left)
+		})
+	}
+}
+
 // Once the camper's summer is over its requests are the record of it, and an answer often goes blank
 // then only because the family signed up for something else. So a blank cell takes the answer along, as the
 // words always follow the file (owner, 2026-12-27), but no request after the camper's session has ended

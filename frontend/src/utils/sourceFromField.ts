@@ -6,9 +6,11 @@
  *
  * This is the authoritative 6→2 mapping that makes RequestSource a
  * deterministic projection of source_field rather than an independent axis.
- * See issue #1142 for context. 'manual' is the admin-UI input channel
- * (CreateRequestModal) — admin entry is staff entry by definition.
+ * See issue #1142 for context. 'manual' is what a family told us, typed in
+ * by hand (CreateRequestModal): it is the family's, never staff's.
  */
+
+import { SourceField } from '../types/sourceField'
 
 type RequestSource = 'family' | 'staff'
 
@@ -18,8 +20,15 @@ const SOURCE_FIELD_MAP: Readonly<Record<string, RequestSource>> = {
   staff_not_bunk_with: 'staff',
   bunking_notes: 'staff',
   internal_notes: 'staff',
-  manual: 'staff',
+  manual: 'family',
 }
+
+/**
+ * Whether it is the family's own words, on the form or typed in by hand: what counts as a material parent request
+ * (`is_material_parent_request` in Python). The dropdown is the family's too, but is not counted.
+ */
+export const isFamilysWords = (sourceField: string | null | undefined): boolean =>
+  sourceField === SourceField.BUNK_REQUEST_FORM || sourceField === SourceField.MANUAL
 
 /**
  * Derive RequestSource from a source_field value.

@@ -91,22 +91,22 @@ EXPECTED: dict[tuple[str, str], tuple[RequestBucket, bool, SolverRule, str | Non
         "internal_notes",
     ),
     (SourceField.MANUAL, RequestType.BUNK_WITH.value): (
-        RequestBucket.STAFF,
+        RequestBucket.MATERIAL_PARENT,
         True,
-        SolverRule.SOFT,
-        None,
+        SolverRule.HARD_MSO,
+        "share_bunk_with",
     ),
     (SourceField.MANUAL, RequestType.NOT_BUNK_WITH.value): (
-        RequestBucket.STAFF,
+        RequestBucket.MATERIAL_PARENT,
         True,
         SolverRule.HARD_MNT,
-        None,
+        "do_not_share_with",
     ),
     (SourceField.MANUAL, RequestType.AGE_PREFERENCE.value): (
-        RequestBucket.STAFF,
+        RequestBucket.MATERIAL_PARENT,
         True,
-        SolverRule.SOFT,
-        None,
+        SolverRule.HARD_MSO,
+        "share_bunk_with",
     ),
 }
 
@@ -183,7 +183,7 @@ class _StubConfig:
 
 # Per-combo expected default multiplier, keyed by the weight_key suffix from
 # EXPECTED. Mirrors the fallback defaults the solver and the objective
-# evaluator had hardcoded; None suffix (manual, socialize) → neutral 1.0.
+# evaluator had hardcoded; None suffix (socialize) → neutral 1.0.
 _DEFAULT_BY_SUFFIX: dict[str | None, float] = {
     "share_bunk_with": 1.75,
     "do_not_share_with": 1.5,
@@ -231,10 +231,11 @@ def test_weight_for_off_axis_combo_raises() -> None:
         weight_for(SourceField.SOCIALIZE_WITH, RequestType.BUNK_WITH.value, _StubConfig())  # type: ignore[arg-type]
 
 
-def test_weight_for_manual_is_neutral() -> None:
-    """manual rows are in the registry but have no weight_key → 1.0 (today's behavior)."""
+def test_typed_in_by_hand_weighs_the_same_as_the_form() -> None:
+    """What a family told us counts like a line of their form (owner, 2027-01-01)."""
+    config: Any = _StubConfig({"objective.source_multipliers.share_bunk_with": 3.0})
     for rtype in (RequestType.BUNK_WITH.value, RequestType.NOT_BUNK_WITH.value, RequestType.AGE_PREFERENCE.value):
-        assert weight_for(SourceField.MANUAL, rtype, _StubConfig()) == 1.0  # type: ignore[arg-type]
+        assert weight_for(SourceField.MANUAL, rtype, config) == weight_for(SourceField.BUNK_REQUEST_FORM, rtype, config)
 
 
 def test_weight_defaults_match_evaluator_fallbacks() -> None:
@@ -262,6 +263,7 @@ def test_every_weight_key_has_a_default() -> None:
 
 
 from types import SimpleNamespace
+from typing import Any
 
 from bunking.satisfaction.request_registry import (
     is_hard_separation,
@@ -298,10 +300,11 @@ class TestWouldDowngradeHardSeparation:
             is True
         )
 
-    def test_parent_plus_manual_nbw_downgrades(self):
-        assert would_downgrade_hard_separation([_r(SourceField.BUNK_REQUEST_FORM), _r(SourceField.MANUAL)]) is True
+    def test_the_form_and_one_typed_in_by_hand_no_downgrade(self):
+        """Both are the family's, and the merged request has the source of the one typed in: it stays a rule."""
+        assert would_downgrade_hard_separation([_r(SourceField.BUNK_REQUEST_FORM), _r(SourceField.MANUAL)]) is False
 
-    @pytest.mark.parametrize("hard", [SourceField.STAFF_NOT_BUNK_WITH, SourceField.MANUAL])
+    @pytest.mark.parametrize("hard", [SourceField.STAFF_NOT_BUNK_WITH])
     @pytest.mark.parametrize("note", [SourceField.BUNKING_NOTES, SourceField.INTERNAL_NOTES])
     def test_staffs_own_and_a_staff_note_no_downgrade(self, hard, note):
         """Both are staff's, and the merged request has the source of the hard one: it stays a rule."""
@@ -317,8 +320,9 @@ class TestWouldDowngradeHardSeparation:
             is False
         )
 
-    def test_two_hard_nbw_no_downgrade(self):
-        assert would_downgrade_hard_separation([_r(SourceField.STAFF_NOT_BUNK_WITH), _r(SourceField.MANUAL)]) is False
+    def test_staffs_and_one_typed_in_by_hand_downgrades(self):
+        """Both are rules, but one is staff's and one the family's: they stay two."""
+        assert would_downgrade_hard_separation([_r(SourceField.STAFF_NOT_BUNK_WITH), _r(SourceField.MANUAL)]) is True
 
     def test_single_request_no_downgrade(self):
         assert would_downgrade_hard_separation([_r(SourceField.STAFF_NOT_BUNK_WITH)]) is False

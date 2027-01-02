@@ -35,6 +35,13 @@ describe('partitionRequestsBySource', () => {
     expect(parent).toEqual([r])
   })
 
+  it('routes one typed in by hand to parent: the family told us', () => {
+    const r = row({ source_field: SourceField.MANUAL })
+    const { parent, staff } = partitionRequestsBySource([r])
+    expect(parent).toEqual([r])
+    expect(staff).toEqual([])
+  })
+
   it('routes age_preference of any source_field to age', () => {
     const a = row({
       request_type: 'age_preference',

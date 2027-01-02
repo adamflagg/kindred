@@ -159,7 +159,7 @@ export default function CreateRequestModal({
       request_type: BunkRequestsRequestTypeOptions[requestType],
       status: BunkRequestsStatusOptions.resolved, // Manually created requests go directly to resolved
       confidence_score: 1.0, // Full confidence for manual entries
-      source_field: 'manual', // Required field - identifies this as a staff-created request
+      source_field: 'manual', // Required field: what a family told us, typed in by hand
       original_text: `Manually created ${requestTypeLabel(requestType)} request`,
       parse_notes: notes || 'Created through admin interface',
       is_active: true, // Manually created requests are active

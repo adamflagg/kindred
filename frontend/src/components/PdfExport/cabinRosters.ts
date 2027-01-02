@@ -65,7 +65,9 @@ function familySource(r: RosterRequestRow): SourceFieldValue | undefined {
     r.source_field,
     ...(Array.isArray(r.source_fields) ? r.source_fields : []),
   ]
-  return [SourceField.BUNK_REQUEST_FORM, SourceField.SOCIALIZE_WITH].find((s) => all.includes(s))
+  return [SourceField.BUNK_REQUEST_FORM, SourceField.MANUAL, SourceField.SOCIALIZE_WITH].find((s) =>
+    all.includes(s)
+  )
 }
 
 // The reasons matching gives for a decline. Any other reason on a declined request is a leftover from before staff

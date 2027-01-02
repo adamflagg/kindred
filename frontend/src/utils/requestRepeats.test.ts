@@ -55,10 +55,11 @@ describe('findRepeatedRequest', () => {
     ['bunk_request_form', 'socialize_with', true],
     ['staff_not_bunk_with', 'bunking_notes', true],
     ['internal_notes', 'bunking_notes', true],
-    ['manual', 'internal_notes', true],
+    ['manual', 'bunk_request_form', true],
     ['bunk_request_form', 'staff_not_bunk_with', false],
     ['bunking_notes', 'bunk_request_form', false],
-    ['manual', 'bunk_request_form', false],
+    ['manual', 'internal_notes', false],
+    ['manual', 'staff_not_bunk_with', false],
   ])('%s beside %s: a repeat = %s', async (sourceField, other, repeats) => {
     getFullList.mockResolvedValue([stored('b', { source_field: other })])
     const found = await findRepeatedRequest({ ...wanted, sourceField })

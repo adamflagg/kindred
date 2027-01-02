@@ -283,7 +283,8 @@ class RequestRepository:
     def delete_from_answer(self, requester_cm_id: int, source_field: str, year: int) -> int:
         """Delete every request made from one camper's answer to one question, in any session.
 
-        One staff made by hand stays, on its own or merged into another (isHandMadeBunkRequest in
+        One typed in by hand stays, on its own or when staff merged it into another. Behind one the sync itself
+        put in front of it, it comes back when that one goes (isHandMadeBunkRequest in
         pocketbase/sync/bunk_requests.go). Raises when a request cannot be read or deleted.
 
         Returns:
@@ -298,7 +299,9 @@ class RequestRepository:
         )
         deleted = 0
         for row in rows:
-            if SourceField.MANUAL in (getattr(row, "source_fields", None) or []):
+            if SourceField.MANUAL in (getattr(row, "source_fields", None) or []) and not self._keeps_typed_in_apart(
+                row
+            ):
                 continue
             requests.delete(row.id)
             deleted += 1
@@ -423,6 +426,12 @@ class RequestRepository:
                 if source.get("source_field") == SourceField.SOCIALIZE_WITH:
                     return row, str(source.get("age_preference") or "")
         return None, ""
+
+    def _keeps_typed_in_apart(self, row: Any) -> bool:
+        """Whether the sync put this one in front of a request typed in by hand, which still has its own row."""
+        metadata = self._metadata(row)
+        joined = {source.get("source_field") for source in metadata.get("merged_sources") or []}
+        return row.source_field != SourceField.MANUAL and SourceField.MANUAL in joined and "merged_from" not in metadata
 
     def _is_staff_work(self, row: Any) -> bool:
         """Whether staff edited, made, merged or split the request by hand (isStaffWork in

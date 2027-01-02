@@ -209,12 +209,20 @@ describe('buildCabinRosters', () => {
     ).toEqual([])
   })
 
+  it('has what the family told us, typed in by hand, and never whom to keep apart', () => {
+    const asker = camper('Pilar Birdsong', 'G-1')
+    const other = camper('Quiana Voss', 'G-1')
+    const typedIn = friend(asker, other, { source_field: 'manual' })
+    const apart = friend(asker, other, { source_field: 'manual', request_type: 'not_bunk_with' })
+    expect(lines([typedIn, apart], [asker, other])).toHaveLength(1)
+  })
+
   it("keeps a family's request that staff merged into one of their own", () => {
     const asker = camper('Pilar Birdsong', 'G-1')
     const other = camper('Quiana Voss', 'G-1')
     const merged = friend(asker, other, {
-      source_field: 'manual',
-      source_fields: ['manual', 'bunk_request_form'],
+      source_field: 'bunking_notes',
+      source_fields: ['bunking_notes', 'bunk_request_form'],
     })
     const preference = request(asker, {
       request_type: 'age_preference',

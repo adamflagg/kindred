@@ -15,6 +15,7 @@ from bunking.sync.bunk_request_processor.data.repositories import RequestReposit
 from tests.integration.pocketbase.conftest import ScratchPocketBase
 from tests.integration.pocketbase.test_request_saves_are_atomic import SESSION, YEAR, Camper
 from tests.unit.sync.bunk_request_processor.test_one_request import (
+    BY_HAND,
     DROPDOWN,
     FORM,
     INTERNAL,
@@ -25,6 +26,7 @@ from tests.unit.sync.bunk_request_processor.test_one_request import (
     _first_name_alone,
     age,
     apart,
+    ask,
     night,
 )
 
@@ -387,3 +389,17 @@ async def test_a_note_comes_back_when_staff_say_the_field_means_somebody_else(
     assert rows[NOTES].requestee_id == 1002
     assert rows[STAFF_NOT].source_fields == [STAFF_NOT]
     assert camper.links() == {(STAFF_NOT, STAFF_NOT, True), (NOTES, NOTES, True)}
+
+
+async def test_a_friend_typed_in_by_hand_is_back_when_the_form_no_longer_names_them(camper: JoinedCamper) -> None:
+    """The form is emptied, or read again with other words: its request goes, and what the family told us stays."""
+    typed_in = ask(BY_HAND)
+    typed_in.requester_cm_id, typed_in.session_cm_id, typed_in.year = camper.cm_id, SESSION, YEAR
+    RequestRepository(camper.pb).create(typed_in)
+    camper.pb.collection("bunk_requests").update(str(typed_in.id), {"staff_touched": True})
+    camper.night(ask(FORM))
+    assert camper.shown() == {FORM: (*MATCHED, 0.9)}
+
+    camper.answer_goes(FORM)
+
+    assert camper.shown() == {BY_HAND: (*MATCHED, 0.9)}

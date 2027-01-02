@@ -47,6 +47,7 @@ from bunking.sync.bunk_request_processor.core.models import RequestType
 from .age_preference import add_age_preference_satisfaction_vars
 from .base import SolverContext
 from .bunk_requests import get_or_create_request_sat_var
+from .staff_separation import planned_yields
 
 if TYPE_CHECKING:
     from ortools.sat.python import cp_model
@@ -148,6 +149,14 @@ def add_must_satisfy_one_request_constraints(ctx: SolverContext) -> None:
     if mp_age_requests_by_person:
         age_forcing_indicators_by_req_id = add_age_preference_satisfaction_vars(ctx, mp_age_requests_by_person)
 
+    # A ban typed in by hand that gives way so another camper keeps one family request can't be what its own camper must
+    # have, so every rule below counts without it.
+    yields = planned_yields(ctx)
+    gave_way: dict[int, list[DirectBunkRequest]] = {}
+    for cm_id, own in mp_bunk_requests_by_person.items():
+        gave_way[cm_id] = [r for r in own if r.id in yields]
+        mp_bunk_requests_by_person[cm_id] = [r for r in own if r.id not in yields]
+
     # Step 3: per-camper, build bunk-request forcing vars inline and combine
     # with age-preference forcing indicators. Add the hard constraint.
     constraints_added = 0
@@ -174,9 +183,24 @@ def add_must_satisfy_one_request_constraints(ctx: SolverContext) -> None:
             ctx.parent_nbw_yields.append(parent_yield)
             continue
 
+        # When nothing but what gave way was there, this camper's must-satisfy-one goes with it.
+        kept = mp_bunk_requests_by_person.get(person_cm_id, [])
+        gone = gave_way.get(person_cm_id, [])
+        if gone and not kept and person_cm_id not in mp_age_requests_by_person:
+            ctx.parent_nbw_yields += [
+                {
+                    "nbw_request_id": r.id,
+                    "subject_cm": person_cm_id,
+                    "target_cm": r.requested_person_cm_id,
+                    **yields[r.id],
+                }
+                for r in gone
+            ]
+            continue
+
         forcing_vars: list[cp_model.IntVar] = []
 
-        for r in mp_bunk_requests_by_person.get(person_cm_id, []):
+        for r in kept:
             sat_var = get_or_create_request_sat_var(ctx, r)
             if sat_var is not None:
                 forcing_vars.append(sat_var)

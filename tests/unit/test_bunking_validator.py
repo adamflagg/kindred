@@ -3758,3 +3758,21 @@ def test_only_the_impossible_requests_the_plan_met_are_listed(source_field: str)
         impossible_request_ids={"met", "unmet"},
     )
     assert result.statistics.impossible_requests_met == ["met"]
+
+
+@pytest.mark.parametrize("request_type", ["bunk_with", "not_bunk_with"])
+def test_a_request_typed_in_by_hand_is_the_familys(request_type):
+    """It counts as a line of the form does, and has a line of its own under "Details by request source"."""
+    result = BunkingValidator().validate_bunking(
+        session=_mock_session(cm_id="10000001", name="Test Session"),
+        bunks=[_mock_bunk("30001")],
+        assignments=[_mock_assignment("20001", "30001"), _mock_assignment("20002", "30001")],
+        persons=[_mock_person("20001"), _mock_person("20002")],
+        requests=[_mock_request("20001", "20002", SourceField.MANUAL, "family", request_type=request_type, id="typed")],
+    )
+    stats = result.statistics
+    met = int(request_type == "bunk_with")
+    assert (stats.material_parent_requests, stats.satisfied_material_parent_requests) == (1, met)
+    assert stats.staff_requests == 0
+    assert (stats.mp_campers_total, stats.mp_campers_with_at_least_one_satisfied) == (1, met)
+    assert stats.field_stats["manual"]["total"] == 1

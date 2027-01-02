@@ -135,6 +135,17 @@ describe('SolverProgressModal staff keep-aparts that were not kept', () => {
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['', 'Done'])
   })
 
+  it("does not call it staff's when a family asked for one of them", () => {
+    show({
+      staff_keep_aparts_broken: [
+        { names: ['Pilar Birdsong', 'Odette Fairweather'], cabin: 'G-2', askedByFamily: true },
+        { names: ['Tariq Castellanos', 'Bruno Rook'], cabin: 'B-5' },
+      ],
+    })
+    expect(screen.getByText('2 keep-aparts not kept')).toBeInTheDocument()
+    expect(screen.getByText('Saved, but 2 keep-aparts were not kept.')).toBeInTheDocument()
+  })
+
   it('says one keep-apart, not one keep-aparts', () => {
     show({
       staff_keep_aparts_broken: [{ names: ['Pilar Birdsong', 'Odette Fairweather'], cabin: 'G-2' }],

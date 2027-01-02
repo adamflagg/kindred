@@ -596,7 +596,7 @@ func readSharersAgain(app core.App, requests []*core.Record, key answerKey, year
 
 // withdrawAnswer deletes a cleared answer and the requests made from it, together: a request left
 // behind would still be placed by, with no answer to check it against. Staff's edits of those requests
-// go too (owner, 2026-12-23). One staff made by hand stays, as in the sweeps.
+// go too (owner, 2026-12-23). One typed in by hand stays, as in the sweeps.
 //
 // It also runs with no answer row left, for the requests of an answer cleared before this rule, or
 // cleared while the processor was still reading it.
@@ -919,7 +919,7 @@ func (s *BunkRequestsSync) purgeOrphanedRequests(year int) (map[int]bool, error)
 }
 
 // enrolledThisYear is the one retention rule both request sweeps share: a
-// request staff made by hand is kept only while its camper has an active
+// request typed in by hand is kept only while its camper has an active
 // enrollment (status_id = 2, the solver's "active enrolled") in any session of
 // the year, and is swept with the rest once they do not. A camper's absence
 // from the CSV says nothing about a hand-made request, enrollment does.
@@ -998,7 +998,7 @@ func findZombieBRPersonIDs(csvPersonIDs, obrPersonIDs map[int]bool, brRequesterI
 
 // purgeZombieBRs deletes BRs whose requesters have no OBRs and are not in the CSV.
 // This runs AFTER the OBR-based purge to catch BRs that survived because their OBRs
-// were already deleted in a prior purge cycle. Requests staff made by hand are kept
+// were already deleted in a prior purge cycle. Requests typed in by hand are kept
 // while the camper is enrolled this year (see enrolledThisYear), and every request of a camper whose
 // summer is over (withSummerAhead).
 func (s *BunkRequestsSync) purgeZombieBRs(year int, obrPersonIDs map[int]bool) error {
@@ -1067,14 +1067,16 @@ func (s *BunkRequestsSync) purgeZombieBRs(year int, obrPersonIDs map[int]bool) e
 }
 
 // manualSourceField is the source_field the request-review UI's create modal
-// (CreateRequestModal) writes for a request staff entered by hand. It mirrors
+// (CreateRequestModal) writes for what a family told us, typed in by hand. It mirrors
 // SourceField.MANUAL in the Python pipeline.
 const manualSourceField = "manual"
 
 // isHandMadeBunkRequest reports whether a bunk_requests row is, or absorbed, a
-// request staff made by hand. source_field is "manual" for a hand-made row, and
+// request typed in by hand. source_field is "manual" for a hand-made row, and
 // a merged row lists every contributing channel in source_fields, so a merge
-// that swallowed a hand-made request still counts. staff_touched is NOT used:
+// that swallowed a hand-made request still counts. One that the processor put in
+// front of a hand-made request does not: that one keeps a row of its own, which
+// is shown again when this one goes (freeMerged). staff_touched is NOT used:
 // it also flips when staff merely edit an AI-derived row, which is not a
 // hand-made request.
 func isHandMadeBunkRequest(br *core.Record) bool {
@@ -1087,12 +1089,21 @@ func isHandMadeBunkRequest(br *core.Record) bool {
 		// than delete possible staff work.
 		return true
 	}
-	for _, f := range fields {
-		if f == manualSourceField {
-			return true
-		}
+	return slices.Contains(fields, manualSourceField) && !keepsTypedInApart(br)
+}
+
+// keepsTypedInApart reports whether the processor, and not staff, joined a hand-made request to this one:
+// its answer is listed in merged_sources, and no staff merge (merged_from) is noted.
+func keepsTypedInApart(br *core.Record) bool {
+	metadata := requestMetadata(br)
+	if _, merged := metadata["merged_from"]; merged {
+		return false
 	}
-	return false
+	sources, _ := metadata["merged_sources"].([]any)
+	return slices.ContainsFunc(sources, func(source any) bool {
+		from, _ := source.(map[string]any)
+		return from["source_field"] == manualSourceField
+	})
 }
 
 // hasCell reports whether the row has a cell for the column, by getColumn's matching. The file may

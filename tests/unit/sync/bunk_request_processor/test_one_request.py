@@ -433,7 +433,7 @@ def _touched(status: str) -> dict[str, Any]:
 @pytest.mark.parametrize("status", ["declined", "resolved", "pending"])
 @pytest.mark.parametrize(
     ("kind", "field"),
-    [(WITH, NOTES), (WITH, BY_HAND), (NOT_WITH, NOTES), (NOT_WITH, STAFF_NOT), (NOT_WITH, BY_HAND)],
+    [(WITH, NOTES), (NOT_WITH, NOTES), (NOT_WITH, STAFF_NOT)],
 )
 def test_a_later_note_changes_nothing_about_a_request_staff_worked_on(
     kind: RequestType, status: str, field: str

@@ -100,7 +100,7 @@ class TestStaffSeparationsBroken:
         persons, bunks = _two_cabins()
         requests = [
             _staff_apart("ab", A, B),
-            _staff_apart("ba", B, A, "manual"),
+            _staff_apart("ba", B, A),
             make_request("wish", requester=B, requestee=A),
         ]
 
@@ -108,12 +108,13 @@ class TestStaffSeparationsBroken:
 
         assert [(p["subject_cm"], p["target_cm"]) for p in _broken(output)] == [(A, B)]
 
-    def test_only_staff_rules_count(self, config: Any) -> None:
-        """One cabin, so all four pairs share it. A family's do-not-bunk and a note's hint are not staff rules."""
+    def test_only_rules_count(self, config: Any) -> None:
+        """One cabin, so all four pairs share it. The form's do-not-bunk and a note's hint are no rules. One typed in
+        by hand is, and the list says that the family asked for it."""
         persons = [make_person(cm) for cm in (1, 2, 3, 4, 5)]
         requests = [
             _staff_apart("form", 1, 2),
-            _staff_apart("manual", 1, 3, "manual"),
+            _staff_apart("typed in", 1, 3, "manual"),
             _staff_apart("family", 1, 4, "bunk_request_form"),
             _staff_apart("note", 1, 5, "bunking_notes"),
         ]
@@ -124,6 +125,25 @@ class TestStaffSeparationsBroken:
             (1, 2, "G-1"),
             (1, 3, "G-1"),
         ]
+        assert [p.get("asked_by_family") for p in _broken(output)] == [None, True]
+
+    def test_a_pair_staff_and_the_family_ask_for_is_staffs(self, config: Any) -> None:
+        persons = [make_person(cm) for cm in (1, 2)]
+        requests = [_staff_apart("typed in", 1, 2, "manual"), _staff_apart("form", 2, 1)]
+
+        output = _solve(make_input(persons, [make_bunk(2001, name="G-1")], requests), config)
+
+        assert ["asked_by_family" in p for p in _broken(output)] == [False]
+
+    def test_one_typed_in_that_gave_way_is_named_once(self, config: Any) -> None:
+        """Each of the two is its family's only request. It is in this list, so not also among the parents'."""
+        persons, bunks = _two_cabins()
+        requests = [_staff_apart("typed in", A, B, "manual"), make_request("wish", requester=B, requestee=A)]
+
+        output = _solve(make_input(persons, bunks, requests), config)
+
+        assert [p["protected_camper_cm"] for p in _broken(output)] == [B]
+        assert output.stats["request_validation"]["parent_nbw_yielded"] == []
 
     def test_a_pair_staff_locked_into_a_cabin_is_not_the_solvers_doing(self, config: Any) -> None:
         persons, bunks = _two_cabins()

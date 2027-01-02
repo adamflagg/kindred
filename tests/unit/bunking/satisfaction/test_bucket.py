@@ -30,8 +30,8 @@ class TestClassifyRequest:
             ("staff_not_bunk_with", RequestBucket.STAFF),
             ("bunking_notes", RequestBucket.STAFF),
             ("internal_notes", RequestBucket.STAFF),
-            # Admin-UI source: registry classifies it as STAFF (previously raised — see PR 2).
-            ("manual", RequestBucket.STAFF),
+            # Typed in by hand: what the family told us.
+            ("manual", RequestBucket.MATERIAL_PARENT),
         ],
     )
     def test_known_source_fields_map_to_buckets(self, source_field: str, expected_bucket: RequestBucket) -> None:
@@ -190,16 +190,20 @@ class TestComputeMaterialRequestIds:
         }
         assert compute_material_request_ids(reqs, set()) == {"a"}
 
-    def test_manual_request_does_not_suppress(self) -> None:
+    def test_typed_in_friend_suppresses_as_the_forms_does(self) -> None:
         reqs = {
             1: [
                 _req("a", "age_preference", "bunk_request_form", requested=None),
                 _req("b", "bunk_with", "manual"),
             ]
         }
-        # manual is STAFF bucket → not material-parent, so "b" is excluded.
-        # "a" stays material because manual never suppresses.
-        assert compute_material_request_ids(reqs, set()) == {"a"}
+        assert compute_material_request_ids(reqs, set()) == {"b"}
+        assert compute_material_request_ids(reqs, {"b"}) == {"a", "b"}
+
+    def test_typed_in_age_pref_is_material_until_a_real_request_can_be_met(self) -> None:
+        age = _req("a", "age_preference", "manual", requested=None)
+        assert compute_material_request_ids({1: [age]}, set()) == {"a"}
+        assert compute_material_request_ids({1: [age, _req("b", "bunk_with", "bunk_request_form")]}, set()) == {"b"}
 
     def test_socialize_with_age_pref_immaterial_regardless(self) -> None:
         reqs = {1: [_req("a", "age_preference", "socialize_with", requested=None)]}

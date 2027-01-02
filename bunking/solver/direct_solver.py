@@ -60,6 +60,7 @@ from .observability import (
     _build_stats_dict,
     _count_constraint_types,
 )
+from .typed_in_order import typed_in_after_the_form
 from .working_set import reduce_to_working_set
 
 if TYPE_CHECKING:
@@ -213,7 +214,7 @@ class DirectBunkingSolver:
         # Track campers whose entire MP request set was impossible — populated by
         # parent_paramount's hard constraint pass; surfaced post-solve into stats.
         self.mp_set_entirely_impossible: list[int] = []
-        # Hard staff/manual not_bunk_with yields (#1541) — separations relaxed to
+        # Hard not_bunk_with (staff's, or typed in by hand) yields (#1541) — separations relaxed to
         # protect a parent-paramount MSO. Populated by add_staff_separation_constraints;
         # surfaced post-solve into request_validation_summary["staff_nbw_yielded"].
         self.staff_nbw_yields: list[dict[str, Any]] = []
@@ -551,7 +552,7 @@ class DirectBunkingSolver:
         # Uses extracted constraint module - debug check is internal
         add_must_satisfy_one_request_constraints(self._build_solver_context())
 
-        # 10b. Hard staff/manual not_bunk_with separation (#1541), with the
+        # 10b. Hard not_bunk_with (staff's, or typed in by hand) separation (#1541), with the
         # parent-paramount MSO carve-out. Runs after parent_paramount so the
         # must-satisfy-one set is conceptually settled.
         add_staff_separation_constraints(self._build_solver_context())
@@ -696,8 +697,9 @@ class DirectBunkingSolver:
             # Stable sort by is_first_requested DESC — True (1) before
             # False (0), insertion order preserved among ties.
             request_satisfactions.sort(key=lambda x: x[0].is_first_requested, reverse=True)
+            in_order = typed_in_after_the_form(request_satisfactions, lambda x: x[0].source_field)
 
-            for i, (request, satisfied_var) in enumerate(request_satisfactions):
+            for i, (request, satisfied_var) in enumerate(in_order):
                 base_weight = float(BASE_REQUEST_WEIGHT)
                 # Apply source field multiplier based on CSV fields
                 source_multiplier = self._get_csv_field_multiplier(request)
@@ -1622,9 +1624,9 @@ class DirectBunkingSolver:
         # #1669: parent_nbw_yields are intentionally co-placed (Stream C, #1667),
         # so a yielded NBW must not read as an unmet material-parent request.
         # Excluding them keeps mp_constraint_bug_signal a true "hard constraint
-        # failed to bind" alarm and stops mp_*_total inflation. Staff NBW yields
-        # classify as STAFF (never in material_request_ids), so no exclusion needed.
-        yielded_request_ids: set[str] = {y["nbw_request_id"] for y in self.parent_nbw_yields}
+        # failed to bind" alarm and stops mp_*_total inflation. So is a yielded
+        # "not with" typed in by hand: it is a hard separation and the family's own.
+        yielded_request_ids: set[str] = {y["nbw_request_id"] for y in (*self.parent_nbw_yields, *self.staff_nbw_yields)}
 
         # AG-session age_preference requests are possible and material but have
         # no solver representation by design — AG cabin membership is
@@ -1756,7 +1758,7 @@ class DirectBunkingSolver:
         self.request_validation_summary["mp_set_entirely_impossible_count"] = len(self.mp_set_entirely_impossible)
         self.request_validation_summary["mp_set_entirely_impossible_cm_ids"] = list(self.mp_set_entirely_impossible)
 
-        # Hard staff/manual not_bunk_with separations that yielded to a parent-paramount
+        # Hard not_bunk_with (staff's, or typed in by hand) separations that yielded to a parent-paramount
         # MSO (#1541) — populated at add_constraints time; surfaced for Stream B (#1638).
         self.request_validation_summary["staff_nbw_yielded_count"] = len(self.staff_nbw_yields)
         self.request_validation_summary["staff_nbw_yielded"] = list(self.staff_nbw_yields)
@@ -1767,11 +1769,14 @@ class DirectBunkingSolver:
 
         # Parent NBW yields (#1638 Stream C) — sole-MP parent separations that
         # yielded to a sole-MP parent bunk_with. Planned at add_constraints time; only the pairs
-        # the final cabins put together are reported, since break-glass can still keep one apart.
+        # the final cabins put together are reported, since break-glass can still keep one apart. One typed in by
+        # hand is a hard separation, so it is named above already.
+        named_above = {y["nbw_request_id"] for y in self.staff_nbw_yields}
         parent_nbw_yielded = [
             y
             for y in self.parent_nbw_yields
-            if y["subject_cm"] in person_to_bunk
+            if y["nbw_request_id"] not in named_above
+            and y["subject_cm"] in person_to_bunk
             and person_to_bunk[y["subject_cm"]] == person_to_bunk.get(y["target_cm"])
         ]
         self.request_validation_summary["parent_nbw_yielded_count"] = len(parent_nbw_yielded)
