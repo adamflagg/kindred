@@ -115,6 +115,11 @@ logger = get_logger(__name__)
 _TRACE_KEY_CACHE_SENTINEL = "_trace_key_cache"
 
 
+def _trace_request_key(request: BunkRequest) -> tuple[int, int | None, str, str]:
+    """One request in the debug traces: whose, about whom, the name, and the answer it came from."""
+    return request.requester_cm_id, request.requested_cm_id, request.requested_name or "", request.source_field
+
+
 def _get_trace_key(parse_result: ParseResult) -> str:
     """Extract the original_request_id trace key from a ParseResult.
 
@@ -1556,7 +1561,7 @@ class RequestOrchestrator:
         resolved_requests = self.conflict_detector.apply_conflict_resolution(resolved_requests, conflict_result)
 
         # Create bunk requests (skipped in dry_run mode)
-        deduped_keys: set[tuple[int, int | None, str]] = set()
+        deduped_keys: set[tuple[int, int | None, str, str]] = set()
         if dry_run:
             logger.info("=== Skipping Bunk Request Creation (dry_run=True) ===")
             created_requests: list[Any] = []
@@ -1576,19 +1581,21 @@ class RequestOrchestrator:
         else:
             resolution_results_for_trace = list(resolution_results)
 
-        # Build a map from (requester_cm_id, requested_cm_id, target_name) to created BunkRequest for trace linking
-        # Key includes requested_cm_id to avoid collisions when different targets share the same name (#788)
-        created_by_key: dict[tuple[int, int | None, str], Any] = {}
+        # Build a map from (requester_cm_id, requested_cm_id, target_name, source_field) to created BunkRequest for trace
+        # linking. Key includes requested_cm_id to avoid collisions when different targets share the same name (#788).
+        # An answer hidden behind another one links to that one's request.
+        created_by_key: dict[tuple[int, int | None, str, str], Any] = {}
         if self.trace_collector.enabled:
             for req in created_requests:
-                req_key = (req.requester_cm_id, req.requested_cm_id, getattr(req, "requested_name", "") or "")
-                created_by_key.setdefault(req_key, req)
+                for answer in (req, *req.behind):
+                    created_by_key.setdefault(_trace_request_key(answer), req)
 
         for pr, res_list in resolution_results_for_trace:
             trace_key = _get_trace_key(pr)
             if not trace_key:
                 continue
             requester_cm_id = pr.parse_request.requester_cm_id if pr.parse_request else 0
+            answer_field = pr.parse_request.field_name if pr.parse_request else ""
             final_bunk_requests = []
             # Track post-pipeline enrichments across all intents for this trace
             any_self_ref = False
@@ -1599,7 +1606,7 @@ class RequestOrchestrator:
                 # Find the matching created BunkRequest (if any)
                 target_name = parsed_req.target_name or ""
                 resolved_cm_id = rr.person.cm_id if rr.person else None
-                matched_br = created_by_key.get((requester_cm_id, resolved_cm_id, target_name))
+                matched_br = created_by_key.get((requester_cm_id, resolved_cm_id, target_name, answer_field))
                 br_meta = matched_br.metadata if matched_br and hasattr(matched_br, "metadata") else {}
                 br_meta = br_meta or {}
 
@@ -1612,9 +1619,10 @@ class RequestOrchestrator:
 
                 # Check if this request was removed by deduplication
                 # Key includes requested_cm_id to avoid collisions when different targets share the
-                # same name (#788) — without it, a surviving request could be marked as DEDUPED
+                # same name (#788), and the answer: the family's and staff's each keep a request about one
+                # friend — without them, a surviving request could be marked as DEDUPED
                 resolved_name = rr.person.full_name if rr.person and hasattr(rr.person, "full_name") else target_name
-                is_deduped = (requester_cm_id, resolved_cm_id, resolved_name or "") in deduped_keys
+                is_deduped = (requester_cm_id, resolved_cm_id, resolved_name or "", answer_field) in deduped_keys
                 if is_deduped:
                     any_dedup = True
 
@@ -2316,7 +2324,7 @@ class RequestOrchestrator:
 
     async def _create_bunk_requests(
         self, resolved_requests: list[tuple[ParsedRequest, dict[str, Any]]]
-    ) -> tuple[list[BunkRequest], set[tuple[int, int | None, str]]]:
+    ) -> tuple[list[BunkRequest], set[tuple[int, int | None, str, str]]]:
         """Create bunk request records in the database.
 
         This method:
@@ -2326,7 +2334,7 @@ class RequestOrchestrator:
 
         Returns:
             Tuple of (saved_requests, deduped_keys) where deduped_keys is a set of
-            (requester_cm_id, requested_cm_id, requested_name) tuples for requests
+            (requester_cm_id, requested_cm_id, requested_name, source_field) tuples for requests
             removed by dedup. Includes requested_cm_id to avoid trace key collisions
             when different targets share the same name (#788).
         """
@@ -2339,7 +2347,7 @@ class RequestOrchestrator:
         self._stats["pre_dedup_requests"] = len(pending_requests)
 
         # Apply validation pipeline to all requests
-        deduped_keys: set[tuple[int, int | None, str]] = set()
+        deduped_keys: set[tuple[int, int | None, str, str]] = set()
         if pending_requests:
             logger.info(f"=== Applying Validation Pipeline to {len(pending_requests)} requests ===")
             validated_requests, deduped_keys = self._apply_validation_pipeline(pending_requests)
@@ -2547,19 +2555,19 @@ class RequestOrchestrator:
 
     def _apply_validation_pipeline(
         self, requests: list[BunkRequest]
-    ) -> tuple[list[BunkRequest], set[tuple[int, int | None, str]]]:
+    ) -> tuple[list[BunkRequest], set[tuple[int, int | None, str, str]]]:
         """Apply the validation pipeline to a list of BunkRequest objects.
 
         This pipeline runs in order:
         1. Self-reference validation (mark and modify, keep for staff review)
-        2. Joining (the same wish in several answers, also of earlier runs, becomes one request)
+        2. Joining (what one speaker asks for in several answers, also of earlier runs, becomes one request)
 
         Args:
             requests: List of BunkRequest objects to validate
 
         Returns:
             Tuple of (validated_requests, deduped_keys) where deduped_keys is a set of
-            (requester_cm_id, requested_cm_id, requested_name) tuples for requests
+            (requester_cm_id, requested_cm_id, requested_name, source_field) tuples for requests
             removed by dedup. Includes requested_cm_id to avoid trace key collisions
             when different targets share the same name (#788).
         """
@@ -2605,7 +2613,7 @@ class RequestOrchestrator:
         if self_ref_count > 0:
             logger.info(f"Marked {self_ref_count} self-referential request(s) for staff review")
 
-        # Step 2: One wish, one request: join what several answers ask for alike, with the requests of earlier runs too
+        # Step 2: One speaker, one request: join what several answers ask for alike, with the requests of earlier runs too
         joined = join_with_stored(validated_requests, self.request_repository.stored_requests, self.deduplicator)
         self._stored_as = joined.stored_as
         for request in joined.unread:
@@ -2614,7 +2622,7 @@ class RequestOrchestrator:
         # Build set of deduped-out request keys for trace accuracy
         # Key includes requested_cm_id to avoid collisions when different targets
         # share the same name (#788)
-        deduped_keys = {(r.requester_cm_id, r.requested_cm_id, r.requested_name or "") for r in joined.absorbed}
+        deduped_keys = {_trace_request_key(r) for r in joined.absorbed}
 
         duplicates_removed = len(joined.absorbed)
         self._stats["duplicates_removed"] = duplicates_removed

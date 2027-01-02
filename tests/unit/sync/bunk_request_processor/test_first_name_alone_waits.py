@@ -228,7 +228,7 @@ async def test_the_ais_pick_says_why_it_waits() -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("form", "note", "reason"),
+    ("one", "other", "reason"),
     [
         ("Quiana", "Quiana Voss", "exact_match"),
         ("Quiana Voss", "Quiana", "exact_match"),
@@ -236,12 +236,12 @@ async def test_the_ais_pick_says_why_it_waits() -> None:
         ("not Quiana Voss", "not Quiana", "auto_resolved"),
     ],
 )
-async def test_a_staff_note_or_the_form_with_her_full_name_settles_it(form: str, note: str, reason: str) -> None:
-    """The form and the note become one request, and one of them says which Quiana."""
+async def test_the_other_staff_note_with_her_full_name_settles_it(one: str, other: str, reason: str) -> None:
+    """The two notes become one request, and one of them says which Quiana."""
     camp = _Summer()
     _two_children_of_that_name(camp, grade=8)
-    camp.says(form)
-    camp.says(note, field="bunking_notes")
+    camp.says(one, field="internal_notes")
+    camp.says(other, field="bunking_notes")
 
     await _run(camp)
 
@@ -251,10 +251,28 @@ async def test_a_staff_note_or_the_form_with_her_full_name_settles_it(form: str,
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(("form", "note"), [("Quiana", "Quiana Voss"), ("Quiana Voss", "Quiana")])
+async def test_her_full_name_from_staff_does_not_settle_the_familys_nor_the_other_way_round(
+    form: str, note: str
+) -> None:
+    """Each speaker keeps its own request, so the one that says only "Quiana" waits."""
+    camp = _Summer()
+    _two_children_of_that_name(camp, grade=8)
+    camp.says(form)
+    camp.says(note, field="bunking_notes")
+
+    await _run(camp)
+
+    assert sorted(camp.pilars()) == [(QUIANA, "pending", GRADES_APART), (QUIANA, "resolved", "exact_match")]
+    (waits,) = (row for row in camp.shown() if row["status"] == "pending")
+    assert waits["source_field"] == (FORM if form == "Quiana" else "bunking_notes")
+
+
+@pytest.mark.asyncio
 async def test_her_first_name_twice_still_waits() -> None:
     camp = _Summer()
     _two_children_of_that_name(camp, grade=8)
-    camp.says("Quiana")
+    camp.says("Quiana", field="internal_notes")
     camp.says("Quiana", field="bunking_notes")
 
     await _run(camp)

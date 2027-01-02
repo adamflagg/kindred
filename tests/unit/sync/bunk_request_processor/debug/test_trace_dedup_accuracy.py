@@ -46,7 +46,7 @@ class TestDedupTraceAccuracy:
             requester_cm_id=100,
             requested_cm_id=200,
             request_type=RequestType.BUNK_WITH,
-            source_field="bunk_request_form",
+            source_field="internal_notes",
             confidence_score=0.90,
             year=2025,
             session_cm_id=1000001,
