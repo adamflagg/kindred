@@ -65,7 +65,6 @@ import { DELTA_INK, deltaInk } from '../../../utils/deltaTokens'
 import { changeArrow } from '../../../utils/retentionCompare'
 import { samePointUnavailableLine } from '../../../utils/samePointUnavailable'
 import { EmptyPanel, LoadingBlock } from '../../../kit/States'
-import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { KIT_SMALL } from '../../../kit/tokens'
 import { Card } from '../../../kit/CardSurface'
 
@@ -552,47 +551,45 @@ export default function VelocityPage() {
         />
 
         {showBySession && (
-          <Card pad="4">
-            <div className="mb-1 flex flex-wrap items-baseline gap-3">
-              <h3 className="text-foreground text-base font-semibold">
-                By session{comparesSessions && priorLabel ? `, against ${priorLabel}` : ''}
-              </h3>
-              {pace && <PaceChips counts={pace.counts} />}
-            </div>
+          <Card className="overflow-hidden">
             <SessionBreakdownTable
+              title={`By session${comparesSessions && priorLabel ? `, against ${priorLabel}` : ''}`}
+              beside={pace && <PaceChips counts={pace.counts} />}
               sortedBySession={chartData.sortedBySession}
               priorSessionMap={chartData.priorSessionMap}
               columns={sessionColumns}
               exportFile={csvFile(currentYear, 'Trends velocity by session')}
-            />
-            {paceUnavailableLine && comparisonYear != null && (
-              <p className={`${KIT_SMALL} mt-2`}>{paceUnavailableLine}</p>
-            )}
-            {pace && comparisonYear != null && (
-              <PaceLines
-                model={pace}
-                year={currentYear}
-                priorYear={comparisonYear}
-                over={seasonOver}
-              />
-            )}
-            <ComparedWithLine
-              data={data}
-              comparisonYear={comparisonYear}
-              duration={durationParam}
-              addedIn={addedIn}
-              count={count}
-              at={lineAt}
+              notes={
+                <>
+                  {paceUnavailableLine && comparisonYear != null && (
+                    <p className={`${KIT_SMALL} mt-2`}>{paceUnavailableLine}</p>
+                  )}
+                  {pace && comparisonYear != null && (
+                    <PaceLines
+                      model={pace}
+                      year={currentYear}
+                      priorYear={comparisonYear}
+                      over={seasonOver}
+                    />
+                  )}
+                  <ComparedWithLine
+                    data={data}
+                    comparisonYear={comparisonYear}
+                    duration={durationParam}
+                    addedIn={addedIn}
+                    count={count}
+                    at={lineAt}
+                  />
+                </>
+              }
             />
           </Card>
         )}
 
         {/* Every week, the season's own */}
         <Card className="overflow-hidden">
-          <div className={TABLE_LOOK.report.headBar}>
-            <h3 className="text-foreground text-base font-semibold">Week by week</h3>
-          </div>
           <WeeklyDeltaTable
+            title="Week by week"
             weeks={data.combined.weekly}
             priorWeekMap={priorWeekMap}
             columns={deltaColumns}

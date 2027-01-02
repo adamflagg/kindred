@@ -2,7 +2,7 @@
  * Session Details table (decision 43 / K8): a light render test of the table the Overview page
  * shows, so retired sessions are checked without mocking the whole page.
  */
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { SessionBreakdown } from '../../types/metrics'
 import { lineageMap } from '../../test/lineageFixtures'
@@ -246,6 +246,12 @@ describe('SessionDetailsTable', () => {
       )
     })
 
+    it('gives those words a wider column, so they take one line more and not four', () => {
+      renderParts()
+      const delta = screen.getByRole('table').querySelector<HTMLElement>('col:last-child')
+      expect(delta?.style.width).toBe('220px')
+    })
+
     it('writes the same words on the export row', async () => {
       const writeText = vi.fn().mockResolvedValue(undefined)
       Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
@@ -321,6 +327,92 @@ describe("SessionDetailsTable: each session's Max (#2942, owner 2026-12-23)", ()
     ...over,
   })
 
+  // His pick of the two drawings (owner, 2027-01-01): "I like B for the session details"
+  const barsIn = (name: string) =>
+    within(screen.getByText(name).closest('tr')!)
+      .queryAllByTestId('utilization-bar')
+      .map((bar) => [...bar.querySelectorAll('i')].map((fill) => fill.style.width))
+
+  it('keeps the change close to the edge when it is a figure alone', () => {
+    render(
+      <SessionDetailsTable
+        current={[s('Session A', 10)]}
+        prior={[s('Session A', 8)]}
+        isComparing
+        currentYear={2026}
+        compareYear={2025}
+        lineages={LINEAGES}
+      />
+    )
+    const delta = screen.getByRole('table').querySelector<HTMLElement>('col:last-child')
+    expect(delta?.style.width).toBe('84px')
+  })
+
+  it('draws each utilization as a bar beside its percent, the total too', () => {
+    show([s('Session A', 30), s('Session B', 10)])
+    expect(barsIn('Session A')).toEqual([['75%']])
+    expect(barsIn('Session B')).toEqual([['25%']])
+    expect(barsIn('Total placements')).toEqual([['50%']])
+  })
+
+  it('a percent over 100 is red, the total too, and a nearly full one is not green', () => {
+    // owner, 2027-01-01: "bring back the red over 100%", no green from 90%
+    const percent = (row: string, words: string) =>
+      within(screen.getByText(row).closest('tr')!).getByText(words)
+    show([s('Session A', 50), s('Session B', 38), s('Session C', 40)])
+    expect(percent('Session A', '125.0%')).toHaveClass('text-red-600', 'dark:text-red-400')
+    for (const [row, words] of [
+      ['Session B', '95.0%'],
+      ['Session C', '100.0%'],
+    ] as const)
+      expect(percent(row, words).className).not.toMatch(/text-(red|emerald)/)
+    expect(percent('Total placements', '106.7%')).toHaveClass('text-red-600')
+    cleanup()
+    show([s('Session A', 50), s('Session B', 10)])
+    expect(percent('Total placements', '75.0%').className).not.toMatch(/text-(red|emerald)/)
+  })
+
+  it('draws the bar as in the drawing he picked: 8px, the bright green', () => {
+    show([s('Session A', 30)])
+    const [bar] = within(screen.getByText('Session A').closest('tr')!).getAllByTestId(
+      'utilization-bar'
+    )
+    expect(bar).toHaveClass('h-2')
+    expect(bar?.querySelector('i')?.style.background).toBe('rgb(0, 179, 119)')
+  })
+
+  it('lets the bar run to the edge without Compare, and holds it where two columns follow it', () => {
+    const bar = () =>
+      within(screen.getByText('Session A').closest('tr')!).getByTestId('utilization-bar')
+        .parentElement
+    show([s('Session A', 30)])
+    expect(bar()).toHaveClass('flex-1')
+    expect(bar()).not.toHaveClass('max-w-[420px]')
+    cleanup()
+    render(
+      <SessionDetailsTable
+        current={[s('Session A', 30)]}
+        prior={[s('Session A', 8)]}
+        isComparing
+        currentYear={2026}
+        compareYear={2025}
+        lineages={LINEAGES}
+      />
+    )
+    expect(bar()).toHaveClass('max-w-[420px]')
+  })
+
+  it('marks what is over capacity on the bar, as Today does, and draws none with no capacity to fill', () => {
+    show([s('Session A', 50), unset('Session B', 5)])
+    expect(barsIn('Session A')).toEqual([['100%', '25%']])
+    expect(barsIn('Session B')).toEqual([])
+  })
+
+  it('a bar fills to the percent beside it where one capacity holds two sessions', () => {
+    show([{ ...s('Session A', 30), utilization: 90, max_with: ['Session B'] }])
+    expect(barsIn('Session A')).toEqual([['90%']])
+  })
+
   it('heads the columns with Capacity, the word for what the page is about (owner, 2026-12-26)', () => {
     show([s('Session A', 10)])
     expect(
@@ -334,9 +426,17 @@ describe("SessionDetailsTable: each session's Max (#2942, owner 2026-12-23)", ()
       unset('Session B', 5, { max_missing: ['Session C'] }),
     ])
     expect(cells('Session A')).toEqual(['10', 'not set', '—'])
-    expect(cells('Session B')).toEqual(['5', 'not set for Session C', '—'])
+    expect(cells('Session B')).toEqual(['5', 'not set for Session C'])
     // No session has one, so the total has none either: not a 0
     expect(cells('Total placements')).toEqual(['15', 'not set', '—'])
+  })
+
+  it('words in place of a capacity run on over the empty Utilization, so they never widen the column', () => {
+    show([unset('Session A', 10), unset('Session B', 6, { max_with: ['Session A'] })])
+    const words = screen.getByText('counted with Session A').closest('td')
+    expect(words).toHaveAttribute('colspan', '2')
+    expect(words).not.toHaveClass('text-right')
+    expect(screen.getAllByText('not set')[0]?.closest('td')).not.toHaveAttribute('colspan')
   })
 
   it("the total's percent counts only the sessions with a Max, and says how many campers that is", () => {
@@ -350,7 +450,7 @@ describe("SessionDetailsTable: each session's Max (#2942, owner 2026-12-23)", ()
       unset('Session B', 6, { max_with: ['Session A'] }),
     ])
     expect(cells('Session A')).toEqual(['30', '40', '90.0%with Session B'])
-    expect(cells('Session B')).toEqual(['6', 'counted with Session A', '—'])
+    expect(cells('Session B')).toEqual(['6', 'counted with Session A'])
     expect(cells('Total placements')).toEqual(['36', '40', '90.0%'])
   })
 

@@ -100,7 +100,7 @@ import type {
   SessionLengthBySessionBreakdown,
 } from '../../../types/metrics'
 import type { SessionDateLookup, SessionTypeLookup } from '../../../utils/sessionUtils'
-import { CATEGORY_PALETTE, CHART_GREY } from '../../../kit/charts/chartLook'
+import { CATEGORY_PALETTE, groupColor } from '../../../kit/charts/chartLook'
 import { failedReads } from '../../../utils/failedReads'
 import { Busy, FailedLine, LoadError } from '../../../kit/QueryGuard'
 import { EmptyPanel, LoadingBlock } from '../../../kit/States'
@@ -143,7 +143,7 @@ function buildSessionLengthCssData(
   const segments = sessionList.map(([id, name], i) => ({
     key: `session_${id}`,
     label: detailSessionName(name, year),
-    color: CATEGORY_PALETTE[i % CATEGORY_PALETTE.length] ?? CHART_GREY,
+    color: groupColor(CATEGORY_PALETTE, i),
   }))
 
   const chartData: StackedChartItem[] = slsData.map((item) => {
@@ -647,7 +647,9 @@ export default function RegistrationOverview() {
                 categoryLabel="Gender"
                 colorMap={GENDER_DISPLAY_COLORS}
                 footer={
-                  genderNoteN !== undefined && (
+                  // The note can be there for Another identity alone; this line only counts who fell back
+                  genderNoteN !== undefined &&
+                  fallbackSeasons.some((s) => s.count > 0) && (
                     <GenderFallbackPairLine n={genderNoteN} seasons={fallbackSeasons} />
                   )
                 }

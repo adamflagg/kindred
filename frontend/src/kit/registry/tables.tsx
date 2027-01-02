@@ -5,11 +5,7 @@ import { TableSortHeader } from '../TableSortHeader'
 import { TABLE_LOOK, type TableLook } from '../tableLooks'
 
 /** Kebab-case registry id of a TABLE_LOOK key. */
-const idOf = (key: string) =>
-  // 'table.report' is already the Camperships ReportTable component, so the Analytics look takes another id.
-  key === 'report'
-    ? 'table.analytics-report'
-    : 'table.' + key.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())
+const idOf = (key: string) => 'table.' + key.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())
 
 /**
  * A specimen built only from values read out of TABLE_LOOK (no class literal here: the registry is
@@ -98,7 +94,7 @@ export const entries: KitEntry[] = [
   look(
     'figures',
     ['table.list', 'table.data-table'],
-    "a table read down its columns: the kit grid's cells, a light line between columns, close rows",
+    "a table read down its columns: the kit grid's cells, a light line between columns, close rows; a heat map is this with `tdTint` cells",
     [
       'frontend/src/components/admin/lodging/LodgingUnitsPanel.tsx',
       'frontend/src/components/admin/lodging/UnitsTableHeader.tsx',
@@ -112,6 +108,24 @@ export const entries: KitEntry[] = [
       'frontend/src/components/pipeline-debug/NewTraceModal.tsx',
       'frontend/src/components/pipeline-debug/PipelineBatchList.tsx',
       'frontend/src/components/pipeline-debug/panels/DispositionDetail.tsx',
+      'frontend/src/components/admin/lodging/LodgingAliasesPanel.tsx',
+      'frontend/src/components/metrics/ComparisonSummaryTable.tsx',
+      'frontend/src/components/metrics/YearByYearTable.tsx',
+      'frontend/src/components/metrics/RetentionGenderTable.tsx',
+      'frontend/src/components/metrics/SessionBunkHeatmap.tsx',
+      'frontend/src/components/velocity/SessionBreakdownTable.tsx',
+      'frontend/src/components/velocity/WeeklyDeltaTable.tsx',
+      'frontend/src/pages/metrics/registration/Day1Page.tsx',
+      'frontend/src/pages/metrics/registration/forecastParts.tsx',
+      'frontend/src/pages/metrics/registration/ForecastSessionTable.tsx',
+      'frontend/src/pages/metrics/registration/ForecastLengthTable.tsx',
+      'frontend/src/pages/metrics/registration/ForecastPrograms.tsx',
+      'frontend/src/pages/metrics/registration/CancellationAnalysis.tsx',
+      'frontend/src/pages/metrics/registration/WaitlistAnalysis.tsx',
+      'frontend/src/pages/metrics/registration/SessionAvailability.tsx',
+      'frontend/src/pages/metrics/retention/StaffCabinAnalysisPage.tsx',
+      'frontend/src/pages/metrics/today/SessionFillCard.tsx',
+      'frontend/src/pages/metrics/today/fillCells.tsx',
     ],
     'final'
   ),
@@ -127,90 +141,18 @@ export const entries: KitEntry[] = [
       'frontend/src/components/RequestRowDesktop.tsx',
       'frontend/src/components/weekend/HouseholdRosterTable.tsx',
       'frontend/src/components/weekend/HouseholdRosterRow.tsx',
+      'frontend/src/components/admin/audit/AuditLogTab.tsx',
+      'frontend/src/components/metrics/SessionDetailsTable.tsx',
+      'frontend/src/components/metrics/DrillDownModal.tsx',
+      'frontend/src/pages/ScenarioComparisonPage.tsx',
     ],
     'final'
   ),
   look(
-    'report',
-    ['table.report-tight', 'table.report-compact'],
-    'Analytics report table with a hover row and a muted total; the ruled title bar above it in its card is the head bar',
-    [
-      'frontend/src/components/metrics/SessionDetailsTable.tsx',
-      'frontend/src/components/metrics/ComparisonSummaryTable.tsx',
-      'frontend/src/components/velocity/SessionBreakdownTable.tsx',
-      'frontend/src/components/velocity/WeeklyDeltaTable.tsx',
-      'frontend/src/pages/metrics/trends/VelocityPage.tsx',
-      'frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx',
-    ]
-  ),
-  look(
-    'reportTight',
-    ['table.analytics-report'],
-    'report with tighter side padding so fifteen columns fit',
-    ['frontend/src/components/metrics/YearByYearTable.tsx']
-  ),
-  look(
-    'drillDown',
-    ['table.analytics-report'],
-    'drill-down: header buttons darken on hover, cells never wrap',
-    ['frontend/src/components/metrics/DrillDownModal.tsx']
-  ),
-  look(
-    'reportCompact',
-    ['table.retention-gender', 'table.analytics-report'],
-    'shorter rows, plain header ink, rule before a column group',
-    [
-      'frontend/src/pages/metrics/registration/CancellationAnalysis.tsx',
-      'frontend/src/pages/metrics/registration/WaitlistAnalysis.tsx',
-    ]
-  ),
-  look(
-    'retentionGender',
-    ['table.report-compact'],
-    'report with shorter header and rows; plain total row',
-    ['frontend/src/components/metrics/RetentionGenderTable.tsx']
-  ),
-  look(
     'sideTable',
-    ['table.report-compact'],
-    'content-width side table beside a donut, smallest type',
+    ['table.figures'],
+    "the legend beside a donut: no fill, no lines between its columns or rows, so it blends into the chart's card",
     ['frontend/src/components/metrics/ChartSideTable.tsx']
-  ),
-  look('yearGrid', ['table.forecast'], 'Day 1: collapsed borders, a year column group', [
-    'frontend/src/pages/metrics/registration/Day1Page.tsx',
-  ]),
-  look(
-    'forecast',
-    ['table.year-grid', 'table.analytics-report'],
-    'collapsed borders in a framed box, bold total row',
-    ['frontend/src/pages/metrics/registration/forecastParts.tsx']
-  ),
-  look(
-    'heatmap',
-    ['table.heatmap-staff', 'table.availability'],
-    'retention matrix with tinted cells',
-    ['frontend/src/components/metrics/SessionBunkHeatmap.tsx']
-  ),
-  look(
-    'heatmapStaff',
-    ['table.heatmap'],
-    'heatmap with a soft row head and a pinned overall column',
-    ['frontend/src/pages/metrics/retention/StaffCabinAnalysisPage.tsx']
-  ),
-  look('availability', ['table.heatmap'], 'session availability: tinted gender column groups', [
-    'frontend/src/pages/metrics/registration/SessionAvailability.tsx',
-  ]),
-  look(
-    'reportMid',
-    ['table.report', 'table.data-table', 'table.ruled'],
-    'kit report cells, middle-aligned',
-    ['frontend/src/pages/metrics/today/SessionFillCard.tsx']
-  ),
-  look(
-    'scenarioChanges',
-    ['table.list', 'table.analytics-report'],
-    'uppercase tracked header, divided 34px rows, no box round it (look review 4, 2026-12-26)',
-    ['frontend/src/pages/ScenarioComparisonPage.tsx']
   ),
   look(
     'permissionsGrid',
@@ -218,13 +160,6 @@ export const entries: KitEntry[] = [
     'permissions div grid: small uppercase bold header over carded rows',
     ['frontend/src/components/admin/users/AccessMapParts.tsx']
   ),
-  look('lodging', ['table.figures'], 'cabin aliases: uppercase header row, no side padding', [
-    'frontend/src/components/admin/lodging/LodgingAliasesPanel.tsx',
-  ]),
-  look('audit', ['table.list'], 'audit log: fixed layout in a clipped card', [
-    'frontend/src/components/admin/audit/AuditLogTab.tsx',
-    'frontend/src/components/admin/audit/auditStyles.ts',
-  ]),
   look(
     'ruled',
     ['table.data-table', 'table.compare'],

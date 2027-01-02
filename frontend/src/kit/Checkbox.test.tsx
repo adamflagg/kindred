@@ -1,7 +1,7 @@
 import { createRef } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { Checkbox, ColorSwatchRadio, Radio } from './Checkbox'
+import { Checkbox, ColorSwatchRadio, Radio, RowTick } from './Checkbox'
 
 /** The owner's pick of 2026-12-31: the browser's own box in camp green, 14px, dark in dark mode. */
 const BOX = [
@@ -20,15 +20,6 @@ describe('Checkbox', () => {
     const box = screen.getByRole('checkbox')
     expect(box).toHaveClass(...BOX)
     expect(box.className).not.toMatch(/appearance-|\bborder|rounded|\bbg-|ring/)
-  })
-
-  it('draws the same box for the three Analytics files that still name a look', () => {
-    render(<Checkbox readOnly />)
-    render(<Checkbox look="accentSm" readOnly />)
-    render(<Checkbox look="accentMd" readOnly />)
-    const [one, sm, md] = screen.getAllByRole('checkbox').map((box) => box.className)
-    expect(sm).toBe(one)
-    expect(md).toBe(one)
   })
 
   it('appends the placement after the box', () => {
@@ -118,5 +109,24 @@ describe('ColorSwatchRadio', () => {
     expect(swatch.className).toContain('ring-2 ring-offset-2')
     expect(swatch.className).toContain('scale-110')
     expect(container.querySelector('label')?.className).toBe('cursor-pointer')
+  })
+})
+
+describe('Tick, the box of a row that is ticked by clicking the row', () => {
+  const box = () => screen.getByTestId<HTMLInputElement>('tick')
+
+  it('is the same box as Checkbox, and leaves the click to its row', () => {
+    render(<RowTick on />)
+    expect(box()).toHaveClass(...BOX, 'pointer-events-none')
+    expect(box()).toHaveAttribute('tabindex', '-1')
+  })
+
+  it('shows ticked, part of what the row covers, or empty', () => {
+    const { rerender } = render(<RowTick on />)
+    expect([box().checked, box().indeterminate]).toEqual([true, false])
+    rerender(<RowTick on={false} part />)
+    expect([box().checked, box().indeterminate]).toEqual([false, true])
+    rerender(<RowTick on={false} />)
+    expect([box().checked, box().indeterminate]).toEqual([false, false])
   })
 })

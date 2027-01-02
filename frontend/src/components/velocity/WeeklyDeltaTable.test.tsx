@@ -36,6 +36,7 @@ describe('WeeklyDeltaTable', () => {
   ]
 
   const defaultProps = {
+    title: 'Week by week',
     weeks: [makeWeek()],
     priorWeekMap: null as Map<number, WeeklyDataPoint> | null,
     columns: defaultColumns,
@@ -46,6 +47,42 @@ describe('WeeklyDeltaTable', () => {
     expect(screen.getByText('Week')).toBeInTheDocument()
     expect(screen.getByText('Change')).toBeInTheDocument()
     expect(screen.getByText('Total')).toBeInTheDocument()
+  })
+
+  it("keeps its buttons and its Show all on the edge of the page's other cards, 16px in", () => {
+    const weeks = [1, 2].map((n) =>
+      makeWeek({
+        week_number: n,
+        week_label: `Week ${String(n)}`,
+        week_start: `2026-01-0${String(n)}`,
+      })
+    )
+    render(<WeeklyDeltaTable {...defaultProps} weeks={weeks} firstWeeks={1} exportFile="x.csv" />)
+    const bar = screen.getByRole('heading', { name: 'Week by week' }).parentElement
+    expect(bar).toHaveClass('px-4')
+    expect(bar).toContainElement(screen.getByRole('button', { name: 'Copy' }))
+    expect(screen.getByRole('button', { name: 'Show all 2 weeks' }).parentElement).toHaveClass(
+      'px-4'
+    )
+  })
+
+  it('has one line under its last row with Show all under it, and none of its own at the end of its card', () => {
+    // A season with fewer weeks than it shows (2027 in January) had two
+    const weeks = [1, 2].map((n) =>
+      makeWeek({ week_number: n, week_start: `2026-01-0${String(n)}` })
+    )
+    for (const firstWeeks of [1, 12]) {
+      const { unmount } = render(
+        <WeeklyDeltaTable {...defaultProps} weeks={weeks} firstWeeks={firstWeeks} />
+      )
+      expect(screen.getByRole('table').querySelector('tbody')).toHaveClass(
+        '[&>tr:last-child>*]:border-b-0'
+      )
+      const link = screen.queryByRole('button', { name: 'Show all 2 weeks' })
+      expect(link === null).toBe(firstWeeks === 12)
+      if (link) expect(link.parentElement).toHaveClass('border-t')
+      unmount()
+    }
   })
 
   it('renders one row per week', () => {
@@ -150,6 +187,7 @@ describe('WeeklyDeltaTable CSV (#3207 PR 10)', () => {
   it('offers Copy and Download CSV when given a file name, and keeps the weeks in time order', () => {
     render(
       <WeeklyDeltaTable
+        title="Week by week"
         weeks={[
           makeWeek({ week_label: 'Wk 1' }),
           makeWeek({ week_label: 'Wk 2', week_start: '2026-01-12' }),
@@ -182,7 +220,7 @@ describe('WeeklyDeltaTable first weeks', () => {
   }
 
   it('shows the first weeks and opens the rest with one click', () => {
-    render(<WeeklyDeltaTable {...props} firstWeeks={12} />)
+    render(<WeeklyDeltaTable title="Week by week" {...props} firstWeeks={12} />)
     expect(screen.getByText('Wk 12')).toBeInTheDocument()
     expect(screen.queryByText('Wk 13')).not.toBeInTheDocument()
 
@@ -194,16 +232,16 @@ describe('WeeklyDeltaTable first weeks', () => {
   })
 
   it('shows every week, and no button, without a limit or within it', () => {
-    const { rerender } = render(<WeeklyDeltaTable {...props} />)
+    const { rerender } = render(<WeeklyDeltaTable title="Week by week" {...props} />)
     expect(screen.getByText('Wk 14')).toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
-    rerender(<WeeklyDeltaTable {...props} firstWeeks={14} />)
+    rerender(<WeeklyDeltaTable title="Week by week" {...props} firstWeeks={14} />)
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
   it('copies every week, shown or not', async () => {
     Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
-    render(<WeeklyDeltaTable {...props} firstWeeks={12} exportFile="x.csv" />)
+    render(<WeeklyDeltaTable title="Week by week" {...props} firstWeeks={12} exportFile="x.csv" />)
     fireEvent.click(screen.getByRole('button', { name: /^copy/i }))
     await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalled())
     const tsv = vi.mocked(navigator.clipboard.writeText).mock.calls[0]![0]
@@ -226,6 +264,7 @@ describe('WeeklyDeltaTable keeps the current week in view', () => {
   it('past week 11: weeks 0-11, the Show all row, then the current week', () => {
     render(
       <WeeklyDeltaTable
+        title="Week by week"
         weeks={make(16)}
         priorWeekMap={null}
         columns={columns}
@@ -248,6 +287,7 @@ describe('WeeklyDeltaTable keeps the current week in view', () => {
   it('in week 7 nothing changes: the first 12 weeks and the button below the table', () => {
     render(
       <WeeklyDeltaTable
+        title="Week by week"
         weeks={make(8)}
         priorWeekMap={null}
         columns={columns}
@@ -261,7 +301,13 @@ describe('WeeklyDeltaTable keeps the current week in view', () => {
 
   it('a finished season has no current week, so it collapses as before', () => {
     render(
-      <WeeklyDeltaTable weeks={make(16)} priorWeekMap={null} columns={columns} firstWeeks={12} />
+      <WeeklyDeltaTable
+        title="Week by week"
+        weeks={make(16)}
+        priorWeekMap={null}
+        columns={columns}
+        firstWeeks={12}
+      />
     )
     expect(labels()).toHaveLength(12)
     expect(screen.queryByText('Wk 15')).not.toBeInTheDocument()

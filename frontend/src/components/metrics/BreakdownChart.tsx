@@ -17,8 +17,8 @@ import { formatCount, formatPercent } from '../../utils/numberFormat'
 import { ChartSideTable, DonutCenter } from './ChartSideTable'
 import { SliceTooltip, SLICE_TOOLTIP_WRAPPER } from './SliceTooltip'
 import {
-  CATEGORY_FALLBACK,
   CATEGORY_PALETTE,
+  groupColor,
   CHART_CARD,
   CHART_FOREGROUND,
 } from '../../kit/charts/chartLook'
@@ -73,9 +73,7 @@ export function BreakdownChart({
   sideTableValue = 'Campers',
 }: BreakdownChartProps) {
   const getColor = (index: number, name?: string) =>
-    (name && colorMap?.[name]) ??
-    CATEGORY_PALETTE[index % CATEGORY_PALETTE.length] ??
-    CATEGORY_FALLBACK
+    (name && colorMap?.[name]) ?? groupColor(CATEGORY_PALETTE, index)
 
   const isClickable = !!onSegmentClick && !!breakdownType
 

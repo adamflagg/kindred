@@ -54,7 +54,6 @@ function CheckControl({
       data-tour={tour}
     >
       <Checkbox
-        look="accentSm"
         checked={checked && !off}
         disabled={off}
         onChange={(e) => onChange(e.target.checked)}

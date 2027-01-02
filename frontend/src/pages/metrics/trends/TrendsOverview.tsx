@@ -47,7 +47,7 @@ import {
 } from '../../../components/metrics/genderIdentityNotes'
 import { groupCounts } from '../../../components/metrics/genderNotes'
 import { genderGroupSegments } from '../../../components/metrics/genderColors'
-import { CHART_GREY, YEAR_PALETTE } from '../../../kit/charts/chartLook'
+import { groupColor, YEAR_PALETTE } from '../../../kit/charts/chartLook'
 import { Busy, FailedLine, LoadError } from '../../../kit/QueryGuard'
 import { andList } from '../../../utils/andList'
 import { EmptyPanel, LoadingBlock } from '../../../kit/States'
@@ -131,7 +131,7 @@ function buildGroupedChartData(
     const categorySeries = categoryDisplayNames.map((name, i) => ({
       key: name,
       label: name,
-      color: YEAR_PALETTE[i % YEAR_PALETTE.length] ?? CHART_GREY,
+      color: groupColor(YEAR_PALETTE, i),
     }))
     return { chartData, series: categorySeries }
   }
@@ -531,7 +531,6 @@ export default function TrendsOverview() {
                     className="flex cursor-pointer items-center gap-1.5 text-xs"
                   >
                     <Checkbox
-                      look="accentSm"
                       checked={includeTeenPipeline}
                       onChange={(e) => setIncludeTeenPipeline(e.target.checked)}
                     />

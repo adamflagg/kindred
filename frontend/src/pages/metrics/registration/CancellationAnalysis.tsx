@@ -65,7 +65,7 @@ import { sessionName } from '../../../utils/sessionName'
 import { failedReads } from '../../../utils/failedReads'
 import { LoadError, QueryGuard } from '../../../kit/QueryGuard'
 import { DefinitionNotes } from '../../../kit/DefinitionNotes'
-import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { TABLE_LOOK, inCard, startsGroup } from '../../../kit/tableLooks'
 import { FileNotes } from '../../../components/metrics/fileNotes'
 import { formatCount, formatPercent, formatSignedCount } from '../../../utils/numberFormat'
 import { CANCELLATIONS_NOTES } from '../cancelledNotes'
@@ -76,7 +76,7 @@ import { TrackBar } from '../../../kit/charts/Bars'
 import { CHART_HUE } from '../../../kit/charts/chartLook'
 import { Card } from '../../../kit/CardSurface'
 
-const LOOK = TABLE_LOOK.reportCompact
+const LOOK = inCard(TABLE_LOOK.figures)
 
 /** A session that runs with nobody cancelled: the server has no row for it. */
 const NOBODY_CANCELLED = {
@@ -758,22 +758,22 @@ export default function CancellationAnalysis() {
             {/* Session Details Table */}
             {detailRows.length > 0 && (
               <Card className="overflow-hidden">
-                <div className={LOOK.headBar}>
+                <div className={LOOK.titleBar}>
                   <h3 className="text-foreground text-base font-semibold">Session Details</h3>
                 </div>
                 <div className="overflow-x-auto">
                   <table className={LOOK.table}>
                     <thead>
-                      <tr className={LOOK.headRow}>
+                      <tr>
                         <th className={LOOK.th}>Session</th>
                         <th className={LOOK.thNum}>
-                          <span className="inline-flex items-center gap-1">
+                          <span className="flex items-center justify-end gap-1">
                             <UserMinus className="h-3 w-3 text-blue-500" />
                             Was Enrolled
                           </span>
                         </th>
                         <th className={LOOK.thNum}>
-                          <span className="inline-flex items-center gap-1">
+                          <span className="flex items-center justify-end gap-1">
                             <AlertTriangle className="h-3 w-3 text-amber-500" />
                             Was Waitlisted
                           </span>
@@ -781,19 +781,19 @@ export default function CancellationAnalysis() {
                         <th className={LOOK.thNum}>Was Applied</th>
                         <th className={LOOK.thNum}>Other</th>
                         <th className={LOOK.thNum}>Unknown</th>
-                        <th className={LOOK.thNumRuled}>
-                          <span className="inline-flex items-center gap-1">
+                        <th className={startsGroup(LOOK.thNum)}>
+                          <span className="flex items-center justify-end gap-1">
                             <Users className="h-3 w-3 text-emerald-500" />
                             Has Other
                           </span>
                         </th>
                         <th className={LOOK.thNum}>
-                          <span className="inline-flex items-center gap-1">
+                          <span className="flex items-center justify-end gap-1">
                             <XCircle className="h-3 w-3 text-red-500" />
                             No Other
                           </span>
                         </th>
-                        <th className={LOOK.thNumRuled}>Total</th>
+                        <th className={startsGroup(LOOK.thNum)}>Total</th>
                         {isComparing && compData && (
                           <>
                             <th className={LOOK.thNum}>{compareYear} Total</th>
@@ -802,7 +802,7 @@ export default function CancellationAnalysis() {
                         )}
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody className={LOOK.bodyEnd}>
                       {detailRows.map((row) => {
                         const session = row.current ?? (row.offered ? NOBODY_CANCELLED : null)
                         const unknown =
@@ -816,26 +816,20 @@ export default function CancellationAnalysis() {
                         const delta =
                           compTotal !== null ? (session?.total_cancelled ?? 0) - compTotal : null
                         return (
-                          <tr key={row.key} className={LOOK.row}>
-                            <td className={LOOK.tdLabel}>
+                          <tr key={row.key} className={LOOK.rowMid}>
+                            <td className={`${LOOK.tdWrap} font-medium`}>
                               <PairedSessionName row={row} year={currentYear} />
                             </td>
-                            <td className={`${LOOK.tdNum} text-blue-600 dark:text-blue-400`}>
-                              {formatCount(session?.was_enrolled)}
-                            </td>
-                            <td className={`${LOOK.tdNum} text-amber-600 dark:text-amber-400`}>
-                              {formatCount(session?.was_waitlisted)}
-                            </td>
-                            <td className={`${LOOK.tdNum} text-purple-600 dark:text-purple-400`}>
+                            <td className={LOOK.tdNum}>{formatCount(session?.was_enrolled)}</td>
+                            <td className={LOOK.tdNum}>{formatCount(session?.was_waitlisted)}</td>
+                            <td className={LOOK.tdNum}>
                               {formatCount(session && (session.was_applied ?? 0))}
                             </td>
-                            <td className={LOOK.tdMuted}>
+                            <td className={LOOK.tdNum}>
                               {formatCount(session && (session.other_prior_status ?? 0))}
                             </td>
-                            <td className={LOOK.tdMuted}>{formatCount(unknown)}</td>
-                            <td
-                              className={`${LOOK.tdNumRuled} text-emerald-600 dark:text-emerald-400`}
-                            >
+                            <td className={LOOK.tdNum}>{formatCount(unknown)}</td>
+                            <td className={startsGroup(LOOK.tdNum)}>
                               {formatCount(session?.has_other_sessions)}
                             </td>
                             <td className={LOOK.tdNum}>
@@ -849,7 +843,7 @@ export default function CancellationAnalysis() {
                                 {formatCount(session?.no_other_sessions)}
                               </span>
                             </td>
-                            <td className={LOOK.tdStrongRuled}>
+                            <td className={`${startsGroup(LOOK.tdNum)} font-medium`}>
                               {formatCount(session?.total_cancelled)}
                             </td>
                             {isComparing && compData && (

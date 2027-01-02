@@ -1,6 +1,6 @@
 import { createElement } from 'react'
 import { Search } from 'lucide-react'
-import { Checkbox, ColorSwatchRadio, Radio } from '../Checkbox'
+import { Checkbox, ColorSwatchRadio, Radio, RowTick } from '../Checkbox'
 import { KIT_CAPTION_LOOKS, KIT_FORM_SECTION, type CaptionLook } from '../captionLooks'
 import { KIT_FIELD_LOOKS, KIT_FIELD_MARKS, type FieldLook, type FieldMark } from '../fieldLooks'
 import { RangeField } from '../RangeField'
@@ -179,6 +179,14 @@ export const entries: KitEntry[] = [
         <Checkbox defaultChecked /> Show empty rooms
       </label>
     )
+  ),
+  settled(
+    'checkbox',
+    'checkbox.row-tick',
+    'RowTick',
+    ['checkbox.box'],
+    'the same box as a mark: a row of PickerMulti, where the row takes the click; a dash for part of a group',
+    () => <RowTick on />
   ),
   settled('checkbox', 'checkbox.radio', 'Radio', ['checkbox.box'], 'the same box, pick one', () => (
     <label>

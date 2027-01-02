@@ -272,7 +272,6 @@ export function VelocitySeasons({
         />
         <label className="flex cursor-pointer items-center gap-1.5 whitespace-nowrap">
           <Checkbox
-            look="accentMd"
             checked={split}
             onChange={(e) => controls.handleGenderToggle(e.target.checked)}
             aria-label="Split by gender"

@@ -963,6 +963,13 @@ describe('VelocityPage opens on Applications, and the page follows the view', ()
         .map((h) => h.textContent)
     const drawn = () => chart().getAttribute('data-lines')?.split(' ')
 
+    it("Week by week's title stands on the edge of the page's other cards, 16px in", () => {
+      weeks()
+      render(<VelocityPage />)
+      const title = screen.getByRole('heading', { name: 'Week by week' })
+      expect(title.parentElement).toHaveClass('px-4')
+    })
+
     it('Applications: new is applications, and nothing is taken off', () => {
       weeks()
       render(<VelocityPage />)

@@ -5,7 +5,7 @@
  * with the kit Picker's heading level plus a session count (board 5, option i). Every row ticks (#3513, look 1), and
  * the list shows them all instead of about ten (board 7), because staff tick several.
  */
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { MetricsSessionSelector } from './MetricsSessionSelector'
@@ -95,8 +95,13 @@ const giveContext = (over: Partial<MetricsSessionContextType> = {}) => {
   const context = { ...baseMockContext, ...over }
   mockUseMetricsSession.mockReturnValue({ ...context, pick: over.pick ?? pickNamed(context) })
 }
+/** What the row's box shows: ✓ ticked, – some of what it covers. */
+const tickOf = (row: HTMLElement) => {
+  const box = within(row).getByTestId<HTMLInputElement>('tick')
+  return box.checked ? '✓' : box.indeterminate ? '–' : ''
+}
 /** A row's own words, without its tick. */
-const wordsOf = (row: HTMLElement) => (row.textContent ?? '').replace(/^[✓–]/, '')
+const wordsOf = (row: HTMLElement) => row.textContent ?? ''
 const rows = () => screen.getAllByRole('option').map(wordsOf)
 const row = (name: string) => {
   const found = screen.getAllByRole('option').find((o) => wordsOf(o) === name)
@@ -106,9 +111,7 @@ const row = (name: string) => {
 /** A click beside the list closes it. */
 const beside = () => document.body
 const ticked = () =>
-  screen
-    .getAllByRole('option')
-    .flatMap((o) => ((o.textContent ?? '').startsWith('✓') ? wordsOf(o) : []))
+  screen.getAllByRole('option').flatMap((o) => (tickOf(o) === '✓' ? wordsOf(o) : []))
 const picks = (some: Partial<AnalyticsPick>) => ({ groups: [], sessions: [], lengths: [], ...some })
 
 const whoButton = () => screen.getByRole('button', { name: /^Sessions/ })

@@ -60,7 +60,6 @@ import { genderNote } from '../../../components/metrics/genderNotes'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { deltaInk } from '../../../utils/deltaTokens'
 import { EmptyPanel, LoadingBlock } from '../../../kit/States'
-import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { KIT_SMALL } from '../../../kit/tokens'
 import { Card } from '../../../kit/CardSurface'
 
@@ -323,9 +322,7 @@ export default function CancellationVelocityPage() {
     {
       header: controls.splitByGender ? 'Total' : 'Total Cancelled',
       value: sessionNow,
-      accessor: (session) => (
-        <span className="text-red-600 dark:text-red-400">{formatCount(sessionNow(session))}</span>
-      ),
+      accessor: (session) => formatCount(sessionNow(session)),
       className: 'text-right',
       ...totalOf(latestWeek),
     },
@@ -393,17 +390,13 @@ export default function CancellationVelocityPage() {
     {
       header: 'Change',
       value: (week) => week.delta,
-      accessor: (week) => (
-        <span className={invertedDeltaColorClass(week.delta)}>{formatSignedCount(week.delta)}</span>
-      ),
+      accessor: (week) => formatSignedCount(week.delta),
       className: 'text-right',
     },
     {
       header: 'Cumulative',
       value: (week) => week.enrolled,
-      accessor: (week) => (
-        <span className="text-red-600 dark:text-red-400">{formatCount(week.enrolled)}</span>
-      ),
+      accessor: (week) => formatCount(week.enrolled),
       className: 'text-right',
     },
     ...(hasPriorYear && priorWeekMap
@@ -479,45 +472,42 @@ export default function CancellationVelocityPage() {
         />
 
         {showBySession && (
-          <Card pad="4">
-            <div className="mb-1 flex flex-wrap items-baseline gap-3">
-              <h3 className="text-foreground text-base font-semibold">
-                Cancellations by session
-                {comparesSessions && priorLabel ? `, against ${priorLabel}` : ''}
-              </h3>
-              {pace && <PaceChips counts={pace.counts} cancellations />}
-            </div>
+          <Card className="overflow-hidden">
             <SessionBreakdownTable
+              title={`Cancellations by session${comparesSessions && priorLabel ? `, against ${priorLabel}` : ''}`}
+              beside={pace && <PaceChips counts={pace.counts} cancellations />}
               sortedBySession={chartData.sortedBySession}
               priorSessionMap={chartData.priorSessionMap}
               columns={sessionColumns}
               exportFile={csvFile(currentYear, 'Trends cancellation velocity by session')}
-            />
-            {pace && comparisonYear != null && (
-              <PaceLines
-                model={pace}
-                year={currentYear}
-                priorYear={comparisonYear}
-                over={false}
-                cancellations
-              />
-            )}
-            <ComparedWithLine
-              data={data}
-              comparisonYear={comparisonYear}
-              duration={durationParam}
-              addedIn={addedIn}
-              count="enrolled"
-              at={lineAt}
+              notes={
+                <>
+                  {pace && comparisonYear != null && (
+                    <PaceLines
+                      model={pace}
+                      year={currentYear}
+                      priorYear={comparisonYear}
+                      over={false}
+                      cancellations
+                    />
+                  )}
+                  <ComparedWithLine
+                    data={data}
+                    comparisonYear={comparisonYear}
+                    duration={durationParam}
+                    addedIn={addedIn}
+                    count="enrolled"
+                    at={lineAt}
+                  />
+                </>
+              }
             />
           </Card>
         )}
 
         <Card className="overflow-hidden">
-          <div className={TABLE_LOOK.report.headBar}>
-            <h3 className="text-foreground text-base font-semibold">Cancellations week by week</h3>
-          </div>
           <WeeklyDeltaTable
+            title="Cancellations week by week"
             weeks={data.combined.weekly}
             priorWeekMap={priorWeekMap}
             columns={deltaColumns}

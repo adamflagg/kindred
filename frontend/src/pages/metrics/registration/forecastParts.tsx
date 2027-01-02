@@ -1,12 +1,13 @@
 /** The pieces Forecast's session table and length table share: the frame, the headers, the notes. */
 import { Fragment, type ReactNode } from 'react'
 import { TableSortHeader } from '../../../kit/TableSortHeader'
-import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { TABLE_LOOK, narrowSides } from '../../../kit/tableLooks'
 import { KIT_NOTES, KIT_SMALL } from '../../../kit/tokens'
 import type { ApiNotCompared } from '../../../types/api-types'
 import { maxGap } from '../../../utils/sessionMax'
 
-const LOOK = TABLE_LOOK.forecast
+/** 14 columns with dollars in fit a 1280px screen at 6px a side; Forecast's other tables stand on the same. */
+const LOOK = narrowSides(TABLE_LOOK.figures, 'px-1.5')
 
 /** Which figures the page can show: both tables read the same ones. */
 export interface ForecastRead {
@@ -26,7 +27,7 @@ export interface ForecastRead {
 
 export function ForecastFrame({ children }: { children: ReactNode }) {
   return (
-    <div className={LOOK.wrap}>
+    <div className={LOOK.frame}>
       <table className={LOOK.table}>{children}</table>
     </div>
   )
@@ -80,7 +81,7 @@ export function ForecastSortHead<F extends string>({
       align={align}
       direction={sort.direction(field)}
       onSort={() => sort.toggle(field)}
-      className={`${wide ? 'hidden lg:table-cell' : ''} ${LOOK.thSort} text-${align}`}
+      className={`${wide ? 'hidden lg:table-cell' : ''} ${align === 'left' ? LOOK.th : LOOK.thNum}`}
     />
   )
 }

@@ -8,7 +8,7 @@ import type { ReactNode } from 'react'
 import { FoldedFigure } from '../../../components/metrics/FoldedFigure'
 import { formatDollarsLocale, formatSignedDollarsLocale } from '../../../kit/moneyFormats'
 import { useWaiting } from '../../../kit/waiting'
-import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { TABLE_LOOK, narrowSides } from '../../../kit/tableLooks'
 import type { ApiProgramForecast, ApiTodayPriorPart } from '../../../types/api-types'
 import type { ForecastOutsideRow, SessionForecast } from '../../../types/forecast'
 import { countedWith } from '../../../utils/countedWith'
@@ -24,9 +24,10 @@ import {
   type ForecastField,
   type ForecastSort,
   type SectionInView,
+  figureCell,
 } from './forecastRows'
 
-const LOOK = TABLE_LOOK.forecast
+const LOOK = narrowSides(TABLE_LOOK.figures, 'px-1.5')
 const MUTED = 'text-muted-foreground'
 
 function SessionHead({ read, sort }: { read: ForecastRead; sort: ForecastSort }) {
@@ -35,12 +36,12 @@ function SessionHead({ read, sort }: { read: ForecastRead; sort: ForecastSort })
   )
   return (
     <thead>
-      <tr className={LOOK.headRow}>
+      <tr>
         <ForecastSortHead label="Session" field="name" sort={sort} align="left" />
         {head('Goal', 'goal')}
         {head('Max', 'max')}
         {head('Enrolled', 'enrolled')}
-        <th className={LOOK.th}>B / G</th>
+        <th className={LOOK.thNum}>B / G</th>
         {head('WL', 'waitlisted')}
         {head('% Goal', 'pctGoal')}
         {head('vs Budget', 'vsBudget')}
@@ -85,10 +86,13 @@ export const ROW_WORDS = 'text-muted-foreground text-xs font-normal'
 function PriorCells({
   row,
   read,
+  num,
   ink,
 }: {
   row: SessionForecast
   read: ForecastRead
+  /** A figure's cell: the total row's own in the total. */
+  num: string
   ink: (color: string) => string
 }) {
   const waiting = useWaiting()
@@ -115,7 +119,7 @@ function PriorCells({
     row.two_year_prior_count === null ? row.two_year_split_with?.join(', ') : undefined
   if (at !== undefined && at === olderAt) {
     return (
-      <td colSpan={3} className={LOOK.tdNum}>
+      <td colSpan={3} className={num}>
         {elsewhere(row.split_with, row.split_length)}
       </td>
     )
@@ -123,18 +127,16 @@ function PriorCells({
   return (
     <>
       {at !== undefined ? (
-        <td colSpan={2} className={LOOK.tdNum}>
+        <td colSpan={2} className={num}>
           {elsewhere(row.split_with, row.split_length)}
         </td>
       ) : (
         <>
-          <td className={LOOK.tdNum}>{figure(row.prior_year_count, row.prior_parts, 1)}</td>
-          <td className={`${LOOK.tdNum} ${ink(deltaColor(change, waiting))}`}>
-            {fmtSigned(change)}
-          </td>
+          <td className={num}>{figure(row.prior_year_count, row.prior_parts, 1)}</td>
+          <td className={`${num} ${ink(deltaColor(change, waiting))}`}>{fmtSigned(change)}</td>
         </>
       )}
-      <td className={LOOK.tdNum}>
+      <td className={num}>
         {olderAt !== undefined
           ? elsewhere(row.two_year_split_with, row.two_year_split_length)
           : figure(row.two_year_prior_count, row.two_year_parts, 2)}
@@ -180,31 +182,32 @@ export function FigureRow({
   // A cabin's figures are already in its session's row, so none of them carries a color of its own
   const ink = (color: string) => (muted ? '' : color)
   // The total row is bold throughout
-  const strong = kind === 'session' ? LOOK.tdStrong : LOOK.tdNum
-  const look = kind === 'total' ? LOOK.totalRow : LOOK.row
+  const total = kind === 'total'
+  const num = figureCell(kind)
+  const strong = kind === 'session' ? `${num} font-medium` : num
   return (
-    <tr className={muted ? `${look} ${MUTED}` : look}>
-      <td className={muted ? `${LOOK.td} ${MUTED}` : LOOK.td}>{name}</td>
-      <td className={LOOK.tdNum}>{fmt(row.participant_goal)}</td>
-      {max !== undefined && <td className={LOOK.tdNum}>{max}</td>}
+    <tr className={muted ? `${LOOK.rowMid} ${MUTED}` : LOOK.rowMid}>
+      <td className={total ? LOOK.totalCell : muted ? LOOK.tdMuted : LOOK.td}>{name}</td>
+      <td className={num}>{fmt(row.participant_goal)}</td>
+      {max !== undefined && <td className={num}>{max}</td>}
       <td className={strong}>{formatCount(row.enrolled)}</td>
-      <td className={LOOK.tdNum}>{third}</td>
-      <td className={LOOK.tdNum}>{fmt(row.waitlisted)}</td>
+      <td className={num}>{third}</td>
+      <td className={num}>{fmt(row.waitlisted)}</td>
       <td className={`${strong} ${ink(pctColor(row.pct_of_goal))}`}>{fmtPct(row.pct_of_goal)}</td>
-      <td className={`${LOOK.tdNum} ${ink(deltaColor(row.participants_vs_budget))}`}>
+      <td className={`${num} ${ink(deltaColor(row.participants_vs_budget))}`}>
         {fmtSigned(row.participants_vs_budget)}
       </td>
       {prior}
-      <td className={`hidden ${LOOK.tdNum} lg:table-cell`}>
+      <td className={`hidden ${num} lg:table-cell`}>
         {formatDollarsLocale(row.budget_revenue ?? null)}
       </td>
-      <td className={`hidden ${LOOK.tdNum} lg:table-cell`}>
+      <td className={`hidden ${num} lg:table-cell`}>
         {formatDollarsLocale(row.actual_revenue ?? null)}
       </td>
-      <td className={`hidden ${LOOK.tdNum} lg:table-cell ${ink(deltaColor(row.revenue_delta))}`}>
+      <td className={`hidden ${num} lg:table-cell ${ink(deltaColor(row.revenue_delta))}`}>
         {formatSignedDollarsLocale(row.revenue_delta ?? null)}
       </td>
-      <td className={`hidden ${LOOK.tdNum} lg:table-cell ${ink(pctColor(row.revenue_pct))}`}>
+      <td className={`hidden ${num} lg:table-cell ${ink(pctColor(row.revenue_pct))}`}>
         {fmtPct(row.revenue_pct)}
       </td>
     </tr>
@@ -238,7 +241,12 @@ export function SessionRow({
       third={<Genders boys={row.enrolled_boys} girls={row.enrolled_girls} muted={muted} />}
       prior={
         read.showPrior && (
-          <PriorCells row={row} read={read} ink={(color: string) => (muted ? '' : color)} />
+          <PriorCells
+            row={row}
+            read={read}
+            num={figureCell(kind)}
+            ink={(color: string) => (muted ? '' : color)}
+          />
         )
       }
     />
@@ -268,13 +276,13 @@ export function OutsideRow({
     )
   const change = outsideChange(row)
   return (
-    <tr className={`${LOOK.row} ${MUTED}`}>
-      <td className={`${LOOK.td} ${MUTED}`}>{outsideLabel(row.kind, read.year)}</td>
-      <td colSpan={withMax ? 7 : 6} />
+    <tr className={`${LOOK.rowMid} ${MUTED}`}>
+      <td className={LOOK.tdMuted}>{outsideLabel(row.kind, read.year)}</td>
+      <td colSpan={withMax ? 7 : 6} className={LOOK.td} />
       <td className={LOOK.tdNum}>{figure(row.prior_year_count, row.prior_parts, 1)}</td>
       <td className={LOOK.tdNum}>{change !== null && fmtSigned(change)}</td>
       <td className={LOOK.tdNum}>{figure(row.two_year_prior_count, row.two_year_parts, 2)}</td>
-      <td colSpan={4} className="hidden lg:table-cell" />
+      <td colSpan={4} className={`hidden ${LOOK.td} lg:table-cell`} />
     </tr>
   )
 }

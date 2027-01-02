@@ -18,13 +18,16 @@ import { TableSortHeader } from '../../kit/TableSortHeader'
 import { Chip } from '../../kit/Chip'
 import { TableExportButtons } from './TableExportButtons'
 import { useCsvFilename } from '../../hooks/useCsvFilename'
-import { TABLE_LOOK } from '../../kit/tableLooks'
+import { TABLE_LOOK, inCard } from '../../kit/tableLooks'
 import { Card } from '../../kit/CardSurface'
 import { useWaiting } from '../../kit/waiting'
 import { EmptyPanel } from '../../kit/States'
 import { FoldedFigure } from './FoldedFigure'
 
-const LOOK = TABLE_LOOK.report
+const LOOK = inCard(TABLE_LOOK.figures)
+
+/** Name, this season, the other, change: the same places in every comparison, so a page of them reads down. */
+const WIDTHS = ['38%', '16%', '24%', '22%'] as const
 
 /** The sessions a row counts, small and muted under its name or figure. */
 function SessionsCounted({ children }: { children: ReactNode }) {
@@ -131,7 +134,7 @@ export function ComparisonSummaryTable({
   if (merged.length === 0) {
     return (
       <Card className={`overflow-hidden ${className}`}>
-        <div className={LOOK.headBar}>
+        <div className={LOOK.titleBar}>
           <h3 className="text-foreground text-base font-semibold">{title}</h3>
         </div>
         <EmptyPanel frame={false} title="No data to compare" />
@@ -141,7 +144,7 @@ export function ComparisonSummaryTable({
 
   return (
     <Card className={`overflow-hidden ${className}`}>
-      <div className={LOOK.headBarSplit}>
+      <div className={LOOK.titleBar}>
         <h3 className="text-foreground text-base font-semibold">{title}</h3>
         {sortable && (
           <TableExportButtons
@@ -198,27 +201,36 @@ export function ComparisonSummaryTable({
       </div>
       <div className="overflow-x-auto">
         <table className={LOOK.table}>
+          <colgroup>
+            {WIDTHS.map((width) => (
+              <col key={width} style={{ width }} />
+            ))}
+          </colgroup>
           <thead>
-            <tr className={LOOK.headRow}>
+            <tr>
               {sortable ? (
                 <>
                   <TableSortHeader
+                    look={LOOK}
                     label={categoryLabel}
                     align="left"
                     direction={sort.direction('name')}
                     onSort={() => sort.toggle('name')}
                   />
                   <TableSortHeader
+                    look={LOOK}
                     label={String(primaryYear)}
                     direction={sort.direction('primary')}
                     onSort={() => sort.toggle('primary')}
                   />
                   <TableSortHeader
+                    look={LOOK}
                     label={String(compareYear)}
                     direction={sort.direction('compare')}
                     onSort={() => sort.toggle('compare')}
                   />
                   <TableSortHeader
+                    look={LOOK}
                     label="Change"
                     direction={sort.direction('change')}
                     onSort={() => sort.toggle('change')}
@@ -226,7 +238,7 @@ export function ComparisonSummaryTable({
                 </>
               ) : (
                 <>
-                  <th className={LOOK.thLeft}>{categoryLabel}</th>
+                  <th className={LOOK.th}>{categoryLabel}</th>
                   <th className={LOOK.thNum}>{primaryYear}</th>
                   <th className={LOOK.thNum}>{compareYear}</th>
                   <th className={LOOK.thNum}>Change</th>
@@ -234,7 +246,7 @@ export function ComparisonSummaryTable({
               )}
             </tr>
           </thead>
-          <tbody>
+          <tbody className={totalLabel ? undefined : LOOK.bodyEnd}>
             {merged.map((row) => {
               const unmatched = row.unmatched ?? unmatchedOf(row)
               const isNew = onlyInOf(row) === 'primary'
@@ -253,8 +265,8 @@ export function ComparisonSummaryTable({
               const Icon = row.change > 0 ? TrendingUp : row.change < 0 ? TrendingDown : Minus
 
               return (
-                <tr key={`${row.name}:${isGone ? 'gone' : 'here'}`} className={LOOK.row}>
-                  <td className={LOOK.tdLabel}>
+                <tr key={`${row.name}:${isGone ? 'gone' : 'here'}`} className={LOOK.rowMid}>
+                  <td className={`${LOOK.tdWrap} font-medium`}>
                     {colorMap?.[row.name] && (
                       <span
                         className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm align-[-1px]"
@@ -272,7 +284,7 @@ export function ComparisonSummaryTable({
                     )}
                   </td>
                   <td className={LOOK.tdNum}>{formatCount(row.primaryValue)}</td>
-                  <td className={LOOK.tdNum}>
+                  <td className={`${LOOK.tdWrap} text-right`}>
                     {row.skipChange ? (
                       '—'
                     ) : (
@@ -288,7 +300,7 @@ export function ComparisonSummaryTable({
                       <SessionsCounted>{row.compareSessions}</SessionsCounted>
                     )}
                   </td>
-                  <td className={`${LOOK.tdDelta} ${changeClass}`}>
+                  <td className={`${LOOK.tdWrap} text-right ${changeClass}`}>
                     {row.skipChange ? null : (
                       <span className="flex items-center justify-end gap-1">
                         {unmatched ? (
@@ -328,12 +340,12 @@ export function ComparisonSummaryTable({
           </tbody>
           {totalLabel && (
             <tfoot>
-              <tr className={LOOK.totalRow}>
+              <tr>
                 <td className={LOOK.totalCell}>{totalLabel}</td>
-                <td className={`${LOOK.tdNum} font-semibold`}>{formatCount(totals.primary)}</td>
-                <td className={`${LOOK.tdNum} font-semibold`}>{formatCount(totals.compare)}</td>
+                <td className={LOOK.totalNum}>{formatCount(totals.primary)}</td>
+                <td className={LOOK.totalNum}>{formatCount(totals.compare)}</td>
                 <td
-                  className={`${LOOK.tdDelta} ${deltaInk(totalChange, sentiment === 'neutral' ? 'neutral' : sentiment === 'inverse' ? 'up-bad' : 'up-good', waiting)}`}
+                  className={`${LOOK.totalNum} ${deltaInk(totalChange, sentiment === 'neutral' ? 'neutral' : sentiment === 'inverse' ? 'up-bad' : 'up-good', waiting)}`}
                 >
                   <span className="flex items-center justify-end gap-1">
                     {totalChange > 0 ? (
@@ -356,7 +368,7 @@ export function ComparisonSummaryTable({
           )}
         </table>
       </div>
-      {footer && <div className="px-4 pb-3">{footer}</div>}
+      {footer && <div className={LOOK.notes}>{footer}</div>}
     </Card>
   )
 }

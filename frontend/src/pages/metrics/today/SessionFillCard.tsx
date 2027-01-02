@@ -15,16 +15,7 @@ import { Segmented } from '../../../kit/Segmented'
 import { DefRef } from '../../../kit/DefinitionNotes'
 import { KIT_CARD_HEADING, KIT_LINK_SM, KIT_SMALL } from '../../../kit/tokens'
 import { StatusPill } from '../../../kit/Pills'
-import { TABLE, TABLE_CARD } from '../../../kit/kitStyles'
-import { TABLE_LOOK } from '../../../kit/tableLooks'
-import {
-  ROW_HEADING,
-  ROW_TOTAL,
-  TD_LABEL,
-  TD_NUMBER,
-  TH_LABEL,
-  TH_NUMBER,
-} from '../../../kit/reportStyles'
+import { TABLE_LOOK, levelHead } from '../../../kit/tableLooks'
 import { countedWith } from '../../../utils/countedWith'
 import { noProgramIn } from '../../../utils/noProgramIn'
 import { formatCount } from '../../../utils/numberFormat'
@@ -32,7 +23,7 @@ import type { ApiTodaySessions } from '../../../types/api-types'
 import { maxGap, maxWaits } from '../../../utils/sessionMax'
 import { listedSessionName } from '../../../utils/sessionName'
 import { outsideLabel } from '../registration/forecastRows'
-import { BasisCells, SameDay, SPLIT_LINE } from './fillCells'
+import { BasisCells, SameDay, SMALL, SPLIT_LINE } from './fillCells'
 import {
   basisWords,
   priorBasisOf,
@@ -46,7 +37,7 @@ import {
 } from './todayModel'
 import { keepPick } from '../../../utils/analyticsPick'
 
-const LOOK = TABLE_LOOK.reportMid
+const LOOK = levelHead(TABLE_LOOK.figures)
 
 /** The picked session when the table is its cabin groups; null when it lists sessions (a picked split's parts). */
 const cabinsOf = (data: ApiTodaySessions, oneSession: string | null) =>
@@ -194,19 +185,19 @@ export function SessionFillTable({
   const row = (r: FillRow) => {
     const gap = basisGap(r)
     return (
-      <tr key={r.key}>
-        <td className={`${TD_LABEL} whitespace-nowrap`}>
+      <tr key={r.key} className={LOOK.rowMid}>
+        <td className={LOOK.td}>
           <span className="text-foreground block min-w-0 truncate font-medium" title={r.name}>
             {r.name}
           </span>
         </td>
-        <td className={TD_NUMBER}>{formatCount(r.enrolled)}</td>
+        <td className={LOOK.tdNum}>{formatCount(r.enrolled)}</td>
         {basisCols > 0 && (
           <BasisCells enrolled={r.enrolled} of={showMax ? r.max : r.goal} basis={basis} gap={gap} />
         )}
         {hasPills && <td className={LOOK.td}>{pillOf(r)}</td>}
-        <td className={`${TD_NUMBER} text-muted-foreground`}>{formatCount(r.waitlisted)}</td>
-        <td className={TD_NUMBER}>
+        <td className={`${LOOK.tdNum} text-muted-foreground`}>{formatCount(r.waitlisted)}</td>
+        <td className={LOOK.tdNum}>
           {r.prior == null && r.splitWith ? (
             <span className={SPLIT_LINE}>
               {countedWith(r.splitWith, r.splitLength, data.durations)}
@@ -231,8 +222,8 @@ export function SessionFillTable({
     ofSession !== null ? total.enrolled : showMax ? total.maxEnrolled : total.goalEnrolled
 
   return (
-    <div className={TABLE_CARD}>
-      <table className={TABLE}>
+    <div className={LOOK.frame}>
+      <table className={`${LOOK.table} table-fixed`}>
         <colgroup>
           <col style={basisCols > 0 ? { width: 148 } : undefined} />
           <col style={{ width: 66 }} />
@@ -249,22 +240,22 @@ export function SessionFillTable({
         </colgroup>
         <thead>
           <tr>
-            <th className={TH_LABEL}>{oneSession !== null ? 'Cabins' : 'Session'}</th>
-            <th className={TH_NUMBER}>Enrolled</th>
+            <th className={LOOK.th}>{oneSession !== null ? 'Cabins' : 'Session'}</th>
+            <th className={LOOK.thNum}>Enrolled</th>
             {basisCols > 0 && (
               <>
-                <th className={TH_NUMBER}>
+                <th className={LOOK.thNum}>
                   {showMax ? 'Max' : 'Goal'}
                   {notes.fill !== undefined && <DefRef n={notes.fill} />}
                 </th>
-                <th className={TH_LABEL}>Fill</th>
-                <th className={TH_NUMBER}>%</th>
+                <th className={LOOK.th}>Fill</th>
+                <th className={LOOK.thNum}>%</th>
               </>
             )}
-            {hasPills && <th className={TH_LABEL}>Open places</th>}
-            <th className={TH_NUMBER}>Waitlist</th>
+            {hasPills && <th className={LOOK.th}>Open places</th>}
+            <th className={LOOK.thNum}>Waitlist</th>
             {/* With no same day the column's header is hidden (owner call 2026-10-26) */}
-            <th className={TH_NUMBER}>
+            <th className={LOOK.thNum}>
               {compared === 'same_point' && same}
               {compared === 'same_point' && notes.same !== undefined && <DefRef n={notes.same} />}
             </th>
@@ -275,7 +266,7 @@ export function SessionFillTable({
             ...(g.label
               ? [
                   <tr key={`group-${g.label}`}>
-                    <td colSpan={colCount} className={ROW_HEADING}>
+                    <td colSpan={colCount} className={LOOK.groupCell}>
                       {g.label}
                       <span className="text-muted-foreground ml-1.5 text-xs font-normal">
                         {g.rows.length} {g.rows.length === 1 ? 'session' : 'sessions'}
@@ -286,8 +277,8 @@ export function SessionFillTable({
               : []),
             ...g.rows.map(row),
             ...(withTotal ? g.outside : []).map((r) => (
-              <tr key={`${r.kind}-${g.label ?? ''}`}>
-                <td colSpan={colCount - 1} className={LOOK.tdMuted}>
+              <tr key={`${r.kind}-${g.label ?? ''}`} className={LOOK.rowMid}>
+                <td colSpan={colCount - 1} className={SMALL}>
                   {[
                     outsideLabel(r.kind, data.year),
                     ...(r.prior_parts ?? []).map((p) =>
@@ -295,7 +286,7 @@ export function SessionFillTable({
                     ),
                   ].join(' · ')}
                 </td>
-                <td className={TD_NUMBER}>
+                <td className={LOOK.tdNum}>
                   <SameDay
                     now={r.enrolled ?? 0}
                     prior={r.prior_year_count ?? 0}
@@ -308,23 +299,24 @@ export function SessionFillTable({
             )),
           ])}
           {withTotal && (
-            <tr className={ROW_TOTAL}>
-              <td className={`${TD_LABEL} whitespace-nowrap`}>
+            <tr>
+              <td className={LOOK.totalCell}>
                 {oneSession ??
                   `${String(rows.length)} ${rows.length === 1 ? 'session' : 'sessions'}`}
               </td>
-              <td className={TD_NUMBER}>{formatCount(total.enrolled)}</td>
+              <td className={LOOK.totalNum}>{formatCount(total.enrolled)}</td>
               {basisCols > 0 && (
                 <BasisCells
+                  total
                   enrolled={totalEnrolled}
                   of={totalBasis}
                   basis={basis}
                   gap={totalBasis == null ? (showMax ? 'Max not set' : 'goal not set yet') : null}
                 />
               )}
-              {hasPills && <td className={LOOK.td}>{totalPill}</td>}
-              <td className={TD_NUMBER}>{formatCount(total.waitlisted)}</td>
-              <td className={TD_NUMBER}>
+              {hasPills && <td className={LOOK.totalCell}>{totalPill}</td>}
+              <td className={LOOK.totalNum}>{formatCount(total.waitlisted)}</td>
+              <td className={LOOK.totalNum}>
                 {sameCell(
                   total.compared,
                   total.prior,
@@ -339,7 +331,7 @@ export function SessionFillTable({
           )}
           {rows.length === 0 && (data.durations ?? []).length > 0 && (
             <tr>
-              <td colSpan={colCount} className={LOOK.tdMuted}>
+              <td colSpan={colCount} className={SMALL}>
                 {noProgramIn(data.durations ?? [], data.year, data.length_teens_only)}
               </td>
             </tr>

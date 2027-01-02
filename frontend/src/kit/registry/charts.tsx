@@ -312,7 +312,7 @@ export const entries: KitEntry[] = [
     status: 'provisional',
     origin: ['frontend/src/pages/metrics/today/SessionFillCard.tsx'],
     nearest: ['chart.ratio-bar', 'chart.meter'],
-    note: 'forest fill with striped overage',
+    note: "forest fill with striped overage; look 'list' is 8px in the charts' green (Session Details)",
     specimen: () => <FillMeter pct={110} over={10} />,
   },
   {

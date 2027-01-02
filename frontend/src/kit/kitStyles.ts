@@ -145,8 +145,8 @@ export const HIGHLIGHT_PINNED_EDGE =
 export const TFOOT_CELL = `${KIT_BAND} ${KIT_BAND_EDGE} px-2 py-[5px] font-bold whitespace-nowrap ${KIT_RULE} first:border-l-0`
 /** The totals label's cell in the screen box: it wraps within the pinned column rather than printing over the next total. */
 export const TFOOT_CELL_WRAP = `${KIT_BAND} ${KIT_BAND_EDGE} px-2 py-[5px] font-bold whitespace-normal ${KIT_RULE} first:border-l-0`
-/** A section row's band and type without its side padding, for a table on another cell grid
- *  (Metrics' drill-down pads its cells px-4, PR 6b), so the heading lines up with the names below. */
+/** A section row's band and type without its side padding, for a table on another cell grid,
+ *  so the heading lines up with the names below. */
 export const GROUP_ROW_BAND = `${KIT_BAND} ${KIT_BAND_EDGE} text-foreground border-border border-b py-[5px] text-[13.5px] font-bold`
 /** A section row (§9): the green band. */
 export const GROUP_ROW = `${GROUP_ROW_BAND} px-2`

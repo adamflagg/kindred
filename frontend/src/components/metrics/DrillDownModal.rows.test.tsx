@@ -197,6 +197,14 @@ describe('DrillDownModal — PR 6 lists', () => {
       expect(cells).toContain('Dec 4, 2025')
     })
 
+    // A <sup> that is itself the button's flex item can't be raised: it stood level, as "Enrolled on 1"
+    it('raises the note mark: it stands in a line of its own beside the words', () => {
+      mockAttendees = [threeCampers()[2]!]
+      renderModal(ENROLLED)
+      const mark = screen.getByRole('button', { name: /^Enrolled on/ }).querySelector('sup')
+      expect(mark?.parentElement?.tagName).toBe('SPAN')
+    })
+
     it('reads enrollment_date, never effective_date', () => {
       mockAttendees = [
         camper({

@@ -32,19 +32,27 @@ import { changeArrow, formatSignedPoints } from '../../utils/retentionCompare'
 import { TableSortHeader } from '../../kit/TableSortHeader'
 import { TableExportButtons } from './TableExportButtons'
 import { useCsvFilename } from '../../hooks/useCsvFilename'
-import { TABLE_LOOK } from '../../kit/tableLooks'
+import { TABLE_LOOK, inCard, narrowSides, startsGroup } from '../../kit/tableLooks'
 import { Card } from '../../kit/CardSurface'
 
-const LOOK = TABLE_LOOK.reportTight
+const LOOK = inCard(TABLE_LOOK.figures)
+/** Fifteen columns and no line that wraps: at 1280px they fit their card only at 4px a side. */
+const SNUG = inCard(narrowSides(TABLE_LOOK.figures, 'px-1'))
 
 /** Figure columns sit centred under their headers (owner, 2026-12-22); only the Year column stays left. */
-const centred = (cls: string) => `${cls.replace('text-right', 'text-center')} tabular-nums`
+const num = SNUG.tdMid
 const TD = {
-  num: centred(LOOK.tdNum),
-  delta: centred(LOOK.tdDelta),
-  muted: centred(LOOK.tdMuted),
-  figure: centred(LOOK.tdFigure),
+  year: `${SNUG.td} font-medium`,
+  num,
+  muted: `${num} text-muted-foreground`,
 }
+
+/** A season with nobody enrolled: "None enrolled" wraps, because on one line the table is wider than its card. */
+const wraps = (row: YearRow, scoped: boolean, classes: string) =>
+  row.noEnrollment && scoped ? classes.replace('whitespace-nowrap', 'whitespace-normal') : classes
+
+/** One line each: the group over them says what they are. */
+const oneLine = (classes: string) => classes.replace('whitespace-normal', 'whitespace-nowrap')
 
 type Field =
   | 'year'
@@ -217,6 +225,15 @@ export function YearByYearTable({
     ...(hasRetention ? [{ name: 'Retention', span: 2 }] : []),
   ]
 
+  /** The first column of each group but the first takes the firmer line, head and cells. */
+  const groupStarts = new Set<Field>([
+    ...(tableGroups[0] === undefined ? [] : [`g:${tableGroups[0]}` as Field]),
+    'cancelled',
+    'retention',
+  ])
+  const inGroup = (field: Field, classes: string) =>
+    groupStarts.has(field) ? startsGroup(classes) : classes
+
   const h = (label: string, field: Field, align: 'left' | 'center' = 'center', mark?: number) => (
     <TableSortHeader
       label={label}
@@ -229,8 +246,11 @@ export function YearByYearTable({
       // Centred headers hang the arrow and note mark into their side padding: 8px, or 14px beside a mark
       className={
         align === 'left'
-          ? `${LOOK.th} text-left`
-          : `${LOOK.th.replace('px-1', mark === undefined ? 'px-2' : 'px-3.5')} text-center`
+          ? oneLine(LOOK.th)
+          : inGroup(
+              field,
+              oneLine(LOOK.thMid).replace('px-2', mark === undefined ? 'px-2' : 'px-3.5')
+            )
       }
       labelSuffix={mark === undefined ? undefined : <DefRef n={mark} />}
     />
@@ -251,7 +271,7 @@ export function YearByYearTable({
   const table = (
     <>
       <Card className="overflow-hidden" tour="trends-table">
-        <div className={LOOK.headBarSplit}>
+        <div className={LOOK.titleBar}>
           <h3 className="text-foreground text-base font-semibold">Year-by-Year Summary</h3>
           <TableExportButtons
             filename={csvFile(newest, 'Trends year-by-year')}
@@ -292,22 +312,19 @@ export function YearByYearTable({
         </div>
         <div className="overflow-x-auto">
           <table className={LOOK.table}>
-            {columnGroups.map((group, i) => (
-              <colgroup
-                key={group.name}
-                span={group.span}
-                className={i > 0 ? LOOK.colGroupRuled : undefined}
-              />
-            ))}
             <thead>
-              <tr className={LOOK.headRow}>
-                {columnGroups.map((group) => (
-                  <th key={group.name} colSpan={group.span} className={LOOK.thGroup}>
+              <tr>
+                {columnGroups.map((group, i) => (
+                  <th
+                    key={group.name}
+                    colSpan={group.span}
+                    className={i > 0 ? startsGroup(LOOK.thMid) : LOOK.thMid}
+                  >
                     {group.name}
                   </th>
                 ))}
               </tr>
-              <tr className={LOOK.headRow}>
+              <tr>
                 {h('Year', 'year', 'left')}
                 {h('Total', 'total')}
                 {h('vs final', 'change', 'center', 1)}
@@ -325,10 +342,10 @@ export function YearByYearTable({
                 {hasRetention && h('Change', 'retentionChange')}
               </tr>
             </thead>
-            <tbody>
+            <tbody className={LOOK.bodyEnd}>
               {rows.map((r) => (
-                <tr key={r.year} className={LOOK.row}>
-                  <td className={LOOK.tdLabel}>
+                <tr key={r.year} className={LOOK.rowMid}>
+                  <td className={TD.year}>
                     {r.year}
                     {hasRetention && r.retentionBasis === 'same point' && (
                       <span className="text-muted-foreground ml-1.5 text-xs font-normal">
@@ -340,19 +357,21 @@ export function YearByYearTable({
                     )}
                   </td>
                   <td className={TD.num}>{count(r, r.total)}</td>
-                  <td className={TD.delta}>
+                  <td className={TD.num}>
                     <ChangeCell row={r} liveN={liveN} />
                   </td>
                   <td className={TD.num}>{count(r, r.newCount)}</td>
                   <td className={TD.num}>{count(r, r.returning)}</td>
                   <td className={TD.muted}>{r.cancelledInView ? '—' : formatPercent(r.newPct)}</td>
                   {tableGroups.map((g) => (
-                    <td key={g} className={TD.num}>
+                    <td key={g} className={inGroup(`g:${g}`, TD.num)}>
                       {count(r, r.groups[g] ?? 0)}
                     </td>
                   ))}
-                  <td className={TD.num}>{r.cancelled === null ? '—' : count(r, r.cancelled)}</td>
-                  <td className={TD.muted}>
+                  <td className={inGroup('cancelled', TD.num)}>
+                    {r.cancelled === null ? '—' : count(r, r.cancelled)}
+                  </td>
+                  <td className={wraps(r, scoped, TD.muted)}>
                     {r.noEnrollment && !r.cancelledInView
                       ? noEnrollmentText
                       : r.cancelPct === null || r.cancelledInView
@@ -360,7 +379,7 @@ export function YearByYearTable({
                         : formatPercent(r.cancelPct)}
                   </td>
                   {hasRetention && (
-                    <td className={TD.figure}>
+                    <td className={inGroup('retention', wraps(r, scoped, TD.num))}>
                       {r.retention !== null
                         ? formatPercent(r.retention)
                         : r.noEnrollment && !r.cancelledInView
@@ -369,7 +388,7 @@ export function YearByYearTable({
                     </td>
                   )}
                   {hasRetention && (
-                    <td className={TD.delta}>
+                    <td className={TD.num}>
                       <RetentionChangeCell row={r} liveN={liveN} />
                     </td>
                   )}
@@ -378,9 +397,9 @@ export function YearByYearTable({
             </tbody>
           </table>
         </div>
-        <div className="px-4 pb-3">
+        <div className={LOOK.notes}>
           {[...notes.values()].map((note) => (
-            <NotComparedLine key={note.text} note={note} className="mt-2" />
+            <NotComparedLine key={note.text} note={note} />
           ))}
           {/* Every label, not the table's groups: the line says who each group holds */}
           <AnotherIdentityLine

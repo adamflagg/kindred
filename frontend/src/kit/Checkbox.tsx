@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, ReactNode, Ref } from 'react'
+import type { CSSProperties, InputHTMLAttributes, ReactNode, Ref } from 'react'
 
 /**
  * The app's one check box and radio (owner, 2026-12-31): the browser's own box in camp green, 14px, dark in dark
@@ -27,14 +27,11 @@ type BoxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & {
 
 /** `className` is PLACEMENT ONLY. `changed` appends the amber outline. */
 export function Checkbox({
-  look: _look,
   changed,
   className,
   ref,
   ...rest
 }: BoxProps & {
-  /** @deprecated Draws nothing. Three Analytics files still name one; it goes when they stop. */
-  readonly look?: 'accentSm' | 'accentMd'
   readonly changed?: boolean
 }): ReactNode {
   return (
@@ -43,6 +40,37 @@ export function Checkbox({
       {...rest}
       className={classes(BOX, className, changed && CHANGED)}
       ref={ref}
+    />
+  )
+}
+
+/**
+ * The same box as a mark, in a list whose rows are ticked by clicking the row (`PickerMulti`): the click and the
+ * keyboard stay the row's. `part` is the browser's own dash, for a row some of whose own are ticked.
+ */
+export function RowTick({
+  on,
+  part = false,
+  className,
+  style,
+}: {
+  readonly on: boolean
+  readonly part?: boolean
+  readonly className?: string
+  readonly style?: CSSProperties
+}): ReactNode {
+  return (
+    <Checkbox
+      checked={on}
+      readOnly
+      tabIndex={-1}
+      aria-hidden
+      data-testid="tick"
+      ref={(box) => {
+        if (box) box.indeterminate = part && !on
+      }}
+      className={classes('pointer-events-none', className) ?? ''}
+      style={style}
     />
   )
 }

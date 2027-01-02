@@ -112,8 +112,13 @@ const search = () => screen.getByTestId('search').textContent
 const filter = () => JSON.parse(screen.getByTestId('filter').textContent) as Record<string, unknown>
 const types = (t: readonly string[]) => t.join(',')
 
+/** What the row's box shows: ✓ ticked, – some of what it covers. */
+const tickOf = (row: HTMLElement) => {
+  const box = within(row).getByTestId<HTMLInputElement>('tick')
+  return box.checked ? '✓' : box.indeterminate ? '–' : ''
+}
 /** A row's own words, without its tick. */
-const wordsOf = (row: HTMLElement) => (row.textContent ?? '').replace(/^[✓–]/, '')
+const wordsOf = (row: HTMLElement) => row.textContent ?? ''
 /** Leave just this row (#3513), as staff do: clear the list with its first row, tick this one, close. */
 async function pickOnly(button: HTMLElement, name: RegExp | string) {
   await userEvent.click(button)
@@ -124,7 +129,7 @@ async function pickOnly(button: HTMLElement, name: RegExp | string) {
   )
   if (!all || !row) throw new Error(`no row ${String(name)}`)
   // Part ticked, the first click ticks everything and the second clears it
-  if (!all.textContent.startsWith('✓')) await userEvent.click(all)
+  if (tickOf(all) !== '✓') await userEvent.click(all)
   await userEvent.click(all)
   await userEvent.click(row)
   await userEvent.click(document.body)
@@ -238,7 +243,7 @@ describe('the pickers agree, and never leave an empty page', () => {
   it('the lengths listed are the ones a live camp session runs, and the picked one', async () => {
     renderAt('/analytics/today?duration=2.5-week')
     await userEvent.click(length())
-    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+    expect(screen.getAllByRole('option').map((o) => `${tickOf(o)}${wordsOf(o)}`)).toEqual([
       '–All lengths',
       '1 Week',
       '2 Week',
