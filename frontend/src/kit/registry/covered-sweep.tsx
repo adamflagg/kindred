@@ -768,7 +768,6 @@ const DATE_META: Record<DateLook, { origin: string[]; note: string }> = {
   usMonthDayYear: {
     origin: [
       c('weekend/PrintableLodgingBoard.tsx'),
-      c('RequestReviewPanel.tsx'),
       c('SplitRequestModal.tsx'),
       s('utils/rawDataDates.ts'),
       USERS('UsersTable'),

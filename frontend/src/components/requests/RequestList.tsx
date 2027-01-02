@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
 
 import { Checkbox } from '../../kit/Checkbox'
+import { LIST_LINE_OPEN, PART_LINE } from '../../kit/lineLooks'
 import { SortableColumnHeader } from '../../kit/SortableColumnHeader'
 import { EmptyPanel } from '../../kit/States'
 import { TABLE_LOOK } from '../../kit/tableLooks'
@@ -14,10 +15,9 @@ const CELL = 'min-w-0 px-1.5 first:pl-3 last:pr-3'
  * The same room above and below the words in every row, so they stand in the middle of the open row's green. The gap
  * between two campers is the line, never padding on one side.
  */
-export const ROW = 'py-[5px]'
-export const ROW_LINE = 'border-border/70 border-t pt-[5px] pb-[6px]'
-const OPEN =
-  'bg-forest-100/70 dark:bg-forest-600/35 shadow-[inset_3px_0_0_var(--color-forest-600)] dark:shadow-[inset_3px_0_0_var(--color-forest-400)]'
+const ROW = 'py-[5px]'
+const ROW_LINE = 'border-border/70 border-t pt-[5px] pb-[6px]'
+const OPEN = `${LIST_LINE_OPEN} shadow-[inset_3px_0_0_var(--color-forest-600)] dark:shadow-[inset_3px_0_0_var(--color-forest-400)]`
 
 /** One line of the list: a request, or a camper the search found who has none. */
 export interface Item {
@@ -49,12 +49,7 @@ function PartHead({
 }) {
   return (
     <div className="bg-card sticky top-0 z-[2]">
-      <button
-        type="button"
-        aria-expanded={!folded}
-        onClick={onFold}
-        className="bg-muted/50 border-border hover:bg-muted flex h-[30px] w-full cursor-pointer items-center gap-2 border-y px-3 text-left text-xs font-semibold"
-      >
+      <button type="button" aria-expanded={!folded} onClick={onFold} className={PART_LINE}>
         <ChevronRight
           className={`text-muted-foreground -ml-1 h-3.5 w-3.5 ${folded ? '' : 'rotate-90'}`}
         />

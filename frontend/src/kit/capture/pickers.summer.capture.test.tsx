@@ -397,7 +397,7 @@ describe('plan 05 capture: EditableRequestType', () => {
 
   it('captures request-type-cell-open', async () => {
     const view = render(<EditableRequestType value="bunk_with" onChange={vi.fn()} />)
-    await userEvent.click(screen.getByRole('button', { name: /^Bunk With$/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Together$/ }))
     await capture('request-type-cell-open', view.container.firstElementChild)
   })
 

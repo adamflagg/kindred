@@ -1,5 +1,6 @@
 import { ChevronRight, ExternalLink, Plus } from 'lucide-react'
 
+import { LIST_LINE, LIST_LINE_IDLE, LIST_LINE_OPEN } from '../../kit/lineLooks'
 import { KIT_LINK_SM } from '../../kit/tokens'
 import {
   bare,
@@ -77,8 +78,6 @@ function Signs({ rows }: { readonly rows: readonly Req[] }) {
 }
 
 const GRID = 'grid grid-cols-[minmax(0,1fr)_50px_50px] items-start gap-x-1 px-3'
-const LINE = `${GRID} w-full cursor-pointer py-[5px] text-left`
-const OPEN = 'bg-forest-100/70 dark:bg-forest-600/35'
 
 function ink(rows: readonly Req[]): string {
   const live = rows.filter(counts)
@@ -157,7 +156,7 @@ export function CamperRail({
               <button
                 type="button"
                 onClick={() => (opens ? onRequest(opens.id) : onCamper(id))}
-                className={`${LINE} ${rows.some((r) => r.id === at) ? OPEN : 'hover:bg-muted/50'}`}
+                className={`${GRID} ${LIST_LINE} ${rows.some((r) => r.id === at) ? LIST_LINE_OPEN : LIST_LINE_IDLE}`}
               >
                 <span className={ink(rows)}>
                   {out[0] && !id ? target(out[0], book) : nameOf(id, book)}
@@ -175,7 +174,7 @@ export function CamperRail({
             <button
               type="button"
               onClick={() => onRequest(r.id)}
-              className={`${LINE} ${r.id === at ? OPEN : 'hover:bg-muted/50'}`}
+              className={`${GRID} ${LIST_LINE} ${r.id === at ? LIST_LINE_OPEN : LIST_LINE_IDLE}`}
             >
               <span className={`flex items-center gap-1 ${inkOf(r, book)}`}>
                 <KindSign r={r} />

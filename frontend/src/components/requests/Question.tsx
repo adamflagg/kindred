@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, ChevronRight, CircleMinus, Heart, Search } from 'lu
 import type { Updates } from '../../hooks/requests/useRequestSteps'
 import { Chip } from '../../kit/Chip'
 import { Keycap } from '../../kit/Keycap'
+import { ANSWER_ACT, ANSWER_LINE, ANSWER_PICK, TEXT_LINE } from '../../kit/lineLooks'
 import { Segmented } from '../../kit/Segmented'
 import { StateLine } from '../../kit/States'
 import { KIT_BTN, KIT_BTN2, KIT_FIELD_GLYPH, KIT_FIELD_SEARCH, KIT_SUBHEAD } from '../../kit/tokens'
@@ -35,15 +36,13 @@ import { AgeSign, ApartSign, ApprovedSign, Grade, StatusSign } from './signs'
 import { useKeys } from './useKeys'
 import { Text, Where, Words } from './Words'
 
-const ROW = 'border-border flex w-full items-center gap-3 border-b px-3 text-left last:border-b-0'
-const PRESS = 'hover:bg-forest-50/70 dark:hover:bg-forest-900/30 cursor-pointer'
 const CLUE_INK: Readonly<Record<Clue['tone'], string>> = {
   good: 'text-forest-700 dark:text-forest-300',
   plain: 'text-muted-foreground',
   bad: 'text-amber-700 dark:text-amber-300 font-medium',
 }
 
-export const Title = ({ children }: { readonly children: ReactNode }) => (
+const Title = ({ children }: { readonly children: ReactNode }) => (
   <h2 className="font-display text-foreground mb-3 text-[20px] leading-[26px] font-semibold text-balance">
     {children}
   </h2>
@@ -92,7 +91,7 @@ function Answer({
 }) {
   if (now) {
     return (
-      <div className={`${ROW} py-2`}>
+      <div className={`${ANSWER_LINE} py-2`}>
         <KeySlot>
           <ApprovedSign />
         </KeySlot>
@@ -101,7 +100,7 @@ function Answer({
     )
   }
   return (
-    <button type="button" onClick={onPick} className={`${ROW} ${PRESS} py-2`}>
+    <button type="button" onClick={onPick} className={ANSWER_PICK}>
       <KeySlot>{c.key && <Keycap variant="key">{c.key}</Keycap>}</KeySlot>
       <ChoiceName c={c} />
       <span className={`${c.strong ? KIT_BTN : KIT_BTN2} pointer-events-none flex-none`}>
@@ -124,17 +123,13 @@ function Act({
   readonly onClick: () => void
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`${ROW} ${PRESS} ${red ? RED_INK : 'text-foreground'} py-[7px] text-sm leading-5 font-medium`}
-    >
+    <button type="button" onClick={onClick} className={ANSWER_ACT}>
       <KeySlot>
         <Keycap variant="key">
           <span className="text-foreground">{k}</span>
         </Keycap>
       </KeySlot>
-      {children}
+      <span className={`contents ${red ? RED_INK : 'text-foreground'}`}>{children}</span>
     </button>
   )
 }
@@ -263,11 +258,7 @@ function BetweenTheTwo({
           const off = y.status === 'declined'
           return (
             <div key={y.id} className="mb-2 last:mb-0">
-              <button
-                type="button"
-                onClick={() => onOpen(y.id)}
-                className="hover:bg-muted/40 -mx-2 flex w-[calc(100%+16px)] cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-left text-sm leading-5"
-              >
+              <button type="button" onClick={() => onOpen(y.id)} className={TEXT_LINE}>
                 {isApart(y) && <ApartSign off={off} note={noteWord(y) !== ''} />}
                 <span
                   className={
@@ -467,7 +458,7 @@ export function Question({
           <Answer key={c.key + c.label} c={c} now={isNow(c)} verb={verb} onPick={() => pick(c)} />
         ))}
         {!book.here && asked.kind === 'who' && waits && (
-          <div className={`${ROW} py-2`}>
+          <div className={`${ANSWER_LINE} py-2`}>
             {campersFailed ?? <StateLine loading>Looking for who fits...</StateLine>}
           </div>
         )}

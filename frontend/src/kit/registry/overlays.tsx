@@ -204,7 +204,7 @@ export const entries: KitEntry[] = [
   frame(
     'conflict',
     [`${COMPONENTS}/RepeatedRequestDialog.tsx`],
-    ['dialog.frame-bulk'],
+    ['dialog.frame-reprocess'],
     'bg-background card, z-[100]'
   ),
   frame(
@@ -222,15 +222,8 @@ export const entries: KitEntry[] = [
   frame(
     'swap',
     ['frontend/src/kit/SwapDialog.tsx'],
-    ['dialog.frame-bulk'],
+    ['dialog.confirm'],
     'layered scrim, rounded-2xl, z-[70]',
-    { role: 'dialog', 'aria-modal': true }
-  ),
-  frame(
-    'bulk',
-    [`${COMPONENTS}/RequestReviewPanel.tsx`],
-    ['dialog.frame-swap'],
-    'layered scrim, max-w-sm',
     { role: 'dialog', 'aria-modal': true }
   ),
   frame(
@@ -403,7 +396,7 @@ export const entries: KitEntry[] = [
     export: 'ConfirmPopover',
     status: 'provisional',
     origin: [`${COMPONENTS}/ConfirmActionPopover.tsx`],
-    nearest: ['dialog.frame-bulk', 'dialog.confirm'],
+    nearest: ['dialog.confirm'],
     note: 'anchored approve/decline confirm',
     specimen: () => (
       <OpenOnClick

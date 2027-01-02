@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 
 import { useJoinedAnswers } from '../../hooks/requests/useRequestSources'
+import { TEXT_MARK } from '../../kit/lineLooks'
 import { FailedLine } from '../../kit/QueryGuard'
 import { StateLine } from '../../kit/States'
 import { KIT_LINK_SM } from '../../kit/tokens'
@@ -9,8 +10,6 @@ import { isApart, isJoined, shortDay, sourcesOf, type Book, type Req } from './m
 import { RED_INK } from './ink'
 import { around, spot } from './spot'
 
-const MARK =
-  'bg-amber-200 dark:bg-amber-800/60 text-foreground dark:text-amber-50 rounded px-0.5 box-decoration-clone'
 const LONG = 300
 
 /** The text with this request's name marked, and the camper's other names in the ink they have in every list. */
@@ -30,7 +29,7 @@ function marked(text: string, r: Req | undefined, others: readonly Req[], book: 
       of.status === 'declined' ? 'text-muted-foreground' : isApart(of) ? RED_INK : undefined
     out.push(
       of === r ? (
-        <mark key={from} className={MARK}>
+        <mark key={from} className={TEXT_MARK}>
           {piece}
         </mark>
       ) : (

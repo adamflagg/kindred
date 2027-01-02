@@ -52,8 +52,6 @@ function createModal() {
   return withClient(<CreateRequestModal sessionId={1000001} year={2026} onClose={vi.fn()} isOpen />)
 }
 
-const q = (sel: string) => document.querySelector(sel)
-
 describe('plan 05 capture: Summer request dialogs', () => {
   it('captures create-request-type', async () => {
     createModal()
@@ -62,25 +60,24 @@ describe('plan 05 capture: Summer request dialogs', () => {
 
   it('captures create-request-age', async () => {
     createModal()
-    await chooseAid('Request Type', 'Age Preference')
-    await capture('create-request-age', aidPicker('Age Preference').parentElement?.parentElement)
+    await chooseAid('Request Type', 'Older or younger kids')
+    await capture('create-request-age', aidPicker('Older or younger').parentElement?.parentElement)
   })
 
   it('captures create-request-requester-results', async () => {
     createModal()
-    const input = must(q('#create-request-requester'), 'requester input')
+    const input = screen.getByLabelText('Camper')
     await userEvent.type(input, 'Em')
-    await userEvent.click(await screen.findByRole('button', { name: 'Emma Johnson' }, CAPTURE_WAIT))
-    const list = must(
-      screen.getByRole('button', { name: 'Emma Johnson' }).parentElement,
-      'requester results'
+    const row = await screen.findByRole('button', { name: 'Emma Johnson' }, CAPTURE_WAIT)
+    await capture(
+      'create-request-requester-results',
+      around(input, must(row.parentElement, 'results'))
     )
-    await capture('create-request-requester-results', around(input, list))
   })
 
   it('captures create-request-target-results', async () => {
     createModal()
-    const input = must(q('#create-request-target'), 'target input')
+    const input = screen.getByLabelText('Friend')
     await userEvent.type(input, 'Li')
     const row = await screen.findByRole('button', { name: 'Liam Garcia' }, CAPTURE_WAIT)
     await capture(

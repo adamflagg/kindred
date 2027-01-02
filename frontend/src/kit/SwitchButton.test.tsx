@@ -8,10 +8,6 @@ const tokens = (s: string | null | undefined) => new Set((s ?? '').split(/\s+/).
 
 const WELL_ON = 'bg-primary text-primary-foreground shadow-lodge-sm'
 const WELL_OFF = 'text-muted-foreground hover:text-foreground hover:bg-muted dark:hover:bg-muted/80'
-const CHECK_ON =
-  'bg-forest-100 dark:bg-forest-900/50 text-forest-800 dark:text-forest-200 border-forest-300 dark:border-forest-700'
-const CHECK_OFF =
-  'text-muted-foreground border-border hover:border-forest-300 dark:hover:border-forest-700 hover:text-foreground bg-transparent'
 
 interface LookRow {
   look: SwitchLook
@@ -24,16 +20,6 @@ const LOOKS: readonly LookRow[] = [
     look: 'well-icon',
     on: `inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all duration-200 ${WELL_ON}`,
     off: `inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all duration-200 ${WELL_OFF}`,
-  },
-  {
-    look: 'check',
-    on: `rounded-full border px-3 py-1 text-xs font-medium transition-all ${CHECK_ON}`,
-    off: `rounded-full border px-3 py-1 text-xs font-medium transition-all ${CHECK_OFF}`,
-  },
-  {
-    look: 'check-caps',
-    on: `rounded-full border px-3 py-1 text-xs font-medium capitalize transition-all ${CHECK_ON}`,
-    off: `rounded-full border px-3 py-1 text-xs font-medium capitalize transition-all ${CHECK_OFF}`,
   },
 ]
 
@@ -52,7 +38,7 @@ function sw(look: SwitchLook, on: boolean) {
 
 describe('SwitchButton', () => {
   it('covers every look that stays', () => {
-    expect(LOOKS).toHaveLength(3)
+    expect(LOOKS).toHaveLength(1)
   })
 
   it.each(LOOKS)("$look draws today's on and off classes", ({ look, on, off }) => {
@@ -63,14 +49,14 @@ describe('SwitchButton', () => {
   })
 
   it('adds no attribute it was not given', () => {
-    const { rerender } = render(sw('check', true))
+    const { rerender } = render(sw('well-icon', true))
     let b = screen.getByTestId('sw')
     expect(b.tagName).toBe('BUTTON')
     for (const a of ['type', 'aria-pressed', 'title', 'disabled', 'data-tour'])
       expect(b.hasAttribute(a), a).toBe(false)
     rerender(
       <SwitchButton
-        look="check"
+        look="well-icon"
         on
         type="button"
         aria-pressed
@@ -101,24 +87,6 @@ describe('SwitchButton', () => {
       tokens('lucide lucide-info h-3.5 w-3.5 flex-shrink-0')
     )
     expect(btn?.lastChild?.textContent).toBe('Sort')
-  })
-
-  it('check looks draw the check icon only when on', () => {
-    const { container, rerender } = render(
-      <SwitchButton look="check" on>
-        pending
-      </SwitchButton>
-    )
-    const svg = container.querySelector('button > svg')
-    expect(tokens(svg?.getAttribute('class'))).toEqual(
-      tokens('lucide lucide-circle-check-big lucide-check-circle mr-1 inline h-3 w-3')
-    )
-    rerender(
-      <SwitchButton look="check-caps" on={false}>
-        pending
-      </SwitchButton>
-    )
-    expect(container.querySelector('button > svg')).toBeNull()
   })
 
   it("wells hold today's strings", () => {

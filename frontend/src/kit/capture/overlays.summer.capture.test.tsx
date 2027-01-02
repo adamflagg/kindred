@@ -1,9 +1,8 @@
-// Commit A for plan 08 (overlays), summer group: request review dialogs, solver progress, social graph,
+// Commit A for plan 08 (overlays), summer group: solver progress, social graph,
 // friend-group popover, camper card menus, optimize menu, lock-groups tip, camper panel drawer states,
 // solver run drawer and columns panel, pinned on the unmigrated call sites. Mocks follow each call site's
 // own test; the camper panel's follow components/CamperDetailsPanel.test.tsx.
-import { fireEvent, render as rtlRender, screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { fireEvent, render as rtlRender, screen, waitFor } from '@testing-library/react'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import BunkSocialGraphModal from '../../components/BunkSocialGraphModal'
@@ -11,7 +10,6 @@ import CamperCard from '../../components/CamperCard'
 import CamperDetailsPanel from '../../components/CamperDetailsPanel'
 import LockGroupsHub from '../../components/LockGroupsHub'
 import OptimizeBunksButton from '../../components/OptimizeBunksButton'
-import RequestReviewPanel from '../../components/RequestReviewPanel'
 import SolverProgressModal, { type SolverProgressState } from '../../components/SolverProgressModal'
 import { FriendGroupPopover, type CamperAssignment } from '../../pages/ScenarioComparisonPage'
 import { DrillDownDrawer } from '../../pages/summer/SolverDebugPage/DrillDownDrawer'
@@ -21,7 +19,6 @@ import { mockCamper, mockPerson } from '../../test/mockData'
 import { render } from '../../test/testUtils'
 import type { HistoricalRecord, JourneyCounts } from '../../hooks/camper/types'
 import type { SolverRun } from '../../hooks/useSolverRuns'
-import type { BunkRequestsResponse } from '../../types/pocketbase-types'
 import type { CamperSatisfaction, PerRequestStatus } from '../../types/satisfaction'
 import type { LockGroupSummary } from '../../utils/scenarioComparisonUtils'
 import { expectFixture } from './fixture'
@@ -167,18 +164,6 @@ vi.mock('@dnd-kit/sortable', () => ({
     transition: undefined,
     isDragging: false,
   }),
-}))
-
-// RequestReviewPanel: a conflict is always on offer, so editing a request's type opens the dialog.
-vi.mock('../../utils/requestRepeats', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../utils/requestRepeats')>()),
-  findRepeatedRequest: () =>
-    Promise.resolve({
-      id: 'conflict-1',
-      request_type: 'bunk_with',
-      source_field: 'share_bunk_with',
-      status: 'resolved',
-    }),
 }))
 
 // BunkSocialGraphModal: no graph is ever built, so cytoscape and the services stay inert.
@@ -329,28 +314,6 @@ const COMPLETED: SolverProgressState = {
   },
 }
 
-function request(id: string, requester: number, requestee: number): BunkRequestsResponse {
-  return {
-    id,
-    requester_id: requester,
-    requestee_id: requestee,
-    session_id: 1001,
-    year: 2025,
-    status: 'pending',
-    request_type: 'bunk_with',
-    confidence_score: 0.8,
-  } as BunkRequestsResponse
-}
-
-function mockRequests(records: BunkRequestsResponse[]) {
-  mockGetFullListBunkRequests.mockImplementation(() =>
-    Promise.resolve(records.map((r) => ({ ...r })))
-  )
-  mockGetListBunkRequests.mockImplementation(() =>
-    Promise.resolve({ items: records.map((r) => ({ ...r })), totalItems: records.length })
-  )
-}
-
 function framed(el: Element): string {
   return normalisedHtml(canonical(el))
 }
@@ -377,58 +340,6 @@ beforeEach(() => {
 })
 
 describe('plan 08 capture: summer dialogs', () => {
-  it('dialog/request-conflict', async () => {
-    window.localStorage.setItem(
-      'kindred-requests-filters-1001-2025',
-      JSON.stringify({
-        filters: { requestTypes: [], statuses: ['pending'], searchQuery: '' },
-        sort: { sortBy: 'requester', sortOrder: 'asc' },
-      })
-    )
-    mockRequests([request('rec-1', 510, 511)])
-    render(<RequestReviewPanel sessionId={1001} year={2025} />)
-    await waitFor(() => expect(screen.getAllByText('Pending').length).toBeGreaterThanOrEqual(1), {
-      timeout: 3000,
-    })
-    // The row's own type editor (the filter bar has buttons of the same names).
-    const typeButton = Array.from(document.querySelectorAll('button')).find(
-      (b) => b.className.includes('justify-between') && b.textContent === 'Bunk With'
-    )!
-    fireEvent.click(typeButton)
-    const option = Array.from(document.querySelectorAll('button')).find(
-      (b) => b.className.includes('px-3 py-2') && b.textContent === 'Age Preference'
-    )!
-    fireEvent.click(option)
-    const heading = await screen.findByText('Conflict Detected', undefined, CAPTURE_WAIT)
-    const frame = heading.closest('.fixed.inset-0.z-\\[100\\]')!
-    expectFixture('dialog', 'request-conflict', framed(frame))
-  })
-
-  it('dialog/request-bulk', async () => {
-    window.localStorage.setItem(
-      'kindred-requests-filters-1001-2025',
-      JSON.stringify({
-        filters: { requestTypes: [], statuses: ['pending'], searchQuery: '' },
-        sort: { sortBy: 'requester', sortOrder: 'asc' },
-      })
-    )
-    mockRequests([request('rec-1', 510, 511), request('rec-2', 520, 521)])
-    render(<RequestReviewPanel sessionId={1001} year={2025} />)
-    await waitFor(() => expect(screen.getAllByText('Pending').length).toBeGreaterThanOrEqual(2), {
-      timeout: 3000,
-    })
-    for (const cb of screen.getAllByRole('checkbox')) {
-      if ((cb as HTMLInputElement).checked) continue
-      fireEvent.click(cb)
-      const bar = screen.queryByRole('toolbar', { name: /bulk actions/i })
-      if (bar && within(bar).queryByText(/^2 selected$/)) break
-    }
-    const bar = await screen.findByRole('toolbar', { name: /bulk actions/i }, CAPTURE_WAIT)
-    await userEvent.click(within(bar).getByRole('button', { name: /reject/i }))
-    const dialog = await screen.findByRole('dialog', undefined, CAPTURE_WAIT)
-    expectFixture('dialog', 'request-bulk', framed(dialog.parentElement!))
-  })
-
   it('dialog/solver-progress', () => {
     render(<SolverProgressModal state={COMPLETED} onClose={() => {}} />)
     const frame = document.body.querySelector('.fixed.inset-0.z-\\[9999\\]')!

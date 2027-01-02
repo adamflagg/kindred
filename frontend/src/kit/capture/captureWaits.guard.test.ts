@@ -63,7 +63,7 @@ describe('capture waits', () => {
   })
 
   it('finds the waits (the scan is not empty)', () => {
-    expect(scan().seen.length).toBeGreaterThan(300)
+    expect(scan().seen.length).toBeGreaterThan(250)
   })
 
   it('CAPTURE_WAIT waits 4 seconds', () => {
