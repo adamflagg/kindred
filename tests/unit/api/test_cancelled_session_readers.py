@@ -35,6 +35,8 @@ READS_ON_PURPOSE = {
     "on a cancelled session keeps counting, and each page leaves the session out where staff choose one",
     "api/services/financial_aid_decisions_repository.py": "finds what changed since a price was worked out; being marked "
     "cancelled is such a change",
+    "api/services/financial_aid_past_seasons_repository.py": "a family's sign-ups, each matched to its bill before "
+    "financial_aid_past_seasons_service leaves a cancelled one out",
     "api/services/financial_aid_repository.py": "whether a ledger line's session is one of the season's: aid posted on a "
     "cancelled one still is",
     "api/services/financial_aid_rules_service.py": "checks the rules against the season's sessions; approved ones may list "
