@@ -344,10 +344,14 @@ describe('the two looks', () => {
     expect(look.titleBar).toContain('px-4')
     expect(look.titleBar).toContain('h-[46px]')
   })
+  it("a tinted head of a heat map is never its table's first column, so its word stands in the middle", () => {
+    expect(heatInCard(TABLE_LOOK.figures).thTint).not.toContain('first:pl-4')
+  })
   it('a heat map holds its names at the left and its overall at the right, with one line beside the names', () => {
     const look = heatInCard(TABLE_LOOK.figures)
-    expect(look.pin).toBe('sticky left-0 z-10 border-r [&+*]:border-l-0')
-    expect(look.pinEnd).toBe('sticky right-0 z-10')
+    // Under the page's own tabs (z-10), which stay at the top while the page scrolls
+    expect(look.pin).toBe('sticky left-0 z-[1] border-r [&+*]:border-l-0')
+    expect(look.pinEnd).toBe('sticky right-0 z-[1]')
   })
   it('the title over a table, and the notes under it, stand on the same edge as its first column', () => {
     expect(figures.titleBar).toContain(' px-2 ')

@@ -214,13 +214,19 @@ export const inCard = <Look extends TableLookClasses>(look: Look) =>
  * wears `titleBar`; a last row has no line of its own (`bodyEnd`), the next title or the key (`KeyRow`) brings it.
  */
 export const heatInCard = <Look extends TableLookClasses>(look: Look) => ({
-  ...mapLook(cardEdge(roomy(look)), (classes, slot) =>
-    slot === 'titleBar' ? `${classes} h-[46px]` : classes.replace(' last:pr-4', '')
-  ),
-  /** The names stay at the left while the boxes scroll. The line beside them is their own, so it stays too. */
-  pin: 'sticky left-0 z-10 border-r [&+*]:border-l-0',
+  ...mapLook(cardEdge(roomy(look)), (classes, slot) => {
+    if (slot === 'titleBar') return `${classes} h-[46px]`
+    const edged = classes.replace(' last:pr-4', '')
+    // In a head of two rows a tinted one can come first, beside a name that spans both: it is no end column
+    return slot === 'thTint' ? edged.replace(' first:pl-4', '') : edged
+  }),
+  /**
+   * The names stay at the left while the boxes scroll, over them and under the page's own tabs (z-10). The line beside
+   * them is their own, so it stays too.
+   */
+  pin: 'sticky left-0 z-[1] border-r [&+*]:border-l-0',
   /** An overall stays at the right, on a fill nothing shows through (`getPinnedRetentionColor`). */
-  pinEnd: 'sticky right-0 z-10',
+  pinEnd: 'sticky right-0 z-[1]',
 })
 
 /** For a table whose columns fit a 1280px screen only so: 6px or 4px at a cell's sides in place of 8. */

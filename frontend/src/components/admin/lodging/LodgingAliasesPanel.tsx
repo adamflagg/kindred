@@ -195,8 +195,7 @@ export function LodgingAliasesPanel() {
           ) : (
             <Card className="overflow-x-auto">
               <ToolbarRow
-                variant="listCard"
-                className="px-4!"
+                variant="listCardEdge"
                 right={
                   <ToolbarSearch
                     type="search"

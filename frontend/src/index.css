@@ -1495,7 +1495,7 @@
   }
 
   /* Sort arrows are screen furniture. */
-  [data-print-analytics] th button > span[aria-hidden='true'] {
+  [data-print-analytics] th button svg[aria-hidden='true'] {
     display: none;
   }
 }

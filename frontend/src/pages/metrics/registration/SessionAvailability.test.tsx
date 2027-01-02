@@ -1080,6 +1080,46 @@ describe('SessionAvailability', () => {
     expect(agWrapper?.parentElement).toBe(teenWrapper?.parentElement)
   })
 
+  it('one under the other in a narrow window, the shorter of AG and Teen leaves its last line to what follows', async () => {
+    mockUseMetricsSession.mockReturnValue({
+      selectedSessionCmId: null,
+      pickedSessions: null,
+      sessionTypesParam: 'main,embedded,ag,quest,scit,tli',
+      activeSessionTypes: ['main', 'embedded', 'ag', 'quest', 'scit', 'tli'],
+      durationParam: undefined,
+    })
+    const row = (session_cm_id: number, session_name: string) => ({
+      session_cm_id,
+      session_name,
+      min_grade: 4,
+      max_grade: 10,
+      enrolled: 10,
+      waitlisted: 0,
+      max: 24,
+      status: 'open',
+      waitlisted_by_grade: {},
+      waitlisted_persons: [],
+    })
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        sessions: [],
+        ag_sessions: [
+          { ...row(2001, 'AG Session 2'), parent_session_name: 'Session 2' },
+          { ...row(2002, 'AG Session 3'), parent_session_name: 'Session 3' },
+        ],
+        teen_sessions: [{ ...row(0, 'SCIT'), session_type: 'scit' }],
+        limited_threshold: 80,
+      }),
+    })
+    renderWithProviders(<SessionAvailability />)
+    const teen = (await screen.findByText(/teen programs/i)).closest('[data-section="teen"]')
+    const body = teen!.querySelector('tbody')
+    expect(body).toHaveClass('max-lg:[&>tr:last-child>*]:border-b-0')
+    // Side by side it ends above the longer table's foot, so there it keeps the line
+    expect(body).not.toHaveClass('[&>tr:last-child>*]:border-b-0')
+  })
+
   it('AG section spans full width when there are no teen programs', async () => {
     mockUseMetricsSession.mockReturnValue({
       selectedSessionCmId: null,

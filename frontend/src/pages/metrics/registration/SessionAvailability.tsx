@@ -458,6 +458,8 @@ function Legend() {
 
 /** What stands under a table in the same card brings the line between them. */
 const UNDER = 'border-border border-t'
+/** Beside a longer table a shorter one ends first, so its last row keeps its line; over another (narrow) it doesn't. */
+const SHORTER_END = 'max-lg:[&>tr:last-child>*]:border-b-0'
 
 function SectionTitle({ children }: { children: string }) {
   return (
@@ -770,7 +772,9 @@ export default function SessionAvailability() {
                             </tr>
                           </thead>
                           <tbody
-                            className={ag_sessions.length < teenSessions.length ? '' : LOOK.bodyEnd}
+                            className={
+                              ag_sessions.length < teenSessions.length ? SHORTER_END : LOOK.bodyEnd
+                            }
                           >
                             {ag_sessions.map((session) => (
                               <tr key={session.session_cm_id} className={ROW}>
@@ -810,9 +814,10 @@ export default function SessionAvailability() {
                               <th className={HEAD.teen}>WL</th>
                             </tr>
                           </thead>
-                          {/* Beside a longer table it ends first, so its last row keeps its line */}
                           <tbody
-                            className={teenSessions.length < ag_sessions.length ? '' : LOOK.bodyEnd}
+                            className={
+                              teenSessions.length < ag_sessions.length ? SHORTER_END : LOOK.bodyEnd
+                            }
                           >
                             {teenSessions.map((session) => (
                               <tr
