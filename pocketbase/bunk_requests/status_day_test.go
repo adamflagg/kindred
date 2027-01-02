@@ -58,7 +58,7 @@ func TestStatusChangeKeepsItsDay(t *testing.T) {
 				t.Fatalf("find: %v", err)
 			}
 			tc.change(r)
-			if err := app.Save(r); err != nil {
+			if err = app.Save(r); err != nil {
 				t.Fatalf("save: %v", err)
 			}
 			got, err := app.FindRecordById("bunk_requests", movedRequestID)
@@ -66,7 +66,7 @@ func TestStatusChangeKeepsItsDay(t *testing.T) {
 				t.Fatalf("reload: %v", err)
 			}
 			metadata := map[string]any{}
-			if err := got.UnmarshalJSONField("metadata", &metadata); err != nil {
+			if err = got.UnmarshalJSONField("metadata", &metadata); err != nil {
 				t.Fatalf("metadata: %v", err)
 			}
 			if metadata["merged_from"] == nil {
