@@ -135,7 +135,7 @@ function tickOnly(...rows: string[]) {
   }
   const all = screen.getByRole('option', everything)
   // All of them on, whatever was ticked, then off
-  if (!all.textContent.startsWith('✓')) fireEvent.click(all)
+  if (!within(all).getByTestId<HTMLInputElement>('tick').checked) fireEvent.click(all)
   fireEvent.click(all)
   for (const row of rows) {
     fireEvent.click(screen.getByRole('option', { name: new RegExp(`^.?${row}( ?\\d)?$`) }))

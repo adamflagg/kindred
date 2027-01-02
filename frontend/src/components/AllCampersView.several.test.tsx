@@ -160,6 +160,11 @@ const click = (row: string) =>
       name: new RegExp(`^.?${row}( ?\\d)?$`),
     })
   )
+/** What the row's box shows: ✓ ticked, – some of what it covers. */
+const tickOf = (row: HTMLElement) => {
+  const box = within(row).getByTestId<HTMLInputElement>('tick')
+  return box.checked ? '✓' : box.indeterminate ? '–' : ''
+}
 const shows = (list: string[]) => waitFor(() => expect(names()).toEqual(list))
 
 async function open(search = '') {
@@ -197,7 +202,7 @@ describe('AllCampersView, several sessions at once', () => {
     await open()
     expect(button()).toHaveAccessibleName('Session: All Summer')
     fireEvent.click(button())
-    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+    expect(screen.getAllByRole('option').map((o) => `${tickOf(o)}${o.textContent}`)).toEqual([
       '✓All Summer',
       '✓At Camp4',
       '✓Session 2',
