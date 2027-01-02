@@ -13,7 +13,7 @@ from api.services.opposed_requests import LeftPair
 SESSION, YEAR = 1000001, 2026
 TOBIAS, WALTER, STELLAN = 11, 12, 13
 SAID, SAID_LATER = "a" * 64, "b" * 64
-KEY = ("session_cm_id", "year", "camper_low_cm_id", "camper_high_cm_id")
+KEY = ("session_cm_id", "year", "low_person_cm_id", "high_person_cm_id")
 
 
 class _Table:
@@ -118,4 +118,4 @@ async def test_undo_forgets_this_pair_only_and_twice_is_fine(pb: Any, table: _Ta
     await _leave(pb, campers=(TOBIAS, STELLAN))
     for _ in range(2):
         await forget_left_pair(pb, session_cm_id=SESSION, year=YEAR, campers=(WALTER, TOBIAS))
-    assert [r.camper_high_cm_id for r in table.rows] == [STELLAN]
+    assert [r.high_person_cm_id for r in table.rows] == [STELLAN]

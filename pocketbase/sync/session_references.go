@@ -53,6 +53,7 @@ var sessionCMIDReferences = []sessionCMIDReference{
 	{"financial_transactions", "session_cm_id"},
 	{"jotform_forms", "session_cm_id"},
 	{"jotform_submissions", "session_cm_id"},
+	{"left_pairs", "session_cm_id"},
 	{"lodging_assignment_history", "session_cm_id"},
 	{"lodging_assignments", "session_cm_id"},
 	{"lodging_assignments_draft", "session_cm_id"},

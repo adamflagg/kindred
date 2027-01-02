@@ -30,7 +30,7 @@ async def _rows(pb: PocketBase, where: dict[str, int]) -> list[Any]:
 
 def _key(session_cm_id: int, year: int, campers: CamperPair) -> dict[str, int]:
     low, high = sorted(campers)
-    return {"session_cm_id": session_cm_id, "year": year, "camper_low_cm_id": low, "camper_high_cm_id": high}
+    return {"session_cm_id": session_cm_id, "year": year, "low_person_cm_id": low, "high_person_cm_id": high}
 
 
 def _mark(row: Any) -> LeftPair:
@@ -41,7 +41,7 @@ def _mark(row: Any) -> LeftPair:
 async def fetch_left_pairs(pb: PocketBase, *, session_cm_id: int, year: int) -> dict[CamperPair, LeftPair]:
     """Every pair left on this board, the changed ones too: `find_opposed_requests` compares what was said."""
     rows = await _rows(pb, {"session_cm_id": session_cm_id, "year": year})
-    return {(row.camper_low_cm_id, row.camper_high_cm_id): _mark(row) for row in rows}
+    return {(row.low_person_cm_id, row.high_person_cm_id): _mark(row) for row in rows}
 
 
 async def leave_pair(pb: PocketBase, *, session_cm_id: int, year: int, campers: CamperPair, said: str, by: str) -> Left:

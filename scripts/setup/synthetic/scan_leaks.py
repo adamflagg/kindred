@@ -154,6 +154,8 @@ DROP_LIST_TABLES: tuple[str, ...] = (
     # Board notes (1500000189): staff free text about real people. Plan-only
     # rows would also dangle, since saved_scenarios is emptied above.
     "subject_notes",
+    # Pre-Check's "Leave both" (1500000307): two real campers and the staff member's name.
+    "left_pairs",
 )
 
 # PB ``_``-prefixed auth/system tables that must hold zero rows in the artifact (no

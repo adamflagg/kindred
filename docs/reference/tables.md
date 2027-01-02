@@ -45,6 +45,7 @@ Kindred uses PocketBase as its database layer. All collections follow these patt
 | `saved_scenarios` | Solver | Manual | Named scenario configurations |
 | `solver_runs` | Solver | Computed | Solver execution history |
 | `locked_groups` | Solver | Manual | Lock groups for solver |
+| `left_pairs` | Solver | Manual | Pairs left as they are in Pre-Check |
 | `locked_group_members` | Solver | Manual | Members of lock groups |
 | `person_custom_values` | Custom Fields | CampMinder | Custom field values for persons |
 | `household_custom_values` | Custom Fields | CampMinder | Custom field values for households |
@@ -601,6 +602,23 @@ Solver execution history with status, progress, and results.
 | `session_id` | number | CampMinder session ID |
 
 **Unique**: `run_id`
+
+### left_pairs
+
+Pre-Check's "Leave both": a pair of campers asked for together and apart that staff left as it is. It holds in every
+scenario of the session and season, until one side says something else. Optimize never reads it.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `session_cm_id` | number | CampMinder session ID of the board |
+| `year` | number | Camp year |
+| `low_person_cm_id`, `high_person_cm_id` | number | The two campers' CampMinder ids, the lower one first |
+| `said` | text | A code over what both sides said then: form, staff's field and requests typed by staff, never a note (`_said` in `api/services/opposed_requests.py`) |
+| `left_by` | text | Who left it, for display |
+| `updated` | autodate | When it was left |
+
+**Unique**: `(session_cm_id, year, low_person_cm_id, high_person_cm_id)`. Read with `bunking.manage`; written only by the
+API (`PUT` and `DELETE /api/solver/left-pairs`).
 
 ### locked_groups
 
