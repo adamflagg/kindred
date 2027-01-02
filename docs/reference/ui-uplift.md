@@ -28,7 +28,7 @@ This doc holds three things: the **ground rules** every uplift follows, the **ho
 
 | Piece | File |
 |-------|------|
-| Styles (`.glow-card`, `@property --glow-fill`) | `frontend/src/index.css`, next to `.card-lodge` |
+| Styles (`.glow-card`, `@property --glow-fill`) | `frontend/src/index.css`, next to `.card-box` |
 | Pointer tracking | `frontend/src/kit/useGlowGroup.ts` |
 | First use | `frontend/src/pages/ProgramLandingPage.tsx` |
 
@@ -38,7 +38,7 @@ This doc holds three things: the **ground rules** every uplift follows, the **ho
 const glow = useGlowGroup<HTMLDivElement>()
 
 <div {...glow} className="grid …">
-  <div data-glow-card="" className="card-lodge glow-card [--glow:var(--color-sky-500)]">…</div>
+  <div data-glow-card="" className="card-box glow-card duration-300 ease-out [--glow:var(--color-sky-500)]">…</div>
 </div>
 ```
 

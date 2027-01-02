@@ -93,6 +93,9 @@ export function LodgingUnitsPanel({ cabinsToMeasure = NO_CABINS }: LodgingUnitsP
   const [areasOpen, setAreasOpen] = useState(false)
   const [sort, setSort] = useState<UnitSort>({ field: 'name', desc: false })
   const [selected, setSelected] = useState<Set<string>>(new Set())
+  // Once a row was ticked the page keeps its room for the bulk bar: taking it back would move the list under the mouse.
+  const [barRoom, setBarRoom] = useState(false)
+  if (selected.size > 0 && !barRoom) setBarRoom(true)
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
   // A ticked cabin belongs to its season: the next one lists cabins of its own.
   const [season, setSeason] = useState(currentYear)
@@ -222,7 +225,7 @@ export function LodgingUnitsPanel({ cabinsToMeasure = NO_CABINS }: LodgingUnitsP
   return (
     // The floating bulk bar sits over the table, so a selection buys the last
     // rows enough clearance to still reach their own actions.
-    <div className={`flex flex-col gap-4 ${selected.size > 0 ? 'pb-20' : ''}`}>
+    <div className={`flex flex-col gap-4 ${barRoom ? 'pb-20' : ''}`}>
       <ToolbarRow variant="introActions">
         <ToolbarText variant="intro">
           Amenity values seeded from historical occupancy stay marked unconfirmed until staff verify
