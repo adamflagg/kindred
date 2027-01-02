@@ -154,6 +154,16 @@ class LodgingFriendGroupService:
         self.sessions = sessions
         self.groups = groups
 
+    async def _group_of_a_running_weekend(self, group_id: str) -> Any:
+        """The group's row, or raise. One of a cancelled weekend stays as it is: a household or a group deleted while
+        the mark is on would not come back when it is taken off. Unlike summer's, a new name or color is refused too: here
+        it travels in the same request as the households."""
+        row = await self.groups.find_group(group_id)
+        if row is None:
+            raise FriendGroupNotFoundError(group_id)
+        await self._resolve_session_pb_id(_i(row, "year"), _i(row, "session_cm_id"))
+        return row
+
     async def _resolve_session_pb_id(self, year: int, session_cm_id: int) -> str:
         """CampMinder id -> PocketBase record id, or raise.
 
@@ -270,9 +280,7 @@ class LodgingFriendGroupService:
         The rename and the membership change are ONE TRANSACTION (kindred#2865),
         as in `create_group`.
         """
-        row = await self.groups.find_group(group_id)
-        if row is None:
-            raise FriendGroupNotFoundError(group_id)
+        row = await self._group_of_a_running_weekend(group_id)
 
         changes = request.model_dump(exclude_unset=True, exclude_none=True)
         household_cm_ids = changes.pop("household_cm_ids", None)
@@ -333,9 +341,7 @@ class LodgingFriendGroupService:
         summer's draft relation was flipped to cascade, to delete an N+1
         client-side pre-delete loop rather than write one here.
         """
-        row = await self.groups.find_group(group_id)
-        if row is None:
-            raise FriendGroupNotFoundError(group_id)
+        await self._group_of_a_running_weekend(group_id)
 
         try:
             await self.groups.delete_group(group_id)

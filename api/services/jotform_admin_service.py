@@ -593,6 +593,12 @@ class JotformAdminService:
         record = await self.repository.fetch_submission(submission_id)
         if record is None:
             raise JotformNotFoundError(f"No Jotform submission {submission_id}")
+        # A decision made on a cancelled weekend's filing, from a page left open, would not come back with the mark off.
+        year, session_cm_id = int(record.year), int(record.session_cm_id)
+        if not any(int(s.cm_id) == session_cm_id for s in await self.repository.fetch_jotform_sessions(year)):
+            raise JotformNotFoundError(
+                f"No adult weekend or Adult Reg session with CampMinder id {session_cm_id} in {year}"
+            )
         return record
 
     async def _siblings(self, record: Any, pick: _Siblings) -> list[QueueSubmission]:

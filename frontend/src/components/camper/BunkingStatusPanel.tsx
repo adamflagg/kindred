@@ -61,6 +61,8 @@ interface BunkingStatusPanelProps {
   enrolledCampers?: Camper[]
   sessionShortName: string
   allBunkRequests: EnhancedBunkRequest[]
+  /** Every request the camper has is for a session marked cancelled: say there are none for this one, not "on file". */
+  onlyForCancelled?: boolean
   /** The requests have not been read yet: say so, never "none on file". */
   requestsLoading?: boolean
   /** The requests could not be read: say so, never "none on file". */
@@ -87,6 +89,7 @@ export function BunkingStatusPanel({
   enrolledCampers,
   sessionShortName,
   allBunkRequests,
+  onlyForCancelled = false,
   requestsLoading = false,
   requestsFailed = false,
   onRetryRequests,
@@ -384,7 +387,11 @@ export function BunkingStatusPanel({
             ) : requestsLoading ? (
               <StateLine loading>Loading bunk requests...</StateLine>
             ) : (
-              <StateLine>No bunk requests on file</StateLine>
+              <StateLine>
+                {onlyForCancelled
+                  ? `No bunk requests for ${sessionShortName}`
+                  : 'No bunk requests on file'}
+              </StateLine>
             )}
           </div>
         )}
