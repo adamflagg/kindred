@@ -16,6 +16,7 @@ import {
   isAge,
   isApart,
   isFound,
+  isSetAside,
   kindredSays,
   name,
   nameOf,
@@ -411,13 +412,14 @@ export function Question({
   const pick = (c: Choice) => (c.age ? pickAge(c.age) : c.person && pickPerson(c.person.cm_id))
   const isNow = (c: Choice) =>
     approved && (c.person ? c.person.cm_id === r.requestee_id : c.age === r.age_preference_target)
+  const canDecline = r.status !== 'declined' || isSetAside(r)
   const decline = () => onChange({ status: 'declined' })
   const back = () => onChange({ status: 'pending' })
 
   useKeys({
     ...Object.fromEntries(answers.filter((c) => !isNow(c)).map((c) => [c.key, () => pick(c)])),
     s: () => setPicking(true),
-    d: r.status === 'declined' ? undefined : decline,
+    d: canDecline ? decline : undefined,
     p: waits ? undefined : back,
   })
 
@@ -485,7 +487,7 @@ export function Question({
             onClose={() => setPicking(false)}
           />
         )}
-        {r.status !== 'declined' && (
+        {canDecline && (
           <Act k="D" red onClick={decline}>
             Decline
           </Act>

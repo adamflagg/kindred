@@ -112,6 +112,17 @@ export const opposite = (r: Req, book: Book) =>
             (y.requester_id === r.requestee_id && y.requestee_id === r.requester_id))
       )
 
+/**
+ * The note on a request the nightly job declined because its camper changed session; it comes back by itself if they
+ * return. A staff save takes the note off, so the request stays as staff left it. `SessionMoveKey` in
+ * `pocketbase/bunk_requests/hooks.go`.
+ */
+export const SESSION_MOVE_KEY = 'before_session_move'
+export const sessionMoveNote = (r: Req): unknown =>
+  (r.metadata as Record<string, unknown> | null)?.[SESSION_MOVE_KEY]
+/** Declined for now, not by staff: a Decline still does something, it stops the request from coming back. */
+export const isSetAside = (r: Req) => r.status === 'declined' && !!sessionMoveNote(r)
+
 // ── Who may be meant ─────────────────────────────────────────────────────
 /** How many letters apart two words are. */
 function lettersApart(a: string, b: string): number {

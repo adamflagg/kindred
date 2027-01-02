@@ -2,7 +2,16 @@ import { useCallback, useEffect, useRef } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import { needsAgeAnswer } from '../../components/requestEditableHelpers'
-import { inWords, isAge, nameOf, type Book, type Req } from '../../components/requests/model'
+import {
+  inWords,
+  isAge,
+  isSetAside,
+  nameOf,
+  SESSION_MOVE_KEY,
+  sessionMoveNote,
+  type Book,
+  type Req,
+} from '../../components/requests/model'
 import { toast } from '../../kit/toast'
 import { pb } from '../../lib/pocketbase'
 import type { BunkRequestsResponse } from '../../types/pocketbase-types'
@@ -12,15 +21,6 @@ import { useRepeatCheck } from '../useRepeatCheck'
 import { useUndoStack } from '../useUndoStack'
 
 export type Updates = Partial<BunkRequestsResponse>
-
-/**
- * The note on a request the nightly job declined because its camper changed session; it comes back by itself if they
- * return. A staff save takes the note off, so the request stays as staff left it. `SessionMoveKey` in
- * `pocketbase/bunk_requests/hooks.go`.
- */
-const SESSION_MOVE_KEY = 'before_session_move'
-const sessionMoveNote = (r: Req): unknown =>
-  (r.metadata as Record<string, unknown> | null)?.[SESSION_MOVE_KEY]
 
 /** How many requesters a partly failed bulk action names before "and N more". */
 const MAX_FAILED_NAMES = 5
@@ -175,7 +175,7 @@ export function useRequestSteps({
           (r) =>
             // Set aside, not declined by staff: a Decline changes no field here, but takes the note off. Any other that
             // is so already is passed over, so staff_touched says only what a person changed (kindred#1458).
-            (r.status === 'declined' && !!sessionMoveNote(r)) ||
+            isSetAside(r) ||
             (Object.keys(updates) as Array<keyof Req>).some((key) => r[key] !== updates[key])
         ),
         (r) => requests().update(r.id, { ...updates, staff_touched: true })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { camper, request, SESSION_ID } from './bench'
+import { camper, request, SESSION_ID } from '../../test/requestsBench'
 import {
   ask,
   bare,

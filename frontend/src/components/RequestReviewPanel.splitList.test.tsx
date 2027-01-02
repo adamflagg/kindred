@@ -39,6 +39,7 @@ const row = (id: string, name: string, mergedInto = ''): Row => ({
   request_type: 'bunk_with',
   source_field: 'bunk_request_form',
   confidence_score: 0.8,
+  created: '2025-05-14 19:00:00.000Z',
   merged_into: mergedInto,
   metadata: {},
 })
@@ -115,7 +116,7 @@ const dialogGone = async () =>
   waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
 async function openSplit() {
-  await userEvent.click((await screen.findAllByTitle('Split merged request'))[0] as HTMLElement)
+  await userEvent.click(await screen.findByRole('button', { name: 'Split…' }))
   return screen.findByRole('dialog')
 }
 
@@ -142,11 +143,9 @@ async function cancel() {
 
 /** Merges the one request still on its own into the kept one. */
 async function mergeAnotherIn() {
-  for (const checkbox of screen.getAllByRole<HTMLInputElement>('checkbox')) {
-    if (screen.queryByTitle('Merge these two requests into one')) break
-    if (!checkbox.checked) await userEvent.click(checkbox)
-  }
-  await userEvent.click(await screen.findByTitle('Merge these two requests into one'))
+  await userEvent.click(screen.getByRole('button', { name: 'Select' }))
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Select all' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Merge' }))
   const dialog = await screen.findByRole('dialog')
   await userEvent.click(
     within(dialog)
@@ -299,28 +298,28 @@ describe('a staff note that two other requests were merged into', () => {
   it("never shows another request's source as its own when its own could not be read", async () => {
     down.add('bunk_request_sources')
     serve()
-    await openSplit()
-    expect(await screen.findByText(/Couldn't load this request's own source/)).toBeInTheDocument()
+    const dialog = within(await openSplit())
+    expect(await dialog.findByText(/Couldn't load this request's own source/)).toBeInTheDocument()
     expect(ownEntry()).toBe(UNREAD)
 
     down.clear()
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await userEvent.click(dialog.getByRole('button', { name: 'Try again' }))
     await waitFor(() =>
       expect(ownEntry()).toBe('Pilar Birdsong(Bunking Notes)Primary (cannot split)')
     )
-    expect(screen.queryByText(/Couldn't load/)).not.toBeInTheDocument()
+    expect(dialog.queryByText(/Couldn't load/)).not.toBeInTheDocument()
   })
 
   it('says nothing when the merged requests alone tell which source is its own', async () => {
     stored = stored.filter((r) => r.id !== 'note')
     down.add('bunk_request_sources')
     serve()
-    await openSplit()
+    const dialog = within(await openSplit())
     await waitFor(() => expect(ticks()).toEqual({ form: true }))
     await waitFor(() =>
       expect(ownEntry()).toBe('Pilar Birdsong(Bunking Notes)Primary (cannot split)')
     )
-    expect(screen.queryByText(/Couldn't load/)).not.toBeInTheDocument()
+    expect(dialog.queryByText(/Couldn't load/)).not.toBeInTheDocument()
   })
 
   it('goes by its own source when only the merged requests could not be read, and reads them again', async () => {
@@ -341,10 +340,8 @@ describe('a staff note that two other requests were merged into', () => {
       .filter((r) => r.id !== 'form')
       .map((r) => (r.id === 'kept' ? { ...r, source_fields: ['bunking_notes'] } : r))
     serve()
-    await userEvent.click(await screen.findByTestId('request-row-expand-button'))
-
-    const sources = (await screen.findByText('Contributing Sources')).parentElement as HTMLElement
-    expect(await within(sources).findByText('Bunking Notes')).toBeInTheDocument()
-    expect(within(sources).queryByText('Bunk Request Form')).not.toBeInTheDocument()
+    const middle = await screen.findByTestId('request-question')
+    expect(await within(middle).findByText(/^Bunking Notes/)).toBeInTheDocument()
+    expect(within(middle).queryByText(/^Bunk Request Form/)).not.toBeInTheDocument()
   })
 })

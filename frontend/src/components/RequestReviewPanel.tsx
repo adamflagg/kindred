@@ -209,6 +209,16 @@ export default function RequestReviewPanel({
   })()
 
   const open = useCallback((id: string) => go({ open: id }), [go])
+  // The one on screen stays when another request comes in before it: staff may be about to press its key.
+  const settled = !read.isLoading && !names.isLoading
+  const shown = now?.id
+  useEffect(() => {
+    if (settled && shown !== undefined && shown !== place.open) open(shown)
+  }, [settled, shown, place.open, open])
+  const narrowTo = (to: Parameters<typeof narrow>[0]) => {
+    narrow(to)
+    open('')
+  }
   /** On Pending an answer leads to the next question; everywhere else the row stays open. */
   const onStart = (id: string, updates: Updates) => {
     if (!queue || updates.status === 'pending') {
@@ -488,10 +498,7 @@ export default function RequestReviewPanel({
             <Picker
               label="Reason"
               value={filters.kind}
-              onChange={(kind) => {
-                narrow({ kind })
-                open('')
-              }}
+              onChange={(kind) => narrowTo({ kind })}
               options={[
                 { value: '' as const, label: 'Any reason', count: waiting.length },
                 ...KINDS.map((k) => ({
@@ -508,7 +515,7 @@ export default function RequestReviewPanel({
                 noun="statuses"
                 none="Any status"
                 values={filters.statuses}
-                onChange={(statuses) => narrow({ statuses })}
+                onChange={(statuses) => narrowTo({ statuses })}
                 options={STATUSES.map((value) => ({
                   value,
                   label: STATUS_LABEL[value] ?? value,
@@ -520,7 +527,7 @@ export default function RequestReviewPanel({
                 noun="types"
                 none="Any type"
                 values={filters.types}
-                onChange={(types) => narrow({ types })}
+                onChange={(types) => narrowTo({ types })}
                 options={REQUEST_TYPE_OPTIONS.map(({ value, label }) => ({
                   value: value,
                   label,
@@ -532,7 +539,7 @@ export default function RequestReviewPanel({
                 noun="sources"
                 none="Any source"
                 values={filters.sources}
-                onChange={(sources) => narrow({ sources })}
+                onChange={(sources) => narrowTo({ sources })}
                 options={SOURCES.map((value) => ({
                   value,
                   label: formatSourceField(value),

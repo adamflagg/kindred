@@ -1,278 +1,140 @@
-/** A request list that could not be read says so and offers a retry: never "no requests match". */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+/** What could not be read says so and offers a retry: never "nothing is pending", never "nobody fits". */
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { camper, request, tables } from '../test/requestsBench'
+import { db, resetDb } from '../test/requestsDb'
+import { click, lines, middle, openPage } from '../test/requestsPage'
 import { queryKeys } from '../utils/queryKeys'
-import RequestReviewPanel from './RequestReviewPanel'
 
-const reads = vi.hoisted(() => ({
-  requests: vi.fn<() => Promise<unknown[]>>(),
-  sources: vi.fn<() => Promise<unknown[]>>(),
-  names: vi.fn<() => Promise<unknown[]>>(),
+vi.mock('../lib/pocketbase', () => import('../test/requestsDb'))
+vi.mock('../contexts/AuthContext', () => ({
+  useAuth: () => ({ user: { id: 'u1' }, isLoading: false }),
 }))
-vi.mock('../lib/pocketbase', () => ({
-  pb: {
-    collection: (name: string) => ({
-      getFullList: () =>
-        name === 'bunk_requests'
-          ? reads.requests()
-          : name === 'bunk_request_sources'
-            ? reads.sources()
-            : reads.names(),
-    }),
-  },
-}))
-vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }))
 
-const REQUEST = {
-  id: 'r1',
-  requester_id: 42,
-  requestee_id: 0,
-  requested_person_name: 'Tariq Castellanos',
-  request_type: 'bunk_with',
-  year: 2026,
-  session_id: 1,
-  status: 'pending',
-  merged_into: '',
-  confidence_score: 0.5,
-  source_fields: ['share_bunk_with', 'bunking_notes_notes'],
-}
-const PILAR = { cm_id: 42, first_name: 'Pilar', last_name: 'Birdsong', year: 2026 }
 const NO_NAMES = "Couldn't load the campers' names."
-const EMPTY = 'No requests match the current filters'
 const FAILED = 'Failed to load request data: read timed out'
-const failing = () => Promise.reject(new Error('read timed out'))
+const STALE = /The last refresh failed/
+const LIST = 'merged_into'
 
-let client: QueryClient
-function renderPanel() {
-  return render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter>
-        <RequestReviewPanel sessionId={1} year={2026} />
-      </MemoryRouter>
-    </QueryClientProvider>
-  )
-}
+beforeEach(() =>
+  resetDb({
+    ...tables(
+      [camper(1, 'Pilar Birdsong'), camper(2, 'Quiana Voss')],
+      [
+        request(1, {
+          id: 'r1',
+          requested_person_name: 'Quiana',
+          source_fields: ['bunk_request_form', 'bunking_notes'],
+        }),
+      ]
+    ),
+    bunk_request_sources: [
+      {
+        id: 'l1',
+        bunk_request: 'r1',
+        source_field: 'bunk_request_form',
+        expand: { original_request: { content: 'With Quiana please', created: '' } },
+      },
+    ],
+  })
+)
+const listed = () => waitFor(() => expect(lines()).toHaveLength(1))
 
-beforeEach(() => {
-  localStorage.clear()
-  client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  reads.requests.mockReset().mockResolvedValue([REQUEST])
-  reads.sources.mockReset().mockResolvedValue([])
-  reads.names.mockReset().mockResolvedValue([PILAR])
+describe('the list', () => {
+  it('says so, with no numbers, and shows once Try again works', async () => {
+    db.down.add(LIST)
+    openPage()
+    expect(await screen.findByText(FAILED)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Pending\D*$/ })).toBeInTheDocument()
+    expect(screen.queryByText(/Nothing is pending/)).toBeNull()
+
+    db.down.clear()
+    click('Try again')
+    await listed()
+    expect(screen.getByRole('button', { name: /^Pending\s*1$/ })).toBeInTheDocument()
+    expect(screen.queryByText(FAILED)).toBeNull()
+  })
+
+  it('shows no number while it loads, never 0', async () => {
+    openPage()
+    expect(screen.getByText('Loading requests...')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Pending\D*$/ })).toBeInTheDocument()
+    await listed()
+  })
+
+  it('stays on screen when only a later refresh fails', async () => {
+    const { client } = openPage()
+    await listed()
+    db.down.add(LIST)
+    await act(() => client.invalidateQueries({ queryKey: ['bunk-requests'] }))
+    expect(await screen.findByText(STALE)).toBeInTheDocument()
+    expect(lines()).toHaveLength(1)
+    db.down.clear()
+    click('Try again')
+    await waitFor(() => expect(screen.queryByText(STALE)).toBeNull())
+  })
 })
 
-describe('RequestReviewPanel when the list cannot be read', () => {
-  it('says so, with no count, and shows the list once Try again works', async () => {
-    reads.requests.mockImplementationOnce(failing)
-    renderPanel()
-
-    expect(await screen.findByText(FAILED)).toBeInTheDocument()
-    expect(screen.queryByText(EMPTY)).not.toBeInTheDocument()
-    expect(screen.queryByText('0 total')).not.toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByText('1 total')).toBeInTheDocument()
-    expect(screen.queryByText(FAILED)).not.toBeInTheDocument()
-  })
-
-  it('shows no total while the list loads, never "0 total"', async () => {
-    let answer = (_: unknown[]) => {}
-    reads.requests.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
-    renderPanel()
-    expect(await screen.findByText('Loading requests...')).toBeInTheDocument()
-    expect(screen.queryByText(/\d+ total/)).not.toBeInTheDocument()
-
-    answer([REQUEST])
-    expect(await screen.findByText('1 total')).toBeInTheDocument()
-  })
-
-  it('still says nothing matches when the read worked and brought nothing', async () => {
-    reads.requests.mockResolvedValue([])
-    renderPanel()
-
-    expect(await screen.findByText(EMPTY)).toBeInTheDocument()
-    expect(screen.getByText('0 total')).toBeInTheDocument()
-  })
-
-  it('keeps the list on screen when only a later refresh fails', async () => {
-    renderPanel()
-    await screen.findByText('1 total')
-
-    reads.requests.mockImplementation(failing)
-    await act(() => client.invalidateQueries({ queryKey: ['bunk-requests'] }))
-
-    expect(reads.requests).toHaveBeenCalledTimes(2)
-    expect(await screen.findByText(/The last refresh failed/)).toBeInTheDocument()
-    expect(screen.getByText('1 total')).toBeInTheDocument()
-    expect(screen.queryByText(FAILED)).not.toBeInTheDocument()
-
-    reads.requests.mockResolvedValue([REQUEST])
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
-  })
-
-  it("says it once when an open camper's list could not be refreshed either, and tries both again", async () => {
-    renderPanel()
-    await screen.findByText('1 total')
-    fireEvent.click(screen.getByTestId('request-row-expand-button'))
-    await screen.findByText('Requests from this camper')
-
-    reads.requests.mockImplementation(failing)
-    await act(() => client.invalidateQueries())
-    await waitFor(() =>
-      expect(client.getQueryState(queryKeys.camperRequestSummary(42, 2026))?.status).toBe('error')
-    )
-    expect(await screen.findAllByText(/The last refresh failed/)).toHaveLength(1)
-
-    const asked = reads.requests.mock.calls.length
-    reads.requests.mockResolvedValue([REQUEST])
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
-    expect(reads.requests).toHaveBeenCalledTimes(asked + 2)
-  })
-
-  it("keeps the line of an open camper's list when only that list could not be refreshed", async () => {
-    renderPanel()
-    await screen.findByText('1 total')
-    fireEvent.click(screen.getByTestId('request-row-expand-button'))
-    await screen.findByText('Requests from this camper')
-
-    reads.requests.mockImplementation(failing)
-    await act(() =>
-      client.invalidateQueries({ queryKey: queryKeys.camperRequestSummary(42, 2026) })
-    )
-    expect(await screen.findAllByText(/The last refresh failed/)).toHaveLength(1)
-  })
-
-  it("says the campers' names could not be read, until Try again has read them", async () => {
-    reads.names.mockImplementationOnce(failing)
-    renderPanel()
-
+describe("the campers' names", () => {
+  it('say so until Try again has read them, and the list is not read for that', async () => {
+    db.down.add('persons')
+    openPage()
     expect(await screen.findByText(NO_NAMES)).toBeInTheDocument()
-    expect(screen.getByText('1 total')).toBeInTheDocument()
-    expect(screen.queryByText('Pilar Birdsong')).not.toBeInTheDocument()
-
-    let answer = (_: unknown[]) => {}
-    reads.names.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    await waitFor(() => expect(reads.names).toHaveBeenCalledTimes(2))
-    expect(reads.requests).toHaveBeenCalledTimes(1)
-    expect(screen.getByText(NO_NAMES)).toBeInTheDocument()
-
-    answer([PILAR])
-    expect(await screen.findByText('Pilar Birdsong')).toBeInTheDocument()
-    expect(screen.queryByText(NO_NAMES)).not.toBeInTheDocument()
+    await listed()
+    const lists = () => db.asked.filter((a) => a.table === 'bunk_requests').length
+    const before = lists()
+    db.down.clear()
+    click('Try again')
+    await waitFor(() => expect(screen.queryByText(NO_NAMES)).toBeNull())
+    expect(lists()).toBe(before)
   })
 
-  it("says both when the names were never read and the list's own refresh fails too", async () => {
-    reads.names.mockImplementation(failing)
-    renderPanel()
+  it("say both when the list's own refresh fails too, and Try again reads both", async () => {
+    db.down.add('persons')
+    const { client } = openPage()
     await screen.findByText(NO_NAMES)
-
-    reads.requests.mockImplementationOnce(failing)
+    db.down.add(LIST)
     await act(() => client.invalidateQueries({ queryKey: ['bunk-requests'] }))
-    expect(await screen.findByText(/The last refresh failed/)).toBeInTheDocument()
+    expect(await screen.findByText(STALE)).toBeInTheDocument()
     expect(screen.getByText(/Couldn't load the campers' names\./)).toBeInTheDocument()
+    db.down.clear()
+    click('Try again')
+    await waitFor(() => expect(screen.queryByText(STALE)).toBeNull())
+    expect(screen.queryByText(/Couldn't load/)).toBeNull()
+  })
+})
 
-    reads.names.mockResolvedValue([PILAR])
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByText('Pilar Birdsong')).toBeInTheDocument()
-    await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
+describe('the campers a name is matched with', () => {
+  it('say they could not be read, not that nobody fits', async () => {
+    db.down.add('attendees')
+    openPage()
+    expect(
+      await screen.findByText("Couldn't load the campers, so nobody can be offered.")
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Nobody in Session 2 fits/)).toBeNull()
+    db.down.clear()
+    fireEvent.click(middle().getByRole('button', { name: 'Try again' }))
+    expect(await middle().findByRole('button', { name: /^1\s*Quiana Voss/ })).toBeInTheDocument()
+  })
+})
+
+describe('the answers a joined request came from', () => {
+  it('say they could not be read, until Try again works', async () => {
+    db.down.add('bunk_request_sources')
+    openPage()
+    expect(await screen.findByText("Couldn't load what each answer said.")).toBeInTheDocument()
+    db.down.clear()
+    fireEvent.click(middle().getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Quiana', { selector: 'mark' })).toBeInTheDocument()
   })
 
-  it("keeps the campers' names on screen when only a later refresh of them fails", async () => {
-    renderPanel()
-    await screen.findByText('Pilar Birdsong')
-
-    reads.names.mockImplementationOnce(failing)
-    await act(() => client.invalidateQueries({ queryKey: ['persons-for-requests'] }))
-    expect(await screen.findByText(/The last refresh failed/)).toBeInTheDocument()
-    expect(screen.getByText('Pilar Birdsong')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
-  })
-
-  it("says a merged request's sources could not be read, not that there are none", async () => {
-    reads.sources.mockImplementationOnce(failing)
-    renderPanel()
-    await screen.findByText('1 total')
-    fireEvent.click(screen.getByTestId('request-row-expand-button'))
-
-    expect(await screen.findByText("Couldn't load the source details.")).toBeInTheDocument()
-    expect(screen.queryByText('Source details not available')).not.toBeInTheDocument()
-
-    reads.sources.mockResolvedValue([
-      { original_request: 'o1', source_field: 'share_bunk_with', parse_notes: 'Asked for Tariq' },
-    ])
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByText('Asked for Tariq')).toBeInTheDocument()
-    expect(screen.queryByText("Couldn't load the source details.")).not.toBeInTheDocument()
-  })
-
-  describe("a merged request's sources, read before", () => {
-    const openRow = async () => {
-      reads.sources.mockResolvedValue([
-        { original_request: 'o1', source_field: 'share_bunk_with', parse_notes: 'Asked for Tariq' },
-      ])
-      renderPanel()
-      await screen.findByText('1 total')
-      fireEvent.click(screen.getByTestId('request-row-expand-button'))
-      await screen.findByText('Asked for Tariq')
-    }
-
-    it('stay under one line when a later refresh of them fails, until Try again works', async () => {
-      await openRow()
-      reads.sources.mockImplementationOnce(failing)
-      await act(() => client.invalidateQueries({ queryKey: queryKeys.expandedSourceLinksPrefix() }))
-      expect(await screen.findAllByText(/The last refresh failed/)).toHaveLength(1)
-      expect(screen.getByText('Asked for Tariq')).toBeInTheDocument()
-
-      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-      await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
-    })
-
-    it("share one line with the camper's other requests when both failed, and Try again asks for both", async () => {
-      await openRow()
-      reads.requests.mockImplementation(failing)
-      reads.sources.mockImplementation(failing)
-      await act(() =>
-        Promise.all([
-          client.invalidateQueries({ queryKey: queryKeys.expandedSourceLinksPrefix() }),
-          client.invalidateQueries({ queryKey: queryKeys.camperRequestSummary(42, 2026) }),
-        ])
-      )
-      await waitFor(() =>
-        expect(client.getQueryState(queryKeys.camperRequestSummary(42, 2026))?.status).toBe('error')
-      )
-      expect(await screen.findAllByText(/The last refresh failed/)).toHaveLength(1)
-
-      reads.requests.mockResolvedValue([REQUEST])
-      reads.sources.mockResolvedValue([])
-      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-      await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
-    })
-
-    it("join the page's own line when both failed", async () => {
-      await openRow()
-      reads.requests.mockImplementation(failing)
-      reads.sources.mockImplementation(failing)
-      await act(() => client.invalidateQueries())
-      await waitFor(() =>
-        expect(client.getQueryState([...queryKeys.expandedSourceLinksPrefix(), 'r1'])?.status).toBe(
-          'error'
-        )
-      )
-      expect(await screen.findAllByText(/The last refresh failed/)).toHaveLength(1)
-
-      reads.requests.mockResolvedValue([REQUEST])
-      reads.sources.mockResolvedValue([])
-      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-      await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
-      expect(screen.getByText('Source details not available')).toBeInTheDocument()
-    })
+  it('stay when a later refresh of them fails', async () => {
+    const { client } = openPage()
+    await screen.findByText('Quiana', { selector: 'mark' })
+    db.down.add('bunk_request_sources')
+    await act(() => client.invalidateQueries({ queryKey: queryKeys.expandedSourceLinksPrefix() }))
+    expect(await screen.findByText(STALE)).toBeInTheDocument()
+    expect(screen.getByText('Quiana', { selector: 'mark' })).toBeInTheDocument()
   })
 })

@@ -71,10 +71,12 @@ export function useRequestPlace(storageKey: string) {
   let now = state
   if (state.key !== storageKey) {
     const kept = remembered(storageKey)
+    // The address may still say what was open in the last one; only new words in it are a link to this one.
+    const link = state.said === said(params) ? undefined : arrived
     now = {
       key: storageKey,
       said: said(params),
-      place: arrived ?? { list: kept.list, find: '', open: '' },
+      place: link ?? { list: kept.list, find: '', open: '' },
       filters: kept.filters,
     }
   } else if (state.said !== said(params)) {
