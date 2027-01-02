@@ -3167,7 +3167,7 @@ describe('CamperDetailsPanel', () => {
       expect(screen.queryByText(/Staff Notes/i)).not.toBeInTheDocument()
     })
 
-    it('never surfaces the Social With Checkbox field (5th, excluded)', async () => {
+    it('never surfaces the Age dropdown field (5th, excluded)', async () => {
       setupOriginalBunkRecords([
         originalBunkRecord('obr-1', 'socialize_with', 'Marked social-with-best'),
       ])
@@ -3177,7 +3177,7 @@ describe('CamperDetailsPanel', () => {
       await waitFor(() => {
         expect(screen.getByRole('heading', { name: /Emma/i })).toBeInTheDocument()
       })
-      expect(screen.queryByText(/Social With/i)).not.toBeInTheDocument()
+      expect(screen.queryByText(/Age dropdown/i)).not.toBeInTheDocument()
       expect(screen.queryByText(/Marked social-with-best/)).not.toBeInTheDocument()
     })
   })

@@ -138,7 +138,7 @@ describe('SplitRequestModal', () => {
       )
 
       const line =
-        'The current request stays Bunk With, even if it was another type before the merge.'
+        'The current request stays Together, even if it was another type before the merge.'
       expect(screen.getByText(line)).toBeInTheDocument()
 
       fireEvent.click(screen.getByRole('checkbox', { name: /bunking notes/i }))
@@ -220,7 +220,7 @@ describe('SplitRequestModal', () => {
       )
 
       const text = screen.getByRole('dialog').textContent
-      expect(text).toContain('Type: Not Bunk With')
+      expect(text).toContain('Type: Apart')
       expect(text).toContain('Source Fields: Bunk Request Form, Bunking Notes')
       expect(text).toContain('Greta Nakagawa(Bunking Notes)')
       expect(text).not.toMatch(/[a-z]_[a-z]/)
@@ -326,14 +326,14 @@ describe('SplitRequestModal', () => {
       />
     )
 
-    expect(screen.getByText('Target:').parentElement).toHaveTextContent('Target: Prefers older')
+    expect(screen.getByText('Target:').parentElement).toHaveTextContent('Target: Older kids')
     expect(
       screen
         .getAllByRole('checkbox')
         .map((box) => document.querySelector(`label[for="${box.id}"]`)?.textContent)
     ).toEqual([
-      expect.stringMatching(/^Prefers older \(/),
-      'Prefers younger (Bunking Notes)',
+      expect.stringMatching(/^Older kids \(/),
+      'Younger kids (Bunking Notes)',
       expect.stringMatching(/^Older or younger not chosen \(/),
     ])
   })

@@ -291,8 +291,8 @@ describe('a staff note that two other requests were merged into', () => {
     serve()
     await openSplit()
     await waitFor(() => expect(ticks()).toEqual({ form: true, note: true }))
-    expect(ownEntry()).toBe('Prefers older (Bunking Notes)Primary (cannot split)')
-    expect(box('form')).toHaveAccessibleName('Prefers younger (Bunk Request Form)')
+    expect(ownEntry()).toBe('Older kids (Bunking Notes)Primary (cannot split)')
+    expect(box('form')).toHaveAccessibleName('Younger kids (Bunk Request Form)')
   })
 
   it("never shows another request's source as its own when its own could not be read", async () => {

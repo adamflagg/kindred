@@ -14,7 +14,7 @@ import { Picker } from '../kit/Picker'
 import { Chip } from '../kit/Chip'
 import { Radio } from '../kit/Checkbox'
 import { KIT_BTN, KIT_BTN2, KIT_FIELD_LABEL, KIT_NOTE_SCROLL } from '../kit/tokens'
-import { ageWishText } from './requestEditableHelpers'
+import { ageText } from './requestEditableHelpers'
 
 export interface MergeOffer {
   /** The request whose camper to keep. */
@@ -149,7 +149,7 @@ function MergeRequestsForm({
   // Helper to render target display
   const renderTarget = (request: BunkRequestsResponse) => {
     if (request.request_type === 'age_preference') {
-      return <span className="font-medium">{ageWishText(request.age_preference_target)}</span>
+      return <span className="font-medium">{ageText(request.age_preference_target)}</span>
     }
 
     const requesteeId = request.requestee_id

@@ -185,7 +185,7 @@ export function RawDataPanel({ data, year, defaultExpanded = false }: RawDataPan
           />
 
           <RawDataField
-            label="Social With Checkbox"
+            label="Age dropdown"
             value={data.ret_parent_socialize_with_best}
             updatedAt={data.ret_parent_socialize_with_best_updated}
             processedAt={data.ret_parent_socialize_with_best_processed}

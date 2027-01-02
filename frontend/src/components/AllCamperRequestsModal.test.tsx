@@ -243,8 +243,8 @@ describe('AllCamperRequestsModal cards', () => {
     ]
     personsFixture = [{ cm_id: 1000002, first_name: 'Liam', last_name: 'Garcia', year: 2026 }]
     renderModal()
-    // formatSourceField('socialize_with') returns 'Social With Checkbox' (renamed in #950)
-    expect(await screen.findByText('Social With Checkbox')).toBeTruthy()
+    // formatSourceField('socialize_with') returns 'Age dropdown'
+    expect(await screen.findByText('Age dropdown')).toBeTruthy()
   })
 
   it('renders processing notes from parse_notes', async () => {
@@ -416,8 +416,8 @@ describe('AllCamperRequestsModal cards', () => {
     const allAgePrefSpans = await screen.findAllByText('Age preference', { selector: 'span' })
     expect(allAgePrefSpans.length).toBeGreaterThanOrEqual(1)
     const divider = allAgePrefSpans[0]!
-    // age_preference_target now shows in the EditableRequestTarget button as "Prefers older".
-    const ageCardButton = screen.getByRole('button', { name: /Prefers older/i })
+    // age_preference_target now shows in the EditableRequestTarget button as "Older kids".
+    const ageCardButton = screen.getByRole('button', { name: /Older kids/i })
     expect(
       divider.compareDocumentPosition(ageCardButton) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy()
@@ -461,10 +461,10 @@ describe('AllCamperRequestsModal cards', () => {
     const cards = screen.getAllByRole('article')
     expect(cards).toHaveLength(3)
     const [, older, younger] = cards.map((card) => within(card))
-    expect(older!.getByRole('button', { name: 'Prefers older' })).toBeInTheDocument()
+    expect(older!.getByRole('button', { name: 'Older kids' })).toBeInTheDocument()
     expect(older!.getByText('Kids their own grade and one grade above')).toBeInTheDocument()
     expect(older!.queryByText('Viewing')).toBeNull()
-    expect(younger!.getByRole('button', { name: 'Prefers younger' })).toBeInTheDocument()
+    expect(younger!.getByRole('button', { name: 'Younger kids' })).toBeInTheDocument()
     expect(younger!.getByText('With the younger kids please')).toBeInTheDocument()
     expect(younger!.getByText('Viewing')).toBeInTheDocument()
     // One heading for the pair, above both.
@@ -624,7 +624,7 @@ describe('AllCamperRequestsModal asks before a save that would not do what staff
     renderModal()
     fireEvent.click(await screen.findByRole('button', { name: /^approve$/i }))
     expect(screen.getByText('Approve as older or younger?')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Younger' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Younger kids' }))
     await waitFor(() =>
       expect(updateMock).toHaveBeenCalledWith('req1', {
         status: 'resolved',
@@ -908,8 +908,8 @@ describe('AllCamperRequestsModal — target picker', () => {
 
     renderModal({ requesterCmId: 100, year: 2025 })
 
-    // EditableRequestType renders a button labeled "Bunk With"
-    expect(await screen.findByRole('button', { name: /^Bunk With$/i })).toBeInTheDocument()
+    // EditableRequestType renders a button labeled "Together"
+    expect(await screen.findByRole('button', { name: /^Together$/i })).toBeInTheDocument()
   })
 
   it('renders EditableRequestTarget (not CamperLink) for an unresolved non-age request when onTargetChange is provided', async () => {
@@ -1028,12 +1028,12 @@ describe('AllCamperRequestsModal without bunking.manage', () => {
     renderModal()
     await screen.findByText('Tariq Castellanos')
     for (const text of [
-      'Bunk With',
+      'Together',
       'Tariq Castellanos',
-      'Not Bunk With',
+      'Apart',
       'Pilar Birdsong (unresolved)',
-      'Age Preference',
-      'Prefers older',
+      'Older or younger kids',
+      'Older kids',
     ]) {
       expect(screen.getByText(text).closest('button')).toBeNull()
     }
@@ -1081,7 +1081,7 @@ describe('AllCamperRequestsModal without bunking.manage', () => {
     renderModal()
     await screen.findByText('4 requests')
     expect(screen.getAllByRole('article')).toHaveLength(4)
-    for (const text of ['Prefers older', 'Prefers younger']) {
+    for (const text of ['Older kids', 'Younger kids']) {
       expect(screen.getByText(text).closest('button')).toBeNull()
     }
     const buttons = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))
@@ -1096,7 +1096,7 @@ describe('AllCamperRequestsModal without bunking.manage', () => {
     await screen.findByText('Tariq Castellanos')
     expect(screen.getAllByRole('button', { name: 'Approve' })).toHaveLength(3)
     expect(screen.getAllByRole('button', { name: 'Decline' })).toHaveLength(3)
-    expect(screen.getByRole('button', { name: 'Bunk With' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Prefers older' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Together' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Older kids' })).toBeInTheDocument()
   })
 })

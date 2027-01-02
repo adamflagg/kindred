@@ -2,7 +2,7 @@ import EditableRequestType from './EditableRequestType'
 import EditableRequestTarget from './EditableRequestTarget'
 import { Chip } from '../kit/Chip'
 import {
-  ageWishText,
+  ageText,
   computeTypeUpdate,
   computeTargetUpdate,
   requestTargetText,
@@ -39,7 +39,7 @@ function RequestText({
     <>
       <span>{requestTypeLabel(request.request_type)}</span>
       {!target && request.request_type === 'age_preference' && (
-        <span className="text-muted-foreground">{ageWishText(request.age_preference_target)}</span>
+        <span className="text-muted-foreground">{ageText(request.age_preference_target)}</span>
       )}
       {target && (
         <>

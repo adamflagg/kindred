@@ -8,10 +8,10 @@ import { Segmented } from '../../kit/Segmented'
 import { StateLine } from '../../kit/States'
 import { KIT_BTN, KIT_BTN2, KIT_FIELD_GLYPH, KIT_FIELD_SEARCH, KIT_SUBHEAD } from '../../kit/tokens'
 import { formatSourceField } from '../../utils/formatSourceField'
+import { ageWord } from '../../utils/requestTypeLabel'
 import { computeApproval, computeTargetUpdate, computeTypeUpdate } from '../requestEditableHelpers'
 import { RED_INK } from './ink'
 import {
-  ageWord,
   choiceOf,
   isAge,
   isApart,

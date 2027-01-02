@@ -37,8 +37,8 @@ export function ConfirmActionPopover({
       tone={action}
       {...(asks && {
         choices: [
-          { label: 'Older', onPick: () => onConfirm('older') },
-          { label: 'Younger', onPick: () => onConfirm('younger') },
+          { label: 'Older kids', onPick: () => onConfirm('older') },
+          { label: 'Younger kids', onPick: () => onConfirm('younger') },
         ],
       })}
       onConfirm={() => onConfirm()}

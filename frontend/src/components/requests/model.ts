@@ -9,7 +9,7 @@ import type { BunkRequestsResponse, PersonsResponse } from '../../types/pocketba
 import { DECLINED_REASONS, formatReason } from '../../utils/dispositionColors'
 import { formatGradeName, formatGradeOrdinal } from '../../utils/gradeUtils'
 import { withoutQuotes } from '../../utils/nickname'
-import { requestTypeLabel } from '../../utils/requestTypeLabel'
+import { ageWord, requestTypeLabel } from '../../utils/requestTypeLabel'
 
 export type Req = BunkRequestsResponse
 export type Person = PersonsResponse | SessionCamperPerson
@@ -51,12 +51,6 @@ export const gradeOf = (p: Person | undefined) =>
 /** The name without the list number in front of it ("2. Felix"). */
 export const bare = (written: string | undefined) =>
   (written ?? '').replace(/^\s*\d+\s*(?:[.):-]\s*|\s)/, '').trim()
-export const ageWord = (target: string | undefined) =>
-  target === 'older'
-    ? 'Older kids'
-    : target === 'younger'
-      ? 'Younger kids'
-      : 'Older or younger kids'
 /** Letters only, without accents. */
 const fold = (text: string) =>
   text

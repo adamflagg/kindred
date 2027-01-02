@@ -182,7 +182,7 @@ export default function EditableRequestTarget({
                   agePreferenceTarget === 'older' && 'bg-muted font-medium'
                 )}
               >
-                Prefers older
+                Older kids
               </button>
               <button
                 onClick={() => handleAgePreferenceChange('younger')}
@@ -191,7 +191,7 @@ export default function EditableRequestTarget({
                   agePreferenceTarget === 'younger' && 'bg-muted font-medium'
                 )}
               >
-                Prefers younger
+                Younger kids
               </button>
             </div>
           </div>
