@@ -24,7 +24,7 @@ const SHORT_PIECE = 34
 
 /** From and to, in letters: the piece it was read from when that is short, else the name itself. */
 export function spot(text: string, r: Req, book: Book): [number, number] | undefined {
-  const piece = (r.source_fragment ?? '').trim()
+  const piece = r.source_fragment.trim()
   const at = piece ? text.indexOf(piece) : -1
   if (at >= 0 && piece.length <= SHORT_PIECE && piece.length < text.trim().length) {
     return [at, at + piece.length]

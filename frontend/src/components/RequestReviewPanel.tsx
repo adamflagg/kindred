@@ -263,7 +263,7 @@ export default function RequestReviewPanel({
   const canMerge =
     picked.length > 1 &&
     picked.every(
-      (r) => r.requester_id === picked[0]?.requester_id && r.session_id === picked[0]?.session_id
+      (r) => r.requester_id === picked[0]?.requester_id && r.session_id === picked[0].session_id
     )
   const tick = (id: string) =>
     setTicked((was) => {
@@ -549,7 +549,7 @@ export default function RequestReviewPanel({
               />
             </>
           )}
-          {!searching && ready && (ticked || items.length > 0) && (
+          {!searching && ready && (ticked !== undefined || items.length > 0) && (
             <button
               type="button"
               className={KIT_BTN2}

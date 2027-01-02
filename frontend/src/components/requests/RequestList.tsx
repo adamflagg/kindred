@@ -170,8 +170,7 @@ export function RequestList({
             />
           )
           if (part && folded.has(part)) return headRow && <div key={i.id}>{headRow}</div>
-          const again =
-            sort.by === 'camper' && !opensPart && before !== undefined && before.who === i.who
+          const again = sort.by === 'camper' && !opensPart && before?.who === i.who
           const on = i.id === at
           const answered = done.has(i.id)
           const person = book.people.get(i.who)

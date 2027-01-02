@@ -180,7 +180,7 @@ function SomebodyElse({
           (isAge(r) || p.cm_id !== r.requestee_id) &&
           (typed.trim()
             ? isFound(typed, p)
-            : p.grade === asker?.grade && (!asker?.gender || p.gender === asker.gender))
+            : p.grade === asker?.grade && (!asker.gender || p.gender === asker.gender))
       )
       .toSorted((a, b) => name(a).localeCompare(name(b)))
       .slice(0, 4)
@@ -306,9 +306,7 @@ function AlsoWritten({
   const own = book.requests.filter((y) => y.requester_id === r.requester_id)
   const words = (text: string) => text.toLowerCase().match(/\p{L}{3,}/gu) ?? []
   const names = new Set(
-    own.flatMap((y) =>
-      words(`${name(book.people.get(y.requestee_id))} ${y.requested_person_name ?? ''}`)
-    )
+    own.flatMap((y) => words(`${name(book.people.get(y.requestee_id))} ${y.requested_person_name}`))
   )
   const seen = new Set([r.original_text, ...shown.map((y) => y.original_text)])
   const more = own.filter((y) => {

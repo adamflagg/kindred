@@ -145,7 +145,7 @@ const MOST_FITS = 6
 
 function firstNameFits(p: Person, words: string[]): boolean {
   const own = [p.first_name, p.preferred_name]
-    .flatMap((n) => (n ?? '').split(' '))
+    .flatMap((n) => n.split(' '))
     .map(fold)
     .filter((n) => n.length > 1)
   return words.some((w) =>
@@ -190,7 +190,9 @@ export function fits(written: string, askerId: number, book: Book): SessionCampe
     if (both.length > 0) return both.slice(0, MOST_FITS)
     // Another first name, but the same letter and the last name: "Kathy Marchbanks" for Cathryn is not found, Kathryn is.
     return pool
-      .filter((p) => lastNameFits(p, long.slice(1)) && fold(p.first_name)[0] === long[0]?.[0])
+      .filter(
+        (p) => lastNameFits(p, long.slice(1)) && fold(p.first_name).startsWith(long[0]?.[0] ?? '?')
+      )
       .slice(0, 4)
   }
   return byFirst.slice(0, MOST_FITS)
@@ -239,7 +241,7 @@ export function clues(asker: Person, p: Person, book: Book, apart = false): Clue
     out.push({ text: 'same school', tone: 'good' })
   }
   if (!apart) out.push(...inTheWay(asker, p, book))
-  const grades = Math.abs((p.grade ?? 0) - (asker.grade ?? 0))
+  const grades = Math.abs(p.grade - asker.grade)
   if (grades > 1) out.push({ text: `${String(grades)} grades apart`, tone: 'bad' })
   const away = awayWords(p.cm_id, book)
   if (away) out.push({ text: away, tone: 'bad' })
@@ -473,7 +475,7 @@ const SAYS_NOTHING = /^direct (bunk|separation|bunk_with)?\s*request\.?$/i
 const SURE = 0.95
 /** Kindred's note when it says more than "Direct bunk request", and how sure it was of a guess staff have not settled. */
 export function kindredSays(r: Req): { sure: string; note: string } | undefined {
-  const written = (r.parse_notes ?? '').trim()
+  const written = r.parse_notes.trim()
   const note = SAYS_NOTHING.test(written) ? '' : written
   const guess =
     !r.staff_touched && r.confidence_score < SURE && (isKnown(r) || !!r.age_preference_target)
@@ -487,8 +489,8 @@ export function isFound(typed: string, ...who: Array<Person | undefined>): boole
   const names = who.flatMap((p) =>
     p
       ? [p.first_name, p.last_name, p.preferred_name].flatMap((n) => [
-          ...(n ?? '').split(/[\s-]/).map(fold),
-          fold(n ?? ''),
+          ...n.split(/[\s-]/).map(fold),
+          fold(n),
         ])
       : []
   )
@@ -511,7 +513,7 @@ export function byGrade(a: Req, b: Req, book: Book): number {
     a.requester_id - b.requester_id ||
     Number(isNote(a)) - Number(isNote(b)) ||
     TYPE_ORDER.indexOf(a.request_type) - TYPE_ORDER.indexOf(b.request_type) ||
-    (a.csv_position ?? 0) - (b.csv_position ?? 0) ||
+    a.csv_position - b.csv_position ||
     a.id.localeCompare(b.id)
   )
 }

@@ -228,16 +228,32 @@ func TestBunkingStaffStillSaveARequestsWords(t *testing.T) {
 	if status != http.StatusOK {
 		t.Fatalf("approve: %d", status)
 	}
-	w.requireSaved(t, made.ID, "made by hand", "asked again", `{"target":"younger"}`)
+	// The day of the new status is noted beside it (keepStatusDay, tested on its own).
+	w.requireSaved(t, made.ID, "made by hand", "asked again", `{"target":"younger"}`, bunkrequests.StatusDayKey)
 }
 
-func (w *wordsApp) requireSaved(t *testing.T, id, text, notes, metadata string) {
+// requireSaved compares what is stored; the `noted` metadata keys have to be there too, whatever they say.
+func (w *wordsApp) requireSaved(t *testing.T, id, text, notes, metadata string, noted ...string) {
 	t.Helper()
 	r, err := w.app.FindRecordById("bunk_requests", id)
 	if err != nil {
 		t.Fatalf("reload: %v", err)
 	}
-	got := []string{r.GetString("original_text"), r.GetString("parse_notes"), r.GetString("metadata")}
+	stored := map[string]any{}
+	if err = r.UnmarshalJSONField("metadata", &stored); err != nil {
+		t.Fatalf("metadata: %v", err)
+	}
+	for _, key := range noted {
+		if stored[key] == nil {
+			t.Errorf("metadata = %v, want %s in it", stored, key)
+		}
+		delete(stored, key)
+	}
+	rest, err := json.Marshal(stored)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := []string{r.GetString("original_text"), r.GetString("parse_notes"), string(rest)}
 	if want := []string{text, notes, metadata}; !slices.Equal(got, want) {
 		t.Errorf("saved %q, want %q", got, want)
 	}
