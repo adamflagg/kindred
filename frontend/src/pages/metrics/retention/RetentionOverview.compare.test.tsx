@@ -160,6 +160,11 @@ const lineagesState = vi.hoisted((): { value: unknown } => ({ value: null }))
 vi.mock('../../../hooks/useSessionLineages', () => ({
   useSessionLineages: () => lineagesState.value,
 }))
+/** The sessions each season ran, by year: none known unless a test says so. */
+const ran = vi.hoisted((): { value: Record<number, Array<{ cm_id: number }>> } => ({ value: {} }))
+vi.mock('../../../hooks/useMetricsSessions', () => ({
+  useMetricsSessions: (year: number) => ({ data: ran.value[year], isPlaceholderData: false }),
+}))
 const picked = vi.hoisted((): { value: object } => ({ value: {} }))
 vi.mock('../../../hooks/useMetricsSession', () => ({
   useMetricsSession: () => ({
@@ -215,6 +220,7 @@ beforeEach(() => {
   priorPlaceholder = false
   lineagesState.value = loadedLineages(LINEAGES)
   picked.value = {}
+  ran.value = {}
 })
 
 describe('with one session picked (owner, 2026-12-26: the same sessions as every other page)', () => {
@@ -429,6 +435,57 @@ describe('while registration is live (#84, #86, #87, #88)', () => {
       const chart = charts.get(title)
       if (chart) expect(chart.compare).toBeDefined()
     }
+  })
+
+  describe('a session that ran in parts in every season', () => {
+    const ids = [9100061, 9100062] as const
+    const runs = (...list: number[]) => list.map((cm_id) => ({ cm_id, session_type: 'main' }))
+    const part = (cm_id: number, base: number, returned: number) => ({
+      session_cm_id: cm_id,
+      session_type: 'main',
+      base_count: base,
+      returned_count: returned,
+      retention_rate: returned / base,
+    })
+    const now = (...rows: Array<ReturnType<typeof part>>) =>
+      rows.map((r) => ({ ...r, session_name: `Session 4 (${String(r.session_cm_id)})` }))
+    const before = (...rows: Array<ReturnType<typeof part>>) =>
+      rows.map((r) => ({ ...r, prior_session: `Session 4 (${String(r.session_cm_id)})` }))
+    const rates = (title: string) => charts.get(title)!.data.map((b) => b.priorRate)
+    beforeEach(() => {
+      lineagesState.value = loadedLineages(
+        lineageMap(
+          [2024, 2025, 2026].flatMap((year) =>
+            ids.map((cm_id) => ({ year, cm_id, key: 'L:4', role: 'part' as const }))
+          )
+        )
+      )
+    })
+
+    it('compares the part somebody is in with its own while the other runs with nobody in it', () => {
+      picked.value = { sessions: runs(...ids) }
+      thisYear = { by_session: now(part(ids[0], 20, 12)) }
+      prior = { ...priorLive, by_session: now(part(ids[0], 40, 20), part(ids[1], 40, 30)) }
+      render(<RetentionOverview />)
+      expect(rates('Retention by 2026 Session')).toEqual([0.5])
+    })
+
+    it('compares the parts together when one was cancelled the season before', () => {
+      picked.value = { sessions: runs(...ids) }
+      ran.value = { 2025: runs(ids[0]), 2024: runs(ids[1]) }
+      thisYear = {
+        by_session: now(part(ids[0], 20, 12), part(ids[1], 20, 12)),
+        by_prior_session: before(part(ids[0], 20, 12), part(ids[1], 20, 12)),
+      }
+      prior = {
+        ...priorLive,
+        by_session: now(part(ids[0], 40, 20)),
+        by_prior_session: before(part(ids[1], 40, 30)),
+      }
+      render(<RetentionOverview />)
+      expect(rates('Retention by 2026 Session')).toEqual([0.5, 0.5])
+      expect(rates('Retention by 2025 Session')).toEqual([0.75, 0.75])
+    })
   })
 
   it('puts the gender change in the Retention by Gender table, muted on a small row', () => {

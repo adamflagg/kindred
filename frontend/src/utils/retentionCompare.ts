@@ -12,7 +12,8 @@ import { formatDay } from '../pages/metrics/registration/overviewCompareBasis'
 import { deltaInk } from './deltaTokens'
 import { formatCount } from './numberFormat'
 import { samePointUnavailableLine } from './samePointUnavailable'
-import { slotAsked, slotOf, type SessionLineageMap } from './sessionLineage'
+import { sameSessionIn, slotAsked, slotOf, type SessionLineageMap } from './sessionLineage'
+import { partThatTakes } from './sessionPairing'
 import { FIRST_HISTORY_SUMMER } from './metricsTransforms'
 import { aggregateCityRetentionByRegion, REGION_DISPLAY_NAMES } from './regionUtils'
 import { regionToBarData } from './retentionTransforms'
@@ -253,19 +254,51 @@ export function withPriorCityRates<T extends RetentionRateBarItem>(
  * Session rows pair through the session lineage map (`sameSessionIn`, by the bar's `id`, its
  * cm_id): a kept id, or a lineage row linking a rename; never by name. `year` is the season this
  * year's bars belong to, `priorYear` last year's bars'. Last year's parts of one program share a
- * key, so `withPriorRates` pools them. A session the map does not hold, or a bar with no id, gets
- * a key of its own and pairs with nothing.
+ * key, so `withPriorRates` pools them, unless several parts run this year and each has one
+ * of its own last year: then they compare one by one, as Overview and Today have it
+ * (`partThatTakes`). `ran` is each season's running sessions: this year's add the parts nobody is in yet, which have
+ * no bar, and last year's leave out a cancelled part, which the map keeps. A list not given takes this year's parts
+ * from the bars alone, and every part of last year as one that ran. A session the map does not hold, or a bar with no
+ * id, gets a key of its own and pairs with nothing.
  */
 export function sessionPairKeys(
   lineages: SessionLineageMap,
   year: number,
-  priorYear: number
+  priorYear: number,
+  bars: readonly RetentionRateBarItem[],
+  ran: {
+    current?: ReadonlyArray<{ cm_id: number }> | undefined
+    prior?: ReadonlyArray<{ cm_id: number }> | undefined
+  } = {}
 ): { current: PairKey; prior: PairKey } {
+  const partsOf = new Map<string, number[]>()
+  const running = new Set([
+    ...bars.flatMap(({ id }) => (id != null ? [Number(id)] : [])),
+    ...(ran.current ?? []).map((s) => s.cm_id),
+  ])
+  for (const id of running) {
+    const slot = slotAsked(lineages, year, id, priorYear)
+    if (slot !== null) partsOf.set(slot, [...(partsOf.get(slot) ?? []), id])
+  }
+  const ranPrior = ran.prior && new Set(ran.prior.map((s) => s.cm_id))
+  const oneByOne = new Set<number>()
+  const partOfPrior = new Map<number, number | undefined>()
+  for (const ids of partsOf.values()) {
+    if (ids.length < 2) continue
+    const taker = sameSessionIn(lineages, year, ids[0] ?? 0, priorYear)
+      .filter((priorId) => !ranPrior || ranPrior.has(priorId))
+      .map((priorId) => [priorId, ids[partThatTakes(ids, priorId)]] as const)
+    if (!ids.every((id) => taker.some(([, part]) => part === id))) continue
+    for (const id of ids) oneByOne.add(id)
+    for (const [priorId, part] of taker) partOfPrior.set(priorId, part)
+  }
   return {
     current: (b) =>
+      (oneByOne.has(Number(b.id)) ? `part:${Number(b.id)}` : null) ??
       (b.id != null ? slotAsked(lineages, year, Number(b.id), priorYear) : null) ??
       `unpaired:current:${b.id ?? b.name}`,
     prior: (b) =>
+      (partOfPrior.has(Number(b.id)) ? `part:${partOfPrior.get(Number(b.id))}` : null) ??
       (b.id != null ? slotOf(lineages, priorYear, Number(b.id)) : null) ??
       `unpaired:prior:${b.id ?? b.name}`,
   }

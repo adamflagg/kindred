@@ -100,6 +100,44 @@ describe('pairSessions', () => {
     expect(retired).toEqual(prior)
   })
 
+  describe('a session that ran in parts in both seasons', () => {
+    const parts = (cur: SessionBreakdown[], prior: SessionBreakdown[]) => {
+      const link = (year: number) => (r: SessionBreakdown) => ({
+        year,
+        cm_id: r.session_cm_id,
+        key: 'SUM:4',
+        role: 'part' as const,
+      })
+      return pairSessions(
+        cur,
+        prior,
+        ctx(cur, prior, [...cur.map(link(2026)), ...prior.map(link(2025))])
+      )
+    }
+    const east = (count: number) => s(61, 'Session 4 East', count)
+    const west = (count: number) => s(62, 'Session 4 West', count)
+
+    it('gives each part the prior part that kept its id, in either order', () => {
+      const prior = [west(36), east(37)]
+      const { pairs, retired } = parts([east(44), west(43)], prior)
+      expect(pairs).toEqual([[prior[1]], [prior[0]]])
+      expect(retired).toEqual([])
+    })
+
+    it('gives a prior part no session kept to the lowest id, beside its own', () => {
+      const prior = [s(63, 'Session 4 North', 9), west(36), east(37)]
+      const { pairs, retired } = parts([west(43), east(44)], prior)
+      expect(pairs[0]).toEqual([prior[1]])
+      expect(new Set(pairs[1])).toEqual(new Set([prior[0], prior[2]]))
+      expect(retired).toEqual([])
+    })
+
+    it('gives the one prior session of a real split to the lowest id', () => {
+      const prior = [s(60, 'Session 4', 74)]
+      expect(parts([west(43), east(44)], prior).pairs).toEqual([[], prior])
+    })
+  })
+
   it('uses a prior row once', () => {
     const cur = [s(1, 'Session 2', 10), s(1, 'Session 2 copy', 11)]
     const prior = [s(1, 'Session 2', 7)]

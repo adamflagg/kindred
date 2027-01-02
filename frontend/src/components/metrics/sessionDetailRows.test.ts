@@ -441,6 +441,17 @@ describe('a picked session that is one of several (a split or a merge)', () => {
     ])
   })
 
+  it('compares them one by one with no session picked too, and totals each once', () => {
+    const current = [north, south]
+    const prior = current.map((r) => ({ ...r, count: r.count - 3 }))
+    const rows = buildSessionDetailRows(2027, current, prior, true, linked(current, prior))
+    expect(rows.map((r) => [r.sessionName, r.priorEnrolled, r.delta, r.priorName])).toEqual([
+      ['Session 3 North', 45, 3, null],
+      ['Session 3 South', 37, 3, null],
+    ])
+    expect(sessionDetailTotals(rows)).toMatchObject({ enrolled: 88, priorEnrolled: 82, delta: 6 })
+  })
+
   it('puts the comparison on the part that kept its id, else the lowest id, as Today does', () => {
     const lead = (current: SessionBreakdown[], prior: SessionBreakdown[]) =>
       buildSessionDetailRows(2027, current, prior, true, linked(current, prior), {
@@ -806,6 +817,72 @@ describe('sessionsAtZero: the rows for sessions that run with nobody in them', (
       ]
     )
     expect(added.prior).toEqual([])
+  })
+
+  describe('a session that ran in parts in both seasons', () => {
+    const ids = [61, 62, 63]
+    const names = ['Session 4 East', 'Session 4 North', 'Session 4 West']
+    const both = years(
+      [2025, 2026].flatMap((year) =>
+        ids.map((cm_id) => ({ year, cm_id, key: 'S:4', role: 'part' as const }))
+      )
+    )
+    const all = ids.map((id, i) => ran(id, names[i]!))
+    const full = (count: number) => ids.map((id, i) => at(id, names[i]!, count))
+    const nobody = [zero(62, names[1]!), zero(63, names[2]!)]
+
+    it('adds each part nobody is in yet, so the first part is not compared with them all', () => {
+      const current = full(5).slice(0, 1)
+      const added = sessionsAtZero(current, full(30), both, { current: all, prior: all })
+      expect(added).toEqual({ current: nobody, prior: [] })
+      const rows = buildSessionDetailRows(
+        2026,
+        [...current, ...added.current],
+        full(30),
+        true,
+        both
+      )
+      expect(rows.map((r) => [r.enrolled, r.priorEnrolled, r.delta])).toEqual([
+        [5, 30, -25],
+        [0, 30, -30],
+        [0, 30, -30],
+      ])
+    })
+
+    it("adds none of a split the server lists: the part shown stands for them all, as Today's row", () => {
+      // East and West kept their ids, North is new and nobody is in West or North yet
+      const ran2025 = all.filter((r) => r.cm_id !== 62)
+      const then = full(30).filter((r) => r.session_cm_id !== 62)
+      const lead = { session_cm_id: 61, prior: 60, compared_enrolled: 5 }
+      const other = { prior: null, compared_enrolled: null, lead_session_cm_id: 61 }
+      const split: ApiOverviewPair[] = [
+        { ...lead, split_with: [names[1]!, names[2]!] },
+        { ...other, session_cm_id: 62, split_with: [names[0]!] },
+        { ...other, session_cm_id: 63, split_with: [names[0]!] },
+      ]
+      const current = full(5).slice(0, 1)
+      const added = sessionsAtZero(current, then, both, { current: all, prior: ran2025 }, split)
+      expect(added).toEqual({ current: [], prior: [] })
+      const rows = buildSessionDetailRows(2026, current, then, true, both, undefined, split)
+      expect(rows.map((r) => [r.enrolled, r.priorEnrolled, r.delta])).toEqual([[5, 60, -55]])
+    })
+
+    it('adds each part that had nobody last season', () => {
+      const added = sessionsAtZero(full(30), full(5).slice(0, 1), both, {
+        current: all,
+        prior: all,
+      })
+      expect(added).toEqual({ current: [], prior: nobody })
+    })
+
+    it('adds none for parts that no longer run: the one left takes them all, as a merge', () => {
+      const current = full(40).slice(0, 1)
+      const added = sessionsAtZero(current, full(30), both, {
+        current: all.slice(0, 1),
+        prior: all,
+      })
+      expect(added).toEqual({ current: [], prior: [] })
+    })
   })
 
   it('adds nothing until the sessions each season ran are known', () => {

@@ -58,12 +58,12 @@ export function buildSessionComparisonData(
   )
 
   const pairKeyOfCurrent = new Map<SessionBreakdown, string>()
-  const pairOfPrior = new Map<SessionBreakdown, { key: string; currentIndex: number }>()
+  const pairOfPrior = new Map<SessionBreakdown, string>()
   current.forEach((c, i) => {
     pairKeyOfCurrent.set(c, `pair-${i}`)
-    for (const p of pairs[i] ?? []) pairOfPrior.set(p, { key: `pair-${i}`, currentIndex: i })
+    for (const p of pairs[i] ?? []) pairOfPrior.set(p, `pair-${i}`)
   })
-  retired.forEach((p, i) => pairOfPrior.set(p, { key: `retired-${i}`, currentIndex: -1 }))
+  retired.forEach((p, i) => pairOfPrior.set(p, `retired-${i}`))
 
   // A chart point carries only the id and chart name, so find its row by both, each row once:
   // rows that share an id (0 means "no id") must not all collapse onto the first one.
@@ -109,18 +109,19 @@ export function buildSessionComparisonData(
   const priorRowOf = rowOfPoint(prior, seasons.priorYear, new Set())
   for (const point of priorPoints) {
     const row = priorRowOf(point)
-    const pair = row && pairOfPrior.get(row)
-    if (!pair) continue
-    const existing = compareByKey.get(pair.key)
+    const key = row && pairOfPrior.get(row)
+    if (!key) continue
+    const existing = compareByKey.get(key)
     if (existing) {
-      // A teen type taken from several prior routes: sum them, named as the current row.
-      compareByKey.set(pair.key, {
+      // Several of last year's on one row (a merge, a teen type's routes): their sum, under the row's own name, so it
+      // reads no "was". The chart order is not the rows' order: find the row by its key.
+      compareByKey.set(key, {
         ...existing,
-        name: primaryData[pair.currentIndex]?.name ?? existing.name,
+        name: primaryData.find((p) => p.pairKey === key)?.name ?? existing.name,
         value: existing.value + point.value,
       })
     } else {
-      compareByKey.set(pair.key, { ...point, pairKey: pair.key, ...otherLength.prior(row) })
+      compareByKey.set(key, { ...point, pairKey: key, ...otherLength.prior(row) })
     }
   }
   // The sessions a split or a merge links read as Session Details reads them (one rule, `buildSessionDetailRows`)

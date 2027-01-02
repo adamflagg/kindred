@@ -88,6 +88,33 @@ describe('buildSessionComparisonData', () => {
     expect(rows[0]).toMatchObject({ primaryValue: 30, compareValue: 21 })
   })
 
+  it('compares the parts of a session that ran in parts both years one by one, with none new', () => {
+    const links = { 61: 'SUM:4', 62: 'SUM:4' }
+    const rows = merge(
+      [s(61, 'Session 4 East', 44), s(62, 'Session 4 West', 43)],
+      [s(61, 'Session 4 East', 37), s(62, 'Session 4 West', 36)],
+      links
+    )
+    expect(rows.map((r) => [r.primaryValue, r.compareValue, r.change])).toEqual([
+      [44, 37, 7],
+      [43, 36, 7],
+    ])
+    expect(rows.map((r) => r.compareName)).toEqual([undefined, undefined])
+  })
+
+  it('says no "was" on a row that adds up several of last year, whatever order the list is in', () => {
+    // The chart puts Session 2 first; the rows arrive the other way round
+    const rows = merge(
+      [s(40, 'Session 4', 50), s(20, 'Session 2', 30)],
+      [s(20, 'Session 2', 28), s(41, 'Session 4 East', 20), s(42, 'Session 4 West', 25)],
+      { 40: 'SUM:4', 41: 'SUM:4', 42: 'SUM:4' }
+    )
+    expect(rows.map((r) => [r.name, r.primaryValue, r.compareValue, r.compareName])).toEqual([
+      ['Session 2', 30, 28, undefined],
+      ['Session 4', 50, 45, undefined],
+    ])
+  })
+
   it('keeps an unmatched prior session as a GONE row and an unmatched current as NEW', () => {
     const rows = merge([s(1, 'Session 2', 20)], [s(2, 'Session 4', 18)])
     expect(rows).toHaveLength(2)

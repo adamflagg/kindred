@@ -11,6 +11,7 @@ import { useMemo, useCallback } from 'react'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useRetentionMetrics } from '../../../hooks/useMetrics'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
+import { useMetricsSessions } from '../../../hooks/useMetricsSessions'
 import { useDrilldown } from '../../../hooks/useDrilldown'
 import { MetricCard } from '../../../components/metrics/MetricCard'
 import type { RetentionRateBarItem } from '../../../types/metrics'
@@ -144,6 +145,11 @@ export default function RetentionOverview() {
   // The session lineage map pairs each season's sessions with last year's. Retention always reads
   // against last year, so the page waits for the map rather than pair by name, unless last year was never read.
   const lineages = useSessionLineages()
+  // The sessions the earlier seasons ran: the map keeps a cancelled one, which is no match for a part of this year's.
+  // Without a list (not read yet, or it failed) every part the map has counts as one that ran: a part whose own was
+  // cancelled then shows no change, never a made-up one.
+  const lastYearList = useMetricsSessions(priorYear)
+  const yearBeforeList = useMetricsSessions(priorYear - 1)
   const pickedName = usePickedName()
   const failed = failedReads({
     main: thisRead,
@@ -210,8 +216,23 @@ export default function RetentionOverview() {
     compare ? withPriorRates(bars, priorBars, keyCurrent, keyPrior) : bars
   // This year's sessions against last year's (by_session), and last year's base-season sessions
   // against the season before (by_prior_session): each side's bars belong to its own season.
-  const bySession = lineages.data && sessionPairKeys(lineages.data, currentYear, priorYear)
-  const byPriorSession = lineages.data && sessionPairKeys(lineages.data, priorYear, priorYear - 1)
+  const sessionsNow = sessionToBarData(sortSessionDataByDate(data.by_session, sessionDateLookup))
+  const sessionsBefore = priorSessionToBarData(
+    sortPriorSessionDataByDate(data.by_prior_session ?? [], priorSessionDateLookup)
+  )
+  const ranLastYear = lastYearList.isPlaceholderData ? undefined : lastYearList.data
+  const bySession =
+    lineages.data &&
+    sessionPairKeys(lineages.data, currentYear, priorYear, sessionsNow, {
+      current: sessions.filter((s) => !s.retired_at),
+      prior: ranLastYear,
+    })
+  const byPriorSession =
+    lineages.data &&
+    sessionPairKeys(lineages.data, priorYear, priorYear - 1, sessionsBefore, {
+      current: ranLastYear,
+      prior: yearBeforeList.isPlaceholderData ? undefined : yearBeforeList.data,
+    })
 
   // Pre-sort session data chronologically before converting to bar data
   const genderPieData = genderToPieData(data.by_gender)
@@ -221,16 +242,14 @@ export default function RetentionOverview() {
   const genderNoteN = fallback > 0 ? (basis?.notes.length ?? 0) + 1 : undefined
   const gradeBars = pair(gradeToBarData(data.by_grade), gradeToBarData(prior?.by_grade))
   const sessionBars = pair(
-    sessionToBarData(sortSessionDataByDate(data.by_session, sessionDateLookup)),
+    sessionsNow,
     // These rows count last year's campers, so with nobody the season before they read 0%: a dash, not a gain from it
     compare?.emptyYear === undefined ? sessionToBarData(prior?.by_session) : [],
     bySession?.current,
     bySession?.prior
   )
   const priorSessionBars = pair(
-    priorSessionToBarData(
-      sortPriorSessionDataByDate(data.by_prior_session ?? [], priorSessionDateLookup)
-    ),
+    sessionsBefore,
     priorSessionToBarData(prior?.by_prior_session),
     byPriorSession?.current,
     byPriorSession?.prior
