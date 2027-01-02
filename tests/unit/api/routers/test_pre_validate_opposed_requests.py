@@ -41,7 +41,7 @@ def _row(rid: str, kind: str, source: str, **more: Any) -> SimpleNamespace:
     )
 
 
-def _board(rows: list[SimpleNamespace]) -> DirectSolverInput:
+def _board(rows: list[SimpleNamespace], cabin_gender: str = "M") -> DirectSolverInput:
     people = [(TOBIAS, "Tobias", "Jaramillo"), (WALTER, "Walter", "Ravenscroft")]
     return DirectSolverInput(
         year=2026,
@@ -70,7 +70,9 @@ def _board(rows: list[SimpleNamespace]) -> DirectSolverInput:
             )
             for r in rows
         ],
-        bunks=[DirectBunk(id="b5", campminder_id=5, name="B-5", capacity=12, gender="M", session_cm_id=1000001)],
+        bunks=[
+            DirectBunk(id="b5", campminder_id=5, name="B-5", capacity=12, gender=cabin_gender, session_cm_id=1000001)
+        ],
         existing_assignments=[
             DirectBunkAssignment(person_cm_id=TOBIAS, session_cm_id=1000001, bunk_cm_id=5, year=2026)
         ],
@@ -90,9 +92,10 @@ class _Route:
         report: ImpossibilityReport | None = None,
         scenario: str | None = None,
         locked: tuple[int, ...] = (),
+        cabin_gender: str = "M",
     ) -> dict[str, Any]:
         self.mocks["fetch_session_data_v2"].return_value = ([], [], rows, [], [])
-        self.mocks["prepare_direct_solver_input"].return_value = _board(rows)
+        self.mocks["prepare_direct_solver_input"].return_value = _board(rows, cabin_gender)
         self.mocks["validate_impossibility"].return_value = report or ImpossibilityReport()
         resp = self.client.post(
             "/api/solver/pre-validate",
@@ -157,6 +160,23 @@ def test_a_locked_cabin_that_holds_one_of_them_is_said(route: _Route) -> None:
     rows = [_row("w", "bunk_with", "bunk_request_form"), _row("f", "not_bunk_with", "staff_not_bunk_with")]
     [pair] = route.post(rows, scenario="sc1", locked=(5,))["opposed_requests"]["pairs"]
     assert pair["code"] == "locked"
+
+
+def _ages() -> list[SimpleNamespace]:
+    return [
+        _row("o", "age_preference", "bunk_request_form", requestee_id=None, age_preference_target="older"),
+        _row("y", "age_preference", "socialize_with", requestee_id=None, age_preference_target="younger"),
+    ]
+
+
+def test_an_age_counts_only_where_a_run_places_the_camper(route: _Route) -> None:
+    def code(**more: Any) -> str:
+        [clash] = route.post(_ages(), **more)["opposed_requests"]["ages"]
+        return str(clash["code"])
+
+    assert code() == "form_counts"
+    assert code(scenario="sc1", locked=(5,)) == "none_counts"
+    assert code(cabin_gender="AG") == "none_counts"
 
 
 def test_a_board_without_any_reads_nothing_more(route: _Route) -> None:

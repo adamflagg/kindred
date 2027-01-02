@@ -49,7 +49,8 @@ const sex = (gender: string | undefined) => (gender === 'F' ? 'girl' : 'boy')
 
 /** The fact that stands in the way, for one reason. `boardCmId` tells the all-gender session from the board's own. */
 function fact(request: DeadRequest, reason: DeadReason, boardCmId: number): string {
-  const { requester, requestee, detail } = request.item
+  const { requester, requestee } = request.item
+  const detail = request.details[reason] ?? {}
   switch (reason) {
     case 'grade_compatibility':
       return requestee && requester.grade !== undefined

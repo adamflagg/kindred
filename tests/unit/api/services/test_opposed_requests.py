@@ -135,7 +135,7 @@ class TestWhoIsAPair:
         )
         assert len(pair.sides) == 3
 
-    def test_the_same_wish_twice_is_no_pair(self) -> None:
+    def test_the_same_request_twice_is_no_pair(self) -> None:
         assert _find(_request("a", TOBIAS, "with", WALTER), _request("b", WALTER, "with", TOBIAS)).pairs == []
 
     def test_different_friends_are_no_pair(self) -> None:
@@ -364,6 +364,18 @@ class TestOlderAgainstYounger:
     def test_without_the_form_neither_counts(self) -> None:
         found = _find(self._age("d", "older", DROPDOWN), self._age("n", "younger", INTERNAL))
         assert [(c.code, c.friend_first) for c in found.ages] == [("none_counts", False)]
+
+    @pytest.mark.parametrize("where", ["locked", "all_gender"])
+    def test_in_a_locked_cabin_or_an_all_gender_session_no_age_counts(self, where: str) -> None:
+        """A run leaves a locked cabin as it is, and enrolment alone fills an all-gender one."""
+        clash = (self._age("f", "older", FORM), self._age("d", "younger", DROPDOWN))
+        friend = _request("w", TOBIAS, "with", WALTER)
+        his: dict[str, Any] = {where: {TOBIAS}}
+        another: dict[str, Any] = {where: {WALTER}}
+        for rows in (clash, (*clash, friend)):
+            [found] = _find(*rows, **his).ages
+            assert (found.code, found.friend_first) == ("none_counts", False)
+        assert [c.code for c in _find(*clash, **another).ages] == ["form_counts"]
 
     def test_the_same_way_twice_or_no_way_is_no_clash(self) -> None:
         assert _find(self._age("f", "older", FORM), self._age("d", "older", DROPDOWN)).ages == []

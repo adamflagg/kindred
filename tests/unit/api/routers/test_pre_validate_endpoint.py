@@ -682,7 +682,8 @@ def test_total_requests_excludes_immaterial_rows(client: TestClient) -> None:
     the number of socialize_with / immaterial rows (~5 in session 2a).
 
     Fixture: 3 counted requests (2 × bunk_request_form bunk_with, 1 × manual
-    not_bunk_with) + 2 immaterial requests (socialize_with source field).
+    not_bunk_with) + 2 immaterial requests (socialize_with source field), one of
+    them from a camper without any other.
     The endpoint must report total_requests = 3, not 5.
     """
     from bunking.models_v2 import DirectBunkRequest, DirectSolverInput
@@ -736,7 +737,7 @@ def test_total_requests_excludes_immaterial_rows(client: TestClient) -> None:
         ),
         DirectBunkRequest(
             id="r5",
-            requester_person_cm_id=30,
+            requester_person_cm_id=70,
             requested_person_cm_id=None,
             request_type="age_preference",
             session_cm_id=1000001,
@@ -773,3 +774,5 @@ def test_total_requests_excludes_immaterial_rows(client: TestClient) -> None:
         f"Expected 3 (counted only), got {stats['total_requests']}; "
         f"socialize_with rows must not be counted (GitHub #1665)"
     )
+    # Pre-Check says "3 requests from 3 campers": a camper with only the age dropdown is not one of them.
+    assert stats["campers_with_requests"] == 3

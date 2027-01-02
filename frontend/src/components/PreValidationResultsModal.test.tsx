@@ -327,6 +327,22 @@ describe("requests that can't be done", () => {
     expect(shown()).toHaveTextContent('a girl and a boy')
   })
 
+  it('says who is in all-gender also when the grades are too far apart as well', async () => {
+    const detail = { requester_session: BOARD, requestee_session: ALL_GENDER }
+    open({
+      impossibility_report: report(
+        [
+          request('grade_compatibility', { request_id: 'same', detail: { gap: 2 } }),
+          request('cross_session', { request_id: 'same', detail }),
+        ],
+        JASPER
+      ),
+    })
+    expect(shown()).toHaveTextContent('2 grades apart, Quentin is in all-gender')
+    await pick(/One is in all-gender/)
+    expect(shown()).toHaveTextContent('Quentin is in all-gender')
+  })
+
   it('a camper who gets nothing has one row, with each request, why not and what to do', async () => {
     open({
       impossibility_report: report(

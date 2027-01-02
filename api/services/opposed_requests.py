@@ -263,11 +263,13 @@ def find_opposed_requests(
     friend_groups: Iterable[Collection[int]] = (),
     cabin_of: Mapping[int, str] | None = None,
     locked: Collection[int] = (),
+    all_gender: Collection[int] = (),
 ) -> OpposedRequests:
     """One entry per pair of campers, however many requests, and one per camper asked older and younger.
 
     ``requests`` are the raw request rows of the board. ``report`` is the whole one, before
-    `filter_immaterial_requests`. ``answers`` holds what `answers_to_read` names, ``locked`` the campers in locked cabins.
+    `filter_immaterial_requests`. ``answers`` holds what `answers_to_read` names, ``locked`` the campers in locked cabins,
+    ``all_gender`` those in an all-gender session.
     """
     roster = {p.campminder_person_id: p for p in persons}
     cabins = cabin_of or {}
@@ -303,14 +305,16 @@ def find_opposed_requests(
     material = compute_material_request_ids(by_person, {item.request_id for item in report.flat})
     ages: list[OpposedAges] = []
     for mine in _opposed_ages(rows, roster):
-        code = _ages_code(mine, material)
+        # A run leaves a locked cabin as it is, and enrolment alone fills an all-gender one.
+        is_placed = mine[0].requester_id not in locked and mine[0].requester_id not in all_gender
+        code = _ages_code(mine, material) if is_placed else "none_counts"
         forms = [row for row in mine if row.source_field == SourceField.BUNK_REQUEST_FORM]
         ages.append(
             OpposedAges(
                 camper=camper(mine[0].requester_id),
                 sides=[_side(row, {}, ()) for row in sorted(mine, key=lambda row: row not in forms)],
                 code=code,
-                friend_first=code == "none_counts" and bool(forms),
+                friend_first=is_placed and code == "none_counts" and bool(forms),
             )
         )
     ages.sort(key=lambda a: (a.code == "form_counts", a.camper.grade, a.camper.name))

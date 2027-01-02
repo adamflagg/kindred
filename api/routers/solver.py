@@ -29,12 +29,13 @@ from api.utils.retired import LIVE_FILTER
 from bunking.auth_middleware import AuthUser
 from bunking.config import ConfigLoader
 from bunking.logging_config import get_logger
-from bunking.models_v2 import DirectSolverInput
+from bunking.models_v2 import DirectBunk, DirectSolverInput
 from bunking.pb_ids import SolverRunKey
 from bunking.pocketbase_batch import BatchError, BatchTransportError
 from bunking.rbac.dependencies import require_admin, require_permission
 from bunking.rbac.permissions import Permission
 from bunking.satisfaction.bucket import is_counted_request
+from bunking.solver.constraints.helpers import is_ag_session
 from bunking.solver.impossibility import ImpossibilityReport, filter_immaterial_requests, validate_impossibility
 from bunking.solver.planned_cabins import beds_by_area, planned_cabins, planned_cabins_warning
 
@@ -453,7 +454,12 @@ async def _opposed_requests(
 ) -> OpposedRequests:
     """The board's requests that go against each other, with the note days and the friend groups that only the lists
     with a pair on them need."""
-    found = find_opposed_requests(rows, board.persons, report, answers={})
+    locked = {cm_id for campers in board.locked_bunks.values() for cm_id in campers}
+    cabins_of_session: defaultdict[int, list[DirectBunk]] = defaultdict(list)
+    for bunk in board.bunks:
+        cabins_of_session[bunk.session_cm_id].append(bunk)
+    all_gender = {p.campminder_person_id for p in board.persons if is_ag_session(cabins_of_session[p.session_cm_id])}
+    found = find_opposed_requests(rows, board.persons, report, answers={}, locked=locked, all_gender=all_gender)
     if not found.pairs:
         return found
     wanted = answers_to_read(rows, board.persons, report)
@@ -473,7 +479,8 @@ async def _opposed_requests(
         cabin_of={
             a.person_cm_id: cabin_names[a.bunk_cm_id] for a in board.existing_assignments if a.bunk_cm_id in cabin_names
         },
-        locked={cm_id for campers in board.locked_bunks.values() for cm_id in campers},
+        locked=locked,
+        all_gender=all_gender,
     )
 
 
@@ -549,16 +556,11 @@ async def pre_validate_solver(
         # --- Statistics ---
         cabins = planned_cabins(solver_input)
         total_capacity = sum(b.capacity for b in cabins.values())
-        total_requests = sum(1 for r in solver_input.requests if is_counted_request(r))
-        requests_by_person: dict[int, list[Any]] = {}
-        for req in solver_input.requests:
-            pid = req.requester_person_cm_id
-            if pid not in requests_by_person:
-                requests_by_person[pid] = []
-            requests_by_person[pid].append(req)
-
+        # Said in one breath, "N requests from M campers", so both leave the age dropdown out.
+        counted = [r for r in solver_input.requests if is_counted_request(r)]
+        total_requests = len(counted)
         total_campers = len(solver_input.persons)
-        campers_with_requests = len(requests_by_person)
+        campers_with_requests = len({r.requester_person_cm_id for r in counted})
         campers_without_requests = total_campers - campers_with_requests
 
         # --- Gender-segmented capacity (preserved from old endpoint) ---

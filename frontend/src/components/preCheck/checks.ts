@@ -56,6 +56,8 @@ const SENTENCES: Record<Exclude<CheckKey, DeadReason>, string> = {
 export interface DeadRequest {
   item: ImpossibilityReportItem
   reasons: DeadReason[]
+  /** What the server found out for each of them; `item` holds only the first one's. */
+  details: Partial<Record<DeadReason, ImpossibilityReportItem['detail']>>
   /** A family request of a camper none of whose family requests can be done. */
   isOfNothing: boolean
 }
@@ -73,11 +75,14 @@ function deadRequests(report: ImpossibilityReport): DeadRequest[] {
     for (const item of report.by_reason[reason] ?? []) {
       if (!isMaterialRequest(item)) continue
       const known = found.get(item.request_id)
-      if (known) known.reasons.push(reason)
-      else
+      if (known) {
+        known.reasons.push(reason)
+        known.details[reason] = item.detail
+      } else
         found.set(item.request_id, {
           item,
           reasons: [reason],
+          details: { [reason]: item.detail },
           isOfNothing: item.bucket === 'material_parent' && nothing.has(item.requester.cm_id),
         })
     }

@@ -134,21 +134,25 @@ function near(text: string, fragment: string | null): string {
  */
 export function closedLine(pair: OpposedPair, kind: PairAnswer) {
   const sides = pair.sides.filter((side) => side.request_type === kind)
+  const { answers = [], fragment = null } = sides[0] ?? {}
+  const about = fragment && answers.find(({ text }) => flat(text).includes(flat(fragment)))
+  const said = about || answers[0]
+  // A merged request has the answer of each of its fields: first the one whose words are shown.
   const whose = [
     ...new Set(
-      sides.flatMap((side) =>
-        side.answers.map((answer) => whoseAnswer(side, answer.source_field, pair.campers))
+      sides.flatMap((side, i) =>
+        (i === 0 && said ? [said, ...side.answers] : side.answers).map((answer) =>
+          whoseAnswer(side, answer.source_field, pair.campers)
+        )
       )
     ),
   ]
   const others = whose.slice(1).map((words) => words.replace(/^Note/, 'a note'))
-  const { answers = [], fragment = null } = sides[0] ?? {}
-  const about = fragment && answers.find(({ text }) => flat(text).includes(flat(fragment)))
   const more = answers.length > 1 ? `and ${String(answers.length - 1)} more` : ''
   return {
     soft: sides.every(onlyNotes),
     whose: whose[0] ?? '',
-    text: near((about || answers[0])?.text ?? '', fragment),
+    text: near(said?.text ?? '', fragment),
     more: others.length > 0 ? `also ${others.join(', ')}` : more,
   }
 }

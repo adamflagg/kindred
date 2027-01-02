@@ -196,6 +196,27 @@ describe('a pair that is closed', () => {
     expect(words('not_bunk_with', long).text).toBe('… team in one cabin: Walter, Cedric and Emeka')
   })
 
+  it('says whose words it shows when one request stands for a form and a note', () => {
+    const merged = makePair({
+      sides: [
+        makeSide('m', 'bunk_with', 'bunk_request_form', {
+          source_fields: ['bunk_request_form', 'internal_notes'],
+          fragment: 'wants Walter',
+          answers: [
+            { source_field: 'bunk_request_form', day: '2026-04-21', text: 'Walter please' },
+            { source_field: 'internal_notes', day: '2026-05-02', text: 'Mom called, wants Walter' },
+          ],
+        }),
+        makePair().sides[1]!,
+      ],
+    })
+    expect(words('bunk_with', merged)).toMatchObject({
+      whose: 'Note on Tobias',
+      text: 'Mom called, wants Walter',
+      more: "also Tobias's form",
+    })
+  })
+
   it('puts the lines of a form on one line', () => {
     expect(flat('1. Walter\n2. Stellan')).toBe('1. Walter / 2. Stellan')
   })
