@@ -3,6 +3,7 @@ package bunkrequests
 import (
 	"log/slog"
 	"sync"
+	"time"
 
 	"github.com/pocketbase/pocketbase/core"
 )
@@ -21,6 +22,11 @@ type pairCoords struct {
 // ReasonSessionMismatch, because its camper had left the session. While the note
 // is there, that job puts the request back if the camper returns.
 const SessionMoveKey = "before_session_move"
+
+// StatusDayKey is the metadata key that says when a request's status last changed, whoever changed it. `updated` moves
+// with every save, so it can't say since when a request stands approved, declined or pending. A request without the key
+// has not changed since it was made, or last changed before the key was kept.
+const StatusDayKey = "status_changed_at"
 
 // ReasonSessionMismatch is the disposition_reason staff read as "Different sessions".
 const ReasonSessionMismatch = "session_mismatch"
@@ -65,6 +71,7 @@ func wireHooks(app core.App) {
 	})
 	app.OnRecordUpdate("bunk_requests").BindFunc(func(e *core.RecordEvent) error {
 		captureOldCoords(e)
+		keepStatusDay(e.Record)
 		err := e.Next()
 		if err != nil && e.Record != nil && e.Record.Id != "" {
 			// AfterUpdateSuccess won't fire, so cleanup the cache entry
@@ -86,6 +93,22 @@ func wireHooks(app core.App) {
 		runRecompute(e)
 		return e.Next()
 	})
+}
+
+// keepStatusDay notes the moment on a request whose status this save changes.
+func keepStatusDay(r *core.Record) {
+	if r.GetString("status") == r.Original().GetString("status") {
+		return
+	}
+	metadata := map[string]any{}
+	if err := r.UnmarshalJSONField("metadata", &metadata); err != nil {
+		return // not an object, so there is nowhere to note it
+	}
+	if metadata == nil { // stored as null
+		metadata = map[string]any{}
+	}
+	metadata[StatusDayKey] = time.Now().UTC().Format(time.RFC3339)
+	r.Set("metadata", metadata)
 }
 
 // releaseOnStaffSave makes a request declined for a session move staff's own again:
