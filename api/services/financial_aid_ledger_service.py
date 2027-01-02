@@ -55,6 +55,7 @@ from api.services.camp_calendar import CAMP_TZ
 from api.services.financial_aid_program_labels import ProgramLabelLoader
 from api.services.financial_aid_repository import FaRequestRow, FinancialAidRepository
 from api.services.lodging_cache_warm import current_season_year
+from api.utils.cancelled import is_cancelled
 from bunking.financial_aid.errors import FinancialAidError
 from bunking.financial_aid.money import dollars
 from bunking.financial_aid.payer import LineMeaning, PayerIndex, Side
@@ -476,7 +477,8 @@ class FinancialAidLedgerService:
                         status=str(e.status or ""),
                     )
                     for e in enrollments
-                    if (getattr(e, "expand", None) or {}).get("session") is not None
+                    if (session := (getattr(e, "expand", None) or {}).get("session")) is not None
+                    and not is_cancelled(session)
                 ),
                 key=lambda e: (e.person_cm_id, e.session_cm_id),
             ),

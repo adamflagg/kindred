@@ -40,7 +40,7 @@ from api.utils.retired import LIVE_FILTER
 from bunking.financial_aid.payer import PayerIndex
 from bunking.households.family_name import called_name
 
-_SESSION_FIELDS: Final = "id,year,cm_id,name,session_type,start_date,end_date,parent_id,retired_at"
+_SESSION_FIELDS: Final = "id,year,cm_id,name,session_type,start_date,end_date,parent_id,retired_at,cancelled_at"
 _CENT: Final = Decimal("0.01")
 
 

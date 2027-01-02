@@ -36,7 +36,7 @@ describe('codeWords (Decision 7)', () => {
 
   it('has real words, not code words, for every pill that read as one', () => {
     expect(codeWords('in_campminder_not_ticked')).toBe('Mark Posted')
-    expect(codeWords('session_not_running')).toBe('Not running')
+    expect(codeWords('session_not_running')).toBe('Session cancelled')
     expect(codeWords('no_round1_table')).toBe('No Round 1 table')
     expect(codeWords('round3_not_allowed')).toBe('No Round 3')
     expect(codeWords('round3_not_eligible')).toBe('Round 3 not eligible')
@@ -247,6 +247,30 @@ describe('attentionFor (§4.4; D24, D31)', () => {
     expect(attentionFor({ ...ROW_RILEY, confirmation: null }, 'all', TODAY, false)?.item.fact).toBe(
       'Cancelled Jun 2: Reverse the posting in CampMinder; the row clears on the next sync.'
     )
+  })
+
+  it('names the amount from the day the session is marked, posted here or not, and says no Cancelled (423)', () => {
+    const marked = gridRow({
+      holds: [
+        {
+          code: 'session_not_running',
+          severity: 'hold',
+          message:
+            'This session was cancelled: cancel the request or move it to a session that runs',
+        },
+      ],
+      to_reverse: true,
+      reverse_amount: 1700,
+      queues: ['holds', 'to_reverse'],
+    })
+    for (const shown of [true, false]) {
+      expect(attentionFor(marked, 'to_reverse', TODAY, shown)?.item).toEqual({
+        level: 'note',
+        pill: 'Reverse posting',
+        fact: '$1,700 still live in CampMinder: reverse it there; the row clears on the next sync.',
+      })
+    }
+    expect(attentionFor(marked, 'all', TODAY)?.item.pill).toBe('Session cancelled')
   })
 
   it('leads a withdrawn or duplicate request to reverse with that word in every view, never Cancelled (F1a/F1b)', () => {

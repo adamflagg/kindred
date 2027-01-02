@@ -472,6 +472,7 @@ def _sessions() -> list[Any]:
             start_date=s.start_date,
             end_date="",
             parent_id=0,
+            cancelled_at="",
             session_group=SUMMER_GROUP_ID,  # its CampMinder session group this season (OD-15)
         )
         for s in SESSIONS
@@ -486,6 +487,7 @@ def _sessions() -> list[Any]:
             start_date="2026-06-21",
             end_date="",
             parent_id=0,
+            cancelled_at="",
             session_group="",  # the prior season's group is another record; not read here
         )
     )

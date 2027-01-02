@@ -46,7 +46,8 @@ class SeasonFactsRules:
         return await self._one(year, await self._inner.latest_approved(year, sections))
 
     async def approved_as_of(self, year: int, sections: Collection[SectionName], at: datetime) -> RulesVersion | None:
-        return await self._one(year, await self._inner.approved_as_of(year, sections, at))
+        found = await self._inner.approved_as_of(year, sections, at)
+        return None if found is None else hydrated(found, (await self._facts.fetch(year)).as_of(at))
 
     async def approved_as_of_each(
         self, year: int, sections: Collection[SectionName], ats: Collection[datetime]
@@ -55,7 +56,7 @@ class SeasonFactsRules:
         if not any(version is not None for version in found.values()):
             return found, unknown
         facts = await self._facts.fetch(year)
-        return {at: hydrated(v, facts) if v is not None else None for at, v in found.items()}, unknown
+        return {at: hydrated(v, facts.as_of(at)) if v is not None else None for at, v in found.items()}, unknown
 
     async def lock_writes(
         self, year: int, version: int, sections: Collection[SectionName]

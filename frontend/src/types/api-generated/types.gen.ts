@@ -2773,6 +2773,7 @@ export type CancellationIn = {
     | 'did_not_want_to_appeal'
     | 'not_financially_related'
     | 'early_cancel'
+    | 'session_cancelled'
     | 'another_reason'
     | 'not_known'
     | null
@@ -2973,6 +2974,7 @@ export type CancellationOut = {
     | 'did_not_want_to_appeal'
     | 'not_financially_related'
     | 'early_cancel'
+    | 'session_cancelled'
     | 'another_reason'
     | 'not_known'
     | null
@@ -8311,6 +8313,10 @@ export type GridRowOut = {
    * To Reverse
    */
   to_reverse?: boolean | null
+  /**
+   * Reverse Amount
+   */
+  reverse_amount?: number | null
   /**
    * Todos
    */

@@ -32,7 +32,7 @@ describe('CancelForm (D101, D141)', () => {
     expect(card().className).toBe(KIT_EDITOR)
   })
 
-  it("offers D141's nine reasons, and needs a note only for another reason", async () => {
+  it('offers the ten reasons, and needs a note only for another reason', async () => {
     const onSubmit = vi.fn(() => Promise.resolve())
     render(
       <CancelForm
@@ -42,8 +42,8 @@ describe('CancelForm (D101, D141)', () => {
         onCancel={() => undefined}
       />
     )
-    // The kit picker (conformance gap 1): the nine reasons after "Pick a reason", as the native select had.
-    expect(await aidOptions('Cancel reason')).toHaveLength(10)
+    // The kit picker (conformance gap 1): the ten reasons after "Pick a reason", as the native select had.
+    expect(await aidOptions('Cancel reason')).toHaveLength(11)
     await userEvent.click(screen.getByRole('button', { name: 'Cancel the Request' }))
     expect(screen.getByText('Pick a cancel reason')).toBeInTheDocument()
     expect(onSubmit).not.toHaveBeenCalled()
@@ -66,6 +66,22 @@ describe('CancelForm (D101, D141)', () => {
       />
     )
     expect(aidPicked('Cancel reason')).toBe('medical')
+  })
+
+  it('opens on the reason that filled itself in, and staff can change it (423)', async () => {
+    const onSubmit = vi.fn(() => Promise.resolve())
+    render(
+      <CancelForm
+        initial={{ reason: 'session_cancelled', note: '' }}
+        submitLabel="Save the Reason"
+        onSubmit={onSubmit}
+        onCancel={() => undefined}
+      />
+    )
+    expect(aidPicked('Cancel reason')).toBe('the camp cancelled the session')
+    await chooseAid('Cancel reason', 'medical')
+    await userEvent.click(screen.getByRole('button', { name: 'Save the Reason' }))
+    expect(onSubmit).toHaveBeenCalledWith('medical', '')
   })
 
   // D164: a given reason can be changed, never cleared back to none (Change the Reason…).

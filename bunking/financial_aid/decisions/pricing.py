@@ -29,7 +29,7 @@ Round 1 is the recorded match.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from decimal import Decimal
 from typing import Any, Final, Literal
@@ -43,7 +43,7 @@ from bunking.financial_aid.calculator import (
     calculate,
     resolve_cost,
 )
-from bunking.financial_aid.calculator.engine import NOT_RUNNING_MESSAGE, session_not_running
+from bunking.financial_aid.calculator.engine import NOT_RUNNING_MESSAGE, SESSION_NOT_RUNNING, session_not_running
 from bunking.financial_aid.decisions.rounds import ROUNDS, RoundState, decided_at, late_match_due
 from bunking.financial_aid.money import ZERO
 from bunking.financial_aid.rules.schema import AidRules, DecisionType
@@ -91,6 +91,10 @@ class RequestToPrice:
     ohc_both: bool = False
     # N12: Round 1 was posted before the match was recorded, with the outside OHC grant taken off in that lock.
     ohc_grant_in_lock: bool = False
+    # The camp aid CampMinder holds on this request now, and the part of it on its match fund's lines. Read only where
+    # the session was cancelled: that hold never stops a round CampMinder has money for (`_hold_money_stands`).
+    in_campminder: Decimal = ZERO
+    match_lines: Decimal = ZERO
 
 
 @dataclass(frozen=True)
@@ -136,7 +140,8 @@ class RoundView:
     # The rest of an unposted Round 1's match CampMinder already holds (the match fund's live lines placed on the
     # request beyond `match_posted`, at most the match): a match CampMinder posted before Round 1's offer (R-d, N11).
     # Not Posted (no lock holds it), but never offered or sent again: only the regular part is. The live season read
-    # fills it from the ledger; 0 elsewhere.
+    # fills it from the ledger; 0 elsewhere. On a held Round 1 it is set only where the session was cancelled and this
+    # match is all CampMinder holds: that part counts, and the regular part stays held.
     match_in_campminder: Decimal = ZERO
 
 
@@ -357,7 +362,7 @@ def price_request(item: RequestToPrice, rules: AidRules | None) -> PricedRequest
         elif item.request is None:
             if session_not_running(rules, item.session_cm_id):
                 # The reason staff read, though nothing claims the session (CodeRabbit on #3059); spec §7 hold.
-                issues.append(_stop("session_not_running", NOT_RUNNING_MESSAGE))
+                issues.append(_stop(SESSION_NOT_RUNNING, NOT_RUNNING_MESSAGE))
             issues.append(_stop("not_priceable", item.blocked or "This request cannot be priced yet"))
         else:
             inputs = request_inputs(item, rules)
@@ -383,11 +388,19 @@ def price_request(item: RequestToPrice, rules: AidRules | None) -> PricedRequest
     )
     notes = tuple(i for i in issues if i.severity == "warn")
     stopped = bool(holds) or (result is None and not item.match_only)
+
+    def view(n: int, held: bool) -> RoundView:
+        return _view(n, states[n], item, decision, result, stopped=held, pool=pool, decision_key=decision_key)
+
     views = tuple(
-        _view(n, states[n], item, decision, result, stopped=stopped, pool=pool, decision_key=decision_key)
+        view(n, stopped)
         for n in ROUNDS
         if round_exists(states[n]) and (states[n].posted or item.live or held_match_lock(states[n]))
     )
+    if any(hold.code == SESSION_NOT_RUNNING for hold in holds):
+        only_hold = all(hold.code == SESSION_NOT_RUNNING for hold in holds)
+        running = lambda n: view(n, False)  # noqa: E731  # pragma: no mutate  # None reads as False
+        views = _hold_money_stands(item, views, running, only_hold=only_hold)
     if not item.live:  # a cancelled or withdrawn request keeps its posted money but is owed no further offer
         views = tuple(owed_no_late_match(v) for v in views)
     return PricedRequest(
@@ -406,6 +419,44 @@ def price_request(item: RequestToPrice, rules: AidRules | None) -> PricedRequest
         ohc_both=item.ohc_both,
         ohc_grant_in_lock=item.ohc_grant_in_lock,
     )
+
+
+def _hold_money_stands(
+    item: RequestToPrice, views: tuple[RoundView, ...], running: Callable[[int], RoundView], *, only_hold: bool
+) -> tuple[RoundView, ...]:
+    """A cancelled session's rounds, where CampMinder holds aid (owner, 377: aid on a cancelled session should be
+    refunded, "but if it didn't we should reflect it"). Oldest round first, as the nightly tick walks them, a round
+    with money in CampMinder beyond the rounds before it reads as if the session ran (`running`): it counts at its
+    decided amount, and the tick, or Mark Posted where CampMinder holds less, settles it as on any session. A round
+    with none stays held, and a match recorded after Round 1 posted is owed no offer: a cancelled session gets no new
+    aid. Any other hold on the request (`only_hold` False) still holds every round."""
+    left = item.in_campminder
+    out: list[RoundView] = []
+    for view in views:
+        if view.status == "posted":
+            left -= view.locked or ZERO
+            if max(left, item.match_lines) >= view.late_match_due:
+                left -= view.late_match_due  # the match recorded since is that money's own tick (ledger_walk)
+            elif item.match_lines <= 0:
+                view = owed_no_late_match(view)
+            else:
+                left -= item.match_lines  # part of the match is there: it waits for a person, and is no later round's
+            out.append(view)
+            continue
+        if not only_hold or left <= view.match_posted:  # no more than a converted Round 1's match lock (N10)
+            left -= view.match_posted
+            out.append(view)
+            continue
+        standing = running(view.round)
+        owed = standing.decided or ZERO
+        if left < owed and left <= min(item.match_lines, view.match_recorded):
+            # N11: all CampMinder holds is the match. It counts; the regular part is new aid, so it stays held.
+            out.append(replace(view, match_in_campminder=left - view.match_posted))
+            left = ZERO
+            continue
+        out.append(standing)
+        left -= owed
+    return tuple(out)
 
 
 def _extra_outside(decision: DecisionType | None, n: int) -> bool:

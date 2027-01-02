@@ -106,7 +106,6 @@ describe('forms placement', () => {
     )
     // RoleDrawer's box has onChange={() => …} before its className.
     expect(read).toContain('mt-0.5')
-    expect(read).toContain('mr-auto')
   })
 
   it('Checkbox and Radio call sites pass only placement through className', () => {

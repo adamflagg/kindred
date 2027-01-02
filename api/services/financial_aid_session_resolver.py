@@ -21,6 +21,10 @@ weekend; an unpaired one names none. Among the enrolled sessions of the answer's
                     otherwise UNMATCHED, listing the enrolled sessions;
   * none         -> UNMATCHED with no candidates.
 
+A session Manage > Registration marked cancelled is never a candidate (owner, 377), though its people may still read
+enrolled in CampMinder: a new answer resolves among the rest. `session_named_by` still names it: it is what they wrote. A request already on one is the planner's to keep
+(financial_aid_intake_plan._session_choice).
+
 There is never a first-match or a default, and only sessions of the answer's
 own program are candidates, so a summer answer can never land on a
 family-camp weekend. `session_named_by` reports the one session the text
@@ -92,6 +96,17 @@ def _in_program(program_key: str, sessions: Sequence[SessionRow]) -> list[Sessio
     return [s for s in sessions if s.session_type in PROGRAM_SESSION_TYPES[program_key]]
 
 
+def _running(program_key: str, sessions: Sequence[SessionRow]) -> list[SessionRow]:
+    return [s for s in _in_program(program_key, sessions) if not s.cancelled]
+
+
+def signed_up_for(program_key: str, sessions: Sequence[SessionRow], enrolled: frozenset[int]) -> bool:
+    """Whether any of these registrations is for the program, one for a cancelled session too: a family that signed up
+    keeps its request though nothing is left to resolve it to."""
+    counted = counted_enrollments(program_key, sessions, enrolled)
+    return any(s.cm_id in counted for s in _in_program(program_key, sessions))
+
+
 def _named(option_text: str, sessions: Sequence[SessionRow]) -> tuple[int, ...]:
     """The sessions the option text names: the exact tier, else the contains tier."""
     key = normalize_option_text(option_text)
@@ -154,9 +169,7 @@ def resolve_session(
 ) -> SessionResolution:
     """The answer's session for season `year` (module docstring); the season decides only TWR by name."""
     counted = counted_enrollments(program_key, sessions, enrolled_session_ids)
-    in_program = [
-        s for s in _in_program(program_key, sessions) if s.cm_id in counted and _candidate(option_text, s, year)
-    ]
+    in_program = [s for s in _running(program_key, sessions) if s.cm_id in counted and _candidate(option_text, s, year)]
     candidates = tuple(sorted(s.cm_id for s in in_program))
     if len(candidates) == 1:
         return SessionResolution(candidates[0], "enrollment", candidates)
@@ -171,7 +184,7 @@ def resolve_adult_session(sessions: Sequence[SessionRow], enrolled_session_ids: 
     builder still creates the request for an adult who is only waitlisted or applied; it
     stays unmatched until they enroll."""
     candidates = tuple(
-        sorted(s.cm_id for s in _in_program(PROGRAM_ADULT_WEEKEND, sessions) if s.cm_id in enrolled_session_ids)
+        sorted(s.cm_id for s in _running(PROGRAM_ADULT_WEEKEND, sessions) if s.cm_id in enrolled_session_ids)
     )
     if len(candidates) == 1:
         return SessionResolution(candidates[0], "enrollment", candidates)

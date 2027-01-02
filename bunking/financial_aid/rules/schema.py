@@ -400,9 +400,11 @@ class CostSection(RulesModel):
     # every stored version still loads.
     infant_age_cutoff_months: int | None = Field(default=None, ge=0)
     override_reasons: list[Key] = Field(max_length=MAX_ITEMS, default_factory=_default_override_reasons)
-    # This season's sessions finance marked not running (spec §7.1): their live requests are on hold until the
-    # session runs again or the request moves. CampMinder session ids, this season only: Start From Last Year clears
-    # it, since CampMinder reuses ids across years. Stored documents without it load as [].
+    # The sessions that do not run (spec §7.1): their live requests are on hold until the request moves or is cancelled,
+    # or the session runs again. Nobody types it: pricing reads it from the season record (`season_facts`, what Manage >
+    # Registration marked cancelled). A version stored when finance typed it keeps its list, which pricing never reads
+    # (only the "Not running" tag on Registration still does, until that goes); a cost section saved now stores [].
+    # Stored documents without it load as [].
     not_running_session_cm_ids: list[int] = Field(max_length=MAX_ITEMS, default_factory=list)
 
 

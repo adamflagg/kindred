@@ -86,6 +86,7 @@ from api.services.financial_aid_ledger_service import (
 from api.services.financial_aid_program_labels import ProgramLabelLoader
 from api.services.financial_aid_session_resolver import counted_session
 from api.services.lodging_cache_warm import current_season_year
+from api.utils.cancelled import is_cancelled
 from bunking.financial_aid.change_diff import changed_fields
 from bunking.financial_aid.change_log import (
     AidOperationResult,
@@ -564,6 +565,7 @@ class GrantsService:
                     start_date=str(getattr(s, "start_date", "") or ""),
                     end_date=str(getattr(s, "end_date", "") or ""),
                     parent_cm_id=int(getattr(s, "parent_id", 0) or 0),
+                    cancelled=is_cancelled(s),
                 )
         counted = {cm_id: counted_session(cm_id, session_rows) for cm_id in session_rows}
         inputs = RegisterInputs(
@@ -645,7 +647,8 @@ class GrantsService:
 
         def sessions_of(cm: int, row: RegisterRow) -> list[CandidateSessionOut]:
             # The register's own eligibility (D95/D100, as _sole_camper): active enrolled, in a camper
-            # program the row's fund can pay for this season.
+            # program the row's fund can pay for this season. A cancelled session is not offered; a grant CampMinder
+            # already has on one keeps it.
             group = line_families.get(row.transaction_cm_id, frozenset())
             pays_for = group & CAMPER_PROGRAM_FAMILIES if group else CAMPER_PROGRAM_FAMILIES
             mine = {
@@ -654,6 +657,7 @@ class GrantsService:
                 if e.person_cm_id == cm and e.status_id == ACTIVE_ENROLLED_STATUS_ID and e.program_family in pays_for
             }
             # The Camperships session order (owner Q8), among just the sessions this camper is in.
+            mine -= {i for i in mine if i in session_rows and session_rows[i].cancelled}
             known = [session_rows[i] for i in mine if i in session_rows]
             ordered = session_order(known) + sorted(mine - {s.cm_id for s in known})
             return [
@@ -671,6 +675,11 @@ class GrantsService:
         labels = await self._labels(year, {r.household_cm_id for r in rows}) if self._labels is not None else {}
 
         program_names = await self._program_labels(year) if self._program_labels is not None else {}
+
+        def running(session_cm_id: int) -> int:
+            # Confirm places on the suggestion's session, so it names no cancelled one either: the camper stays.
+            row = session_rows.get(session_cm_id)
+            return 0 if row is not None and row.cancelled else session_cm_id
 
         commitments = {c.id: c for c in inputs.commitments}
         applied = applied_households(inputs.requests, inputs.family_households)
@@ -732,7 +741,7 @@ class GrantsService:
                         CamperSuggestionOut(
                             person_cm_id=n.suggestion.person_cm_id,
                             camper_name=name_of(n.suggestion.person_cm_id),
-                            session_cm_id=n.suggestion.session_cm_id,
+                            session_cm_id=running(n.suggestion.session_cm_id),
                             program_family=n.suggestion.program_family,
                             program_label=program_names.get(n.suggestion.program_family, ""),
                             basis=n.suggestion.basis,

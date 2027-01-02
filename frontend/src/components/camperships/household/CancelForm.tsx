@@ -12,7 +12,7 @@ import { HH_GRID_TEXT } from './gridFields'
 import { HouseholdForm } from './ReasonForm'
 
 /**
- * The cancel form (§6.3; D101, D141; Decision 24): one of the nine reasons, as the server's
+ * The cancel form (§6.3; D101, D141; Decision 24): one of the ten reasons, as the server's
  * `CancellationIn` types them, with a note only "another reason" needs.
  */
 export function CancelForm({

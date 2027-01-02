@@ -248,8 +248,10 @@ def _round_money(view: RoundView) -> tuple[Decimal, Decimal] | None:
         return view.decided or ZERO, held  # the match lock is its Posted part
     if view.status == "pending_approval":
         return view.pending or ZERO, ZERO
-    # Held, not decided, not rebuilt, or a request no longer live: a converted match lock is still Posted money.
-    return (held, held) if held > 0 else None
+    # Held, not decided, not rebuilt, or a request no longer live: a converted match lock is still Posted money, and the
+    # match CampMinder holds on a cancelled session's Round 1 counts, not yet Posted.
+    there = held + view.match_in_campminder
+    return (there, held) if there > 0 else None
 
 
 def outside_part(view: RoundView) -> Decimal:
@@ -408,6 +410,12 @@ def _tally_round(
             add("outside_budget", outside)
     elif view.status == "held":
         add("held", view.ask or ZERO)
+        # A cancelled session's Round 1 whose match alone CampMinder holds (0 on any other held round): committed, on no
+        # list of offers to make.
+        inside, outside = counted_part(view, view.match_in_campminder)
+        add("needs_offer", inside)
+        if outside:
+            add("outside_budget", outside)
 
 
 @dataclass

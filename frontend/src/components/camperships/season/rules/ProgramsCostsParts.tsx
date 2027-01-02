@@ -74,15 +74,12 @@ export function Fig({
   value,
   amber = false,
   pending = false,
-  off = false,
   testId,
 }: {
   value: string | null
   amber?: boolean
   /** The season's prices are still loading: no figure, and never "No fee yet". */
   pending?: boolean
-  /** The row is switched off: its figures read muted. */
-  off?: boolean
   testId?: string
 }) {
   const box = 'text-right font-medium whitespace-nowrap tabular-nums'
@@ -98,7 +95,7 @@ export function Fig({
       </span>
     )
   return (
-    <span data-testid={testId} className={`${box} ${off ? 'text-muted-foreground' : ''}`}>
+    <span data-testid={testId} className={box}>
       {priceWords(value)}
     </span>
   )
@@ -112,43 +109,34 @@ export function AdultRegPill({ row, className = '' }: { row: CardRow; className?
   return (
     <span
       className={`${KIT_PILL.amber} ${className}`}
-      title="Its weekend is in another group, or only one of the two is off. Give them the same group and Off, and they share a row."
+      title="Its weekend is in another group. Give them the same group, and they share a row."
     >
       apart from its weekend
     </span>
   )
 }
 
-/** The row's name, with its muted tags: the program (where it adds something), minimum only, the lodging board's word. */
+/** The row's name, with its muted tags: the program (where it adds something), minimum only. */
 export function RowName({
   row,
   minimum = true,
-  off = false,
   tag = true,
 }: {
   row: CardRow
   /** The editor leaves "minimum only" to the read view. */
   minimum?: boolean
-  /** A row switched Off reads muted and struck through. */
-  off?: boolean
   /** The weekend table leaves these out: its rows are all weekends, and the Adult Reg pill has its own cell there. */
   tag?: boolean
 }) {
   const { name, full } = cardNames(row)
-  const struck = off ? 'text-muted-foreground line-through' : ''
   return (
     <span className="min-w-0">
       {row.also === undefined ? (
-        <span title={name === full ? undefined : full} className={struck}>
-          {name}
-        </span>
+        <span title={name === full ? undefined : full}>{name}</span>
       ) : (
         // a shared row (SCIT): the Camperships short name, every full CampMinder name on hover
         <>
-          <span
-            title={[row.session, ...row.also].map((s) => s.name).join(' + ')}
-            className={struck}
-          >
+          <span title={[row.session, ...row.also].map((s) => s.name).join(' + ')}>
             {aidSessionName(row.session.name, row.session.type, row.session.year)}
           </span>
           <span className={`${KIT_META} ml-1.5`}>
@@ -161,17 +149,13 @@ export function RowName({
       {minimum && row.minimumOnly && (
         <span className={`${KIT_PILL.muted} ml-1.5`}>minimum only</span>
       )}
-      {row.cancelledOnBoard && (
-        <span className={`${KIT_META} ml-1.5`}>cancelled on the lodging board</span>
-      )}
     </span>
   )
 }
 
 /**
  * The sessions nobody has filed (owner 2026-12-21, option A): asked about above the groups, never drawn as Not open to
- * aid. `controls` files one (the editor); without it the line only says so. Approve waits either way (validation.py),
- * except for one that is not running, which says so.
+ * aid. `controls` files one (the editor); without it the line only says so. Approve waits either way (validation.py).
  */
 export function NoGroupYet({
   rows,
@@ -201,7 +185,6 @@ export function NoGroupYet({
             <Cut text={cardNames(row).name} title={cardNames(row).full} className="font-medium" />
             <span className={`${KIT_META} flex-none`}>{weekendDates(row.session)}</span>
             <AdultRegPill row={row} />
-            {row.notRunning && <span className={`${KIT_META} flex-none`}>not running</span>}
             {controls !== undefined && (
               <span className="ml-auto flex flex-none items-center gap-2">{controls(row)}</span>
             )}

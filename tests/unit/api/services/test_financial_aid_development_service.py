@@ -167,6 +167,81 @@ async def test_a_cancelled_or_withdrawn_registration_does_not_attend(status: int
     assert _row(out, "recipients", "camp_pool").values == [0.0]
 
 
+def _called_off(*session_cm_ids: int) -> FakeDecisionsStore:
+    """report_season with these sessions marked cancelled on Manage > Registration."""
+    store = report_season()
+    store.sessions = [replace(s, cancelled=s.cm_id in session_cm_ids) for s in store.sessions]
+    return store
+
+
+async def test_a_cancelled_session_is_no_season_at_camp_but_aid_still_standing_there_counts() -> None:
+    """Liam, who was given nothing, is gone with his ask; Emma's posted 1,500 was not refunded, so it and her are in."""
+    off = [replace(went(EMMA, 1000001), session_cancelled=True), replace(went(LIAM, 1000002), session_cancelled=True)]
+    store = _called_off(1000101)
+    store.requests["reqemma00000001"] = replace(store.requests["reqemma00000001"], ask=2000.0)
+    service = _service(_development(registrations=off), store=store)
+    out = await service.development(YEAR)
+    assert _row(out, "total_awards", "camp_pool").values == [1500.0]
+    assert _row(out, "recipients", "camp_pool").values == [1.0]
+    assert _row(out, "total_requests", "camp_pool").values == [2000.0]
+    assert sum(row.campers for row in (await service.zip_codes(YEAR, "camp_pool")).every_camper.rows) == 1
+
+
+@pytest.mark.parametrize(
+    ("taken_back", "asked"), [(None, [4000.0]), (datetime(2027, 3, 20, 18, 0, tzinfo=UTC), [2000.0])]
+)
+async def test_aid_campminder_holds_that_nobody_marked_posted_yet_still_stands(
+    taken_back: datetime | None, asked: list[float]
+) -> None:
+    """Liam's aid is in CampMinder and tonight's run has not marked it: he counts as he did before the mark, and no
+    more once CampMinder takes it back."""
+    off = [replace(went(EMMA, 1000001), session_cancelled=True), replace(went(LIAM, 1000002), session_cancelled=True)]
+    store = _called_off(1000101)
+    store.requests["reqemma00000001"] = replace(store.requests["reqemma00000001"], ask=2000.0)
+    seed_line(store, 9001, "1100", household=1000002, person=LIAM, reversed_at=taken_back)
+    out = await _service(_development(registrations=off), store=store).development(YEAR)
+    assert _row(out, "total_requests", "camp_pool").values == asked
+
+
+async def test_an_outside_grant_nobody_placed_still_counts_for_a_family_whose_only_session_was_cancelled() -> None:
+    off = replace(went(LIAM, 1000002, 1000104), session_cancelled=True)
+    development = _development(registrations=[went(EMMA, 1000001), off])
+    grant = [_household_line("300")]
+    out = await _service(development, register=grant, store=_called_off(1000104)).development(YEAR)
+    assert _row(out, "outside_awards", "camp_pool").values == [300.0]
+    development.registrations.append(went(1000022, 1000002))  # a sister at a session that ran: the money is hers too
+    out = await _service(development, register=grant, store=_called_off(1000104)).development(YEAR)
+    assert _row(out, "outside_awards", "camp_pool").values == [300.0]
+    assert LIAM not in {a.person_cm_id for a in await _attended(development, grant, 1000104)}
+
+
+async def test_a_grant_for_another_program_does_not_make_a_cancelled_session_count() -> None:
+    """Liam's only session was cancelled and nothing was given for it: a Family Camp grant on him is not its money."""
+    off = replace(went(LIAM, 1000002, 1000104), session_cancelled=True)
+    development = _development(registrations=[went(EMMA, 1000001), off])
+    summer = replace(_household_line("300"), person_cm_id=LIAM, program_family="summer")
+    weekend = replace(summer, program_family="family_camp")
+    assert LIAM in {a.person_cm_id for a in await _attended(development, [summer], 1000104)}
+    assert LIAM not in {a.person_cm_id for a in await _attended(development, [weekend], 1000104)}
+
+
+async def test_a_season_without_decisions_counts_a_cancelled_sessions_camper_while_a_grant_stands_there() -> None:
+    """The same rule as Development's own columns: an outside grant nobody took back keeps its camper in the table."""
+    store = FakeDecisionsStore()
+    store.sessions = [replace(s, cancelled=s.cm_id == 1000101) for s in store.sessions]
+    off = [replace(went(p, h, year=2026), session_cancelled=True) for p, h in ((EMMA, 1000001), (LIAM, 1000002))]
+    grant = grant_row("", "500", on_request=False)  # on Emma, at 1000101
+    for register, campers in (((), 0), ((grant,), 1)):
+        out = await _service(_development(registrations=off), store=store, past_register=register).zip_codes(2026)
+        assert out.every_camper.total.campers == campers
+
+
+async def _attended(development: FakeDevelopmentStore, grant: Sequence[RegisterRow], off: int) -> Sequence[Any]:
+    service = _service(development, register=grant, store=_called_off(off))
+    season = await service._decisions.season(YEAR)
+    return (await service._native(season, await development.payer_index())).attended
+
+
 async def test_outside_money_leaves_out_reversed_lines_and_unposted_commitments() -> None:
     """D29 (ruled as built, R2b): a reversed line isn't money given out, and a commitment not yet posted isn't."""
     live = grant_row("reqemma00000001", "500")

@@ -10,7 +10,7 @@ import { AdultRegPill, Fig, RowName } from './ProgramsCostsParts'
 
 const COLUMNS = {
   read: 'grid-cols-[minmax(150px,200px)_minmax(0,1fr)_110px_70px_80px_110px]',
-  edit: 'grid-cols-[22px_minmax(140px,200px)_minmax(0,1fr)_96px_64px_70px_104px_158px]',
+  edit: 'grid-cols-[minmax(140px,200px)_minmax(0,1fr)_96px_64px_70px_104px_158px]',
 } as const
 
 function AdultRegCell({
@@ -55,8 +55,6 @@ export function WeekendTable({
   /** They are loading, or could not be read: nothing can be said about an Adult Reg fee. */
   feesUnknown?: boolean
   editing?: {
-    readonly off: (row: CardRow) => boolean
-    readonly box: (row: CardRow) => ReactNode
     readonly group: (row: CardRow) => ReactNode
   }
 }) {
@@ -66,7 +64,6 @@ export function WeekendTable({
       <div
         className={`${grid} ${KIT_TH_GREY} border-border border-b text-xs leading-[22px] font-semibold`}
       >
-        {editing !== undefined && <span>Off</span>}
         <span>Weekend</span>
         <span>This year&apos;s name</span>
         <span>Dates</span>
@@ -76,16 +73,14 @@ export function WeekendTable({
         {editing !== undefined && <span>Group</span>}
       </div>
       {rows.map((row) => {
-        const off = editing?.off(row) ?? false
-        const figure = { amber: amber(row), pending, off }
+        const figure = { amber: amber(row), pending }
         return (
           <div
             key={row.session.cmId}
             data-testid={`pc-row-${String(row.session.cmId)}`}
             className={`${grid} ${KIT_ROW_RULE} ${editing === undefined ? 'min-h-6' : 'min-h-[30px]'}`}
           >
-            {editing?.box(row)}
-            <RowName row={row} minimum={editing === undefined} off={off} tag={false} />
+            <RowName row={row} minimum={editing === undefined} tag={false} />
             <span className="text-muted-foreground min-w-0">
               <AdultRegPill row={row} />
               {cardNames(row).yearName}

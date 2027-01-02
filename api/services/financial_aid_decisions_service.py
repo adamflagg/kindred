@@ -134,6 +134,8 @@ from api.services.financial_aid_campminder_money import (
 )
 from api.services.financial_aid_cancellations import (
     CANCEL_REASON_LABELS,
+    SESSION_CANCELLED,
+    SESSION_RUNS_REFUSAL,
     TODO_CANCEL_REASON,
     TODO_CANCEL_REASON_TEXT,
     CancelEvent,
@@ -146,6 +148,7 @@ from api.services.financial_aid_cancellations import (
     first_cancelled_on,
     fold_cancellations,
     needs_reason,
+    reason_now,
 )
 from api.services.financial_aid_corrections import REVERT
 from api.services.financial_aid_grant_hold import (
@@ -241,12 +244,14 @@ from api.services.financial_aid_reconciliation import (
     locked_total,
     lowered_on,
     money_not_marked,
+    money_on_cancelled_sessions,
     override_placement,
     override_split,
     pending_text,
     placeable,
     request_scope,
     round_ledger,
+    session_cancelled,
     stop_text,
     undone_late_matches,
     undone_rounds,
@@ -1184,8 +1189,8 @@ def _cancellation_out(c: Cancellation) -> CancellationOut:
 
 def _candidates(request: RequestRecord, sessions: Mapping[int, SessionRow]) -> list[SessionCandidateOut]:
     """Session not settled (§6.2; read 4): the sessions intake found for an unmatched request, each once, named from
-    the season's sessions ("Session <id>" for one the season lacks). A settled request lists none, whatever its old
-    flag still says."""
+    the season's sessions ("Session <id>" for one the season lacks), less any cancelled since. A settled request lists
+    none, whatever its old flag still says."""
     if request.status != STATUS_UNMATCHED:
         return []
     ids: list[int] = []
@@ -1199,7 +1204,7 @@ def _candidates(request: RequestRecord, sessions: Mapping[int, SessionRow]) -> l
         if not isinstance(candidates, list):
             continue
         ids.extend(c for c in candidates if isinstance(c, int) and not isinstance(c, bool))
-    found = list(dict.fromkeys(ids))
+    found = [i for i in dict.fromkeys(ids) if i not in sessions or not sessions[i].cancelled]
     # The Camperships session order (owner Q8); a session the season lacks sits last.
     ordered = session_order([sessions[i] for i in found if i in sessions]) + [i for i in found if i not in sessions]
     return [
@@ -1467,6 +1472,7 @@ def grid_row(
     confirmation: Confirmation | None = None,
     cancellation: Cancellation | None = None,
     to_reverse: bool = False,
+    reverse_amount: Decimal = ZERO,
     appeal: str | None = None,
     type_labels: Mapping[str, str] | None = None,
     family_labels: Mapping[str, str] | None = None,
@@ -1590,6 +1596,7 @@ def grid_row(
         confirmation=_confirmation_out(confirmation) if confirmation is not None else None,
         cancellation=_cancellation_out(cancellation) if cancellation is not None else None,
         to_reverse=to_reverse,
+        reverse_amount=money(reverse_amount) if to_reverse else None,
         appeal_refusal=appeal,
         session_candidates=_candidates(request, sessions),
         todos=[
@@ -1910,16 +1917,20 @@ def _past_cancellations(
     day: date,
     kindred: Mapping[str, CancelState],
     cancelled_now: frozenset[str],
+    called_off: Collection[str],
 ) -> dict[str, Cancellation]:
     """Decision 11: each request's cancellation as of `day`, built by the rule the past figures use, so 6(b)'s
     Appeals list (which reads the row's cancellation) agrees with Round 2 asks so far. CampMinder's first, dated by
     its latest cancelled registration on or before the day (`_cancelled_in_campminder`'s rule, under the record as
-    it stood then or as it is now); else Kindred's as recorded by then. As cancellations_by_request orders them."""
+    it stood then or as it is now); else Kindred's as recorded by then. As cancellations_by_request orders them.
+    `called_off`: the requests whose session was marked cancelled by then, for the reason that fills itself in
+    (`reason_now`)."""
     by_id = {s.cm_id: s for s in sessions}
     now = {r.id: r for r in today}
     out: dict[str, Cancellation] = {}
     for request_id, record in requests.items():
         state = kindred.get(request_id, CancelState())
+        reason = reason_now(state.reason, session_cancelled=request_id in called_off)
         if request_id in cancelled_now:
             days = [
                 on
@@ -1929,10 +1940,10 @@ def _past_cancellations(
                 if on is not None and on <= day
             ]
             # The latest, as today's row shows (enrollment_cancelled), so a past read and today's agree.
-            out[request_id] = Cancellation("campminder", max(days) if days else None, state.reason, state.note)
+            out[request_id] = Cancellation("campminder", max(days) if days else None, reason, state.note)
         elif state.in_kindred and record.status in _LIVE:
             on = camp_date(state.at) if state.at is not None else None
-            out[request_id] = Cancellation("kindred", on, state.reason, state.note)
+            out[request_id] = Cancellation("kindred", on, reason, state.note)
     return out
 
 
@@ -2590,6 +2601,7 @@ class FinancialAidDecisionsService:
         # Sub-project 10b: the CampMinder ledger. Each camp-aid line on its one request (main spec §11),
         # money CampMinder reversed back in Remaining (D54), and the Note on unticked rows (D81).
         shares_of = _shares_by_request(shares)
+        by_request = {r.id: r for r in side.requests}
         ledger = build_ledger(
             camp_lines,
             placements,
@@ -2598,6 +2610,7 @@ class FinancialAidDecisionsService:
             _posted_ids(rounds),
             splits=splits,
         )
+        money_on_cancelled_sessions(ledger, items, priced, document, by_request, shares_of, session_map)
         # CS-30: a grant the family had before its Round 1 offer, on no one, holds the offer. Priced once without it
         # (a $0 Round 1 has nothing to lower), then again for each request it holds; UNRELEASABLE, so no release lifts it.
         # A scenario priced as if nothing were posted still holds by the real posts (lead default 2026-12-17, the
@@ -2616,7 +2629,10 @@ class FinancialAidDecisionsService:
                 priced[request.id],
                 rounds.get(request.id, {}),
                 lines,
-                eligible=clawback_eligible(request.status, cancelled=request.id in cancellations),
+                eligible=clawback_eligible(
+                    request.status,
+                    cancelled=request.id in cancellations or session_cancelled(request, session_map, document),
+                ),
                 family_lines=ledger.family_lines(scope),
             )
             if day is not None:
@@ -2628,16 +2644,20 @@ class FinancialAidDecisionsService:
         # Owner ruling (a), 2026-10-02: a withdrawn or confirmed-duplicate request whose camp aid is still live in
         # CampMinder is To reverse whatever its enrollment says (and once that money is reversed it reads clawed back:
         # clawback_eligible). A duplicate_pending one is neither: it stays in Duplicates with its money Posted.
+        # Owner, 423: a live request is there too from the day its session is marked cancelled, still signed up or not.
         to_reverse = frozenset(
             r.id
             for r in side.requests
-            if (r.id in cancellations and any(line.live() for line in ledger.lines(r.id)))
+            if (
+                (r.id in cancellations or session_cancelled(r, session_map, document))
+                and any(line.live() for line in ledger.lines(r.id))
+            )
             or (r.status in _CLOSED_REVERSIBLE and any(line.live() for line in ledger.closed_lines(r.id)))
         )
         season = Season(
             year=year,
             rules=rules,
-            requests={r.id: r for r in side.requests},
+            requests=by_request,
             priced=priced,
             rounds=rounds,
             fund_names=await self._match_fund_names(rounds),
@@ -3082,11 +3102,16 @@ class FinancialAidDecisionsService:
         # lines. Undated, still today's: a line's funder-type reclassification and Go's attribution.
         posted_unknown: frozenset[str] = frozenset()
         past_ledger: SeasonLedger | None = None
+        # Only with rules: they carry the marks as of the date, where a session's own mark is today's.
+        called_off = frozenset(
+            rid for rid, r in requests.items() if document is not None and session_cancelled(r, session_map, document)
+        )
 
         def hold_offers(ledger: SeasonLedger) -> None:
             """CS-30, as live: the dated register's lines and the dated ledger's unplaced lines, live by then, hold
             the rebuilt requests, before the clawback reads them. A request that keeps 3c-1's figures is left out,
             and so is its post: the family's first post can only come later, so the hold errs toward holding."""
+            money_on_cancelled_sessions(ledger, items, priced, document, requests, shares_of, session_map, at)
             offers = grant_offers(
                 [requests[rid] for rid in items], items, priced, rounds, in_kindred, session_map, document
             )
@@ -3108,7 +3133,8 @@ class FinancialAidDecisionsService:
                 # As live's cancellations_by_request and _past_cancellations: a Kindred cancellation counts
                 # only on a request live then, so a pending duplicate's money stays Posted on both reads.
                 cancelled=frozenset(r for r in in_kindred if r in requests and requests[r].status in _LIVE)
-                | cancelled_now,
+                | cancelled_now
+                | called_off,
                 notes=year >= FIRST_TICKED_SEASON,
                 hold=hold_offers,
             )
@@ -3153,7 +3179,7 @@ class FinancialAidDecisionsService:
             live_tiers=live_tiers,
             cost_only=cost_only,
             cancellations=_past_cancellations(
-                requests, today, enrollments, sessions, day, kindred_states, cancelled_now
+                requests, today, enrollments, sessions, day, kindred_states, cancelled_now, called_off
             ),
         )
 
@@ -3371,6 +3397,7 @@ class FinancialAidDecisionsService:
                             r.model_copy(update={"cm_pending": None, "cm_pending_message": None}) for r in row.rounds
                         ],
                         "to_reverse": None,
+                        "reverse_amount": None,
                         "appeal_refusal": None,
                         **(
                             {"included": None, "todos": None, "request_status": None}
@@ -3486,6 +3513,7 @@ class FinancialAidDecisionsService:
             confirmation=self._confirmation(season, request_id),
             cancellation=season.cancellations.get(request_id),
             to_reverse=request_id in season.to_reverse,
+            reverse_amount=live_net((*season.ledger.lines(request_id), *season.ledger.closed_lines(request_id))),
             appeal=appeal_refusal(
                 season.requests[request_id], season.rounds.get(request_id, {}), season.cancellations.get(request_id)
             ),
@@ -4749,10 +4777,14 @@ class FinancialAidDecisionsService:
             self._store.fetch_sessions(request.year),
         )
         state = fold_cancellations(events).get(request.id, CancelState())
-        in_campminder, _ = enrollment_cancelled(request, enrollments, {s.cm_id: s for s in sessions})
+        by_id = {s.cm_id: s for s in sessions}
+        in_campminder, _ = enrollment_cancelled(request, enrollments, by_id)
         if body.cancelled:
             if body.reason is None:  # the model refuses this; narrowed for mypy
                 raise DecisionRefusedError("a cancellation needs its reason")
+            session = by_id.get(request.session_cm_id)
+            if body.reason == SESSION_CANCELLED and not (session is not None and session.cancelled):
+                raise DecisionRefusedError(SESSION_RUNS_REFUSAL)
             # A reason edited after CampMinder also cancelled keeps Kindred's cancellation (the family
             # declined), so a later re-enrolment in CampMinder does not bring the request back.
             in_kindred = state.in_kindred or not in_campminder

@@ -351,6 +351,7 @@ export const AidCancellationsReasonOptions = {
   did_not_want_to_appeal: 'did_not_want_to_appeal',
   not_financially_related: 'not_financially_related',
   early_cancel: 'early_cancel',
+  session_cancelled: 'session_cancelled',
   another_reason: 'another_reason',
   not_known: 'not_known',
 } as const

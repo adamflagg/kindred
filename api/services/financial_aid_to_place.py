@@ -52,8 +52,10 @@ from api.services.financial_aid_reconciliation import (
     ledger_ticks,
     live_net,
     locked_total,
+    money_on_cancelled_sessions,
     placeable,
     request_scope,
+    session_cancelled,
 )
 from api.services.financial_aid_reconciliation import (
     page_scope as _page_scope,
@@ -65,6 +67,7 @@ from bunking.financial_aid.payer import NOT_AID, UNDECIDED, Side
 if TYPE_CHECKING:  # annotations only: the repository imports this module, and must not import the service
     from api.services.financial_aid_decisions_service import Season
     from api.services.financial_aid_rules_service import RulesVersion
+    from bunking.financial_aid.rules import AidRules
 
 # Go's posting flag for a description naming a program the camper isn't in (pocketbase/sync/aid_flags.go).
 MISMATCH_FLAG: Final = "implied_program_mismatch"
@@ -406,8 +409,15 @@ def reclaw(season: Season, ledger: SeasonLedger, request_ids: Iterable[str]) -> 
     """These requests priced again against `ledger`: the season marked a request clawed back (D54) from
     the money as it was placed before; placing a live line on it can lift that."""
     out: list[PricedRequest] = []
+    document = season.rules.document if season.rules is not None else None
     for request_id in request_ids:
-        priced = season.priced[request_id]
+        again = {request_id: season.priced[request_id]}
+        if request_id in season.inputs:  # money placed on a cancelled session stands there, as the live read prices it
+            inputs = {request_id: season.inputs[request_id]}
+            money_on_cancelled_sessions(
+                ledger, inputs, again, document, season.requests, season.shares, season.sessions
+            )
+        priced = again[request_id]
         fresh = replace(priced, rounds=tuple(replace(v, clawed_back=False) for v in priced.rounds))
         scope = request_scope(season.requests[request_id], season.shares.get(request_id, ()))
         item, _ = apply_clawback(
@@ -415,7 +425,9 @@ def reclaw(season: Season, ledger: SeasonLedger, request_ids: Iterable[str]) -> 
             season.rounds.get(request_id, {}),
             ledger.lines(request_id),
             eligible=clawback_eligible(
-                season.requests[request_id].status, cancelled=request_id in season.cancellations
+                season.requests[request_id].status,
+                cancelled=request_id in season.cancellations
+                or session_cancelled(season.requests[request_id], season.sessions, document),
             ),
             family_lines=ledger.family_lines(scope),
         )
@@ -876,6 +888,13 @@ def _grant_moments(
     return moments
 
 
+def _prices_alike(then: AidRules, now: AidRules) -> bool:
+    """The same rules, whatever was marked cancelled between: a mark prices nothing. On the request's own session the
+    save moves the session's record, which `changed_since` reads as it reads a new fee there: a person confirms."""
+    off = now.cost.not_running_session_cm_ids
+    return then.model_copy(update={"cost": then.cost.model_copy(update={"not_running_session_cm_ids": off})}) == now
+
+
 def changed_since(season: Season, tick: LedgerTick, since: SinceInputs) -> tuple[ChangedReason, ...]:
     """Why Kindred can't be sure `tick.amount` is what the round was decided at on tick.posted_on (D16b,
     owner ruling 2026-10-01): every input that prices the request recorded or changed after the end of that
@@ -911,7 +930,7 @@ def changed_since(season: Season, tick: LedgerTick, since: SinceInputs) -> tuple
         then = since.rules_at.get(tick.posted_on)
         if then is None or rules_now is None:
             texts["rules"] = f"{_TEXT['rules']} (no approved rules priced it that day)"
-        elif then.version != rules_now.version or then.document != rules_now.document:
+        elif then.version != rules_now.version or not _prices_alike(then.document, rules_now.document):
             texts["rules"] = f"{_TEXT['rules']} (version {then.version} then, {rules_now.version} now)"
 
     for row in since.records.log:

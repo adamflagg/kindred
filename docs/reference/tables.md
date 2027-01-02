@@ -975,7 +975,7 @@ Who reads these over PocketBase's own API, since `1500000301` (Kindred's server 
 boards itself): `bunking.manage` for `lodging_units`, `lodging_areas`, `lodging_unit_aliases`, `lodging_ingest_issues`,
 `lodging_assignments_draft`, `debug_pipeline_runs` and `debug_pipeline_summary`; administrators for
 `debug_pipeline_traces`, `attendee_status_history`, `divisions` and the lodging tables no page asks for;
-everyone signed in for `lodging_session_status`, which Camperships reads.
+everyone signed in for `lodging_session_status`, which no page reads any more (`camp_sessions.cancelled_at` took over).
 
 `camper_history` was created by `1500000033` and dropped by `1500000157_delete_camper_history.js`. `household_demographics` was created by `1500000041` and dropped by `1500000299_drop_household_demographics.js`: nothing read it, and it was a copy of answers in `person_custom_values` and `household_custom_values`. `lodging_merges` and `lodging_merges_draft` were dropped by `1500000134` (a placement now carries its member set as a multi-valued `units` relation).
 

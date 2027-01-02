@@ -142,6 +142,11 @@ def _round(
     decided_in, decided_out = _split(view, view.decided if waiting and view is not None else None)
     if kept > 0:
         decided_in = max((decided_in or ZERO) - kept, ZERO)
+    if view is not None and view.status == "held" and view.match_in_campminder > 0:
+        # A cancelled session's Round 1 whose match alone CampMinder holds: committed and not yet Posted, as the budget
+        # counts it (`budget._tally_round`).
+        waiting = True
+        decided_in, decided_out = _split(view, view.match_in_campminder)
     ask: Decimal | None
     if view is not None:
         ask = view.ask

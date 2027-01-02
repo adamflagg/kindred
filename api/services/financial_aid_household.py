@@ -83,6 +83,7 @@ from api.services.financial_aid_session_resolver import (
     resolve_adult_session,
     resolve_session,
     session_named_by,
+    signed_up_for,
 )
 from bunking.financial_aid.rules.schema import YES_NO_ANSWER_FIELDS
 
@@ -238,6 +239,9 @@ class RequestSpec:
     # counted as its weekend (counted_enrollments). With no enrolled
     # candidate left, a request already on one keeps it (owner 2026-12-09, intake plan's _session_choice).
     cancelled_session_ids: frozenset[int] = frozenset()
+    # The sessions of `enrolled_session_ids` Manage > Registration marked cancelled: a request already on one stays there,
+    # held, until staff cancel or move it (intake plan's _session_choice). Set by the intake service.
+    called_off_session_ids: frozenset[int] = frozenset()
     # An adult aid form request's (financial_aid_google_form): `decided` once it has a decision, and `gives_way` while
     # it is undecided on a weekend its form did not choose. They order who holds a session (intake plan's module docstring).
     decided: bool = False
@@ -387,7 +391,7 @@ def build_request_specs(
         # waitlisted adult included); its session is set only by an ENROLLED one.
         registration_ask_only = not filled and (row.interest_expressed or row.registration_ask > 0)
         if registration_ask_only and year < ADULT_WEEKEND_FORM_ONLY_FIRST_SEASON:
-            if resolve_adult_session(sessions, registered).candidates:
+            if signed_up_for(PROGRAM_ADULT_WEEKEND, sessions, registered):
                 resolution = resolve_adult_session(sessions, enrolled)
                 ask = _ask(row.registration_ask)
                 specs.append(

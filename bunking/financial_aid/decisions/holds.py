@@ -5,7 +5,8 @@ A failed check holds the award until someone releases it with a note (main spec 
 something" is a hold with a reason, not a stage (§10.2): staff place it by hand ("Put on hold…",
 app spec §6.3). Both are request-level, like the holds sub-project 10a's pricing reads
 (`RequestToPrice.released_holds`): a hold stops every round not yet posted, and never touches a
-posted one.
+posted one. One exception: the hold of a cancelled session leaves a round CampMinder already has money for
+(`pricing._hold_money_stands`).
 
 aid_hold_events is append-only (pocketbase/pb_migrations/1500000212_aid_hold_events.js). Each row is
 one dated event on one request:
@@ -47,7 +48,8 @@ UNRELEASABLE: Final[Mapping[str, str]] = {
     "awaiting_approved_rules": "it clears when finance approves the season's rules and intake runs",
     "unmatched_session": "resolve the session, and it clears",
     "session_not_running": (
-        "cancel the request, move it to a running session, or mark the session running again in Rules"
+        "cancel the request or move it to a running session; if the session does run, take its cancelled mark off on "
+        "Manage › Registration"
     ),
     NO_APPROVED_RULES: "it clears when finance approves the season's pricing rules",
     "not_priceable": "it clears when the request can be priced",

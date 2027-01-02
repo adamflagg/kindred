@@ -97,7 +97,7 @@ describe('the reason policy (D22)', () => {
 })
 
 describe('the cancel reason (D101 as amended by D141; finding 5)', () => {
-  it("offers the server's nine reasons, worded as spec §6.3 shows them", () => {
+  it("offers the server's ten reasons, worded as spec §6.3 shows them", () => {
     expect(CANCEL_REASON_OPTIONS.map((o) => o.value)).toEqual([
       'aid_not_enough',
       'medical',
@@ -106,10 +106,12 @@ describe('the cancel reason (D101 as amended by D141; finding 5)', () => {
       'did_not_want_to_appeal',
       'not_financially_related',
       'early_cancel',
+      'session_cancelled',
       'another_reason',
       'not_known',
     ])
     expect(CANCEL_REASON_OPTIONS[0]?.label).toBe('declined: aid not enough / financial constraints')
+    expect(CANCEL_REASON_OPTIONS[7]?.label).toBe('the camp cancelled the session')
     expect(REASON_POLICY.cancel.kind).toBe('choice')
   })
 

@@ -283,6 +283,9 @@ def test_live_at_does_not_count_a_reversal_at_23_59_59_camp_time_on_the_day() ->
 @pytest.mark.asyncio
 async def test_household_detail_shows_the_familys_posting_history() -> None:
     session = SimpleNamespace(cm_id=11, name="Session 2", session_type="main")
+    cancelled = SimpleNamespace(
+        cm_id=12, name="Session 3", session_type="main", cancelled_at="2026-02-01 20:00:00.000Z"
+    )
     repo = _repo(
         fetch_links=[_link(100, "hh-100"), _link(200, "hh-100")],
         fetch_postings=[
@@ -299,7 +302,10 @@ async def test_household_detail_shows_the_familys_posting_history() -> None:
         fetch_household_persons=[
             SimpleNamespace(cm_id=1001, first_name="Emma", last_name="Johnson", preferred_name="")
         ],
-        fetch_enrollments=[SimpleNamespace(person_id=1001, status="enrolled", expand={"session": session})],
+        fetch_enrollments=[
+            SimpleNamespace(person_id=1001, status="enrolled", expand={"session": session}),
+            SimpleNamespace(person_id=1001, status="enrolled", expand={"session": cancelled}),
+        ],
         fetch_households=[SimpleNamespace(cm_id=100, mailing_title="", greeting="Test Family")],
         fetch_dispositions=[],
     )

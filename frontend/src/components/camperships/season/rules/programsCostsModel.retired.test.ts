@@ -9,7 +9,7 @@ import { storeSessionNames } from '../../../../test/sessionNames'
 storeSessionNames()
 
 const ids = (view: ReturnType<typeof cardView>) => [
-  ...view.groups.flatMap((g) => [...g.running, ...g.notRunning].map((r) => r.session.cmId)),
+  ...view.groups.flatMap((g) => g.running.map((r) => r.session.cmId)),
   ...view.notOpen.map((r) => r.session.cmId),
 ]
 
@@ -21,8 +21,8 @@ describe('cardView retired sessions (OD-08)', () => {
     const retired: CatalogSession[] = CATALOG.map((s) =>
       s.cmId === 1000102 ? { ...s, retired: true } : s
     )
-    expect(ids(cardView(pcDoc(), GROUPS, CATALOG, new Set()))).toContain(1000102)
-    expect(ids(cardView(pcDoc(), GROUPS, retired, new Set()))).not.toContain(1000102)
+    expect(ids(cardView(pcDoc(), GROUPS, CATALOG))).toContain(1000102)
+    expect(ids(cardView(pcDoc(), GROUPS, retired))).not.toContain(1000102)
   })
 
   it('keeps the name staff gave a weekend beside a retired one with the same, as the Weekend list does', () => {
@@ -32,7 +32,7 @@ describe('cardView retired sessions (OD-08)', () => {
       ...CATALOG.map((s) => (s === weekend ? { ...s, name: kept } : s)),
       { ...weekend, cmId: 9300231, name: gone, retired: true },
     ]
-    const rows = rowsOf(cardView(pcDoc(), GROUPS, sessions, new Set()))
+    const rows = rowsOf(cardView(pcDoc(), GROUPS, sessions))
     const row = rows.find((r) => r.session.cmId === weekend.cmId)
     expect(row?.shortName).toBe('Family Camp 9')
   })
@@ -45,7 +45,7 @@ describe('cardView retired sessions (OD-08)', () => {
       ...CATALOG,
       ...cohorts.map((name, i) => ({ ...school, cmId: 9300232 + i, name, type: 'school' })),
     ]
-    const rows = rowsOf(cardView(pcDoc(), GROUPS, sessions, new Set())).filter((r) =>
+    const rows = rowsOf(cardView(pcDoc(), GROUPS, sessions)).filter((r) =>
       cohorts.includes(r.session.name)
     )
     expect(rows).toHaveLength(2)
@@ -57,7 +57,7 @@ describe('cardView retired sessions (OD-08)', () => {
     const retired: CatalogSession[] = CATALOG.map((s) =>
       s.cmId === 1000101 ? { ...s, retired: true } : s
     )
-    const seen = ids(cardView(pcDoc(), GROUPS, retired, new Set()))
+    const seen = ids(cardView(pcDoc(), GROUPS, retired))
     expect(seen).not.toContain(1000101)
     expect(seen).not.toContain(1000103)
   })

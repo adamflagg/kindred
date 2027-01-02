@@ -36,7 +36,7 @@ export function parseMoneyInput(raw: string, max: number = MAX_AMOUNT): MoneyInp
   return { kind: 'ok', amount }
 }
 
-/** D141's nine reasons, as the server's `CancellationIn` types them. */
+/** The cancel reasons (D141; 423 adds the camp's own), as the server's `CancellationIn` types them. */
 export type CancelReason = NonNullable<CancellationIn['reason']>
 
 /**
@@ -51,6 +51,8 @@ const CANCEL_REASON_LABELS = {
   did_not_want_to_appeal: 'did not want to appeal',
   not_financially_related: 'not financially related',
   early_cancel: 'early cancel',
+  // Fills itself in while the session is marked cancelled; the server refuses it for one that runs.
+  session_cancelled: 'the camp cancelled the session',
   another_reason: 'another reason',
   not_known: 'not known',
 } as const satisfies Record<CancelReason, string>

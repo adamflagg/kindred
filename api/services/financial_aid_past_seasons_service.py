@@ -53,6 +53,7 @@ from api.services.financial_aid_reconciliation import page_scope
 from api.services.financial_aid_reports_facts import report_requests
 from api.services.financial_aid_reports_service import FIRST_REPORT_SEASON, FIRST_REQUEST_SEASON
 from api.services.financial_aid_session_resolver import PROGRAM_SESSION_TYPES
+from api.utils.cancelled import is_cancelled
 from bunking.financial_aid.payer import PayerIndex
 from bunking.financial_aid.reports.facts import REPORT_ROUNDS
 from bunking.financial_aid.reports.recipients import ReportedRecipient
@@ -294,12 +295,15 @@ class _Sessions:
 
     def weekends(self, year: int) -> dict[int, str]:
         """The season's Family Camp weekends. One CampMinder dropped can share its name with the one made in its
-        place, and fees are found by name, so it is left out."""
-        return {
-            c: str(s.name)
-            for (y, c), s in self._by_id.items()
-            if y == year and s.session_type == "family" and not s.retired_at
-        }
+        place, and fees are found by name, so it is left out. A cancelled one is in, so its bill finds it and not
+        another weekend (`_stays` then drops it), and first, so one that runs under the same name takes the bill."""
+        found = [
+            (c, s) for (y, c), s in self._by_id.items() if y == year and s.session_type == "family" and not s.retired_at
+        ]
+        return {c: str(s.name) for c, s in sorted(found, key=lambda pair: not is_cancelled(pair[1]))}
+
+    def cancelled(self, year: int, cm_id: int) -> bool:
+        return is_cancelled(self.get(year, cm_id))
 
     def adult_regs(self, year: int) -> dict[int, int]:
         found = [c for (y, c), s in self._by_id.items() if y == year and s.session_type == ADULT_REG_SESSION_TYPE]
@@ -613,7 +617,9 @@ def _stays(
     year: int, sessions: _Sessions, rows: FamilyRows, here: Collection[int], homes: Collection[int]
 ) -> tuple[list[Stay], dict[tuple[int, int], Fee]]:
     """Who was where that season, and what each was billed. A Family Camp weekend is the family's own, whether a child
-    is registered at it or only its fees say the family went."""
+    is registered at it or only its fees say the family went. A cancelled session is no stay, whether a sign-up or a
+    bill names it, and aid given there is still in the season's totals. Both are matched to their bills first and left
+    out after, so its bill is never read as another session's price."""
     billed = [
         f.fee for f in rows.fees if f.year == year and (f.fee.household_cm_id in homes or f.fee.person_cm_id in here)
     ]
@@ -630,12 +636,15 @@ def _stays(
             weekends.append(weekend)
         elif program is not None:
             attended[r.person_cm_id].append(r.session_cm_id)
-            stays.append(Stay(program, r.person_cm_id, r.session_cm_id))
+            if not sessions.cancelled(year, r.session_cm_id):
+                stays.append(Stay(program, r.person_cm_id, r.session_cm_id))
     fees = {
         (person, session): fee
         for person, at in attended.items()
         for session, fee in camper_fees(billed, person, at).items()
+        if not sessions.cancelled(year, session)
     }
     by_weekend = weekend_fees(billed, sessions.weekends(year), list(dict.fromkeys(weekends)), adult_regs)
-    fees |= {(FAMILY, weekend): fee for weekend, fee in by_weekend.items()}
-    return stays + [Stay("family_camp", FAMILY, w) for w in sorted({*weekends, *by_weekend})], fees
+    visited = [w for w in sorted({*weekends, *by_weekend}) if not sessions.cancelled(year, w)]
+    fees |= {(FAMILY, weekend): by_weekend[weekend] for weekend in visited if weekend in by_weekend}
+    return stays + [Stay("family_camp", FAMILY, w) for w in visited], fees

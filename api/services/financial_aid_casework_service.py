@@ -417,6 +417,8 @@ REMOVE_CANCELLED_REFUSAL: Final = (
     "The request is cancelled: Reopen… it first (the cancellation would stay), then remove it"
 )
 
+SESSION_CANCELLED_REFUSAL: Final = "that session was cancelled: choose one that runs"
+
 
 def _program_for(session: SessionRow) -> str | None:
     """The program whose requests can name `session`: the same session-type sets Settle session checks
@@ -941,6 +943,8 @@ class FinancialAidCaseworkService:
             session = next((s for s in sessions if s.cm_id == session_cm_id), None)
             if session is None or session.session_type not in PROGRAM_SESSION_TYPES[request.program_key]:
                 raise CaseworkValidationError("that session is not one this program's requests can name")
+            if session.cancelled:
+                raise CaseworkValidationError(SESSION_CANCELLED_REFUSAL)
             holder = await self._store.find_active_request(
                 request.year, request.household_cm_id, request.person_cm_id, session_cm_id
             )
@@ -1178,6 +1182,9 @@ class FinancialAidCaseworkService:
             )
         if person and not self._belongs(ctx, item):
             raise CaseworkValidationError("that camper is not in that household's registration or aid form")
+        # Only aid CampMinder already posted there still gets its request, so the money is on one and counts.
+        if session.cancelled and match is None and item.round1_campminder is None:
+            raise CaseworkValidationError(SESSION_CANCELLED_REFUSAL)
         # New guard: the camper (or, for Family Camp, someone in the household) is ENROLLED in it: status 2.
         if sid not in enrolled_for(hh, person, ctx.sessions, ctx.attendees):
             raise CaseworkValidationError(

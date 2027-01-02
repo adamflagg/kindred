@@ -1,52 +1,16 @@
-// Kit capture 09a (checkbox): Camperships rules boxes (Programs and costs editor, approval form, rule
-// controls). Harnesses follow ProgramsCostsCard.test, RuleControl.test and SeasonChrome's use of ApproveForm.
+// Kit capture 09a (checkbox): Camperships rules boxes (approval form, rule controls).
+// Harnesses follow RuleControl.test and SeasonChrome's use of ApproveForm.
 import { render as rtlRender, screen } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router'
 import { describe, it, vi } from 'vitest'
 
 import { ApproveForm } from '../../components/camperships/season/rules/ApproveForm'
-import { ProgramsCostsCard } from '../../components/camperships/season/rules/ProgramsCostsCard'
-import { ProgramsCostsEditor } from '../../components/camperships/season/rules/ProgramsCostsEditor'
-import {
-  CATALOG,
-  GROUPS,
-  pcDoc,
-  pricesOf,
-} from '../../components/camperships/season/rules/programsCostsFixtures'
 import { RuleControl } from '../../components/camperships/season/rules/RuleControl'
 import { rulesDraft } from '../../components/camperships/season/rules/rulesFixtures'
-import type { ApiAidRulesDraft } from '../../types/api-types'
 import { expectFixture } from './fixture'
 import { boxSites } from './formsSites'
 import { CAPTURE_WAIT } from './wait'
-
-// jsdom measures every height as 0: the flow is mocked to one column, as ProgramsCostsCard.test does.
-vi.mock('../../components/camperships/season/rules/useFlowColumns', () => ({
-  useFlowColumns: () => ({
-    ref: { current: null },
-    cut: (heights: number[]) => [heights.map((_, index) => ({ index, continued: false }))],
-  }),
-}))
-
-function editDraft(): ApiAidRulesDraft {
-  const base = rulesDraft()
-  const d = pcDoc()
-  return {
-    ...base,
-    document: {
-      ...base.document,
-      programs: d.programs,
-      cost: d.cost,
-      budget: { ...base.document.budget, pools: d.pools },
-    },
-    sections: base.sections.map((sec) =>
-      sec.section === 'programs' || sec.section === 'cost'
-        ? { ...sec, fingerprint: `fp-${sec.section}` }
-        : sec
-    ),
-  }
-}
 
 const writes = vi.hoisted(() => ({ fresh: vi.fn() }))
 vi.mock('../../hooks/camperships/useAidRulesWrites', () => ({
@@ -74,45 +38,6 @@ const CONTEXT = {
 }
 
 describe('checkbox capture: camperships rules', () => {
-  it('ProgramsCostsEditor.default', () => {
-    writes.fresh.mockReset().mockImplementation(() => Promise.resolve(editDraft()))
-    const base = pcDoc()
-    const editor = (
-      <ProgramsCostsEditor
-        draft={editDraft()}
-        prices={pricesOf(base)}
-        groups={GROUPS}
-        sessions={CATALOG}
-        cancelled={new Set<number>()}
-        onDone={vi.fn()}
-      />
-    )
-    const wrap = (d: ReturnType<typeof pcDoc>) => ({
-      programs: d.programs,
-      cost: d.cost,
-      budget: { pools: d.pools },
-    })
-    const { container } = rtlRender(
-      inRouter(
-        <ProgramsCostsCard
-          document={wrap(base)}
-          prices={pricesOf(base)}
-          approved={wrap(base)}
-          approvedVersion={3}
-          groups={GROUPS}
-          sessions={CATALOG}
-          cancelled={new Set<number>()}
-          status={{ pill: 'In effect', tone: 'emerald', meta: '', note: null }}
-          issues={[]}
-          canEdit
-          onEdit={vi.fn()}
-          editor={editor}
-        />
-      )
-    )
-    expectFixture('checkbox', 'programs-costs-editor-default', boxSites(container))
-  })
-
   it('ApproveForm.default', async () => {
     writes.fresh.mockReset().mockImplementation(() => Promise.resolve(rulesDraft()))
     const { container } = rtlRender(

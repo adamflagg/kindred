@@ -464,7 +464,7 @@ def _with_season_facts(sections: tuple[ApprovedSection, ...], facts: SeasonFacts
     """D76's sections with the season's facts (#3236, #3048) written over their content.
 
     The deadline shows whatever the rules versions hold: milestones holds nothing else, and the deadline has no
-    approval step. Cost also holds settings that do (override reasons, not running), so a cost section approved
+    approval step. Cost also holds settings that do (override reasons), so a cost section approved
     nowhere keeps no content -- the Rules page reads that as "waiting" -- and an approved one shows the record's
     prices over the document's."""
     content = _fact_content(facts)
@@ -496,7 +496,10 @@ def _replacement(
 
 def _with_derived(section: SectionName, content: Mapping[str, Any]) -> dict[str, Any]:
     """The settings the server owns (§9.9): the current-year weight is 1 − the prior-year weight, whatever was sent.
-    The derivation is shared with Scenarios (bunking.financial_aid.rules.derived; addendum §S11.5)."""
+    The derivation is shared with Scenarios (bunking.financial_aid.rules.derived; addendum §S11.5). The cost section's
+    old list of sessions that do not run is dropped: Manage › Registration's cancelled mark decides that."""
+    if section == "cost":
+        return {**content, "not_running_session_cm_ids": []}
     return with_current_year_weight(content) if section == "income" else dict(content)
 
 
@@ -1853,7 +1856,7 @@ class FinancialAidRulesService:
         """Copy the previous season's latest version into an empty season, every section draft.
 
         Milestone dates are cleared: they belong to a season. Tuition and family-camp
-        rates and the not-running list are cleared too, with a warning on the report: they
+        rates and the old not-running list are cleared too, with a warning on the report: they
         are keyed by CampMinder session id, and CampMinder reuses session ids across years,
         so a carried price would silently price this year's session of the same id at last
         year's rate. Prices live on the season record (camp_sessions, #3048) and are set on
@@ -1905,7 +1908,7 @@ class FinancialAidRulesService:
             severity="warning",
             path="cost.tuition",
             message=(
-                f"Tuition, family-camp rates and the not-running list were not carried from {prior.year}: "
+                f"Tuition and family-camp rates were not carried from {prior.year}: "
                 f"session ids are reused across years. Prices are not rules any more: set {year}'s on "
                 "Manage › Registration"
             ),

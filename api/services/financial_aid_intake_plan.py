@@ -268,8 +268,14 @@ def _session_choice(record: RequestRecord | None, spec: RequestSpec) -> tuple[in
     re: the cancel fix"): a request on a session CampMinder cancelled, when no enrolled
     registration is left for its answer, keeps that session, as a staff-held one does, so it
     reads as cancelled and asks for a reason instead of turning unmatched with no candidates.
-    A camper who switched to another enrolled session still follows the fresh resolution."""
+    A camper who switched to another enrolled session still follows the fresh resolution.
+
+    And one on a session Manage > Registration marked cancelled, while CampMinder still has its people there, stays
+    whatever else they are enrolled in: what was decided on it never moves by itself, and its hold asks staff to cancel
+    or move it (owner, 377)."""
     if record is not None and record.session_resolution == RESOLUTION_STAFF and record.session_cm_id > 0:
+        return record.session_cm_id, record.session_resolution
+    if record is not None and record.session_cm_id in spec.called_off_session_ids:
         return record.session_cm_id, record.session_resolution
     if record is not None and not spec.resolution.candidates and record.session_cm_id in spec.cancelled_session_ids:
         return record.session_cm_id, record.session_resolution

@@ -732,11 +732,6 @@ export const queryKeys = {
 
   // Weekend lodging (family camp + adult weekends)
   weekendSessions: (year: number) => ['weekend-sessions', year] as const,
-  /**
-   * The lodging board's cancelled weekends (`lodging_session_status`), read by the Camperships Rules card's muted tag.
-   * Under `weekend-sessions`, so the one writer's `invalidateLodgingRegistryQueries` refreshes it.
-   */
-  weekendSessionsCancelled: (year: number) => ['weekend-sessions', year, 'cancelled'] as const,
   /** The lander's single batched read: every weekend in a year, with counts. */
   weekendSummary: (year: number) => ['weekend-summary', year] as const,
   /**

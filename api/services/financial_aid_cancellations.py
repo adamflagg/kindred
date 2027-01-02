@@ -52,7 +52,8 @@ from api.services.financial_aid_intake_types import RESOLUTION_STAFF, RequestRec
 from api.services.financial_aid_reconciliation import camp_date
 from api.services.financial_aid_session_resolver import PROGRAM_SESSION_TYPES, counted_session
 
-# D141 (owner, 2026-09-30): nine reasons, amending D101's three. The order is the picker's.
+# D141 (owner, 2026-09-30): nine reasons, amending D101's three, and "the camp cancelled the session" (owner, 423).
+# The order is the picker's.
 CancelReason = Literal[
     "aid_not_enough",
     "medical",
@@ -61,6 +62,7 @@ CancelReason = Literal[
     "did_not_want_to_appeal",
     "not_financially_related",
     "early_cancel",
+    "session_cancelled",
     "another_reason",
     "not_known",
 ]
@@ -75,9 +77,15 @@ CANCEL_REASON_LABELS: Final[Mapping[CancelReason, str]] = {
     "did_not_want_to_appeal": "did not want to appeal",
     "not_financially_related": "not financially related",
     "early_cancel": "early cancel",
+    "session_cancelled": "the camp cancelled the session",
     "another_reason": "another reason",
     "not_known": "not known",
 }
+# Fills itself in (`reason_now`).
+SESSION_CANCELLED: Final[CancelReason] = "session_cancelled"
+SESSION_RUNS_REFUSAL: Final = (
+    "the session isn't marked as cancelled on Manage > Registration: pick another reason, or mark it there first"
+)
 TODO_CANCEL_REASON: Final = "cancel_reason_missing"
 TODO_CANCEL_REASON_TEXT: Final = "Cancelled: give a reason"
 # Clean spec §5.6: "Cancel reasons exist from 2027". An earlier season's cancellations still count
@@ -205,6 +213,15 @@ class Cancellation:
     note: str
 
 
+def reason_now(given: CancelReason | None, *, session_cancelled: bool) -> CancelReason | None:
+    """The reason staff gave, else "the camp cancelled the session" while the request's session is marked cancelled
+    (owner, 423). Worked out on each read and never stored by itself, so it goes with the mark. Staff can save it too,
+    with a note: that one reads only while the mark stands, or an unmarked session would keep a reason that is wrong."""
+    if given is not None and given != SESSION_CANCELLED:
+        return given
+    return SESSION_CANCELLED if session_cancelled else None
+
+
 def needs_reason(cancellation: Cancellation | None, year: int) -> bool:
     """D164: a cancelled request with no reason carries "Cancelled: give a reason" until one is given, from the
     first season cancel reasons exist (clean spec §5.6)."""
@@ -249,12 +266,14 @@ def cancellations_by_request(
             continue
         state = states.get(request.id, CancelState())
         cancelled, day = enrollment_cancelled(request, _rows(request, by_person, by_household), by_id)
+        session = by_id.get(request.session_cm_id)
+        reason = reason_now(state.reason, session_cancelled=session is not None and session.cancelled)
         if cancelled:
             # A family cancels once (owner 2026-10-01), so a recorded reason answers this cancellation
             # even if CampMinder later moves its date.
-            out[request.id] = Cancellation("campminder", day, state.reason, state.note)
+            out[request.id] = Cancellation("campminder", day, reason, state.note)
         elif state.in_kindred:
             out[request.id] = Cancellation(
-                "kindred", camp_date(state.at) if state.at is not None else None, state.reason, state.note
+                "kindred", camp_date(state.at) if state.at is not None else None, reason, state.note
             )
     return out
