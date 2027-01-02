@@ -38,6 +38,7 @@ from bunking.sync.bunk_request_processor.prompts.loader import (
 from bunking.sync.bunk_request_processor.services.context_builder import ContextBuilder
 from bunking.sync.bunk_request_processor.services.phase1_debug_service import (
     Phase1DebugService,
+    answers_being_read,
 )
 from bunking.sync.bunk_request_processor.services.phase1_parse_service import Phase1ParseService
 
@@ -51,6 +52,7 @@ from ..constants.collections import (
 from ..constants.filters import ACTIVE_ENROLLED_FILTER
 from ..dependencies import pb
 from ..schemas.debug import (
+    AnswersReadNowResponse,
     CamperGroupedRequests,
     ClearAnalysisResponse,
     DualSourceParseResult,
@@ -365,6 +367,12 @@ async def parse_phase1_only(request: Phase1OnlyRequest, user: AuthUser = Depends
         )
 
     return Phase1OnlyResponse(results=response_items, total_tokens=total_tokens)
+
+
+@router.get("/parse-phase1-only", response_model=AnswersReadNowResponse)
+async def answers_read_now(user: AuthUser = Depends(require_admin)) -> AnswersReadNowResponse:
+    """Which answers are being read now: what a page whose connection broke can't know by itself."""
+    return AnswersReadNowResponse(original_request_ids=answers_being_read())
 
 
 @router.delete("/parse-analysis/by-original/{original_request_id}", response_model=ClearAnalysisResponse)

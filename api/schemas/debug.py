@@ -86,6 +86,12 @@ class Phase1OnlyResponse(BaseModel):
     total_tokens: int = Field(description="Total tokens used across all parses")
 
 
+class AnswersReadNowResponse(BaseModel):
+    """The answers that runs of Phase 1 parsing are reading now."""
+
+    original_request_ids: list[str] = Field(description="original_bunk_requests record IDs, none when no run goes on")
+
+
 class ClearAnalysisResponse(BaseModel):
     """Response from clearing analysis results."""
 

@@ -837,6 +837,20 @@ export type AnswerOut = {
 }
 
 /**
+ * AnswersReadNowResponse
+ *
+ * The answers that runs of Phase 1 parsing are reading now.
+ */
+export type AnswersReadNowResponse = {
+  /**
+   * Original Request Ids
+   *
+   * original_bunk_requests record IDs, none when no run goes on
+   */
+  original_request_ids: Array<string>
+}
+
+/**
  * ApiVersionResponse
  */
 export type ApiVersionResponse = {
@@ -26833,6 +26847,23 @@ export type GetParseAnalysisDetailApiDebugParseAnalysisItemIdGetResponses = {
 
 export type GetParseAnalysisDetailApiDebugParseAnalysisItemIdGetResponse =
   GetParseAnalysisDetailApiDebugParseAnalysisItemIdGetResponses[keyof GetParseAnalysisDetailApiDebugParseAnalysisItemIdGetResponses]
+
+export type AnswersReadNowApiDebugParsePhase1OnlyGetData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/debug/parse-phase1-only'
+}
+
+export type AnswersReadNowApiDebugParsePhase1OnlyGetResponses = {
+  /**
+   * Successful Response
+   */
+  200: AnswersReadNowResponse
+}
+
+export type AnswersReadNowApiDebugParsePhase1OnlyGetResponse =
+  AnswersReadNowApiDebugParsePhase1OnlyGetResponses[keyof AnswersReadNowApiDebugParsePhase1OnlyGetResponses]
 
 export type ParsePhase1OnlyApiDebugParsePhase1OnlyPostData = {
   body: Phase1OnlyRequest
