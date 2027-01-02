@@ -211,37 +211,30 @@ class TestTemporalConflictFiltering:
         assert kept == 1
         assert parse_results[0].parsed_requests[0].request_type == RequestType.BUNK_WITH
 
-    def test_position_fallback_when_no_dates(self):
-        """Without dates, use csv_position to resolve conflicts."""
+    def test_both_stay_when_the_dates_do_not_say_which_is_newer(self):
+        """The place in the note says nothing (owner, 2027-01-01): reading settles no conflict it cannot read."""
         from bunking.sync.bunk_request_processor.orchestrator.orchestrator import RequestOrchestrator
 
         orchestrator = RequestOrchestrator.__new__(RequestOrchestrator)
-        orchestrator._logger = Mock()  # type: ignore[attr-defined]
+        june_4, june_5 = datetime(2025, 6, 4), datetime(2025, 6, 5)
+        apart, together = RequestType.NOT_BUNK_WITH, RequestType.BUNK_WITH
+        for asked, left in (
+            ([(apart, None), (together, None)], [apart, together]),
+            ([(apart, june_4), (together, None)], [apart, together]),
+            ([(apart, june_4), (together, june_4)], [apart, together]),
+            # The later date wins over the earlier one, and over nothing else
+            ([(together, june_5), (apart, june_4), (apart, None)], [together, apart]),
+        ):
+            requests = [
+                self._create_parsed_request(kind, "SIBLING", csv_position=place, temporal_date=date)
+                for place, (kind, date) in enumerate(asked, 1)
+            ]
+            parse_results = [self._create_parse_result(requests)]
 
-        # Both requests for same target, neither has dates
-        earlier_req = self._create_parsed_request(
-            RequestType.NOT_BUNK_WITH,
-            "SIBLING",
-            csv_position=1,
-            is_superseded=False,
-            temporal_date=None,  # No date
-        )
-        later_req = self._create_parsed_request(
-            RequestType.BUNK_WITH,
-            "SIBLING",
-            csv_position=2,
-            is_superseded=False,
-            temporal_date=None,
-        )
+            kept, filtered = orchestrator._filter_temporal_conflicts(parse_results)
 
-        parse_results = [self._create_parse_result([earlier_req, later_req])]
-
-        kept, filtered = orchestrator._filter_temporal_conflicts(parse_results)
-
-        # Should keep the later one (position 2)
-        assert filtered == 1
-        assert kept == 1
-        assert parse_results[0].parsed_requests[0].request_type == RequestType.BUNK_WITH
+            assert [r.request_type for r in parse_results[0].parsed_requests] == left, asked
+            assert (kept, filtered) == (len(left), len(asked) - len(left))
 
     def test_no_conflict_passes_through(self):
         """Non-conflicting requests should not be filtered."""
@@ -380,13 +373,17 @@ class TestTemporalConflictFiltering:
         assert (kept, filtered) == (2, 0)
 
     def test_another_type_survives_a_conflict_on_the_same_target(self):
-        """The conflict picks one of the opposite pair and keeps the third request, once."""
+        """The later date picks one of the opposite pair and keeps the third request, once."""
         from bunking.sync.bunk_request_processor.orchestrator.orchestrator import RequestOrchestrator
 
         orchestrator = RequestOrchestrator.__new__(RequestOrchestrator)
         requests = [
-            self._create_parsed_request(RequestType.BUNK_WITH, "Emma Johnson", csv_position=1),
-            self._create_parsed_request(RequestType.NOT_BUNK_WITH, "Emma Johnson", csv_position=2),
+            self._create_parsed_request(
+                RequestType.BUNK_WITH, "Emma Johnson", csv_position=1, temporal_date=datetime(2025, 6, 4)
+            ),
+            self._create_parsed_request(
+                RequestType.NOT_BUNK_WITH, "Emma Johnson", csv_position=2, temporal_date=datetime(2025, 6, 5)
+            ),
             self._create_parsed_request(RequestType.AGE_PREFERENCE, "Emma Johnson", csv_position=3),
         ]
         parse_results = [self._create_parse_result(requests)]
@@ -478,96 +475,3 @@ class TestParsedRequestTemporalFields:
             metadata={},
         )
         assert hasattr(req, "supersedes_reason") or "supersedes_reason" in req.__dict__
-
-
-class TestResolveByDateOrPosition:
-    """Tests for the _resolve_by_date_or_position helper method."""
-
-    def _create_request(
-        self,
-        request_type: RequestType,
-        csv_position: int,
-        temporal_date: datetime | None = None,
-    ) -> ParsedRequest:
-        """Helper to create a minimal ParsedRequest."""
-        req = ParsedRequest(
-            raw_text="test",
-            request_type=request_type,
-            target_name="SIBLING",
-            age_preference=None,
-            source_field="bunk_request_form",
-            confidence=0.9,
-            csv_position=csv_position,
-            metadata={},
-        )
-        req.temporal_date = temporal_date
-        req.is_superseded = False
-        req.supersedes_reason = None
-        return req
-
-    def test_prefers_date_over_position(self):
-        """When both have dates, use date comparison even if positions disagree."""
-        from bunking.sync.bunk_request_processor.orchestrator.orchestrator import RequestOrchestrator
-
-        orchestrator = RequestOrchestrator.__new__(RequestOrchestrator)
-
-        # Position says req1 is newer, but date says req2 is newer
-        req1 = self._create_request(
-            RequestType.NOT_BUNK_WITH,
-            csv_position=2,  # Higher position
-            temporal_date=datetime(2025, 6, 4),  # But older date
-        )
-        req2 = self._create_request(
-            RequestType.BUNK_WITH,
-            csv_position=1,  # Lower position
-            temporal_date=datetime(2025, 6, 5),  # But newer date
-        )
-
-        result = orchestrator._resolve_by_date_or_position([req1, req2])
-
-        # Should use date - req2 wins
-        assert result.request_type == RequestType.BUNK_WITH
-
-    def test_falls_back_to_position_with_one_date(self):
-        """When only one has a date, fall back to position."""
-        from bunking.sync.bunk_request_processor.orchestrator.orchestrator import RequestOrchestrator
-
-        orchestrator = RequestOrchestrator.__new__(RequestOrchestrator)
-
-        req1 = self._create_request(
-            RequestType.NOT_BUNK_WITH,
-            csv_position=1,
-            temporal_date=datetime(2025, 6, 4),  # Has date
-        )
-        req2 = self._create_request(
-            RequestType.BUNK_WITH,
-            csv_position=2,
-            temporal_date=None,  # No date
-        )
-
-        result = orchestrator._resolve_by_date_or_position([req1, req2])
-
-        # Should fall back to position - req2 wins
-        assert result.request_type == RequestType.BUNK_WITH
-
-    def test_falls_back_to_position_with_no_dates(self):
-        """When neither has a date, use position."""
-        from bunking.sync.bunk_request_processor.orchestrator.orchestrator import RequestOrchestrator
-
-        orchestrator = RequestOrchestrator.__new__(RequestOrchestrator)
-
-        req1 = self._create_request(
-            RequestType.NOT_BUNK_WITH,
-            csv_position=1,
-            temporal_date=None,
-        )
-        req2 = self._create_request(
-            RequestType.BUNK_WITH,
-            csv_position=2,
-            temporal_date=None,
-        )
-
-        result = orchestrator._resolve_by_date_or_position([req1, req2])
-
-        # Position wins - req2
-        assert result.request_type == RequestType.BUNK_WITH

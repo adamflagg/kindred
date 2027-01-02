@@ -72,7 +72,7 @@ from ..services.phase2_resolution_service import Phase2ResolutionService
 from ..services.phase3_disambiguation_service import Phase3DisambiguationService
 from ..services.request_builder import RequestBuilder
 from ..services.staff_name_detector import StaffNameDetector
-from ..services.staff_note_parser import parse_multi_staff_notes
+from ..services.staff_note_parser import oldest_first, parse_multi_staff_notes
 from ..shared.constants import (
     ALL_PROCESSING_FIELDS,
     KEPT_FOR_STAFF,
@@ -486,8 +486,9 @@ class RequestOrchestrator:
         Filtering order:
         1. Remove requests where is_superseded=True (AI's semantic judgment)
         2. For remaining conflicts (same target, opposite types):
-           a. Compare temporal_date if both have parsed dates
-           b. Fall back to csv_position (higher = more recent)
+           a. The later temporal_date replaces the earlier ones
+           b. Without two different dates nobody can say which is newer, so both stay. Reading settles no conflict:
+              Pre-Check shows the pair (owner, 2027-01-01)
 
         This handles cases like:
         "6/4 wants separate bunks | 6/5 changed minds, wants together"
@@ -539,22 +540,18 @@ class RequestOrchestrator:
                     continue
 
                 # Check for bunk_with vs not_bunk_with conflict
-                bunk_with = [r for r in reqs if r.request_type == RequestType.BUNK_WITH]
-                not_bunk = [r for r in reqs if r.request_type == RequestType.NOT_BUNK_WITH]
-                other = [r for r in reqs if r.request_type not in (RequestType.BUNK_WITH, RequestType.NOT_BUNK_WITH)]
-
-                if bunk_with and not_bunk:
-                    # Conflict exists - resolve by date then position
-                    all_conflicting = bunk_with + not_bunk
-                    winner = self._resolve_by_date_or_position(all_conflicting)
-                    # The winner, and every request of another type
-                    final_requests.extend([winner, *other])
-                    kept_count += 1 + len(other)
-                    filtered_count += len(all_conflicting) - 1
+                conflicting = [r for r in reqs if r.request_type in (RequestType.BUNK_WITH, RequestType.NOT_BUNK_WITH)]
+                if len({r.request_type for r in conflicting}) > 1:
+                    newest = max((r.temporal_date for r in conflicting if r.temporal_date), default=None)
+                    replaced = [r for r in conflicting if r.temporal_date and r.temporal_date != newest]
+                    left = [r for r in reqs if not any(r is old for old in replaced)]
+                    final_requests.extend(left)
+                    kept_count += len(left)
+                    filtered_count += len(replaced)
                     logger.info(
-                        f"Resolved a bunk_with/not_bunk_with conflict for requester "
+                        f"A note asks for both with and apart about one child, for requester "
                         f"{result.parse_request.requester_cm_id if result.parse_request else 'unknown'}: "
-                        f"kept {winner.request_type.value}"
+                        f"{len(replaced)} replaced by a later date"
                     )
                 else:
                     # No conflict - keep all
@@ -567,25 +564,6 @@ class RequestOrchestrator:
                 self._note_why_without(result, TAKEN_BACK)
 
         return kept_count, filtered_count
-
-    def _resolve_by_date_or_position(self, requests: list[ParsedRequest]) -> ParsedRequest:
-        """Resolve conflicting requests by date (preferred) or position (fallback).
-
-        Args:
-            requests: List of conflicting requests (same target, opposite types)
-
-        Returns:
-            The most recent request based on temporal_date or csv_position
-        """
-        # Try date comparison first
-        dated_requests = [(r, r.temporal_date) for r in requests if r.temporal_date]
-        if len(dated_requests) >= 2:
-            # Sort by date, return most recent
-            dated_requests.sort(key=lambda x: x[1])
-            return dated_requests[-1][0]
-
-        # Fall back to csv_position
-        return max(requests, key=lambda r: r.csv_position)
 
     def _validate_target_names_in_source(self, parse_results: list[ParseResult]) -> tuple[int, int]:
         """Validate that AI-returned target names appear in the source text.
@@ -1946,7 +1924,7 @@ class RequestOrchestrator:
                 # bunking_notes has STAFFNAME (DATETIME) patterns; internal_notes does not
                 staff_metadata = None
                 if field_name == SourceField.BUNKING_NOTES:
-                    parsed_notes = parse_multi_staff_notes(request_text)
+                    parsed_notes = oldest_first(parse_multi_staff_notes(request_text))
 
                     request_text = " | ".join([n["content"] for n in parsed_notes if n["content"]])
                     # Extract staff metadata from parsed notes
