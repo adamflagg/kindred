@@ -290,7 +290,7 @@ const HEAD_ENTRIES: KitEntry[] = [
       'frontend/src/components/PostValidationResultsModal.tsx',
       'frontend/src/components/SolverDiagnosticsModal.tsx',
     ],
-    nearest: ['disclosure.details-danger', 'card.list-fold'],
+    nearest: ['disclosure.details-tells', 'card.list-fold'],
     note: 'what a check found: a white card under a red, amber or grey strip with its count',
     specimen: () => (
       <ListCard

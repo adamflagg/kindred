@@ -647,31 +647,16 @@ export const entries: KitEntry[] = [
     specimen: () => <DisclosureButton variant="iconOnly" open={false} onToggle={() => {}} />,
   },
   {
-    id: 'disclosure.details-danger',
+    id: 'disclosure.details-tells',
     family: 'disclosure',
     export: 'DisclosureDetails',
-    variant: 'danger',
+    variant: 'tells',
     status: 'provisional',
     origin: ['frontend/src/components/PreValidationResultsModal.tsx'],
-    nearest: ['disclosure.details-warn'],
-    note: 'a white card under a red strip, count pill',
+    nearest: ['disclosure.details-plain', 'card.list-fold'],
+    note: 'grey, closed at first, an arrow, small words after the title',
     specimen: () => (
-      <DisclosureDetails variant="danger" summary="Olivia Chen" count={1} open>
-        <span>Detail</span>
-      </DisclosureDetails>
-    ),
-  },
-  {
-    id: 'disclosure.details-warn',
-    family: 'disclosure',
-    export: 'DisclosureDetails',
-    variant: 'warn',
-    status: 'provisional',
-    origin: ['frontend/src/components/PreValidationResultsModal.tsx'],
-    nearest: ['disclosure.details-danger'],
-    note: 'amber twin',
-    specimen: () => (
-      <DisclosureDetails variant="warn" summary="Liam Garcia" count={1} open>
+      <DisclosureDetails variant="tells" summary="Older against younger" note="one each" count={1}>
         <span>Detail</span>
       </DisclosureDetails>
     ),

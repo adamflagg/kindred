@@ -4,6 +4,7 @@ import { describe, it, expect, vi } from 'vitest'
 import PreValidationResultsModal from './PreValidationResultsModal'
 import { KIT_OK_BG, KIT_OK_INK } from '../kit/tokens'
 import { makeImpossibilityReport } from '../test/impossibilityReport'
+import { makeNotePair, makePair, makeSide, TOBIAS } from '../test/opposedRequests'
 import { unpairedLight } from '../test/unpairedLight'
 import { weakInk } from '../test/weakInk'
 
@@ -103,7 +104,7 @@ describe('PreValidationResultsModal: the note when no request is impossible', ()
 })
 
 describe('PreValidationResultsModal — staff modal updates (D1-D5)', () => {
-  it('header renders amber "Heads Up" when impossibility_report.total_impossible > 0 even if valid=true', () => {
+  it('wishes that cannot come true do not stop "Ready to Run!"', () => {
     const results = {
       valid: true,
       errors: [],
@@ -117,10 +118,10 @@ describe('PreValidationResultsModal — staff modal updates (D1-D5)', () => {
         campers_without_requests: 2,
       },
       impossibility_report: makeImpossibilityReport({
-        total_impossible: 2,
-        affected_campers: 2,
-        by_reason: {},
-        flat: [],
+        total_impossible: 1,
+        affected_campers: 1,
+        by_reason: { grade_compatibility: [oneImpossibleItem] },
+        flat: [oneImpossibleItem],
       }),
     }
     render(
@@ -133,8 +134,9 @@ describe('PreValidationResultsModal — staff modal updates (D1-D5)', () => {
       />
     )
 
-    expect(screen.queryByText(/ready to run/i)).not.toBeInTheDocument()
-    expect(screen.getByText(/heads up/i)).toBeInTheDocument()
+    expect(screen.getByText('Ready to Run!')).toBeInTheDocument()
+    expect(screen.getByText("Nothing to settle, 1 wish can't come true")).toBeInTheDocument()
+    expect(screen.queryByText(/heads up/i)).not.toBeInTheDocument()
   })
 
   it('renders "Wants older — no older peers in this session" subtext for age_pref_no_eligible_grade older case', () => {
@@ -444,7 +446,7 @@ describe('PreValidationResultsModal — staff modal updates (D1-D5)', () => {
     expect(screen.getByText(/not AG session/)).toBeInTheDocument()
   })
 
-  it('renders each reason block as a <details> element with open attribute by default', () => {
+  it('folds the wishes that cannot come true, closed at first', () => {
     const results = {
       valid: false,
       errors: [],
@@ -489,8 +491,9 @@ describe('PreValidationResultsModal — staff modal updates (D1-D5)', () => {
 
     // Modal renders via createPortal into document.body; query there
     const detailsEls = document.querySelectorAll('details')
-    expect(detailsEls.length).toBeGreaterThan(0)
-    detailsEls.forEach((el) => expect(el.hasAttribute('open')).toBe(true))
+    expect(detailsEls).toHaveLength(1)
+    expect(detailsEls[0]).toHaveTextContent("Wishes that can't come true")
+    expect(detailsEls[0]).not.toHaveAttribute('open')
   })
 })
 
@@ -583,7 +586,7 @@ describe('PreValidationResultsModal — staff-only view', () => {
     expect(screen.getByText(/isn['’]t enrolled in this session/i)).toBeInTheDocument()
   })
 
-  it('renders friendly label + subtext for self_conflict (#1446)', () => {
+  it('leaves a self_conflict to the pair it belongs to, and names no code (#1446)', () => {
     const results = {
       ...baseResults,
       impossibility_report: makeImpossibilityReport({
@@ -623,12 +626,9 @@ describe('PreValidationResultsModal — staff-only view', () => {
       />
     )
 
-    // Section header uses the friendly label, never the raw snake_case code.
     expect(screen.queryByText('self_conflict')).not.toBeInTheDocument()
-    expect(screen.getByText(/contradicting requests/i)).toBeInTheDocument()
-    // Subtext explains the contradiction shape: "bunk with X — also marked don't bunk with"
-    expect(screen.getByText(/Liam Garcia/)).toBeInTheDocument()
-    expect(screen.getByText(/don't bunk with/i)).toBeInTheDocument()
+    expect(screen.queryByText(/contradicting requests/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Liam Garcia/)).not.toBeInTheDocument()
   })
 
   it('does not render cluster_grade_compatibility reason code (clusters removed)', () => {
@@ -690,13 +690,30 @@ describe('PreValidationResultsModal — staff-only view', () => {
 })
 
 describe('PreValidationResultsModal — entirely-impossible MP campers', () => {
-  it('renders a camper-level section with action hints by reason code', () => {
+  it('marks the campers with no other wish, with action hints by reason code', () => {
     const results = {
       ...baseResults,
       impossibility_report: makeImpossibilityReport({
         total_impossible: 2,
         affected_campers: 2,
-        by_reason: {},
+        by_reason: {
+          target_not_in_solver: [
+            {
+              ...oneImpossibleItem,
+              request_id: 'a',
+              reason_code: 'target_not_in_solver',
+              requester: { cm_id: 1, name: 'Emma Johnson', grade: 5, gender: 'F' },
+              requestee: null,
+            },
+          ],
+          grade_compatibility: [
+            {
+              ...oneImpossibleItem,
+              request_id: 'b',
+              requester: { cm_id: 2, name: 'Liam Garcia', grade: 6, gender: 'M' },
+            },
+          ],
+        },
         flat: [],
         mp_campers_entirely_impossible: [
           {
@@ -729,7 +746,8 @@ describe('PreValidationResultsModal — entirely-impossible MP campers', () => {
       />
     )
 
-    expect(screen.getByText(/zero parent requests honored/i)).toBeInTheDocument()
+    expect(screen.getByText('2 campers have no other')).toBeInTheDocument()
+    expect(screen.getAllByText('no other wish')).toHaveLength(2)
     expect(screen.getByText(/Emma Johnson/)).toBeInTheDocument()
     expect(
       screen.getByText(/check enrollment — requested camper not on roster/)
@@ -740,17 +758,18 @@ describe('PreValidationResultsModal — entirely-impossible MP campers', () => {
     ).toBeInTheDocument()
   })
 
-  it('renders no camper-level section when the rollup is empty', () => {
+  it('marks nobody when the rollup is empty', () => {
     render(
       <PreValidationResultsModal
         sessionCmId={1000001}
         isOpen
         onClose={() => {}}
-        results={baseResults}
+        results={resultsWithImpossibility}
         sessionLookup={noopSessionLookup}
       />
     )
-    expect(screen.queryByText(/zero parent requests honored/i)).not.toBeInTheDocument()
+    expect(screen.getByText("Wishes that can't come true")).toBeInTheDocument()
+    expect(screen.queryByText(/no other/)).not.toBeInTheDocument()
   })
 })
 
@@ -761,7 +780,19 @@ describe('PreValidationResultsModal — per-reason hint copy', () => {
       impossibility_report: makeImpossibilityReport({
         total_impossible: reasonCodes.length,
         affected_campers: 1,
-        by_reason: {},
+        by_reason: Object.fromEntries(
+          reasonCodes.map((reason_code) => [
+            reason_code,
+            [
+              {
+                ...oneImpossibleItem,
+                reason_code,
+                source_field: 'bunk_request_form',
+                requester: { cm_id: 100, name: 'Emma Johnson', grade: 4, gender: 'F' },
+              },
+            ],
+          ])
+        ),
         flat: [],
         mp_campers_entirely_impossible: [
           {
@@ -796,10 +827,6 @@ describe('PreValidationResultsModal — per-reason hint copy', () => {
       'no peers in the requested direction — preference may not be met',
     ],
     ['malformed', 'request is missing a name — needs parent resubmission'],
-    // self_conflict is emitted by bunking/solver/constraints/self_conflict.py
-    // and shows up in FRIENDLY_REASON_LABELS already; needs a hint too so a
-    // camper with only self_conflict doesn't fall through to "review request".
-    ['self_conflict', 'contradicting requests — confirm which preference the family meant'],
   ])('renders the hint for reason code %s', (code, expectedHint) => {
     renderWithMpCamper([code])
     expect(screen.getByText(new RegExp(expectedHint))).toBeInTheDocument()
@@ -824,9 +851,20 @@ describe('PreValidationResultsModal — click-through to CamperDetailsPanel', ()
   const resultsWithRedSectionAndYellow = {
     ...baseResults,
     impossibility_report: makeImpossibilityReport({
-      total_impossible: 1,
+      total_impossible: 2,
       affected_campers: 2,
-      by_reason: { grade_compatibility: [oneImpossibleItem] },
+      by_reason: {
+        grade_compatibility: [oneImpossibleItem],
+        cross_session: [
+          {
+            ...oneImpossibleItem,
+            request_id: 'r2',
+            reason_code: 'cross_session',
+            requester: { cm_id: 500, name: 'Olivia Chen', grade: 6, gender: 'F' },
+            requestee: null,
+          },
+        ],
+      },
       flat: [oneImpossibleItem],
       mp_campers_entirely_impossible: [
         {
@@ -841,7 +879,7 @@ describe('PreValidationResultsModal — click-through to CamperDetailsPanel', ()
     }),
   }
 
-  it('opens the panel for the red-section camper when their name is clicked', async () => {
+  it('opens the panel for a camper with no other wish when their name is clicked', async () => {
     render(
       <PreValidationResultsModal
         sessionCmId={1000001}
@@ -1219,10 +1257,21 @@ describe('PreValidationResultsModal, every word readable in both themes', () => 
         results={{
           valid: false,
           errors: ['No cabins are set up.'],
-          warnings: [
-            'Katya Popescu (1) has conflicting requests for Tariq Castellanos (2) (both bunk with and not)',
-            'Too few beds.',
-          ],
+          warnings: ['Too few beds.'],
+          opposed_requests: {
+            pairs: [makePair({ friend_group: 3 }), makeNotePair()],
+            ages: [
+              {
+                camper: TOBIAS,
+                sides: [
+                  makeSide('o', 'age_preference', 'bunk_request_form', { direction: 'older' }),
+                  makeSide('y', 'age_preference', 'socialize_with', { direction: 'younger' }),
+                ],
+                code: 'form_counts',
+                friend_first: false,
+              },
+            ],
+          },
           statistics: {
             ...baseStatistics,
             capacity_breakdown: {
@@ -1286,7 +1335,7 @@ describe('PreValidationResultsModal, every word readable in both themes', () => 
 // The owner, Dec 27: "why did we make the headers less cool or w/e with the serif font and color bg?"
 describe('PreValidationResultsModal, the top of the window', () => {
   it.each([
-    ['Heads Up', 'amber', resultsWithImpossibility],
+    ['Heads Up', 'amber', { ...baseResults, warnings: ['Too few beds.'] }],
     ['Ready to Run!', 'forest', baseResults],
   ])('"%s" is a serif title on %s', (title, colour, results) => {
     render(

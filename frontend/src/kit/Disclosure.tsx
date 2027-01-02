@@ -8,7 +8,7 @@ import { KIT_BODY, KIT_CARD_TITLE, LIST_STRIP } from './tokens'
  * Disclosures. PROVISIONAL (kit capture 13): captured as-is from the pipeline debug
  * CollapsibleSection (section), the camper details panel (accent), the
  * sync tab (phase, rowEnd), the sweep panel (iconOnly) and the native details of the
- * pre-validation modal and the drill-down drawer (danger, warn, plain). Tones and titles come in
+ * drill-down drawer (plain); 'tells' is Pre-Check's folds. Tones and titles come in
  * as props; no module is imported.
  */
 
@@ -130,19 +130,22 @@ export function DisclosureButton({
   )
 }
 
-export type DisclosureDetailsVariant = 'danger' | 'warn' | 'plain'
+export type DisclosureDetailsVariant = 'plain' | 'tells'
 
 export function DisclosureDetails({
   variant,
   summary,
+  note,
   count,
   open,
   children,
 }: {
   readonly variant: DisclosureDetailsVariant
-  /** 'danger', 'warn': wrapped in a bare span before the pill. 'plain': the summary's direct text. */
+  /** 'plain': the summary's direct text. */
   readonly summary: ReactNode
-  /** 'danger', 'warn': the pill. */
+  /** 'tells': small words after the summary. */
+  readonly note?: ReactNode
+  /** 'tells': the pill. */
   readonly count?: number
   readonly open?: boolean
   readonly children: ReactNode
@@ -157,19 +160,20 @@ export function DisclosureDetails({
       </details>
     )
   }
-  // `ListCard`'s look, for a list that folds: the colour is the strip's, the words stand on the card.
-  const { strip, chip } = LIST_STRIP[variant === 'danger' ? 'stop' : 'warn']
+  // `ListCard`'s look for a list that only tells: closed until asked for, with an arrow that says it opens.
   return (
-    <details open={open} className="border-border bg-card overflow-hidden rounded-xl border">
+    <details open={open} className="group border-border bg-card overflow-hidden rounded-xl border">
       <summary
-        className={`${strip} ${KIT_BODY} ${KIT_CARD_TITLE} text-foreground flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 [&::-webkit-details-marker]:hidden`}
+        className={`${LIST_STRIP.plain.strip} ${KIT_BODY} ${KIT_CARD_TITLE} text-foreground flex cursor-pointer list-none items-center gap-2 px-3 py-1.5 [&::-webkit-details-marker]:hidden`}
       >
+        <ChevronRight className="text-muted-foreground h-4 w-4 flex-none group-open:rotate-90" />
         <span>{summary}</span>
-        <Chip shape="pill" tone={chip} className="flex-none">
+        {note}
+        <Chip shape="pill" tone={LIST_STRIP.plain.chip} className="ml-auto flex-none">
           {count}
         </Chip>
       </summary>
-      {children}
+      <div className="divide-border border-border divide-y border-t">{children}</div>
     </details>
   )
 }

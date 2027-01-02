@@ -15,7 +15,13 @@ import type {
   ImpossibilityReport,
   ImpossibilityReportItem,
   EntirelyImpossibleMpCamper,
+  OpposedCamper,
+  OpposedRequests,
 } from '../services/solver'
+import { pairKey, pairsShown, type PreCheckActions } from '../hooks/usePreCheck'
+import { AllCamperRequestsModal } from './AllCamperRequestsModal'
+import { AgesRow, NoteRow, PairRow, SettledRow } from './preCheck/OpposedRows'
+import { NOTES_FOLD, warningSentence } from './preCheck/opposedWords'
 import { CamperNameButton } from './impossibility/CamperNameButton'
 import { camperActionHints, friendlyReasonLabel } from './impossibility/reasonHints'
 import { BunkRequestProvider } from '../providers/BunkRequestProvider'
@@ -73,7 +79,10 @@ interface PreValidationResultsModalProps {
     warnings: string[]
     statistics: ValidationStatistics
     impossibility_report: ImpossibilityReport
+    opposed_requests?: OpposedRequests
   }
+  /** What the window can do about the pairs it lists. Without it, it only lists them. */
+  actions?: PreCheckActions
   /**
    * CampMinder session id. Required so the click-through CamperDetailsPanel
    * can mount inside a session-scoped BunkRequestProvider — SessionHeader
@@ -82,65 +91,6 @@ interface PreValidationResultsModalProps {
    */
   sessionCmId: number
   sessionLookup: (cm_id: number) => string | undefined
-}
-
-// Parse warnings into structured data
-interface ParsedWarning {
-  type: 'conflict' | 'other'
-  names?: { requester: string; requested: string }
-  message: string
-}
-
-function parseWarnings(warnings: string[]): ParsedWarning[] {
-  return warnings.map((warning) => {
-    // Conflicting requests
-    const conflictMatch = warning.match(/(.+?) has conflicting requests for (.+?) \(both/)
-    if (conflictMatch?.[1] && conflictMatch[2]) {
-      return {
-        type: 'conflict' as const,
-        names: {
-          requester: conflictMatch[1].replace(/\s*\(\d+\)$/, ''),
-          requested: conflictMatch[2].replace(/\s*\(\d+\)$/, ''),
-        },
-        message: warning,
-      }
-    }
-
-    return {
-      type: 'other' as const,
-      message: warning.replace(/\s*\(\d+\)/g, '').replace(/camper \d+/g, 'a camper'),
-    }
-  })
-}
-
-function EntirelyImpossibleMpSection({
-  campers,
-  onSelectCamper,
-}: {
-  campers: EntirelyImpossibleMpCamper[]
-  onSelectCamper: (id: string) => void
-}) {
-  if (campers.length === 0) return null
-  return (
-    <DisclosureDetails
-      variant="danger"
-      open
-      summary={<>{campers.length} camper(s) will get zero parent requests honored</>}
-      count={campers.length}
-    >
-      <div className="divide-border border-border divide-y border-t">
-        {campers.map((c) => (
-          <div key={c.cm_id} className="text-foreground px-3 py-2 text-sm">
-            <div className="font-medium">
-              <CamperNameButton cmId={c.cm_id} name={c.name} onSelect={onSelectCamper} /> (
-              {c.gender}) · {formatGradeOrdinal(c.grade)}
-            </div>
-            <div className={KIT_POPEN_TEXT}>{camperActionHints(c.reason_codes)}</div>
-          </div>
-        ))}
-      </div>
-    </DisclosureDetails>
-  )
 }
 
 function requestVerb(requestType: string): string {
@@ -244,17 +194,6 @@ function renderSubtext(
         <div className={KIT_POPEN_TEXT}>Requested friend isn&rsquo;t enrolled in this session</div>
       )
 
-    case 'self_conflict': {
-      const conflictingType = item.detail?.['conflicting_type'] as string | undefined
-      const conflictingVerb = conflictingType ? requestVerb(conflictingType) : 'do the opposite'
-      return r ? (
-        <div className={KIT_POPEN_TEXT}>
-          {verb} <RequesteeName r={r} onSelectCamper={onSelectCamper} /> ·{' '}
-          {formatGradeOrdinal(r.grade)} — also marked <strong>{conflictingVerb}</strong>
-        </div>
-      ) : null
-    }
-
     default:
       return r ? (
         <div className={KIT_POPEN_TEXT}>
@@ -265,61 +204,112 @@ function renderSubtext(
   }
 }
 
-function ImpossibilityItems({
-  items,
+/** A wish that can't come true, with every reason for it. */
+interface DeadWish {
+  item: ImpossibilityReportItem
+  reasons: string[]
+}
+
+/**
+ * Every impossible wish once. Two families of them are left out: those that only clash with the same family's own form
+ * (they stand in the pairs), and the dropdown's.
+ */
+function deadWishes(report: ImpossibilityReport): DeadWish[] {
+  const wishes = new Map<string, DeadWish>()
+  for (const [code, items] of Object.entries(report.by_reason)) {
+    if (code === 'self_conflict') continue
+    for (const item of items) {
+      // Defense-in-depth: filter immaterial rows from the age-pref bucket
+      // even if the backend sends them (e.g. a regression at /solver/pre-validate).
+      // Backend already filters at Task 6 (commit 0e1f7de9); this guards the
+      // render layer so a future endpoint regression doesn't silently surface
+      // socialize_with rows as impossible age preferences (Group 65 #1537).
+      if (
+        code === 'age_pref_no_eligible_grade' &&
+        !isMaterialRequest({ source_field: item.source_field })
+      )
+        continue
+      const wish = wishes.get(item.request_id)
+      if (wish) wish.reasons.push(friendlyReasonLabel(code))
+      else wishes.set(item.request_id, { item, reasons: [friendlyReasonLabel(code)] })
+    }
+  }
+  return [...wishes.values()]
+}
+
+/** Nothing to do before a run: Optimize leaves these out. Closed, with how many campers have no other wish. */
+function DeadWishesFold({
+  wishes,
+  noOther,
   sessionLookup,
   onSelectCamper,
 }: {
-  items: ImpossibilityReportItem[]
+  wishes: DeadWish[]
+  /** Campers none of whose parent requests can be honored. */
+  noOther: EntirelyImpossibleMpCamper[]
   sessionLookup: (cm_id: number) => string | undefined
   onSelectCamper: (id: string) => void
 }) {
+  if (wishes.length === 0) return null
+  const named = new Map(noOther.map((camper) => [camper.cm_id, camper]))
+  const last = new Set(
+    wishes.map(({ item }) => item.requester.cm_id).filter((cmId) => named.has(cmId))
+  ).size
   return (
-    <div className="divide-border border-border divide-y border-t">
-      {items.map((item) => (
-        // Composite key — a request can appear in multiple by_reason buckets
-        // after the multi-reason fix; this component receives one bucket's
-        // items so request_id is unique here, but include reason_code for
-        // safety when callers later flatten.
-        <div
-          key={`${item.request_id}-${item.reason_code}`}
-          className="text-foreground px-3 py-2 text-sm"
-        >
-          <div className="font-medium">
-            <CamperNameButton
-              cmId={item.requester.cm_id}
-              // Off-roster requester (kindred#2689): name is absent, so fall
-              // back to a "#<cm_id>" identifier — the same precedent
-              // RequestReviewPanel.tsx:671,957 uses for an unresolved requester.
-              name={item.requester.name ?? `#${item.requester.cm_id}`}
-              onSelect={onSelectCamper}
-            />{' '}
-            {/* Gender is absent for an off-roster requester, and an empty "()"
-                is debris — drop the parenthetical rather than render it hollow.
-                The grade says "?" via the shared helper. kindred#2692 scan. */}
-            {item.requester.gender ? `(${item.requester.gender}) ` : ''}·{' '}
-            {formatGradeOrdinal(item.requester.grade)}
+    <DisclosureDetails
+      variant="tells"
+      summary="Wishes that can't come true"
+      note={
+        last > 0 && (
+          <span className={`${KIT_STOP_INK} text-xs font-medium`}>
+            {last === 1 ? '1 camper has no other' : `${String(last)} campers have no other`}
+          </span>
+        )
+      }
+      count={wishes.length}
+    >
+      {wishes.map(({ item, reasons }) => {
+        const camper = named.get(item.requester.cm_id)
+        return (
+          <div
+            key={item.request_id}
+            className="text-foreground grid grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_170px_96px] items-baseline gap-x-3 px-4 py-1.5 text-sm"
+          >
+            <div className="font-medium">
+              <CamperNameButton
+                cmId={item.requester.cm_id}
+                // Off-roster requester (kindred#2689): name is absent, so fall
+                // back to a "#<cm_id>" identifier — the same precedent
+                // RequestReviewPanel.tsx:671,957 uses for an unresolved requester.
+                name={item.requester.name ?? `#${item.requester.cm_id}`}
+                onSelect={onSelectCamper}
+              />{' '}
+              {/* Gender is absent for an off-roster requester, and an empty "()"
+                  is debris — drop the parenthetical rather than render it hollow.
+                  The grade says "?" via the shared helper. kindred#2692 scan. */}
+              {item.requester.gender ? `(${item.requester.gender}) ` : ''}·{' '}
+              {formatGradeOrdinal(item.requester.grade)}
+            </div>
+            <div>
+              {renderSubtext(item, sessionLookup, onSelectCamper)}
+              {camper && <div className={KIT_SMALL}>{camperActionHints(camper.reason_codes)}</div>}
+            </div>
+            <span className="text-muted-foreground">{reasons.join(', ')}</span>
+            <span className={`${KIT_STOP_INK} text-right text-xs font-medium`}>
+              {camper && 'no other wish'}
+            </span>
           </div>
-          {renderSubtext(item, sessionLookup, onSelectCamper)}
-        </div>
-      ))}
-    </div>
+        )
+      })}
+    </DisclosureDetails>
   )
 }
 
-// Conflict warning card
-function ConflictCard({ names }: { names: { requester: string; requested: string } }) {
+function StopLine({ children }: { children: string }) {
   return (
-    <div className={`${KIT_WARN_LINE} flex items-center gap-2 p-2.5`}>
-      <Zap className={`${KIT_WARN_INK} h-4 w-4 flex-shrink-0`} />
-      <div className="flex min-w-0 items-center gap-1.5 text-sm">
-        <span className="text-foreground truncate font-medium">{names.requester}</span>
-        <span className="text-muted-foreground text-xs">⇄</span>
-        <span className="text-foreground truncate font-medium">{names.requested}</span>
-      </div>
-      <span className={`${KIT_WARN_INK} ml-auto text-xs font-semibold whitespace-nowrap`}>
-        conflict
-      </span>
+    <div className={`${KIT_STOP_LINE} flex items-center gap-2 p-2.5`}>
+      <Zap className={`${KIT_STOP_INK} h-4 w-4 flex-shrink-0`} />
+      <span className="text-foreground text-sm">{children}</span>
     </div>
   )
 }
@@ -328,6 +318,7 @@ export default function PreValidationResultsModal({
   isOpen,
   onClose,
   results,
+  actions,
   sessionCmId,
   sessionLookup,
 }: PreValidationResultsModalProps) {
@@ -335,34 +326,72 @@ export default function PreValidationResultsModal({
   const [showDetails, setShowDetails] = useState(false)
   const [selectedCamperId, setSelectedCamperId] = useState<string | null>(null)
 
-  const { valid, errors, warnings, statistics, impossibility_report } = results
+  const [openRequests, setOpenRequests] = useState<{
+    camper: OpposedCamper
+    requestId: string | null
+  } | null>(null)
 
-  const parsedWarnings = useMemo(() => parseWarnings(warnings), [warnings])
+  const { valid, errors, warnings, statistics, impossibility_report, opposed_requests } = results
 
-  const hasIssues =
-    errors.length > 0 || warnings.length > 0 || impossibility_report.total_impossible > 0
-  const showSuccess = valid && !hasIssues
+  const settled = actions?.settled ?? []
+  const rows = pairsShown(opposed_requests?.pairs ?? [], settled)
+  const pairs = rows.filter(({ pair }) => pair.to_settle)
+  const notes = rows.filter(({ pair }) => !pair.to_settle)
+  const ages = opposed_requests?.ages ?? []
+  const wishes = useMemo(() => deadWishes(impossibility_report), [impossibility_report])
+
+  // Only these wait for somebody. A note, an age and a wish that can't come true are for knowing: Optimize runs the same.
+  const toSettle = pairs.filter(({ done }) => !done).length
+  const toReview = errors.length + warnings.length + toSettle
+  const isReady = valid && toReview === 0
+  const isWarned =
+    isReady && settled.some(({ pair, answer }) => warningSentence(pair, answer) !== null)
+  const isEmpty = isReady && rows.length + ages.length + wishes.length === 0
 
   const requestRate =
     statistics.total_campers > 0
       ? Math.round((statistics.campers_with_requests / statistics.total_campers) * 100)
       : 0
 
-  // Group warnings by type for cleaner display
-  const conflictWarnings = parsedWarnings.filter((w) => w.type === 'conflict')
-  const otherWarnings = parsedWarnings.filter((w) => w.type === 'other')
-
-  const toReview = errors.length + warnings.length + impossibility_report.total_impossible
+  const head = (): { title: string; words: string } => {
+    if (!isReady)
+      return toReview === toSettle && valid
+        ? {
+            title: `${String(toSettle)} ${toSettle === 1 ? 'pair' : 'pairs'} to settle`,
+            words: 'Asked for and kept apart at the same time',
+          }
+        : {
+            title: 'Heads Up',
+            words: `${String(toReview)} thing${toReview !== 1 ? 's' : ''} to review`,
+          }
+    if (isWarned)
+      return {
+        title: 'Ready to Run, with a warning',
+        words: 'See the line under the pair you settled',
+      }
+    if (isEmpty) return { title: 'Ready to Run!', words: 'All requests look good' }
+    return {
+      title: 'Ready to Run!',
+      words: [
+        settled.length > 0
+          ? `${String(settled.length)} ${settled.length === 1 ? 'pair' : 'pairs'} settled`
+          : 'Nothing to settle',
+        ...(wishes.length > 0
+          ? [`${String(wishes.length)} ${wishes.length === 1 ? 'wish' : 'wishes'} can't come true`]
+          : []),
+      ].join(', '),
+    }
+  }
+  const { title, words } = head()
+  const isGood = isReady && !isWarned
   const headerContent = (
     <DialogHead
       titleId={titleId}
-      title={showSuccess ? 'Ready to Run!' : 'Heads Up'}
-      icon={showSuccess ? CheckCircle2 : AlertTriangle}
-      tone={showSuccess ? 'ok' : 'warn'}
+      title={title}
+      icon={isGood ? CheckCircle2 : AlertTriangle}
+      tone={isGood ? 'ok' : 'warn'}
     >
-      {showSuccess
-        ? 'All requests look good'
-        : `${String(toReview)} thing${toReview !== 1 ? 's' : ''} to review`}
+      {words}
     </DialogHead>
   )
 
@@ -377,11 +406,31 @@ export default function PreValidationResultsModal({
 
   const footerContent = (
     <div className="bg-muted/30 border-border/50 flex justify-end gap-2 border-t px-5 py-4">
-      <button onClick={onClose} className={showSuccess ? KIT_BTN : KIT_BTN2}>
-        {showSuccess ? 'Got it!' : 'Close'}
+      <button onClick={onClose} className={isReady ? KIT_BTN : KIT_BTN2}>
+        {isReady ? 'Got it!' : 'Close'}
       </button>
     </div>
   )
+
+  const openCamper =
+    actions &&
+    ((camper: OpposedCamper, requestId: string | null) => setOpenRequests({ camper, requestId }))
+  const pairList = (list: typeof rows, Row: typeof PairRow | typeof NoteRow) =>
+    list.map(({ pair, done }) =>
+      done && actions ? (
+        <SettledRow key={pairKey(pair)} done={done} actions={actions} />
+      ) : (
+        <Row
+          key={pairKey(pair)}
+          pair={pair}
+          year={actions?.year ?? 0} // without a season every day has its year
+          actions={actions}
+          onOpen={openCamper}
+        />
+      )
+    )
+  // Notes against notes have no form to follow.
+  const allAgainstForms = notes.every(({ pair }) => pair.code === 'likely_together')
 
   return (
     <Modal
@@ -390,7 +439,8 @@ export default function PreValidationResultsModal({
       header={headerContent}
       footer={footerContent}
       ariaLabelledBy={titleId}
-      size="md"
+      // The words of a pair, and a wish with its reason, don't fit in the small window.
+      size={rows.length + ages.length + wishes.length > 0 ? 'xl' : 'md'}
       noPadding
       scrollable
     >
@@ -417,99 +467,79 @@ export default function PreValidationResultsModal({
         </div>
       </div>
 
-      {/* Issues Display - Visual cards instead of text */}
-      {hasIssues && (
-        <div className="max-h-72 space-y-3 overflow-y-auto px-5 py-4">
-          {errors.length > 0 && (
-            <div className="space-y-2">
-              {errors.map((err, i) => (
-                <div key={i} className={`${KIT_STOP_LINE} flex items-center gap-2 p-2.5`}>
-                  <Zap className={`${KIT_STOP_INK} h-4 w-4 flex-shrink-0`} />
-                  <span className="text-foreground text-sm">{err}</span>
-                </div>
-              ))}
+      {isEmpty && !actions?.recheckFailed ? (
+        <>
+          <EmptyPanel
+            frame={false}
+            icon={Sparkles}
+            title="No conflicts found. The optimizer should find a solution."
+          />
+          <div className="px-5 py-4">
+            <div
+              className={`rounded-lg border border-[color-mix(in_oklab,var(--color-primary)_35%,var(--color-border))] p-4 ${KIT_OK_BG} ${KIT_OK_INK}`}
+            >
+              <CheckCircle2 className="mr-2 inline-block h-5 w-5" />
+              No impossible requests found for this scenario.
             </div>
-          )}
+          </div>
+        </>
+      ) : (
+        <div className="space-y-3 px-5 py-4">
+          {actions?.recheckFailed && <StopLine>{actions.recheckFailed}</StopLine>}
+          {errors.map((err, i) => (
+            <StopLine key={i}>{err}</StopLine>
+          ))}
+          {warnings.map((warning, i) => (
+            <div key={i} className={`${KIT_WARN_LINE} flex items-center gap-2 p-2.5`}>
+              <AlertTriangle className={`${KIT_WARN_INK} h-4 w-4 flex-shrink-0`} />
+              <span className="text-foreground text-sm">
+                {warning.replace(/\s*\(\d+\)/g, '').replace(/camper \d+/g, 'a camper')}
+              </span>
+            </div>
+          ))}
 
-          {/* Conflict warnings - compact cards */}
-          {conflictWarnings.length > 0 && (
-            <div className="space-y-1.5">
-              <h3 className={KIT_CARD_HEADING}>Conflicting Requests</h3>
-              {conflictWarnings.map((w, i) => w.names && <ConflictCard key={i} names={w.names} />)}
-            </div>
+          {pairs.length > 0 && (
+            <section>
+              <h3 className={`${KIT_CARD_HEADING} mb-1.5`}>Together or apart?</h3>
+              <div className="divide-border border-border bg-card divide-y overflow-hidden rounded-xl border">
+                {pairList(pairs, PairRow)}
+              </div>
+            </section>
           )}
-
-          {/* Other warnings */}
-          {otherWarnings.length > 0 && (
-            <div className="space-y-1.5">
-              {otherWarnings.map((w, i) => (
-                <div key={i} className={`${KIT_WARN_LINE} flex items-center gap-2 p-2.5`}>
-                  <AlertTriangle className={`${KIT_WARN_INK} h-4 w-4 flex-shrink-0`} />
-                  <span className="text-foreground text-sm">{w.message}</span>
-                </div>
+          {notes.length > 0 && (
+            <DisclosureDetails
+              variant="tells"
+              summary={
+                allAgainstForms ? "A note against a family's form" : 'Kept apart only by a note'
+              }
+              note={
+                allAgainstForms && (
+                  <span className="text-muted-foreground text-xs font-normal">{NOTES_FOLD}</span>
+                )
+              }
+              count={notes.length}
+            >
+              {pairList(notes, NoteRow)}
+            </DisclosureDetails>
+          )}
+          {ages.length > 0 && (
+            <DisclosureDetails variant="tells" summary="Older against younger" count={ages.length}>
+              {ages.map((one) => (
+                <AgesRow key={one.camper.cm_id} ages={one} onOpen={openCamper} />
               ))}
-            </div>
+            </DisclosureDetails>
           )}
+          <DeadWishesFold
+            wishes={wishes}
+            noOther={impossibility_report.mp_campers_entirely_impossible ?? []}
+            sessionLookup={sessionLookup}
+            onSelectCamper={setSelectedCamperId}
+          />
         </div>
       )}
 
-      {/* Success state message */}
-      {!hasIssues && (
-        <EmptyPanel
-          frame={false}
-          icon={Sparkles}
-          title="No conflicts found. The optimizer should find a solution."
-        />
-      )}
-
-      {/* Impossibility Report — staff view */}
-      <div className="space-y-3 px-5 py-4">
-        <EntirelyImpossibleMpSection
-          campers={impossibility_report.mp_campers_entirely_impossible ?? []}
-          onSelectCamper={setSelectedCamperId}
-        />
-        {impossibility_report.total_impossible === 0 ? (
-          <div
-            className={`rounded-lg border border-[color-mix(in_oklab,var(--color-primary)_35%,var(--color-border))] p-4 ${KIT_OK_BG} ${KIT_OK_INK}`}
-          >
-            <CheckCircle2 className="mr-2 inline-block h-5 w-5" />
-            No impossible requests found for this scenario.
-          </div>
-        ) : (
-          <>
-            {Object.entries(impossibility_report.by_reason).map(([code, items]) => {
-              // Defense-in-depth: filter immaterial rows from the age-pref bucket
-              // even if the backend sends them (e.g. a regression at /solver/pre-validate).
-              // Backend already filters at Task 6 (commit 0e1f7de9); this guards the
-              // render layer so a future endpoint regression doesn't silently surface
-              // socialize_with rows as impossible age preferences (Group 65 #1537).
-              const visibleItems =
-                code === 'age_pref_no_eligible_grade'
-                  ? items.filter((item) => isMaterialRequest({ source_field: item.source_field }))
-                  : items
-              if (visibleItems.length === 0) return null
-              return (
-                <DisclosureDetails
-                  key={code}
-                  variant="warn"
-                  open
-                  summary={friendlyReasonLabel(code)}
-                  count={visibleItems.length}
-                >
-                  <ImpossibilityItems
-                    items={visibleItems}
-                    sessionLookup={sessionLookup}
-                    onSelectCamper={setSelectedCamperId}
-                  />
-                </DisclosureDetails>
-              )
-            })}
-          </>
-        )}
-      </div>
-
       {/* Collapsible Details */}
-      {(impossibility_report.total_impossible > 0 || hasIssues) && (
+      {!isEmpty && (
         <div className="border-border/50 border-t">
           <button
             onClick={() => setShowDetails(!showDetails)}
@@ -573,6 +603,20 @@ export default function PreValidationResultsModal({
             </div>
           )}
         </div>
+      )}
+      {actions && openRequests && (
+        <AllCamperRequestsModal
+          isOpen
+          onClose={() => {
+            setOpenRequests(null)
+            // Approve and Decline are in there, and this window's answer is its own.
+            actions.recheck()
+          }}
+          requesterCmId={openRequests.camper.cm_id}
+          requesterName={openRequests.camper.name}
+          year={actions.year}
+          currentRequestId={openRequests.requestId}
+        />
       )}
       {/* CamperDetailsPanel calls useBunkRequestContext() unconditionally;
           SessionHeader (where the Pre-Check button lives) sits outside
