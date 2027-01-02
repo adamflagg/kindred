@@ -161,6 +161,22 @@ async def test_forecast_of_the_cancelled_session_and_a_kind_shows_no_loss(other_
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("picked", [Picked(), Picked(lengths=["1-week", "3-week"])])
+async def test_a_session_that_did_not_run_this_year_compares_nothing(other_camp: Any, picked: Picked) -> None:
+    """CampMinder dropped this year's Session 2, which has nobody in it: that is no session to compare with."""
+    repo = other_camp({2024: {TASTE: 0, FIRST: 40}, 2025: {TASTE: 100, SECOND: 0}}, left=0, waiting=0)
+    repo._conn.execute("UPDATE camp_sessions SET retired_at = ? WHERE cm_id = ?", (CANCELLED, SECOND))
+    page = await ForecastService(repo).calculate_forecast(year=2025, session_types=CAMP, picked=picked, today=OVER)
+    assert page.lengths is not None
+    assert page.lengths.total is not None
+    for total in (page.grand_total, page.section_totals["camp"], page.lengths.total):
+        assert (total.enrolled, total.prior_year_count, total.participants_vs_prior_year) == (100, 40, None)
+    fill = await TodayService(repo).session_fill(2025, CAMP, picked=picked, today=LIVE)
+    assert fill.total is not None
+    assert (fill.total.prior, fill.total.compared_enrolled) == (40, None)
+
+
+@pytest.mark.asyncio
 async def test_forecast_still_counts_a_session_not_offered_beside_one_that_compares(other_camp: Any) -> None:
     camp = other_camp({2024: {TASTE: 0, FIRST: 40, SECOND: 50}, 2025: {TASTE: 100, SECOND: 55}})
     page = await ForecastService(camp).calculate_forecast(year=2025, session_types=CAMP, today=OVER)

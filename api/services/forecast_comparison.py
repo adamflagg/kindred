@@ -408,8 +408,9 @@ def apart_enrolled(rows: Iterable[SessionForecast], sessions: Mapping[int, Any],
 
 def nothing_compared(rows: Iterable[SessionForecast], sessions: Mapping[int, Any], prior: PriorSeason | None) -> bool:
     """Whether last year cancelled every session of these ``rows``. Then a total of theirs has no change: what last
-    year ran and nobody offers now is no loss either, with nothing to compare it with (``nothing_left``, for one view)."""
-    here = [r for r in rows if r.parent_cm_id is None]
+    year ran and nobody offers now is no loss either, with nothing to compare it with (``nothing_left``, for one view).
+    A session CampMinder no longer returns, with nobody in it, did not run."""
+    here = [r for r in rows if r.parent_cm_id is None and (r.enrolled or not is_retired(sessions.get(r.session_cm_id)))]
     return prior is not None and bool(here) and all(prior.apart(r, sessions) for r in here)
 
 

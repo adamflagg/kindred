@@ -1191,6 +1191,28 @@ describe('Forecast beside a season that cancelled a session (owner, Jan 1, 2027)
     expect(every.filter((text) => /[-−]\d/.test(text))).toEqual([])
   })
 
+  it.each([
+    ['nothing else compares', null, "nothing to compare, less 1 week's 40 with no match."],
+    ['another length compares', 10, "+50, less 1 week's 40 with no match, make +10."],
+  ])('says what a length it cancelled took off the total: %s', async (_when, change, line) => {
+    const [week, two] = thirdSeason.lengths!.rows
+    const starter = { prior_sessions: [{ name: 'Starter Camp', count: 40 }], prior_year_count: 40 }
+    show({
+      ...thirdSeason,
+      lengths: {
+        rows: [{ ...week!, ...starter }, ...(change === null ? [] : [two!])],
+        total: length({
+          length: null,
+          enrolled: change === null ? 100 : 1100,
+          prior_year_count: change === null ? 40 : 990,
+          participants_vs_prior_year: change,
+        }),
+      },
+    })
+    await lengthTable()
+    expect(screen.getByTestId('forecast-length-notes')).toHaveTextContent(`At Camp: ${line}`)
+  })
+
   it('writes no loss into the files either', async () => {
     show(nothingLeft())
     await csvNames()

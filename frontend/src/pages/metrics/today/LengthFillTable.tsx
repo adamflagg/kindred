@@ -80,7 +80,7 @@ export function LengthFillTable({
     const onlyCancelled = r.cancelled !== '' && r.prior === null && r.apart === r.enrolled
     if (r.ran && (r.prior !== null || onlyCancelled))
       return (
-        <SameDay now={r.enrolled - r.apart} prior={r.prior} parts={r.priorParts} data={data}>
+        <SameDay now={r.compared} prior={r.prior} parts={r.priorParts} data={data}>
           {line}
         </SameDay>
       )

@@ -18,7 +18,7 @@ import type {
   ForecastResponse,
 } from '../../../types/forecast'
 import { countedWith } from '../../../utils/countedWith'
-import { nothingButLosses } from '../../../utils/lengthComparisonData'
+import { lessNoMatch, nothingButLosses } from '../../../utils/lengthComparisonData'
 import { formatCount } from '../../../utils/numberFormat'
 import type { SortValue } from '../../../utils/tableSort'
 import {
@@ -244,9 +244,16 @@ function totalNote(
 ): ReactNode {
   const label = <Term>{picked ? 'Total' : 'At Camp'}</Term>
   const losses = rows.filter((r) => !r.sessions.length && (r.prior_year_count ?? 0) > 0)
+  // Run this year only in sessions last year cancelled, and last year in others: a dash on its line
+  const unmatched = rows.filter(
+    (r) =>
+      r.sessions.length > 0 && r.participants_vs_prior_year == null && (r.prior_year_count ?? 0) > 0
+  )
+  const named = (found: readonly ForecastLengthRow[]) =>
+    found.map((r) => [r.length ?? '', r.prior_year_count ?? 0] as const)
   if (total.participants_vs_prior_year == null) {
     // Last year cancelled all this year offers: what it ran beside that is no loss
-    const gone = losses.map((r) => [r.length ?? '', r.prior_year_count ?? 0] as const)
+    const gone = named([...losses, ...unmatched])
     return gone.length > 0 && comparesNothing(total) ? (
       <>
         {label}: {nothingButLosses(gone)}.
@@ -260,7 +267,7 @@ function totalNote(
       enrolled: r.enrolled - cancelledLastYear(r).reduce((n, s) => n + s.count, 0),
     }))
     .filter((r) => r.enrolled > 0)
-  if (!gains.length && !losses.length) return null
+  if (!gains.length && !losses.length && !unmatched.length) return null
   const parts = [
     andList(
       rows.flatMap((r) =>
@@ -272,6 +279,7 @@ function totalNote(
       (r) =>
         `less ${lengthWords(r.length)}' ${formatCount(r.prior_year_count)} that ${String(year)} doesn't run`
     ),
+    ...named(unmatched).map(lessNoMatch),
   ].filter(Boolean)
   return (
     <>

@@ -319,6 +319,8 @@ export interface LengthFillRow {
   /** Its sessions last year cancelled, by name, and their campers: in `enrolled`, and in no change. */
   readonly cancelled: string
   readonly apart: number
+  /** This year's side of its change; null when last year cancelled all of its sessions: no change, whatever `prior` is. */
+  readonly compared: number | null
 }
 
 export interface LengthFill {
@@ -370,12 +372,14 @@ export function lengthFill(data: {
     )
     const goalNamed =
       noGoal.length < here.length || noGoal.some((r) => (r.goal_missing?.length ?? 0) > 0)
+    const enrolled = sum(here.map((r) => r.enrolled))
+    const apart = sum(gone.map((r) => r.enrolled))
     return {
       length: l.length,
       name: l.length === 'unknown' ? 'No dates set' : lengthPhrase(l.length),
       ran: here.length > 0,
       sessions: names.join(' · '),
-      enrolled: sum(here.map((r) => r.enrolled)),
+      enrolled,
       max: whole(here.map((r) => r.max)),
       goal: whole(here.map((r) => r.goal)),
       maxGap: maxGap(maxNamed ? waitsOnMax : []),
@@ -388,17 +392,17 @@ export function lengthFill(data: {
         year - 1
       ).join(' · '),
       cancelled: andList(gone.map(short)),
-      apart: sum(gone.map((r) => r.enrolled)),
+      apart,
+      compared: gone.length > 0 && gone.length === here.length ? null : enrolled - apart,
     }
   })
   const ran = rows.flatMap((r) => (r.prior === null ? [] : [r.prior]))
   const fill = fillTotal(scopeRows(camp, false, types, year))
   const total = {
     ...fill,
-    compared:
-      camp.length > 0 && camp.every((r) => isApart(data.not_compared, r))
-        ? null
-        : fill.enrolled - sum(rows.map((r) => r.apart)),
+    compared: rows.every((r) => !r.ran || r.compared === null)
+      ? null
+      : fill.enrolled - sum(rows.map((r) => r.apart)),
     prior: ran.length ? sum(ran) : null,
   }
   const picked = data.durations ?? []
@@ -418,15 +422,18 @@ function lengthNote(
 ): string | null {
   const gains = rows.filter((r) => r.prior === null && r.enrolled > r.apart)
   const losses = rows.filter((r) => !r.ran && (r.prior ?? 0) > 0)
-  if (prior === null || gains.length + losses.length === 0) return null
-  const lost = losses.map((r) => [r.length, r.prior ?? 0] as const)
-  if (compared === null) return `${nothingButLosses(lost)}.`
+  const unmatched = rows.filter((r) => r.ran && r.compared === null && (r.prior ?? 0) > 0)
+  if (prior === null || gains.length + losses.length + unmatched.length === 0) return null
+  const named = (found: readonly LengthFillRow[]) =>
+    found.map((r) => [r.length, r.prior ?? 0] as const)
+  if (compared === null) return `${nothingButLosses(named([...losses, ...unmatched]))}.`
   return `${lengthSum({
     changes: rows.flatMap((r) =>
-      r.ran && r.prior !== null ? [r.enrolled - r.apart - r.prior] : []
+      r.ran && r.prior !== null && r.compared !== null ? [r.compared - r.prior] : []
     ),
     gains: gains.map((r) => [r.length, r.enrolled - r.apart]),
-    losses: lost,
+    losses: named(losses),
+    unmatched: named(unmatched),
     year,
     total: compared - prior,
   })}.`

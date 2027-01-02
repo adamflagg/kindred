@@ -198,6 +198,8 @@ class Seasons:
 
 def summer(**total: Any) -> ForecastResponse:
     grand = {"enrolled": 100, "waitlisted": 5, "prior_year_count": 90, "two_year_prior_count": 80, **total}
+    if grand["prior_year_count"] is not None:  # as Forecast answers; None beside a figure says nothing compares
+        grand.setdefault("participants_vs_prior_year", grand["enrolled"] - grand["prior_year_count"])
     return ForecastResponse(
         year=2027,
         sessions=[],
@@ -853,12 +855,14 @@ class TestACancelledProgram:
         everyone = page.all_programs  # summer still compares, so there the 6 count as ever: 100 - 90 - 6
         assert (everyone.enrolled, everyone.prior_year_count, everyone.participants_vs_prior_year) == (103, 96, 4)
 
-        camp = SessionForecast(
-            session_cm_id=CAMP_SESSION, session_name="Session 1", session_type="main", enrolled=100, waitlisted=0
+        camp, empty = (
+            SessionForecast(session_cm_id=sid, session_name=name, session_type="main", enrolled=n, waitlisted=0)
+            for sid, name, n in ((CAMP_SESSION, "Session 1", 100), (CAMP_SESSION + 1, "Session 2", 0))
         )
         told = ApartSession(cm_id=CAMP_SESSION, name="Session 1", session_type="main", campers=100)
-        cancelled = summer().model_copy(
-            update={"sessions": [camp], "not_compared": {"camp": NotCompared(this_year=[told])}}
+        # Summer's own total has no change; Session 2 is one CampMinder dropped, with nobody in it
+        cancelled = summer(participants_vs_prior_year=None).model_copy(
+            update={"sessions": [camp, empty], "not_compared": {"camp": NotCompared(this_year=[told])}}
         )
         everyone = (await seasons.programs(summer=cancelled)).all_programs
         assert (everyone.enrolled, everyone.prior_year_count, everyone.participants_vs_prior_year) == (103, 96, None)
