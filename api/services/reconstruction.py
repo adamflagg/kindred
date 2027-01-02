@@ -9,20 +9,19 @@ view) are counted in ``applications.py``.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Collection, Iterable
+from collections.abc import Iterable
 from datetime import date
 from typing import Any
 
 from api.services.camp_calendar import pacific_day
 from api.utils.session_metrics import get_session_from_expand
 
-# Who left: what Registration > Cancellations (by name) and Trends > Cancellations (by id) both count
+# Who left, by id and by name: every page that counts cancellations or spots given up. A dismissed camper is one of them,
+# enrolled until that day like the others (owner, 2027-01-01)
 LEFT_STATUSES: dict[int, str] = {32: "cancelled", 256: "withdrawn", 64: "dismissed"}
 
-# Who was enrolled on a past day: a record in one of these held a spot at some time. Dismissed is not one, on purpose:
-# no page counts a dismissed camper as enrolled on any day (docs/architecture/campminder-date-fields.md)
-ENROLLMENT_STATUSES: set[int] = {2, 32, 256}  # enrolled, cancelled, withdrawn
-CANCELLATION_STATUSES: set[int] = {32, 256}  # cancelled, withdrawn
+# Who was enrolled on a past day: a record in one of these held a spot at some time
+ENROLLMENT_STATUSES: set[int] = {2, *LEFT_STATUSES}
 
 
 def parse_date_only(value: str) -> str:
@@ -90,23 +89,19 @@ class _Stretch:
         return getattr(self._record, name)
 
 
-def people_once(
-    attendees: list[Any], row_of: dict[int, int], left: Collection[int] = CANCELLATION_STATUSES
-) -> list[Any]:
+def people_once(attendees: list[Any], row_of: dict[int, int]) -> list[Any]:
     """Attendee records rebuilt as one stretch per person per row (#3550).
 
     A row is one program (``lineage_row_map``: its parts, and AG cabins on their parent's row). Moving within it is no
     cancellation (owner ruling: "moving within TLI does not count as a cancel"), so a person's records on a row become
     ONE: registered on their earliest registration on any of its sessions, and cancelled on their last cancellation
     there only when they hold no enrolled record on it. Other statuses pass through; rebuilding ignores them.
-
-    ``left``: the statuses that count as left. Trends > Cancellations passes ``LEFT_STATUSES``.
     """
     groups: dict[tuple[int, int], list[Any]] = defaultdict(list)
     rest: list[Any] = []
     for att in attendees:
         status = getattr(att, "status_id", 0) or 0
-        key = row_key(att, row_of) if status in ENROLLMENT_STATUSES or status in left else None
+        key = row_key(att, row_of) if status in ENROLLMENT_STATUSES else None
         if key is None:
             rest.append(att)
         else:
@@ -117,8 +112,8 @@ def people_once(
 
     kept: list[Any] = []
     for records in groups.values():
-        enrolled = [r for r in records if (getattr(r, "status_id", 0) or 0) not in left]
-        # Still enrolled: the earliest registered enrolled record; left: the last cancelled record
+        enrolled = [r for r in records if (getattr(r, "status_id", 0) or 0) not in LEFT_STATUSES]
+        # Still enrolled: the earliest registered enrolled record; left: the last one left
         record = min(enrolled, key=registered) if enrolled else max(records, key=lambda r: cancelled_day(r) or date.min)
         if len(records) == 1:
             kept.append(record)

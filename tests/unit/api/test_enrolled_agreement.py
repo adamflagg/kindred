@@ -95,9 +95,11 @@ def _served(records: Records) -> Any:
     return repo
 
 
-async def _per_session(year: int, day: int) -> dict[str, dict[int, int | None]]:
+async def _per_session(
+    year: int, day: int, season: Callable[[int], list[Any]] = _season
+) -> dict[str, dict[int, int | None]]:
     """Each page's count for ``year``, looked at on 2027's registration day ``day``."""
-    repo, today = _served({2027: _season(2027), 2026: _season(2026)}), STARTS[2027] + timedelta(days=day)
+    repo, today = _served({2027: season(2027), 2026: season(2026)}), STARTS[2027] + timedelta(days=day)
     live = year == 2027
     fill = await TodayService(repo).session_fill(2027, CAMP, today=today)
     overview = await RegistrationService(repo).calculate_registration(
@@ -335,3 +337,87 @@ async def test_the_weeks_between_leaving_and_coming_back_are_one_count(day: int,
         "pace": pace.prior_years[0].at_current_point,
     } == {"today": enrolled, "forecast": enrolled, "pace": enrolled}
     assert pace.prior_year_cancelled_to_date[0].cancelled_at_current_week == 0
+
+
+def _of(*apps: Callable[[int], Any]) -> Callable[[int], list[Any]]:
+    """A season of these records only, on the season's own sessions."""
+
+    def season(year: int) -> list[Any]:
+        records = [app(year) for app in apps]
+        for record in records:
+            record.expand["session"] = SESSIONS[year][record.expand["session"].cm_id]
+        return records
+
+    return season
+
+
+def _undated(app: Any) -> Any:
+    app.enrollment_date = ""
+    return app
+
+
+WHO_LEFT = {
+    # Charged on day 1 (``CHARGES``), out of Session 1 in the evening of day 8
+    "after enrolling": lambda status: _of(lambda y: _evening(_app(4, 0, year=y, status_id=status), 8, y)),
+    "moved to another session first": lambda status: _of(
+        lambda y: _app(1, 0, 3, year=y, status_id=CANCELLED),
+        lambda y: _app(1, 3, 8, sid=S2, year=y, status_id=status),
+    ),
+    "moved inside the session first": lambda status: _of(
+        lambda y: _app(1, 0, 3, sid=AG, year=y, status_id=CANCELLED),
+        lambda y: _app(1, 3, 8, sid=S2, year=y, status_id=status),
+    ),
+    # Nobody ever charged them, so the day they applied stands in for the day they got a spot
+    "never charged": lambda status: _of(lambda y: _app(1, 2, 8, year=y, status_id=status)),
+    "on the day they applied": lambda status: _of(lambda y: _app(1, 2, 2, year=y, status_id=status)),
+    "no day known": lambda status: _of(lambda y: _undated(_app(4, 0, year=y, status_id=status))),
+}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status_id", [CANCELLED, WITHDRAWN, DISMISSED])
+@pytest.mark.parametrize(
+    ("how", "by_day"),
+    [
+        ("after enrolling", {0: (0, 0), 1: (1, 0), 7: (1, 0), 8: (0, 0), 9: (0, 0)}),
+        ("moved to another session first", {2: (1, 0), 3: (0, 1), 7: (0, 1), 8: (0, 0)}),
+        ("moved inside the session first", {2: (0, 1), 3: (0, 1), 7: (0, 1), 8: (0, 0)}),
+        ("never charged", {1: (0, 0), 2: (1, 0), 7: (1, 0), 8: (0, 0)}),
+        ("on the day they applied", {1: (0, 0), 2: (0, 0), 3: (0, 0)}),
+        ("no day known", {0: (0, 0), 1: (0, 0), 8: (0, 0)}),
+    ],
+)
+async def test_a_camper_who_left_was_enrolled_until_that_day(
+    how: str, by_day: dict[int, tuple[int, int]], status_id: int
+) -> None:
+    """Cancelled, withdrawn or dismissed alike (owner, Jan 1, 2027), last year on the same day. This year they are gone."""
+    season = WHO_LEFT[how](status_id)
+    for day, (session_1, session_2) in by_day.items():
+        assert await _per_session(2026, day, season) == {page: {S1: session_1, S2: session_2} for page in PAGES}, day
+    assert await _per_session(2027, 21, season) == {page: {S1: 0, S2: 0} for page in PAGES}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status_id", [CANCELLED, WITHDRAWN, DISMISSED])
+@pytest.mark.parametrize(("day", "left"), [(5, 0), (7, 0), (8, 1), (21, 1)])
+async def test_a_move_then_leaving_is_one_cancellation_on_the_day_they_left(
+    status_id: int, day: int, left: int
+) -> None:
+    """Out of Session 2's all-gender cabin into its other cabins on day 3, and out of the session on day 8."""
+    season = WHO_LEFT["moved inside the session first"](status_id)
+    counts = await _cancelled_per_session(2026, day, season)
+    assert {page: of_session[S2] for page, of_session in counts.items()} == dict.fromkeys(CANCELLED_PAGES, left)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status_id", [CANCELLED, WITHDRAWN, DISMISSED])
+@pytest.mark.parametrize("how", ["after enrolling", "moved to another session first", "moved inside the session first"])
+async def test_velocitys_cancelled_is_the_cancellations_pages(how: str, status_id: int) -> None:
+    """The spots given up on its Enrolled view, as Trends > Cancellations counts them: in all and by session."""
+    repo, today = _served({2027: WHO_LEFT[how](status_id)(2027)}), STARTS[2027] + timedelta(days=21)
+    ask: dict[str, Any] = {"session_types": CAMP, "today": today}
+    velocity = await VelocityService(repo).get_velocity(2027, **ask)
+    page = await VelocityService(repo).get_velocity(2027, metric="cancellation", **ask)
+    assert velocity.cancelled_to_date == page.cancelled_to_date == (2 if how == "moved to another session first" else 1)
+    gone = {row.session_cm_id: row.weekly[-1].enrolled for row in page.by_session}
+    assert {row.session_cm_id: sum(week.weekly_cancelled for week in row.weekly) for row in velocity.by_session} == gone

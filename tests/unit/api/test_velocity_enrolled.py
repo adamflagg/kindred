@@ -190,9 +190,9 @@ class TestWhoIsEnrolledOnADay:
         assert _applied(points) == {0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1}
         assert _enrolled(points) == {0: 0, 1: 0, 2: 0, 3: 1, 4: 1, 5: 1}
 
-    @pytest.mark.parametrize("status_id", [1, 4, 8, 16, 64])
+    @pytest.mark.parametrize("status_id", [1, 4, 8, 16])
     async def test_a_camper_without_a_confirmed_spot_never_counts(self, status_id: int) -> None:
-        """Cleared, waiting for approval, waitlisted, home from camp early, or dismissed: Session fill counts none of them."""
+        """Cleared, waiting for approval, waitlisted, or home from camp early: Session fill counts none of them."""
         last = (await _velocity([_app(1, 0, status_id=status_id)], on=5)).daily[-1]
         assert (last.gross_enrolled, last.enrolled, last.cancelled) == (1, 0, 0)
 
@@ -200,8 +200,10 @@ class TestWhoIsEnrolledOnADay:
         points = (await _velocity([_app(1, 0, 4)], on=5, charges={(1, S1): 2})).daily
         assert _enrolled(points) == {0: 0, 1: 0, 2: 1, 3: 1, 4: 1, 5: 1}
 
-    async def test_a_cancelled_camper_counts_from_their_first_charge_until_the_day_they_left(self) -> None:
-        result = await _velocity([_app(1, 0, 4, status_id=32)], on=5, charges={(1, S1): 1})
+    @pytest.mark.parametrize("status_id", [32, 256, 64])
+    async def test_a_camper_who_left_counts_from_their_first_charge_until_that_day(self, status_id: int) -> None:
+        """Cancelled, withdrawn or dismissed."""
+        result = await _velocity([_app(1, 0, 4, status_id=status_id)], on=5, charges={(1, S1): 1})
         assert _enrolled(result.daily) == {0: 0, 1: 1, 2: 1, 3: 1, 4: 0, 5: 0}
         assert [p.day_offset for p in result.daily if p.daily_enrolled] == [1]
         assert [p.day_offset for p in result.daily if p.daily_cancelled] == [4]

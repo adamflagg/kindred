@@ -99,7 +99,7 @@ the season, prior seasons are compared at their final. Two questions, one place 
   (owner, 2026-12-22): Forecast, Today, Overview, Geographic, Retention, Trends › Overview, Velocity's Enrolled view and
   Cancellations' "still attending". The office approves an application a day or more after the family applies, so
   counting by `effective_date` runs ahead. `fetch_by_day_enrolled` redates each record: enrolled now = the Pacific day of
-  `enrollment_date`, or of the first charge for that camper and session if earlier; cancelled or withdrawn = the first
+  `enrollment_date`, or of the first charge for that camper and session if earlier; cancelled, withdrawn or dismissed = the first
   charge, else `effective_date`, leaving on `enrollment_date`. The charge is the first positive `financial_transactions`
   row for the person and session (`fetch_first_charges`), whatever its category. `enrolled_on(records, day)` then splits
   them into enrolled and left, and refuses a record that was not redated. Redate BEFORE `people_once` or `read_season`:
@@ -274,7 +274,7 @@ Only the most recent ring has words; the line under the table says what a ring i
   pages together (`tests/unit/api/test_velocity_enrolled.py`).
 - **A program's row and the total:** a camper is one stretch per row (`people_once`), so a move within a program is not
   a cancellation, and Cancelled is Trends › Cancellations' figure (one dated after a finished season's last chart day
-  aside: see below; and a dismissed camper, who never counts as enrolled here, so gives up no spot). A camper enrolled in two parts of a program counts once
+  aside: see below). A camper enrolled in two parts of a program counts once
   on its row and twice in the total, as Session fill and Forecast add them up (`_further_places`). The days between
   leaving a session and joining it again come off Enrolled only (`_times_away`), except between a program's parts.
 - **Week by week** (`weekly_new`, `weekly_enrolled`, `weekly_cancelled`): New is applications in one view and newly
