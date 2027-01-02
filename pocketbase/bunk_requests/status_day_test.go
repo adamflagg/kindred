@@ -40,6 +40,10 @@ func TestStatusChangeKeepsItsDay(t *testing.T) {
 			change: func(r *core.Record) { r.Set("is_reciprocal", true) }, want: earlier,
 		},
 		{
+			name: "a writer that put its own metadata and left the status", stored: map[string]any{StatusDayKey: earlier},
+			change: func(r *core.Record) { r.Set("metadata", map[string]any{"merged_from": []string{"abc"}}) }, want: earlier,
+		},
+		{
 			name: "something else, never changed before", stored: map[string]any{"merged_from": []string{"abc"}},
 			change: func(r *core.Record) { r.Set("is_reciprocal", true) },
 		},

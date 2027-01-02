@@ -95,10 +95,18 @@ func wireHooks(app core.App) {
 	})
 }
 
-// keepStatusDay notes the moment on a request whose status this save changes.
+// keepStatusDay notes the moment on a request whose status this save changes, and keeps the one that is there when a
+// writer puts its own metadata in place of it.
 func keepStatusDay(r *core.Record) {
+	day := time.Now().UTC().Format(time.RFC3339)
 	if r.GetString("status") == r.Original().GetString("status") {
-		return
+		var before map[string]any
+		if err := r.Original().UnmarshalJSONField("metadata", &before); err != nil {
+			return
+		}
+		if day, _ = before[StatusDayKey].(string); day == "" {
+			return
+		}
 	}
 	metadata := map[string]any{}
 	if err := r.UnmarshalJSONField("metadata", &metadata); err != nil {
@@ -107,7 +115,10 @@ func keepStatusDay(r *core.Record) {
 	if metadata == nil { // stored as null
 		metadata = map[string]any{}
 	}
-	metadata[StatusDayKey] = time.Now().UTC().Format(time.RFC3339)
+	if metadata[StatusDayKey] == day {
+		return
+	}
+	metadata[StatusDayKey] = day
 	r.Set("metadata", metadata)
 }
 
