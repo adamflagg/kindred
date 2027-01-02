@@ -720,15 +720,25 @@ def money_on_cancelled_sessions(
     items: dict[str, RequestToPrice],
     priced: dict[str, PricedRequest],
     rules: AidRules | None,
+    requests: Mapping[str, RequestRecord],
+    shares: Mapping[str, Sequence[PayerShareRecord]],
     at: datetime | None = None,
 ) -> None:
     """Each request held because its session was cancelled, priced again knowing what CampMinder holds on it, in place:
     that money keeps counting (owner, 377). Every other request stays as priced. The live season, a past date (`at`)
-    and To place's preview all run it on the ledger they placed, before the grant hold and the clawback."""
+    and To place's preview all run it on the ledger they placed, before the grant hold and the clawback.
+
+    Aid the office entered for the family, naming no child, is on the account too, and no request takes it until staff
+    place it: it counts here until they do, or until CampMinder takes it back (owner, 423). Nobody knows yet whose it
+    is, so a sibling's may count as well. Only a line that names another camper with a request is left out."""
+    asked = {request.person_cm_id for request in requests.values()} - {0}
     for request_id, item in items.items():
         if not any(hold.code == SESSION_NOT_RUNNING for hold in priced[request_id].holds):
             continue
-        lines = ledger.lines(request_id)
+        request = requests[request_id]
+        family = ledger.family_lines(request_scope(request, shares.get(request_id, ())))
+        others = asked - {request.person_cm_id}
+        lines = (*ledger.lines(request_id), *(line for line in family if line.person_cm_id not in others))
         items[request_id] = replace(
             item,
             in_campminder=_live_net(lines, at),

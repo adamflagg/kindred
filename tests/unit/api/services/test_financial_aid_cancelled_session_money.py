@@ -12,6 +12,7 @@ from decimal import Decimal
 import pytest
 
 from api.schemas.financial_aid_decisions import GridRowOut, PostedIn, PostedRow
+from api.services.financial_aid_cancellations import EnrollmentState
 from api.services.financial_aid_decisions_service import FinancialAidDecisionsService, Season
 from api.services.financial_aid_grants_register import Placement, RegisterRow
 from api.services.financial_aid_intake_types import UNKNOWN_EQUITY
@@ -231,6 +232,122 @@ async def test_a_match_recorded_after_round_1_posted_is_owed_no_offer() -> None:
     assert march_shares(season.requests, season.priced, season.shares, in_campminder=season.in_campminder()) == []
 
 
+# -- aid on the account that names no child (owner, 423) -------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("held", ["1500", "600"])
+async def test_aid_that_names_no_child_reads_as_it_did_the_day_before_the_mark(held: str) -> None:
+    """The office enters aid for the family, and no request takes it until staff place it: it is on the account."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    seed_line(store, 9001, held, person=0)
+    before, after = await _row(store, marked=False), await _row(store)
+    assert after.rounds == before.rounds
+    assert after.rounds[0].status == "needs_offer"
+    assert [_committed(await _season(store, marked=m)) for m in (False, True)] == [Decimal(1500), Decimal(1500)]
+    assert (await _of(store).ledger_ticks(YEAR)).ticked == 0
+
+
+@pytest.mark.asyncio
+async def test_aid_that_names_no_child_stops_counting_once_it_is_taken_back() -> None:
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    seed_line(store, 9001, "1500", person=0, reversed_at=JUN1)
+    assert _committed(await _season(store)) == Decimal(0)
+
+
+@pytest.mark.asyncio
+async def test_aid_on_the_account_of_a_household_that_pays_a_share_counts_too() -> None:
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    store.shares = [
+        replace(store.shares[0], share_pct=Decimal(50)),
+        replace(store.shares[0], household_cm_id=1000002, share_pct=Decimal(50)),
+    ]
+    seed_line(store, 9001, "1500", household=1000002, person=0)
+    assert _committed(await _season(store)) == Decimal(1500)
+
+
+@pytest.mark.asyncio
+async def test_aid_that_names_a_sibling_with_a_request_is_not_hers() -> None:
+    """Liam asked for two sessions, so his line waits for staff; it is still his. A parent's may be anybody's."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    seed_request(store, "reqliam00000001", person=1000012, session=1000103)
+    seed_request(store, "reqliam00000002", person=1000012, session=1000104)
+    seed_line(store, 9001, "1500", person=1000012)
+    season = await _season(store)
+    assert [line.transaction_cm_id for line in season.ledger.family_lines([1000001])] == [9001]
+    assert _committed(season) == Decimal(0)
+    seed_line(store, 9002, "1500", person=1000019)
+    assert _committed(await _season(store)) == Decimal(1500)
+
+
+@pytest.mark.asyncio
+async def test_aid_placed_on_a_sibling_stops_counting_for_her() -> None:
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    seed_request(store, "reqliam00000001", person=1000012, session=1000103)
+    seed_line(store, 9001, "1500", person=0)
+    assert _committed(await _season(store)) == Decimal(1500)
+    there = Placement(transaction_cm_id=9001, person_cm_id=1000012, session_cm_id=1000103, program_family="summer")
+    store.placements[9001] = there
+    assert _committed(await _season(store)) == Decimal(0)
+
+
+# -- To reverse: from the day of the mark (owner, 423) ----------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("held", "ticked"), [("1500", True), ("1500", False), ("600", False)])
+async def test_live_aid_on_a_cancelled_session_is_to_reverse_with_its_amount(held: str, ticked: bool) -> None:
+    """The camper is still signed up, and the round may not be marked Posted yet."""
+    store = _emma(held)
+    if ticked:
+        _posted(store, EMMA, 1, "1500")
+    running = await _row(store, marked=False)
+    assert (running.to_reverse, running.reverse_amount) == (False, None)
+    row = await _row(store)
+    assert (row.to_reverse, row.reverse_amount) == (True, float(held))
+    assert row.queues is not None
+    assert "to_reverse" in row.queues
+    assert "waiting_on_family" not in row.queues
+    assert row.cancellation is None
+
+
+@pytest.mark.asyncio
+async def test_nothing_is_to_reverse_once_campminder_took_it_back_or_before_it_has_any() -> None:
+    gone = FakeDecisionsStore()
+    seed_request(gone, EMMA)
+    seed_line(gone, 9001, "1500", posted=T0, reversed_at=JUN1)
+    for store in (gone, _emma()):
+        row = await _row(store)
+        assert (row.to_reverse, row.reverse_amount) == (False, None)
+
+
+@pytest.mark.asyncio
+async def test_aid_that_names_no_child_is_to_reverse_once_it_is_placed() -> None:
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    seed_line(store, 9001, "1500", person=0)
+    assert (await _row(store)).to_reverse is False
+    store.placements[9001] = Placement(
+        transaction_cm_id=9001, person_cm_id=1000011, session_cm_id=SESSION_2, program_family="summer"
+    )
+    row = await _row(store)
+    assert (row.to_reverse, row.reverse_amount) == (True, 1500.0)
+
+
+@pytest.mark.asyncio
+async def test_an_unconfirmed_duplicate_is_not_to_reverse() -> None:
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA, status="duplicate_pending")
+    seed_line(store, 9001, "1500")
+    _posted(store, EMMA, 1, "1500")
+    assert (await _row(store)).to_reverse is False
+
+
 # -- money CampMinder takes back -----------------------------------------------------------------------------------
 
 
@@ -315,12 +432,37 @@ async def test_a_date_before_the_mark_reads_as_it_did_then() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_past_date_counts_aid_that_names_no_child_and_gives_no_reason_before_the_mark() -> None:
+    async def no_grants(year: int) -> list[RegisterRow]:
+        return []
+
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    seed_line(store, 9001, "1500", person=0, posted=T0, reversed_at=JUL1)
+    store.requests[EMMA] = replace(store.requests[EMMA], equity=UNKNOWN_EQUITY)
+    log_seeded(store, SEEDED)
+    facts = FakeFacts(prices={YEAR: prices_of(intake_rules())}, cancelled={YEAR: {SESSION_2: JUN1}})
+    rules = SeasonFactsRules(_rules(marked=False), facts)
+    service = FinancialAidDecisionsService(store, rules, no_grants, clock=lambda: datetime(2027, 8, 1, tzinfo=UTC))
+    assert _committed(await service.past_season(YEAR, date(2027, 6, 5))) == Decimal(1500)
+    assert _committed(await service.past_season(YEAR, date(2027, 7, 5))) == Decimal(0)
+    store.sessions = [replace(s, cancelled=s.cm_id == SESSION_2) for s in store.sessions]
+    store.enrollments = [EnrollmentState(1000011, 1000001, SESSION_2, 32, date(2027, 5, 20))]
+    reasons = []
+    for day in (date(2027, 5, 25), date(2027, 6, 5)):
+        reasons.append((await service.past_season(YEAR, day)).cancellations[EMMA].reason)
+    assert reasons == [None, "session_cancelled"]
+
+
+@pytest.mark.asyncio
 async def test_to_place_says_the_tick_the_placed_money_will_make() -> None:
-    """The registrar confirms what the next run does: money placed on the request stops its hold there too."""
+    """The registrar confirms what the next run does: money placed on the request stops its hold there too. The line
+    names Liam, who asked for two sessions, so it waited for staff and was never read as Emma's."""
     store = FakeDecisionsStore()
     seed_request(store, EMMA)
     seed_request(store, "reqliam00000001", person=1000012)
-    seed_line(store, 9001, "1500", person=0)
+    seed_request(store, "reqliam00000002", person=1000012, session=1000103)
+    seed_line(store, 9001, "1500", person=1000012)
     season = await _season(store)
     assert season.priced[EMMA].rounds[0].status == "held"
     there = Placement(transaction_cm_id=9001, person_cm_id=1000011, session_cm_id=SESSION_2, program_family="summer")

@@ -469,6 +469,44 @@ async def test_the_registrar_cancels_in_kindred_with_a_reason_and_can_reopen() -
     assert await _figures(service) == before
 
 
+def _mark(store: FakeDecisionsStore, *, cancelled: bool) -> None:
+    store.sessions = [replace(s, cancelled=cancelled) if s.cm_id == 1000101 else s for s in store.sessions]
+
+
+@pytest.mark.asyncio
+async def test_a_family_whose_session_the_camp_cancelled_is_not_asked_for_a_reason() -> None:
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    _enrol(store, 32)
+    _mark(store, cancelled=True)
+    row = await _row(store)
+    assert row.cancellation is not None
+    assert (row.cancellation.reason, row.todos) == ("session_cancelled", [])
+    assert row.queues is not None
+    assert "cancel_reason" not in row.queues
+    _mark(store, cancelled=False)
+    row = await _row(store)
+    assert row.cancellation is not None
+    assert (row.cancellation.reason, [t.code for t in row.todos or []]) == (None, [TODO_CANCEL_REASON])
+    assert store.cancel_events == []
+
+
+@pytest.mark.asyncio
+async def test_the_camp_cancelled_the_session_is_refused_for_a_session_that_runs() -> None:
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    _enrol(store, 32)
+    body = CancellationIn(cancelled=True, reason="session_cancelled", note="Called them")
+    with pytest.raises(DecisionRefusedError, match="isn't marked as cancelled on Manage > Registration"):
+        await _service(store).set_cancellation(EMMA, body, ACTOR)
+    assert store.cancel_events == []
+    _mark(store, cancelled=True)
+    assert (await _service(store).set_cancellation(EMMA, body, ACTOR)).written == 1
+    row = await _row(store)
+    assert row.cancellation is not None
+    assert (row.cancellation.reason, row.cancellation.note) == ("session_cancelled", "Called them")
+
+
 @pytest.mark.asyncio
 async def test_a_campminder_cancellation_with_a_pending_round3_ask_drops_the_same_figures() -> None:
     """Controller ruling (Task 3 review): the harness's figures also move when CampMinder, not Kindred,

@@ -99,7 +99,7 @@ def row_late_match_to_offer(row: GridRowOut) -> RoundOut | None:
 def _waiting_on_family(row: GridRowOut) -> bool:
     """§6.2: posted rounds not yet ticked Accepted, and a round CampMinder covers in full that tonight's tick posts
     (C1, `cm_pending`: it waits on the family at once). A clawed-back round waits on no one, nor does a request on
-    To reverse (cancelled, or withdrawn with its aid live): that one is To reverse's (Decision 10). Nor does a
+    To reverse (it or its session cancelled, or withdrawn, with its aid live): that one is To reverse's (Decision 10). Nor does a
     match-only request: CampMinder posted the camp's match, nobody offered the family anything (Review Focus 3)."""
     return (
         not row.match_only
@@ -182,6 +182,7 @@ def close_row(row: GridRowOut) -> GridRowOut:
             "todos": None if row.todos is None else [],
             "notes": None if row.notes is None else [],
             "to_reverse": None if row.to_reverse is None else False,
+            "reverse_amount": None,
             "stage": stage,
             "closed": True,
         }

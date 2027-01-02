@@ -4,6 +4,7 @@ Fictional throughout: household 1000001, camper 1000011, parent 1000019; summer 
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, date, datetime
 
 import pytest
@@ -207,7 +208,7 @@ def test_a_kindred_cancellations_reason_stands_when_campminder_cancels_after_it(
     assert out["emma"] == Cancellation("campminder", MAY2, "aid_not_enough", "")
 
 
-def test_d141s_nine_reasons_each_have_a_staff_label() -> None:
+def test_each_reason_has_a_staff_label() -> None:
     assert CANCEL_REASONS == (
         "aid_not_enough",
         "medical",
@@ -216,12 +217,53 @@ def test_d141s_nine_reasons_each_have_a_staff_label() -> None:
         "did_not_want_to_appeal",
         "not_financially_related",
         "early_cancel",
+        "session_cancelled",
         "another_reason",
         "not_known",
     )
     assert set(CANCEL_REASON_LABELS) == set(CANCEL_REASONS)
     assert CANCEL_REASON_LABELS["aid_not_enough"] == "declined: aid not enough / financial constraints"
     assert CANCEL_REASON_LABELS["did_not_want_to_appeal"] == "did not want to appeal"
+    assert CANCEL_REASON_LABELS["session_cancelled"] == "the camp cancelled the session"
+
+
+# Session 2, marked cancelled on Manage > Registration.
+MARKED = tuple(replace(s, cancelled=s.cm_id == 1000101) for s in SESSIONS)
+
+
+def test_the_camp_cancelled_the_session_fills_itself_in_while_the_mark_stands() -> None:
+    """Owner, 423: nobody is asked why a family left a session the camp cancelled. Worked out on every read and never
+    stored, so taking the mark off asks again."""
+    left = [row(32)]
+    marked = cancellations_by_request([request()], [], left, MARKED)["emma"]
+    assert marked == Cancellation("campminder", MAY2, "session_cancelled", "")
+    assert not needs_reason(marked, 2027)
+    unmarked = cancellations_by_request([request()], [], left, SESSIONS)["emma"]
+    assert unmarked == Cancellation("campminder", MAY2, None, "")
+    assert needs_reason(unmarked, 2027)
+
+
+def test_it_fills_in_nothing_while_the_camper_is_signed_up_or_for_another_session() -> None:
+    assert cancellations_by_request([request()], [], [row(2)], MARKED) == {}
+    other = cancellations_by_request([request(session=1000104)], [], [row(32, session=1000104)], MARKED)
+    assert other["emma"].reason is None
+    unclear = cancellations_by_request([request(session=0)], [], [row(32)], MARKED)
+    assert unclear["emma"].reason is None
+
+
+def test_a_reason_staff_gave_stands_over_it() -> None:
+    given = [CancelEvent("c1", "emma", "cancel", MAY3, reason="medical", note="A broken leg")]
+    for sessions in (MARKED, SESSIONS):
+        out = cancellations_by_request([request()], given, [row(32)], sessions)
+        assert out["emma"] == Cancellation("campminder", MAY2, "medical", "A broken leg")
+
+
+@pytest.mark.parametrize("status", [2, 32])
+def test_one_staff_saved_reads_only_while_the_mark_stands(status: int) -> None:
+    """Saved by hand, say with a note added. Cancelled here or in CampMinder, it can't outlive the mark it rests on."""
+    saved = [CancelEvent("c1", "emma", "cancel", MAY3, "session_cancelled", in_kindred=True, note="Called them")]
+    reads = [cancellations_by_request([request()], saved, [row(status)], s)["emma"] for s in (MARKED, SESSIONS)]
+    assert [(c.reason, c.note) for c in reads] == [("session_cancelled", "Called them"), (None, "Called them")]
 
 
 def test_a_reason_outside_d141s_list_is_refused() -> None:

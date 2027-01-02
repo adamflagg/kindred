@@ -215,7 +215,7 @@ class UntickedMoneyOut(BaseModel):
     match: bool = False
 
 
-# D141's nine cancel reasons (api.services.financial_aid_cancellations.CancelReason; a test pins them equal).
+# The ten cancel reasons (D141's nine and "the camp cancelled the session"; api.services.financial_aid_cancellations.CancelReason; a test pins them equal).
 CancelReasonOut = Literal[
     "aid_not_enough",
     "medical",
@@ -224,6 +224,7 @@ CancelReasonOut = Literal[
     "did_not_want_to_appeal",
     "not_financially_related",
     "early_cancel",
+    "session_cancelled",
     "another_reason",
     "not_known",
 ]
@@ -384,7 +385,9 @@ class GridRowOut(BaseModel):
     # Sub-project 10b-2. On a past read, as of the day (Decision 11); a registration whose status changed since
     # reads by today's status (not_rebuilt's cancellation).
     cancellation: CancellationOut | None = None
-    to_reverse: bool | None = False  # cancelled, withdrawn or duplicate with camp aid still live in CampMinder
+    # Cancelled (or its session is), withdrawn or duplicate, with camp aid still live in CampMinder.
+    to_reverse: bool | None = False
+    reverse_amount: float | None = None  # how much of it is live there, Posted or not; None when not to_reverse
     todos: list[TodoOut] | None = Field(default_factory=list)
     # Slice 1: the views the row is in. None on a past read: membership reads figures a past date leaves empty.
     queues: list[QueueOut] | None = Field(default_factory=list)
