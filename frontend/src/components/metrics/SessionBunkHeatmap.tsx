@@ -9,7 +9,7 @@
  * Hovering any data cell shows retention stats; cells with staff also show counselors.
  */
 
-import { useMemo, useState, useCallback } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { RetentionBySessionBunk } from '../../types/metrics'
 import type { SessionDateLookup } from '../../utils/sessionUtils'
 import type { BunkStaffInfo } from '../../hooks/useBunkStaff'
@@ -25,8 +25,38 @@ import { Card } from '../../kit/CardSurface'
 const LOOK = heatInCard(TABLE_LOOK.figures)
 /** A cabin's name stays on one line; the box scrolls sideways when they don't all fit. */
 const CABIN = LOOK.thMid.replace('whitespace-normal', 'whitespace-nowrap')
+const USUAL = { cabin: CABIN, tint: LOOK.tdTint, none: LOOK.tdMid }
+/** More cabins than fit with 8px at their sides stand closer, so all are in view (owner, 2027-01-01, 464 a). */
+const NARROW: typeof USUAL = {
+  cabin: CABIN.replace('px-2', 'px-px'),
+  tint: LOOK.tdTint.replace('px-2', 'px-[2.5px]'),
+  none: LOOK.tdMid.replace('px-2', 'px-[2.5px]'),
+}
 /** The sessions stay at the left while the cabins scroll, with the line beside them their own, so it stays too. */
 const PIN = 'sticky left-0 z-10 border-r [&+*]:border-l-0'
+
+/** Whether a table is wider than its box with the usual cells. What it took is kept, for when the box gets wider. */
+function useNarrow() {
+  const box = useRef<HTMLDivElement>(null)
+  const [took, setTook] = useState<number | null>(null)
+
+  useLayoutEffect(() => {
+    const element = box.current
+    if (element === null) return
+    const look = () =>
+      setTook((before) => {
+        const { clientWidth, scrollWidth } = element
+        if (before !== null) return before > clientWidth ? before : null
+        return scrollWidth > clientWidth ? scrollWidth : null
+      })
+    look()
+    const observer = new ResizeObserver(look)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+
+  return { box, narrow: took !== null }
+}
 
 interface BunkHeatmapTableProps {
   title: string
@@ -41,6 +71,9 @@ interface BunkHeatmapTableProps {
 function BunkHeatmapTable({ title, sessions, bunks, at, bunkStaff, first }: BunkHeatmapTableProps) {
   const [hoveredCell, setHoveredCell] = useState<{ session: string; bunk: string } | null>(null)
   const [tooltipPos, setTooltipPos] = useState({ x: 0, y: 0 })
+
+  const { box, narrow } = useNarrow()
+  const cells = narrow ? NARROW : USUAL
 
   const staffMap = bunkStaff instanceof Map ? bunkStaff : undefined
 
@@ -70,7 +103,7 @@ function BunkHeatmapTable({ title, sessions, bunks, at, bunkStaff, first }: Bunk
       <div className={LOOK.titleBar}>
         <h4 className="text-foreground text-base font-semibold">{title}</h4>
       </div>
-      <div className="overflow-x-auto">
+      <div ref={box} className="overflow-x-auto">
         <table className={LOOK.tableHeat}>
           <thead>
             <tr>
@@ -78,7 +111,7 @@ function BunkHeatmapTable({ title, sessions, bunks, at, bunkStaff, first }: Bunk
                 className={`${LOOK.th.replace('whitespace-normal', 'whitespace-nowrap')} ${PIN}`}
               />
               {bunks.map((bunk) => (
-                <th key={bunk} className={CABIN}>
+                <th key={bunk} className={cells.cabin}>
                   {bunk}
                 </th>
               ))}
@@ -102,13 +135,13 @@ function BunkHeatmapTable({ title, sessions, bunks, at, bunkStaff, first }: Bunk
                       // aria-query's <td> schema is ambiguous between
                       // "cell" and "gridcell". getByRole('cell') still
                       // matches via the implicit role.
-                      <td key={bunk} className={`${LOOK.tdMid} text-muted-foreground min-w-10`}>
+                      <td key={bunk} className={`${cells.none} text-muted-foreground min-w-10`}>
                         —
                       </td>
                     )
                   }
                   const cellClass = [
-                    `${LOOK.tdTint} min-w-10 font-medium`,
+                    `${cells.tint} min-w-10 font-medium`,
                     getCellColor(item.retention_rate),
                     hasStaff ? 'cursor-help' : 'cursor-default',
                   ].join(' ')
@@ -166,7 +199,13 @@ export function SessionBunkHeatmap({
   return (
     <Card className="overflow-clip">
       {tables.map(({ key, ...table }, i) => (
-        <BunkHeatmapTable key={key} {...table} bunkStaff={bunkStaff} first={i === 0} />
+        <BunkHeatmapTable
+          // Other cabins or sessions take another width, which is looked at once
+          key={`${key}|${[...table.sessions, ...table.bunks].join('|')}`}
+          {...table}
+          bunkStaff={bunkStaff}
+          first={i === 0}
+        />
       ))}
 
       {/* Legend */}
