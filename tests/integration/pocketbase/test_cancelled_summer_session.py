@@ -19,6 +19,7 @@ from fastapi import HTTPException
 from tests.integration.pocketbase.conftest import ScratchPocketBase
 
 YEAR = 2026
+CANCELLED = "This session was cancelled, so its board can't be changed."
 _ids = count(4000001)
 
 
@@ -134,20 +135,20 @@ def marked_then_not(summer: Summer, ask: Callable[[], Any], *rows: str) -> tuple
 
 
 @pytest.mark.asyncio
-async def test_a_cancelled_sessions_own_address_answers_as_one_that_does_not_exist(summer: Summer) -> None:
+async def test_a_cancelled_sessions_own_address_is_a_404_that_says_it_was_cancelled(summer: Summer) -> None:
     from api.services.session_context import build_session_context
 
     async def answer(cm_id: int) -> Any:
         try:
             return (await build_session_context(cm_id, YEAR, summer.pb)).related_session_ids
         except HTTPException as refused:
-            return refused.status_code, refused.detail.replace(str(cm_id), "N")
+            return refused.status_code, refused.detail
 
-    missing = await answer(999)
+    assert await answer(999) == (404, "This session was not found for year 2026.")
     assert await answer(summer.gone) == [summer.gone, summer.gone_ag]
     summer.mark()
-    assert await answer(summer.gone) == missing == (404, "Session with CampMinder ID N not found for year 2026")
-    assert await answer(summer.gone_ag) == missing
+    assert await answer(summer.gone) == (404, CANCELLED)
+    assert await answer(summer.gone_ag) == (404, CANCELLED)
     assert await answer(summer.runs) == [summer.runs]
     summer.mark(on=False)
     assert await answer(summer.gone) == [summer.gone, summer.gone_ag]
@@ -174,7 +175,7 @@ async def test_a_plan_of_a_cancelled_session_cannot_be_changed_cleared_or_delete
     ):
         with pytest.raises(HTTPException) as refused:
             await call()
-        assert refused.value.status_code == 404
+        assert (refused.value.status_code, refused.value.detail) == (404, CANCELLED)
 
     summer.mark(on=False)
     assert summer.row("saved_scenarios", plan).name == "Plan"
@@ -215,7 +216,7 @@ async def test_neither_graph_of_a_cancelled_session_is_drawn_not_even_from_memor
     for graph in (session_graph, bunk_graph):
         with pytest.raises(HTTPException) as refused:
             await graph()
-        assert refused.value.status_code == 404
+        assert (refused.value.status_code, refused.value.detail) == (404, CANCELLED)
 
 
 # --- who is in a session, and last year ------------------------------------------------------------------------------

@@ -438,7 +438,7 @@ class LodgingRepository:
         type_filter = " || ".join(f'session_type = "{pb_escape(t)}"' for t in sorted(SCOPE_TYPES))
         return await self._page(CAMP_SESSIONS, query_params={"filter": type_filter, "fields": LINEAGE_SESSION_FIELDS})
 
-    async def fetch_session(self, year: int, session_cm_id: int) -> Any | None:
+    async def fetch_session(self, year: int, session_cm_id: int, *, with_cancelled: bool = False) -> Any | None:
         """One weekend session by CampMinder id, or None.
 
         Type-filtered like fetch_weekend_sessions, and for a reason beyond
@@ -447,13 +447,15 @@ class LodgingRepository:
         filter a summer cm_id resolves here and is handed a family-grain
         roster, instead of the 404 the router promises.
 
-        A cancelled weekend is None too: its link answers as an address that
-        does not exist, for every read and write that asks here first.
+        A cancelled weekend is None too, for every read and write that asks
+        here first. `with_cancelled` is for telling staff why it was refused
+        (`running_weekend`, lodging_roster_service.py), nothing else.
         """
         rows = await self._page(
             CAMP_SESSIONS,
             query_params={
-                "filter": f"year = {year} && cm_id = {session_cm_id} && ({_weekend_type_filter()}) && {RUNNING_FILTER}",
+                "filter": f"year = {year} && cm_id = {session_cm_id} && ({_weekend_type_filter()})"
+                + ("" if with_cancelled else f" && {RUNNING_FILTER}"),
                 "sort": STABLE_SORT,
             },
         )

@@ -102,8 +102,7 @@ class TestBuildSessionContext:
                 await build_session_context(99999, 2025, mock_pb_client)
 
         assert exc_info.value.status_code == 404
-        assert "99999" in str(exc_info.value.detail)
-        assert "2025" in str(exc_info.value.detail)
+        assert exc_info.value.detail == "This session was not found for year 2025."
 
     @pytest.mark.asyncio
     async def test_wrong_year_raises_404(self, mock_pb_client, mock_main_session):

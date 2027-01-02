@@ -65,6 +65,7 @@ from api.services.jotform_queue import (
 from api.services.jotform_repository import JotformRepository
 from api.services.lodging_cache import LodgingYearCache, read_through
 from api.services.lodging_cache_warm import reads_depending_on, schedule_lodging_warm
+from api.utils.cancelled import closed_words
 from api.utils.retired import is_retired
 
 _MATCH_STATUSES: dict[str, MatchStatus] = {
@@ -328,9 +329,7 @@ class JotformAdminService:
         sessions = await self.repository.fetch_jotform_sessions(year)
         # A retired weekend has no tab (build_forms), so a form is never saved for one: refused as not found.
         if not any(int(s.cm_id) == session_cm_id and not is_retired(s) for s in sessions):
-            raise JotformNotFoundError(
-                f"No adult weekend or Adult Reg session with CampMinder id {session_cm_id} in {year}"
-            )
+            raise await self._weekend_refused(year, session_cm_id)
         try:
             form_id = parse_form_id(body.form_ref)
         except FormReferenceError as exc:
@@ -428,9 +427,7 @@ class JotformAdminService:
             sessions = [s for s in sessions if int(s.cm_id) == session_cm_id]
             if not sessions:
                 # Family Camp included: its share requests come from CampMinder.
-                raise JotformNotFoundError(
-                    f"No adult weekend or Adult Reg session with CampMinder id {session_cm_id} in {year}"
-                )
+                raise await self._weekend_refused(year, session_cm_id)
             scenario_names = {
                 str(row.id): str(getattr(row, "name", "") or "")
                 for row in await self.repository.fetch_weekend_scenarios(year, session_cm_id)
@@ -589,6 +586,12 @@ class JotformAdminService:
             guests=sorted(listed, key=_guest_key),
         )
 
+    async def _weekend_refused(self, year: int, session_cm_id: int) -> JotformNotFoundError:
+        """Why this weekend has no Jotform: the words its board answers with (api/utils/cancelled.py)."""
+        sessions = await self.repository.fetch_jotform_sessions(year, with_cancelled=True)
+        weekend = next((s for s in sessions if int(s.cm_id) == session_cm_id), None)
+        return JotformNotFoundError(closed_words(weekend, year, kind="weekend"))
+
     async def _submission(self, submission_id: str) -> Any:
         record = await self.repository.fetch_submission(submission_id)
         if record is None:
@@ -596,9 +599,7 @@ class JotformAdminService:
         # A decision made on a cancelled weekend's filing, from a page left open, would not come back with the mark off.
         year, session_cm_id = int(record.year), int(record.session_cm_id)
         if not any(int(s.cm_id) == session_cm_id for s in await self.repository.fetch_jotform_sessions(year)):
-            raise JotformNotFoundError(
-                f"No adult weekend or Adult Reg session with CampMinder id {session_cm_id} in {year}"
-            )
+            raise await self._weekend_refused(year, session_cm_id)
         return record
 
     async def _siblings(self, record: Any, pick: _Siblings) -> list[QueueSubmission]:

@@ -26,7 +26,7 @@ from typing import TYPE_CHECKING, Any
 
 from api.constants.collections import LODGING_ASSIGNMENTS_DRAFT, LODGING_WRITE_INS_DRAFT
 from api.schemas.lodging import SpaceSwapRequest, SpaceSwapResponse
-from api.services.lodging_roster_service import SessionNotFoundError
+from api.services.lodging_roster_service import running_weekend
 from api.services.lodging_write_service import STAFF_SOURCE
 from api.utils.pb_error import batch_error_to_http
 from bunking.pocketbase_batch import BatchError, BatchRequest, send_batch
@@ -192,8 +192,7 @@ class LodgingSwapService:
 
     async def swap(self, request: SpaceSwapRequest) -> SpaceSwapResponse:
         year, session_cm_id = request.year, request.session_cm_id
-        if await self.repository.fetch_session(year, session_cm_id) is None:
-            raise SessionNotFoundError(f"No weekend session {session_cm_id} in {year}")
+        await running_weekend(self.repository, year, session_cm_id)
         units, placements, write_ins = await asyncio.gather(
             self.repository.fetch_units(year),
             self.repository.fetch_draft_assignments(year, session_cm_id, request.scenario),

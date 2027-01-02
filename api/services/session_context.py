@@ -83,13 +83,13 @@ async def build_session_context(
     Raises:
         HTTPException 404: If session doesn't exist for the given year, or staff marked it cancelled
     """
-    # Validate session exists for year. A cancelled one answers as one that does not: nothing can be read or run on it.
+    # Validate session exists for year. A cancelled one is a 404 too: nothing can be read or run on it.
     sessions = await pb_read_all(
         pb_client.collection("camp_sessions"), {"filter": f"cm_id = {session_cm_id} && year = {year}"}
     )
 
     if not sessions or is_cancelled(sessions[0]):
-        raise session_not_found(session_cm_id, year)
+        raise session_not_found(sessions[0] if sessions else None, year)
 
     session = sessions[0]
 

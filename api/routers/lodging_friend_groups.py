@@ -50,11 +50,8 @@ def _service() -> LodgingFriendGroupService:
     return LodgingFriendGroupService(LodgingRepository(pb), LodgingFriendGroupRepository(pb))
 
 
-def _weekend_404(year: int, session_cm_id: int) -> HTTPException:
-    return HTTPException(
-        status_code=404,
-        detail=f"No family or adult session with CampMinder id {session_cm_id} in {year}",
-    )
+def _weekend_404(exc: SessionNotFoundError) -> HTTPException:
+    return HTTPException(status_code=404, detail=str(exc))
 
 
 def _group_404(group_id: str) -> HTTPException:
@@ -77,7 +74,7 @@ async def list_friend_groups(
     try:
         return await _service().list_groups(year, session_cm_id)
     except SessionNotFoundError as exc:
-        raise _weekend_404(year, session_cm_id) from exc
+        raise _weekend_404(exc) from exc
 
 
 @router.post("", response_model=FriendGroup)
@@ -95,7 +92,7 @@ async def create_friend_group(
     try:
         return await _service().create_group(request, user.email)
     except SessionNotFoundError as exc:
-        raise _weekend_404(request.year, request.session_cm_id) from exc
+        raise _weekend_404(exc) from exc
 
 
 @router.patch("/{group_id}", response_model=FriendGroup)
@@ -116,7 +113,7 @@ async def update_friend_group(
     except FriendGroupNotFoundError as exc:
         raise _group_404(group_id) from exc
     except SessionNotFoundError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+        raise _weekend_404(exc) from exc
 
 
 @router.delete("/{group_id}", response_model=FriendGroupDeleteResponse)
@@ -130,4 +127,4 @@ async def delete_friend_group(
     except FriendGroupNotFoundError as exc:
         raise _group_404(group_id) from exc
     except SessionNotFoundError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+        raise _weekend_404(exc) from exc

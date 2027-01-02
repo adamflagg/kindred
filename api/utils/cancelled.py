@@ -13,15 +13,29 @@ The same answer in Go is pocketbase/sync/session_cancelled.go, and in the screen
 
 from __future__ import annotations
 
-from typing import Any, Final
+from typing import Any, Final, Literal
 
 # For a filter on camp_sessions. In SQL it follows the table's alias: f"cs.{RUNNING_FILTER}".
 RUNNING_FILTER: Final = "cancelled_at = ''"
 # For a filter on attendees, bunk_assignments and any other table with a `session` relation.
 RUNNING_SIGN_UPS_FILTER: Final = f"session.{RUNNING_FILTER}"
 
+# The session types staff call a weekend: Family Camp, the adult weekends and their Adult Registration.
+_WEEKEND_TYPES: Final = frozenset({"family", "adult", "family_adult"})
+
 
 def is_cancelled(session: Any) -> bool:
     """Whether staff marked the session cancelled. False when the read did not carry the field."""
     value = getattr(session, "cancelled_at", "")
     return isinstance(value, str) and value.strip() != ""
+
+
+def closed_words(session: Any | None, year: int, *, kind: Literal["weekend", "session"] = "session") -> str:
+    """What staff read when a board is asked for a session that is not open: it was cancelled, or `year` has none of
+    that number (`session` is None or not marked, and `kind` says what to call it).
+
+    The screens know both by their words: frontend/src/utils/cancelled.ts and checkFailure.ts."""
+    if not is_cancelled(session):
+        return f"This {kind} was not found for year {year}."
+    kind = "weekend" if getattr(session, "session_type", "") in _WEEKEND_TYPES else "session"
+    return f"This {kind} was cancelled, so its board can't be changed."
