@@ -54,7 +54,7 @@ def _person(row_id: str, cm_id: int, first: str, last: str) -> dict[str, Any]:
 MAIN = _session("session00000001", SESSION, "main", 0)
 AG = _session("session00000002", AG_SESSION, "ag", SESSION)
 PILAR = _person("person000000001", CAMPER, "Pilar", "Birdsong")
-NELL = _person("person000000002", FRIEND, "Nell", "Alvarado")
+QUIANA = _person("person000000002", FRIEND, "Quiana", "Voss")
 OAK: dict[str, Any] = {
     "id": "cabin0000000001",
     "cm_id": CABIN,
@@ -82,7 +82,7 @@ def _placed(row_id: str, person: dict[str, Any], bunk: dict[str, Any]) -> dict[s
 # session, a scenario with a friend group, and one answer with its saved reading and trace.
 ROWS: dict[str, list[dict[str, Any]]] = {
     "camp_sessions": [MAIN, AG],
-    "persons": [PILAR, NELL],
+    "persons": [PILAR, QUIANA],
     "bunks": [OAK, ELM],
     "bunk_plans": [
         {"id": f"plan0000000000{n}", "year": YEAR, "expand": {"bunk": bunk, "session": MAIN}}
@@ -99,10 +99,10 @@ ROWS: dict[str, list[dict[str, Any]]] = {
             "is_active": True,
             "expand": {"person": person, "session": MAIN},
         }
-        for n, person in enumerate((PILAR, NELL), 10)
+        for n, person in enumerate((PILAR, QUIANA), 10)
     ],
-    "bunk_assignments": [_placed("placed000000001", PILAR, OAK), _placed("placed000000002", NELL, ELM)],
-    "bunk_assignments_draft": [_placed("draft0000000001", PILAR, OAK), _placed("draft0000000002", NELL, ELM)],
+    "bunk_assignments": [_placed("placed000000001", PILAR, OAK), _placed("placed000000002", QUIANA, ELM)],
+    "bunk_assignments_draft": [_placed("draft0000000001", PILAR, OAK), _placed("draft0000000002", QUIANA, ELM)],
     "bunk_requests": [
         {
             "id": "request00000001",
@@ -127,7 +127,7 @@ ROWS: dict[str, list[dict[str, Any]]] = {
             "id": ANSWER,
             "requester": PILAR["id"],
             "field": "bunk_request_form",
-            "content": "Nell please",
+            "content": "Quiana please",
             "year": YEAR,
             "processed": "",
             "expand": {"requester": PILAR},
