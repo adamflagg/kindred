@@ -18,6 +18,7 @@ from api.schemas.pipeline_debug import RunPhase1Request
 from bunking.sync.bunk_request_processor.data.repositories.debug_parse_repository import DebugParseRepository
 from bunking.sync.bunk_request_processor.integration import batch_processor
 from bunking.sync.bunk_request_processor.integration.ai_service import ParsedResponse
+from bunking.sync.bunk_request_processor.integration.original_requests_loader import OriginalRequestsLoader
 from bunking.sync.bunk_request_processor.services import phase1_parse_service
 from tests.unit.api.routers.test_parse_analysis_of_a_session import MAIN, FakePocketBase, _answer, _enrolled
 
@@ -254,7 +255,7 @@ async def test_the_server_says_which_answers_it_still_reads(pocketbase: SavingPo
 @pytest.mark.asyncio
 async def test_a_run_that_breaks_off_is_no_longer_being_read(pocketbase: SavingPocketBase, ai: FakeAI) -> None:
     with (
-        patch.object(debug.OriginalRequestsLoader, "load_by_ids", side_effect=RuntimeError("no database")),
+        patch.object(OriginalRequestsLoader, "load_by_ids", side_effect=RuntimeError("no database")),
         pytest.raises(RuntimeError, match="no database"),
     ):
         await _reparse(SEASON[:3])
