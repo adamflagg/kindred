@@ -342,7 +342,7 @@ export function ForecastSessionNotes({
       ? [{ key: 'max-total', text: <MaxCountNote total={section.total} rows={rows} year={year} /> }]
       : []),
     ...section.outside.map((row) => ({ key: row.kind, text: outsideNote(row, section, read) })),
-    ...(showPrior ? unmatchedNote(section, read) : []),
+    ...(showPrior && !read.pairingUnread ? unmatchedNote(section, read) : []),
   ]
   return <ForecastNotes testId="forecast-session-notes" notes={notes} />
 }

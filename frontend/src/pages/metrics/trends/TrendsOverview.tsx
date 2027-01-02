@@ -49,6 +49,7 @@ import { groupCounts } from '../../../components/metrics/genderNotes'
 import { genderGroupSegments } from '../../../components/metrics/genderColors'
 import { groupColor, YEAR_PALETTE } from '../../../kit/charts/chartLook'
 import { Busy, FailedLine, LoadError } from '../../../kit/QueryGuard'
+import { FileNotes } from '../../../components/metrics/fileNotes'
 import { andList } from '../../../utils/andList'
 import { EmptyPanel, LoadingBlock } from '../../../kit/States'
 import { Checkbox } from '@/kit/Checkbox'
@@ -244,14 +245,10 @@ export default function TrendsOverview() {
     return (trendsData?.years ?? []).slice(-numYearsDisplay)
   }, [trendsData?.years, numYearsDisplay])
 
-  // An earlier season's dates: only retention reads them all, so this season's enrollment change stands without them
-  const retentionDatesUnread =
-    trendsData?.prior_unavailable_reason === 'registration_dates_unreadable'
   // A finished season has no same day to wait for, but only this season's own read can say it is finished (or that its
   // registration dates can't be used)
   const samePointNeeded =
     trendsIsLastPick ||
-    retentionDatesUnread ||
     (trendsData?.prior_basis !== 'final' && trendsData?.prior_basis !== 'unavailable')
   const failed = failedReads({
     main: historyRead,
@@ -296,6 +293,13 @@ export default function TrendsOverview() {
     lengthLine
   // Their Cancelled and Cancel % are dashes: not counted, rather than none
   const cancellationsUnread = data.years.filter((y) => y.has_cancellation_data === false)
+  // Earlier seasons whose registration dates could not be read: retention alone goes without them, and says so
+  const datesUnread = (retention?.dates_unread ?? []).filter((y) =>
+    data.years.some((shown) => shown.year === y)
+  )
+  // Last year has no same day to read (its dates failed, or none are set): nothing is compared with it there
+  const lastYearHasNoDay =
+    retention?.years.find((t) => t.to_year === currentYear - 1)?.same_point_rate === null
   // Until last year's same day is in, the live row has no change to show
   const samePointPending =
     samePointData === undefined && (trendsIsLastPick || retention?.prior_basis !== 'final')
@@ -365,7 +369,9 @@ export default function TrendsOverview() {
     return val === '1' ? '1 Summer' : `${val} Summers`
   }
 
-  return (
+  const cancellationsWords = `The cancellations of ${andList(cancellationsUnread.map((y) => String(y.year)))} could not be loaded.`
+  const datesWords = `The registration dates of ${andList(datesUnread.map(String))} could not be loaded, so ${String(currentYear)}'s retention is not compared with ${datesUnread.length > 1 ? 'them' : 'it'}.`
+  const page = (
     // The Year-by-Year table mixes both reads, so the page dims until both show this pick
     <Busy
       busy={isPlaceholderData || trendsIsLastPick || failed.askingAgain}
@@ -376,16 +382,10 @@ export default function TrendsOverview() {
       onRetry={failed.retry}
     >
       {cancellationsUnread.length > 0 && (
-        <FailedLine onRetry={() => void historyRead.refetch()}>
-          The cancellations of {andList(cancellationsUnread.map((y) => String(y.year)))} could not
-          be loaded.
-        </FailedLine>
+        <FailedLine onRetry={() => void historyRead.refetch()}>{cancellationsWords}</FailedLine>
       )}
-      {retentionDatesUnread && (
-        <FailedLine onRetry={() => void trendsRead.refetch()}>
-          No retention comparison: an earlier season&apos;s registration dates couldn&apos;t be
-          read.
-        </FailedLine>
+      {datesUnread.length > 0 && (
+        <FailedLine onRetry={() => void trendsRead.refetch()}>{datesWords}</FailedLine>
       )}
       <div className="space-y-6">
         {/* Summary Cards */}
@@ -480,15 +480,15 @@ export default function TrendsOverview() {
         </div>
 
         {unavailableLine && <p className="text-muted-foreground text-sm">{unavailableLine}</p>}
-        {retention?.prior_basis && !unavailableLine && !retentionDatesUnread && (
+        {retention?.prior_basis && !unavailableLine && !(samePoint && lastYearHasNoDay) && (
           <p className="text-muted-foreground text-sm">
             {samePoint ? (
               <>
                 <b className="text-foreground font-semibold">vs same point last year.</b> The{' '}
                 {currentYear} retention point{' '}
                 {failed.compareUnread ? 'is' : `and the ${String(currentYear)} row are`} compared
-                with each earlier year at the same registration day (
-                {formatShortDate(samePoint.asOf)}).
+                with {datesUnread.length > 0 ? 'every other' : 'each'} earlier year at the same
+                registration day ({formatShortDate(samePoint.asOf)}).
               </>
             ) : (
               <>
@@ -737,4 +737,11 @@ export default function TrendsOverview() {
       </div>
     </Busy>
   )
+  // A file is read without the page, so it says itself why a cell is blank
+  const inFiles = [
+    ...(failed.compareUnread && failed.words ? [failed.words] : []),
+    ...(cancellationsUnread.length > 0 ? [cancellationsWords] : []),
+    ...(datesUnread.length > 0 ? [datesWords] : []),
+  ]
+  return <FileNotes value={inFiles}>{page}</FileNotes>
 }

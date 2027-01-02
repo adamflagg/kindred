@@ -81,6 +81,7 @@ export function SessionDetailsTable({
   lineages,
   picked,
   pairs,
+  pairsUnread = false,
   run,
 }: {
   current: readonly SessionBreakdown[]
@@ -94,6 +95,8 @@ export function SessionDetailsTable({
   picked?: PickedCampers | undefined
   /** With no session picked, the sessions a split or a merge links to several of last year's, by Today's rule. */
   pairs?: readonly ApiOverviewPair[] | undefined
+  /** `pairs` could not be read, so no session's match is known: nothing is compared. */
+  pairsUnread?: boolean
   /** The sessions each season ran in the page's scope: they tell another length from not offered. */
   run?: SessionsRun | undefined
 }) {
@@ -116,7 +119,7 @@ export function SessionDetailsTable({
   const naturalRows = buildSessionDetailRows(
     currentYear,
     current,
-    prior,
+    pairsUnread ? prior && [] : prior,
     isComparing,
     seasons,
     picked,
@@ -141,7 +144,8 @@ export function SessionDetailsTable({
         return row.delta
     }
   })
-  const totals = sessionDetailTotals(naturalRows)
+  const sums = sessionDetailTotals(naturalRows)
+  const totals = pairsUnread ? { ...sums, priorEnrolled: null, delta: null } : sums
   const totalCompared = totals.compared === null ? null : `${formatCount(totals.compared)} compared`
 
   /** Words under a change ("84 together with Session 3 South") need more than a figure's width. */
@@ -326,7 +330,7 @@ export function SessionDetailsTable({
                 <>
                   <td className={LOOK.totalNum}>{formatCount(totals.priorEnrolled)}</td>
                   <td className={`${LOOK.totalNum} ${deltaClass(totals.delta, waiting)}`}>
-                    {formatSignedCount(totals.delta)}
+                    {totals.delta === null ? '—' : formatSignedCount(totals.delta)}
                     {totalCompared && <span className={TOGETHER_LINE}>{totalCompared}</span>}
                   </td>
                 </>

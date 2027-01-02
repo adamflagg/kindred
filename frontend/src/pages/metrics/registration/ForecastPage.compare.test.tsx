@@ -1231,3 +1231,83 @@ describe('Forecast beside a season that cancelled a session (owner, Jan 1, 2027)
     expect(csv).toContain('Taste of Camp cancelled')
   })
 })
+
+describe('Forecast when a part could not be read', () => {
+  const unread = (...parts: NonNullable<ForecastResponse['not_loaded']>) => ({ not_loaded: parts })
+  const noPrior = {
+    prior_year_count: null,
+    participants_vs_prior_year: null,
+    prior_cabins_not_offered: null,
+  }
+
+  it("says nothing of last year's program of a length when last year was not read", async () => {
+    show({
+      ...unread('prior'),
+      sessions: [{ ...FOUR, ...noPrior }],
+      outside_rows: {},
+      lengths: {
+        rows: [
+          length({
+            length: '2.5-week',
+            sessions: [{ name: 'Session 4', count: 30 }],
+            enrolled: 30,
+          }),
+        ],
+        total: null,
+      },
+    })
+    const table = await lengthTable()
+    expect(table).not.toHaveTextContent(/no 2\.5-week program|no match/)
+    const c = cells(within(table).getAllByRole('row')[1]!)
+    expect(c[1]).toContain('2026 ---')
+    expect(c.slice(2, 5)).toEqual(['30', '---', '---'])
+  })
+
+  it('leaves Max blank, never "Max not set", when this year\'s was not read', async () => {
+    show(unread('maxes'))
+    expect(await sessionTable()).not.toHaveTextContent('Max not set')
+    expect(cells(within(await sessionTable()).getAllByRole('row')[1]!)).toContain('---')
+  })
+
+  it('leaves Max blank by length too', async () => {
+    show({
+      ...unread('maxes'),
+      lengths: { rows: LENGTHS.rows.map((r) => ({ ...r, max: null })), total: null },
+    })
+    const two = cells(within(await lengthTable()).getAllByRole('row')[1]!)
+    expect(two.slice(-2)).toEqual(['---', '90% of 100'])
+  })
+
+  it("still says which session has no Max when only last year's were not read", async () => {
+    show({ ...unread('maxes'), sessions: [{ ...TWO, max: 120 }, FOUR] })
+    const four = within(await sessionTable())
+      .getAllByRole('row')
+      .slice(1)
+      .find((r) => cells(r)[0] === 'Session 4')!
+    expect(cells(four)).toContain('Max not set')
+  })
+
+  it('says in its files why columns are blank', async () => {
+    show(unread('maxes', 'prior'))
+    await sessionTable()
+    for (const button of screen.getAllByRole('button', { name: /CSV/ })) {
+      fireEvent.click(button)
+      expect(vi.mocked(downloadCsv).mock.calls.at(-1)![0]).toContain(
+        '2026 could not be loaded, so nothing is compared with it. Max could not be loaded.'
+      )
+    }
+  })
+
+  it('calls no session unmatched when the list that matches them was not read', async () => {
+    show({
+      ...unread('pairing'),
+      sessions: [
+        { ...TWO, ...noPrior },
+        { ...FOUR, ...noPrior },
+      ],
+      outside_rows: {},
+    })
+    await sessionTable()
+    expect(screen.queryByText(/also counts sessions with no match/)).toBeNull()
+  })
+})

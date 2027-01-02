@@ -634,6 +634,7 @@ export default function TodayPage() {
             <div className="pt-1.5 pr-2.5 pb-2 pl-3.5">
               <CardState
                 label="pace"
+                failedLine="Pace could not be loaded."
                 frame={false}
                 query={{
                   data: byLength && neverLoaded(sessions) ? undefined : velocity.data,

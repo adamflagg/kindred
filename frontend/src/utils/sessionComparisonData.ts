@@ -27,10 +27,11 @@ export interface ComparePoint {
  * no pair keeps its own key and shows as GONE. Order is the chart order of each year. A session that ran
  * with nobody in it comes in as a row at 0 (`sessionsAtZero`), so it pairs instead of reading NEW or GONE. With `run`,
  * a session the other season ran at another length says that instead (`otherLengthWords`).
+ * `priorRows` null: the match itself could not be read, so each current row stands alone with no change.
  */
 export function buildSessionComparisonData(
   currentRows: readonly SessionBreakdown[] | undefined,
-  priorRows: readonly SessionBreakdown[] | undefined,
+  priorRows: readonly SessionBreakdown[] | null | undefined,
   seasons: PairingSeasons,
   sessionDateLookup: SessionDateLookup,
   sessionTypeLookup?: SessionTypeLookup,
@@ -38,6 +39,16 @@ export function buildSessionComparisonData(
   run?: SessionsRun
 ): { primaryData: ChartDataPoint[]; compareData: ComparePoint[] } {
   const current = rollUpTliSessions(currentRows ?? [])
+  if (priorRows === null) {
+    const alone = transformSessionData(
+      current,
+      seasons.year,
+      sessionDateLookup,
+      sessionTypeLookup
+    ).map((point, i) => ({ ...point, pairKey: `current-${i}` }))
+    for (const point of alone) Object.assign(point, { skipChange: true })
+    return { primaryData: alone, compareData: [] }
+  }
   const prior = rollUpTliSessions(priorRows ?? [])
   const { pairs, retired } = pairSessions(current, prior, seasons)
   const otherLength = otherLengthWords(

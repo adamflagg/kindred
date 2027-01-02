@@ -2,7 +2,7 @@
  * Analytics › Today (#3207 PR 8): the small pieces every card shares.
  */
 import type { ReactNode } from 'react'
-import { Busy, LoadError } from '../../../kit/QueryGuard'
+import { Busy, FailedLine, LoadError } from '../../../kit/QueryGuard'
 import { unreadWords } from '../../../utils/failedReads'
 import { formatCount } from '../../../utils/numberFormat'
 import { DELTA_INK, deltaInk, type DeltaKind } from '../../../utils/deltaTokens'
@@ -58,6 +58,7 @@ export function CardState<T>({
   onRetry,
   busyWhat,
   notRead,
+  failedLine,
   frame = true,
   children,
 }: {
@@ -72,6 +73,8 @@ export function CardState<T>({
   busyWhat: string
   /** What the card's answer could not read, in words: the card stays and the line over it says so. */
   notRead?: string | null
+  /** Said on one line in place of the failed panel, which repeats the server's own words. */
+  failedLine?: string
   /** False inside a card that already draws the box. */
   frame?: boolean
   children: (data: T) => ReactNode
@@ -80,6 +83,7 @@ export function CardState<T>({
     return <LoadingBlock>Loading {label}…</LoadingBlock>
   }
   if (query.error && query.data === undefined) {
+    if (failedLine) return <FailedLine onRetry={onRetry}>{failedLine}</FailedLine>
     return <LoadError label={label} error={query.error} onRetry={onRetry} frame={frame} />
   }
   if (query.data === undefined) {

@@ -137,6 +137,7 @@ def test_a_read_of_the_database_file_that_failed_answers_502(
         (SimpleNamespace(prior_unavailable_reason="season_dates_unreadable"), False),
         (SimpleNamespace(prior_unavailable_reason="registration_dates_unreadable"), False),
         (SimpleNamespace(not_loaded=["prior"]), False),
+        (SimpleNamespace(prior_unavailable_reason=None, dates_unread=[2025]), False),
         (SimpleNamespace(years=[SimpleNamespace(has_cancellation_data=True)]), True),
         (
             SimpleNamespace(

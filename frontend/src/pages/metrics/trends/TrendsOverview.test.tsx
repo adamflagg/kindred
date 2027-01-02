@@ -456,12 +456,13 @@ describe('TrendsOverview — while a read is still on its way', () => {
     "Couldn't load 2025 at the same registration day, so 2026's enrollment change is not shown."
 
   const NO_RETENTION =
-    /No retention comparison: an earlier season's registration dates couldn't be read\./
+    /The registration dates of 2025 could not be loaded, so 2026's retention is not compared with it\./
   const datesUnread = (refetch = vi.fn()) => ({
     data: {
       ...mockRetentionTrends.data,
-      prior_basis: 'unavailable',
-      prior_unavailable_reason: 'registration_dates_unreadable',
+      prior_basis: 'same_point',
+      as_of_date: '2026-10-15',
+      dates_unread: [2025],
     },
     refetch,
   })

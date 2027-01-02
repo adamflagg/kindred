@@ -163,11 +163,15 @@ export default function ForecastPage() {
   const wholeSeason = showPrior
     ? nothingToCompare(data, { year: currentYear, otherYear: currentYear - 1 })
     : null
+  const unread = data.not_loaded ?? []
   const read: ForecastRead = {
     year: currentYear,
     priorBasis: data.prior_basis,
     showPrior,
-    hasPriorDay: !data.opening || data.prior_as_of_date != null,
+    hasPriorDay: !unread.includes('prior') && (!data.opening || data.prior_as_of_date != null),
+    // Last year's Maxes can be the ones that failed: this year's were read when any session has one
+    maxUnread: unread.includes('maxes') && data.sessions.every((s) => s.max == null),
+    pairingUnread: unread.includes('pairing'),
     picked: durations,
     // Said once for the season, never per session, when all of it was cancelled
     notCompared: wholeSeason === null ? (data.not_compared ?? {}) : {},
@@ -268,6 +272,8 @@ export default function ForecastPage() {
   // what summer's line does not
   const notLoaded = forecastNotLoaded(currentYear, data)
   const programsNotLoaded = forecastNotLoaded(currentYear, shown)
+  const programsAlone =
+    programsNotLoaded && !notLoaded?.includes(programsNotLoaded) ? programsNotLoaded : undefined
   const csvColumns = {
     withSection: showSectionHeadings || withPrograms,
     showPrior,
@@ -416,9 +422,9 @@ export default function ForecastPage() {
             </ForecastFrame>
           )}
           <ForecastNotes testId="forecast-total-notes" notes={[...undrawnNotes, ...goalNotes]} />
-          {programsNotLoaded && !notLoaded?.includes(programsNotLoaded) && (
+          {programsAlone && (
             <FailedLine className="" onRetry={() => void programs.refetch()}>
-              {programsNotLoaded}
+              {programsAlone}
             </FailedLine>
           )}
           {shown && (
@@ -444,5 +450,9 @@ export default function ForecastPage() {
       </WaitingScope>
     </Busy>
   )
-  return <FileNotes value={notComparedInFiles(...fileNotes)}>{page}</FileNotes>
+  // A file is read without the page, so it says itself why a column is blank
+  const unreadInFiles = [notLoaded, programsAlone].filter((words) => words !== undefined)
+  return (
+    <FileNotes value={[...notComparedInFiles(...fileNotes), ...unreadInFiles]}>{page}</FileNotes>
+  )
 }

@@ -769,13 +769,15 @@ class RetentionTrendsResponse(BaseModel):
             "dates could not be read or are not set (see prior_unavailable_reason): no comparison"
         ),
     )
-    prior_unavailable_reason: (
-        Literal["registration_dates_unreadable", "season_dates_unreadable", "no_registration_anchor"] | None
-    ) = Field(
+    prior_unavailable_reason: Literal["season_dates_unreadable", "no_registration_anchor"] | None = Field(
         default=None,
+        description="Set with prior_basis 'unavailable': why the newest season's comparison cannot be worked out",
+    )
+    dates_unread: list[int] = Field(
+        default_factory=list,
         description=(
-            "Set with prior_basis 'unavailable': why the comparison cannot be worked out. 'season_dates_unreadable' is "
-            "the newest season's dates, 'registration_dates_unreadable' those of a season it is compared with"
+            "Same-point reads: the earlier seasons whose registration dates could not be read, so they carry no "
+            "same_point_rate; every other season does"
         ),
     )
     day_offset: int | None = Field(
@@ -784,7 +786,10 @@ class RetentionTrendsResponse(BaseModel):
     )
     as_of_date: str | None = Field(
         default=None,
-        description="Same-point reads: the last day (YYYY-MM-DD) the season before the newest was read through",
+        description=(
+            "Same-point reads: the last day (YYYY-MM-DD) the season before the newest was read through; without one, "
+            "that of the newest earlier season that has one, else the newest season's own"
+        ),
     )
     # Enrollment counts per year for 3-year comparison charts
     enrollment_by_year: list[YearEnrollment] = Field(

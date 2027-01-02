@@ -11,6 +11,7 @@ import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { useOverviewPairs } from '../../../hooks/useOverviewPairs'
 import { picked } from '../../../test/pickedContext'
 import type { MetricsSession } from '../../../hooks/useMetricsSessions'
+import { downloadCsv } from '../../../utils/csvExport'
 import { setSessionNames } from '../../../utils/sessionNameBook'
 
 const session = (session_cm_id: number, session_name: string, count: number) => ({
@@ -44,6 +45,10 @@ const NAMES: Record<number, string> = {
   1000060: 'Session 6',
 }
 
+vi.mock('../../../utils/csvExport', async (original) => ({
+  ...(await original<typeof import('../../../utils/csvExport')>()),
+  downloadCsv: vi.fn(),
+}))
 vi.mock('../../../hooks/useWaitingForApproval', () => ({ useWaitingForApproval: () => null }))
 vi.mock('../../../hooks/useSessionLineages', async () => {
   const { lineageMap, loadedLineages } = await import('../../../test/lineageFixtures')
@@ -166,24 +171,78 @@ describe('RegistrationOverview with one part of a split picked', () => {
 
 describe('RegistrationOverview when the split and merged sessions could not be read', () => {
   const words = /Which sessions split, merged or were added since 2025 could not be loaded/
-  const fails = (comparison: object | null) => {
+  const fails = (comparison: object | null, read: object = { error: new Error('timed out') }) => {
     const refetch = vi.fn()
     show(null, metrics(2026, 84, PARTS), comparison, undefined, 2025)
     vi.mocked(useOverviewPairs).mockReturnValue({
       data: undefined,
-      error: new Error('timed out'),
+      isFetched: true,
       refetch,
+      ...read,
     } as unknown as ReturnType<typeof useOverviewPairs>)
     cleanup()
     render(<RegistrationOverview />)
     return refetch
   }
 
-  it('keeps the page, says so over Session Details and asks again', () => {
+  it('keeps the page, says so over both session tables and asks again from either', () => {
     const refetch = fails(THREE)
     expect(enrolledCard()).toHaveTextContent('84')
-    fireEvent.click(within(screen.getByText(words)).getByRole('button', { name: 'Try again' }))
-    expect(refetch).toHaveBeenCalledOnce()
+    const lines = screen.getAllByText(words)
+    expect(lines).toHaveLength(2)
+    for (const line of lines) {
+      expect(line).toHaveTextContent('so no session is compared with 2025.')
+      fireEvent.click(within(line).getByRole('button', { name: 'Try again' }))
+    }
+    expect(refetch).toHaveBeenCalledTimes(2)
+    const upper = screen.getByText('Session Enrollment Comparison')
+    expect(lines[0]?.compareDocumentPosition(upper)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('neither table shows a change, NEW, GONE or a last-year figure for a session', () => {
+    fails(THREE)
+    const tables = [
+      screen.getByText('Session Enrollment Comparison').closest('.card-lodge') as HTMLElement,
+      screen.getByText('Total placements').closest('table') as HTMLElement,
+    ]
+    for (const table of tables) {
+      const rows = within(table).getAllByRole('row').slice(1)
+      const read = rows.map((r) =>
+        within(r)
+          .getAllByRole('cell')
+          .map((c) => c.textContent)
+      )
+      expect(read.map((r) => r.slice(-2))).toEqual(rows.map(() => ['—', '—']))
+      expect(read.map((r) => r[1])).toEqual(expect.arrayContaining(['48', '40']))
+      expect(table).not.toHaveTextContent(/NEW|GONE|not offered|89/)
+    }
+  })
+
+  // A read with no answer yet loses its error while it is asked again, and is handed the last comparison's answer
+  it.each([
+    ['nothing', undefined],
+    ["another season's answer", { year: 2026, prior_year: 2024, pairs: [] }],
+  ])('compares nothing while Try again waits, with %s to show meanwhile', (_, data) => {
+    fails(THREE, { data, error: null })
+    expect(screen.getAllByText(words)).toHaveLength(2)
+    expect(screen.getByText('Loading 2025…')).toBeInTheDocument()
+    expect(cells('Session 3 North').slice(-2)).toEqual(['—', '—'])
+    expect(cells('Total placements').slice(-2)).toEqual(['—', '—'])
+    expect(screen.queryByText(/^(NEW|GONE)$/)).toBeNull()
+  })
+
+  it("says so in both tables' files too, where the columns are blank", () => {
+    fails(THREE)
+    const files = screen.getAllByRole('button', { name: /CSV/ })
+    for (const title of ['Session Enrollment Comparison', 'Session Details']) {
+      const card = screen.getByText(title).closest('.card-lodge') as HTMLElement
+      const button = within(card).getByRole('button', { name: /CSV/ })
+      expect(files).toContain(button)
+      fireEvent.click(button)
+      const file = vi.mocked(downloadCsv).mock.calls.at(-1)![0]
+      expect(file).toMatch(/Session 3 North,48,.*,$/m)
+      expect(file).toMatch(words)
+    }
   })
 
   it('is silent with nothing to compare', () => {
