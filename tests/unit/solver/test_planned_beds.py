@@ -53,6 +53,6 @@ def test_beds_they_share_are_not_counted_twice(
     beds = beds_by_area(inp, set())
     assert (beds["boys"]["sufficient"], beds["girls"]["sufficient"]) == enough
     said = planned_cabins_warning(inp, set())
-    assert (said or "").partition(" Optimize will stop")[0] == (
+    assert (said.words if said else "").partition(" Optimize will stop")[0] == (
         f"The planned cabins can't hold everyone enrolled. {says}" if says else ""
     )

@@ -1,4 +1,5 @@
-"""POST /api/solver/pre-validate lists the requests that go against each other, beside an unchanged impossibility report."""
+"""What Pre-Check's window reads from POST /api/solver/pre-validate beside the counts: the requests that go against each
+other, the ones still pending, and whether Optimize will stop."""
 
 from collections.abc import Iterator
 from contextlib import ExitStack
@@ -10,10 +11,12 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from api.services.data_fetcher import fetch_request_answers
+from api.constants.filters import NOT_MERGED_AWAY_FILTER
+from api.services.data_fetcher import fetch_pending_requests, fetch_request_answers
 from bunking.auth_middleware import AuthUser, get_current_user
 from bunking.models_v2 import DirectBunk, DirectBunkAssignment, DirectBunkRequest, DirectPerson, DirectSolverInput
 from bunking.solver.impossibility import ImpossibilityReport, ImpossibleItem
+from bunking.solver.planned_cabins import CabinsWarning
 
 TOBIAS, WALTER = 11, 12
 
@@ -123,6 +126,7 @@ def route() -> Iterator[_Route]:
                 "fetch_session_data_v2",
                 "fetch_lock_groups",
                 "fetch_request_answers",
+                "fetch_pending_requests",
             )
         }
         for name in ("pb", "prepare_direct_solver_input", "validate_impossibility", "ConfigLoader"):
@@ -130,6 +134,7 @@ def route() -> Iterator[_Route]:
         mocks["build_session_context"].return_value = ctx
         mocks["fetch_lock_groups"].return_value = {}
         mocks["fetch_request_answers"].return_value = {}
+        mocks["fetch_pending_requests"].return_value = []
         yield _Route(TestClient(app), mocks)
 
 
@@ -210,3 +215,44 @@ async def test_the_stored_answers_are_read_by_camper_field_and_year() -> None:
     assert f"requester.cm_id = {TOBIAS}" in wanted["filter"]
     assert f"requester.cm_id = {WALTER}" in wanted["filter"]
     assert wanted["expand"] == "requester"
+
+
+def test_the_pending_requests_of_the_campers_on_the_board_are_in_the_reply(route: _Route) -> None:
+    pending = {"status": "pending", "requested_person_name": "Ravi A.", "original_text": "Ravi, or anybody"}
+    route.mocks["fetch_pending_requests"].return_value = [
+        _row("z", "bunk_with", "bunk_request_form", requester_id=WALTER, **pending),
+        _row("a", "age_preference", "bunking_notes", requester_id=TOBIAS, **pending),
+        _row("gone", "bunk_with", "bunk_request_form", requester_id=99, **pending),
+    ]
+    assert route.post([])["pending_requests"] == [
+        {
+            "request_id": rid,
+            "camper": {"cm_id": cm_id, "name": name, "grade": 6, "gender": "M", "session_cm_id": 1000001},
+            "request_type": kind,
+            "source_field": source,
+            "requested_name": "Ravi A.",
+            "wrote": "Ravi, or anybody",
+        }
+        for rid, cm_id, name, kind, source in (
+            ("a", TOBIAS, "Tobias Jaramillo", "age_preference", "bunking_notes"),
+            ("z", WALTER, "Walter Ravenscroft", "bunk_with", "bunk_request_form"),
+        )
+    ]
+
+
+@pytest.mark.asyncio
+async def test_only_the_sessions_pending_and_unmerged_requests_are_read() -> None:
+    client = MagicMock()
+    await fetch_pending_requests(MagicMock(session_id_filter="session_id = 1000001", year=2026), client)
+    assert client.collection.call_args.args == ("bunk_requests",)
+    wanted = client.collection.return_value.get_full_list.call_args.kwargs["query_params"]["filter"]
+    assert wanted == f'(session_id = 1000001) && year = 2026 && status = "pending" && {NOT_MERGED_AWAY_FILTER}'
+
+
+def test_it_says_whether_optimize_will_stop(route: _Route) -> None:
+    assert route.post([])["will_stop"] is False
+    # The one cabin is locked, and Walter is not in it.
+    assert route.post([], locked=(5,))["will_stop"] is True
+    with patch("api.routers.solver.planned_cabins_warning", return_value=CabinsWarning("Too few beds.", stops=False)):
+        body = route.post([])
+    assert (body["will_stop"], body["warnings"]) == (False, ["Too few beds."])

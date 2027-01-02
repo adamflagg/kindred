@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
-from typing import TYPE_CHECKING, TypedDict
+from typing import TYPE_CHECKING, NamedTuple, TypedDict
 
 from bunking.solver.constants import (
     DEFAULT_BUNK_CAPACITY,
@@ -30,6 +30,12 @@ class AreaBeds(TypedDict):
     sufficient: bool
 
 
+class CabinsWarning(NamedTuple):
+    words: str
+    # Optimize will stop. Without it the run goes on: only short of beds on paper, or with nobody to place.
+    stops: bool
+
+
 def planned_cabins(inp: DirectSolverInput) -> dict[int, DirectBunk]:
     """Cabins by id, not plans: one planned under two of the session's all-gender sessions is in ``bunks`` twice."""
     return {b.campminder_id: b for b in inp.bunks}
@@ -53,7 +59,7 @@ def beds_by_area(inp: DirectSolverInput, ag_session_ids: set[int]) -> dict[Cabin
     return {area: {"campers": campers[area], "beds": beds[area], "sufficient": enough[area]} for area in beds}
 
 
-def planned_cabins_warning(inp: DirectSolverInput, ag_session_ids: set[int]) -> str | None:
+def planned_cabins_warning(inp: DirectSolverInput, ag_session_ids: set[int]) -> CabinsWarning | None:
     """A shortfall on paper, a run that will stop or has nobody to place, or both; None when neither, or when no cabin is
     planned at all.
 
@@ -71,7 +77,7 @@ def planned_cabins_warning(inp: DirectSolverInput, ag_session_ids: set[int]) -> 
     if stops := cabin_stops(inp, ag_session_ids):
         enrolled = Counter(cabin_area(p, ag_session_ids) for p in inp.persons)
         sentences.append(_optimize_will_stop(stops, enrolled, some_locked=bool(inp.locked_bunks)))
-    return " ".join(sentences) or None
+    return CabinsWarning(" ".join(sentences), bool(stops)) if sentences else None
 
 
 def _shortfall(inp: DirectSolverInput, ag_session_ids: set[int]) -> list[str]:

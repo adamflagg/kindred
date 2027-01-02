@@ -15,7 +15,7 @@ from typing import Any
 from fastapi import HTTPException
 from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
-from api.constants.collections import ORIGINAL_BUNK_REQUESTS
+from api.constants.collections import BUNK_REQUESTS, ORIGINAL_BUNK_REQUESTS
 from api.constants.filters import ACTIVE_ENROLLED_FILTER, NOT_MERGED_AWAY_FILTER
 from api.utils.age import past_ages_as_of
 from api.utils.cancelled import is_cancelled
@@ -38,6 +38,7 @@ from pocketbase import PocketBase
 
 from ..dependencies import pb
 from .metrics_repository import MetricsRepository
+from .pb_read import pb_read_all
 from .session_context import SessionContext, build_session_context
 from .session_lineage_loader import load_session_lineages
 
@@ -400,6 +401,16 @@ async def fetch_request_answers(
     return found
 
 
+async def fetch_pending_requests(ctx: SessionContext, pb_client: PocketBase) -> list[Any]:
+    """The requests of the board's sessions nobody has approved or declined yet."""
+    return await pb_read_all(
+        pb_client.collection(BUNK_REQUESTS),
+        {
+            "filter": f'({ctx.session_id_filter}) && year = {int(ctx.year)} && status = "pending" && {NOT_MERGED_AWAY_FILTER}'
+        },
+    )
+
+
 def prepare_direct_solver_input(
     attendees: list[Any],
     bunks: list[Any],
@@ -528,6 +539,7 @@ def prepare_direct_solver_input(
             confidence_score=getattr(req, "confidence_score", 0.0),
             status=getattr(req, "status", "pending"),
             original_text=getattr(req, "original_text", None),
+            requested_person_name=getattr(req, "requested_person_name", None),
             age_preference_target=getattr(req, "age_preference_target", None),
             source_field=getattr(req, "source_field", None),
         )

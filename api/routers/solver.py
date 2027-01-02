@@ -58,6 +58,7 @@ from ..schemas.solver import SweepRequest, SweepResponse
 from ..services.camp_calendar import default_season_year
 from ..services.data_fetcher import (
     fetch_lock_groups,
+    fetch_pending_requests,
     fetch_request_answers,
     fetch_session_data_v2,
     prepare_direct_solver_input,
@@ -476,6 +477,33 @@ async def _opposed_requests(
     )
 
 
+def _pending_requests(rows: list[Any], board: DirectSolverInput) -> list[dict[str, Any]]:
+    """What still waits for an answer on the Requests tab, for the campers on the board, by grade and name."""
+    campers = {
+        p.campminder_person_id: {
+            "cm_id": p.campminder_person_id,
+            "name": f"{p.first_name} {p.last_name}".strip(),
+            "grade": p.grade,
+            "gender": p.gender,
+            "session_cm_id": p.session_cm_id,
+        }
+        for p in board.persons
+    }
+    waiting = [
+        {
+            "request_id": row.id,
+            "camper": campers[row.requester_id],
+            "request_type": row.request_type,
+            "source_field": row.source_field or "",
+            "requested_name": getattr(row, "requested_person_name", None) or "",
+            "wrote": row.original_text or "",
+        }
+        for row in rows
+        if row.requester_id in campers
+    ]
+    return sorted(waiting, key=lambda r: (r["camper"]["grade"], r["camper"]["name"], r["request_id"]))
+
+
 @router.post("/solver/pre-validate")
 async def pre_validate_solver(
     request: SolverRequest, user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE))
@@ -557,7 +585,7 @@ async def pre_validate_solver(
         opposed = await _opposed_requests(request, requests_data, solver_input, whole_report, ctx)
         # In a thread: it may solve a small model of who fits where.
         if cabins_warning := await asyncio.to_thread(planned_cabins_warning, solver_input, ag_session_ids):
-            warnings.append(cabins_warning)
+            warnings.append(cabins_warning.words)
 
         if not cabins:
             errors.append("Session has no bunks configured.")
@@ -598,6 +626,8 @@ async def pre_validate_solver(
             "valid": len(errors) == 0,
             "errors": errors,
             "warnings": warnings,
+            # An error or cabins that can't hold the campers. A warning without it leaves the run as it is.
+            "will_stop": bool(errors) or bool(cabins_warning and cabins_warning.stops),
             "statistics": {
                 "total_campers": total_campers,
                 "total_bunks": len(cabins),
@@ -615,6 +645,8 @@ async def pre_validate_solver(
             "impossibility_report": asdict(report),
             # Requests that go against each other. A list of its own: what the report holds is thrown out of a run.
             "opposed_requests": asdict(opposed),
+            # Optimize uses only what is approved, so the window names what it leaves aside.
+            "pending_requests": _pending_requests(await fetch_pending_requests(ctx, pb), solver_input),
             "session_breakdown": session_breakdown,
             "related_sessions": ctx.related_session_ids,
         }
