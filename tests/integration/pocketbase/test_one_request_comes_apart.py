@@ -497,6 +497,67 @@ async def test_a_name_that_waits_is_back_when_staff_say_a_first_name_means_someb
     assert camper.shown()[NOTES] == ONLY_NAMED_WAITS
 
 
+async def _merged_and_split(camper: JoinedCamper) -> None:
+    other = camper.request(DROPDOWN, "bunk_with", 3100002)
+    await camper.merge(camper.rows()[STAFF_NOT].id, other, final_type="not_bunk_with")
+    await camper.split(camper.rows()[STAFF_NOT].id, other)
+
+
+async def _split(camper: JoinedCamper) -> None:
+    await camper.split(camper.rows()[STAFF_NOT].id, camper.rows()[NOTES].id)
+
+
+async def _another_kind(camper: JoinedCamper) -> None:
+    _staff_pick(camper, camper.rows()[STAFF_NOT].id, request_type="bunk_with")
+
+
+async def _another_kind_and_back(camper: JoinedCamper) -> None:
+    await _another_kind(camper)
+    camper.pb.collection("bunk_requests").update(camper.rows()[STAFF_NOT].id, {"request_type": "not_bunk_with"})
+
+
+async def _a_note_goes(camper: JoinedCamper) -> None:
+    camper.answer_goes(NOTES)
+
+
+async def _the_leading_one_goes(camper: JoinedCamper) -> None:
+    camper.answer_goes(STAFF_NOT)
+
+
+@pytest.mark.parametrize(
+    "change", [_merged_and_split, _split, _another_kind, _another_kind_and_back, _a_note_goes, _the_leading_one_goes]
+)
+async def test_the_other_requests_end_as_they_do_without_the_name(camper: JoinedCamper, change: Any) -> None:
+    """Staff's field and two notes are one request, and the form's row waits behind it or is not there at all."""
+
+    def ordinary(one: JoinedCamper, before: dict[str, Any]) -> dict[str, dict[str, Any]]:
+        rows = one.rows()
+        fields = {row.id: field for field, row in [*before.items(), *rows.items()]}
+        own = {"id", "requester_id", "created", "updated", "merge_timestamp"}
+
+        def same_ids(value: Any) -> Any:
+            if isinstance(value, dict):
+                return {key: same_ids(v) for key, v in value.items() if key not in own}
+            return [same_ids(v) for v in value] if isinstance(value, list) else fields.get(value, value)
+
+        return {field: same_ids(vars(row)) for field, row in rows.items() if field != FORM}
+
+    without = JoinedCamper(camper.scratch, camper.routes)
+    camper.night(_only_names(FORM))
+    for one in (camper, without):
+        one.night(_first_name_alone(STAFF_NOT))
+        one.night(apart(NOTES, confidence=0.95, parse_notes="from the note"))
+        one.night(apart(INTERNAL, confidence=0.92))
+    assert set(camper.shown()) == set(without.shown()) == {STAFF_NOT}
+
+    before = camper.rows(), without.rows()
+    for one in (camper, without):
+        await change(one)
+
+    assert ordinary(camper, before[0]) == ordinary(without, before[1])
+    assert camper.links() - {(FORM, FORM, True)} == without.links()
+
+
 async def test_what_the_family_and_staff_wrote_is_read_by_question(camper: JoinedCamper) -> None:
     """For a name staff declined (_still_only_named)."""
     answers = SourceLinkRepository(camper.pb).answers_of(camper.cm_id, YEAR)

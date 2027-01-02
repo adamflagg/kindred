@@ -401,6 +401,25 @@ class TestReadAgain:
         assert _pilars(camp) == [_read(TARIQ)]
 
     @pytest.mark.asyncio
+    async def test_nor_in_place_of_one_for_the_camper_staff_gave_it_to(self, camp: _Summer, ai: _AI) -> None:
+        """Staff said another camper was meant and declined. A note still has the first name, and the form asks for the
+        other one now."""
+        camp.says("Tariq Castellanos")
+        ai.gives("Tariq Castellanos", [])
+        await _run(camp)
+        (row,) = camp.requests().values()
+        row.update(requestee_id=QUIANA, status="declined", staff_touched=True)
+
+        camp.says("She sat with Tariq Castellanos", field=NOTES)
+        ai.gives("She sat with Tariq Castellanos", [])
+        camp.stored_answer(f"{FORM} p1").update(
+            content="Quiana Voss", content_hash="Quiana Voss", processed="", content_changed=True
+        )
+        await _run(camp)
+
+        assert sorted(_pilars(camp)) == sorted([_read(QUIANA), _waits(field=NOTES)])
+
+    @pytest.mark.asyncio
     async def test_and_when_the_name_is_gone_so_is_the_row(self, camp: _Summer, ai: _AI) -> None:
         await self._declined_then(camp, ai, "Nobody", [])
 

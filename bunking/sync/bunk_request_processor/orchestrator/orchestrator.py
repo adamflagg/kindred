@@ -2409,14 +2409,14 @@ class RequestOrchestrator:
         An answer this run did not read counts by its text: read a night later, it would ask staff again about a camper
         they declined. Raises when the answers cannot be read.
         """
-        if {(requester, camper), (requester, name)} & self._only_named:
-            return True
         people = self._enrolled_people()
         meant = Named(
             (*([camper] if camper else []), *(c for n in who_is_named(name, people) for c in n.campers)), name
         )
         if is_asked_for(meant, self._asked_by.get(requester, []), people):
             return False
+        if {(requester, camper), (requester, name)} & self._only_named:
+            return True
         return any(
             {*meant.campers} & {*named.campers}
             for field, text in self.source_link_repository.answers_of(requester, self.year).items()
