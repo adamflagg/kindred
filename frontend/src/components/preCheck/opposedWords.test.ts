@@ -38,7 +38,7 @@ describe('what a row says Optimize will do', () => {
     ],
     [
       makePair({ code: 'likely_apart', friend_group: 7 }),
-      'Optimize keeps them together: they are in one friend group.',
+      'They are in one friend group. Optimize keeps them together unless you let it split groups.',
     ],
   ])('%#', (pair, words) => {
     expect(optimizeSentence(pair)).toBe(words)
@@ -56,7 +56,7 @@ describe('what a row says Optimize will do', () => {
   it('warns that a pair settled as apart still stands in one friend group', () => {
     const pair = makeNotePair({ friend_group: 3 })
     expect(warningSentence(pair, 'not_bunk_with')).toBe(
-      'They are still in one friend group, so Optimize keeps them together.'
+      'They are still in one friend group. Optimize keeps them together unless you let it split groups.'
     )
     expect(warningSentence(pair, 'bunk_with')).toBeNull()
   })
