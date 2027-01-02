@@ -62,6 +62,8 @@ export function useRequestPlace(storageKey: string) {
     return {
       key: storageKey,
       said: said(params),
+      /** Our own addresses that are still on their way: the router brings a new one in as a transition, a render later. */
+      wrote: [] as readonly string[],
       place: arrived ?? { list: kept.list, find: '', open: '' },
       filters: fresh ? NO_FILTERS : kept.filters,
     }
@@ -69,21 +71,27 @@ export function useRequestPlace(storageKey: string) {
 
   // Corrected while it renders, not in an effect: one frame would show, and save, the last session's under this key.
   let now = state
+  const address = said(params)
+  const own = state.wrote.indexOf(address)
   if (state.key !== storageKey) {
     const kept = remembered(storageKey)
     // The address may still say what was open in the last one; only new words in it are a link to this one.
-    const link = state.said === said(params) ? undefined : arrived
+    const link = state.said === address || own >= 0 ? undefined : arrived
     now = {
       key: storageKey,
-      said: said(params),
+      said: address,
+      wrote: state.wrote.slice(own + 1),
       place: link ?? { list: kept.list, find: '', open: '' },
       filters: kept.filters,
     }
-  } else if (state.said !== said(params)) {
+  } else if (state.said !== address && own >= 0) {
+    now = { ...state, said: address, wrote: state.wrote.slice(own + 1) }
+  } else if (state.said !== address) {
     // Somebody followed a link while the page was up. An address that says nothing leaves the page as it is.
     now = {
       ...state,
-      said: said(params),
+      said: address,
+      wrote: [],
       ...(arrived && { place: arrived }),
       ...(params.get('status') === 'pending' && { filters: NO_FILTERS }),
     }
@@ -101,7 +109,10 @@ export function useRequestPlace(storageKey: string) {
 
   const { list, find, open } = place
   useEffect(() => {
+    const page = window.location.pathname
     const timer = setTimeout(() => {
+      // Staff went to another page, which React has not drawn yet: writing now would bring them back.
+      if (window.location.pathname !== page) return
       const next = new URLSearchParams(params)
       next.delete('status')
       const write = (name: string, value: string) => {
@@ -112,7 +123,7 @@ export function useRequestPlace(storageKey: string) {
       write('find', find)
       write('open', open)
       if (next.toString() === params.toString()) return
-      setState((s) => ({ ...s, said: said(next) }))
+      if (said(next) !== said(params)) setState((s) => ({ ...s, wrote: [...s.wrote, said(next)] }))
       setParams(next, { replace: true })
     }, MIRROR_MS)
     return () => clearTimeout(timer)

@@ -13,6 +13,7 @@ vi.mock('../contexts/AuthContext', () => ({
 }))
 
 const NO_NAMES = "Couldn't load the campers' names."
+const NO_PLACES = "Couldn't load where friends from other sessions are."
 const FAILED = 'Failed to load request data: read timed out'
 const STALE = /The last refresh failed/
 const LIST = 'merged_into'
@@ -119,7 +120,57 @@ describe('the campers a name is matched with', () => {
   })
 })
 
+describe('where a friend is who is not in the session', () => {
+  it('says it could not be read, and the friend is not recommended meanwhile', async () => {
+    db.tables['bunk_requests']?.push({ ...request(1, { id: 'away', requestee_id: 9 }) })
+    db.tables['persons']?.push({ ...camper(9, 'Katya Popescu') })
+    db.tables['attendees']?.push({
+      id: 'a9',
+      person_id: 9,
+      year: 2027,
+      status: 'enrolled',
+      retired_at: '',
+      expand: { session: { cm_id: 3, name: 'Session 3', cancelled_at: '' } },
+    })
+    db.down.add('person_id =')
+    openPage({ at: '/?open=away' })
+    expect(await screen.findByText(NO_PLACES)).toBeInTheDocument()
+    db.down.clear()
+    click('Try again')
+    expect(await middle().findByText('in Session 3')).toBeInTheDocument()
+    expect(screen.queryByText(NO_PLACES)).toBeNull()
+  })
+})
+
 describe('the answers a joined request came from', () => {
+  it('say what a family told staff too, which has no link to an answer', async () => {
+    const [joined] = db.tables['bunk_requests'] ?? []
+    Object.assign(joined ?? {}, { source_fields: ['bunk_request_form', 'manual'] })
+    Object.assign(db.tables['bunk_request_sources']?.[0] ?? {}, { is_primary: true })
+    db.tables['bunk_requests']?.push({
+      ...request(1, {
+        id: 'typed',
+        merged_into: 'r1',
+        source_field: 'manual',
+        original_text: 'Mom called about it',
+      }),
+    })
+    openPage()
+    expect(await screen.findByText('Mom called about it')).toBeInTheDocument()
+    expect(screen.getByText('Quiana', { selector: 'mark' })).toBeInTheDocument()
+  })
+
+  it('say it when the others were merged into the typed one', async () => {
+    const [joined] = db.tables['bunk_requests'] ?? []
+    Object.assign(joined ?? {}, {
+      source_fields: ['manual', 'bunk_request_form'],
+      original_text: 'Mom called about it',
+    })
+    openPage()
+    expect(await screen.findByText('Mom called about it')).toBeInTheDocument()
+    expect(screen.getByText('Quiana', { selector: 'mark' })).toBeInTheDocument()
+  })
+
   it('say they could not be read, until Try again works', async () => {
     db.down.add('bunk_request_sources')
     openPage()

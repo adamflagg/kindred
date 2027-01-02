@@ -87,6 +87,8 @@ export default function RequestReviewPanel({
     campers,
     names,
     namesFailed,
+    placed,
+    placesFailed,
   } = useSessionRequests({
     sessionId,
     relatedSessionIds,
@@ -271,10 +273,9 @@ export default function RequestReviewPanel({
       if (!next.delete(id)) next.add(id)
       return next
     })
-  const tickAll = () => {
-    const ids = items.filter((i) => i.r).map((i) => i.id)
-    setTicked(new Set(ids.every((id) => ticked?.has(id)) ? [] : ids))
-  }
+  // Never one that is folded away, nor on Pending one that was just answered: Decline would turn that answer round.
+  const tickable = inSight.filter((i) => i.r && isOpenQuestion(i)).map((i) => i.id)
+  const tickAll = () => setTicked(new Set(tickable.every((id) => ticked?.has(id)) ? [] : tickable))
   const bulk = async (action: 'approve' | 'decline') => {
     const rows = action === 'approve' ? picked.filter(canApprove) : picked
     const left = picked.length - rows.length
@@ -400,6 +401,7 @@ export default function RequestReviewPanel({
             sort={searching ? BY_CAMPER : sort}
             onSort={(by) => setSort((was) => ({ by, up: was.by === by ? !was.up : true }))}
             ticked={searching ? undefined : ticked}
+            tickable={tickable}
             onTick={tick}
             onTickAll={tickAll}
             onOpen={open}
@@ -451,6 +453,7 @@ export default function RequestReviewPanel({
                   type="button"
                   className={KIT_BTN2}
                   title={steps.undo.last}
+                  disabled={steps.undo.busy}
                   onClick={steps.undo.run}
                 >
                   <Undo2 />
@@ -661,15 +664,27 @@ export default function RequestReviewPanel({
     <Busy
       busy={false}
       what={undefined}
-      refreshFailed={read.isRefetchError || namesFailed || names.isRefetchError}
+      refreshFailed={
+        read.isRefetchError ||
+        namesFailed ||
+        names.isRefetchError ||
+        placesFailed ||
+        placed.isRefetchError
+      }
       failedWords={
         namesFailed
           ? unreadWords("Couldn't load the campers' names.", read.isRefetchError)
-          : undefined
+          : placesFailed
+            ? unreadWords(
+                "Couldn't load where friends from other sessions are.",
+                read.isRefetchError
+              )
+            : undefined
       }
       onRetry={() => {
         if (read.isRefetchError) void read.refetch()
         if (namesFailed || names.isRefetchError) void names.refetch()
+        if (placesFailed || placed.isRefetchError) void placed.refetch()
       }}
     >
       {page}

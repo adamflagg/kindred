@@ -47,6 +47,23 @@ func TestStatusChangeKeepsItsDay(t *testing.T) {
 			name: "something else, never changed before", stored: map[string]any{"merged_from": []string{"abc"}},
 			change: func(r *core.Record) { r.Set("is_reciprocal", true) },
 		},
+		{
+			name:   "staff undo a step",
+			stored: map[string]any{StatusDayKey: "2026-06-01T18:00:00Z", "merged_from": []string{"abc"}},
+			change: func(r *core.Record) {
+				r.Set("status", "resolved")
+				r.Set("metadata", map[string]any{
+					StatusDayKey: "2026-06-01T18:00:00Z", StatusPutBackKey: earlier, "merged_from": []string{"abc"},
+				})
+			}, want: earlier,
+		},
+		{
+			name: "staff undo the first step", stored: map[string]any{StatusDayKey: earlier, "merged_from": []string{"abc"}},
+			change: func(r *core.Record) {
+				r.Set("status", "resolved")
+				r.Set("metadata", map[string]any{StatusDayKey: earlier, StatusPutBackKey: "", "merged_from": []string{"abc"}})
+			},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			app := testapp.FromTemplate(testing.TB(t), "setupStaffWritableRequests", setupStaffWritableRequests)
@@ -71,6 +88,9 @@ func TestStatusChangeKeepsItsDay(t *testing.T) {
 			}
 			if metadata["merged_from"] == nil {
 				t.Errorf("metadata = %v, lost what else was noted", metadata)
+			}
+			if _, there := metadata[StatusPutBackKey]; there {
+				t.Errorf("metadata = %v, want no %s left", metadata, StatusPutBackKey)
 			}
 			day, _ := metadata[StatusDayKey].(string)
 			if !tc.moved {

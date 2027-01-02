@@ -628,6 +628,16 @@ def test_a_note_about_a_pair_staff_merged_goes_behind_what_they_kept() -> None:
     assert metadata(one)["merged_from"] == ["gone"], "staff did not merge the new one"
 
 
+def test_the_day_one_requests_status_changed_is_not_the_others() -> None:
+    store = _Store()
+    night(store, apart(NOTES))
+    of(store, NOTES)["metadata"] = {**metadata(of(store, NOTES)), "status_changed_at": "2027-05-14T18:00:00Z"}
+    night(store, apart(STAFF_NOT))
+    (one,) = live(store)
+    assert one["source_field"] == STAFF_NOT
+    assert "status_changed_at" not in metadata(one)
+
+
 # --- A first name alone
 
 

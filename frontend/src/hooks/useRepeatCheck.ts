@@ -19,7 +19,7 @@ export interface HeldEdit {
  * then it is held and nothing is saved. `scope` names whose requests are on screen: the question never outlives it.
  */
 export function useRepeatCheck(
-  save: (edit: { id: string; updates: Updates }) => void,
+  save: (edit: { id: string; request: BunkRequestsResponse; updates: Updates }) => void,
   scope: string
 ) {
   const [held, setHeld] = useState<HeldEdit | null>(null)
@@ -61,7 +61,7 @@ export function useRepeatCheck(
           return
         }
       }
-      save({ id: request.id, updates })
+      save({ id: request.id, request, updates })
     },
     [save, stillShown]
   )
@@ -70,7 +70,7 @@ export function useRepeatCheck(
 
   const proceed = useCallback(() => {
     if (!held) return
-    save({ id: held.request.id, updates: held.updates })
+    save({ id: held.request.id, request: held.request, updates: held.updates })
     setHeld(null)
   }, [held, save])
 

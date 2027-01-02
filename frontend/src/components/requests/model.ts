@@ -167,9 +167,13 @@ function lastNameFits(p: Person, words: string[]): boolean {
   )
 }
 
+/** Closer than `lastNameFits`: here nothing else says who is meant. */
+const lastNameIs = (p: Person, word: string) =>
+  p.last_name.split(/[\s-]/).some((n) => lettersApart(fold(n), word) <= (word.length > 4 ? 1 : 0))
+
 /**
  * The session's campers whose first or called name fits what was written, and their last name or its first letter where
- * one was given.
+ * one was given. A last name on its own is looked up as one when it is nobody's first name.
  */
 export function fits(written: string, askerId: number, book: Book): SessionCamperPerson[] {
   const words = bare(written)
@@ -184,6 +188,14 @@ export function fits(written: string, askerId: number, book: Book): SessionCampe
   if (initial) {
     const both = byFirst.filter((p) => fold(p.last_name).startsWith(initial))
     if (both.length > 0) return both.slice(0, MOST_FITS)
+  }
+  // "Marchbanks" or "K. Marchbanks": only the last name is written out.
+  const lead = words.length > 1 && words[0]?.length === 1 ? words[0] : ''
+  if (long.length === 1 && (lead || byFirst.length === 0)) {
+    const byLast = pool.filter(
+      (p) => lastNameIs(p, long[0] ?? '') && fold(p.first_name).startsWith(lead)
+    )
+    if (byLast.length > 0) return byLast.slice(0, MOST_FITS)
   }
   if (long.length > 1) {
     const both = byFirst.filter((p) => lastNameFits(p, long.slice(1)))
@@ -241,7 +253,8 @@ export function clues(asker: Person, p: Person, book: Book, apart = false): Clue
     out.push({ text: 'same school', tone: 'good' })
   }
   if (!apart) out.push(...inTheWay(asker, p, book))
-  const grades = Math.abs(p.grade - asker.grade)
+  // Grade 0 is stored for "no grade" as well as for kindergarten (first_name_alone.py).
+  const grades = p.grade && asker.grade ? Math.abs(p.grade - asker.grade) : 0
   if (grades > 1) out.push({ text: `${String(grades)} grades apart`, tone: 'bad' })
   const away = awayWords(p.cm_id, book)
   if (away) out.push({ text: away, tone: 'bad' })
@@ -376,7 +389,9 @@ export function ask(r: Req, book: Book): Ask {
       : bad
         ? inFewWords(bad)
         : ''
-  return { kind, short, choices: [{ ...one, strong: !bad }] }
+  // Not in the session, and it is not known (yet) where else: nothing to recommend.
+  const lost = !!book.here && !book.here.has(person.cm_id) && !book.places.has(person.cm_id)
+  return { kind, short, choices: [{ ...one, strong: !bad && !lost }] }
 }
 
 /** The question in one sentence with the camper's full name; once it is settled, what was settled. */
@@ -429,16 +444,18 @@ export function titleOf(r: Req, asked: Ask, book: Book): string {
 
 // ── Where it stands, by whom and since when ──────────────────────────────
 /** The day its status last changed (`StatusDayKey` in pocketbase/bunk_requests/hooks.go). */
-const statusDay = (r: Req) =>
+export const statusDay = (r: Req) =>
   (r.metadata as { status_changed_at?: string } | null)?.status_changed_at ?? ''
 /** It was settled once, and waits again. */
 const changedBack = (r: Req) => r.status === 'pending' && statusDay(r) !== ''
 export const shortDay = (moment: string) => formatShortDate(campDay(moment))
 
-/** Why it was declined, in the app's words with a small letter; '' when staff did it, who need not say why. */
+/** What the nightly jobs decline a request for even when staff had approved it (target_enrollment_reconcile.py). */
+const ENROLLMENT_ENDED = new Set(['session_mismatch', 'target_not_attending'])
+/** Why Kindred declined it, in the app's words with a small letter; '' when staff did, who need not say why. */
 export function whyDeclined(r: Req): string {
-  if (r.status !== 'declined' || r.staff_touched || !DECLINED_REASONS.has(r.disposition_reason))
-    return ''
+  const reasons = r.staff_touched ? ENROLLMENT_ENDED : DECLINED_REASONS
+  if (r.status !== 'declined' || !reasons.has(r.disposition_reason)) return ''
   const words = formatReason(r.disposition_reason)
   return words.charAt(0).toLowerCase() + words.slice(1)
 }
@@ -460,10 +477,10 @@ export function stands(r: Req): { tone: ChipTone; label: string; words: string }
     }
   }
   const typedIn = r.source_field === 'manual'
-  const byStaff = r.staff_touched || typedIn
+  const why = whyDeclined(r)
+  const byStaff = !why && (r.staff_touched || typedIn)
   // A day staff settled it on before it was kept is not known: `updated` is the last save, whatever that was.
   const day = changed || (!r.staff_touched ? r.created : '')
-  const why = whyDeclined(r)
   return {
     tone: r.status === 'declined' ? 'stone' : 'ok',
     label,

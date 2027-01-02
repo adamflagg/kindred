@@ -24,7 +24,8 @@ export function useKeys(keys: Readonly<Record<string, (() => void) | undefined>>
   })
   useEffect(() => {
     const press = (e: KeyboardEvent) => {
-      if (keyIsTaken(e)) return
+      // Held down it would answer one request after the other.
+      if (e.repeat || keyIsTaken(e)) return
       const run = latest.current[e.key.toLowerCase()]
       if (!run) return
       e.preventDefault()

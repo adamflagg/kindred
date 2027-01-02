@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query'
 
 import { needsAgeAnswer } from '../../components/requestEditableHelpers'
 import {
@@ -10,6 +10,7 @@ import {
   nameOf,
   SESSION_MOVE_KEY,
   sessionMoveNote,
+  statusDay,
   type Book,
   type Req,
 } from '../../components/requests/model'
@@ -19,12 +20,17 @@ import type { BunkRequestsResponse } from '../../types/pocketbase-types'
 import { invalidateRequestQueries } from '../../utils/queryKeys'
 import { saveRefusedWords } from '../../utils/requestRepeats'
 import { useRepeatCheck } from '../useRepeatCheck'
-import { useUndoStack } from '../useUndoStack'
+import { useUndoStack, type UndoEntry } from '../useUndoStack'
 
 export type Updates = Partial<BunkRequestsResponse>
 
 /** How many requesters a partly failed bulk action names before "and N more". */
 const MAX_FAILED_NAMES = 5
+
+/** Every save on this page, an Undo too: Undo waits for the one under way. */
+const STEP = ['request-step']
+/** Tells the server since when it stood like that; never stored (`StatusPutBackKey` in pocketbase/bunk_requests/hooks.go). */
+const STATUS_PUT_BACK_KEY = 'status_put_back'
 
 const requests = () => pb.collection<BunkRequestsResponse>('bunk_requests')
 
@@ -35,17 +41,21 @@ async function putBack(before: Req, changed: ReadonlyArray<keyof Req>): Promise<
     changed.map((key) => [key, key === 'requestee_id' ? before.requestee_id || null : before[key]])
   ) as Updates
   const note = sessionMoveNote(before)
+  const now = await requests().getOne(before.id)
+  const metadata = {
+    ...(now.metadata as Record<string, unknown> | null),
+    [STATUS_PUT_BACK_KEY]: statusDay(before),
+  }
   if (!note) {
-    await requests().update(before.id, { ...was, staff_touched: true })
+    await requests().update(before.id, { ...was, staff_touched: true, metadata })
     return
   }
   // The job's again, as the job left it: staff_touched would stop it from coming back.
-  const now = await requests().getOne(before.id)
   await requests().update(before.id, {
     ...was,
     disposition_reason: before.disposition_reason,
     staff_touched: before.staff_touched,
-    metadata: { ...(now.metadata as Record<string, unknown> | null), [SESSION_MOVE_KEY]: note },
+    metadata: { ...metadata, [SESSION_MOVE_KEY]: note },
   })
 }
 
@@ -91,9 +101,9 @@ export function useRequestSteps({
   // What is being looked up or saved, so a key pressed twice does it once.
   const looking = useRef(new Set<string>())
   const saving = useRef(new Set<string>())
-  const latest = useRef(book)
+  const latest = useRef({ book, scope })
   useEffect(() => {
-    latest.current = book
+    latest.current = { book, scope }
   })
 
   /** The row shows its answer at once; the read that follows brings the rest. */
@@ -124,6 +134,7 @@ export function useRequestSteps({
   )
 
   const { mutate } = useMutation<BunkRequestsResponse, Error, Save & { scope: string }>({
+    mutationKey: STEP,
     // GUI-originated write: staff_touched says a person changed this row (kindred#1458).
     mutationFn: ({ before, updates }) =>
       requests().update(before.id, { ...updates, staff_touched: true }),
@@ -140,14 +151,16 @@ export function useRequestSteps({
   })
 
   const save = useCallback(
-    ({ id, updates }: { id: string; updates: Updates }) => {
-      const before = latest.current.requests.find((r) => r.id === id)
-      if (!before) return
-      saving.current.add(id)
-      onStart(id, updates)
-      mutate({ before, updates, words: stepWords(before, updates, latest.current), scope })
+    ({ request, updates }: { request: Req; updates: Updates }) => {
+      // Looked up first, and staff may have opened another session meanwhile: it is saved, but moves nothing there.
+      const here = latest.current.scope === scope
+      const then = here ? latest.current.book : book
+      const before = then.requests.find((r) => r.id === request.id) ?? request
+      saving.current.add(before.id)
+      if (here) onStart(before.id, updates)
+      mutate({ before, updates, words: stepWords(before, updates, then), scope })
     },
-    [mutate, onStart, scope]
+    [mutate, onStart, scope, book]
   )
   const repeat = useRepeatCheck(save, scope)
 
@@ -162,6 +175,7 @@ export function useRequestSteps({
   }
 
   const bulk = useMutation({
+    mutationKey: STEP,
     mutationFn: async ({
       rows,
       updates,
@@ -212,16 +226,20 @@ export function useRequestSteps({
     },
   })
 
+  const { mutate: putStepBack } = useMutation({
+    mutationKey: STEP,
+    networkMode: 'always', // without a connection it fails at once, as it says below
+    mutationFn: (step: UndoEntry) => step.inverse(),
+    onSuccess: (_done, step) => toast.success(`Undone: ${step.label}`),
+    onError: (_error, step) => {
+      undo.push(step)
+      toast.error('Undo failed. Try again.')
+    },
+  })
+  const busy = useIsMutating({ mutationKey: STEP }) > 0
   const takeBack = () => {
     const step = undo.pop()
-    if (!step) return
-    step.inverse().then(
-      () => toast.success(`Undone: ${step.label}`),
-      () => {
-        undo.push(step)
-        toast.error('Undo failed. Try again.')
-      }
-    )
+    if (step) putStepBack(step)
   }
 
   return {
@@ -234,7 +252,7 @@ export function useRequestSteps({
         scope,
         book,
       }),
-    undo: { count: undo.stackSize, last: undo.peek()?.label, run: takeBack },
+    undo: { count: undo.stackSize, last: undo.peek()?.label, busy, run: takeBack },
   }
 }
 

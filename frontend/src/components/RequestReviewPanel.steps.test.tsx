@@ -117,6 +117,15 @@ describe('a request that names a camper', () => {
     expect(db.update).toHaveBeenCalledTimes(1)
   })
 
+  it('answers one request when a key is held down', async () => {
+    await open(three())
+    press('d')
+    for (let i = 0; i < 5; i++) fireEvent.keyDown(document.body, { key: 'd', repeat: true })
+    await waitFor(() => expect(stored('c')).toMatchObject({ status: 'declined' }))
+    await act(() => new Promise((r) => setTimeout(r, 20)))
+    expect(saved().map(([id]) => id)).toEqual(['c'])
+  })
+
   it('leaves a key with Ctrl to the browser', async () => {
     await open(three())
     fireEvent.keyDown(document.body, { key: 'd', ctrlKey: true })
@@ -168,6 +177,11 @@ describe('a request that names a camper', () => {
     answer('Apart')
     await waitFor(() => expect(stored('c')).toMatchObject({ request_type: 'not_bunk_with' }))
     expect(openRow()).toBe('c')
+    // It still waits, so it is not dimmed like the answered ones once staff go on.
+    await screen.findByRole('button', { name: 'Undo (1)' })
+    press('ArrowDown')
+    await waitFor(() => expect(openRow()).toBe('a'))
+    expect(row('c')).not.toHaveClass('opacity-50')
   })
 })
 
@@ -242,6 +256,42 @@ describe('a request that says neither older nor younger', () => {
 })
 
 describe('Undo', () => {
+  it.each([
+    ['the day it stood since', { status_changed_at: '2027-05-20T18:00:00Z', merged_from: ['x'] }],
+    ['that it never changed', null],
+  ])('puts back %s', async (_what, metadata) => {
+    await open([friend('a', 1, 2, { metadata })])
+    press('1')
+    const undo = await screen.findByRole('button', { name: 'Undo (1)' })
+    Object.assign(stored('a') ?? {}, {
+      metadata: { ...metadata, status_changed_at: '2027-06-01T18:00:00Z' },
+    })
+    fireEvent.click(undo)
+    await waitFor(() => expect(db.update).toHaveBeenCalledTimes(2))
+    // The server takes the key off and sets the day by it (`StatusPutBackKey` in pocketbase/bunk_requests/hooks.go).
+    expect(saved()[1]?.[1]).toMatchObject({
+      status: 'pending',
+      metadata: {
+        ...(metadata && { merged_from: ['x'] }), // what else was noted stays
+        status_put_back: metadata?.status_changed_at ?? '',
+      },
+    })
+  })
+
+  it('waits for a step that is being saved, so it never takes back the one before', async () => {
+    await open([friend('a', 1, 2), friend('b', 2, 3)])
+    press('1')
+    await screen.findByRole('button', { name: 'Undo (1)' })
+    let finish = () => {}
+    db.update.mockImplementationOnce(
+      (id, body) => new Promise((resolve) => (finish = () => resolve(save(id, body))))
+    )
+    press('d')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Undo (1)' })).toBeDisabled())
+    await act(async () => finish())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Undo (2)' })).toBeEnabled())
+  })
+
   it('takes a picked camper off again with nothing in its place', async () => {
     await open([age('a')])
     press('s')
@@ -364,6 +414,30 @@ describe('several at once', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('ticks on Pending only what waits and can be seen', async () => {
+    await open([
+      friend('a', 1, 2),
+      friend('b', 2, 3),
+      friend('c', 3, 1),
+      friend('note', 1, 3, { source_field: 'bunking_notes', source_fields: null }),
+    ])
+    press('1')
+    await waitFor(() => expect(row('c')).toHaveTextContent('Approved'))
+    click(/^Notes/)
+    click('Select')
+    tickAll()
+    expect(within(bar()).getByText('2 selected')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Select all' })).toBeChecked()
+    await bulk('Decline')
+    await waitFor(() => expect(saved().slice(1)).toHaveLength(2))
+    expect(
+      saved()
+        .slice(1)
+        .map(([id]) => id)
+        .toSorted()
+    ).toEqual(['a', 'b'])
+  })
+
   it('offers Merge for one camper only', async () => {
     await all([friend('a', 1, 2), friend('b', 1, 3), friend('c', 2, 3)])
     expect(within(bar()).queryByRole('button', { name: 'Merge' })).toBeNull()
@@ -387,7 +461,9 @@ describe('several at once', () => {
     db.update.mockReset().mockImplementation(save)
     click('Undo (1)')
     await waitFor(() =>
-      expect(saved()).toEqual([['a', { status: 'pending', staff_touched: true }]])
+      expect(saved()).toEqual([
+        ['a', { status: 'pending', staff_touched: true, metadata: { status_put_back: '' } }],
+      ])
     )
   })
 
@@ -435,6 +511,15 @@ describe('a save that ends after staff opened another session', () => {
     tickAll()
     expect(within(bar()).getByText('1 selected')).toBeInTheDocument()
   }
+
+  it('saves a camper picked just before, and opens nothing there', async () => {
+    const { goTo } = await open([request(1, { id: 'a', requested_person_name: 'Bianca' }), there()])
+    press('1')
+    goTo(THERE)
+    await waitFor(() => expect(row('there')).toBeDefined())
+    await waitFor(() => expect(stored('a')).toMatchObject({ requestee_id: 3, status: 'resolved' }))
+    expect(openRow()).toBe('there')
+  })
 
   it('unticks nothing there, and says whose request failed', async () => {
     await leaveDuring('Approve')

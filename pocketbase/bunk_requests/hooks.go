@@ -28,6 +28,11 @@ const SessionMoveKey = "before_session_move"
 // has not changed since it was made, or last changed before the key was kept.
 const StatusDayKey = "status_changed_at"
 
+// StatusPutBackKey is sent in the metadata by an Undo on the Requests page, and never stored: the StatusDayKey the
+// request had before the step that is undone, or "" when it had none. An Undo changes the status too, but the request
+// then stands as it did since that day.
+const StatusPutBackKey = "status_put_back"
+
 // ReasonSessionMismatch is the disposition_reason staff read as "Different sessions".
 const ReasonSessionMismatch = "session_mismatch"
 
@@ -96,8 +101,11 @@ func wireHooks(app core.App) {
 }
 
 // keepStatusDay notes the moment on a request whose status this save changes, and keeps the one that is there when a
-// writer puts its own metadata in place of it.
+// writer puts its own metadata in place of it. An Undo brings its own (StatusPutBackKey).
 func keepStatusDay(r *core.Record) {
+	if putBackStatusDay(r) {
+		return
+	}
 	day := time.Now().UTC().Format(time.RFC3339)
 	if r.GetString("status") == r.Original().GetString("status") {
 		var before map[string]any
@@ -120,6 +128,26 @@ func keepStatusDay(r *core.Record) {
 	}
 	metadata[StatusDayKey] = day
 	r.Set("metadata", metadata)
+}
+
+// putBackStatusDay sets the day an Undo sends, and reports whether it sent one.
+func putBackStatusDay(r *core.Record) bool {
+	metadata := map[string]any{}
+	if err := r.UnmarshalJSONField("metadata", &metadata); err != nil {
+		return false
+	}
+	sent, undone := metadata[StatusPutBackKey]
+	if !undone {
+		return false
+	}
+	delete(metadata, StatusPutBackKey)
+	if day, _ := sent.(string); day != "" {
+		metadata[StatusDayKey] = day
+	} else {
+		delete(metadata, StatusDayKey)
+	}
+	r.Set("metadata", metadata)
+	return true
 }
 
 // releaseOnStaffSave makes a request declined for a session move staff's own again:

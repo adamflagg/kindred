@@ -65,6 +65,11 @@ describe('who may be meant', () => {
       'Camille Yilmaz',
     ])
   })
+  it('finds a camper by the last name alone, or with the first letter in front', () => {
+    expect(who('Yilmaz').asked.choices.map((c) => c.label)).toEqual(['Camille Yilmaz'])
+    expect(who('C. Finch').asked.choices.map((c) => c.label)).toEqual(['Camille Finch'])
+    expect(who('D. Finch').asked.choices).toEqual([])
+  })
   it('never offers the camper who asks', () => {
     expect(who('Camille', 2).asked.choices.map((c) => c.label)).toEqual(['Camille Finch'])
   })
@@ -133,6 +138,11 @@ describe('a camper Kindred found, but not for sure', () => {
     expect(inGrade(6)).toEqual([])
     expect(inGrade(7)).toEqual(['2 grades apart'])
   })
+  it('warns of no grades when one of the two has none', () => {
+    const none = { ...CAMILLE, grade: 0, grade_name: '' }
+    const here = new Map([GRETA, none].map((p) => [p.cm_id, p]))
+    expect(sure({}, { here, people: here }).asked.choices[0]?.clues).toEqual([])
+  })
   it('does not warn of it inside one all-gender cabin', () => {
     const ag = (p: typeof GRETA) => ({ ...p, session_cm_id: 99 })
     const here = new Map([GRETA, DIEGO].map((p) => [p.cm_id, ag(p)]))
@@ -146,6 +156,8 @@ describe('a camper Kindred found, but not for sure', () => {
     expect(at('').short).toBe('not enrolled')
     expect(at('waitlist').short).toBe('waitlist')
     expect(at().short).toBe('')
+    // Not read yet, or not readable: nothing speaks against it, and nothing for it either.
+    expect(at().choices[0]?.strong).toBe(false)
   })
   it('names what changed when enrollment did', () => {
     const { asked, title } = sure({ disposition_reason: 'target_waitlisted' })
@@ -209,10 +221,19 @@ describe('where a request stands', () => {
   it('leaves the day out where it was never kept', () => {
     expect(stands(request(1, { status: 'declined', staff_touched: true })).words).toBe('by staff')
   })
+  const declined = (disposition_reason: string, more: Partial<Req> = {}) =>
+    stands(request(1, { status: 'declined', disposition_reason, ...more })).words
   it('says why Kindred declined it, and no old reason on what staff declined', () => {
-    const declined = { status: 'declined', disposition_reason: 'session_mismatch' } as Partial<Req>
-    expect(stands(request(1, declined)).words).toBe('by Kindred, May 14: different sessions')
-    expect(stands(request(1, { ...declined, staff_touched: true })).words).toBe('by staff')
+    expect(declined('session_mismatch')).toBe('by Kindred, May 14: different sessions')
+    expect(declined('stale_dated_note', { staff_touched: true })).toBe('by staff')
+  })
+  it('says so too when the nightly job declined what staff had approved', () => {
+    const overnight = {
+      staff_touched: true,
+      metadata: { status_changed_at: '2027-06-04T10:00:00Z' },
+    }
+    expect(declined('target_not_attending', overnight)).toBe('by Kindred, Jun 4: not attending')
+    expect(declined('session_mismatch', overnight)).toBe('by Kindred, Jun 4: different sessions')
   })
   it('says since when it waits, and that it waits again', () => {
     expect(stands(request(1)).words).toBe('since May 14')

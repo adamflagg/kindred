@@ -19,6 +19,7 @@ from ..shared.constants import (
     JOINED_INTO,
     SESSION_MOVE_KEY,
     SPLIT_APART,
+    STATUS_DAY_KEY,
     SourceField,
 )
 
@@ -60,6 +61,7 @@ _OWN_NOTES = {
     SESSION_MOVE_KEY,
     JOINED_INTO,
     SPLIT_APART,
+    STATUS_DAY_KEY,
     "merged_from",
     "merge_timestamp",
 }

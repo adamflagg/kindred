@@ -75,6 +75,7 @@ export function RequestList({
   sort,
   onSort,
   ticked,
+  tickable,
   onTick,
   onTickAll,
   onOpen,
@@ -96,6 +97,8 @@ export function RequestList({
   readonly onSort: (by: Sort['by']) => void
   /** Undefined while staff are not selecting. */
   readonly ticked: ReadonlySet<string> | undefined
+  /** What the box in the head ticks. */
+  readonly tickable: readonly string[]
   readonly onTick: (id: string) => void
   readonly onTickAll: () => void
   readonly onOpen: (id: string) => void
@@ -124,7 +127,6 @@ export function RequestList({
   const grid = { gridTemplateColumns: `${ticked ? '26px 36px 148px' : '42px 168px'} ${tail}` }
   const direction = (by: Sort['by']) =>
     sort.by === by ? (sort.up ? 'ascending' : 'descending') : null
-  const ticks = items.filter((i) => i.r)
   const head = (by: Sort['by'], label: string, place = '') => (
     <SortableColumnHeader
       as="div"
@@ -142,7 +144,7 @@ export function RequestList({
           <span className={`${LOOK.th} ${CELL} flex items-center`}>
             <Checkbox
               aria-label="Select all"
-              checked={ticks.length > 0 && ticks.every((i) => ticked.has(i.id))}
+              checked={tickable.length > 0 && tickable.every((id) => ticked.has(id))}
               onChange={onTickAll}
             />
           </span>
@@ -172,11 +174,11 @@ export function RequestList({
           if (part && folded.has(part)) return headRow && <div key={i.id}>{headRow}</div>
           const again = sort.by === 'camper' && !opensPart && before?.who === i.who
           const on = i.id === at
-          const answered = done.has(i.id)
+          const answered = done.has(i.id) && i.r?.status !== 'pending'
           const person = book.people.get(i.who)
           let end: ReactNode = null
           if (i.r) {
-            if (queue && answered && i.r.status !== 'pending') {
+            if (queue && answered) {
               end = i.r.status === 'declined' ? <DeclinedSign /> : <ApprovedSign />
             } else {
               end = queue ? asks.get(i.id)?.short : <StatusSign r={i.r} />

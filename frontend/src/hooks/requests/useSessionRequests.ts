@@ -160,5 +160,7 @@ export function useSessionRequests({
     names,
     // As in CamperRequestSummary: it stays failed until the names are read, also while they are asked for again.
     namesFailed: names.isFetched && names.data === undefined,
+    placed,
+    placesFailed: placed.isFetched && placed.data === undefined,
   }
 }
