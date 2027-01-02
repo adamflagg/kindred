@@ -83,8 +83,7 @@ def _plan_parent_paramount_yields(
     still keep the pair apart. Campers are planned fewest wishes first, so a
     one-wish camper's yield (the original carve-out) can open another camper's
     wish before that camper is planned, then by camper id, so the plan never
-    depends on the order rows were fetched in. A yield only ever unblocks
-    wishes, so one pass is enough. Returns the yield detail (protected_*) for
+    depends on the order rows were fetched in. Returns the yield detail (protected_*) for
     ctx.staff_nbw_yields.
     """
     guards: dict[frozenset[int], list[DirectBunkRequest]] = {}
@@ -107,20 +106,26 @@ def _plan_parent_paramount_yields(
 
     plan: dict[str, dict[str, Any]] = {}
     yielded_pairs: set[frozenset[int]] = set()
-    for camper in sorted(wishes_by_camper, key=lambda cm: (len(wishes_by_camper[cm]), cm)):
-        wishes = wishes_by_camper[camper]
-        blocked: list[tuple[DirectBunkRequest, frozenset[int]]] = []
-        for wish in wishes:
-            pair = _separated_pair(camper, wish, guards, yielded_pairs)
-            if pair is None:
-                break  # an open wish: parent paramount can be met without a yield
-            blocked.append((wish, pair))
-        else:
-            if blocked:
-                protected, pair = blocked[0]
-                yielded_pairs.add(pair)
-                for guard in guards[pair]:
-                    plan[guard.id] = {"protected_parent_request_id": protected.id, "protected_camper_cm": camper}
+    # Again until nothing more yields: a ban typed in by hand that gave way is no longer what keeps its own camper's
+    # wish set open, and that camper may have been planned before it did.
+    planned = -1
+    while len(plan) > planned:
+        planned = len(plan)
+        for camper in sorted(wishes_by_camper, key=lambda cm: (len(wishes_by_camper[cm]), cm)):
+            blocked: list[tuple[DirectBunkRequest, frozenset[int]]] = []
+            for wish in wishes_by_camper[camper]:
+                if wish.id in plan:
+                    continue
+                pair = _separated_pair(camper, wish, guards, yielded_pairs)
+                if pair is None:
+                    break  # an open wish: parent paramount can be met without a yield
+                blocked.append((wish, pair))
+            else:
+                if blocked:
+                    protected, pair = blocked[0]
+                    yielded_pairs.add(pair)
+                    for guard in guards[pair]:
+                        plan[guard.id] = {"protected_parent_request_id": protected.id, "protected_camper_cm": camper}
     return plan
 
 

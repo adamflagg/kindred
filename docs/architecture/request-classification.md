@@ -89,7 +89,7 @@ Three rule kinds:
 
 **What is typed in by hand is the family's (owner, 2027-01-01).** Staff type a request in when a family tells them something, so `manual` counts as a line of the form: the same group, the same weight, and one of the requests of which at least one must be met. Staff have no requests of their own there. Two things differ from the form:
 
-- Its `not_bunk_with` is `HARD_MNT`, a ban. It can also be the family's one kept request. When it yields (see the carve-out below), it is not what its own family must get: `parent_paramount.py` leaves it out (`planned_yields`), and where nothing else is left, that camper's must-satisfy-one goes with it.
+- Its `not_bunk_with` is `HARD_MNT`, a ban. It can also be the family's one kept request. When it yields (see the carve-out below), it is not what its own family must get: `parent_paramount.py` leaves it out (`planned_yields`), and where nothing else is left, that camper's must-satisfy-one goes with it. What is left is planned again, so a friend of theirs whom staff keep apart can still be the one that is rescued.
 - Its place among the camper's requests is behind the form's and before staff's (`bunking/solver/typed_in_order.py`, used by the solver and the objective evaluator).
 
 ---

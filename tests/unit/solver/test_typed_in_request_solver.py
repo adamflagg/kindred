@@ -92,6 +92,26 @@ def test_a_typed_in_ban_that_gives_way_leaves_the_familys_other_friend_as_the_mu
     assert (stats["mp_requests_total"], stats["mp_requests_satisfied"]) == (2, 2)
 
 
+@pytest.mark.parametrize("liams_others", [[], [1001, 1002]], ids=["Liam planned first", "Emma planned first"])
+def test_the_rest_of_a_camper_whose_ban_gave_way_is_planned_too(
+    mock_config: Any,  # noqa: F811
+    liams_others: list[int],
+) -> None:
+    """Emma's ban gives way for Liam, and what is left of her family's requests, Olivia, is blocked by staff. Staff's
+    separation gives way then, or no board would meet one request of each family."""
+    solver, cabins, _ = _run(
+        mock_config,
+        _apart("typed", EMMA, LIAM, TYPED),
+        _with("olivia", EMMA, OLIVIA),
+        _apart("staff", OLIVIA, EMMA, STAFF),
+        _with("emma", LIAM, EMMA),
+        *(_with(f"other {cm}", LIAM, cm) for cm in liams_others),
+        *(_apart(f"staff {cm}", cm, LIAM, STAFF) for cm in liams_others),
+    )
+    assert {y["nbw_request_id"] for y in solver.staff_nbw_yields} == {"typed", "staff"}
+    assert cabins[LIAM] == cabins[EMMA] == cabins[OLIVIA]
+
+
 @pytest.mark.parametrize(
     ("rows", "ordered"),
     [
