@@ -1003,6 +1003,23 @@ describe('VelocityPage opens on Applications, and the page follows the view', ()
       expect(drawn()).toEqual(['weekly_enrolled', 'weekly_enrolled_2025'])
       expect(chart()).toHaveAttribute('data-cancelled', 'weekly_cancelled weekly_cancelled_2025')
     })
+
+    it.each([
+      ['Applications', () => render(<VelocityPage />), 1],
+      ['Enrolled', renderEnrolled, 3],
+    ] as const)(
+      'Week by week in %s is black; only the change against last year has a colour (451 a)',
+      (_, open, figures) => {
+        weeks()
+        open()
+        openView('Week by week')
+        const row = screen.getByText('Jan 5').closest('tr')!
+        const cells = [...row.querySelectorAll('td')]
+        for (const cell of cells.slice(1, 1 + figures))
+          expect(cell.innerHTML).not.toMatch(/text-(red|emerald|green|forest|destructive|success)/)
+        expect(cells.at(-1)!.innerHTML).toMatch(/text-(forest|red|muted)/)
+      }
+    )
   })
 
   it('an opening date compares with the same day like any other', () => {

@@ -32,8 +32,6 @@ const NARROW: typeof USUAL = {
   tint: LOOK.tdTint.replace('px-2', 'px-[2.5px]'),
   none: LOOK.tdMid.replace('px-2', 'px-[2.5px]'),
 }
-/** The sessions stay at the left while the cabins scroll, with the line beside them their own, so it stays too. */
-const PIN = 'sticky left-0 z-10 border-r [&+*]:border-l-0'
 
 /** Whether a table is wider than its box with the usual cells. What it took is kept, for when the box gets wider. */
 function useNarrow() {
@@ -108,7 +106,7 @@ function BunkHeatmapTable({ title, sessions, bunks, at, bunkStaff, first }: Bunk
           <thead>
             <tr>
               <th
-                className={`${LOOK.th.replace('whitespace-normal', 'whitespace-nowrap')} ${PIN}`}
+                className={`${LOOK.th.replace('whitespace-normal', 'whitespace-nowrap')} ${LOOK.pin}`}
               />
               {bunks.map((bunk) => (
                 <th key={bunk} className={cells.cabin}>
@@ -120,7 +118,7 @@ function BunkHeatmapTable({ title, sessions, bunks, at, bunkStaff, first }: Bunk
           <tbody className={LOOK.bodyEnd}>
             {sessions.map((session) => (
               <tr key={session} className={LOOK.rowMid}>
-                <th scope="row" className={`${LOOK.rowHead} ${PIN}`}>
+                <th scope="row" className={`${LOOK.rowHead} ${LOOK.pin}`}>
                   {session}
                 </th>
                 {bunks.map((bunk) => {

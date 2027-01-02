@@ -100,17 +100,16 @@ describe('buildCmIdColorMap', () => {
     expect(map.size).toBe(1)
   })
 
-  it('cycles through palette for many sessions', () => {
-    const nodes = Array.from({ length: 12 }, (_, i) => ({
+  it('gives every session of a long summer a colour of its own', () => {
+    const nodes = Array.from({ length: 15 }, (_, i) => ({
       name: `Session ${i + 1}`,
       cmId: 2000 + i,
     }))
     const map = buildCmIdColorMap(nodes)
 
-    // All 12 should get a color (cycling through the palette)
-    expect(map.size).toBe(12)
-    // Colors should cycle: cmId 2000 and 2008 share the same palette slot
-    expect(map.get(2000)).toBe(map.get(2008))
+    expect(map.size).toBe(15)
+    expect(new Set(map.values()).size).toBe(15)
+    expect([...map.values()]).not.toContain(DID_NOT_RETURN_COLOR)
   })
 })
 

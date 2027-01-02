@@ -344,6 +344,11 @@ describe('the two looks', () => {
     expect(look.titleBar).toContain('px-4')
     expect(look.titleBar).toContain('h-[46px]')
   })
+  it('a heat map holds its names at the left and its overall at the right, with one line beside the names', () => {
+    const look = heatInCard(TABLE_LOOK.figures)
+    expect(look.pin).toBe('sticky left-0 z-10 border-r [&+*]:border-l-0')
+    expect(look.pinEnd).toBe('sticky right-0 z-10')
+  })
   it('the title over a table, and the notes under it, stand on the same edge as its first column', () => {
     expect(figures.titleBar).toContain(' px-2 ')
     expect(figures.notes).toContain('px-2')

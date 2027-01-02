@@ -14,7 +14,7 @@ import {
   shapeOfTable,
   unlevelRows,
 } from '../../test/tableShape'
-import { KIT_BAND, KIT_RULE_GROUP } from '../kitStyles'
+import { CELL_BG, KIT_BAND, KIT_RULE_GROUP } from '../kitStyles'
 import { FIXTURE_ROOT } from './fixture'
 
 const tablesIn = (file: string) => {
@@ -327,15 +327,28 @@ describe('figures stand digit under digit', () => {
 })
 
 describe('the pinned names of a heat map keep an edge over what scrolls under them', () => {
-  // Staff Analysis never drew one
-  const PINNED = HEAT_MAPS.filter((file) => !file.includes('staff'))
-  it.each(PINNED)('%s', (file) => {
+  it.each(HEAT_MAPS)('%s', (file) => {
     for (const table of tablesIn(file)) {
       const pinned = [...table.querySelectorAll('.sticky.left-0')]
       expect(pinned.length).toBeGreaterThan(0)
       for (const cell of pinned) expect(cell).toHaveClass('border-r')
     }
   })
+})
+
+it("Staff Analysis' pinned Overall lets no cell show through: its colour lies over the card's own fill", () => {
+  const cells = tablesIn('legend/staff-cabin-analysis').flatMap((table) => [
+    ...table.querySelectorAll('tbody .sticky.right-0'),
+  ])
+  expect(cells.length).toBeGreaterThan(0)
+  for (const cell of cells) {
+    expect(cell).toHaveClass(CELL_BG)
+    // A second fill of its own would take the card's place
+    expect(cell.className).not.toMatch(/(^| )bg-(red|amber|emerald)-/)
+    const [, wash] = /(?:^| )from-(\S+)/.exec(cell.className) ?? []
+    expect(wash).toMatch(/^(red-600|amber-500|emerald-600)\/80$/)
+    expect(cell).toHaveClass(`to-${wash}`)
+  }
 })
 
 describe("Today's session fill never cuts a line of words", () => {

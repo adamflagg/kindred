@@ -213,10 +213,15 @@ export const inCard = <Look extends TableLookClasses>(look: Look) =>
  * edges with no white round it. Its names stand 16px in, its last box of colour ends at the edge. Each table's name
  * wears `titleBar`; a last row has no line of its own (`bodyEnd`), the next title or the key (`KeyRow`) brings it.
  */
-export const heatInCard = <Look extends TableLookClasses>(look: Look) =>
-  mapLook(cardEdge(roomy(look)), (classes, slot) =>
+export const heatInCard = <Look extends TableLookClasses>(look: Look) => ({
+  ...mapLook(cardEdge(roomy(look)), (classes, slot) =>
     slot === 'titleBar' ? `${classes} h-[46px]` : classes.replace(' last:pr-4', '')
-  )
+  ),
+  /** The names stay at the left while the boxes scroll. The line beside them is their own, so it stays too. */
+  pin: 'sticky left-0 z-10 border-r [&+*]:border-l-0',
+  /** An overall stays at the right, on a fill nothing shows through (`getPinnedRetentionColor`). */
+  pinEnd: 'sticky right-0 z-10',
+})
 
 /** For a table whose columns fit a 1280px screen only so: 6px or 4px at a cell's sides in place of 8. */
 export const narrowSides = <Look extends TableLookClasses>(look: Look, sides: 'px-1.5' | 'px-1') =>

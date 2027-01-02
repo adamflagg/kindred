@@ -21,7 +21,7 @@ import { SortableColumnHeader, type SortDirection } from '../../../kit/SortableC
 import { SessionDatesFailed } from '../../../components/metrics/SessionDatesFailed'
 import { BunkCellTooltip } from '../../../components/metrics/BunkStaffTooltip'
 import type { BunkStaffInfo } from '../../../hooks/useBunkStaff'
-import { getRetentionCellColor } from '../../../utils/retentionColors'
+import { getPinnedRetentionColor, getRetentionCellColor } from '../../../utils/retentionColors'
 import { compareByDateThenName } from '../../../utils/sessionUtils'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
 import { csvFilename } from '../../../components/metrics/exportFilename'
@@ -41,9 +41,6 @@ interface HoveredCell {
 }
 
 const LOOK = heatInCard(TABLE_LOOK.figures)
-/** The names stay at the left and Overall at the right while the sessions scroll. */
-const PIN = 'sticky left-0 z-10'
-const PIN_END = 'sticky right-0 z-10'
 
 function sortRows(rows: StaffRetentionRow[], field: SortField, dir: SortDir): StaffRetentionRow[] {
   return rows.toSorted((a, b) => {
@@ -252,7 +249,7 @@ export default function StaffCabinAnalysisPage() {
                         label="Staff"
                         direction={sortDirectionFor('name')}
                         onSort={() => handleSort('name')}
-                        className={`${LOOK.th} ${PIN}`}
+                        className={`${LOOK.th} ${LOOK.pin}`}
                         buttonClassName="select-none"
                       />
                       {sortedSessions.map((session) => (
@@ -269,7 +266,7 @@ export default function StaffCabinAnalysisPage() {
                         label="Overall"
                         direction={sortDirectionFor('overall')}
                         onSort={() => handleSort('overall')}
-                        className={`${LOOK.thMid} ${PIN_END}`}
+                        className={`${LOOK.thMid} ${LOOK.pinEnd}`}
                         align="center"
                         firstSort="descending"
                         buttonClassName="select-none"
@@ -279,7 +276,7 @@ export default function StaffCabinAnalysisPage() {
                   <tbody className={LOOK.bodyEnd}>
                     {sortedRows.map((row) => (
                       <tr key={row.personId} className={LOOK.rowMid}>
-                        <th scope="row" className={`${LOOK.rowHead} ${PIN}`}>
+                        <th scope="row" className={`${LOOK.rowHead} ${LOOK.pin}`}>
                           {row.status && row.status !== 'active' ? (
                             <>
                               <span className="line-through opacity-60">{row.name}</span>{' '}
@@ -330,7 +327,7 @@ export default function StaffCabinAnalysisPage() {
                           ))
                         })}
                         <td
-                          className={`${LOOK.tdTint} ${PIN_END} cursor-help font-bold ${getRetentionCellColor(row.overallRetention)}`}
+                          className={`${LOOK.tdTint} ${LOOK.pinEnd} cursor-help font-bold ${getPinnedRetentionColor(row.overallRetention)}`}
                           onMouseEnter={(e) =>
                             handleMouseEnter(e, row.personId, '__overall__', 'Overall')
                           }
