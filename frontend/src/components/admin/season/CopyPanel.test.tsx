@@ -1015,9 +1015,7 @@ describe("last year's fees, once ticked", () => {
       [1002, 6800],
       [5001, 1500],
       [5002, 1500],
-      [7002, 900],
-      // What the card's box shows: the first session's own fee, not the one copied beside it.
-      [7003, 950],
+      // Nothing for B*Mitzvah: its box shows this year's fee. The next Save gives that to 7002 and 7003.
     ])
     expect(document.body.textContent).not.toContain('Marked')
   })
@@ -1047,7 +1045,6 @@ describe("last year's fees, once ticked", () => {
     expect(pricePuts()[0]?.map((p) => [p.cm_id, p.price])).toEqual([
       [1001, 3400],
       [1002, 6800],
-      [7002, 900],
     ])
   })
 
