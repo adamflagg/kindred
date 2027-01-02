@@ -156,7 +156,8 @@ class LodgingFriendGroupService:
 
     async def _group_of_a_running_weekend(self, group_id: str) -> Any:
         """The group's row, or raise. One of a cancelled weekend stays as it is: a household or a group deleted while
-        the mark is on would not come back when it is taken off."""
+        the mark is on would not come back when it is taken off. Unlike summer's, a new name or color is refused too: here
+        it travels in the same request as the households."""
         row = await self.groups.find_group(group_id)
         if row is None:
             raise FriendGroupNotFoundError(group_id)
