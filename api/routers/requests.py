@@ -47,12 +47,13 @@ from bunking.sync.bunk_request_processor.data.repositories.source_link_repositor
 from bunking.sync.bunk_request_processor.disposition.first_name_alone import FULLER_NAME_KEY
 from bunking.sync.bunk_request_processor.disposition.first_name_alone import METADATA_KEY as FIRST_NAME_NOT_ENOUGH
 from bunking.sync.bunk_request_processor.processing.deduplicator import (
+    SOURCE_FIELD_PRIORITY,
     Deduplicator,
     source_priority,
     strongest_first,
     take_apart,
 )
-from bunking.sync.bunk_request_processor.shared.constants import BEFORE_JOIN, JOINED_INTO, SPLIT_APART
+from bunking.sync.bunk_request_processor.shared.constants import BEFORE_JOIN, JOINED_INTO, SPLIT_APART, SourceField
 
 from ..constants.collections import ORIGINAL_BUNK_REQUESTS, PERSONS
 from ..dependencies import graph_cache, pb
@@ -144,10 +145,22 @@ def _record_id(request: BunkRequest) -> str:
     return request.id
 
 
-def _strongest_source_field(kept: BunkRequest, absorbed: list[BunkRequest], final_type: str) -> str:
-    """The source that counts, by source_priority as in the sync merge (#1666). A tie goes to the kept one."""
-    kind = RequestType(final_type)
-    return max([kept, *absorbed], key=lambda r: source_priority(r.source_field, kind)).source_field
+def _source_strength(request: BunkRequest) -> int:
+    """source_priority as in the sync merge (#1666), but the form and one typed in by hand tie.
+
+    The form's requests are deleted when that answer is read again, and no answer brings back one typed in by hand, so
+    that one must not take the form's name. A "not bunk with" typed in leads, unless staff declined it.
+    """
+    if request.source_field != SourceField.MANUAL:
+        return SOURCE_FIELD_PRIORITY.get(request.source_field, 0)
+    if request.request_type == RequestType.NOT_BUNK_WITH and request.status != RequestStatus.DECLINED:
+        return source_priority(request.source_field, request.request_type)
+    return SOURCE_FIELD_PRIORITY[SourceField.BUNK_REQUEST_FORM]
+
+
+def _strongest_source_field(kept: BunkRequest, absorbed: list[BunkRequest]) -> str:
+    """The source that counts. A tie goes to the kept one."""
+    return max([kept, *absorbed], key=_source_strength).source_field
 
 
 def _own_source_fields(kept: BunkRequest, merged_in: list[BunkRequest], links: SourceLinkRepository) -> list[str]:
@@ -205,7 +218,7 @@ def _pick_survivor(chosen: BunkRequest, others: list[BunkRequest], final_type: s
     So when another merged request has the chosen target, the final type and the strongest source, the chosen one
     cannot be turned into it. That other one stays instead: same person, same type, same source.
     """
-    source_field = _strongest_source_field(chosen, others, final_type)
+    source_field = _strongest_source_field(chosen, others)
     twin = next(
         (
             r

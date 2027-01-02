@@ -278,10 +278,10 @@ class TestMergeEndpointSuccess:
         assert merge(client, manual, note).status_code == 200
         assert store.row(manual)["source_field"] == "manual"
 
-    def test_the_form_is_the_source_beside_one_typed_in_by_hand(
+    def test_the_form_stays_the_source_beside_one_typed_in_by_hand(
         self, store: FakeRequestStore, client: TestClient, form: str
     ) -> None:
-        """Both are the family's, and the form's leads, whichever is surer."""
+        """Both are the family's, so the request staff kept keeps its source, whichever is surer."""
         manual = store.request("manual", "manual", confidence_score=0.99)
 
         assert merge(client, form, manual).status_code == 200

@@ -112,7 +112,7 @@ func TestBunkRequestsSync_AClearedAnswerTakesItsRequestsAlong(t *testing.T) {
 // form's goes: the one typed in has a row of its own, and is shown again.
 func TestBunkRequestsSync_AnUploadNeverTakesARequestTypedInByHand(t *testing.T) {
 	t.Parallel()
-	for name, form := range map[string]string{"other words": "Sofia Ramirez", "emptied": ""} {
+	for name, form := range map[string]string{"other words": "Harriet Ramaswamy", "emptied": ""} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			f := newUploadFixture(t)

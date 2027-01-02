@@ -92,6 +92,22 @@ def test_a_typed_in_ban_that_gives_way_leaves_the_familys_other_friend_as_the_mu
     assert (stats["mp_requests_total"], stats["mp_requests_satisfied"]) == (2, 2)
 
 
+def test_a_typed_in_ban_that_gives_way_leaves_the_forms_not_with_as_the_sole_one(mock_config: Any) -> None:  # noqa: F811
+    """Emma: "not with Olivia" typed in, "not with Liam" on the form. Each of the two has only Emma to ask for. The ban
+    gives way for Olivia, so the form's is Emma's sole request, and that one gives way to Liam's, as it does when
+    nothing was typed in."""
+    solver, cabins, _ = _run(
+        mock_config,
+        _apart("typed", EMMA, OLIVIA, TYPED),
+        _apart("form", EMMA, LIAM, FORM),
+        _with("olivia", OLIVIA, EMMA),
+        _with("liam", LIAM, EMMA),
+    )
+    assert cabins[OLIVIA] == cabins[EMMA] == cabins[LIAM]
+    assert {y["nbw_request_id"] for y in solver.staff_nbw_yields} == {"typed"}
+    assert {y["nbw_request_id"] for y in solver.parent_nbw_yields} == {"form"}
+
+
 @pytest.mark.parametrize("liams_others", [[], [1001, 1002]], ids=["Liam planned first", "Emma planned first"])
 def test_the_rest_of_a_camper_whose_ban_gave_way_is_planned_too(
     mock_config: Any,  # noqa: F811

@@ -16,7 +16,7 @@ Do not add a knob to expose a number nobody will tune. The cleanup deleted most 
 Authoritative list: `CONFIG_SCHEMA`. As of this writing the solver-facing keys are:
 
 ### Request weighting (objective)
-- **Source multipliers**: `objective.source_multipliers.share_bunk_with`, `.do_not_share_with`, `.bunking_notes`, `.internal_notes` (float, 0.0-10.0). Each request's source selects one of these through the request registry (`docs/architecture/request-classification.md`); a source with no key (admin-UI `manual`, and `socialize_with`, which the objective never takes) uses 1.0.
+- **Source multipliers**: `objective.source_multipliers.share_bunk_with`, `.do_not_share_with`, `.bunking_notes`, `.internal_notes` (float, 0.0-10.0). Each request's source selects one of these through the request registry (`docs/architecture/request-classification.md`); what a family told us, typed in by hand (`manual`), takes the form's two; a source with no key (`socialize_with`, which the objective never takes) uses 1.0.
 - **Mutual boost**: `objective.mutual_request_boost` (float, 1.0-10.0). Multiplier on `bunk_with` requests filed in both directions; 1.0 turns it off. It stacks with the source multiplier.
 
 ### Cabin shape

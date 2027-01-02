@@ -154,6 +154,41 @@ class TestABanTypedInByHandIsNeverWeakened:
         (left,) = store.live()
         assert (store.row(left)["source_field"], store.row(left)["request_type"]) == ("manual", "not_bunk_with")
 
+    def test_the_forms_softer_not_with_is_no_ban_because_a_with_was_typed_in(
+        self, store: FakeRequestStore, client: TestClient
+    ) -> None:
+        """Only a "not bunk with" typed in is a ban. What was typed in here asked for them together."""
+        form = store.request("form", "bunk_request_form", "not_bunk_with")
+        typed = store.request("typed", "manual")
+
+        assert merge(client, form, typed, final_type="not_bunk_with").status_code == 200
+        assert store.live() == [form]
+        assert store.row(form)["source_field"] == "bunk_request_form"
+
+    def test_one_that_staff_declined_makes_no_ban_of_the_forms(
+        self, store: FakeRequestStore, client: TestClient
+    ) -> None:
+        form = store.request("form", "bunk_request_form", "not_bunk_with")
+        typed = store.request("typed", "manual", "not_bunk_with", status="declined")
+        before = store.everything()
+
+        assert merge(client, form, typed, final_type="not_bunk_with").status_code == 400
+        assert store.everything() == before
+
+
+class TestOneTypedInByHandKeepsItsSource:
+    def test_when_the_forms_about_another_camper_goes_behind_it(
+        self, store: FakeRequestStore, client: TestClient
+    ) -> None:
+        """Named as the form's, it would be deleted with the form's requests when that answer is read again, and no
+        answer would bring it back."""
+        typed = store.request("typed", "manual")
+        form = store.request("form", "bunk_request_form", requestee_id=OTHER_TARGET)
+
+        assert merge(client, typed, form).status_code == 200
+        assert store.live() == [typed]
+        assert store.row(typed)["source_field"] == "manual"
+
 
 class TestAStaffKeepApartIsNeverWeakened:
     @pytest.mark.parametrize("parent_source", ["bunk_request_form", "manual"])

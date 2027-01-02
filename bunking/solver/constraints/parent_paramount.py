@@ -149,7 +149,13 @@ def add_must_satisfy_one_request_constraints(ctx: SolverContext) -> None:
     if mp_age_requests_by_person:
         age_forcing_indicators_by_req_id = add_age_preference_satisfaction_vars(ctx, mp_age_requests_by_person)
 
+    # A ban typed in by hand that gives way so another camper keeps one family request can't be what its own camper must
+    # have, so every rule below counts without it.
     yields = planned_yields(ctx)
+    gave_way: dict[int, list[DirectBunkRequest]] = {}
+    for cm_id, own in mp_bunk_requests_by_person.items():
+        gave_way[cm_id] = [r for r in own if r.id in yields]
+        mp_bunk_requests_by_person[cm_id] = [r for r in own if r.id not in yields]
 
     # Step 3: per-camper, build bunk-request forcing vars inline and combine
     # with age-preference forcing indicators. Add the hard constraint.
@@ -177,11 +183,10 @@ def add_must_satisfy_one_request_constraints(ctx: SolverContext) -> None:
             ctx.parent_nbw_yields.append(parent_yield)
             continue
 
-        # The same for a ban typed in by hand that gives way so another camper keeps one family request: it can't be
-        # what this camper must have. When nothing else is left, this camper's must-satisfy-one goes with it.
-        own = mp_bunk_requests_by_person.get(person_cm_id, [])
-        kept = [r for r in own if r.id not in yields]
-        if own and not kept and person_cm_id not in mp_age_requests_by_person:
+        # When nothing but what gave way was there, this camper's must-satisfy-one goes with it.
+        kept = mp_bunk_requests_by_person.get(person_cm_id, [])
+        gone = gave_way.get(person_cm_id, [])
+        if gone and not kept and person_cm_id not in mp_age_requests_by_person:
             ctx.parent_nbw_yields += [
                 {
                     "nbw_request_id": r.id,
@@ -189,7 +194,7 @@ def add_must_satisfy_one_request_constraints(ctx: SolverContext) -> None:
                     "target_cm": r.requested_person_cm_id,
                     **yields[r.id],
                 }
-                for r in own
+                for r in gone
             ]
             continue
 
