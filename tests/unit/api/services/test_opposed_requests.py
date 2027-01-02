@@ -204,6 +204,13 @@ class TestWhatOptimizeWillDo:
         )
         assert pair.code == "hard_apart"
 
+    @pytest.mark.parametrize("locked", [{TOBIAS}, {WALTER}, {TOBIAS, WALTER}], ids=str)
+    def test_a_camper_in_a_locked_cabin_is_left_there_whatever_is_asked(self, locked: set[int]) -> None:
+        rows = [_request("w", TOBIAS, "with", WALTER), _request("f", TOBIAS, "apart", WALTER, source=FIELD)]
+        pair = _only(_find(*rows, locked=locked))
+        assert (pair.code, pair.to_settle) == ("locked", True)
+        assert _only(_find(*rows, locked={STELLAN})).code == "hard_apart"
+
     def test_says_how_big_the_friend_group_is_that_holds_both(self) -> None:
         rows = [_request("w", TOBIAS, "with", WALTER), _request("f", TOBIAS, "apart", WALTER, source=FIELD)]
         assert _only(_find(*rows, friend_groups=[[TOBIAS, WALTER, STELLAN]])).friend_group == 3
@@ -245,13 +252,37 @@ class TestWords:
             "Ask again in June",
         ]
         note = _request("n", TOBIAS, "apart", WALTER, source=NOTE, created="2026-07-06 05:43:00.000Z")
-        answers = {(TOBIAS, NOTE): "\n".join(reversed(lines) if turned else lines)}
+        signed, unsigned = lines[:2], lines[2:]
+        answers = {(TOBIAS, NOTE): "\n".join([*(reversed(signed) if turned else signed), *unsigned])}
         side = _only(_find(_request("w", TOBIAS, "with", WALTER), note, answers=answers)).sides[1]
         assert [(a.day, a.text) for a in side.answers] == [
             ("2026-06-12", "Ok to keep with Walter"),
             ("2026-04-07", "Should not be with Walter"),
             (None, "Ask again in June"),
         ]
+
+    def test_the_lines_above_a_signature_have_its_day_and_keep_their_order(self) -> None:
+        stored = (
+            "They fought last year.\n\nKeep him from Walter if you can ROBIN THISTLEWOOD (Apr 7 2026  9:02AM)\n"
+            "Spoke with the family.\nOk to keep with Walter\nROBIN THISTLEWOOD (Jun 12 2026  1:58PM)"
+        )
+        note = _request("n", TOBIAS, "apart", WALTER, source=NOTE)
+        side = _only(_find(_request("w", TOBIAS, "with", WALTER), note, answers={(TOBIAS, NOTE): stored})).sides[1]
+        assert [(a.day, a.text) for a in side.answers] == [
+            ("2026-06-12", "Spoke with the family."),
+            ("2026-06-12", "Ok to keep with Walter"),
+            ("2026-04-07", "They fought last year."),
+            ("2026-04-07", "Keep him from Walter if you can"),
+        ]
+
+    def test_two_notes_behind_one_request_stand_by_day_not_by_field(self) -> None:
+        note = _request("n", TOBIAS, "apart", WALTER, source=NOTE, source_fields=[NOTE, INTERNAL])
+        answers = {
+            (TOBIAS, NOTE): "Not with Walter ROBIN THISTLEWOOD (Apr 7 2026 9:02AM)",
+            (TOBIAS, INTERNAL): "Walter is fine now ROBIN THISTLEWOOD (Jun 12 2026 1:58PM)",
+        }
+        side = _only(_find(_request("w", TOBIAS, "with", WALTER), note, answers=answers)).sides[1]
+        assert [(a.source_field, a.day) for a in side.answers] == [(INTERNAL, "2026-06-12"), (NOTE, "2026-04-07")]
 
     def test_a_note_whose_answer_is_gone_shows_the_requests_words_without_a_day(self) -> None:
         note = _request("n", TOBIAS, "apart", WALTER, source=NOTE, original_text="Not with Walter")
@@ -267,13 +298,37 @@ class TestWords:
             (NOTE, "2026-06-01", "Wants Walter"),
         ]
 
-    def test_only_notes_and_second_fields_of_a_pair_are_read(self) -> None:
+    def test_a_merged_request_never_shows_a_notes_words_as_the_form(self) -> None:
+        # A merge gives the kept request the strongest field and leaves it its own words.
+        wish = _request(
+            "w", TOBIAS, "with", WALTER, source_fields=[NOTE, FORM], original_text="Mom called, wants Walter"
+        )
+        answers = {
+            (TOBIAS, NOTE): "Mom called, wants Walter ROBIN THISTLEWOOD (Jun 1 2026 1:00PM)",
+            (TOBIAS, FORM): "Walter please",
+        }
+        pair = _only(_find(wish, _request("f", TOBIAS, "apart", WALTER, source=FIELD), answers=answers))
+        assert [(a.source_field, a.text) for a in pair.sides[0].answers] == [
+            (FORM, "Walter please"),
+            (NOTE, "Mom called, wants Walter"),
+        ]
+
+    def test_an_older_merged_request_holds_its_fields_as_text(self) -> None:
+        note = _request("n", TOBIAS, "apart", WALTER, source=NOTE, source_fields=f'["{NOTE}", "{INTERNAL}"]')
+        pair = _only(_find(_request("w", TOBIAS, "with", WALTER), note))
+        assert (pair.sides[1].source_fields, pair.to_settle) == ([NOTE, INTERNAL], False)
+
+    def test_notes_and_every_field_of_a_merged_request_are_read_for_a_pair_only(self) -> None:
         rows = [
             _request("w", TOBIAS, "with", WALTER, source_fields=[FORM, INTERNAL]),
             _request("n", WALTER, "apart", TOBIAS, source=NOTE),
             _request("alone", STELLAN, "apart", BIANCA, source=NOTE),
         ]
-        assert answers_to_read(rows, CAMPERS, _report()) == {(TOBIAS, INTERNAL), (WALTER, NOTE)}
+        assert answers_to_read(rows, CAMPERS, _report()) == {
+            (TOBIAS, FORM),
+            (TOBIAS, INTERNAL),
+            (WALTER, NOTE),
+        }
 
 
 class TestOlderAgainstYounger:

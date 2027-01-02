@@ -35,6 +35,8 @@ export interface AllCamperRequestsModalProps {
   requesterName: string
   year: number
   currentRequestId: string | null
+  /** A request was saved in here. It can come after the window was closed. */
+  onSaved?: (requestId: string) => void
 }
 
 function requestStatusTone(status: string): ChipTone {
@@ -186,6 +188,7 @@ export function AllCamperRequestsModal({
   requesterName,
   year,
   currentRequestId,
+  onSaved,
 }: AllCamperRequestsModalProps) {
   const { user, isLoading: isAuthLoading } = useAuth()
   // PocketBase refuses these writes without it, so the window offers none.
@@ -209,8 +212,9 @@ export function AllCamperRequestsModal({
   const updateRequestMutation = useMutation({
     mutationFn: async ({ id, updates }: { id: string; updates: Partial<BunkRequestsResponse> }) =>
       pb.collection('bunk_requests').update(id, { ...updates, staff_touched: true }),
-    onSuccess: () => {
+    onSuccess: (_saved, { id }) => {
       invalidateRequestQueries(queryClient)
+      onSaved?.(id)
       toast.success('Request updated')
       setConfirmPopover(null)
     },

@@ -26,6 +26,8 @@ export interface PreCheckActions {
   settle: (pair: OpposedPair, answer: PairAnswer) => void
   undo: (settled: SettledPair) => void
   recheck: () => void
+  /** A request was saved in the window with all requests: read again, and forget an answer that used it. */
+  savedElsewhere: (requestId: string) => void
   /** Why the last read again failed; the answer on screen is then the older one. */
   recheckFailed: string | null
 }
@@ -78,15 +80,22 @@ export function usePreCheck({ sessionCmId, year, scenarioId, lockedBunkCmIds, on
   // Only the newest read counts: an older one may have left before a request was declined.
   const newest = useRef(0)
   const isOpen = useRef(false)
+  const saves = useRef(0)
 
   const read = async (): Promise<PreCheckCacheValue | null> => {
     const mine = ++newest.current
     try {
-      const results = await solverService.preValidateRequests(sessionCmId, year, fetchWithAuth, {
-        scenarioId,
-        lockedBunkCmIds,
-      })
-      if (mine !== newest.current) return null
+      let results: PreCheckCacheValue
+      let before: number
+      do {
+        before = saves.current
+        results = await solverService.preValidateRequests(sessionCmId, year, fetchWithAuth, {
+          scenarioId,
+          lockedBunkCmIds,
+        })
+        if (mine !== newest.current) return null
+        // A save that ended meanwhile, after its own window was closed, may be missing from this one.
+      } while (before !== saves.current)
       // Publish to the shared React Query cache so the post-check modal and
       // SolverDebugPage serve from the same source — see #1441 / #1442 part 2.
       queryClient.setQueryData<PreCheckCacheValue>(queryKeys.preCheck(sessionCmId, year), results)
@@ -135,6 +144,20 @@ export function usePreCheck({ sessionCmId, year, scenarioId, lockedBunkCmIds, on
     }
   }
 
+  const savedElsewhere = (requestId: string) => {
+    saves.current++
+    setAnswer(
+      (shown) =>
+        shown && {
+          ...shown,
+          settled: shown.settled.filter(
+            ({ pair }) => !pair.sides.some((side) => side.request_id === requestId)
+          ),
+        }
+    )
+    void recheck()
+  }
+
   const save = useMutation({
     mutationFn: async ({ pair, answer: kept, undo }: SettledPair & { undo: boolean }) => {
       // All of the pair's requests or none.
@@ -180,6 +203,7 @@ export function usePreCheck({ sessionCmId, year, scenarioId, lockedBunkCmIds, on
       )
     },
     onSettled: () => {
+      saves.current++
       invalidateRequestQueries(queryClient)
       void recheck()
     },
@@ -205,6 +229,7 @@ export function usePreCheck({ sessionCmId, year, scenarioId, lockedBunkCmIds, on
       },
       undo: (settled) => save.mutate({ ...settled, undo: true }),
       recheck: () => void recheck(),
+      savedElsewhere,
       recheckFailed,
     } satisfies PreCheckActions,
   }

@@ -472,6 +472,7 @@ async def _opposed_requests(
         cabin_of={
             a.person_cm_id: cabin_names[a.bunk_cm_id] for a in board.existing_assignments if a.bunk_cm_id in cabin_names
         },
+        locked={cm_id for campers in board.locked_bunks.values() for cm_id in campers},
     )
 
 
@@ -512,11 +513,10 @@ async def pre_validate_solver(
         config_service = ConfigLoader.get_instance()
 
         # --- Impossibility detection (delegates to shared predicate registry) ---
-        report = validate_impossibility(solver_input, config_service)
-        opposed = await _opposed_requests(request, requests_data, solver_input, report, ctx)
+        whole_report = validate_impossibility(solver_input, config_service)
         # Filter IMMATERIAL_PARENT entries — staff treat these as background noise,
         # not actionable signals (Group 65 #1537).
-        report = filter_immaterial_requests(report)
+        report = filter_immaterial_requests(whole_report)
 
         # --- Statistics ---
         cabins = planned_cabins(solver_input)
@@ -554,6 +554,7 @@ async def pre_validate_solver(
             [b for b in request.locked_bunk_cm_ids if b in cabins],
             [(a.person_cm_id, a.bunk_cm_id) for a in solver_input.existing_assignments],
         )
+        opposed = await _opposed_requests(request, requests_data, solver_input, whole_report, ctx)
         # In a thread: it may solve a small model of who fits where.
         if cabins_warning := await asyncio.to_thread(planned_cabins_warning, solver_input, ag_session_ids):
             warnings.append(cabins_warning)

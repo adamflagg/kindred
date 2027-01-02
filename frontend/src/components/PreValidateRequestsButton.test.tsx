@@ -1,6 +1,6 @@
 /** Pre-Check's window lists the requests that go against each other, and settles them on a click. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   canManage: { value: true },
   fetchWithAuth: vi.fn(),
 }))
+/** A save of the window with all requests, which can end after that window was closed. */
+const saved = vi.hoisted(() => ({ now: undefined as ((requestId: string) => void) | undefined }))
 vi.mock('../services/solver', () => ({ solverService: { preValidateRequests: mocks.check } }))
 vi.mock('../hooks/useApiWithAuth', () => ({
   useApiWithAuth: () => ({ fetchWithAuth: mocks.fetchWithAuth }),
@@ -42,12 +44,15 @@ vi.mock('./AllCamperRequestsModal', () => ({
     year: number
     currentRequestId: string | null
     onClose: () => void
-  }) =>
-    p.isOpen ? (
+    onSaved?: (requestId: string) => void
+  }) => {
+    saved.now = p.onSaved
+    return p.isOpen ? (
       <button onClick={p.onClose}>
         {`close requests of ${p.requesterName} ${String(p.requesterCmId)} ${String(p.year)} ${p.currentRequestId ?? 'none'}`}
       </button>
-    ) : null,
+    ) : null
+  },
 }))
 
 import { makeImpossibilityReport } from '../test/impossibilityReport'
@@ -89,6 +94,7 @@ const impossible = (request_id: string, reason_code: string) => ({
 
 beforeEach(() => {
   vi.clearAllMocks()
+  mocks.check.mockReset()
   mocks.canManage.value = true
   mocks.send.mockResolvedValue([])
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -235,9 +241,54 @@ describe('an answer', () => {
     await waitFor(() => expect(row(PAIR)).toBeInTheDocument())
     expect(head()).toHaveTextContent('1 pair to settle')
   })
+
+  it('a save that ends while a new check is being read makes it read again', async () => {
+    let saveEnds = () => {}
+    mocks.send.mockReturnValueOnce(new Promise<void>((done) => (saveEnds = done)))
+    await open(reply([makePair()]))
+    await userEvent.click(within(row(PAIR)).getByRole('button', { name: 'Apart' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+    let oldRead = (_: unknown) => {}
+    mocks.check.mockReturnValueOnce(new Promise((done) => (oldRead = done)))
+    mocks.check.mockResolvedValueOnce(reply([]))
+    await userEvent.click(screen.getByRole('button', { name: /Pre-Check/ }))
+    await act(async () => saveEnds())
+    await act(async () => oldRead(reply([makePair()])))
+    expect(await screen.findByText(/No conflicts found/)).toBeInTheDocument()
+    expect(mocks.check).toHaveBeenCalledTimes(3)
+  })
 })
 
 describe("the window with all of a camper's requests", () => {
+  it('a save in there that ends after it closed is read too', async () => {
+    await open(reply([makePair()]), reply([makePair()]), reply([]))
+    await userEvent.click(within(row(PAIR)).getByRole('button', { name: /Tobias Jaramillo/ }))
+    await userEvent.click(screen.getByRole('button', { name: /close requests/ }))
+    await waitFor(() => expect(mocks.check).toHaveBeenCalledTimes(2))
+    expect(row(PAIR)).toBeInTheDocument()
+    await act(async () => saved.now?.('wish'))
+    await waitFor(() => expect(head()).toHaveTextContent('Ready to Run!'))
+  })
+
+  it('a settled pair goes when one of its requests is changed in there', async () => {
+    const other = makePair({
+      campers: [TOBIAS, { ...WALTER, cm_id: 13, name: 'Stellan Huckaby' }],
+      sides: makePair().sides.map((side) => ({ ...side, request_id: `other ${side.request_id}` })),
+    })
+    mocks.check.mockResolvedValue(reply([other]))
+    await open(reply([makePair(), other]))
+    await userEvent.click(within(row(PAIR)).getByRole('button', { name: 'Apart' }))
+    await screen.findByText(/Tobias Jaramillo and Walter Ravenscroft: Apart\./)
+    await waitFor(() => expect(mocks.check).toHaveBeenCalledTimes(2))
+    await userEvent.click(
+      within(row(/Stellan Huckaby/)).getByRole('button', { name: /Tobias Jaramillo/ })
+    )
+    await act(async () => saved.now?.('another'))
+    expect(screen.getByText(/Tobias Jaramillo and Walter Ravenscroft: Apart\./)).toBeVisible()
+    await act(async () => saved.now?.('wish'))
+    expect(screen.queryByText(/Walter Ravenscroft: Apart\./)).not.toBeInTheDocument()
+  })
+
   it('opens on the request of this pair, and reads Pre-Check again when it closes', async () => {
     await open(reply([makePair()]), reply([]))
     await userEvent.click(within(row(PAIR)).getByRole('button', { name: /Tobias Jaramillo/ }))
@@ -286,6 +337,16 @@ describe('what only tells stands in a fold', () => {
     )
     expect(pair).toHaveTextContent('Bunking Notes, on Walter, no date: Ask again in June')
     expect(within(pair).getByRole('button', { name: 'Together' })).toBeInTheDocument()
+  })
+
+  it('the closed line shows the newest of all notes that say apart, and counts the others', async () => {
+    const newer = makeSide('newer', 'not_bunk_with', 'internal_notes', {
+      answers: [{ source_field: 'internal_notes', day: '2026-06-20', text: 'Apart again, please' }],
+    })
+    await open(reply([makeNotePair({ sides: [...makeNotePair().sides, newer] })]))
+    expect(fold("A note against a family's form")).toHaveTextContent(
+      'Internal Notes, on Tobias, Jun 20: Apart again, please (and 3 more lines)'
+    )
   })
 
   it('a note against a note is not called a form', async () => {

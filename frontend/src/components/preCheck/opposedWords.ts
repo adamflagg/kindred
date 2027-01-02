@@ -14,6 +14,7 @@ const FIRST_LINE: Record<OpposedPair['code'], string> = {
   one_of_two: 'Optimize can keep only one of the two.',
   likely_together: 'Optimize will most likely put them together: a note is advice.',
   likely_apart: 'Optimize will most likely keep them apart: a note is advice.',
+  locked: 'Optimize uses neither answer while one of them is in a locked cabin.',
 }
 
 /** Over the folded notes, when each of them stands against a form. */
@@ -24,18 +25,22 @@ const GROUP_WORDS = 'Optimize keeps them together unless you let it split groups
 
 const firstName = (name: string) => name.split(' ')[0] ?? name
 
-function firstNameOf(cmId: number, campers: OpposedCamper[]): string {
-  return firstName(campers.find((camper) => camper.cm_id === cmId)?.name ?? `#${String(cmId)}`)
+/** A camper of the pair by first name, or by the whole name when both have the same first name. */
+function shortNameOf(cmId: number, campers: OpposedCamper[]): string {
+  const name = campers.find((camper) => camper.cm_id === cmId)?.name ?? `#${String(cmId)}`
+  const same = campers.filter((camper) => firstName(camper.name) === firstName(name))
+  return same.length > 1 ? name : firstName(name)
 }
 
 export function optimizeSentence(pair: OpposedPair): string {
+  if (pair.code === 'locked') return FIRST_LINE.locked
   if (pair.friend_group !== null)
     return pair.code === 'hard_apart'
       ? "Staff's line says apart, the friend group says together: Optimize can't do both."
       : `They are in one friend group. ${GROUP_WORDS}`
   const unused = pair.sides.find((side) => side.unused)
   if (pair.code === 'neither' && unused)
-    return `Optimize uses neither of ${firstNameOf(unused.requester_cm_id, pair.campers)}'s two answers until you decline one.`
+    return `Optimize uses neither of ${shortNameOf(unused.requester_cm_id, pair.campers)}'s two answers until you decline one.`
   return FIRST_LINE[pair.code]
 }
 
@@ -77,7 +82,7 @@ export function answerLabel(
   campers: OpposedCamper[],
   year: number
 ): string {
-  const who = firstNameOf(side.requester_cm_id, campers)
+  const who = shortNameOf(side.requester_cm_id, campers)
   const where =
     answer.source_field === 'bunk_request_form'
       ? `${who}'s form`
@@ -97,7 +102,7 @@ export function settledWords(pair: OpposedPair, answer: PairAnswer): string {
   const gone = declinedSides(pair, answer).map((side) => {
     if (onlyNotes(side)) return 'the note'
     if (!side.source_fields.includes('bunk_request_form')) return "staff's line"
-    const who = firstNameOf(side.requester_cm_id, pair.campers)
+    const who = shortNameOf(side.requester_cm_id, pair.campers)
     return `${who}'s ${side.request_type === 'bunk_with' ? 'wish' : 'keep-apart'}`
   })
   const all = [...new Set(gone)].join(' and ')

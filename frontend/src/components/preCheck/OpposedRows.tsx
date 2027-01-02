@@ -204,8 +204,10 @@ export function NoteRow(props: RowProps) {
   const [isOpen, setIsOpen] = useState(false)
   const { pair, year } = props
   if (isOpen) return <PairRow {...props} />
-  const note = pair.sides.find((side) => side.request_type === 'not_bunk_with')
-  const [newest, ...older] = note?.answers ?? []
+  const [newest, ...older] = pair.sides
+    .filter((side) => side.request_type === 'not_bunk_with')
+    .flatMap((side) => side.answers.map((answer) => ({ side, answer })))
+    .sort((a, b) => (b.answer.day ?? '').localeCompare(a.answer.day ?? ''))
   return (
     <div className={`px-3 py-1 ${LINE}`}>
       <button
@@ -214,17 +216,17 @@ export function NoteRow(props: RowProps) {
         className={`${BUTTON_LOOK.foldRowIconXs} w-full`}
       >
         <span className="text-foreground w-[290px] flex-none font-semibold">{names(pair)}</span>
-        {note && newest && (
+        {newest && (
           <span className="text-foreground flex min-w-0 flex-1 items-start gap-1.5">
             <span className="flex h-5 items-center">
               <ApartMark soft />
             </span>
             <span>
               <span className="text-muted-foreground">
-                {answerLabel(note, newest, pair.campers, year)}
+                {answerLabel(newest.side, newest.answer, pair.campers, year)}
                 {': '}
               </span>
-              {highlightSourceText(newest.text, note.fragment)}
+              {highlightSourceText(newest.answer.text, newest.side.fragment)}
               {older.length > 0 && (
                 <span className="text-muted-foreground">
                   {` (and ${String(older.length)} more ${older.length === 1 ? 'line' : 'lines'})`}

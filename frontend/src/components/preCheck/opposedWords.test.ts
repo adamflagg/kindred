@@ -40,6 +40,10 @@ describe('what a row says Optimize will do', () => {
       makePair({ code: 'likely_apart', friend_group: 7 }),
       'They are in one friend group. Optimize keeps them together unless you let it split groups.',
     ],
+    [
+      makePair({ code: 'locked', friend_group: 7 }),
+      'Optimize uses neither answer while one of them is in a locked cabin.',
+    ],
   ])('%#', (pair, words) => {
     expect(optimizeSentence(pair)).toBe(words)
   })
@@ -49,6 +53,7 @@ describe('what a row says Optimize will do', () => {
       "As long as staff's line stands, Optimize may have to loosen its rules for the whole board."
     expect(warningSentence(makePair())).toBe(words)
     expect(warningSentence(makePair({ code: 'neither' }))).toBeNull()
+    expect(warningSentence(makePair({ code: 'locked' }))).toBeNull()
     expect(warningSentence(makePair(), 'bunk_with')).toBeNull()
     expect(warningSentence(makePair(), 'not_bunk_with')).toBe(words)
   })
@@ -76,6 +81,24 @@ it('says on whose record an answer stands', () => {
     'Bunking Notes, on Walter, Apr 7, 2025',
     'Bunking Notes, on Walter, no date',
   ])
+})
+
+it('gives two campers with the same first name their whole names', () => {
+  const campers = [TOBIAS, { ...WALTER, name: 'Tobias Ravenscroft' }]
+  const pair = makePair({
+    campers,
+    sides: [
+      ...makePair().sides,
+      makeSide('his', 'bunk_with', 'bunk_request_form', { requester_cm_id: WALTER.cm_id }),
+    ],
+  })
+  const field = pair.sides[1]!
+  expect(answerLabel(field, field.answers[0]!, campers, 2026)).toBe(
+    'Do NOT Share Bunk With, on Tobias Jaramillo, Apr 24'
+  )
+  expect(settledWords(pair, 'not_bunk_with')).toBe(
+    "Tobias Jaramillo's wish and Tobias Ravenscroft's wish declined, just now by you."
+  )
 })
 
 it('declines the other side, and says which', () => {

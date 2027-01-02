@@ -8,6 +8,7 @@ narrow on purpose; this list may be wide, because nothing it finds changes who i
 
 from __future__ import annotations
 
+import json
 import re
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping, Sequence
@@ -28,7 +29,7 @@ APART = "not_bunk_with"
 AGE = "age_preference"
 
 _NOTES = frozenset({SourceField.BUNKING_NOTES, SourceField.INTERNAL_NOTES})
-_ORDER = ("hard_apart", "neither", "one_of_two", "likely_together", "likely_apart")
+_ORDER = ("hard_apart", "neither", "one_of_two", "likely_together", "likely_apart", "locked")
 _STAMP = re.compile(r"([A-Za-z]{3})[a-z]*\s+(\d{1,2})\s+(\d{4})(?:\s+(\d{1,2}:\d{2}[AP]M))?")
 
 # (the camper asked about, the field): one answer as CampMinder holds it.
@@ -105,6 +106,11 @@ def _fields(row: Any) -> list[str]:
     """Every field the request stands for, its own first. Only a merged request has the list."""
     own = row.source_field or ""
     behind = getattr(row, "source_fields", None) or []
+    if isinstance(behind, str):  # older rows hold the list as text
+        try:
+            behind = json.loads(behind)
+        except ValueError:
+            behind = []
     return [own, *(name for name in behind if name != own)]
 
 
@@ -139,17 +145,19 @@ def _opposed_ages(rows: Iterable[Any], roster: Collection[int]) -> list[list[Any
 def answers_to_read(
     requests: Iterable[Any], persons: Sequence[DirectPerson], report: ImpossibilityReport
 ) -> set[AnswerKey]:
-    """The stored answers `find_opposed_requests` needs: each note of a pair, and each further field of a merged one.
+    """The stored answers `find_opposed_requests` needs: each note of a pair, and every field of a merged request.
 
     A note's own days stand only there. The request has the day the note was last read, often one day for all.
+    A merged request has the words of one of its fields and does not say which.
     """
     pairs = _opposed_pairs(_in_force(requests, report), {p.campminder_person_id for p in persons})
     return {
         (row.requester_id, name)
         for pair in pairs
         for row in pair
-        for name in _fields(row)
-        if name in _NOTES or name != (row.source_field or "")
+        for fields in [_fields(row)]
+        for name in fields
+        if name in _NOTES or len(fields) > 1
     }
 
 
@@ -166,8 +174,18 @@ def _written(stamp: str | None) -> datetime | None:
 
 
 def _note_lines(name: str, note: str) -> list[Answer]:
-    """Every line, the newest first and one without a day last: a later line often takes an earlier one back."""
-    lines = [(_written(line["timestamp"]), line["content"]) for line in parse_multi_staff_notes(note)]
+    """Every line, the newest entry first and one without a day last: a later entry often takes an earlier one back.
+
+    The signature closes an entry, so the lines above it have its day and stay in the order they were written.
+    """
+    lines: list[tuple[datetime | None, str]] = []
+    when = None
+    for line in reversed(parse_multi_staff_notes(note)):
+        if line["timestamp"]:
+            when = _written(line["timestamp"])
+        if line["content"]:
+            lines.append((when, line["content"]))
+    lines.reverse()
     lines.sort(key=lambda line: line[0].isoformat() if line[0] else "", reverse=True)
     return [Answer(name, when.date().isoformat() if when else None, text) for when, text in lines]
 
@@ -177,13 +195,16 @@ def _answers(row: Any, stored: Mapping[AnswerKey, str]) -> list[Answer]:
     made = pacific_day(row.created)
     words = row.original_text or getattr(row, "source_fragment", None) or ""
     found: list[Answer] = []
-    for name in sorted(_fields(row), key=lambda name: name in _NOTES):
+    notes: list[Answer] = []
+    for name in _fields(row):
         kept = stored.get((row.requester_id, name), "")
+        instead = words if name == own else ""
         if name in _NOTES:
-            found += _note_lines(name, kept) or [Answer(name, None, words if name == own else "")]
+            notes += _note_lines(name, kept) or [Answer(name, None, instead)]
         else:
-            found.append(Answer(name, made.isoformat() if made else None, words if name == own else kept))
-    return found
+            found.append(Answer(name, made.isoformat() if made else None, kept or instead))
+    # Two notes behind one request: by day, whichever field a line stands in.
+    return found + sorted(notes, key=lambda line: line.day or "", reverse=True)
 
 
 def _side(row: Any, stored: Mapping[AnswerKey, str], unused: Collection[str]) -> Side:
@@ -202,7 +223,7 @@ def _side(row: Any, stored: Mapping[AnswerKey, str], unused: Collection[str]) ->
     )
 
 
-def _pair_code(pair: Sequence[Any], unused: Collection[str]) -> str:
+def _pair_code(pair: Sequence[Any], unused: Collection[str], locked: Collection[int]) -> str:
     """What Optimize does with the pair, by the field the solver itself goes by. The first that fits."""
     apart = [row for row in pair if row.request_type == APART]
     together = [row for row in pair if row.request_type == TOGETHER]
@@ -213,6 +234,9 @@ def _pair_code(pair: Sequence[Any], unused: Collection[str]) -> str:
     def only_notes(rows: list[Any]) -> bool:
         return all(row.source_field in _NOTES for row in rows)
 
+    # A run leaves a locked cabin as it is, and with it every request about a camper in there.
+    if any(row.requester_id in locked or row.requestee_id in locked for row in pair):
+        return "locked"
     if any(is_hard_separation(row.source_field or "", APART) for row in apart):
         return "hard_apart"
     if any(row.id in unused for row in pair):
@@ -238,11 +262,12 @@ def find_opposed_requests(
     answers: Mapping[AnswerKey, str],
     friend_groups: Iterable[Collection[int]] = (),
     cabin_of: Mapping[int, str] | None = None,
+    locked: Collection[int] = (),
 ) -> OpposedRequests:
     """One entry per pair of campers, however many requests, and one per camper asked older and younger.
 
     ``requests`` are the raw request rows of the board. ``report`` is the whole one, before
-    `filter_immaterial_requests`. ``answers`` holds what `answers_to_read` names.
+    `filter_immaterial_requests`. ``answers`` holds what `answers_to_read` names, ``locked`` the campers in locked cabins.
     """
     roster = {p.campminder_person_id: p for p in persons}
     cabins = cabin_of or {}
@@ -265,7 +290,7 @@ def find_opposed_requests(
             OpposedPair(
                 campers=campers,
                 sides=[_side(row, answers, unused) for row in sorted(pair, key=lambda r: r.request_type == APART)],
-                code=_pair_code(pair, unused),
+                code=_pair_code(pair, unused, locked),
                 to_settle=any(set(_fields(row)) - _NOTES for row in pair if row.request_type == APART),
                 friend_group=next((len(group) for group in groups if both <= group), None),
             )
