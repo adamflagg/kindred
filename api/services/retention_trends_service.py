@@ -203,12 +203,21 @@ class RetentionTrendsService:
             return {"prior_basis": "final"}
 
         to_years = [t.to_year for t in retention_years]
-        try:
-            anchors = dict(zip(to_years, await asyncio.gather(*(self._fetch_anchor(y) for y in to_years)), strict=True))
-        except Exception:
-            # Not "no dates set", which leaves only that season's point out: no comparison, and the page says so
-            logger.warning("Failed to read the registration dates of %s", to_years, exc_info=True)
-            return {"prior_basis": "unavailable", "prior_unavailable_reason": "registration_dates_unreadable"}
+        anchors: dict[int, date | None] = {}
+        dates_unread: list[int] = []
+
+        async def read_anchor(year: int) -> None:
+            try:
+                anchors[year] = await self._fetch_anchor(year)
+            except Exception:
+                # Only that season's point is left out, as with no dates set; the page says why it is
+                logger.warning("Failed to read the %d registration dates", year, exc_info=True)
+                anchors[year] = None
+                dates_unread.append(year)
+
+        await asyncio.gather(*(read_anchor(y) for y in to_years))
+        if live_year in dates_unread:
+            return {"prior_basis": "unavailable", "prior_unavailable_reason": "season_dates_unreadable"}
         read_years = [y for y in to_years if y != live_year and anchors[y] is not None]
         dated_by_year = dict(
             zip(
@@ -217,7 +226,6 @@ class RetentionTrendsService:
                 strict=True,
             )
         )
-        as_of_date: str | None = None
         for transition in retention_years:
             anchor = anchors[transition.to_year]
             if transition.to_year == live_year:
@@ -236,13 +244,15 @@ class RetentionTrendsService:
             base_ids = data_by_year[transition.from_year]["retention_base_ids"]
             transition.same_point_rate = safe_rate(len(base_ids & returned_by_then), len(base_ids))
             transition.same_point_as_of = cutoff.isoformat()
-            if transition.to_year == live_year - 1:
-                as_of_date = transition.same_point_as_of
 
+        # Last year's day; without one, that of the newest earlier season that has one, else this season's own
+        *earlier, newest = retention_years
+        as_of_date = next((t.same_point_as_of for t in [*reversed(earlier), newest] if t.same_point_as_of), None)
         return {
             "prior_basis": "same_point",
             "day_offset": point.day_offset,
             "as_of_date": as_of_date,
+            "dates_unread": sorted(dates_unread),
         }
 
     async def _fetch_anchor(self, year: int) -> date | None:

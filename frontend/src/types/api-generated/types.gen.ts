@@ -18674,10 +18674,15 @@ export type RetentionTrendsResponse = {
   /**
    * Prior Unavailable Reason
    *
-   * Set with prior_basis 'unavailable': why the comparison cannot be worked out. 'season_dates_unreadable' is the newest season's dates, 'registration_dates_unreadable' those of a season it is compared with
+   * Set with prior_basis 'unavailable': why the newest season's comparison cannot be worked out
    */
-  prior_unavailable_reason?:
-    'registration_dates_unreadable' | 'season_dates_unreadable' | 'no_registration_anchor' | null
+  prior_unavailable_reason?: 'season_dates_unreadable' | 'no_registration_anchor' | null
+  /**
+   * Dates Unread
+   *
+   * Same-point reads: the earlier seasons whose registration dates could not be read, so they carry no same_point_rate; every other season does
+   */
+  dates_unread?: Array<number>
   /**
    * Day Offset
    *
@@ -18687,7 +18692,7 @@ export type RetentionTrendsResponse = {
   /**
    * As Of Date
    *
-   * Same-point reads: the last day (YYYY-MM-DD) the season before the newest was read through
+   * Same-point reads: the last day (YYYY-MM-DD) the season before the newest was read through; without one, that of the newest earlier season that has one, else the newest season's own
    */
   as_of_date?: string | null
   /**

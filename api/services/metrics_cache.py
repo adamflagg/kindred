@@ -23,6 +23,7 @@ def _every_read_worked(answer: Any) -> bool:
     reason = getattr(answer, "prior_unavailable_reason", None)
     return not (
         len(getattr(answer, "not_loaded", ())) > 0
+        or len(getattr(answer, "dates_unread", ())) > 0
         or reason in ("season_dates_unreadable", "registration_dates_unreadable")
         or any(getattr(year, "has_cancellation_data", True) is False for year in getattr(answer, "years", ()))
     )

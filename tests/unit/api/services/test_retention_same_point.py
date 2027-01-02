@@ -428,8 +428,41 @@ class TestRetentionTrendsSamePoint:
         repo.fetch_attendees_with_dates.assert_not_called()
 
     @pytest.mark.asyncio
-    async def test_an_earlier_seasons_unreadable_dates_are_no_comparison_and_say_so(self) -> None:
-        """Its point used to be left out of the line, as if it had no registration dates."""
+    @pytest.mark.parametrize(
+        ("unread", "compared", "as_of"),
+        [
+            (PRIOR - 1, [PRIOR], "2025-03-02"),
+            # last year's: an older season gives the day
+            (PRIOR, [PRIOR - 1], "2024-03-01"),
+        ],
+    )
+    async def test_an_earlier_seasons_unreadable_dates_leave_out_that_season_alone(
+        self, unread: int, compared: list[int], as_of: str
+    ) -> None:
+        """This season stays "to date", and every season whose dates are fine is still read at the same day."""
+        anchors = {2026: "2025-11-12", 2025: "2024-11-12", 2024: "2023-11-12"}
+        rows = [*self.TREND_ROWS, *(_att(pid, PRIOR - 2, "enrolled", "2022-11-12") for pid in (1, 2))]
+        repo = _trend_repo(rows, anchors)
+        dates = repo.fetch_registration_dates.side_effect
+
+        async def fails(year: int) -> dict[str, str]:
+            if year == unread:
+                raise RuntimeError("config unavailable")
+            return dict(await dates(year))
+
+        repo.fetch_registration_dates.side_effect = fails
+
+        result = await RetentionTrendsService(repo).calculate_retention_trends(
+            CURRENT, num_years=3, same_point=True, today=date(2026, 3, 2)
+        )
+
+        assert (result.prior_basis, result.prior_unavailable_reason) == ("same_point", None)
+        assert result.dates_unread == [unread]
+        assert result.as_of_date == as_of
+        assert [y.to_year for y in result.years if y.same_point_rate is not None] == [*compared, CURRENT]
+
+    @pytest.mark.asyncio
+    async def test_with_no_earlier_season_readable_this_one_is_still_to_date(self) -> None:
         repo = _trend_repo(self.TREND_ROWS)
         dates = repo.fetch_registration_dates.side_effect
 
@@ -444,10 +477,10 @@ class TestRetentionTrendsSamePoint:
             CURRENT, num_years=2, same_point=True, today=date(2026, 3, 2)
         )
 
-        assert result.prior_basis == "unavailable"
-        assert result.prior_unavailable_reason == "registration_dates_unreadable"
-        assert all(y.same_point_rate is None for y in result.years)
-        assert any(y.retention_rate is not None for y in result.years)
+        assert result.prior_basis == "same_point"
+        assert result.dates_unread == [PRIOR]
+        assert result.as_of_date == "2026-03-02"
+        assert [y.to_year for y in result.years if y.same_point_rate is not None] == [CURRENT]
 
     @pytest.mark.asyncio
     async def test_unreadable_dates_say_unavailable_not_final(self) -> None:
