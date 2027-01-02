@@ -164,7 +164,7 @@ export function SweepPanel({
   }
 
   return (
-    <Card surface="kit">
+    <Card>
       {/* Header row — always visible */}
       <div className="flex items-center justify-between px-3 py-2">
         <h3 className={`${KIT_CARD_HEADING} flex items-center gap-2`}>

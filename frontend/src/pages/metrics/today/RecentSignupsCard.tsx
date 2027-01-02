@@ -45,7 +45,7 @@ export function RecentSignupsCard({
   }
 
   return (
-    <Card as="section" surface="flat" className="overflow-hidden" testId="today-recent">
+    <Card as="section" className="overflow-hidden" testId="today-recent">
       <CardHead
         title={
           <>

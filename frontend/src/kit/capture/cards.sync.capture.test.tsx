@@ -72,11 +72,11 @@ function renderTab() {
 describe('card surfaces: SyncTab', () => {
   it('card-sync-tab', async () => {
     const { container } = renderTab()
-    const jobCards = Array.from(container.querySelectorAll('div.hover\\:border-primary\\/30'))
+    const jobCards = Array.from(container.querySelectorAll('div.card-box.flex-col'))
     if (jobCards.length === 0) throw new Error('no job cards')
     expectFixture('card', 'sync-tab-336', normalisedOuterHtml(jobCards[0]!))
     await userEvent.click(screen.getByText('Global Definitions').closest('button')!)
-    const all = Array.from(container.querySelectorAll('div.hover\\:border-primary\\/30'))
+    const all = Array.from(container.querySelectorAll('div.card-box.flex-col'))
     const globalCard = all.at(-1)
     if (all.length <= jobCards.length || !globalCard) throw new Error('no global card')
     expectFixture('card', 'sync-tab-979', normalisedOuterHtml(globalCard))

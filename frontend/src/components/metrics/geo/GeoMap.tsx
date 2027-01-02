@@ -18,6 +18,7 @@ import {
 } from '../../../data/californiaGeo'
 import { getLocationCoordsWithOverrides } from '../../../data/geoCoords'
 import type { DrilldownFilter } from '../../../types/metrics'
+import { Card } from '../../../kit/CardSurface'
 import { getBasemapsKey } from '../../../config/branding'
 import { RegionOverlays } from './RegionOverlays'
 import { basemapTileUrl } from './basemap'
@@ -156,10 +157,7 @@ export function GeoMap({
   return (
     <div className="space-y-4">
       {/* Map Container */}
-      <div
-        className="border-border shadow-lodge-sm relative z-0 overflow-hidden rounded-xl border"
-        style={{ height }}
-      >
+      <Card className="z-0 overflow-hidden" style={{ height }}>
         <MapContainer
           center={BAY_AREA_CENTER}
           zoom={BAY_AREA_ZOOM}
@@ -222,7 +220,7 @@ export function GeoMap({
             })
           })}
         </MapContainer>
-      </div>
+      </Card>
 
       {/* Legend */}
       <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-2 text-sm">

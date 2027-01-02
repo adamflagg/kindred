@@ -134,9 +134,5 @@ export function PipelineDetailPanel({
     }
   }
 
-  return (
-    <Card surface="kit" pad="4">
-      {renderPanel()}
-    </Card>
-  )
+  return <Card pad="4">{renderPanel()}</Card>
 }

@@ -200,7 +200,7 @@ describe('Registration analysis tables', () => {
     expectFixture(
       'table',
       'waitlist-analysis-card',
-      tablesOf(container, '.card-lodge:has(> .overflow-x-auto > table)')
+      tablesOf(container, '.card-box:has(> .overflow-x-auto > table)')
     )
   })
 })

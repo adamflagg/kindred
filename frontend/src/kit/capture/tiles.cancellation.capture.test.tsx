@@ -101,7 +101,7 @@ describe('cancellation analysis capture', () => {
       ],
     })
     render(<CancellationAnalysis />)
-    const card = screen.getByText('Session Details').closest('.card-lodge')
+    const card = screen.getByText('Session Details').closest('.card-box')
     if (!card) throw new Error('session details card not found')
     expectFixture('card', 'cancellation-analysis-659', normalisedOuterHtml(card))
   })

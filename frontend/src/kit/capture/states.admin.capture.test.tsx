@@ -213,7 +213,7 @@ describe('state capture: sync tab', () => {
 
   function card(name: string, selector = 'div'): HTMLElement {
     for (const heading of screen.getAllByText(name, { selector })) {
-      const el = heading.closest('.flex.flex-col.rounded-xl')
+      const el = heading.closest('.card-box.flex.flex-col')
       if (el) return el as HTMLElement
     }
     throw new Error(`no card for ${name}`)

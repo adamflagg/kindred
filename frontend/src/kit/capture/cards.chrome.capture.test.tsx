@@ -25,7 +25,7 @@ vi.mock('../../hooks/usePermissions', () => ({
 describe('card surfaces: shared chrome', () => {
   it('card-login-page', () => {
     const { container } = renderCapture(<LoginPage />)
-    const card = container.querySelector('div.card-lodge')
+    const card = container.querySelector('div.card-box')
     if (!card) throw new Error('sign-in card not found')
     expectFixture('card', 'login-page-135', normalisedOuterHtml(card))
   })

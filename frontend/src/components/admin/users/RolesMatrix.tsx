@@ -86,7 +86,7 @@ export function RolesMatrix({ data, registry, url }: UsersPageProps) {
           </button>
         )}
       </ToolbarRow>
-      <Card surface="flat" className="overflow-hidden">
+      <Card className="overflow-hidden">
         <div
           data-testid="matrix-scroll"
           data-scrolled={scrolled}

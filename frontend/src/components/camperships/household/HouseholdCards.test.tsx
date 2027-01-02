@@ -201,7 +201,7 @@ describe('HouseholdCards (§6.3 item 2; D32)', () => {
     // Design language §9: emerald is retired; the positive pill is the forest ok tone.
     expect(within(johnson).getByText('✓ confirmed')).toHaveClass('text-forest-800')
     expect(johnson).not.toHaveClass('card-lodge')
-    expect(johnson).toHaveClass('rounded-xl', 'border')
+    expect(johnson).toHaveClass('card-box')
   })
 
   it('drops a missing contact field and its separator (D15)', () => {

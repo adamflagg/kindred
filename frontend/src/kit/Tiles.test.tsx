@@ -12,9 +12,9 @@ function root(container: HTMLElement): HTMLElement {
 const tokens = (classes: string) => classes.split(/\s+/).filter(Boolean).sort()
 
 describe('StatTile', () => {
-  it('metric draws the card-lodge p-4 tile with a 2xl tabular figure', () => {
+  it('metric draws the card-box p-4 tile with a 2xl tabular figure', () => {
     const { container } = render(<StatTile variant="metric" label="Enrolled" value="128" />)
-    expect(root(container).className).toBe('card-lodge p-4')
+    expect(root(container).className).toBe('card-box p-4')
     expect(screen.getByText('128').className).toBe(
       'text-foreground text-2xl font-bold tabular-nums'
     )
@@ -30,7 +30,7 @@ describe('StatTile', () => {
     expect(tile.getAttribute('role')).toBe('button')
     expect(tile.tabIndex).toBe(0)
     expect(tile.className).toBe(
-      'card-lodge p-4 group cursor-pointer hover:bg-muted/30 transition-colors'
+      'card-box p-4 group cursor-pointer hover:border-primary/50 hover:bg-muted/30 transition-colors'
     )
     expect(tile.querySelector('svg.ml-auto')).not.toBeNull()
     fireEvent.keyDown(tile, { key: 'Enter' })
@@ -115,7 +115,7 @@ describe('StatTile', () => {
     expect(screen.getByText('Last year 120').className).toBe(
       'text-muted-foreground mt-0.5 text-xs tabular-nums'
     )
-    expect(root(container).className).toBe('card-lodge p-4 mt-4')
+    expect(root(container).className).toBe('card-box p-4 mt-4')
   })
 
   it('metric with an icon puts it small and muted before the label, the note mark after', () => {

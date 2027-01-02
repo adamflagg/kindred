@@ -35,9 +35,7 @@ export function MapCard({
       <h3 className="bg-background text-muted-foreground sticky top-0 z-[2] py-1 text-[11px] font-bold tracking-wider uppercase">
         {title}
       </h3>
-      <Card surface="flat-bare" className="divide-border divide-y">
-        {children}
-      </Card>
+      <Card className="divide-border divide-y">{children}</Card>
     </div>
   )
 }

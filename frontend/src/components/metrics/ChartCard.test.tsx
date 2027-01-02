@@ -102,13 +102,13 @@ describe('ChartCard', () => {
     expect(screen.getByTestId('pie')).toBeInTheDocument()
   })
 
-  it('uses card-lodge wrapper class', () => {
+  it('uses card-box wrapper class', () => {
     const { container } = render(
       <ChartCard title="Card">
         <div>c</div>
       </ChartCard>
     )
-    expect(container.querySelector('.card-lodge')).not.toBeNull()
+    expect(container.querySelector('.card-box')).not.toBeNull()
   })
 
   it('renders headerRight content in the header', () => {

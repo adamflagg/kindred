@@ -117,10 +117,8 @@ describe('chart capture: Trends > Overview', () => {
         <TrendsOverview />
       </QueryClientProvider>
     )
-    const grade = screen
-      .getByText(/Enrollment by Grade/, { selector: 'h3' })
-      .closest('.card-lodge')!
-    const summers = screen.getByText(/Summers at Camp/, { selector: 'h3' }).closest('.card-lodge')!
+    const grade = screen.getByText(/Enrollment by Grade/, { selector: 'h3' }).closest('.card-box')!
+    const summers = screen.getByText(/Summers at Camp/, { selector: 'h3' }).closest('.card-box')!
     expectFixture(
       'chart',
       'trends-overview-years',

@@ -549,7 +549,7 @@ export default function CancellationAnalysis() {
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 {data.time_to_cancellation_buckets &&
                   data.time_to_cancellation_buckets.length > 0 && (
-                    <ChartFrame body="flat" head="small" title="Time to Cancellation Distribution">
+                    <ChartFrame head="small" title="Time to Cancellation Distribution">
                       <div className="space-y-2">
                         {data.time_to_cancellation_buckets.map((bucket) => (
                           <div key={bucket.label} className="flex items-center gap-3">
@@ -567,7 +567,7 @@ export default function CancellationAnalysis() {
                   )}
 
                 {data.by_registration_month && data.by_registration_month.length > 0 && (
-                  <ChartFrame body="flat" head="small" title="Cancellations by Registration Month">
+                  <ChartFrame head="small" title="Cancellations by Registration Month">
                     <div className="space-y-2">
                       {data.by_registration_month.map((item) => (
                         <div key={item.month} className="flex items-center gap-3">
@@ -865,7 +865,7 @@ export default function CancellationAnalysis() {
 
             {/* Status history note */}
             {data.total_cancelled === 0 && (
-              <div className="card-lodge flex items-start gap-3 p-4">
+              <Card pad="4" className="flex items-start gap-3">
                 <Clock className="text-muted-foreground mt-0.5 h-5 w-5 flex-shrink-0" />
                 <div>
                   <p className="text-foreground text-sm font-medium">Status History Tracking</p>
@@ -875,7 +875,7 @@ export default function CancellationAnalysis() {
                     runs.
                   </p>
                 </div>
-              </div>
+              </Card>
             )}
 
             <DefinitionNotes notes={[...pageNotes, ...(compareBasis?.notes ?? [])]} />

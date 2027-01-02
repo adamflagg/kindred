@@ -635,6 +635,7 @@ describe('countHits rawCard (plan 02b: card surfaces)', () => {
     ].join('\n')
     expect(countHits('rawCard', source, 'a.tsx')).toBe(2)
     expect(countHits('rawCard', "export const BOX = 'card-lodge p-3'", 'a.ts')).toBe(1)
+    expect(countHits('rawCard', '<div className="card-box p-4" />', 'a.tsx')).toBe(1)
   })
 
   it('names the kit replacement', () => {
@@ -644,10 +645,8 @@ describe('countHits rawCard (plan 02b: card surfaces)', () => {
   })
 
   it('exempts the kit pieces that draw a captured card look, not a raw popover panel', () => {
-    expect(exemptHits('rawCard', 'kit/CardSurface.tsx', 1)).toBe(0)
-    expect(exemptHits('rawCard', 'kit/Tiles.tsx', 1)).toBe(0)
-    expect(exemptHits('rawCard', 'kit/ChartFrame.tsx', 2)).toBe(0)
-    expect(exemptHits('rawCard', 'kit/States.tsx', 2)).toBe(0)
+    expect(exemptHits('rawCard', 'kit/tokens.ts', 1)).toBe(0)
+    expect(exemptHits('rawCard', 'kit/ChartFrame.tsx', 1)).toBe(1)
     expect(exemptHits('rawCard', 'kit/FloatingQueueBadge.tsx', 1)).toBe(1)
     expect(exemptHits('rawCard', 'kit/SessionHead.tsx', 1)).toBe(1)
   })

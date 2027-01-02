@@ -1,6 +1,8 @@
 import { AlertTriangle, Loader2 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
+
+import { Card } from './CardSurface'
 import { KIT_BODY, KIT_SMALL } from './tokens'
 
 /**
@@ -251,7 +253,7 @@ export function PageSkeleton() {
   return (
     <div className="animate-pulse space-y-6 p-6">
       {/* Header skeleton */}
-      <div className="card-lodge p-6">
+      <Card pad="6">
         <div className="flex items-center gap-4">
           <div className="bg-muted h-12 w-12 rounded-xl" />
           <div className="flex-1 space-y-2">
@@ -259,18 +261,18 @@ export function PageSkeleton() {
             <div className="bg-muted h-4 w-32 rounded-lg" />
           </div>
         </div>
-      </div>
+      </Card>
       {/* Content skeleton */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
         {[...Array(8)].map((_, i) => (
-          <div key={i} className="card-lodge space-y-3 p-4">
+          <Card key={i} pad="4" className="space-y-3">
             <div className="bg-muted h-5 w-3/4 rounded-lg" />
             <div className="bg-muted h-4 w-1/2 rounded-lg" />
             <div className="space-y-2">
               <div className="bg-muted h-3 rounded-lg" />
               <div className="bg-muted h-3 w-5/6 rounded-lg" />
             </div>
-          </div>
+          </Card>
         ))}
       </div>
     </div>

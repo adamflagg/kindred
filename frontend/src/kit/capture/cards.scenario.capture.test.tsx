@@ -123,7 +123,7 @@ describe('card surfaces: scenario comparison', () => {
     await renderWithDraft()
     fireEvent.click(screen.getByRole('button', { name: /Split View/ }))
     const card = (await screen.findAllByText('G-1', undefined, CAPTURE_WAIT))
-      .map((el) => el.closest('.card-lodge'))
+      .map((el) => el.closest('.card-box'))
       .find((el) => el !== null)
     if (!card) throw new Error('bunk comparison card not found')
     expectFixture('card', 'scenario-comparison-page-1385', normalisedOuterHtml(card))

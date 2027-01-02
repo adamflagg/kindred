@@ -79,7 +79,7 @@ describe('card surfaces: admin', () => {
         <RolesMatrix {...makeProps()} />
       </MemoryRouter>
     )
-    const card = container.querySelector('div.overflow-hidden.rounded-xl.border.bg-card')
+    const card = container.querySelector('div.card-box.overflow-hidden')
     if (!card) throw new Error('roles matrix card not found')
     expectFixture('card', 'roles-matrix-89', normalisedOuterHtml(card))
   })
@@ -91,7 +91,7 @@ describe('card surfaces: admin', () => {
       </MemoryRouter>
     )
     const card = container.querySelector(
-      '[data-testid="perm-area-Summer and Weekend"] div.divide-y.rounded-xl.border.bg-card'
+      '[data-testid="perm-area-Summer and Weekend"] div.card-box.divide-y'
     )
     if (!card) throw new Error('permissions card not found')
     expectFixture('card', 'permissions-tab-173', normalisedOuterHtml(card))
@@ -103,7 +103,7 @@ describe('card surfaces: admin', () => {
         <UsersTable {...makeProps()} />
       </MemoryRouter>
     )
-    const card = container.querySelector('div.overflow-hidden.rounded-xl.border.bg-card')
+    const card = container.querySelector('div.card-box.overflow-hidden')
     if (!card) throw new Error('users table card not found')
     expectFixture('card', 'users-table-191', normalisedOuterHtml(card))
   })

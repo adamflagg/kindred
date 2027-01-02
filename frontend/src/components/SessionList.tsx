@@ -743,7 +743,7 @@ export default function SessionList() {
       />
 
       {/* Session List */}
-      <Card surface="stone-xl" className="overflow-hidden">
+      <Card className="overflow-hidden">
         {/* Upcoming Sessions - Primary Work Zone */}
         {hasUpcoming && (
           <div>

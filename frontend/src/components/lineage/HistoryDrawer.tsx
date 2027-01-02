@@ -157,7 +157,7 @@ function Drawer({
             </div>
           </section>
           <div className="bg-background min-h-0 flex-1 overflow-y-auto px-5 pt-[18px] pb-[30px]">
-            <Card surface="panel" pad="4" testId="history-rows">
+            <Card pad="4" testId="history-rows">
               <SeasonTimeline
                 currentId={s.id}
                 currentSeason={newest}

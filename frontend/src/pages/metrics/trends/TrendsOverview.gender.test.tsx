@@ -115,7 +115,7 @@ function renderPage() {
 }
 
 function card(title: RegExp | string): HTMLElement {
-  return screen.getByRole('heading', { name: title }).closest('.card-lodge') as HTMLElement
+  return screen.getByRole('heading', { name: title }).closest('.card-box') as HTMLElement
 }
 
 describe('Trends › gender identity (#2898)', () => {

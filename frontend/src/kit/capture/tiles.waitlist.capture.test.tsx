@@ -123,7 +123,7 @@ describe('waitlist analysis capture', () => {
         <WaitlistAnalysis />
       </QueryClientProvider>
     )
-    const card = screen.getByText('Session Details').closest('.card-lodge')
+    const card = screen.getByText('Session Details').closest('.card-box')
     if (!card) throw new Error('session details card not found')
     expectFixture('card', 'waitlist-analysis-535', normalisedOuterHtml(card))
   })

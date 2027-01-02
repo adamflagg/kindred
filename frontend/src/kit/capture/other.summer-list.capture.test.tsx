@@ -113,7 +113,7 @@ describe('plan 13 capture: summer list', () => {
       CAPTURE_WAIT
     )
     await waitFor(() => expect(screen.queryAllByText(/Loading/).length).toBe(0), CAPTURE_WAIT)
-    const box = view.container.querySelector('div.overflow-hidden.rounded-xl.border-stone-200')
+    const box = view.container.querySelector('div.card-box.overflow-hidden')
     if (!box) throw new Error('lander box not found')
     expectFixture('lander', 'session-list', normalisedOuterHtml(box))
     // Kit capture 02b: the same element is also the stone-xl card surface.

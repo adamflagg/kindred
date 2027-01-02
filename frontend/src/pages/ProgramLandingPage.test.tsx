@@ -49,7 +49,7 @@ describe('ProgramLandingPage', () => {
     renderPage()
 
     const cards = ['Summer Bunking', 'Weekend Housing', 'Camp Analytics'].map(cardFor)
-    cards.forEach((card) => expect(card).toHaveClass('card-lodge', 'glow-card'))
+    cards.forEach((card) => expect(card).toHaveClass('card-box', 'glow-card'))
 
     // One group, so a neighbour's edge can light as the pointer nears it.
     const group = cards[0]!.closest('[data-glow-group]')

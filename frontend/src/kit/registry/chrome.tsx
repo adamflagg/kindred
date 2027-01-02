@@ -296,7 +296,7 @@ export const entries: KitEntry[] = [
     status: 'provisional',
     origin: ['frontend/src/components/User.tsx'],
     nearest: ['page-head.title-geo'],
-    note: 'in a card-lodge, font-display, sm:text-3xl',
+    note: 'in a page box, font-display, sm:text-3xl',
     specimen: () => (
       <PageTitle
         variant="account"

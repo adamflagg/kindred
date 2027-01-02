@@ -104,7 +104,7 @@ function setup(compareYear: number | null, primary = y2018, comparison = y2017) 
 
 function card(title: string): HTMLElement {
   const heading = screen.getByRole('heading', { name: new RegExp(`^${title}\\d*$`) })
-  return heading.closest('.card-lodge') as HTMLElement
+  return heading.closest('.card-box') as HTMLElement
 }
 
 describe('Registration › gender identity (#2898)', () => {

@@ -1,12 +1,14 @@
 import type { ReactNode } from 'react'
 
+import { CARD_BOX } from './tokens'
+
 /**
  * Chart frames (C1 capture, provisional): the card a chart sits in and the head above it,
  * copied class for class from the chart call sites. Axes, legends and tooltips stay with the
  * chart; this owns only the frame and the empty body.
  */
 
-export type ChartFrameBody = 'block' | 'column' | 'flat'
+export type ChartFrameBody = 'block' | 'column'
 export type ChartFrameHead = 'stack' | 'tight' | 'split' | 'baseline' | 'small' | 'headline'
 
 const H3_STACK = 'text-foreground mb-4 text-base font-semibold'
@@ -68,18 +70,16 @@ export function ChartFrame({
   readonly head?: ChartFrameHead
   readonly title?: ReactNode
   readonly right?: ReactNode
-  /** Appended to the block and column roots; the flat root takes none. */
+  /** Appended to the root. */
   readonly className?: string
   /** Becomes `data-tour`. */
   readonly tour?: string
   readonly children: ReactNode
 }) {
   const rootClass =
-    body === 'flat'
-      ? 'border-border bg-card rounded-lg border p-4'
-      : body === 'column'
-        ? `card-lodge flex flex-col px-4 pt-4 pb-4 ${className}`
-        : `card-lodge p-4 ${className}`
+    body === 'column'
+      ? `${CARD_BOX} flex flex-col px-4 pt-4 pb-4 ${className}`
+      : `${CARD_BOX} p-4 ${className}`
   return (
     <div className={rootClass} {...(tour !== undefined && { 'data-tour': tour })}>
       <Head head={head} title={title} right={right} />

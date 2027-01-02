@@ -74,7 +74,7 @@ describe('card surfaces: request review panel', () => {
     await waitFor(() => {
       if (document.querySelectorAll('[data-request-row-id]').length !== 2) throw new Error('rows')
     }, CAPTURE_WAIT)
-    const card = container.querySelector('div.card-lodge.overflow-hidden')
+    const card = container.querySelector('div.card-box.overflow-hidden')
     if (!card) throw new Error('request review card not found')
     expectFixture('card', 'request-review-panel-982', normalisedOuterHtml(card))
   })

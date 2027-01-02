@@ -340,7 +340,7 @@ function CopyJsonButton({ run }: { run: SolverRun }) {
 
 function StatCard({ title, rows }: { title: string; rows: Array<[string, string]> }) {
   return (
-    <Card surface="flat" className="px-3 py-2.5">
+    <Card className="px-3 py-2.5">
       <div className={`${KIT_PANEL_HEAD} mb-2`}>{title}</div>
       <div className="space-y-1.5 text-sm">
         {rows.map(([label, value]) => (

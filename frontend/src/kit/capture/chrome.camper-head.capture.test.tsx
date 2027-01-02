@@ -174,7 +174,7 @@ describe('plan 10 capture: camper heads', () => {
       </QueryClientProvider>
     )
     await screen.findByRole('heading', { level: 1 }, CAPTURE_WAIT)
-    const el = view.container.querySelector('h1')?.closest('.rounded-2xl')
+    const el = view.container.querySelector('h1')?.closest('.card-box')
     if (!el) throw new Error('no anchor')
     expectFixture('page-head', 'person-card-head', normalisedOuterHtml(el))
   })

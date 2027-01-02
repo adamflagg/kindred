@@ -160,7 +160,7 @@ function CommittedByWeek({
   const first = points[0]
   // The mock's .v2-side card: the week card's header, then the chart padded 6px 10px 6px 14px.
   return (
-    <Card as="section" surface="flat" className="overflow-hidden">
+    <Card as="section" className="overflow-hidden">
       <CardHead
         title="Committed by week"
         meta={first ? `all pools · ${formatShortDate(first.week_of)} – today` : 'all pools'}

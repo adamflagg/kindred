@@ -114,7 +114,7 @@ function FieldRow({
   const originalText = dualResult?.original_text ?? field.original_text
 
   return (
-    <Card surface="kit" className="overflow-hidden">
+    <Card className="overflow-hidden">
       {/* Field header */}
       <div
         className={`${KIT_BAND} border-border flex items-center justify-between gap-3 border-b px-3 py-1.5`}

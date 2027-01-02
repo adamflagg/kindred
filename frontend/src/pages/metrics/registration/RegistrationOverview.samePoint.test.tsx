@@ -85,7 +85,7 @@ const SAME_POINT = {
 
 function card(title: string): HTMLElement {
   const label = screen.getByText(title, { selector: 'p' })
-  return label.closest('.card-lodge') as HTMLElement
+  return label.closest('.card-box') as HTMLElement
 }
 
 describe('RegistrationOverview — same point last year (decision 7)', () => {

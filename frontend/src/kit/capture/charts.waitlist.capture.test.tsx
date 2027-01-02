@@ -115,10 +115,8 @@ describe('chart capture: Registration > Waitlist', () => {
     renderPage()
     const session = screen
       .getByText(/Waitlist by Session$/, { selector: 'h3' })
-      .closest('.card-lodge')!
-    const grade = screen
-      .getByText(/Grade Distribution$/, { selector: 'h3' })
-      .closest('.card-lodge')!
+      .closest('.card-box')!
+    const grade = screen.getByText(/Grade Distribution$/, { selector: 'h3' }).closest('.card-box')!
     expectFixture(
       'chart',
       'waitlist-analysis-charts',

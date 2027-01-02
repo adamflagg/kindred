@@ -1,4 +1,5 @@
 import type { TraceData, PipelineStage, PipelinePhase } from './types'
+import { Card } from '../../kit/CardSurface'
 import { RequestContext } from './sidebar/RequestContext'
 import { StageNav } from './sidebar/StageNav'
 
@@ -27,7 +28,7 @@ export function PipelineSidebar({
   isReprocessing,
 }: PipelineSidebarProps) {
   return (
-    <aside className="bg-card border-border shadow-lodge-sm flex w-[220px] shrink-0 flex-col gap-3 overflow-y-auto rounded-xl border p-3">
+    <Card as="aside" pad="3" className="flex w-[220px] shrink-0 flex-col gap-3 overflow-y-auto">
       <RequestContext
         traceData={traceData}
         activeIntentIndex={activeIntentIndex}
@@ -43,6 +44,6 @@ export function PipelineSidebar({
           stalePhases={stalePhases}
         />
       </div>
-    </aside>
+    </Card>
   )
 }

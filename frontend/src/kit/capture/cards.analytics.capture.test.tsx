@@ -1,4 +1,4 @@
-// Kit capture 02b (cards): the Analytics components that draw a card-lodge surface directly. Fixtures
+// Kit capture 02b (cards): the Analytics components that draw a card-box surface directly. Fixtures
 // generated on the unmigrated code (commit A). Each fixture is the surface element itself.
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
@@ -15,8 +15,8 @@ import { normalisedOuterHtml } from './renderSnapshot'
 
 /** The first element a component renders: its card surface. */
 function surface(container: HTMLElement): Element {
-  const el = container.querySelector('.card-lodge')
-  if (!el) throw new Error('no card-lodge surface rendered')
+  const el = container.querySelector('.card-box')
+  if (!el) throw new Error('no card-box surface rendered')
   return el
 }
 
@@ -124,7 +124,7 @@ describe('card surfaces: analytics components', () => {
     const { container } = render(
       <OutlierSection outliers={[outlier('Rivertown', 8), outlier('Lakeside', -9)]} max={5} />
     )
-    expect(container.querySelector('.card-lodge')).not.toBeNull()
+    expect(container.querySelector('.card-box')).not.toBeNull()
     expectFixture('card', 'retention-notable-outliers-22', normalisedOuterHtml(surface(container)))
   })
 

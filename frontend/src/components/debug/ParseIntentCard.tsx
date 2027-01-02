@@ -29,7 +29,7 @@ export function ParseIntentCard({ intent, index }: ParseIntentCardProps) {
   }
 
   return (
-    <Card surface="flat" className="px-3 py-2.5">
+    <Card className="px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-muted-foreground font-mono text-xs">#{index + 1}</span>
         <span className={`inline-flex items-center gap-1.5 text-sm font-semibold ${ink}`}>

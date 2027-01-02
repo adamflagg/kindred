@@ -106,6 +106,12 @@ export const KIT_CARD_TITLE = 'font-bold'
  * cs-card-title on a real h2, h3 or h4. The bare heading rules sit in the base layer (index.css), so these classes win.
  */
 export const KIT_CARD_HEADING = `${KIT_CARD_TITLE} font-sans text-[13.5px] leading-normal tracking-[inherit]`
+/** The page box: one thin border, one corner, no hover (`.card-box`, index.css). A page takes it through `Card`. */
+export const CARD_BOX = 'card-box'
+/** What a page box adds when the box itself is the button: only then does it light up. */
+export const CARD_OPENS =
+  'group cursor-pointer hover:border-primary/50 hover:bg-muted/30 transition-colors'
+
 /** Today's hero (design-language section 13 "The hero bar"): a 16/22 bold title and a 24/28 headline figure. */
 export const KIT_HERO_TITLE =
   'text-[16px] leading-[22px] font-bold font-sans tracking-[inherit] text-foreground'

@@ -86,7 +86,7 @@ const loaded = (primary: object, comparison: object) =>
     comparison: { data: comparison, isLoading: false, error: null },
   }) as never
 
-const card = (title: string) => screen.getByText(title).closest('.card-lodge') as HTMLElement
+const card = (title: string) => screen.getByText(title).closest('.card-box') as HTMLElement
 const rowOf = (title: string, name: string) =>
   within(card(title))
     .getAllByRole('row')
@@ -240,7 +240,7 @@ describe('Registration › Overview', () => {
 
   it('keeps the added rows off the session charts', () => {
     show([enrolled(9100001, 50)], [enrolled(9100001, 40), enrolled(9100005, 6)])
-    expect(screen.getByText('2027 Session').closest('.card-lodge')).not.toHaveTextContent(
+    expect(screen.getByText('2027 Session').closest('.card-box')).not.toHaveTextContent(
       'Counselors'
     )
   })

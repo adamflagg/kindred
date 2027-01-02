@@ -124,7 +124,7 @@ describe('plan 13 capture: summer lander figure columns', () => {
       CAPTURE_WAIT
     )
     await waitFor(() => expect(screen.getAllByText('2 review').length).toBe(1), CAPTURE_WAIT)
-    const box = view.container.querySelector('div.overflow-hidden.rounded-xl.border-stone-200')
+    const box = view.container.querySelector('div.card-box.overflow-hidden')
     if (!box) throw new Error('lander box not found')
     const html = normalisedOuterHtml(box)
     // The fixture must hold every figure look the slot captures.

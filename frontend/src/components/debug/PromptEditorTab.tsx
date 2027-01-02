@@ -342,7 +342,7 @@ export function PromptEditorTab() {
       {loadError ? (
         <LoadError label="prompt" error={loadError} onRetry={retryLoad} />
       ) : (
-        <Card surface="kit" className="overflow-hidden">
+        <Card className="overflow-hidden">
           {/* CodeMirror editor */}
           <div className="relative" style={{ height: '500px' }}>
             {isLoading ? (

@@ -64,7 +64,7 @@ describe('SweepPanel', () => {
     // The kit's card and label colours are tokens, so both turn with the theme.
     const label = screen.getByText('Session')
     expect(label).toHaveClass('text-foreground')
-    expect(label.closest('.bg-card')).not.toBeNull()
+    expect(label.closest('.card-box')).not.toBeNull()
   })
 
   it('calls onRunSweep with correct payload for production', () => {

@@ -53,6 +53,23 @@ describe('index.css — lodge-shadow utilities (#2027)', () => {
   })
 })
 
+describe('index.css — the page box (#3596)', () => {
+  it('draws one thin border and one corner, and never lights up by itself', () => {
+    const rule = css.match(/\.card-box\s*{([\s\S]*?)\n {2}}/)?.[1] ?? ''
+    expect(rule).toMatch(/@apply [^;]*\bbg-card\b/)
+    expect(rule).toMatch(/@apply [^;]*\bborder-border\b/)
+    expect(rule).toMatch(/@apply [^;]*\brounded-xl border;/)
+    expect(rule).not.toContain('shadow')
+    expect(css).not.toMatch(/\.card-box:hover/)
+  })
+
+  it('keeps a printed chart in one piece', () => {
+    expect(css).toMatch(
+      /\[data-print-analytics\] \.card-box:not\(:has\(table\)\) {\s*break-inside: avoid;/
+    )
+  })
+})
+
 describe('index.css — motion groundwork (spec 1a/1b, 2026-08-21)', () => {
   it('narrows .card-lodge to the properties that actually animate — never transition-all (1a)', () => {
     // `transition-all` covered `transform` and geometry, so ANY future card

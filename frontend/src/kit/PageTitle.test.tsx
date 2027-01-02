@@ -82,11 +82,11 @@ describe('PageTitle (page-head capture)', () => {
     expectClasses(screen.getByText('Layers').parentElement!, 'ml-auto')
   })
 
-  it('account: card-lodge mb-6 p-4 sm:p-6, font-display sm:text-3xl h1, mt-2 p', () => {
+  it('account: card-box mb-6 p-4 sm:p-6, font-display sm:text-3xl h1, mt-2 p', () => {
     const { container } = render(
       <PageTitle variant="account" icon={User} title="My Account" subtitle="Profile" />
     )
-    expectClasses(container.firstElementChild!, 'card-lodge mb-6 p-4 sm:p-6')
+    expectClasses(container.firstElementChild!, 'card-box mb-6 p-4 sm:p-6')
     const h1 = screen.getByRole('heading')
     expectClasses(h1, 'font-display flex items-center gap-3 text-2xl font-bold sm:text-3xl')
     expectIcon(h1.firstElementChild!, 'text-primary h-6 w-6 sm:h-7 sm:w-7')

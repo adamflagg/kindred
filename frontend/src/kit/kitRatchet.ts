@@ -127,11 +127,9 @@ export const KIT_EXEMPT_REPLACEMENT: ExemptMap = {
   'kit/KeyValue.tsx': { rawDl: 1 },
   'kit/AppNav.tsx': { rawNavLink: 1 },
   'kit/PageBand.tsx': { rawPageBand: 4 },
-  // rawCard: Card itself, and the kit tiles, chart frames and state boxes whose lodge card is their own look.
-  'kit/CardSurface.tsx': { rawCard: 1 },
-  'kit/Tiles.tsx': { rawCard: 1 },
-  'kit/ChartFrame.tsx': { rawCard: 2 },
-  'kit/States.tsx': { rawSpinner: 1, rawCard: 2 },
+  // rawCard: the page box's one string, CARD_BOX, which Card, the tile and the chart frame draw.
+  'kit/tokens.ts': { rawCard: 1 },
+  'kit/States.tsx': { rawSpinner: 1 },
   'kit/toast.ts': { toastImport: 1 },
   'kit/Toaster.tsx': { toastImport: 1 },
   // nativeCheck: the kit's one check box and radio, which every other piece draws with.
@@ -181,8 +179,8 @@ const RAW_DL = /<dl[\s>]/g
 const RAW_NAV_LINK = /\bnav-link-lodge\b/g
 /** A forest page band's outer string: the rounded-xl (lander, aid, frame) or flex (bar) form. */
 const RAW_PAGE_BAND = /\bfrom-forest-700 to-forest-800 (?:rounded-xl|flex)\b/g
-/** The lodge card class (index.css), drawn by kit Card. */
-const RAW_CARD = /\bcard-lodge\b/g
+/** The page box and the lodge card (index.css), drawn by kit Card. */
+const RAW_CARD = /\bcard-(?:lodge|box)\b/g
 /** downloadCsv imported from utils/csvExport, under its own name or another (`downloadCsv as save`). */
 const IMPORTS_DOWNLOAD_CSV =
   /import\s*\{[^}]*\bdownloadCsv\b[^}]*\}\s*from\s*['"][^'"]*\butils\/csvExport['"]/

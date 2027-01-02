@@ -190,10 +190,10 @@ describe('card surfaces: jotform admin', () => {
       if (!el) throw new Error(`${testId} not found`)
       return el
     }
-    const needs = Array.from(container.querySelectorAll('section.card-lodge')).find((s) =>
+    const needs = Array.from(container.querySelectorAll('section.card-box')).find((s) =>
       s.textContent.includes('Needs a guest')
     )
-    const dupes = Array.from(container.querySelectorAll('section.card-lodge')).find((s) =>
+    const dupes = Array.from(container.querySelectorAll('section.card-box')).find((s) =>
       s.textContent.includes('Filed more than once')
     )
     if (!needs || !dupes) throw new Error('queue cards not found')
@@ -211,7 +211,7 @@ describe('card surfaces: jotform admin', () => {
 
   it('card-jotform-form-card', () => {
     const { container } = render(<JotformFormCard row={FORM_ROW} year={2026} />, { wrapper })
-    const card = container.querySelector('section.card-lodge')
+    const card = container.querySelector('section.card-box')
     if (!card) throw new Error('form card not found')
     expectFixture('card', 'jotform-form-card-142', normalisedOuterHtml(card))
   })
@@ -222,7 +222,7 @@ describe('card surfaces: jotform admin', () => {
     listLodgingAliases.mockResolvedValue([])
     const { container } = render(<UnresolvedAliasQueue />, { wrapper })
     await screen.findByText('North Lodge - 1and2', undefined, CAPTURE_WAIT)
-    const card = container.querySelector('div.card-lodge')
+    const card = container.querySelector('div.card-box')
     if (!card) throw new Error('alias queue card not found')
     expectFixture('card', 'unresolved-alias-queue-128', normalisedOuterHtml(card))
   })

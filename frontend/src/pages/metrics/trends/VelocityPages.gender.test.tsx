@@ -150,7 +150,7 @@ function lines(): string[] {
 }
 
 function bySession(): HTMLElement {
-  return screen.getByRole('heading', { name: /by session$/i }).closest('.card-lodge') as HTMLElement
+  return screen.getByRole('heading', { name: /by session$/i }).closest('.card-box') as HTMLElement
 }
 
 describe.each([

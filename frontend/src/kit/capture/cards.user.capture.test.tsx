@@ -43,7 +43,7 @@ describe('card surfaces: my account', () => {
         <User />
       </MemoryRouter>
     )
-    const cards = Array.from(container.querySelectorAll('div.card-lodge'))
+    const cards = Array.from(container.querySelectorAll('div.card-box'))
     if (cards.length !== 4) throw new Error(`expected 4 cards, found ${String(cards.length)}`)
     const [head, profile, account, session] = cards as [Element, Element, Element, Element]
     expectFixture('card', 'user-68', normalisedOuterHtml(head))

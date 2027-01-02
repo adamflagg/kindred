@@ -216,7 +216,7 @@ export function BunkingStatusPanel({
   } = useMemo(() => partitionRequestsBySource(partitionInput), [partitionInput])
 
   return (
-    <Card surface="panel" className="overflow-hidden">
+    <Card className="overflow-hidden">
       {/* Header with integrated session/bunk status */}
       <div className="border-b border-amber-100 bg-amber-50/50 px-6 py-4 dark:border-amber-900/50 dark:bg-amber-950/40">
         <div className="flex items-start justify-between gap-4">

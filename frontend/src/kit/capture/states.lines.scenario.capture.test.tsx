@@ -124,7 +124,7 @@ async function bunkCard(bunk: string) {
   await renderWithDraft()
   fireEvent.click(screen.getByRole('button', { name: /Split View/ }))
   const heading = await screen.findByRole('heading', { name: bunk }, CAPTURE_WAIT)
-  const card = heading.closest('.card-lodge')
+  const card = heading.closest('.card-box')
   if (!card) throw new Error(`bunk comparison card for ${bunk} not found`)
   return card
 }

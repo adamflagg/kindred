@@ -209,7 +209,7 @@ vi.mock('../../../components/metrics/RetentionNotableOutliers', () => ({
 }))
 
 function card(title: RegExp): HTMLElement {
-  return screen.getByText(title).closest('.card-lodge') as HTMLElement
+  return screen.getByText(title).closest('.card-box') as HTMLElement
 }
 
 beforeEach(() => {
@@ -492,7 +492,7 @@ describe('while registration is live (#84, #86, #87, #88)', () => {
     render(<RetentionOverview />)
     const table = screen
       .getByRole('heading', { name: 'Retention by Gender' })
-      .closest('.card-lodge') as HTMLElement
+      .closest('.card-box') as HTMLElement
     expect(within(table).getByText(/Change/)).toBeInTheDocument()
     expect(within(table).getByText('▲ +3.0 pts')).toBeInTheDocument()
     // the table shows the base, so the count is not restated (#91)

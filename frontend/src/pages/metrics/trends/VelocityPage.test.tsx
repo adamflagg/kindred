@@ -957,7 +957,7 @@ describe('VelocityPage opens on Applications, and the page follows the view', ()
     }
     const heads = () =>
       within(
-        screen.getByRole('heading', { name: 'Week by week' }).closest<HTMLElement>('.card-lodge')!
+        screen.getByRole('heading', { name: 'Week by week' }).closest<HTMLElement>('.card-box')!
       )
         .getAllByRole('columnheader')
         .map((h) => h.textContent)
@@ -1087,7 +1087,7 @@ describe('VelocityPage: By session shows who is ahead (PR 12, rulings #92 to #10
     ])
   }
 
-  const card = () => bySession().closest('.card-lodge') as HTMLElement
+  const card = () => bySession().closest('.card-box') as HTMLElement
   const cellOf = (name: string) =>
     within(within(card()).getByText(name).closest('tr')!).getAllByRole('cell')[4]!
   const bars = () =>
@@ -1265,7 +1265,7 @@ describe('VelocityPage: what By Session compares with (owner, 2026-12-22)', () =
     mockState.data = mockVelocityData
   })
 
-  const table = () => within(bySession().closest('.card-lodge') as HTMLElement)
+  const table = () => within(bySession().closest('.card-box') as HTMLElement)
   const headers = () =>
     table()
       .getAllByRole('columnheader')

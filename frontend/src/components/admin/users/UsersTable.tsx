@@ -181,7 +181,7 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
       {data.users.length === 0 ? (
         <EmptyPanel title="Users will appear here after signing in via Pocket ID" />
       ) : (
-        <Card surface="flat" className="overflow-hidden">
+        <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className={`${LOOK.table} min-w-[760px]`}>
               <thead>

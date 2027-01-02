@@ -58,16 +58,11 @@ function make(
 const CARD_SITES = [
   'frontend/src/pages/LoginPage.tsx',
   'frontend/src/pages/metrics/trends/VelocityPage.tsx',
-]
-const CARD_SITES_FLAT = [
   'frontend/src/pages/metrics/today/TodayPage.tsx',
   'frontend/src/components/admin/users/RolesMatrix.tsx',
-]
-const CARD_SITES_PANEL = ['frontend/src/components/camper/IdentityPanel.tsx']
-const CARD_SITES_STONE = [
+  'frontend/src/components/camper/IdentityPanel.tsx',
   'frontend/src/components/CampersView.tsx',
   'frontend/src/components/SessionList.tsx',
-  'frontend/src/pages/WeekendSessionList.tsx',
 ]
 const CARD_SITES_CAMPERSHIPS = [
   'frontend/src/components/camperships/household/HouseholdCards.tsx',
@@ -101,75 +96,22 @@ function card(
 }
 
 const CARD_ENTRIES: KitEntry[] = [
-  card(
-    'card.lodge',
-    'lodge',
-    CARD_SITES,
-    ['card.flat', 'card.kit', 'card.fold-card'],
-    'card-lodge; pad 4 on most, 4-6 on My Account (kit/PageTitle account), 8-10 on login',
-    { surface: 'lodge', pad: '4' }
-  ),
-  card(
-    'card.flat',
-    'flat',
-    CARD_SITES_FLAT,
-    ['card.flat-bare', 'card.kit', 'card.lodge'],
-    'border-border bg-card rounded-xl; sections and tables, hover variant pads 4-5',
-    { surface: 'flat' }
-  ),
-  card(
-    'card.flat-bare',
-    'flat-bare',
-    ['frontend/src/components/admin/users/AccessMapParts.tsx'],
-    ['card.flat'],
-    'flat without border-border (keeps the default border ink)',
-    { surface: 'flat-bare' }
-  ),
-  card(
-    'card.kit',
-    'kit',
-    ['frontend/src/components/admin/audit/AuditLogTab.tsx'],
-    ['card.flat', 'card.sandbox', 'card.fold-card'],
-    'flat with shadow-lodge-sm',
-    { surface: 'kit' }
-  ),
-  card(
-    'card.panel',
-    'panel',
-    CARD_SITES_PANEL,
-    ['card.panel-white', 'card.stone'],
-    'rounded-2xl panel, shadow-sm',
-    { surface: 'panel' }
-  ),
-  card(
-    'card.panel-white',
-    'panel-white',
-    ['frontend/src/components/CamperDetail.tsx'],
-    ['card.panel', 'card.stone'],
-    'white in light, bg-card in dark; pad 6; drawn for CamperDetail through kit/RecordHero RecordCardHead',
-    { surface: 'panel-white', pad: '6' }
-  ),
-  card(
-    'card.stone',
-    'stone',
-    CARD_SITES_STONE.slice(0, 1),
-    ['card.stone-xl', 'card.panel'],
-    'stone-200 border in light, border token in dark; rounded-2xl',
-    { surface: 'stone' }
-  ),
-  card(
-    'card.stone-xl',
-    'stone-xl',
-    CARD_SITES_STONE.slice(1),
-    ['card.stone'],
-    'stone-200 / stone-700 borders; rounded-xl; summer and weekend lists',
-    { surface: 'stone-xl' }
-  ),
+  {
+    ...card(
+      'card.box',
+      'box',
+      CARD_SITES,
+      ['card.household', 'card.fold-card'],
+      'the page box: one thin border, one corner, no shadow, never lights up (owner, 2026-12-31)',
+      { pad: '4' }
+    ),
+    status: 'final',
+  },
   card(
     'card.household',
     'household',
     CARD_SITES_CAMPERSHIPS.slice(0, 1),
-    ['card.sandbox', 'card.flat'],
+    ['card.sandbox', 'card.box'],
     'carries its own padding and 13px text',
     { surface: 'household' }
   ),
@@ -177,7 +119,7 @@ const CARD_ENTRIES: KitEntry[] = [
     'card.sandbox',
     'sandbox',
     CARD_SITES_CAMPERSHIPS.slice(1),
-    ['card.household', 'card.kit', 'card.fold-card'],
+    ['card.household', 'card.box', 'card.fold-card'],
     'carries its own padding, 10px radius and 13.5px text',
     { surface: 'sandbox' }
   ),
@@ -185,7 +127,7 @@ const CARD_ENTRIES: KitEntry[] = [
     'card.tint-parchment',
     'parchment',
     CARD_SITES_DEBUG.slice(0, 1),
-    ['card.lodge'],
+    ['card.box'],
     'debug/pipeline list tint',
     { tint: 'parchment', pad: '3' }
   ),
@@ -193,18 +135,14 @@ const CARD_ENTRIES: KitEntry[] = [
     'card.tint-rose',
     'rose',
     CARD_SITES_DEBUG.slice(1),
-    ['card.lodge'],
+    ['card.box'],
     'rose fill with important borders',
     { tint: 'rose', pad: '4' }
   ),
-  card(
-    'card.glow',
-    'glow',
-    CARD_SITES_GLOW,
-    ['card.lodge'],
-    'landing program tile (useGlowGroup)',
-    { glow: true, pad: '5-6' }
-  ),
+  card('card.glow', 'glow', CARD_SITES_GLOW, ['card.box'], 'landing program tile (useGlowGroup)', {
+    glow: true,
+    pad: '5-6',
+  }),
 ]
 
 const HEAD_ENTRIES: KitEntry[] = [
@@ -593,9 +531,9 @@ export const entries: KitEntry[] = [
     status: 'provisional',
     origin: [CANCEL],
     nearest: ['chart-frame.stack', 'tile.metric'],
-    note: 'flat rounded-lg frame, 14px heading',
+    note: '14px heading',
     specimen: () => (
-      <ChartFrame body="flat" head="small" title="Time to cancellation">
+      <ChartFrame head="small" title="Time to cancellation">
         <div>Chart</div>
       </ChartFrame>
     ),

@@ -111,7 +111,7 @@ function show(
 }
 
 const enrolledCard = () =>
-  screen.getByText('Total Enrolled', { selector: 'p' }).closest('.card-lodge') as HTMLElement
+  screen.getByText('Total Enrolled', { selector: 'p' }).closest('.card-box') as HTMLElement
 const cells = (name: string) =>
   within(
     screen
@@ -202,7 +202,7 @@ describe('RegistrationOverview when the split and merged sessions could not be r
   it('neither table shows a change, NEW, GONE or a last-year figure for a session', () => {
     fails(THREE)
     const tables = [
-      screen.getByText('Session Enrollment Comparison').closest('.card-lodge') as HTMLElement,
+      screen.getByText('Session Enrollment Comparison').closest('.card-box') as HTMLElement,
       screen.getByText('Total placements').closest('table') as HTMLElement,
     ]
     for (const table of tables) {
@@ -235,7 +235,7 @@ describe('RegistrationOverview when the split and merged sessions could not be r
     fails(THREE)
     const files = screen.getAllByRole('button', { name: /CSV/ })
     for (const title of ['Session Enrollment Comparison', 'Session Details']) {
-      const card = screen.getByText(title).closest('.card-lodge') as HTMLElement
+      const card = screen.getByText(title).closest('.card-box') as HTMLElement
       const button = within(card).getByRole('button', { name: /CSV/ })
       expect(files).toContain(button)
       fireEvent.click(button)

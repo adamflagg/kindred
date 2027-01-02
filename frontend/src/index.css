@@ -528,15 +528,22 @@
       0 12px 32px hsl(var(--shadow-color) / 0.12);
   }
 
+  /* The page box: the one box every page uses (kit/CardSurface.tsx, ChartFrame, StatTile). One thin border, one
+     corner, no shadow. It has no :hover on purpose: a box that lights up is one you can click (CARD_OPENS,
+     kit/tokens.ts). The boards' cards, dialogs and menus keep .card-lodge. */
+  .card-box {
+    @apply bg-card border-border relative rounded-xl border;
+  }
+
   /* Glow card — the house hover effect (docs/reference/ui-uplift.md).
-     Pair with `.card-lodge` and put the cards in a `useGlowGroup` container,
+     Pair with `.card-box` and put the cards in a `useGlowGroup` container,
      which writes --glow-x/--glow-y onto every card as the pointer moves.
      Two layers, both painted as backgrounds so they sit under the content:
      a spotlight fill inside the hovered card, and a border that lights up
      near the pointer — on the neighbours too, from their nearest edge.
      Set `--glow` per card to its colour; it defaults to the primary green.
      Off the group the position falls back far away, so the border reads as
-     the ordinary lodge border. */
+     the ordinary border. */
   .glow-card {
     --glow: var(--color-primary);
     --glow-size: 360px;
@@ -1490,7 +1497,7 @@
   }
 
   /* A card with no table (a chart) starts a new sheet rather than being cut; a table's card may continue. */
-  [data-print-analytics] .card-lodge:not(:has(table)) {
+  [data-print-analytics] .card-box:not(:has(table)) {
     break-inside: avoid;
   }
 

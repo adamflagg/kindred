@@ -207,7 +207,7 @@ export default function CampersView({
       </PageBandFrame>
 
       {/* Results Section */}
-      <Card surface="stone" className="overflow-hidden">
+      <Card className="overflow-hidden">
         {/* Results Header */}
         <ToolbarRow
           variant="listCard"

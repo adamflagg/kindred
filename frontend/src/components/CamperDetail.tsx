@@ -201,7 +201,7 @@ function CamperDetailBody({
           requested historical year (kindred#2329), which the fetched
           `camper.expand.session.year` will always equal by construction. */}
       {camper.expand?.session?.year && camper.expand.session.year !== appCurrentYear && (
-        <div className="rounded-2xl border-2 border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-900/20">
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-900/20">
           <div className="flex items-center gap-2">
             <Calendar className="h-5 w-5 text-amber-600 dark:text-amber-400" />
             <p className="text-sm font-medium text-amber-800 dark:text-amber-200">
@@ -504,7 +504,7 @@ export default function CamperDetail() {
             )}
           </RecordCardHead>
 
-          <Card surface="panel" pad="6">
+          <Card pad="6">
             <p className="text-muted-foreground">
               This person has no active enrollments for {currentYear}.
             </p>

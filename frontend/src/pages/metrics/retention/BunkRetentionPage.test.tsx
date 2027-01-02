@@ -156,7 +156,7 @@ describe('BunkRetentionPage', () => {
       expect(buttons()).toHaveLength(2)
       for (const button of buttons()) {
         expect(title.parentElement?.parentElement).toContainElement(button)
-        expect(button.closest('.card-lodge')).toBeNull()
+        expect(button.closest('.card-box')).toBeNull()
       }
     })
 

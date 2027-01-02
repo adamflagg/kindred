@@ -99,7 +99,7 @@ describe('chart capture: Registration > Cancellations', () => {
 
   it('cancellation-prior-status', () => {
     render(<CancellationAnalysis />)
-    const chart = screen.getByText('Cancellations by Session').closest('.card-lodge')!
+    const chart = screen.getByText('Cancellations by Session').closest('.card-box')!
     expectFixture('chart', 'cancellation-prior-status', normalisedOuterHtml(chart))
   })
 })

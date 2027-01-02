@@ -75,7 +75,7 @@ function RequestCard({
     request.metadata,
   ].some((words) => words !== undefined)
   return (
-    <Card as="article" surface="flat" className="overflow-hidden">
+    <Card as="article" className="overflow-hidden">
       <header className="border-border/60 from-forest-50/50 dark:from-forest-900/10 grid grid-cols-[1fr_auto] items-center gap-3 border-b bg-gradient-to-b to-transparent px-4 py-3">
         <RequestEditableHeader
           request={request}

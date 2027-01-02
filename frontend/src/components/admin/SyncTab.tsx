@@ -418,12 +418,7 @@ export function SyncTab() {
     }
 
     return (
-      <Card
-        key={syncType.id}
-        surface="flat"
-        pad="4-5"
-        className="hover:border-primary/30 flex flex-col transition-colors"
-      >
+      <Card key={syncType.id} pad="4-5" className="flex flex-col">
         <div className="mb-3 flex items-center justify-between">
           <div className="flex min-w-0 items-center gap-2">
             <Icon className={`h-5 w-5 flex-shrink-0 ${syncType.color}`} />
@@ -1028,12 +1023,7 @@ export function SyncTab() {
               const rejected = totalRejected(status.summary)
 
               return (
-                <Card
-                  key={syncType.id}
-                  surface="flat"
-                  pad="4-5"
-                  className="hover:border-primary/30 flex flex-col transition-colors"
-                >
+                <Card key={syncType.id} pad="4-5" className="flex flex-col">
                   <div className="mb-3 flex items-center justify-between">
                     <div className="flex min-w-0 items-center gap-2">
                       <Icon className={`h-5 w-5 flex-shrink-0 ${syncType.color}`} />
