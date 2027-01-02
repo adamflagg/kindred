@@ -11,6 +11,7 @@ import { useMemo, useCallback } from 'react'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useRetentionMetrics } from '../../../hooks/useMetrics'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
+import { useMetricsSessions } from '../../../hooks/useMetricsSessions'
 import { useDrilldown } from '../../../hooks/useDrilldown'
 import { MetricCard } from '../../../components/metrics/MetricCard'
 import type { RetentionRateBarItem } from '../../../types/metrics'
@@ -144,6 +145,11 @@ export default function RetentionOverview() {
   // The session lineage map pairs each season's sessions with last year's. Retention always reads
   // against last year, so the page waits for the map rather than pair by name, unless last year was never read.
   const lineages = useSessionLineages()
+  // The sessions the earlier seasons ran: the map keeps a cancelled one, which is no match for a part of this year's.
+  // Without a list (not read yet, or it failed) every part the map has counts as one that ran: a part whose own was
+  // cancelled then shows no change, never a made-up one.
+  const lastYearList = useMetricsSessions(priorYear)
+  const yearBeforeList = useMetricsSessions(priorYear - 1)
   const pickedName = usePickedName()
   const failed = failedReads({
     main: thisRead,
@@ -214,10 +220,19 @@ export default function RetentionOverview() {
   const sessionsBefore = priorSessionToBarData(
     sortPriorSessionDataByDate(data.by_prior_session ?? [], priorSessionDateLookup)
   )
+  const ranLastYear = lastYearList.isPlaceholderData ? undefined : lastYearList.data
   const bySession =
-    lineages.data && sessionPairKeys(lineages.data, currentYear, priorYear, sessionsNow)
+    lineages.data &&
+    sessionPairKeys(lineages.data, currentYear, priorYear, sessionsNow, {
+      current: sessions.filter((s) => !s.retired_at),
+      prior: ranLastYear,
+    })
   const byPriorSession =
-    lineages.data && sessionPairKeys(lineages.data, priorYear, priorYear - 1, sessionsBefore)
+    lineages.data &&
+    sessionPairKeys(lineages.data, priorYear, priorYear - 1, sessionsBefore, {
+      current: ranLastYear,
+      prior: yearBeforeList.isPlaceholderData ? undefined : yearBeforeList.data,
+    })
 
   // Pre-sort session data chronologically before converting to bar data
   const genderPieData = genderToPieData(data.by_gender)

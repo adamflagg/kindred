@@ -849,6 +849,24 @@ describe('sessionsAtZero: the rows for sessions that run with nobody in them', (
       ])
     })
 
+    it("adds none of a split the server lists: the part shown stands for them all, as Today's row", () => {
+      // East and West kept their ids, North is new and nobody is in West or North yet
+      const ran2025 = all.filter((r) => r.cm_id !== 62)
+      const then = full(30).filter((r) => r.session_cm_id !== 62)
+      const lead = { session_cm_id: 61, prior: 60, compared_enrolled: 5 }
+      const other = { prior: null, compared_enrolled: null, lead_session_cm_id: 61 }
+      const split: ApiOverviewPair[] = [
+        { ...lead, split_with: [names[1]!, names[2]!] },
+        { ...other, session_cm_id: 62, split_with: [names[0]!] },
+        { ...other, session_cm_id: 63, split_with: [names[0]!] },
+      ]
+      const current = full(5).slice(0, 1)
+      const added = sessionsAtZero(current, then, both, { current: all, prior: ran2025 }, split)
+      expect(added).toEqual({ current: [], prior: [] })
+      const rows = buildSessionDetailRows(2026, current, then, true, both, undefined, split)
+      expect(rows.map((r) => [r.enrolled, r.priorEnrolled, r.delta])).toEqual([[5, 60, -55]])
+    })
+
     it('adds each part that had nobody last season', () => {
       const added = sessionsAtZero(full(30), full(5).slice(0, 1), both, {
         current: all,

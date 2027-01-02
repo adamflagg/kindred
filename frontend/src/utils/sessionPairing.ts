@@ -172,8 +172,7 @@ export interface BothSeasons<T> {
  * can have a row in one of them alone, and would read NEW, GONE or "not offered". For each row left `unpaired`,
  * this finds a session the other season ran that matches it and has no row there: by lineage first, then by teen
  * program type, as `pairSessions` matches. A row's own id comes first; else one session answers for every part of a
- * program. Add them after the
- * season's own rows, so the pairs those rows already have stay as they are.
+ * program. Add them after the season's own rows, so the pairs those rows already have stay as they are.
  */
 export function sessionsWithNobody(
   rows: BothSeasons<PairableSession>,

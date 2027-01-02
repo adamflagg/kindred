@@ -262,9 +262,9 @@ title names every part on the pages that count them (`MetricsLayout.tsx`, `usePi
 nothing is added up: the page's own pairing (`pairSessions`) gives a last-year session to the row that kept its id, else
 to the lowest id (`partThatTakes`), as Today does. Session Details and Session Enrollment Comparison both read it. A part
 nobody is in yet is added at 0 (`sessionsAtZero`), so the part beside it never takes both of last year's. Retention's two
-session charts follow the same rule (`sessionPairKeys`): when every part shown has a session of its own last year, each
-bar's change is against its own; when one has none, every part's change is against last year's campers of all of them
-together.
+session charts follow the same rule (`sessionPairKeys`): when every part that runs, with campers or not, has a session of
+its own last year, each bar's change is against its own; when one has none, or its own was cancelled, every part's change
+is against last year's campers of all of them together.
 
 **The frontend** pairs seasons through the same table, served by
 `GET /api/metrics/session-lineages` (signed-in staff, like every metrics page):

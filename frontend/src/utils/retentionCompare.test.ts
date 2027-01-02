@@ -178,9 +178,10 @@ describe('pairing rows with last year', () => {
     const pairRates = (
       map: SessionLineageMap,
       now: RetentionRateBarItem[],
-      then: RetentionRateBarItem[]
+      then: RetentionRateBarItem[],
+      run?: Parameters<typeof sessionPairKeys>[4]
     ) => {
-      const { current, prior: priorKey } = sessionPairKeys(map, 2026, 2025, now)
+      const { current, prior: priorKey } = sessionPairKeys(map, 2026, 2025, now, run)
       return withPriorRates(now, then, current, priorKey).map((b) => b.priorRate)
     }
 
@@ -268,6 +269,30 @@ describe('pairing rows with last year', () => {
       it('compares the one part left with both of last year', () => {
         const map = lineageMap([...parts(2025, [9100061, 9100062]), ...parts(2026, [9100061])])
         expect(pairRates(map, [east(0.55)], [east(0.5, 30), west(0.6, 10)])).toEqual([21 / 40])
+      })
+
+      const runs = (...ids: number[]) => ids.map((cm_id) => ({ cm_id }))
+
+      it('compares a part with its own while the other part runs with nobody in it yet', () => {
+        const then = [east(0.5, 30), west(0.6, 10)]
+        expect(
+          pairRates(bothYears, [east(0.55)], then, { current: runs(9100061, 9100062) })
+        ).toEqual([0.5])
+        // The other part was cancelled this year: the one left compares with both, as Today does
+        expect(pairRates(bothYears, [east(0.55)], then, { current: runs(9100061) })).toEqual([
+          21 / 40,
+        ])
+      })
+
+      it('compares the parts together when one of them was cancelled last year', () => {
+        const now = [east(0.55), west(0.65)]
+        const both = runs(9100061, 9100062)
+        const then = [east(0.5, 30)]
+        expect(pairRates(bothYears, now, then, { current: both, prior: runs(9100061) })).toEqual([
+          0.5, 0.5,
+        ])
+        // It ran, with nobody to follow on that day: no rate of its own, and not the other part's
+        expect(pairRates(bothYears, now, then, { current: both, prior: both })).toEqual([0.5, null])
       })
     })
 
