@@ -990,9 +990,10 @@ class VelocityService:
                     continue
                 enrolled, left = registered_day(record) or last_day, None
                 if record.status_id in LEFT_STATUSES:
-                    if enrolled > last_day:
-                        continue  # came and went after it
-                    left = min(max(cancelled_day(record) or enrolled, enrolled), last_day)
+                    gone = cancelled_day(record)
+                    if gone is None or enrolled > last_day:
+                        continue  # no day to leave on, so no spot (as in ``enrolled_on``), or came and went after it
+                    left = min(max(gone, enrolled), last_day)
                 between = tuple(
                     (min(gone, last_day), min(back, last_day))
                     for gone, back in away.get((int(record.person_id), row), [])

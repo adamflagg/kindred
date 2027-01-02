@@ -411,13 +411,21 @@ async def test_a_move_then_leaving_is_one_cancellation_on_the_day_they_left(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("status_id", [CANCELLED, WITHDRAWN, DISMISSED])
-@pytest.mark.parametrize("how", ["after enrolling", "moved to another session first", "moved inside the session first"])
-async def test_velocitys_cancelled_is_the_cancellations_pages(how: str, status_id: int) -> None:
+@pytest.mark.parametrize(
+    ("how", "left"),
+    [
+        ("after enrolling", 1),
+        ("moved to another session first", 2),
+        ("moved inside the session first", 1),
+        ("no day known", 0),
+    ],
+)
+async def test_velocitys_cancelled_is_the_cancellations_pages(how: str, left: int, status_id: int) -> None:
     """The spots given up on its Enrolled view, as Trends > Cancellations counts them: in all and by session."""
     repo, today = _served({2027: WHO_LEFT[how](status_id)(2027)}), STARTS[2027] + timedelta(days=21)
     ask: dict[str, Any] = {"session_types": CAMP, "today": today}
     velocity = await VelocityService(repo).get_velocity(2027, **ask)
     page = await VelocityService(repo).get_velocity(2027, metric="cancellation", **ask)
-    assert velocity.cancelled_to_date == page.cancelled_to_date == (2 if how == "moved to another session first" else 1)
+    assert velocity.cancelled_to_date == page.cancelled_to_date == left
     gone = {row.session_cm_id: row.weekly[-1].enrolled for row in page.by_session}
     assert {row.session_cm_id: sum(week.weekly_cancelled for week in row.weekly) for row in velocity.by_session} == gone

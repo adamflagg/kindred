@@ -69,7 +69,7 @@ cancellations, or that compares one season with another.
   counts as cancelled in that view.
 - **Which statuses.** Registration > Cancellations and Trends > Cancellations count Cancelled, Withdrawn and Dismissed (`LEFT_STATUSES` in
   `api/services/reconstruction.py`). Overview, Today and Trends > Overview count Cancelled only, which Overview and Trends > Overview
-  say in a note. All three counted as enrolled until the day they left (owner, Jan 1, 2027, for Dismissed), so Velocity's Cancelled, the
+  say in a note. All three count as enrolled until the day they left (owner, Jan 1, 2027, for Dismissed), so Velocity's Cancelled, the
   spots given up, counts all three too.
 - **Units.** Registration > Cancellations, Overview, Today and Trends > Overview count each camper once. The bars by session count a
   camper once per session, and Trends > Cancellations counts cancellations, so both can add up to more.
