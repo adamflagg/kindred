@@ -120,7 +120,8 @@ export function RequestList({
   }, [at])
 
   const tail = `minmax(0,1fr) ${queue ? '76px' : '34px'}`
-  const grid = { gridTemplateColumns: `${ticked ? '26px ' : ''}42px 168px ${tail}` }
+  // The boxes take their room from the two columns in front, so no name breaks onto a second line when they come.
+  const grid = { gridTemplateColumns: `${ticked ? '26px 36px 148px' : '42px 168px'} ${tail}` }
   const direction = (by: Sort['by']) =>
     sort.by === by ? (sort.up ? 'ascending' : 'descending') : null
   const ticks = items.filter((i) => i.r)

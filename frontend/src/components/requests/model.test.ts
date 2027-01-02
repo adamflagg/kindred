@@ -59,6 +59,15 @@ describe('who may be meant', () => {
     expect(who('Soren Ostergard').asked.choices.map((c) => c.label)).toEqual(['Søren Østergaard'])
     expect(who('Camile Yilmas').asked.choices.map((c) => c.label)).toEqual(['Camille Yilmaz'])
   })
+  it('finds a first name typed a letter off when no last name was given', () => {
+    expect(who('Camile').asked.choices.map((c) => c.label)).toEqual([
+      'Camille Finch',
+      'Camille Yilmaz',
+    ])
+  })
+  it('never offers the camper who asks', () => {
+    expect(who('Camille', 2).asked.choices.map((c) => c.label)).toEqual(['Camille Finch'])
+  })
   it('passes over the number in front of a name', () => {
     expect(bare('2. Camille')).toBe('Camille')
     expect(bare('3) Camille')).toBe('Camille')
@@ -112,6 +121,17 @@ describe('a camper Kindred found, but not for sure', () => {
     const { asked } = sure({ requestee_id: 4 })
     expect(asked.short).toBe('boy, girl')
     expect(asked.choices[0]?.strong).toBe(false)
+  })
+  it('does not warn of it when the two are to be kept apart', () => {
+    expect(sure({ requestee_id: 4, request_type: 'not_bunk_with' }).asked.short).toBe('')
+  })
+  it('warns of two grades apart, not of one', () => {
+    const inGrade = (grade: number) => {
+      const here = new Map([GRETA, { ...CAMILLE, grade }].map((p) => [p.cm_id, p]))
+      return sure({}, { here, people: here }).asked.choices[0]?.clues.map((c) => c.text)
+    }
+    expect(inGrade(6)).toEqual([])
+    expect(inGrade(7)).toEqual(['2 grades apart'])
   })
   it('does not warn of it inside one all-gender cabin', () => {
     const ag = (p: typeof GRETA) => ({ ...p, session_cm_id: 99 })

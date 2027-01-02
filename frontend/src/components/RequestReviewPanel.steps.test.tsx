@@ -107,6 +107,30 @@ describe('a request that names a camper', () => {
     expect(db.update).toHaveBeenCalledTimes(1)
   })
 
+  it('saves once when the key comes again before the first save is in', async () => {
+    await open([friend('a', 1, 2)], '/?list=all')
+    db.update.mockImplementation(() => new Promise(() => {}))
+    press('d')
+    await waitFor(() => expect(db.update).toHaveBeenCalledTimes(1))
+    press('d')
+    await act(() => new Promise((r) => setTimeout(r, 20)))
+    expect(db.update).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves a key with Ctrl to the browser', async () => {
+    await open(three())
+    fireEvent.keyDown(document.body, { key: 'd', ctrlKey: true })
+    await act(() => new Promise((r) => setTimeout(r, 20)))
+    expect(db.update).not.toHaveBeenCalled()
+  })
+
+  it('does not offer the named camper again under Somebody else', async () => {
+    await open([friend('a', 1, 2)])
+    press('s')
+    await waitFor(() => expect(middle().getByText('Katya Popescu')).toBeInTheDocument())
+    expect(middle().getAllByText('Quiana Voss')).toHaveLength(1)
+  })
+
   it('says what was not saved, and keeps it waiting', async () => {
     await open([friend('a', 1, 2)])
     db.update.mockRejectedValue(new Error('down'))
@@ -137,6 +161,13 @@ describe('a request that names a camper', () => {
     await waitFor(() =>
       expect(stored('a')).toMatchObject({ request_type: 'not_bunk_with', status: 'resolved' })
     )
+  })
+
+  it('stays open on Pending when only Together or Apart was changed', async () => {
+    await open(three())
+    answer('Apart')
+    await waitFor(() => expect(stored('c')).toMatchObject({ request_type: 'not_bunk_with' }))
+    expect(openRow()).toBe('c')
   })
 })
 
@@ -211,6 +242,20 @@ describe('a request that says neither older nor younger', () => {
 })
 
 describe('Undo', () => {
+  it('takes a picked camper off again with nothing in its place', async () => {
+    await open([age('a')])
+    press('s')
+    fireEvent.change(await screen.findByPlaceholderText('Any camper in Session 2'), {
+      target: { value: 'quiana' },
+    })
+    answer(/^⏎\s*Quiana Voss/)
+    await waitFor(() => expect(stored('a')).toMatchObject({ requestee_id: 2, status: 'resolved' }))
+    click(/^Undo/)
+    await waitFor(() => expect(db.update).toHaveBeenCalledTimes(2))
+    // 0 would count as a camper in the database's own check for the same request twice.
+    expect(saved()[1]?.[1]).toMatchObject({ requestee_id: null, request_type: 'age_preference' })
+  })
+
   it('counts the steps, takes the last one back first, and goes when none is left', async () => {
     await open([friend('a', 1, 2), friend('b', 2, 3)])
     press('1')
