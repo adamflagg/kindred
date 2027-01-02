@@ -21,7 +21,6 @@ from api.services.season_facts_service import (
 from bunking.financial_aid.decisions.rounds import DecisionEvent, EventKind
 from bunking.financial_aid.rules.season_facts import SeasonFacts, SessionPrice
 from bunking.financial_aid.rules.validation import SessionRef
-from tests.unit.bunking.financial_aid.fixtures import fictional_rules
 
 YEAR = 2027
 DAY = date(2027, 3, 1)
@@ -302,11 +301,8 @@ def _sp(cm_id: int, price: str | None = None, std: str | None = None, infant: st
     )
 
 
-def _service(repo: FakeRepo, invalidate: Any = None, not_running: frozenset[int] = frozenset()) -> SeasonFactsService:
-    async def not_running_ids(year: int) -> frozenset[int]:
-        return not_running
-
-    return SeasonFactsService(repo, invalidate=invalidate or MagicMock(), not_running=not_running_ids)
+def _service(repo: FakeRepo, invalidate: Any = None) -> SeasonFactsService:
+    return SeasonFactsService(repo, invalidate=invalidate or MagicMock())
 
 
 @pytest.mark.asyncio
@@ -318,7 +314,6 @@ async def test_read_lists_every_session_price_with_blanks_as_none() -> None:
             price=4200.0,
             family_rate_standard=None,
             family_rate_infant=None,
-            not_running=False,
             placeholder=False,
         ),
         SessionPriceOut(
@@ -326,7 +321,6 @@ async def test_read_lists_every_session_price_with_blanks_as_none() -> None:
             price=None,
             family_rate_standard=900.0,
             family_rate_infant=300.0,
-            not_running=False,
             placeholder=False,
         ),
         SessionPriceOut(
@@ -334,7 +328,6 @@ async def test_read_lists_every_session_price_with_blanks_as_none() -> None:
             price=None,
             family_rate_standard=None,
             family_rate_infant=None,
-            not_running=False,
             placeholder=False,
         ),
     ]
@@ -602,7 +595,7 @@ async def test_retired_sessions_keep_their_prices() -> None:
     assert flt == "year = 2027"
 
 
-# --- Which sessions the season's approved aid rules mark not running: served from the season, so a registrar sees them ---
+# --- Holders: served from the season, so a registrar sees which are hidden ---
 
 
 def _repo(*refs: SessionRef) -> FakeRepo:
@@ -611,58 +604,17 @@ def _repo(*refs: SessionRef) -> FakeRepo:
     return repo
 
 
-def _not_running(out: SeasonFactsOut) -> dict[int, bool]:
-    return {p.cm_id: p.not_running for p in out.prices}
-
-
-@pytest.mark.asyncio
-async def test_a_season_with_no_approved_cost_has_every_session_running() -> None:
-    repo = _repo(SessionRef(cm_id=1001, session_type="main"), SessionRef(cm_id=1002, session_type="family"))
-    out = await _service(repo).read(YEAR)
-    assert _not_running(out) == {1001: False, 1002: False}
-
-
-@pytest.mark.asyncio
-async def test_a_session_on_the_approved_not_running_list_is_not_running() -> None:
-    repo = _repo(SessionRef(cm_id=1001, session_type="main"), SessionRef(cm_id=1002, session_type="adult"))
-    out = await _service(repo, not_running=frozenset({1002})).read(YEAR)
-    assert _not_running(out) == {1001: False, 1002: True}
-
-
 def _placeholder(out: SeasonFactsOut) -> dict[int, bool]:
     return {p.cm_id: p.placeholder for p in out.prices}
 
 
 @pytest.mark.asyncio
-async def test_a_session_the_year_marks_as_a_holder_is_a_placeholder_not_a_not_running_session() -> None:
-    """Round 5 (owner: "hide retired, read only cancelled"): a holder is hidden, so it is flagged apart from a
-    not-running session, which shows read-only."""
+async def test_a_session_the_year_marks_as_a_holder_is_a_placeholder() -> None:
+    """Round 5 (owner: "hide retired"): a holder is hidden."""
     repo = _repo(SessionRef(cm_id=1001, session_type="main"), SessionRef(cm_id=1002, session_type="other"))
     repo.holders = frozenset({1002})
     out = await _service(repo).read(YEAR)
     assert _placeholder(out) == {1001: False, 1002: True}
-    assert _not_running(out) == {1001: False, 1002: False}
-
-
-@pytest.mark.asyncio
-async def test_a_holder_and_an_aid_not_running_session_are_flagged_apart() -> None:
-    repo = _repo(*(SessionRef(cm_id=i, session_type="other") for i in (1001, 1002, 1003)))
-    repo.holders = frozenset({1002})
-    out = await _service(repo, not_running=frozenset({1003})).read(YEAR)
-    assert _placeholder(out) == {1001: False, 1002: True, 1003: False}
-    assert _not_running(out) == {1001: False, 1002: False, 1003: True}
-
-
-@pytest.mark.asyncio
-async def test_an_ag_child_of_a_not_running_main_is_not_running() -> None:
-    repo = _repo(
-        SessionRef(cm_id=1001, session_type="main"),
-        SessionRef(cm_id=1002, session_type="main"),
-        SessionRef(cm_id=1101, session_type="ag", parent_id=1001),
-        SessionRef(cm_id=1102, session_type="ag", parent_id=1002),
-    )
-    out = await _service(repo, not_running=frozenset({1001})).read(YEAR)
-    assert _not_running(out) == {1001: True, 1002: False, 1101: True, 1102: False}
 
 
 @pytest.mark.asyncio
@@ -671,7 +623,6 @@ async def test_an_ag_child_of_a_holder_main_is_a_placeholder_too() -> None:
     repo.holders = frozenset({1001})
     out = await _service(repo).read(YEAR)
     assert _placeholder(out) == {1001: True, 1101: True}
-    assert _not_running(out) == {1001: False, 1101: False}
 
 
 def _lineage_pb(rows: list[Any]) -> tuple[MagicMock, MagicMock]:
@@ -801,13 +752,6 @@ async def test_a_failed_holder_read_fails_the_whole_read() -> None:
 
 
 @pytest.mark.asyncio
-async def test_a_write_answers_with_the_same_flag() -> None:
-    repo = _repo(SessionRef(cm_id=1001, session_type="adult"))
-    out = await _service(repo, not_running=frozenset({1001})).set_prices(YEAR, [_sp(1001, "900")])
-    assert _not_running(out) == {1001: True}
-
-
-@pytest.mark.asyncio
 async def test_a_family_session_refuses_a_single_price() -> None:
     repo = _repo(SessionRef(cm_id=1001, session_type="family"))
     invalidate = MagicMock()
@@ -891,23 +835,6 @@ async def test_fetch_session_types_leaves_out_teen_sessions_outside_the_summer_w
         1006: "tli",
         1007: "family",
     }
-
-
-@pytest.mark.asyncio
-async def test_the_not_running_read_takes_the_approved_cost_sections_list_raw() -> None:
-    from api.services.season_facts_service import approved_not_running
-
-    cost_doc = fictional_rules().model_copy(update={"year": YEAR})
-    cost_doc = cost_doc.model_copy(
-        update={"cost": cost_doc.cost.model_copy(update={"not_running_session_cm_ids": [1002]})}
-    )
-    rules_service = MagicMock()
-    rules_service.latest_approved = AsyncMock(return_value=SimpleNamespace(document=cost_doc))
-    assert await approved_not_running(rules_service, YEAR) == frozenset({1002})
-    rules_service.latest_approved.assert_awaited_once_with(YEAR, ["cost"])
-
-    rules_service.latest_approved = AsyncMock(return_value=None)
-    assert await approved_not_running(rules_service, YEAR) == frozenset()
 
 
 # --- An AG session's fee is its parent's (owner, 2026-12-18): read inherited, never written ---

@@ -14,9 +14,7 @@ class SessionPriceOut(BaseModel):
     price: float | None
     family_rate_standard: float | None
     family_rate_infant: float | None
-    # The server reads all three, so a registrar sees them without the aid view or lodging permissions.
-    # Not running: the latest approved aid rules list it (or its AG parent) as not running. Shown read-only.
-    not_running: bool
+    # The server reads it, so a registrar sees it without the lodging permissions.
     # A holder: its lineage row marks it `placeholder` or `duplicate` for the year (or its AG parent). Never shown.
     placeholder: bool
     # An AG session's fee is its parent's (owner, 2026-12-18): the prices above are the parent's, and this names the

@@ -83,7 +83,7 @@ describe("invalidateAidMoneyQueries (spec §10; #2924's invalidation table)", ()
       ['financial-aid', 'reports'],
       // Form intake (PR 3): a cancel, a settled session or an added request moves a row's Became.
       ['financial-aid', 'intake'],
-      // Manage › Registration reads Round 1's lock and the sessions the aid rules say aren't running.
+      // Manage › Registration reads Round 1's lock.
       ['season-facts'],
     ])
   })
