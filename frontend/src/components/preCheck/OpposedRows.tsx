@@ -9,9 +9,8 @@ import {
   type ShownPair,
 } from '../../hooks/usePreCheck'
 import type { OpposedAges, OpposedCamper, OpposedPair, OpposedSide } from '../../services/solver'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
 import { Chip } from '../../kit/Chip'
-import { KIT_BTN2, KIT_LINK_SM, KIT_WARN_INK } from '../../kit/tokens'
+import { KIT_BTN2, KIT_LINK_SM, KIT_OPEN_ROW, KIT_WARN_INK } from '../../kit/tokens'
 import { highlightSourceText } from '../../utils/highlightSourceText'
 import { CamperName, LINE, ROW_LIST, TWO_LINES } from './rows'
 import {
@@ -221,7 +220,7 @@ function ClosedPair({ pair, onOpen }: { pair: OpposedPair; onOpen: () => void })
     <button
       type="button"
       onClick={onOpen}
-      className={`${BUTTON_LOOK.openRow} grid w-full grid-cols-[190px_minmax(0,1fr)_16px] items-start gap-x-4 px-4 py-2`}
+      className={`${KIT_OPEN_ROW} grid w-full grid-cols-[190px_minmax(0,1fr)_16px] items-start gap-x-4 px-4 py-2`}
     >
       <span className="text-foreground font-semibold">
         {`${one?.name ?? ''} and `}

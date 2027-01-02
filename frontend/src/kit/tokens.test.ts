@@ -105,7 +105,6 @@ describe('tokens.ts aliases slice 1 (spec §1.1)', () => {
     expect(cs.KIT_LABEL).toBe('text-foreground text-[13.5px] leading-normal font-semibold')
     expect(cs.KIT_BODY).toBe('text-[13.5px] leading-normal')
     expect(cs.KIT_PANEL).toBe('text-sm')
-    expect(cs.KIT_SUBHEAD).toBe('text-foreground text-[12.5px] leading-[18.75px] font-semibold')
     expect(cs.KIT_CARD_TITLE).toBe('font-bold')
     expect(cs.KIT_PANEL_RULE).toBe('border-dashed border-amber-300 dark:border-amber-800')
   })

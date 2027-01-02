@@ -9,10 +9,15 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import type { PreCheckActions } from '../../hooks/usePreCheck'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
 import { Chip } from '../../kit/Chip'
 import { EmptyPanel } from '../../kit/States'
-import { KIT_CARD_HEADING, KIT_SMALL, KIT_STOP_INK } from '../../kit/tokens'
+import {
+  KIT_CARD_HEADING,
+  KIT_PICK_ROW,
+  KIT_PICK_ROW_ON,
+  KIT_SMALL,
+  KIT_STOP_INK,
+} from '../../kit/tokens'
 import type { PreCheckResults } from '../../services/solver'
 import {
   checkName,
@@ -63,7 +68,7 @@ function CheckButton({
       type="button"
       disabled={!canPick}
       onClick={onPick}
-      className={`${isPicked ? BUTTON_LOOK.pickRowOn : BUTTON_LOOK.pickRow} flex w-full items-start gap-2`}
+      className={`${isPicked ? KIT_PICK_ROW_ON : KIT_PICK_ROW} flex w-full items-start gap-2`}
     >
       <span className="flex h-5 items-center">
         <Icon className={`${ink} h-4 w-4 flex-none`} />

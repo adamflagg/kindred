@@ -249,7 +249,7 @@ def _pair_code(pair: Sequence[Any], unused: Collection[str], locked: Collection[
 
 
 def _ages_code(mine: Sequence[Any], material: Collection[str]) -> str:
-    """The form's wish counts, the others never do. With a friend on the form who can be placed it does not either."""
+    """The form's request counts, the others never do. With a friend on the form who can be placed it does not either."""
     counted = {row.age_preference_target for row in mine if row.id in material}
     return {0: "none_counts", 1: "form_counts"}.get(len(counted), "one_of_two")
 
