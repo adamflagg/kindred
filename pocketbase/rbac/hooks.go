@@ -232,6 +232,8 @@ func RegisterHooks(app core.App) {
 	registerSeasonGradeGuard(app)
 	// A setting stays inside its range (setting_range_guard.go)
 	registerSettingRangeGuard(app)
+	// A cancelled session's scenarios and friend groups stay as they are (cancelled_session_guard.go)
+	registerCancelledSessionGuard(app)
 
 	// A token that signs nobody in is a 401, never a guest's empty list (dead_token.go).
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
