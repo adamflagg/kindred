@@ -82,7 +82,7 @@ class SolverContext:
     # `localize_hard_mso_infeasibility` in feasibility.py.
     mp_skip_cms: set[int] = field(default_factory=set)
 
-    # Hard staff/manual not_bunk_with (#1541): records where the hard separation
+    # Hard not_bunk_with (staff's, or typed in by hand) (#1541): records where the hard separation
     # was relaxed to protect a parent-paramount must-satisfy-one. Each entry:
     # {nbw_request_id, subject_cm, target_cm, protected_parent_request_id,
     # protected_camper_cm}. Populated by add_staff_separation_constraints; surfaced

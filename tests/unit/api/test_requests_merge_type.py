@@ -117,15 +117,53 @@ BOTH_KEPT = (
 )
 
 
-class TestAStaffKeepApartIsNeverWeakened:
-    @pytest.mark.parametrize("staff_source", ["staff_not_bunk_with", "manual"])
-    @pytest.mark.parametrize("keep", ["parent", "staff"])
-    def test_turning_it_into_bunk_with_is_refused(
-        self, store: FakeRequestStore, client: TestClient, staff_source: str, keep: str
+class TestABanTypedInByHandIsNeverWeakened:
+    """Its "not bunk with" is the family's, and a rule. Against the form's it is one family that changed its mind, so
+    the solver has nothing to decide between."""
+
+    @pytest.mark.parametrize("keep", ["form", "typed"])
+    def test_turning_it_into_bunk_with_is_refused(self, store: FakeRequestStore, client: TestClient, keep: str) -> None:
+        ids = {
+            "form": store.request("form", "bunk_request_form"),
+            "typed": store.request("typed", "manual", "not_bunk_with"),
+        }
+        before = store.everything()
+
+        response = merge(client, *ids.values(), keep=ids[keep], final_type="bunk_with")
+
+        assert response.status_code == 400
+        assert response.json()["detail"] == (
+            "This merge would weaken a 'do not bunk with' the family told us, so nothing was changed. "
+            "Leave that request on its own and reject the one you don't want."
+        )
+        assert store.everything() == before
+
+    @pytest.mark.parametrize("keep", ["form", "typed"])
+    @pytest.mark.parametrize("forms", ["bunk_with", "not_bunk_with"])
+    def test_with_the_forms_it_stays_a_ban(
+        self, store: FakeRequestStore, client: TestClient, forms: str, keep: str
     ) -> None:
         ids = {
-            "parent": store.request("parent", "bunk_request_form"),
-            "staff": store.request("staff", staff_source, "not_bunk_with"),
+            "form": store.request("form", "bunk_request_form", forms),
+            "typed": store.request("typed", "manual", "not_bunk_with"),
+        }
+
+        response = merge(client, *ids.values(), keep=ids[keep], final_type="not_bunk_with")
+
+        assert response.status_code == 200, response.text
+        (left,) = store.live()
+        assert (store.row(left)["source_field"], store.row(left)["request_type"]) == ("manual", "not_bunk_with")
+
+
+class TestAStaffKeepApartIsNeverWeakened:
+    @pytest.mark.parametrize("parent_source", ["bunk_request_form", "manual"])
+    @pytest.mark.parametrize("keep", ["parent", "staff"])
+    def test_turning_it_into_bunk_with_is_refused(
+        self, store: FakeRequestStore, client: TestClient, parent_source: str, keep: str
+    ) -> None:
+        ids = {
+            "parent": store.request("parent", parent_source),
+            "staff": store.request("staff", "staff_not_bunk_with", "not_bunk_with"),
         }
         before = store.everything()
 
@@ -135,12 +173,12 @@ class TestAStaffKeepApartIsNeverWeakened:
         assert response.json()["detail"] == BOTH_KEPT
         assert store.everything() == before
 
+    @pytest.mark.parametrize("parent_source", ["bunk_request_form", "manual"])
     def test_leaving_it_as_a_parents_not_bunk_with_is_refused(
-        self, store: FakeRequestStore, client: TestClient
+        self, store: FakeRequestStore, client: TestClient, parent_source: str
     ) -> None:
-        """The type is right, but the parent's form is the source that counts, and its "not bunk with" is a wish
-        the solver may drop. The staff one is a rule."""
-        parent = store.request("parent", "bunk_request_form")
+        """The type is right, but the family's is the source that counts, and staff's rule would be gone."""
+        parent = store.request("parent", parent_source)
         staff = store.request("staff", "staff_not_bunk_with", "not_bunk_with")
         before = store.everything()
 

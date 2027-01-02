@@ -16,11 +16,11 @@ finished cabins do not keep.
 from __future__ import annotations
 
 from collections import defaultdict
-from typing import TYPE_CHECKING, Any, TypedDict
+from typing import TYPE_CHECKING, Any, NotRequired, TypedDict
 
 from bunking.logging_config import get_logger
 from bunking.satisfaction.predicate import is_request_satisfied
-from bunking.satisfaction.request_registry import is_hard_separation
+from bunking.satisfaction.request_registry import is_hard_separation, is_staff_separation
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -106,13 +106,15 @@ def satisfied_request_ids_by_person(
 
 
 class BrokenStaffSeparation(TypedDict):
-    """A pair staff asked to keep apart, in one cabin."""
+    """A pair staff asked to keep apart, or a family in words typed in by hand, in one cabin."""
 
     subject_cm: int
     target_cm: int
     bunk_name: str
     # Set when it gave way so this camper keeps one family request.
     protected_camper_cm: int | None
+    # Only the family asked for it, not staff.
+    asked_by_family: NotRequired[bool]
 
 
 def staff_separations_broken(
@@ -120,7 +122,7 @@ def staff_separations_broken(
     assignments: Iterable[DirectBunkAssignment],
     staff_nbw_yields: Iterable[dict[str, Any]],
 ) -> list[BrokenStaffSeparation]:
-    """The staff separations the final cabins do not keep, one entry per pair.
+    """The hard separations the final cabins do not keep, one entry per pair.
 
     Read from the cabins, not from what the model could give up: break-glass makes every separation breakable
     but breaks one only where its least-bad plan needs it, and one that yielded can still end up kept.
@@ -139,13 +141,16 @@ def staff_separations_broken(
             continue
         if is_request_satisfied(request.model_dump(), person_to_bunk):
             continue
-        broken.setdefault(
+        pair = broken.setdefault(
             frozenset((subject, target)),
             {
                 "subject_cm": subject,
                 "target_cm": target,
                 "bunk_name": name_of[person_to_bunk[subject]],
                 "protected_camper_cm": protected.get(request.id),
+                "asked_by_family": True,
             },
         )
+        if is_staff_separation(request.source_field or "", request.request_type):
+            pair.pop("asked_by_family", None)
     return list(broken.values())
