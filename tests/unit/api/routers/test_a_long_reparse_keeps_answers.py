@@ -18,6 +18,7 @@ from api.schemas.pipeline_debug import RunPhase1Request
 from bunking.sync.bunk_request_processor.data.repositories.debug_parse_repository import DebugParseRepository
 from bunking.sync.bunk_request_processor.integration import batch_processor
 from bunking.sync.bunk_request_processor.integration.ai_service import ParsedResponse
+from bunking.sync.bunk_request_processor.integration.original_requests_loader import OriginalRequestsLoader
 from bunking.sync.bunk_request_processor.services import phase1_parse_service
 from tests.unit.api.routers.test_parse_analysis_of_a_session import MAIN, FakePocketBase, _answer, _enrolled
 
@@ -227,3 +228,35 @@ async def test_a_run_by_hand_counts_only_what_was_read(
 
     assert answer.results is not None
     assert (answer.results["parsed_count"], answer.results["failed_count"]) == (read, 200 - read)
+
+
+async def _being_read() -> list[str]:
+    return (await debug.answers_read_now(user=Mock())).original_request_ids
+
+
+@pytest.mark.asyncio
+async def test_the_server_says_which_answers_it_still_reads(pocketbase: SavingPocketBase, ai: FakeAI) -> None:
+    """A browser whose connection broke asks this: the run itself goes on without it."""
+    assert await _being_read() == []
+    ai.hangs = {SEASON[2]}
+    long_run = asyncio.create_task(_reparse(SEASON[:3]))
+    await ai.hanging.wait()
+
+    # Another run that ends first, over an answer of the long one
+    await _reparse(SEASON[1:2])
+    assert await _being_read() == SEASON[:3]
+
+    long_run.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await long_run
+    assert await _being_read() == []
+
+
+@pytest.mark.asyncio
+async def test_a_run_that_breaks_off_is_no_longer_being_read(pocketbase: SavingPocketBase, ai: FakeAI) -> None:
+    with (
+        patch.object(OriginalRequestsLoader, "load_by_ids", side_effect=RuntimeError("no database")),
+        pytest.raises(RuntimeError, match="no database"),
+    ):
+        await _reparse(SEASON[:3])
+    assert await _being_read() == []

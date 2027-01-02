@@ -14,6 +14,7 @@ import { useYear } from '../../hooks/useCurrentYear'
 import { useApiWithAuth } from '../../hooks/useApiWithAuth'
 import { Chip } from '../../kit/Chip'
 import { LoadError, FailedLine } from '../../kit/QueryGuard'
+import { StateLine } from '../../kit/States'
 import {
   useGroupedRequests,
   useParsePhase1Only,
@@ -33,7 +34,7 @@ import {
 import { ParseAnalysisFilters } from './ParseAnalysisFilters'
 import { ParseAnalysisGroupedList } from './ParseAnalysisGroupedList'
 import { ParseAnalysisDetail } from './ParseAnalysisDetail'
-import { SOURCE_FIELD_LABELS } from './types'
+import { formatSourceField, SOURCE_FIELD_LABELS } from './types'
 import type { CamperGroupedRequests, SourceFieldType, FieldParseResult } from './types'
 import { askConfirm } from '../../kit/confirm'
 import { RUNNING_FILTER } from '../../utils/cancelled'
@@ -50,6 +51,25 @@ interface Session {
 const answerIdsOf = (campers: CamperGroupedRequests[]) => [
   ...new Set(campers.flatMap((camper) => camper.fields.map((f) => f.original_request_id))),
 ]
+
+const FAILED_NAMED = 10
+
+/** The camper and the field of each answer that failed, one a line, the first ten. */
+const failedLines = (campers: CamperGroupedRequests[], failed: Set<string>) => {
+  const lines = new Map(
+    campers.flatMap((camper) =>
+      camper.fields
+        .filter((f) => failed.has(f.original_request_id))
+        .map((f) => [
+          f.original_request_id,
+          `${camper.requester_name}: ${formatSourceField(f.source_field)}`,
+        ])
+    )
+  )
+  const named = [...lines.values()].slice(0, FAILED_NAMED)
+  const more = lines.size - named.length
+  return [...named, ...(more > 0 ? [`and ${more} more`] : [])].join('\n')
+}
 
 export function ParseAnalysisTab() {
   const currentYear = useYear()
@@ -116,6 +136,22 @@ export function ParseAnalysisTab() {
   const clearMutation = useClearParseAnalysis()
   const clearSingleMutation = useClearSingleParseAnalysis()
 
+  // The campers whose answers are being read: by a run of this page, or by one it lost sight of
+  const { serverReads, unseen, cannotAsk } = parsePhase1Mutation
+  const readingCmIds = useMemo(() => {
+    const reads = new Set(serverReads)
+    const campers = groupedData?.items ?? []
+    return new Set([
+      ...reparsingCmIds,
+      ...campers
+        .filter((c) => c.fields.some((f) => reads.has(f.original_request_id)))
+        .map((c) => c.requester_cm_id),
+    ])
+  }, [reparsingCmIds, serverReads, groupedData?.items])
+
+  // Before the server's first answer too, and while a Clear runs: it would delete what a run saves
+  const locked = parsePhase1Mutation.unknown || clearMutation.isPending
+
   // Get the selected camper's data
   const selectedCamper = useMemo(() => {
     if (!selectedCamperCmId || !groupedData?.items) return null
@@ -158,6 +194,13 @@ export function ParseAnalysisTab() {
     setSelectedCamperCmId(cmId)
   }
 
+  // Asked at the click: the page can't know of a run that somebody else started since it opened
+  const stillReading = async (so: string, ids?: string[]) => {
+    const reads = await parsePhase1Mutation.askMayStillRead(ids)
+    if (reads) toast.error(`The server may still be reading answers, so ${so}`)
+    return reads
+  }
+
   // Reads these answers again and says how many were read, and how many were not. The server leaves the rest
   // out when the AI is away, so a failed one is any that did not come back read.
   const reparse = async (campers: CamperGroupedRequests[], noun: 'field' | 'request') => {
@@ -167,18 +210,29 @@ export function ParseAnalysisTab() {
 
     setReparsingCmIds((prev) => new Set([...prev, ...cmIds]))
     try {
+      if (await stillReading('nothing was sent', ids)) return
       const { results } = await parsePhase1Mutation.mutateAsync({
         original_request_ids: ids,
         force_reparse: true,
       })
-      const read = results.filter((r) => r.is_valid).length
-      const failed = ids.length - read
+      const good = new Set(results.filter((r) => r.is_valid).map((r) => r.original_request_id))
+      const failed = new Set(ids.filter((id) => !good.has(id)))
+      const read = ids.length - failed.size
       const words = `Reparsed ${read} ${noun}${read !== 1 ? 's' : ''}`
-      if (failed > 0) toast.error(`${words}, ${failed} failed`)
-      else toast.success(words)
+      if (failed.size > 0) {
+        // Until it is closed: a list takes longer to read than a toast stays
+        toast.error(`${words}, ${failed.size} failed:\n${failedLines(campers, failed)}`, {
+          duration: Infinity,
+          style: { whiteSpace: 'pre-line' },
+        })
+      } else toast.success(words)
       await refetchGrouped()
     } catch {
-      toast.error(`Failed to reparse ${noun}s`)
+      toast.error(
+        parsePhase1Mutation.mayStillRead(ids)
+          ? 'The connection broke before the server was done reading'
+          : `Failed to reparse ${noun}s`
+      )
     } finally {
       setReparsingCmIds((prev) => new Set([...prev].filter((id) => !cmIds.includes(id))))
     }
@@ -202,10 +256,10 @@ export function ParseAnalysisTab() {
     setClearingCmIds((prev) => new Set(prev).add(cmId))
 
     try {
+      const ids = fieldsWithDebug.map((f) => f.original_request_id)
+      if (await stillReading('nothing was cleared', ids)) return
       // Clear each field's debug result
-      await Promise.all(
-        fieldsWithDebug.map((f) => clearSingleMutation.mutateAsync(f.original_request_id))
-      )
+      await Promise.all(ids.map((id) => clearSingleMutation.mutateAsync(id)))
       toast.success(
         `Cleared ${fieldsWithDebug.length} debug result${fieldsWithDebug.length !== 1 ? 's' : ''}`
       )
@@ -274,7 +328,7 @@ export function ParseAnalysisTab() {
       confirmLabel: 'Clear Results',
       danger: true,
     })
-    if (!yes) return
+    if (!yes || (await stillReading('nothing was cleared'))) return
 
     try {
       const result = await clearMutation.mutateAsync(scopedFilters)
@@ -306,8 +360,20 @@ export function ParseAnalysisTab() {
         onClearAll={handleClearAll}
         isReparsing={parsePhase1Mutation.isPending}
         isClearing={clearMutation.isPending}
+        locked={locked}
         selectedCount={listedCount}
       />
+      {unseen &&
+        (cannotAsk ? (
+          <FailedLine className="" onRetry={parsePhase1Mutation.askServer}>
+            The server can't be reached, so this page can't tell whether it is still reading
+            answers. Reparse and Clear are off until it can.
+          </FailedLine>
+        ) : (
+          <StateLine loading>
+            {`The server is still reading ${serverReads.length} answer${serverReads.length !== 1 ? 's' : ''}. Reparse All and Clear All are off until it is done.`}
+          </StateLine>
+        ))}
 
       {/* Two-panel layout: Camper list (left) + Detail (right) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -330,8 +396,9 @@ export function ParseAnalysisTab() {
             <ParseAnalysisGroupedList
               items={groupedData?.items ?? []}
               isLoading={isLoadingGrouped}
-              reparsingCmIds={reparsingCmIds}
+              reparsingCmIds={readingCmIds}
               clearingCmIds={clearingCmIds}
+              locked={locked}
               onReparseCamper={handleReparseCamper}
               onClearCamper={handleClearCamper}
               searchQuery={searchQuery}
@@ -355,7 +422,8 @@ export function ParseAnalysisTab() {
               parseResults={parseResults}
               isLoading={isLoadingDetail}
               onReparse={handleDetailReparse}
-              isReparsing={selectedCamperCmId ? reparsingCmIds.has(selectedCamperCmId) : false}
+              isReparsing={selectedCamperCmId ? readingCmIds.has(selectedCamperCmId) : false}
+              locked={locked}
             />
           )}
         </div>

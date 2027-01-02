@@ -30,6 +30,14 @@ logger = get_logger(__name__)
 # that fails now and then costs a long run up to 2.5 minutes a part.
 ANSWERS_PER_PART = MAX_BATCH_SIZE * MAX_CONCURRENT_BATCHES
 
+# The answers of each run that goes on now. In memory: the API is one process, and a run ends with it.
+_runs: list[list[str]] = []
+
+
+def answers_being_read() -> list[str]:
+    """The answers of the runs that go on now, once each. A run goes on after the browser that asked for it is gone."""
+    return sorted({answer_id for run in _runs for answer_id in run})
+
 
 class Phase1DebugService:
     """Service for isolated Phase 1 parsing for debugging."""
@@ -76,6 +84,13 @@ class Phase1DebugService:
         Returns:
             List of formatted debug results. One that failed, or could not be saved, is not valid.
         """
+        _runs.append(original_request_ids)
+        try:
+            return await self._parse_records(original_request_ids, force_reparse)
+        finally:
+            _runs.remove(original_request_ids)
+
+    async def _parse_records(self, original_request_ids: list[str], force_reparse: bool) -> list[dict[str, Any]]:
         if not original_request_ids:
             return []
 

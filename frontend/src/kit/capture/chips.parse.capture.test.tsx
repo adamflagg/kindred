@@ -49,7 +49,12 @@ vi.mock('../../hooks/useParseAnalysis', () => ({
     isLoading: false,
     refetch: vi.fn(),
   }),
-  useParsePhase1Only: () => ({ isPending: false, mutateAsync: vi.fn() }),
+  useParsePhase1Only: () => ({
+    isPending: false,
+    mutateAsync: vi.fn(),
+    serverReads: [],
+    cannotAsk: false,
+  }),
   useClearParseAnalysis: () => ({ isPending: false, mutateAsync: vi.fn() }),
   useClearSingleParseAnalysis: () => ({ isPending: false, mutateAsync: vi.fn() }),
   useParseResultsBatchDual: () => ({ data: undefined, isLoading: false }),

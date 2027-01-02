@@ -41,6 +41,8 @@ interface ParseAnalysisDetailProps {
   isLoading?: boolean
   onReparse?: () => void
   isReparsing?: boolean
+  /** See `ParseAnalysisFilters`. */
+  locked?: boolean
 }
 
 // Toggle button for switching between debug and production views
@@ -184,6 +186,7 @@ export function ParseAnalysisDetail({
   isLoading,
   onReparse,
   isReparsing,
+  locked = false,
 }: ParseAnalysisDetailProps) {
   // Track view mode for each field by original_request_id
   const [viewModes, setViewModes] = useState<Record<string, SourceViewMode>>({})
@@ -270,7 +273,7 @@ export function ParseAnalysisDetail({
         </div>
 
         {onReparse && (
-          <button onClick={onReparse} disabled={isReparsing} className={KIT_BTN}>
+          <button onClick={onReparse} disabled={isReparsing || locked} className={KIT_BTN}>
             {isReparsing ? (
               <>
                 <Spinner size="4" />
