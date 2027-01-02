@@ -227,6 +227,69 @@ describe('while registration is live', () => {
   })
 })
 
+describe("while registration is live, with an earlier season's registration dates not read", () => {
+  const unread = (years: number[], as_of_date = '2025-10-16') => {
+    trends(true)
+    const { data, ...rest } = vi.mocked(useRetentionTrends)(2026, {})
+    vi.mocked(useRetentionTrends).mockReturnValue({
+      ...rest,
+      data: {
+        ...data,
+        as_of_date,
+        dates_unread: years,
+        years: data?.years.map((y) =>
+          years.includes(y.to_year) ? { ...y, same_point_rate: null } : y
+        ),
+      },
+    } as unknown as ReturnType<typeof useRetentionTrends>)
+    vi.mocked(useRegistrationMetrics).mockReturnValue({
+      data: { prior_basis: 'same_point', as_of_date: '2025-10-16', total_enrolled: 1550 },
+    } as unknown as ReturnType<typeof useRegistrationMetrics>)
+    return renderWithClient()
+  }
+  const live = () =>
+    within(screen.getByRole('table')).getByText('2026', { selector: 'td' }).closest('tr')!
+
+  it('keeps this season to date, compared with last year, and names the season left out', () => {
+    const { container } = unread([2024])
+    expect(
+      screen.getByText(
+        /The registration dates of 2024 could not be loaded, so 2026's retention is not compared with it\./
+      )
+    ).toBeInTheDocument()
+    expect(within(live()).getByText('to date')).toBeInTheDocument()
+    expect(within(live()).getByText('▲ +3.4 pts')).toBeInTheDocument()
+    expect(container).toHaveTextContent(/2026 so far: .+ vs 2025 at Oct 16 of its registration/)
+    expect(
+      screen.getByText(/compared with every other earlier year at the same registration day/)
+    ).toBeInTheDocument()
+  })
+
+  it("keeps this season's point to date, with no change, when last year's are the ones missing", () => {
+    const { container } = unread([2025], '2024-10-17')
+    expect(within(live()).queryByText(/pts/)).toBeNull()
+    expect(screen.queryByText('vs same point last year.')).toBeNull()
+    expect(container).toHaveTextContent(/2026 so far6/)
+    expect(screen.getByText(/2026 so far is today's count/)).not.toHaveTextContent(
+      /Its change compares/
+    )
+  })
+
+  it('claims no comparison with an earlier year when none could be read', () => {
+    unread([2024, 2025], '2026-10-16')
+    expect(
+      screen.getByText(/dates of 2024 and 2025 .+ not compared with them\./)
+    ).toBeInTheDocument()
+    expect(screen.queryByText('vs same point last year.')).toBeNull()
+    expect(screen.queryByText("vs last year's final.")).toBeNull()
+  })
+
+  it('says nothing of a season that is not on the page', () => {
+    unread([2021])
+    expect(screen.queryByText(/could not be loaded/)).toBeNull()
+  })
+})
+
 describe('after registration', () => {
   beforeEach(() => {
     trends(false)

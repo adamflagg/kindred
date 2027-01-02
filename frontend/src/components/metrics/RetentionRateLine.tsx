@@ -217,7 +217,7 @@ export function RetentionRateLine({
               notes={[
                 {
                   n: samePoint.noteN,
-                  text: `${String(liveYear)} so far is today's count, and registration is open, so it is still rising. Its change compares with ${change?.year ?? String(liveYear - 1)} as it stood at ${day} of its own registration: enrolled by then and not cancelled by then. Hover any year to see it as it stood at ${day} of its own registration.`,
+                  text: `${String(liveYear)} so far is today's count, and registration is open, so it is still rising.${change ? ` Its change compares with ${change.year} as it stood at ${day} of its own registration: enrolled by then and not cancelled by then.` : ''} Hover any year to see it as it stood at ${day} of its own registration.`,
                 },
               ]}
             />
