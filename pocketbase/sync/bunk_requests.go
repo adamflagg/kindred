@@ -6,6 +6,7 @@ import (
 	"crypto/md5" //nolint:gosec // G501: MD5 used for change detection, not security
 	"encoding/csv"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -13,9 +14,11 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	bunkrequests "github.com/camp/kindred/pocketbase/bunk_requests"
 	"github.com/camp/kindred/pocketbase/campminder"
+	"github.com/camp/kindred/pocketbase/jotform"
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tools/types"
@@ -564,10 +567,14 @@ func machineRequestsFrom(app core.App, key answerKey, year int) ([]*core.Record,
 // readSharersAgain has the processor read the camper's other answers that these requests, about to be
 // deleted, also stand for. Two answers that ask for the same thing are saved as one request under the
 // stronger question, by the processor (metadata.merged_sources) or by a staff merge (source_fields).
-// Unread, the other answer's wish would be gone with nothing to bring it back. It is not marked
+// Unread, what the other answer asks for would be gone with nothing to bring it back. It is not marked
 // changed: what else was made from it stays.
+//
+// A camper whom two answers only name has one request too (processing/only_named.py), which does not list
+// the other answer, so that one is found by the name in it.
 func readSharersAgain(app core.App, requests []*core.Record, key answerKey, year int) error {
 	sharers := map[string]bool{}
+	var onlyNamed []string
 	for _, br := range requests {
 		var fields []string
 		_ = br.UnmarshalJSONField("source_fields", &fields) // isHandMadeBunkRequest read it already
@@ -578,6 +585,9 @@ func readSharersAgain(app core.App, requests []*core.Record, key answerKey, year
 			MergedSources []struct {
 				Field string `json:"source_field"`
 			} `json:"merged_sources"`
+			OnlyNamed   bool            `json:"only_named"`
+			TargetName  string          `json:"target_name"`
+			SessionMove json.RawMessage `json:"before_session_move"`
 		}
 		if err := br.UnmarshalJSONField("metadata", &metadata); err != nil {
 			slog.Warn("bunk_requests: could not read which answers a request came from", "id", br.Id, "error", err)
@@ -585,6 +595,14 @@ func readSharersAgain(app core.App, requests []*core.Record, key answerKey, year
 		for _, source := range metadata.MergedSources {
 			sharers[source.Field] = true
 		}
+		// Staff are not asked again about one they declined. One declined for a session move they did not.
+		staffDeclined := br.GetBool("staff_touched") && br.GetString("status") == "declined" && metadata.SessionMove == nil
+		if metadata.OnlyNamed && !staffDeclined {
+			onlyNamed = append(onlyNamed, metadata.TargetName)
+		}
+	}
+	if err := addAnswersNaming(app, sharers, onlyNamed, key.personCMID, year); err != nil {
+		return err
 	}
 	delete(sharers, key.field)
 	if len(sharers) == 0 {
@@ -592,6 +610,50 @@ func readSharersAgain(app core.App, requests []*core.Record, key answerKey, year
 	}
 	_, err := markAnswersUnprocessed(app, key.personCMID, year, sharers, time.Time{})
 	return err
+}
+
+// addAnswersNaming adds the camper's answers that have one of the names. The last name is enough, as an answer may
+// have a nickname before it: one read in vain costs less than a name nobody sees.
+func addAnswersNaming(app core.App, fields map[string]bool, names []string, requesterCMID, year int) error {
+	if len(names) == 0 {
+		return nil
+	}
+	answers, err := app.FindRecordsByFilter("original_bunk_requests",
+		"requester.cm_id = {:requester} && year = {:year}", "", 0, 0,
+		dbx.Params{"requester": requesterCMID, "year": year})
+	if err != nil {
+		return fmt.Errorf("finding the answers with a name: %w", err)
+	}
+	for _, answer := range answers {
+		field := answer.GetString("field")
+		if !slices.Contains(answersWithNames, field) {
+			continue
+		}
+		written := nameWords(answer.GetString("content"))
+		for _, name := range names {
+			words := nameWords(name)
+			if len(words) == 0 {
+				continue
+			}
+			last := words[len(words)-1]
+			if slices.Contains(written, last) || slices.Contains(written, last+"s") { // "Voss's"
+				fields[field] = true
+			}
+		}
+	}
+	return nil
+}
+
+// answersWithNames is ANSWERS_WITH_NAMES in processing/only_named.py.
+var answersWithNames = []string{"bunk_request_form", "bunking_notes", "internal_notes"}
+
+var apostrophes = strings.NewReplacer("'", "", "\u2018", "", "\u2019", "", "\u02bc", "", "`", "")
+
+// nameWords is the words of a text, without case, accents and apostrophes.
+func nameWords(text string) []string {
+	return strings.FieldsFunc(apostrophes.Replace(jotform.Fold(text)), func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	})
 }
 
 // withdrawAnswer deletes a cleared answer and the requests made from it, together: a request left

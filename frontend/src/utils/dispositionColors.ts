@@ -35,6 +35,7 @@ export const PENDING_REASONS = new Set([
   ...FIRST_NAME_REASONS,
   'target_waitlisted',
   'undirected_preference',
+  'only_named',
   'self_referential',
   'enrollment_change',
 ])
@@ -108,6 +109,7 @@ const DISPOSITION_DISPLAY_NAMES: Record<string, string> = {
   first_name_boy_and_girl: 'Boy and girl',
   target_waitlisted: 'Waitlisted',
   undirected_preference: 'Unclear age preference',
+  only_named: 'Only named: with or not?', // the camper's name is in the text, and nothing made a request of it
   self_referential: 'Self-reference — review',
   enrollment_change: 'Enrollment changed — review',
   // Declined
@@ -166,7 +168,8 @@ export function shouldShowReasonInStatus(
  *
  * Staff edits leave the stored reason as it was, so "Unclear age preference" is dropped once it is
  * no longer true: they picked older or younger, or the request is not an age preference any more. So are
- * the two about a first name alone, once the suggested camper is taken off the request.
+ * the two about a first name alone, once the suggested camper is taken off the request, and "Only named"
+ * once staff made it a "not with".
  * The all-camper window keeps the stored reason, as `shouldShowReasonInStatus` explains.
  */
 export function reasonInStatus(request: {
@@ -184,6 +187,7 @@ export function reasonInStatus(request: {
   ) {
     return null
   }
+  if (reason === 'only_named' && request.request_type !== 'bunk_with') return null
   if (FIRST_NAME_REASONS.has(reason) && !((request.requestee_id ?? 0) > 0)) return null
   return formatReason(reason)
 }

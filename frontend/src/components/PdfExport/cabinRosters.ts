@@ -25,6 +25,7 @@ const REQUEST_FIELDS = [
   'age_preference_target',
   'requested_person_name',
   'disposition_reason',
+  'resolution_method',
 ] as const satisfies ReadonlyArray<keyof BunkRequestsResponse>
 
 export type RosterRequestRow = Pick<BunkRequestsResponse, (typeof REQUEST_FIELDS)[number]>
@@ -87,6 +88,11 @@ const KEEP_APART_NOTE =
 const byName = new Intl.Collator('en-US', { numeric: true }).compare
 const inWords = new Intl.ListFormat('en-US', { type: 'conjunction' })
 
+// A camper the form names without the AI making a request of it may be one to keep apart (only_named.py), so it is a
+// request only once staff approve it. The reason can change later, this does not.
+const isOnlyNamed = (r: RosterRequestRow) =>
+  r.resolution_method === 'only_named' && r.status !== 'resolved'
+
 const isAgePreference = (r: RosterRequestRow) => r.request_type === 'age_preference'
 
 /** One roster per cabin with a camper in it, as the board has them. */
@@ -115,7 +121,7 @@ export function buildCabinRosters({
 
   const requestsOf = new Map<number, RosterRequestRow[]>()
   for (const r of requests) {
-    if (r.request_type === 'not_bunk_with' || !familySource(r)) continue
+    if (r.request_type === 'not_bunk_with' || isOnlyNamed(r) || !familySource(r)) continue
     requestsOf.set(r.requester_id, [...(requestsOf.get(r.requester_id) ?? []), r])
   }
 

@@ -53,7 +53,13 @@ from bunking.sync.bunk_request_processor.processing.deduplicator import (
     strongest_first,
     take_apart,
 )
-from bunking.sync.bunk_request_processor.shared.constants import BEFORE_JOIN, JOINED_INTO, SPLIT_APART, SourceField
+from bunking.sync.bunk_request_processor.shared.constants import (
+    BEFORE_JOIN,
+    JOINED_INTO,
+    ONLY_NAMED,
+    SPLIT_APART,
+    SourceField,
+)
 
 from ..constants.collections import ORIGINAL_BUNK_REQUESTS, PERSONS
 from ..dependencies import graph_cache, pb
@@ -65,8 +71,16 @@ logger = get_logger(__name__)
 SESSION_MOVE_KEY = "before_session_move"
 
 # Notes about one request alone, which a merge never copies to another. The second says its own answer gave only a
-# first name, the third that another answer behind it gave more.
-_OWN_NOTES = (SESSION_MOVE_KEY, FIRST_NAME_NOT_ENOUGH, FULLER_NAME_KEY, BEFORE_JOIN, JOINED_INTO, SPLIT_APART)
+# first name, the third that another answer behind it gave more, and the last that its own answer only names the camper.
+_OWN_NOTES = (
+    SESSION_MOVE_KEY,
+    FIRST_NAME_NOT_ENOUGH,
+    FULLER_NAME_KEY,
+    BEFORE_JOIN,
+    JOINED_INTO,
+    SPLIT_APART,
+    ONLY_NAMED,
+)
 
 router = APIRouter(prefix="/api", tags=["requests"], route_class=PocketBaseRoute)
 
