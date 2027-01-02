@@ -634,9 +634,11 @@ describe('AllCamperRequestsModal asks before a save that would not do what staff
     )
   })
 
-  const pickVikram = async () => {
-    const other = { ...asked, id: 'req2', status: 'resolved', source_field: 'bunking_notes' }
-    bunkRequestsFixture = [{ ...asked, requestee_id: 1000003 }, other]
+  /** Staff change who one note means to a camper that the other request names already. */
+  const pickVikram = async (otherSource = 'bunking_notes') => {
+    const other = { ...asked, id: 'req2', status: 'resolved', source_field: otherSource }
+    const edited = { ...asked, requestee_id: 1000003, source_field: 'internal_notes' }
+    bunkRequestsFixture = [edited, other]
     const people = [
       { id: 'p2', cm_id: 1000002, first_name: 'Vikram', last_name: 'Igwe', year: 2026 },
       { id: 'p3', cm_id: 1000003, first_name: 'Theodore', last_name: 'Winterbourne', year: 2026 },
@@ -656,6 +658,12 @@ describe('AllCamperRequestsModal asks before a save that would not do what staff
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByText('Conflict Detected')).toBeNull()
     expect(updateMock).not.toHaveBeenCalled()
+  })
+
+  it("saves it without asking when the other one is the family's", async () => {
+    await pickVikram('bunk_request_form')
+    await waitFor(() => expect(updateMock).toHaveBeenCalledTimes(1))
+    expect(screen.queryByText('Conflict Detected')).toBeNull()
   })
 
   it('saves it when staff say so', async () => {

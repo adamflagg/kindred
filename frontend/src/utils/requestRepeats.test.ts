@@ -25,6 +25,7 @@ const wanted = {
   type: Type.bunk_with,
   sessionId: 1000002,
   year: 2026,
+  sourceField: 'bunk_request_form',
 }
 
 beforeEach(() => {
@@ -47,6 +48,21 @@ describe('findRepeatedRequest', () => {
     expect((await findRepeatedRequest(wanted))?.id).toBe('b')
     getFullList.mockResolvedValue([stored('a')])
     expect(await findRepeatedRequest(wanted)).toBeUndefined()
+  })
+
+  // The family's and staff's requests about one child both stay, so the one is no repeat of the other.
+  it.each([
+    ['bunk_request_form', 'socialize_with', true],
+    ['staff_not_bunk_with', 'bunking_notes', true],
+    ['internal_notes', 'bunking_notes', true],
+    ['manual', 'internal_notes', true],
+    ['bunk_request_form', 'staff_not_bunk_with', false],
+    ['bunking_notes', 'bunk_request_form', false],
+    ['manual', 'bunk_request_form', false],
+  ])('%s beside %s: a repeat = %s', async (sourceField, other, repeats) => {
+    getFullList.mockResolvedValue([stored('b', { source_field: other })])
+    const found = await findRepeatedRequest({ ...wanted, sourceField })
+    expect(found?.id).toBe(repeats ? 'b' : undefined)
   })
 
   it('names a request that counts before one that waits, and a declined one last', async () => {

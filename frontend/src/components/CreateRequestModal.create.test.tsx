@@ -144,7 +144,7 @@ describe('a camper asked for twice', () => {
   }
 
   it('is noticed before anything is saved, and Cancel goes back to the form', async () => {
-    const box = await repeat('bunk_request_form')
+    const box = await repeat('bunking_notes')
     expect(db.create).not.toHaveBeenCalled()
     expect(box.queryByRole('button', { name: 'Merge Requests' })).toBeNull()
     fireEvent.click(box.getByRole('button', { name: 'Cancel' }))
@@ -153,8 +153,19 @@ describe('a camper asked for twice', () => {
     expect(screen.getByText('Selected: Vikram Igwe')).toBeInTheDocument()
   })
 
+  it("is saved at once when the other one is the family's: each keeps its own", async () => {
+    db.repeats = [
+      { id: 'b', request_type: 'bunk_with', status: 'resolved', source_field: 'bunk_request_form' },
+    ]
+    await pick('requester', 'Theodore Winterbourne', 'Theodore')
+    await pick('target', 'Vikram Igwe')
+    submit()
+    await waitFor(() => expect(db.create).toHaveBeenCalledTimes(1))
+    expect(screen.queryByText('Conflict Detected')).toBeNull()
+  })
+
   it('is saved when staff say so', async () => {
-    const box = await repeat('bunk_request_form')
+    const box = await repeat('bunking_notes')
     fireEvent.click(box.getByRole('button', { name: 'Create Anyway' }))
     await waitFor(() => expect(db.create).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(onClose).toHaveBeenCalled())

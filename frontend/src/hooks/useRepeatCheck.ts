@@ -43,6 +43,7 @@ export function useRepeatCheck(
             type: updates.request_type ?? request.request_type,
             sessionId: request.session_id,
             year: request.year,
+            sourceField: request.source_field,
           })
           if (existing && !stillShown()) {
             // Staff moved on, so there is nobody to ask.
