@@ -1,12 +1,18 @@
 """Pre-Check's list of requests that go against each other: who is on it, what each side says, what Optimize does."""
 
+import json
 from collections.abc import Mapping
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
-from api.services.opposed_requests import OpposedRequests, answers_to_read, find_opposed_requests
+from api.services.opposed_requests import (
+    OpposedRequests,
+    answers_to_read,
+    find_opposed_requests,
+    typed_in_to_read,
+)
 from bunking.models_v2 import DirectPerson
 from bunking.solver.impossibility import ImpossibilityReport, ImpossibleItem
 
@@ -379,6 +385,31 @@ class TestWords:
         pair = _only(_find(wish, _request("f", TOBIAS, "apart", WALTER, source=FIELD)))
         assert (pair.sides[0].answers[1].day, pair.sides[0].answers[1].text) == (None, "")
 
+    def test_an_older_request_holds_what_is_behind_it_as_text(self) -> None:
+        behind = json.dumps({"merged_sources": [{"source_field": TYPED, "parse_notes": "Mom called"}]})
+        wish = _request("w", TOBIAS, "with", WALTER, source_fields=json.dumps([FORM, TYPED]), metadata=behind)
+        pair = _only(_find(wish, _request("f", TOBIAS, "apart", WALTER, source=FIELD)))
+        assert [a.text for a in pair.sides[0].answers] == ["words of w", "Mom called"]
+
+    def test_staffs_own_merge_leaves_the_typed_words_on_the_request_it_hid(self) -> None:
+        wish = _request("w", TOBIAS, "with", WALTER, source_fields=[FORM, TYPED], metadata={"merged_from": ["t"]})
+        field = _request("f", TOBIAS, "apart", WALTER, source=FIELD)
+        assert typed_in_to_read([wish, field], CAMPERS, _report()) == {"w"}
+        said = _only(_find(wish, field, typed_in={"w": "Mom called"})).sides[0].answers
+        assert [(a.source_field, a.day, a.text) for a in said] == [
+            (FORM, "2026-04-21", "words of w"),
+            (TYPED, None, "Mom called"),
+        ]
+
+    def test_only_such_a_merge_needs_another_read(self) -> None:
+        field = _request("f", TOBIAS, "apart", WALTER, source=FIELD)
+        kept = {"merged_sources": [{"source_field": TYPED, "parse_notes": "Mom called"}]}
+        by_sync = _request("w", TOBIAS, "with", WALTER, source_fields=[FORM, TYPED], metadata=kept)
+        alone = _request("w", TOBIAS, "with", WALTER, source=TYPED)
+        no_pair = _request("w", TOBIAS, "with", STELLAN, source_fields=[FORM, TYPED])
+        for wish in (by_sync, alone, no_pair):
+            assert typed_in_to_read([wish, field], CAMPERS, _report()) == set()
+
 
 class TestOlderAgainstYounger:
     def _age(self, rid: str, way: str, source: str, **more: Any) -> SimpleNamespace:
@@ -400,6 +431,16 @@ class TestOlderAgainstYounger:
             _request("w", TOBIAS, "with", WALTER),
         )
         assert [(c.code, c.friend_first) for c in found.ages] == [("none_counts", True)]
+
+    def test_a_friend_in_a_locked_cabin_does_not_come_first(self) -> None:
+        """A run drops the request about that friend, and then the form's age is what the family asks."""
+        found = _find(
+            self._age("f", "older", FORM),
+            self._age("d", "younger", DROPDOWN),
+            _request("w", TOBIAS, "with", WALTER),
+            locked={WALTER},
+        )
+        assert [(c.code, c.friend_first) for c in found.ages] == [("form_counts", False)]
 
     def test_an_impossible_form_friend_does_not_come_first(self) -> None:
         found = _find(

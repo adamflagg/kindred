@@ -12,7 +12,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from api.constants.filters import NOT_MERGED_AWAY_FILTER
-from api.services.data_fetcher import fetch_pending_requests, fetch_request_answers
+from api.services.data_fetcher import fetch_pending_requests, fetch_request_answers, fetch_typed_in_notes
 from bunking.auth_middleware import AuthUser, get_current_user
 from bunking.models_v2 import DirectBunk, DirectBunkAssignment, DirectBunkRequest, DirectPerson, DirectSolverInput
 from bunking.solver.impossibility import ImpossibilityReport, ImpossibleItem
@@ -129,6 +129,7 @@ def route() -> Iterator[_Route]:
                 "fetch_session_data_v2",
                 "fetch_lock_groups",
                 "fetch_request_answers",
+                "fetch_typed_in_notes",
                 "fetch_pending_requests",
             )
         }
@@ -137,6 +138,7 @@ def route() -> Iterator[_Route]:
         mocks["build_session_context"].return_value = ctx
         mocks["fetch_lock_groups"].return_value = {}
         mocks["fetch_request_answers"].return_value = {}
+        mocks["fetch_typed_in_notes"].return_value = {}
         mocks["fetch_pending_requests"].return_value = []
         yield _Route(TestClient(app), mocks)
 
@@ -183,6 +185,7 @@ def test_a_board_without_any_reads_nothing_more(route: _Route) -> None:
     body = route.post([_row("w", "bunk_with", "bunk_request_form")], scenario="sc1")
     assert body["opposed_requests"] == {"pairs": [], "ages": []}
     route.mocks["fetch_request_answers"].assert_not_awaited()
+    route.mocks["fetch_typed_in_notes"].assert_not_awaited()
     route.mocks["fetch_lock_groups"].assert_not_awaited()
 
 
@@ -198,6 +201,18 @@ def test_note_days_and_the_scenarios_friend_group_are_read(route: _Route) -> Non
     ]
     assert pair["friend_group"] == 2
     assert route.mocks["fetch_request_answers"].await_args.args[0] == {(TOBIAS, "bunking_notes")}
+
+
+def test_what_was_typed_in_behind_a_form_staff_merged_it_into_is_read(route: _Route) -> None:
+    route.mocks["fetch_typed_in_notes"].return_value = {"w": "Mom called"}
+    both = ["bunk_request_form", "manual"]
+    rows = [
+        _row("w", "bunk_with", "bunk_request_form", source_fields=both),
+        _row("f", "not_bunk_with", "staff_not_bunk_with"),
+    ]
+    [pair] = route.post(rows)["opposed_requests"]["pairs"]
+    assert pair["sides"][0]["answers"][1] == {"source_field": "manual", "day": None, "text": "Mom called"}
+    assert route.mocks["fetch_typed_in_notes"].await_args.args[0] == {"w"}
 
 
 def test_the_impossibility_report_stays_as_it_is_and_its_sentence_goes(route: _Route) -> None:
@@ -235,6 +250,30 @@ async def test_the_stored_answers_are_read_by_camper_field_and_year() -> None:
     assert f"requester.cm_id = {TOBIAS}" in wanted["filter"]
     assert f"requester.cm_id = {WALTER}" in wanted["filter"]
     assert wanted["expand"] == "requester"
+    # Campers with several answers each fill more than one page: without an order a row at its edge can be missed.
+    assert wanted["sort"]
+
+
+@pytest.mark.asyncio
+async def test_the_typed_in_notes_are_read_from_the_hidden_requests() -> None:
+    client = MagicMock()
+    client.collection.return_value.get_full_list.return_value = [
+        SimpleNamespace(merged_into="w1", parse_notes="Mom called")
+    ]
+    assert await fetch_typed_in_notes({"w1", "w2"}, client) == {"w1": "Mom called"}
+    assert client.collection.call_args.args == ("bunk_requests",)
+    wanted = client.collection.return_value.get_full_list.call_args.kwargs["query_params"]["filter"]
+    assert wanted == 'source_field = "manual" && (merged_into = "w1" || merged_into = "w2")'
+
+
+def test_a_pending_request_typed_in_by_hand_names_its_camper(route: _Route) -> None:
+    def name(about: int) -> str:
+        row = _row("t", "bunk_with", "manual", requestee_id=about, status="pending")
+        route.mocks["fetch_pending_requests"].return_value = [row]
+        return str(route.post([])["pending_requests"][0]["requested_name"])
+
+    assert name(WALTER) == "Walter Ravenscroft"
+    assert name(99) == ""
 
 
 def test_the_pending_requests_of_the_campers_on_the_board_are_in_the_reply(route: _Route) -> None:

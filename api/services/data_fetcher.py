@@ -34,6 +34,7 @@ from bunking.direct_solver import (
 from bunking.logging_config import get_logger
 from bunking.session_lineage import SessionLineages
 from bunking.solver.constants import DEFAULT_BUNK_CAPACITY
+from bunking.sync.bunk_request_processor.shared.constants import SourceField
 from pocketbase import PocketBase
 
 from ..dependencies import pb
@@ -389,15 +390,28 @@ async def fetch_request_answers(
     found: dict[tuple[int, str], str] = {}
     for campers in batched(sorted({cm_id for cm_id, _ in wanted}), 50, strict=False):
         who = " || ".join(f"requester.cm_id = {int(cm_id)}" for cm_id in campers)
-        rows = await asyncio.to_thread(
-            pb_client.collection(ORIGINAL_BUNK_REQUESTS).get_full_list,
-            query_params={"filter": f"year = {int(year)} && ({who})", "expand": "requester"},
+        rows = await pb_read_all(
+            pb_client.collection(ORIGINAL_BUNK_REQUESTS),
+            {"filter": f"year = {int(year)} && ({who})", "expand": "requester"},
         )
         for row in rows:
             person = (getattr(row, "expand", None) or {}).get("requester")
             key = (getattr(person, "cm_id", 0), getattr(row, "field", ""))
             if key in wanted:
                 found[key] = getattr(row, "content", "") or ""
+    return found
+
+
+async def fetch_typed_in_notes(behind: Collection[str], pb_client: PocketBase) -> dict[str, str]:
+    """What staff wrote down for the requests typed in by hand that were merged into these, by the one they went into."""
+    found: dict[str, str] = {}
+    for ids in batched(sorted(behind), 50, strict=False):
+        into = " || ".join(f'merged_into = "{pb_escape(request_id)}"' for request_id in ids)
+        rows = await pb_read_all(
+            pb_client.collection(BUNK_REQUESTS),
+            {"filter": f'source_field = "{SourceField.MANUAL}" && ({into})'},
+        )
+        found |= {row.merged_into: getattr(row, "parse_notes", "") or "" for row in rows}
     return found
 
 

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useApiWithAuth } from './useApiWithAuth'
 import { pb } from '../lib/pocketbase'
@@ -62,6 +62,8 @@ interface Board {
 }
 
 interface Answer {
+  /** Which opening of the window this is. */
+  opening: number
   results: PreCheckCacheValue
   settled: SettledPair[]
 }
@@ -81,24 +83,36 @@ export function usePreCheck({ sessionCmId, year, scenarioId, lockedBunkCmIds, on
   const newest = useRef(0)
   const isOpen = useRef(false)
   const saves = useRef(0)
+  const openings = useRef(0)
+  // A save can end after the board was changed. What it reads again is the board on screen, not its own.
+  const onScreen = useRef({ sessionCmId, year, scenarioId, lockedBunkCmIds })
+  useEffect(() => {
+    onScreen.current = { sessionCmId, year, scenarioId, lockedBunkCmIds }
+  })
 
   const read = async (): Promise<PreCheckCacheValue | null> => {
     const mine = ++newest.current
+    const board = onScreen.current
     try {
       let results: PreCheckCacheValue
       let before: number
       do {
         before = saves.current
-        results = await solverService.preValidateRequests(sessionCmId, year, fetchWithAuth, {
-          scenarioId,
-          lockedBunkCmIds,
-        })
+        results = await solverService.preValidateRequests(
+          board.sessionCmId,
+          board.year,
+          fetchWithAuth,
+          { scenarioId: board.scenarioId, lockedBunkCmIds: board.lockedBunkCmIds }
+        )
         if (mine !== newest.current) return null
         // A save that ended meanwhile, after its own window was closed, may be missing from this one.
       } while (before !== saves.current)
       // Publish to the shared React Query cache so the post-check modal and
       // SolverDebugPage serve from the same source — see #1441 / #1442 part 2.
-      queryClient.setQueryData<PreCheckCacheValue>(queryKeys.preCheck(sessionCmId, year), results)
+      queryClient.setQueryData<PreCheckCacheValue>(
+        queryKeys.preCheck(board.sessionCmId, board.year),
+        results
+      )
       return results
     } catch (err) {
       if (mine !== newest.current) return null
@@ -114,7 +128,7 @@ export function usePreCheck({ sessionCmId, year, scenarioId, lockedBunkCmIds, on
       if (results) {
         setRecheckFailed(null)
         isOpen.current = true
-        setAnswer({ results, settled: [] })
+        setAnswer({ opening: ++openings.current, results, settled: [] })
       }
     } catch (err) {
       console.error('Pre-validation failed:', err)
@@ -134,6 +148,7 @@ export function usePreCheck({ sessionCmId, year, scenarioId, lockedBunkCmIds, on
       const live = new Set((results.opposed_requests?.pairs ?? []).map(pairKey))
       setRecheckFailed(null)
       setAnswer((shown) => ({
+        opening: openings.current,
         results,
         // One that is still there, or there again, waits for an answer.
         settled: (shown?.settled ?? []).filter(({ pair }) => !live.has(pairKey(pair))),
@@ -159,7 +174,11 @@ export function usePreCheck({ sessionCmId, year, scenarioId, lockedBunkCmIds, on
   }
 
   const save = useMutation({
-    mutationFn: async ({ pair, answer: kept, undo }: SettledPair & { undo: boolean }) => {
+    mutationFn: async ({
+      pair,
+      answer: kept,
+      undo,
+    }: SettledPair & { undo: boolean; opening: number | undefined }) => {
       // All of the pair's requests or none.
       const batch = pb.createBatch()
       for (const side of declinedSides(pair, kept)) {
@@ -176,18 +195,24 @@ export function usePreCheck({ sessionCmId, year, scenarioId, lockedBunkCmIds, on
       }
       await batch.send()
     },
-    onSuccess: (_saved, { undo, ...done }) => {
+    onSuccess: (_saved, { undo, opening, ...done }) => {
       const key = pairKey(done.pair)
       setAnswer((shown) => {
-        if (!shown) return shown
+        // Another window, perhaps on another board: the read below has what was saved.
+        if (shown === null || shown.opening !== opening) return shown
         const pairs = shown.results.opposed_requests?.pairs ?? []
         const others = pairs.filter((pair) => pairKey(pair) !== key)
         const settled = shown.settled.filter(({ pair }) => pairKey(pair) !== key)
-        if (!undo) return { results: withPairs(shown.results, others), settled: [...settled, done] }
+        if (!undo)
+          return {
+            ...shown,
+            results: withPairs(shown.results, others),
+            settled: [...settled, done],
+          }
         const back = pairsShown(others, [...settled, done])
           .filter((row) => !row.done || row.done === done)
           .map((row) => row.pair)
-        return { results: withPairs(shown.results, back), settled }
+        return { ...shown, results: withPairs(shown.results, back), settled }
       })
     },
     onError: (error, { undo }) => {
@@ -225,9 +250,9 @@ export function usePreCheck({ sessionCmId, year, scenarioId, lockedBunkCmIds, on
       settle: (pair, kept) => {
         const waiting = answer?.results.opposed_requests?.pairs ?? []
         const at = pairsShown(waiting, answer?.settled ?? []).findIndex((row) => row.pair === pair)
-        save.mutate({ pair, answer: kept, at, undo: false })
+        save.mutate({ pair, answer: kept, at, undo: false, opening: answer?.opening })
       },
-      undo: (settled) => save.mutate({ ...settled, undo: true }),
+      undo: (settled) => save.mutate({ ...settled, undo: true, opening: answer?.opening }),
       recheck: () => void recheck(),
       savedElsewhere,
       recheckFailed,

@@ -95,8 +95,9 @@ function Address() {
 async function open(...replies: unknown[]) {
   for (const one of replies) mocks.check.mockResolvedValueOnce(one)
   const onFailed = vi.fn()
-  render(
-    <QueryClientProvider client={new QueryClient()}>
+  const queryClient = new QueryClient()
+  const page = (scenarioId: string) => (
+    <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={['/summer/session/2/bunks?year=2026']}>
         <Address />
         <Routes>
@@ -106,7 +107,7 @@ async function open(...replies: unknown[]) {
               <PreValidateRequestsButton
                 sessionCmId={1000001}
                 year={2026}
-                scenarioId="sc1"
+                scenarioId={scenarioId}
                 lockedBunkCmIds={[5]}
                 onFailed={onFailed}
               />
@@ -116,9 +117,10 @@ async function open(...replies: unknown[]) {
       </MemoryRouter>
     </QueryClientProvider>
   )
+  const { rerender } = render(page('sc1'))
   await userEvent.click(screen.getByRole('button', { name: /Pre-Check/ }))
   await screen.findByRole('dialog')
-  return { onFailed }
+  return { onFailed, switchBoard: (scenarioId: string) => rerender(page(scenarioId)) }
 }
 const row = (name: RegExp) => screen.getByRole('group', { name })
 const PAIR = /Tobias Jaramillo and Walter Ravenscroft/
@@ -282,6 +284,41 @@ describe('an answer', () => {
     await act(async () => oldRead(reply([makePair()])))
     expect(await screen.findByText(/Nothing is in the way/)).toBeInTheDocument()
     expect(mocks.check).toHaveBeenCalledTimes(3)
+  })
+})
+
+describe('a save from a window of another board', () => {
+  const boardsRead = () =>
+    mocks.check.mock.calls.map((call) => (call[3] as { scenarioId: string }).scenarioId)
+  const other = makePair({ campers: [TOBIAS, { ...WALTER, cm_id: 13, name: 'Stellan Huckaby' }] })
+
+  it('reads the board on screen again, not its own', async () => {
+    const { switchBoard } = await open(reply([makePair()]), reply([makePair()]))
+    await userEvent.click(within(row(PAIR)).getByRole('button', { name: /Tobias Jaramillo/ }))
+    const late = saved.now
+    await userEvent.click(screen.getByRole('button', { name: /close requests/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+    switchBoard('sc2')
+    mocks.check.mockResolvedValue(reply([other]))
+    await userEvent.click(screen.getByRole('button', { name: /Pre-Check/ }))
+    expect(await screen.findByRole('group', { name: /Stellan Huckaby/ })).toBeVisible()
+    await act(async () => late?.('wish'))
+    expect(boardsRead()).toEqual(['sc1', 'sc1', 'sc2', 'sc2'])
+  })
+
+  it('puts no answer into the list on screen', async () => {
+    let saveEnds = () => {}
+    mocks.send.mockReturnValueOnce(new Promise<void>((done) => (saveEnds = done)))
+    const { switchBoard } = await open(reply([makePair()]))
+    await userEvent.click(within(row(PAIR)).getByRole('button', { name: 'Apart' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+    switchBoard('sc2')
+    mocks.check.mockResolvedValue(reply([other]))
+    await userEvent.click(screen.getByRole('button', { name: /Pre-Check/ }))
+    await screen.findByRole('group', { name: /Stellan Huckaby/ })
+    await act(async () => saveEnds())
+    await waitFor(() => expect(boardsRead()).toEqual(['sc1', 'sc2', 'sc2']))
+    expect(screen.queryByText(/Walter Ravenscroft: Apart\./)).not.toBeInTheDocument()
   })
 })
 

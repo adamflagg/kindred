@@ -62,10 +62,11 @@ from ..services.data_fetcher import (
     fetch_pending_requests,
     fetch_request_answers,
     fetch_session_data_v2,
+    fetch_typed_in_notes,
     prepare_direct_solver_input,
 )
 from ..services.id_cache import IDLookupCache
-from ..services.opposed_requests import OpposedRequests, answers_to_read, find_opposed_requests
+from ..services.opposed_requests import OpposedRequests, answers_to_read, find_opposed_requests, typed_in_to_read
 from ..services.session_context import SessionContext, build_session_context
 from ..services.solver_runner import resolve_locked_bunk_occupants, resolve_session_relation, run_solver_task_v2
 from ..services.summer_assignment_service import DraftWrite, SummerAssignmentService
@@ -464,6 +465,8 @@ async def _opposed_requests(
         return found
     wanted = answers_to_read(rows, board.persons, report)
     answers = await fetch_request_answers(wanted, request.year, pb) if wanted else {}
+    behind = typed_in_to_read(rows, board.persons, report)
+    typed_in = await fetch_typed_in_notes(behind, pb) if behind else {}
     groups = (
         await fetch_lock_groups(request.scenario, request.session_cm_id, request.year, pb, ctx)
         if request.scenario
@@ -475,6 +478,7 @@ async def _opposed_requests(
         board.persons,
         report,
         answers=answers,
+        typed_in=typed_in,
         friend_groups=groups.values(),
         cabin_of={
             a.person_cm_id: cabin_names[a.bunk_cm_id] for a in board.existing_assignments if a.bunk_cm_id in cabin_names
@@ -502,7 +506,9 @@ def _pending_requests(rows: list[Any], board: DirectSolverInput) -> list[dict[st
             "camper": campers[row.requester_id],
             "request_type": row.request_type,
             "source_field": row.source_field or "",
-            "requested_name": getattr(row, "requested_person_name", None) or "",
+            # One typed in by hand names its camper by number only.
+            "requested_name": getattr(row, "requested_person_name", None)
+            or campers.get(row.requestee_id, {}).get("name", ""),
             "wrote": row.original_text or "",
         }
         for row in rows

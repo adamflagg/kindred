@@ -441,6 +441,11 @@ describe('requests still pending', () => {
     expect(shown()).not.toHaveTextContent('Katya')
   })
 
+  it('say "a friend" when nobody is named', () => {
+    open({ pending_requests: [pending({ source_field: 'manual', requested_name: '' })] })
+    expect(shown()).toHaveTextContent('Jasper Delacroix (M) 5th asked for a friend')
+  })
+
   it('open on the Requests tab', async () => {
     open({ pending_requests: four })
     await userEvent.click(screen.getByRole('button', { name: 'Open Pending' }))

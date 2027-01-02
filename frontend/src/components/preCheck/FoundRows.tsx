@@ -181,7 +181,10 @@ const MOST = 70
 
 function pendingWords({ request_type, requested_name, wrote }: PendingRequest): [string, string] {
   if (request_type !== 'age_preference')
-    return [request_type === 'not_bunk_with' ? 'not with' : 'asked for', requested_name]
+    return [
+      request_type === 'not_bunk_with' ? 'not with' : 'asked for',
+      requested_name || 'a friend',
+    ]
   const words = flat(wrote)
   return ['an age:', `“${words.length > MOST ? `${words.slice(0, MOST - 2)}...` : words}”`]
 }

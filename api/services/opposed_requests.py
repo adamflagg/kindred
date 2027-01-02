@@ -14,6 +14,7 @@ from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
+from types import MappingProxyType
 from typing import Any
 
 from bunking.camp_time import pacific_day
@@ -33,6 +34,8 @@ _ORDER = ("hard_apart", "neither", "one_of_two", "likely_together", "likely_apar
 # What the Create window stores as the note when staff wrote none (CreateRequestModal.tsx).
 _NO_NOTE = "Created through admin interface"
 _STAMP = re.compile(r"([A-Za-z]{3})[a-z]*\s+(\d{1,2})\s+(\d{4})(?:\s+(\d{1,2}:\d{2}[AP]M))?")
+
+_NONE: Mapping[str, str] = MappingProxyType({})
 
 # (the camper asked about, the field): one answer as CampMinder holds it.
 AnswerKey = tuple[int, str]
@@ -104,15 +107,20 @@ class OpposedRequests:
     ages: list[OpposedAges] = field(default_factory=list)
 
 
+def _decoded(value: Any) -> Any:
+    """What a JSON column holds. Older rows have it as text."""
+    if not isinstance(value, str):
+        return value
+    try:
+        return json.loads(value)
+    except ValueError:
+        return None
+
+
 def _fields(row: Any) -> list[str]:
     """Every field the request stands for, its own first. Only a merged request has the list."""
     own = row.source_field or ""
-    behind = getattr(row, "source_fields", None) or []
-    if isinstance(behind, str):  # older rows hold the list as text
-        try:
-            behind = json.loads(behind)
-        except ValueError:
-            behind = []
+    behind = _decoded(getattr(row, "source_fields", None)) or []
     return [own, *(name for name in behind if name != own)]
 
 
@@ -163,6 +171,23 @@ def answers_to_read(
     }
 
 
+def _typed_in_behind(row: Any) -> dict[str, Any] | None:
+    """What the sync kept of a request typed in by hand that it put behind this one."""
+    behind = (_decoded(getattr(row, "metadata", None)) or {}).get("merged_sources") or []
+    return next((source for source in behind if source.get("source_field") == SourceField.MANUAL), None)
+
+
+def typed_in_to_read(requests: Iterable[Any], persons: Sequence[DirectPerson], report: ImpossibilityReport) -> set[str]:
+    """The requests of a pair that staff merged a typed-in one into: what was written down stands on that one alone."""
+    pairs = _opposed_pairs(_in_force(requests, report), {p.campminder_person_id for p in persons})
+    return {
+        row.id
+        for pair in pairs
+        for row in pair
+        if SourceField.MANUAL in _fields(row)[1:] and _typed_in_behind(row) is None
+    }
+
+
 def _written(stamp: str | None) -> datetime | None:
     """When staff wrote a note line. The stamp is camp time already."""
     found = _STAMP.search(stamp or "")
@@ -192,20 +217,17 @@ def _note_lines(name: str, note: str) -> list[Answer]:
     return [Answer(name, when.date().isoformat() if when else None, text) for when, text in lines]
 
 
-def _typed_in_words(row: Any) -> str:
-    """What staff wrote down when they typed in what a family told them. The request's own text is only the app's.
-
-    The sync leaves the words of a request it put behind this one in ``merged_sources``.
-    """
+def _typed_in_words(row: Any, typed_in: Mapping[str, str]) -> str:
+    """What staff wrote down when they typed in what a family told them. The request's own text is only the app's."""
     if row.source_field == SourceField.MANUAL:
         note = getattr(row, "parse_notes", None)
     else:
-        behind = (getattr(row, "metadata", None) or {}).get("merged_sources") or []
-        note = next((s.get("parse_notes") for s in behind if s.get("source_field") == SourceField.MANUAL), None)
+        behind = _typed_in_behind(row)
+        note = behind.get("parse_notes") if behind else typed_in.get(row.id)
     return "" if not note or note == _NO_NOTE else note
 
 
-def _answers(row: Any, stored: Mapping[AnswerKey, str]) -> list[Answer]:
+def _answers(row: Any, stored: Mapping[AnswerKey, str], typed_in: Mapping[str, str]) -> list[Answer]:
     own = row.source_field or ""
     made = pacific_day(row.created)
     words = row.original_text or getattr(row, "source_fragment", None) or ""
@@ -219,14 +241,16 @@ def _answers(row: Any, stored: Mapping[AnswerKey, str]) -> list[Answer]:
         elif name == SourceField.MANUAL:
             # Behind another request its own day is not known here.
             day = made.isoformat() if made and name == own else None
-            found.append(Answer(name, day, _typed_in_words(row)))
+            found.append(Answer(name, day, _typed_in_words(row, typed_in)))
         else:
             found.append(Answer(name, made.isoformat() if made else None, kept or instead))
     # Two notes behind one request: by day, whichever field a line stands in.
     return found + sorted(notes, key=lambda line: line.day or "", reverse=True)
 
 
-def _side(row: Any, stored: Mapping[AnswerKey, str], unused: Collection[str]) -> Side:
+def _side(
+    row: Any, stored: Mapping[AnswerKey, str], unused: Collection[str], typed_in: Mapping[str, str] = _NONE
+) -> Side:
     return Side(
         request_id=row.id,
         requester_cm_id=row.requester_id,
@@ -236,7 +260,7 @@ def _side(row: Any, stored: Mapping[AnswerKey, str], unused: Collection[str]) ->
         source_fields=_fields(row),
         direction=getattr(row, "age_preference_target", None) or None,
         fragment=getattr(row, "source_fragment", None) or None,
-        answers=_answers(row, stored),
+        answers=_answers(row, stored, typed_in),
         unused=row.id in unused,
         staff_touched=bool(getattr(row, "staff_touched", False)),
     )
@@ -280,6 +304,7 @@ def find_opposed_requests(
     report: ImpossibilityReport,
     *,
     answers: Mapping[AnswerKey, str],
+    typed_in: Mapping[str, str] = _NONE,
     friend_groups: Iterable[Collection[int]] = (),
     cabin_of: Mapping[int, str] | None = None,
     locked: Collection[int] = (),
@@ -288,8 +313,9 @@ def find_opposed_requests(
     """One entry per pair of campers, however many requests, and one per camper asked older and younger.
 
     ``requests`` are the raw request rows of the board. ``report`` is the whole one, before
-    `filter_immaterial_requests`. ``answers`` holds what `answers_to_read` names, ``locked`` the campers in locked cabins,
-    ``all_gender`` those in an all-gender session.
+    `filter_immaterial_requests`. ``answers`` holds what `answers_to_read` names, ``typed_in`` what staff wrote
+    down for those of `typed_in_to_read`, ``locked`` the campers in locked cabins, ``all_gender`` those in an all-gender
+    session.
     """
     roster = {p.campminder_person_id: p for p in persons}
     cabins = cabin_of or {}
@@ -311,7 +337,9 @@ def find_opposed_requests(
         pairs.append(
             OpposedPair(
                 campers=campers,
-                sides=[_side(row, answers, unused) for row in sorted(pair, key=lambda r: r.request_type == APART)],
+                sides=[
+                    _side(row, answers, unused, typed_in) for row in sorted(pair, key=lambda r: r.request_type == APART)
+                ],
                 code=_pair_code(pair, unused, locked),
                 to_settle=any(set(_fields(row)) - _NOTES for row in pair if row.request_type == APART),
                 friend_group=next((len(group) for group in groups if both <= group), None),
@@ -321,7 +349,9 @@ def find_opposed_requests(
 
     by_person: defaultdict[int, list[Any]] = defaultdict(list)
     for row in requests:
-        by_person[row.requester_id].append(row)
+        # A run drops every request about a camper in a locked cabin, so such a friend does not come before an age.
+        if row.requester_id not in locked and row.requestee_id not in locked:
+            by_person[row.requester_id].append(row)
     material = compute_material_request_ids(by_person, {item.request_id for item in report.flat})
     ages: list[OpposedAges] = []
     for mine in _opposed_ages(rows, roster):
