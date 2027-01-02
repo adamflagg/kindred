@@ -288,6 +288,20 @@ export const debugService = {
   },
 
   /**
+   * The answers the server is reading now, whoever asked for it
+   */
+  async answersReadNow(
+    fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>
+  ): Promise<string[]> {
+    const response = await fetchWithAuth(`${API_BASE}/parse-phase1-only`)
+    if (!response.ok) {
+      throw new ApiError('Failed to ask which answers are being read', response.status)
+    }
+    const data: { original_request_ids: string[] } = await response.json()
+    return data.original_request_ids
+  },
+
+  /**
    * Clear parse analysis results (with optional scoped filters)
    */
   async clearParseAnalysis(

@@ -2,10 +2,13 @@
  * React Query hooks for debug parse analysis
  */
 
+import { useEffect } from 'react'
 import { useIsMutating, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useApiWithAuth } from './useApiWithAuth'
 import { queryKeys, userDataOptions } from '../utils/queryKeys'
+import { isRefusal } from '../utils/queryRetry'
 import { debugService } from '../services/debug'
+import type { QueryClient } from '@tanstack/react-query'
 import type {
   GroupedRequestsFilters,
   ScopedClearFilters,
@@ -31,14 +34,35 @@ export function useParseResultsBatchDual(originalRequestIds: string[]) {
 }
 
 const PARSE_PHASE1 = ['parse-phase1-only']
+const READ_NOW = ['parse-phase1-read-now']
+const ASK_AGAIN_MS = 5_000
+const NONE: string[] = []
 
 /**
- * Hook to run Phase 1 parsing on selected requests. `isPending` while any run goes on, also one
- * that an earlier visit to the page started.
+ * Hook to run Phase 1 parsing on selected requests. `isPending` while any run goes on: one of this page, one that
+ * an earlier visit to it started, or one the server still reads after the connection broke (`serverReads`).
  */
 export function useParsePhase1Only() {
-  const { fetchWithAuth } = useApiWithAuth()
+  const { fetchWithAuth, isAuthenticated } = useApiWithAuth()
   const queryClient = useQueryClient()
+
+  // Asked on opening the page, after each run, and again and again while the answer can change by itself
+  const server = useQuery({
+    queryKey: READ_NOW,
+    queryFn: () => debugService.answersReadNow(fetchWithAuth),
+    enabled: isAuthenticated,
+    staleTime: 0,
+    // A failed run asks it after the page is gone too, however long that run took
+    gcTime: Infinity,
+    // Offline it must fail, not wait with the last answer still up
+    networkMode: 'always',
+    refetchInterval: ({ state }) =>
+      (state.error && !isRefusal(state.error)) || state.data?.length ? ASK_AGAIN_MS : false,
+  })
+  const serverReads = server.data ?? NONE
+  // While it asks again after a first failure, the error itself is gone
+  const cannotAsk = !server.isSuccess && server.errorUpdateCount > 0
+
   // From the cache, not the mutation: that one knows only the run started last
   const running = useIsMutating({ mutationKey: PARSE_PHASE1 })
 
@@ -48,16 +72,45 @@ export function useParsePhase1Only() {
       debugService.parsePhase1Only(request, fetchWithAuth),
     // After a failure too: what was read before it is saved
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: ['parse-analysis'] })
-      void queryClient.invalidateQueries({ queryKey: ['grouped-requests'] })
-      void queryClient.invalidateQueries({
-        queryKey: ['parse-result-with-fallback'],
-      })
-      void queryClient.invalidateQueries({ queryKey: ['parse-results-batch'] })
-      void queryClient.invalidateQueries({ queryKey: ['parse-results-batch-dual'] })
+      refreshResults(queryClient)
+      // The run counts as going on until this is known: a broken connection does not stop the server
+      return queryClient.refetchQueries({ queryKey: READ_NOW })
     },
   })
-  return { ...mutation, isPending: running > 0 }
+
+  // A run this page did not see end: what it saved shows once the server is done, or can be asked again
+  const unseen = running === 0 && (serverReads.length > 0 || cannotAsk)
+  useEffect(() => {
+    if (!unseen) return
+    return () => refreshResults(queryClient)
+  }, [unseen, queryClient])
+
+  return {
+    ...mutation,
+    isPending: running > 0 || serverReads.length > 0,
+    serverReads,
+    unseen,
+    cannotAsk,
+    askServer: () => void server.refetch(),
+    /** As of now, for a click or a run that took its time: whether the server reads any of these, or can't say. */
+    mayStillRead: (ids?: string[]) => {
+      const state = queryClient.getQueryState<string[]>(READ_NOW)
+      const reads = state?.data ?? NONE
+      return (
+        state?.status === 'error' || (ids?.some((id) => reads.includes(id)) ?? reads.length > 0)
+      )
+    },
+  }
+}
+
+function refreshResults(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: ['parse-analysis'] })
+  void queryClient.invalidateQueries({ queryKey: ['grouped-requests'] })
+  void queryClient.invalidateQueries({
+    queryKey: ['parse-result-with-fallback'],
+  })
+  void queryClient.invalidateQueries({ queryKey: ['parse-results-batch'] })
+  void queryClient.invalidateQueries({ queryKey: ['parse-results-batch-dual'] })
 }
 
 /**

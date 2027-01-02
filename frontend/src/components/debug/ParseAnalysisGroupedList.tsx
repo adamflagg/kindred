@@ -23,6 +23,8 @@ interface ParseAnalysisGroupedListProps {
   isLoading: boolean
   reparsingCmIds: Set<number>
   clearingCmIds: Set<number>
+  /** See `ParseAnalysisFilters`. */
+  locked?: boolean
   onReparseCamper: (cmId: number) => void
   onClearCamper: (cmId: number) => void
   searchQuery: string
@@ -69,6 +71,7 @@ export function ParseAnalysisGroupedList({
   isLoading,
   reparsingCmIds,
   clearingCmIds,
+  locked = false,
   onReparseCamper,
   onClearCamper,
   searchQuery,
@@ -123,7 +126,7 @@ export function ParseAnalysisGroupedList({
                     {hasDebugResults && (
                       <button
                         onClick={() => onClearCamper(camper.requester_cm_id)}
-                        disabled={isClearing || isReparsing}
+                        disabled={isClearing || isReparsing || locked}
                         className={KIT_GLYPH_BTN_DANGER}
                         title="Clear debug results"
                       >
@@ -133,7 +136,7 @@ export function ParseAnalysisGroupedList({
                     {/* Reparse button */}
                     <button
                       onClick={() => onReparseCamper(camper.requester_cm_id)}
-                      disabled={isReparsing || isClearing}
+                      disabled={isReparsing || isClearing || locked}
                       className={KIT_GLYPH_BTN}
                       title="Reparse visible fields"
                     >

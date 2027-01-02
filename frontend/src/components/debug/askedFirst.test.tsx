@@ -14,6 +14,7 @@ import { PromptEditorTab } from './PromptEditorTab'
 const PROMPT = { name: 'parse_requests', filename: 'parse_requests.md', modified_at: '2026-01-05' }
 const ANSWERS: Record<string, unknown> = {
   'requests-grouped': { items: [], total: 0 },
+  'parse-phase1-only': { original_request_ids: [] },
   camp_sessions: {
     items: [
       { id: 's1', cm_id: 1000001, name: 'Session 2', session_type: 'main' },

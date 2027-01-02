@@ -15,7 +15,8 @@ const AWAY: readonly unknown[] = [502, 503, 504]
  * season. A build that fails is a 500, which is still final, and a second request now joins a build already in flight
  * (api/services/aid_season_cache.py).
  *
- * One read is asked again after this rule gives up, by a poll: the season (hooks/useSyncStatusAPI.ts).
+ * Two reads are asked again after this rule gives up, by a poll: the season (hooks/useSyncStatusAPI.ts) and which answers
+ * the server is reading (hooks/useParseAnalysis.ts).
  */
 export function retryRead(failureCount: number, error: Error): boolean {
   if (failureCount > 0) return false

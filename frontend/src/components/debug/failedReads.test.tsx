@@ -54,6 +54,7 @@ beforeEach(() => {
   server.answers = {
     'requests-grouped': { items: [CAMPER], total: 1 },
     'parse-results-batch': [null],
+    'parse-phase1-only': { original_request_ids: [] },
     'prompts/parse_requests': { ...PROMPT, content: 'You read requests.' },
     prompts: { prompts: [PROMPT] },
   }

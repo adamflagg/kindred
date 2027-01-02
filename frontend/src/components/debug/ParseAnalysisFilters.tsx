@@ -32,6 +32,8 @@ interface ParseAnalysisFiltersProps {
   onClearAll: () => void
   isReparsing: boolean
   isClearing: boolean
+  /** Nothing may be reparsed or cleared now, whether or not a run is known. */
+  locked?: boolean
   selectedCount: number
 }
 
@@ -54,6 +56,7 @@ export function ParseAnalysisFilters({
   onClearAll,
   isReparsing,
   isClearing,
+  locked = false,
   selectedCount,
 }: ParseAnalysisFiltersProps) {
   return (
@@ -101,7 +104,7 @@ export function ParseAnalysisFilters({
           {/* Reparse selected button */}
           <button
             onClick={onReparseSelected}
-            disabled={isReparsing || selectedCount === 0}
+            disabled={isReparsing || locked || selectedCount === 0}
             className={KIT_BTN}
           >
             {isReparsing ? (
@@ -120,7 +123,8 @@ export function ParseAnalysisFilters({
           {/* Clear all button */}
           <button
             onClick={onClearAll}
-            disabled={isClearing}
+            // A run saves as it goes: a Clear would delete that too
+            disabled={isClearing || isReparsing || locked}
             className={KIT_BTN_DANGER2}
             title="Clear all parse analysis results"
           >
