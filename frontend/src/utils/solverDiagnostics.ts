@@ -27,7 +27,7 @@ function namesOn(board: readonly NamedCamper[]) {
 
 const byName = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true })
 
-/** The staff keep-aparts a run did not keep, by name and in cabin order. */
+/** The keep-aparts a run did not keep, by name and in cabin order. */
 export function nameBrokenKeepAparts(
   raw: readonly BrokenStaffSeparationRaw[] = [],
   board: readonly NamedCamper[]
@@ -37,6 +37,7 @@ export function nameBrokenKeepAparts(
     .map((pair): BrokenKeepApart => ({
       names: [full(pair.subject_cm), full(pair.target_cm)],
       cabin: pair.bunk_name,
+      ...(pair.asked_by_family && { askedByFamily: true }),
       ...(pair.protected_camper_cm !== null && {
         gaveWayFor: (first(pair.subject_cm) === first(pair.target_cm) ? full : first)(
           pair.protected_camper_cm

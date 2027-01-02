@@ -22,7 +22,7 @@ import type {
   SatisfactionEntry,
 } from '../../types/satisfaction'
 import type { BunkRequestsResponse, PersonsResponse } from '../../types/pocketbase-types'
-import { SourceField } from '../../types/sourceField'
+import { isFamilysWords } from '../../utils/sourceFromField'
 import { Card } from '../../kit/CardSurface'
 import { FailedLine } from '../../kit/QueryGuard'
 import { StateLine } from '../../kit/States'
@@ -128,7 +128,7 @@ export function BunkingStatusPanel({
   )
 
   // Used for both the summary slices and the row partition so material parent
-  // age prefs (source_field='bunk_request_form') and staff age prefs (source='staff')
+  // age prefs (the form's, or typed in by hand) and staff age prefs (source='staff')
   // contribute to "X/Y met" instead of only rendering as rows below.
   const summaryRequests = useMemo(
     () => [...personRequests, ...resolvedAgePrefs],
@@ -168,9 +168,7 @@ export function BunkingStatusPanel({
     staff.total === 0
   const materialParent = useMemo(() => {
     if (!aggregatorEmpty) return centralizedMaterialParent
-    const bunkWithRows = summaryRequests.filter(
-      (r) => r.source_field === SourceField.BUNK_REQUEST_FORM
-    )
+    const bunkWithRows = summaryRequests.filter((r) => isFamilysWords(r.source_field))
     if (bunkWithRows.length === 0) return centralizedMaterialParent
     const satisfied = bunkWithRows.filter(
       (r) => getRequestSatisfaction(r.id).satisfied === true

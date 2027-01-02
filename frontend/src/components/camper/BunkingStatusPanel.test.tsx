@@ -529,7 +529,7 @@ describe('BunkingStatusPanel — #1172 source_field/source fallback when /api/sa
       makeRequest({
         id: 'p2',
         request_type: 'bunk_with',
-        source_field: SourceField.BUNK_REQUEST_FORM,
+        source_field: SourceField.MANUAL, // the family told us
         requestedPersonName: 'Olivia Chen',
       }),
     ]

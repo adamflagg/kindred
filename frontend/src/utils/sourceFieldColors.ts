@@ -3,6 +3,7 @@ import type { ChipTone } from '../kit/chipLooks'
 
 const SOURCE_FIELD_TONES: Record<string, ChipTone> = {
   bunk_request_form: 'ok',
+  manual: 'ok',
   staff_not_bunk_with: 'red',
   bunking_notes: 'amber',
   internal_notes: 'purple',

@@ -782,6 +782,27 @@ describe('PostValidationResultsModal — PDF export button (TG-5)', () => {
 })
 
 describe('PostValidationResultsModal — Details by request source order', () => {
+  it.each([
+    [2, ['Bunk Request Form', 'Family told us']],
+    [0, ['Bunk Request Form']],
+  ])('with %i typed in by hand, lists them under the form', async (total, rows) => {
+    const field_stats = {
+      share_bunk_with: { total: 10, satisfied: 8, satisfaction_rate: 0.8 },
+      manual: { total, satisfied: total, satisfaction_rate: total && 1 },
+    }
+    render(
+      <PostValidationResultsModal
+        sessionCmId={1000001}
+        isOpen={true}
+        onClose={() => {}}
+        results={makeResults(makeStats({ field_stats }))}
+      />
+    )
+    await userEvent.click(screen.getByText(/details by request source/i))
+    const labels = screen.getAllByText(/Bunk Request Form|Family told us/)
+    expect(labels.map((el) => el.textContent)).toEqual(rows)
+  })
+
   it('renders source-field rows in fixed backend order, not by count', async () => {
     const stats = makeStats({
       field_stats: {

@@ -10,6 +10,7 @@ import { sourceFieldTone } from './sourceFieldColors'
 describe('sourceFieldTone', () => {
   it.each([
     ['bunk_request_form', 'ok'],
+    ['manual', 'ok'],
     ['staff_not_bunk_with', 'red'],
     ['bunking_notes', 'amber'],
     ['internal_notes', 'purple'],

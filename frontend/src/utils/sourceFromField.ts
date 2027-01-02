@@ -10,6 +10,8 @@
  * by hand (CreateRequestModal): it is the family's, never staff's.
  */
 
+import { SourceField } from '../types/sourceField'
+
 type RequestSource = 'family' | 'staff'
 
 const SOURCE_FIELD_MAP: Readonly<Record<string, RequestSource>> = {
@@ -20,6 +22,13 @@ const SOURCE_FIELD_MAP: Readonly<Record<string, RequestSource>> = {
   internal_notes: 'staff',
   manual: 'family',
 }
+
+/**
+ * Whether it is the family's own words, on the form or typed in by hand: what counts as a material parent request
+ * (`is_material_parent_request` in Python). The dropdown is the family's too, but is not counted.
+ */
+export const isFamilysWords = (sourceField: string | null | undefined): boolean =>
+  sourceField === SourceField.BUNK_REQUEST_FORM || sourceField === SourceField.MANUAL
 
 /**
  * Derive RequestSource from a source_field value.

@@ -455,6 +455,7 @@ const GRADE_COLORS = [
 // Iteration order must be stable and independent of per-field totals.
 const SOURCE_FIELD_ORDER = [
   'share_bunk_with',
+  'manual',
   'do_not_share_with',
   'bunking_notes',
   'internal_notes',
@@ -1340,6 +1341,8 @@ export function PostCheckContents({
                   {SOURCE_FIELD_ORDER.map((fieldName) => {
                     const stats = statistics.field_stats[fieldName]
                     if (!stats) return null
+                    // Seldom any, and not a question every family answers.
+                    if (fieldName === 'manual' && stats.total === 0) return null
                     return (
                       <div
                         key={fieldName}

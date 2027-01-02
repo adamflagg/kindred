@@ -57,13 +57,18 @@ export interface ResolvedParentSeparationYield {
   protectedCamperName: string
 }
 
-/** Two campers staff asked to keep apart who share a cabin in the finished plan. */
+/** Two campers staff, or a family on the phone, asked to keep apart who share a cabin in the finished plan. */
 export interface BrokenKeepApart {
   names: [string, string]
   cabin: string
   /** Who gets a family request because the keep-apart gave way: a first name, or the full one if the pair share it. */
   gaveWayFor?: string
+  /** The family asked for it, not staff. */
+  askedByFamily?: boolean
 }
+
+const keepApartWords = (pairs: readonly BrokenKeepApart[]) =>
+  plural(pairs.length, pairs.some((p) => p.askedByFamily) ? 'keep-apart' : 'staff keep-apart')
 
 export interface CamperInCabin {
   name: string
@@ -325,7 +330,7 @@ function RunNotices({ stats }: { stats: SolverResultStats }) {
       )}
       {keepAparts.length > 0 && (
         <Notice
-          title={`${plural(keepAparts.length, 'staff keep-apart')} not kept`}
+          title={`${keepApartWords(keepAparts)} not kept`}
           why="The solver found no plan that meets every staff and family request, so it put these pairs in one cabin."
           next="To fix one, move a camper on the board."
         >
@@ -414,7 +419,8 @@ export default function SolverProgressModal({
   const isComplete = phase === 'completed'
   const isFailed = phase === 'failed'
   const cancelled = isFailed && saysCancelled(errorMessage)
-  const brokenKeepAparts = isComplete ? (stats?.staff_keep_aparts_broken?.length ?? 0) : 0
+  const brokenPairs = (isComplete ? stats?.staff_keep_aparts_broken : undefined) ?? []
+  const brokenKeepAparts = brokenPairs.length
 
   const Mark = brokenKeepAparts > 0 ? AlertTriangle : config.icon
 
@@ -422,7 +428,7 @@ export default function SolverProgressModal({
   if (cancelled) sublabel = 'Nothing was changed'
   else if (isFailed && saveFailed) sublabel = 'Problem saving the results'
   if (brokenKeepAparts > 0)
-    sublabel = `Saved, but ${plural(brokenKeepAparts, 'staff keep-apart')} ${brokenKeepAparts === 1 ? 'was' : 'were'} not kept.`
+    sublabel = `Saved, but ${keepApartWords(brokenPairs)} ${brokenKeepAparts === 1 ? 'was' : 'were'} not kept.`
 
   // Calculate progress percentage based on elapsed time and phase
   const progressPercent = isInProgress

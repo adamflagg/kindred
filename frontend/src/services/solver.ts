@@ -144,13 +144,15 @@ export interface ParentNbwYieldRaw {
   protected_camper_cm: number
 }
 
-/** A staff "keep apart" the finished cabins do not keep, in stats.request_validation. Campers are cm_ids. */
+/** A "keep apart", staff's or one a family told us, that the finished cabins do not keep, in stats.request_validation. Campers are cm_ids. */
 export interface BrokenStaffSeparationRaw {
   subject_cm: number
   target_cm: number
   bunk_name: string
   /** Who gets a family request because it gave way; null when the fallback simply broke it. */
   protected_camper_cm: number | null
+  /** Only the family asked for it, not staff. */
+  asked_by_family?: boolean
 }
 
 /** A camper with a family request the solver could have met, and none was. */

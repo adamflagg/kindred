@@ -70,6 +70,12 @@ describe('naming what a run set aside', () => {
     ])
   })
 
+  it('says when a family asked for it, not staff', () => {
+    const pair = { subject_cm: 1, target_cm: 5, bunk_name: 'G-2', protected_camper_cm: null }
+    const named = nameBrokenKeepAparts([{ ...pair, asked_by_family: true }, pair], CAMPERS)
+    expect(named.map((p) => p.askedByFamily)).toEqual([true, undefined])
+  })
+
   it('gives the full name of who it gave way for when both have the same first name', () => {
     const raw = [{ subject_cm: 1, target_cm: 5, bunk_name: 'G-2', protected_camper_cm: 5 }]
     const board = [...CAMPERS, { person_cm_id: 5, first_name: 'Pilar', last_name: 'Rook' }]

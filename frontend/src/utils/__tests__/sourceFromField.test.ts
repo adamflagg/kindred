@@ -32,8 +32,8 @@ describe('safeSourceFromField', () => {
       expect(safeSourceFromField('internal_notes')).toBe('staff')
     })
 
-    it('maps manual to staff', () => {
-      expect(safeSourceFromField('manual')).toBe('staff')
+    it('maps manual to family: it is what the family told us, typed in by hand', () => {
+      expect(safeSourceFromField('manual')).toBe('family')
     })
   })
 
@@ -44,7 +44,7 @@ describe('safeSourceFromField', () => {
       ['staff_not_bunk_with', 'staff'],
       ['bunking_notes', 'staff'],
       ['internal_notes', 'staff'],
-      ['manual', 'staff'],
+      ['manual', 'family'],
     ]
 
     it.each(CASES)('safeSourceFromField(%s) === %s', (field, expected) => {
