@@ -115,6 +115,8 @@ async def update_friend_group(
         return await _service().update_group(group_id, request, user.email)
     except FriendGroupNotFoundError as exc:
         raise _group_404(group_id) from exc
+    except SessionNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @router.delete("/{group_id}", response_model=FriendGroupDeleteResponse)
@@ -127,3 +129,5 @@ async def delete_friend_group(
         return await _service().delete_group(group_id)
     except FriendGroupNotFoundError as exc:
         raise _group_404(group_id) from exc
+    except SessionNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc

@@ -262,3 +262,156 @@ async def test_jotform_leaves_a_cancelled_weekend_out(scratch_pocketbase: Scratc
     assert await jotform.build_queue(2026, session_cm_id=weekend.cm_id) == own
     stored: Any = weekend.pb.collection("jotform_submissions").get_one(filing)
     assert stored.match_status == "unmatched"
+
+
+# What an open weekend board can send, (method, path, body). Refused, every one, while the weekend is cancelled: what a
+# delete takes would not come back with the mark off.
+_OWN_TABLES = (
+    "lodging_assignments",
+    "lodging_assignments_draft",
+    "lodging_availability",
+    "lodging_friend_groups",
+    "lodging_friend_group_members",
+    "lodging_slot_merges",
+    "lodging_write_ins",
+    "lodging_write_ins_draft",
+    "lodging_write_in_pushes",
+    "jotform_forms",
+    "jotform_submissions",
+    "saved_scenarios",
+    "subject_notes",
+)
+# The rest of these routers' writes: a weekend board sends none of them.
+_NOT_FROM_A_WEEKEND_BOARD = {
+    # Renaming and deleting a scenario go to PocketBase (pocketbase/rbac/cancelled_session_guard.go).
+    ("PUT", "/api/scenarios/{scenario_id}"),
+    ("DELETE", "/api/scenarios/{scenario_id}"),
+    # Summer's cabins.
+    ("PUT", "/api/scenarios/{scenario_id}/assignments"),
+    ("PUT", "/api/scenarios/{scenario_id}/assignments/batch"),
+}
+
+
+async def test_an_open_board_changes_nothing_on_a_cancelled_weekend(
+    scratch_pocketbase: ScratchPocketBase, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from fastapi import FastAPI
+    from fastapi.routing import APIRoute
+    from fastapi.testclient import TestClient
+
+    from api.routers import jotform, lodging, lodging_friend_groups, scenarios, subject_notes
+    from bunking.auth_middleware import AuthUser, get_current_user
+    from bunking.rbac.permissions import Permission
+    from tests.integration.pocketbase.weekend import adult_weekend
+
+    weekend = adult_weekend(scratch_pocketbase)
+    routers = (jotform, lodging, lodging_friend_groups, scenarios, subject_notes)
+    app = FastAPI()
+    for module in routers:
+        monkeypatch.setattr(module, "pb", weekend.pb)
+        app.include_router(module.router)
+    user = AuthUser(username="staff", email="staff@example.com", display_name="Staff", groups=[], is_admin=False)
+    user.permissions = {Permission.BUNKING_MANAGE}
+    app.dependency_overrides[get_current_user] = lambda: user
+    board = TestClient(app)
+
+    guests = [party.person_cm_id for party in (await weekend.roster()).parties if party.person_cm_id]
+    group = await weekend.group(2100901, 2100902)
+    weekend.write_in("aspen", "Greta Nakagawa", scenario=True)
+    pushed = (await weekend.push()).push_id
+    form = weekend.create(
+        "jotform_forms", year=2026, session_cm_id=weekend.cm_id, form_id="240000000000002", field_map={}, enabled=True
+    )
+    for number, status in ((2, "unmatched"), (3, "staff")):
+        weekend.create(
+            "jotform_submissions",
+            year=2026,
+            session_cm_id=weekend.cm_id,
+            form=form,
+            submission_id=f"600000000000000000{number}",
+            jotform_status="ACTIVE",
+            match_status=status,
+            person_cm_id=guests[0] if status == "staff" else 0,
+            submitted_at="2026-05-01 12:00:00.000Z",
+        )
+    here = {"year": 2026, "session_cm_id": weekend.cm_id}
+    plan = {**here, "scenario": weekend.scenario}
+    guest = {"grain": "person", "person_cm_id": guests[0]}
+    note = {"subject_kind": "person", "subject_cm_id": guests[0], **plan}
+    cedar, fern, aspen = (weekend.units[name] for name in ("cedar", "fern", "aspen"))
+    assert board.put("/api/subject-notes", json={**note, "body": "Arrives late"}).status_code == 200
+    waiting, linked = (f"/api/jotform/submissions/600000000000000000{number}" for number in (2, 3))
+    writes: dict[tuple[str, str], tuple[str, Any]] = {
+        ("PATCH", "/api/lodging/friend-groups/{group_id}"): (
+            f"/api/lodging/friend-groups/{group}",
+            {"household_cm_ids": [2100901, 2100903]},
+        ),
+        ("DELETE", "/api/lodging/friend-groups/{group_id}"): (f"/api/lodging/friend-groups/{group}", None),
+        ("POST", "/api/lodging/friend-groups"): (
+            "/api/lodging/friend-groups",
+            {**here, "name": "New", "color": "#22c55e", "household_cm_ids": [2100904, 2100905]},
+        ),
+        ("POST", "/api/lodging/placements"): ("/api/lodging/placements", {**plan, **guest, "unit_ids": [cedar]}),
+        ("DELETE", "/api/lodging/placements"): ("/api/lodging/placements", {**plan, **guest}),
+        ("POST", "/api/lodging/swap"): ("/api/lodging/swap", {**plan, "unit_id": aspen, "with_unit_id": fern}),
+        ("POST", "/api/lodging/placements/copy"): ("/api/lodging/placements/copy", plan),
+        ("PUT", "/api/lodging/availability"): ("/api/lodging/availability", {**here, "unit_id": aspen}),
+        ("DELETE", "/api/lodging/write-ins"): (
+            "/api/lodging/write-ins",
+            {**here, "unit_id": aspen, "occupant_name": "Greta Nakagawa"},
+        ),
+        ("PUT", "/api/lodging/merge"): ("/api/lodging/merge", {**here, "unit_id": cedar, "combined": True}),
+        ("POST", "/api/lodging/push"): ("/api/lodging/push", {**plan, "digest": "any"}),
+        ("POST", "/api/lodging/push/{push_id}/unpush"): (
+            f"/api/lodging/push/{pushed}/unpush?year=2026&session_cm_id={weekend.cm_id}",
+            None,
+        ),
+        ("PUT", "/api/subject-notes"): ("/api/subject-notes", {**note, "body": ""}),
+        ("POST", "/api/subject-notes/promote"): ("/api/subject-notes/promote", note),
+        ("POST", "/api/scenarios"): ("/api/scenarios", {"name": "Plan B", **here}),
+        ("POST", "/api/scenarios/{scenario_id}/clear"): (
+            f"/api/scenarios/{weekend.scenario}/clear",
+            {"year": 2026},
+        ),
+        ("PUT", "/api/jotform/forms/{session_cm_id}"): (
+            f"/api/jotform/forms/{weekend.cm_id}?year=2026",
+            {"form_ref": "240000000000003"},
+        ),
+        ("POST", "/api/jotform/submissions/{submission_id}/link"): (f"{waiting}/link", {"person_cm_id": guests[0]}),
+        ("POST", "/api/jotform/submissions/{submission_id}/ignore"): (f"{waiting}/ignore", None),
+        ("POST", "/api/jotform/submissions/{submission_id}/unlink"): (f"{linked}/unlink", None),
+        ("POST", "/api/jotform/submissions/{submission_id}/write-in"): (
+            f"{waiting}/write-in",
+            {"unit_id": aspen, "occupant_name": "Greta Nakagawa"},
+        ),
+    }
+    offered = {
+        (method, route.path)
+        for module in routers
+        for route in module.router.routes
+        if isinstance(route, APIRoute)
+        for method in route.methods - {"GET"}
+    }
+    assert offered - _NOT_FROM_A_WEEKEND_BOARD == set(writes)
+
+    def rows() -> dict[str, Any]:
+        return {
+            table: {row.id: vars(row) for row in weekend.pb.collection(table).get_full_list()} for table in _OWN_TABLES
+        }
+
+    before = rows()
+    _mark(weekend)
+    answers = {}
+    for route, (path, body) in writes.items():
+        status = board.request(route[0], path, json=body).status_code
+        after = rows()
+        answers[route] = (status, [table for table in _OWN_TABLES if after[table] != before[table]])
+        before = after
+    assert {route: answer for route, answer in answers.items() if answer != (404, [])} == {}
+
+    _mark(weekend, "")
+    path, body = writes["PATCH", "/api/lodging/friend-groups/{group_id}"]
+    assert board.patch(path, json=body).status_code == 200
+    assert await weekend.saved_groups() == [("Carpool", [2100901, 2100903])]
+    assert board.delete(path).json()["deleted"] is True
+    assert board.post(f"{linked}/unlink").status_code == 204
