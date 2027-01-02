@@ -82,8 +82,12 @@ const count = () => document.querySelector('[data-testid="camper-count"]')?.text
 
 async function pick(name: string) {
   const view = render(<AllCampersView />, { wrapper: createWrapper() })
-  fireEvent.click(await screen.findByRole('button', { name: /All Summer/ }))
-  fireEvent.click(await screen.findByRole('option', { name }))
+  // It takes no click before the season's sessions are in
+  await waitFor(() => expect(screen.getByRole('button', { name: /All Summer/ })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: /All Summer/ }))
+  // Everything is ticked at the start: All Summer clears it, and the next tick is the only one
+  fireEvent.click(await screen.findByRole('option', { name: /All Summer$/ }))
+  fireEvent.click(await screen.findByRole('option', { name: new RegExp(`^.?${name}$`) }))
   await waitFor(() => {
     expect(count()).toBe('1')
   })
@@ -98,6 +102,7 @@ async function pick(name: string) {
 beforeEach(() => {
   state.year = 2026
   state.index = LOADED
+  window.history.replaceState({}, '', '/campers')
 })
 
 describe('AllCampersView session filter across seasons', () => {

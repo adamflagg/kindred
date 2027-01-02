@@ -5,11 +5,11 @@ import { bunkAreaTone } from '../utils/bunkAreaTone'
 import { keepSeason } from '../utils/programUrls'
 import { Search, Home, X, Settings } from 'lucide-react'
 import { Picker } from '../kit/Picker'
-import type { PickerOption } from '../kit/pickerWords'
 import { CampMinderIcon } from './icons'
 import { StatusBadge } from './StatusBadge'
 import { pb } from '../lib/pocketbase'
 import { useYear } from '../hooks/useCurrentYear'
+import { CampersSessionPicker } from './CampersSessionPicker'
 import { useSessionFilter } from '../hooks/useSessionFilter'
 import { ageText, earliestSessionStart, getDisplayAgeForYear } from '../utils/displayAge'
 import { displayCampMinderAge } from '../utils/age'
@@ -32,14 +32,10 @@ import {
   getCampersHeadlineNoun,
   splitDropdownSessionsByType,
   resolveScopedSessions,
-  FILTER_ALL,
-  FILTER_AT_CAMP,
-  FILTER_QUESTS,
-  FILTER_TEENS,
 } from '../utils/allCampersUtils'
+import { ALL_SUMMER_PICK, samePick } from '../utils/analyticsPick'
 import { distinctNickname, matchesPersonName } from '../utils/nickname'
 import { queryKeys } from '../utils/queryKeys'
-import { liveOnly } from '../utils/retired'
 import { enrollmentsOf, mergeMultiSessionCampers } from '../utils/mergeMultiSessionCampers'
 import type { Enrollment, MergedCamper } from '../utils/mergeMultiSessionCampers'
 import type { Session } from '../types/app-types'
@@ -273,28 +269,26 @@ export default function AllCampersView() {
     [seasonSessions]
   )
   const {
-    value: filterSession,
-    setValue: setFilterSession,
+    pick: sessionPick,
+    setPick: setSessionPick,
     waitingFor,
-  } = useSessionFilter(currentYear, dropdownSessions, sessionsPending)
+    retryLookup,
+  } = useSessionFilter(currentYear, dropdownSessions, seasonSessions === undefined)
   const sessionRelationships = useMemo(
     () => getSessionRelationshipsForCamperView(allSessions),
     [allSessions]
   )
 
-  const { campSessions, questSessions } = useMemo(
-    () => splitDropdownSessionsByType(dropdownSessions),
-    [dropdownSessions]
-  )
-
-  const teenSessions = useMemo(() => dropdownSessions.filter(isTeenProgram), [dropdownSessions])
-
-  // The dropdown's own session options: a session CampMinder no longer returns is not offered (PERSON-RETIRE,
-  // OD-08 "the mix": hidden where staff choose). Scoping and counts keep it, so a camper still enrolled in it stays
-  // on the roster.
-  const offeredCampSessions = useMemo(() => liveOnly(campSessions), [campSessions])
-  const offeredTeenSessions = useMemo(() => liveOnly(teenSessions), [teenSessions])
-  const offeredQuestSessions = useMemo(() => liveOnly(questSessions), [questSessions])
+  // What the picker lists. It leaves out a session CampMinder no longer returns (PERSON-RETIRE, OD-08 "the mix": hidden
+  // where staff choose). Scoping and counts keep it, so a camper still enrolled in it stays on the roster.
+  const sessionGroups = useMemo(() => {
+    const { campSessions, questSessions } = splitDropdownSessionsByType(dropdownSessions)
+    return {
+      camp: campSessions,
+      quests: questSessions,
+      teens: dropdownSessions.filter(isTeenProgram),
+    }
+  }, [dropdownSessions])
 
   // PocketBase session IDs in scope: every window-gated dropdown session plus
   // its relationship-grouped children (AG sessions under their parent main).
@@ -344,46 +338,31 @@ export default function AllCampersView() {
   )
 
   const scopedSessions = useMemo(
-    () => resolveScopedSessions(filterSession, dropdownSessions),
-    [filterSession, dropdownSessions]
+    () => resolveScopedSessions(sessionPick, dropdownSessions),
+    [sessionPick, dropdownSessions]
   )
 
   // Filter and sort campers
   const filteredCampers = useMemo(() => {
     let filtered: MergedCamper[] = mergedCampers
-    let inPickedSession = (_: Enrollment) => true
+    // A session's all-gender ones go with it
+    const pickedPbIds = new Set(
+      scopedSessions.flatMap((s) => sessionRelationships.get(s.id) ?? [s.id])
+    )
+    const inPickedSession = (e: Enrollment) =>
+      pickedPbIds.has(sessionPbIdByCmId.get(e.session_cm_id) ?? '')
 
     if (searchTerm) {
       filtered = filtered.filter((camper) => matchesPersonName(camper, searchTerm))
     }
 
-    // mergedCampers is already scoped to window-gated dropdown sessions
-    // (off-season teens dropped via summerCampers), so FILTER_ALL = show all.
-    if (filterSession !== FILTER_ALL) {
-      const relatedSessionIds = new Set<string>()
-      const addRelated = (session: Session) => {
-        const ids = sessionRelationships.get(session.id) ?? [session.id]
-        ids.forEach((id) => relatedSessionIds.add(id))
-      }
-      if (filterSession === FILTER_AT_CAMP) {
-        campSessions.forEach(addRelated)
-      } else if (filterSession === FILTER_QUESTS) {
-        questSessions.forEach(addRelated)
-      } else if (filterSession === FILTER_TEENS) {
-        teenSessions.forEach(addRelated)
-      } else {
-        const ids = sessionRelationships.get(filterSession) ?? [filterSession]
-        ids.forEach((id) => relatedSessionIds.add(id))
-      }
-      inPickedSession = (e) => relatedSessionIds.has(sessionPbIdByCmId.get(e.session_cm_id) ?? '')
-      filtered = filtered.filter((camper) => enrollmentsOf(camper).some(inPickedSession))
-    }
+    filtered = filtered.filter((camper) => enrollmentsOf(camper).some(inPickedSession))
 
     if (filterSex !== 'all') {
       filtered = filtered.filter((camper) => camper.gender === filterSex)
     }
 
-    // Any of a camper's sessions can match, but only the picked session's when one is picked: a camper
+    // Any of a camper's sessions can match, but only the picked sessions' when some are picked: a camper
     // with a cabin in Session 2 and none in Session 3 is not unassigned in Session 2.
     if (filterBunk === 'unassigned') {
       filtered = filtered.filter((camper) =>
@@ -402,15 +381,12 @@ export default function AllCampersView() {
   }, [
     mergedCampers,
     searchTerm,
-    filterSession,
+    scopedSessions,
     filterSex,
     filterBunk,
     cabinSessionCmIds,
     sessionRelationships,
     sessionPbIdByCmId,
-    campSessions,
-    questSessions,
-    teenSessions,
   ])
 
   // No figure until the list can be shown, never 0. The cabins say who is unassigned, and carry a picked cabin over
@@ -422,33 +398,9 @@ export default function AllCampersView() {
     isUnassigned(camper, cabinSessionCmIds)
   ).length
 
-  const inGroup = (group: string, sessions: typeof offeredCampSessions) =>
-    sessions.map((session) => ({
-      value: session.id,
-      label: getSessionDisplayName(session, allSessions),
-      group,
-    }))
-  const sessionChoices: PickerOption<string>[] = [
-    { value: FILTER_ALL, label: 'All Summer' },
-    { value: FILTER_AT_CAMP, label: 'At Camp' },
-    ...(teenSessions.length > 0 ? [{ value: FILTER_TEENS, label: 'Teen Programs' }] : []),
-    { value: FILTER_QUESTS, label: 'Quests' },
-    ...inGroup('Camp Sessions', offeredCampSessions),
-    ...inGroup('Teen Programs', offeredTeenSessions),
-    ...inGroup('Quests', offeredQuestSessions),
-  ]
-  // A picked session that is no longer offered (retired) still reads by its name
-  const pickedSession = dropdownSessions.find((s) => s.id === filterSession)
-  const notOffered =
-    filterSession === FILTER_TEENS
-      ? 'Teen Programs'
-      : pickedSession
-        ? getSessionDisplayName(pickedSession, allSessions)
-        : 'Unknown Session'
-
   // Check if any filters are active
   const hasActiveFilters =
-    filterSession !== FILTER_ALL || filterSex !== 'all' || filterBunk !== 'all'
+    !samePick(sessionPick, ALL_SUMMER_PICK) || filterSex !== 'all' || filterBunk !== 'all'
 
   // Virtual scrolling
   const { parentRef, rowVirtualizer } = useVirtualTable({
@@ -464,7 +416,7 @@ export default function AllCampersView() {
   }, [])
 
   const clearAllFilters = () => {
-    setFilterSession(FILTER_ALL)
+    setSessionPick(ALL_SUMMER_PICK)
     setFilterSex('all')
     setFilterBunk('all')
     setSearchTerm('')
@@ -498,13 +450,14 @@ export default function AllCampersView() {
 
           {/* Filter Controls */}
           <div className="flex items-center gap-2">
-            <Picker
-              label="Session"
-              value={filterSession}
-              placeholder={notOffered}
-              {...(waitingFor === null ? {} : { faceText: waitingFor })}
-              options={sessionChoices}
-              onChange={setFilterSession}
+            <CampersSessionPicker
+              key={currentYear}
+              pick={sessionPick}
+              onPick={setSessionPick}
+              groups={sessionGroups}
+              sessions={dropdownSessions}
+              waitingFor={waitingFor}
+              unread={seasonSessions === undefined}
             />
 
             <Picker
@@ -553,6 +506,13 @@ export default function AllCampersView() {
       {!listError && cabinsUnread && (
         <FailedLine onRetry={retryList}>
           Couldn't load the cabins, so the list can't say for sure who still needs one.
+        </FailedLine>
+      )}
+
+      {!listError && retryLookup && (
+        <FailedLine onRetry={retryLookup}>
+          Couldn't load the other seasons' sessions, so a picked session may be missing from this
+          list.
         </FailedLine>
       )}
 

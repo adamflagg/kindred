@@ -123,7 +123,7 @@ describe('AllCampersView retired sessions (OD-08)', () => {
     await open()
     fireEvent.click(screen.getByRole('button', { name: /All Summer/i }))
     const popup = screen.getByRole('listbox')
-    expect(within(popup).getByRole('option', { name: 'Session 2' })).toBeInTheDocument()
+    expect(within(popup).getByRole('option', { name: /Session 2$/ })).toBeInTheDocument()
     expect(within(popup).getByRole('option', { name: /Pacific Crest/ })).toBeInTheDocument()
     expect(within(popup).queryByRole('option', { name: /Session 3b/ })).toBeNull()
     expect(within(popup).queryByRole('option', { name: /Desert Loop/ })).toBeNull()

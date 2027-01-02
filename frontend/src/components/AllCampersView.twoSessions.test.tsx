@@ -104,11 +104,9 @@ vi.mock('../utils/csvExport', async (original) => ({
 
 import AllCampersView from './AllCampersView'
 
+// Read off the page itself: an open list hides the rest from a role query
 const names = () =>
-  screen
-    .queryAllByRole('link')
-    .filter((link) => link.getAttribute('href')?.startsWith('/camper/'))
-    .map((link) => link.textContent)
+  [...document.querySelectorAll('a[href^="/camper/"]')].map((link) => link.textContent)
 
 async function openList(assignments: unknown[]) {
   state.assignments = assignments
@@ -129,10 +127,26 @@ async function pick(button: RegExp, option: string) {
   fireEvent.click(await within(screen.getByRole('listbox')).findByRole('option', { name: option }))
 }
 
+/** Tick these sessions or groups alone; the list stays open for the next ones. */
+function tickOnly(...rows: string[]) {
+  const everything = { name: /All Summer$/ }
+  if (!screen.queryByRole('option', everything)) {
+    fireEvent.click(screen.getByRole('button', { name: /^Session: / }))
+  }
+  const all = screen.getByRole('option', everything)
+  // All of them on, whatever was ticked, then off
+  if (!within(all).getByTestId<HTMLInputElement>('tick').checked) fireEvent.click(all)
+  fireEvent.click(all)
+  for (const row of rows) {
+    fireEvent.click(screen.getByRole('option', { name: new RegExp(`^.?${row}( ?\\d)?$`) }))
+  }
+}
+
 const inBoth = [sleeps(pilar, s2a, g1), sleeps(pilar, s3a, g2), sleeps(quiana, s2a, g1)]
 const secondHasNone = [sleeps(pilar, s2a, g1), sleeps(quiana, s2a, g1)]
 
 beforeEach(() => {
+  window.history.replaceState({}, '', '/campers')
   state.attendees = inTwoSessions
   state.bunkPlans = everyPlan
   state.plansFail = false
@@ -159,15 +173,18 @@ describe('AllCampersView, a camper in two sessions', () => {
   it('is judged on the picked session alone', async () => {
     await open(secondHasNone)
     await pick(/All Bunks/, 'Unassigned')
-    await pick(/All Summer/, 'Session 2a')
+    tickOnly('Session 2a')
     expect(names()).toEqual([])
-    await pick(/Session 2a/, 'Session 3a')
+    tickOnly('Session 3a')
+    expect(names()).toEqual(['Pilar Birdsong'])
+    // Both picked: one of them without a cabin is enough
+    tickOnly('Session 2a', 'Session 3a')
     expect(names()).toEqual(['Pilar Birdsong'])
   })
 
   it.each([
     ['a Quest', starter, 'Quests'],
-    ['a teen program', cit, 'Teen Programs'],
+    ['a teen program', cit, 'Teens'],
   ])('is not unassigned for %s, which has no cabins', async (_, noCabins, group) => {
     state.attendees = [enrolled(pilar, s3), enrolled(pilar, noCabins), enrolled(quiana, noCabins)]
     await open([sleeps(pilar, s3, g1)])
@@ -176,7 +193,7 @@ describe('AllCampersView, a camper in two sessions', () => {
     expect(screen.getByText('1 unassigned')).toBeInTheDocument()
     await pick(/All Bunks/, 'Unassigned')
     expect(names()).toEqual(['Quiana Voss'])
-    await pick(/All Summer/, group)
+    tickOnly(group)
     expect(names()).toEqual(['Quiana Voss'])
   })
 
@@ -186,7 +203,7 @@ describe('AllCampersView, a camper in two sessions', () => {
     expect(screen.getByText('2 assigned')).toBeInTheDocument()
     await pick(/All Bunks/, 'Unassigned')
     expect(names()).toEqual([])
-    await pick(/All Summer/, 'Session 3a')
+    tickOnly('Session 3a')
     expect(names()).toEqual([])
   })
 
@@ -203,8 +220,9 @@ describe('AllCampersView, a camper in two sessions', () => {
 
   it('exports both sessions and both cabins on one row, also when the list is filtered to one of them', async () => {
     await open(inBoth)
-    await pick(/All Summer/, 'Session 3a')
-    fireEvent.click(screen.getByRole('button', { name: /csv/i }))
+    tickOnly('Session 3a')
+    // The session list is still open over the page
+    fireEvent.click(screen.getByRole('button', { name: /csv/i, hidden: true }))
     const rows = state.csv.trim().split('\n').slice(1)
     expect(rows).toHaveLength(1)
     // In the order of the session chips on her row.

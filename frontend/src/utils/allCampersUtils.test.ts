@@ -6,15 +6,16 @@ import {
   getCampersHeadlineNoun,
   splitDropdownSessionsByType,
   resolveScopedSessions,
-  FILTER_ALL,
-  FILTER_AT_CAMP,
-  FILTER_QUESTS,
-  FILTER_TEENS,
   type SessionWithType,
 } from './allCampersUtils'
+import { ALL_SUMMER_PICK, AT_CAMP_PICK, type AnalyticsPick } from './analyticsPick'
 import type { BunksResponse, BunkPlansResponse } from '../types/pocketbase-types'
 import type { Session } from '../types/app-types'
 import { expectDefined } from '../test/testUtils'
+
+const NOTHING: AnalyticsPick = { groups: [], sessions: [], lengths: [] }
+const QUESTS: AnalyticsPick = { ...NOTHING, groups: ['quests'] }
+const TEENS: AnalyticsPick = { ...NOTHING, groups: ['scit', 'tli'] }
 
 // Mock data helper — cast partial session objects as Session
 let mockSessionCounter = 1000
@@ -564,15 +565,8 @@ describe('allCampersUtils', () => {
     })
   })
 
-  // ── FILTER_TEENS constant ─────────────────────────────────────────────────
-  describe('FILTER_TEENS constant', () => {
-    it('equals the string "teens"', () => {
-      expect(FILTER_TEENS).toBe('teens')
-    })
-  })
-
-  // ── resolveScopedSessions with FILTER_TEENS ───────────────────────────────
-  describe('resolveScopedSessions — FILTER_TEENS', () => {
+  // ── resolveScopedSessions with Teens picked ────────────────────────────────
+  describe('resolveScopedSessions — Teens', () => {
     const mainSession = createMockSession({ name: 'Session 2', session_type: 'main', id: 'main-2' })
     const questSession = createMockSession({
       name: 'Quest: Pacific Crest',
@@ -591,15 +585,15 @@ describe('allCampersUtils', () => {
     })
     const allSessions = [mainSession, questSession, scitSession, tliSession]
 
-    it(`'${FILTER_TEENS}' returns only teen sessions`, () => {
-      const result = resolveScopedSessions(FILTER_TEENS, allSessions)
+    it('Teens returns only teen sessions', () => {
+      const result = resolveScopedSessions(TEENS, allSessions)
       expect(result).toHaveLength(2)
       expect(result.map((s) => s.id)).toContain('scit-1')
       expect(result.map((s) => s.id)).toContain('tli-1')
     })
 
-    it(`'${FILTER_TEENS}' returns empty array when no teen sessions present`, () => {
-      const result = resolveScopedSessions(FILTER_TEENS, [mainSession, questSession])
+    it('Teens returns empty array when no teen sessions present', () => {
+      const result = resolveScopedSessions(TEENS, [mainSession, questSession])
       expect(result).toEqual([])
     })
   })
@@ -706,31 +700,34 @@ describe('allCampersUtils', () => {
     })
     const allSessions = [mainSession, embeddedSession, questSession]
 
-    it(`'${FILTER_ALL}' returns the full input list`, () => {
-      expect(resolveScopedSessions(FILTER_ALL, allSessions)).toEqual(allSessions)
+    it('All Summer returns the full input list', () => {
+      expect(resolveScopedSessions(ALL_SUMMER_PICK, allSessions)).toEqual(allSessions)
     })
 
-    it(`'${FILTER_AT_CAMP}' returns only main + embedded sessions`, () => {
-      const result = resolveScopedSessions(FILTER_AT_CAMP, allSessions)
+    it('At Camp returns only main + embedded sessions', () => {
+      const result = resolveScopedSessions(AT_CAMP_PICK, allSessions)
       expect(result).toHaveLength(2)
       expect(result.map((s) => s.session_type)).not.toContain('quest')
     })
 
-    it(`'${FILTER_QUESTS}' returns only quest sessions`, () => {
-      const result = resolveScopedSessions(FILTER_QUESTS, allSessions)
+    it('Quests returns only quest sessions', () => {
+      const result = resolveScopedSessions(QUESTS, allSessions)
       expect(result).toHaveLength(1)
       expect(result[0]?.id).toBe('quest-1')
     })
 
-    it('specific session ID returns array with just that session', () => {
-      const result = resolveScopedSessions('emb-2a', allSessions)
-      expect(result).toHaveLength(1)
-      expect(result[0]?.id).toBe('emb-2a')
+    it('returns the sessions picked one by one, in the order of the list', () => {
+      const picked = { ...NOTHING, sessions: [questSession.cm_id, embeddedSession.cm_id] }
+      expect(resolveScopedSessions(picked, allSessions)).toEqual([embeddedSession, questSession])
+    })
+
+    it('returns a whole group and a single session of another', () => {
+      const picked = { ...QUESTS, sessions: [mainSession.cm_id] }
+      expect(resolveScopedSessions(picked, allSessions)).toEqual([mainSession, questSession])
     })
 
     it('unknown session ID returns empty array', () => {
-      const result = resolveScopedSessions('nonexistent-id', allSessions)
-      expect(result).toEqual([])
+      expect(resolveScopedSessions({ ...NOTHING, sessions: [999] }, allSessions)).toEqual([])
     })
   })
 
@@ -744,15 +741,15 @@ describe('allCampersUtils', () => {
     })
     const sessions = [mainSession, questSession]
 
-    const atCamp = resolveScopedSessions(FILTER_AT_CAMP, sessions)
+    const atCamp = resolveScopedSessions(AT_CAMP_PICK, sessions)
     expect(getCampersHeadlineNoun(atCamp, 1)).toBe('camper')
     expect(getCampersHeadlineNoun(atCamp, 5)).toBe('campers')
 
-    const quests = resolveScopedSessions(FILTER_QUESTS, sessions)
+    const quests = resolveScopedSessions(QUESTS, sessions)
     expect(getCampersHeadlineNoun(quests, 1)).toBe('quester')
     expect(getCampersHeadlineNoun(quests, 5)).toBe('questers')
 
-    const all = resolveScopedSessions(FILTER_ALL, sessions)
+    const all = resolveScopedSessions(ALL_SUMMER_PICK, sessions)
     expect(getCampersHeadlineNoun(all, 5)).toBe('campers and questers')
   })
 

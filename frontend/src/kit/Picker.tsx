@@ -333,6 +333,8 @@ export interface HeldTicks<V extends string | number> {
   readonly face: (values: readonly V[]) => string
   /** Whether the page shows these ticks already, where the same ones can stand for two picks; else `values` says. */
   readonly shows?: (values: readonly V[]) => boolean
+  /** Read every tick as it is clicked: for a list that only filters what the page already holds (Campers). */
+  readonly atOnce?: true
 }
 
 /** A row's name keeps the room it needs ticked (semibold), so the list doesn't change width under the pointer. */
@@ -353,7 +355,8 @@ function OnClose({ open, onClose }: { open: boolean; onClose: () => void }) {
  * `PickerMulti` with `held`: every row ticks, a row that `covers` others ticks them all or clears them. The ticks are
  * read when the list closes, or after `HELD_PAUSE_MS` with no click in the open one, and only if they are another set than
  * was read last. Esc drops those not read yet. With nothing ticked, what was picked stays. Gone from the page with its
- * list open, it reads nothing: give it a `key` where a page it outlives should end the pause.
+ * list open, it reads nothing: give it a `key` where a page it outlives should end the pause. With `atOnce` each click is
+ * read as it comes, and nothing waits.
  */
 function HeldPickerMulti<V extends string | number>({
   label,
@@ -362,8 +365,10 @@ function HeldPickerMulti<V extends string | number>({
   faceText,
   onChange,
   held,
+  look,
   align,
   footnote,
+  size,
   disabled,
   className,
 }: PickerBase<V> & {
@@ -371,6 +376,7 @@ function HeldPickerMulti<V extends string | number>({
   readonly faceText?: string
   readonly onChange: (values: V[]) => void
   readonly held: HeldTicks<V>
+  readonly look?: 'analytics'
   readonly align?: 'end'
   readonly footnote?: string
 }) {
@@ -394,6 +400,7 @@ function HeldPickerMulti<V extends string | number>({
   const isOn = (option: PickerOption<V>) => rowsOf(option).every((v) => now.includes(v))
   const isPart = (option: PickerOption<V>) => rowsOf(option).some((v) => now.includes(v))
 
+  const atOnce = held.atOnce === true
   const toggle = (next: readonly V[]) => {
     const option = options.find((o) => isOn(o) !== next.includes(o.value))
     if (!option) return
@@ -404,7 +411,9 @@ function HeldPickerMulti<V extends string | number>({
     const without = now.filter((v) => !own.includes(v))
     const after = isOn(option) ? without : [...without, ...own]
     // In the options' order, so the order of ticking never shows
-    setTicks(options.map((o) => o.value).filter((v) => after.includes(v)))
+    const ticked = options.map((o) => o.value).filter((v) => after.includes(v))
+    setTicks(ticked)
+    if (atOnce) read(ticked)
   }
   const read = (picked: readonly V[]) => {
     if (picked.length === 0) return
@@ -417,7 +426,7 @@ function HeldPickerMulti<V extends string | number>({
   }
   const readAfterPause = useEffectEvent(read)
   useEffect(() => {
-    if (ticks === null) return
+    if (ticks === null || atOnce) return
     let timer: number
     const wait = (ms: number) => {
       timer = window.setTimeout(() => {
@@ -428,7 +437,7 @@ function HeldPickerMulti<V extends string | number>({
     }
     wait(HELD_PAUSE_MS)
     return () => window.clearTimeout(timer)
-  }, [ticks])
+  }, [ticks, atOnce])
   const onClose = () => {
     if (ticks !== null && !dropped.current) read(ticks)
     dropped.current = false
@@ -471,7 +480,7 @@ function HeldPickerMulti<V extends string | number>({
             ) || shown
           }
           label={label}
-          className={ANALYTICS_BUTTON}
+          className={look === 'analytics' ? ANALYTICS_BUTTON : faceOf(size, false)}
           onClose={onClose}
         />
         <ListboxOptions
@@ -543,10 +552,10 @@ export function PickerMulti<V extends string | number>(
           readonly held?: never
         }
       | {
-          /** Read the ticks together, when the list closes or rests: Analytics' session picker. */
+          /** Read the ticks together, when the list closes or rests (Analytics' session picker), or each `atOnce`. */
           readonly held: HeldTicks<V>
-          /** Analytics' own button and list, the only dress a held list has. */
-          readonly look: 'analytics'
+          /** Analytics' own button; without it the toolbar's white one. */
+          readonly look?: 'analytics'
           /** Open the list from the button's right edge, for a picker at the end of a row. */
           readonly align?: 'end'
           /** A muted line at the foot of the list, not a choice. */
