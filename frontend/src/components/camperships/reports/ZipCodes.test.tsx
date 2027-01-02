@@ -200,7 +200,10 @@ describe('ZipCodes (spec §9.4; owner ruling C)', () => {
       within(within(table).getAllByRole('row')[2]!).getAllByRole('cell')[0]?.textContent
     expect(first(every)).toBe('00012')
     expect(first(aid)).toBe('00012')
-    expect(within(every).getByRole('columnheader', { name: /Campers/ })).toHaveTextContent('↓')
+    expect(within(every).getByRole('columnheader', { name: /Campers/ })).toHaveAttribute(
+      'aria-sort',
+      'descending'
+    )
   })
 
   it('draws the totals row first, under the header, sorted or not', async () => {

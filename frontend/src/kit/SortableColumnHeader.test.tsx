@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -135,6 +135,19 @@ describe('SortableColumnHeader', () => {
     it('stands clear of a note number after the word', () => {
       header({ labelSuffix: <sup>1</sup> })
       expect(arrow()).toHaveClass('left-[calc(100%+11px)]')
+    })
+
+    // 3px to the word, 7 of arrow and 3 to the line are 13: a cell's own 8 and 5 more, in every column and at all times
+    it.each([
+      ['left', 'pr-[5px]'],
+      ['right', 'pl-[5px]'],
+      ['center', 'px-[5px]'],
+    ] as const)('keeps the room of its arrow in a %s column, sorted or not', (align, room) => {
+      header({ align })
+      expect(button()).toHaveClass(room)
+      cleanup()
+      header({ align, direction: 'ascending' })
+      expect(button()).toHaveClass(room)
     })
 
     it('a note number does not move the arrow before a word', () => {

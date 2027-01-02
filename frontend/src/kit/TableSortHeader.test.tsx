@@ -59,6 +59,8 @@ describe('TableSortHeader alignment (#3207 PR 10 scan)', () => {
     const mark = screen.getByText('1').parentElement
     expect(button).toContainElement(mark)
     expect(mark).toHaveClass('w-0')
+    // ... and the arrow past it has its room on both sides, so the word stays in the middle
+    expect(button).toHaveClass('px-[13px]')
   })
 
   it('a note number beside any other header keeps its own room', () => {

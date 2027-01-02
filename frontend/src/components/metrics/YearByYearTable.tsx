@@ -241,15 +241,7 @@ export function YearByYearTable({
       {...sort.head(field)}
       // #3207 PR 11: fifteen columns fit a 1440 screen with tighter cells, the card edges kept (no side scroll)
       bare
-      // A word's arrow and its note mark stand in the header's own sides, clear of the lines: room kept at all times
-      className={
-        align === 'left'
-          ? oneLine(LOOK.th)
-          : inGroup(
-              field,
-              oneLine(LOOK.thMid).replace('px-2', mark === undefined ? 'px-[13px]' : 'px-[21px]')
-            )
-      }
+      className={align === 'left' ? oneLine(LOOK.th) : inGroup(field, oneLine(LOOK.thMid))}
       labelSuffix={mark === undefined ? undefined : <DefRef n={mark} />}
     />
   )

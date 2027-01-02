@@ -36,6 +36,11 @@ const classes = (...parts: Array<string | undefined>) => parts.filter(Boolean).j
 
 /** The button fills the cell, so the label's side is set on the button, not by the cell's text-align. */
 const JUSTIFY = { left: 'justify-start', right: 'justify-end', center: 'justify-center' } as const
+/**
+ * The arrow is 7px wide and keeps 3 from its word and 3 from the column's line: 13, the cell's own 8 and these 5. Held
+ * in every column at all times, so none gets wider when it is sorted; on both sides of a centred word.
+ */
+const ROOM = { left: 'pr-[5px]', right: 'pl-[5px]', center: 'px-[5px]' } as const
 
 /**
  * The app's one sort arrow, 7 by 10. It hangs on the word and takes no room, so nothing moves when a column is
@@ -101,6 +106,8 @@ export function SortableColumnHeader({
   layoutClassName = 'items-center gap-1',
 }: SortableColumnHeaderProps) {
   const Host = as
+  // Beside a centred word a note number takes no room, so the word alone stands on the column's middle
+  const hung = align === 'center' && labelSuffix !== undefined
   const place =
     align === 'right'
       ? 'right-[calc(100%+3px)]'
@@ -125,6 +132,7 @@ export function SortableColumnHeader({
           'group/sort inline-flex w-full cursor-pointer bg-transparent text-left',
           layoutClassName,
           JUSTIFY[align],
+          hung ? 'px-[13px]' : ROOM[align],
           direction === null ? 'hover:text-foreground' : 'text-foreground',
           buttonClassName
         )}
@@ -133,7 +141,7 @@ export function SortableColumnHeader({
           {label}
           <SortArrow direction={direction} firstSort={firstSort} place={place} />
         </span>
-        {labelSuffix}
+        {hung ? <span className="-ml-1 w-0">{labelSuffix}</span> : labelSuffix}
       </button>
     </Host>
   )

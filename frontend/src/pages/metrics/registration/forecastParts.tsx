@@ -9,6 +9,8 @@ import { maxGap } from '../../../utils/sessionMax'
 
 /** 14 columns with dollars in fit a 1280px screen at 6px a side; Forecast's other tables stand on the same. */
 const LOOK = narrowSides(TABLE_LOOK.figures, 'px-1.5')
+/** The sort arrow before a word needs 8px at its left to keep 3 from the line. */
+const SORT_NUM = `${LOOK.thNum} pl-2`
 
 /** Which figures the page can show: both tables read the same ones. */
 export interface ForecastRead {
@@ -78,7 +80,7 @@ export function ForecastSortHead<F extends string>({
       labelSuffix={suffix}
       align={align}
       {...sort.head(field)}
-      className={`${wide ? 'hidden lg:table-cell' : ''} ${align === 'left' ? LOOK.th : LOOK.thNum}`}
+      className={`${wide ? 'hidden lg:table-cell' : ''} ${align === 'left' ? LOOK.th : SORT_NUM}`}
     />
   )
 }

@@ -19,7 +19,7 @@ export interface TableSortHeaderProps {
   readonly look?: { readonly th: string }
   /** Replaces the default header look, for a matrix with its own cell styling. */
   readonly bare?: boolean
-  /** A note's number. In a centred header it takes no room, so the word alone stands on the column's middle. */
+  /** A note's number. */
   readonly labelSuffix?: ReactNode
   readonly title?: string
   readonly colSpan?: number
@@ -31,20 +31,12 @@ export function TableSortHeader({
   className = '',
   look = TABLE_LOOK.figures,
   bare = false,
-  labelSuffix,
   ...header
 }: TableSortHeaderProps) {
   return (
     <SortableColumnHeader
       {...header}
       align={align}
-      labelSuffix={
-        align === 'center' && labelSuffix !== undefined ? (
-          <span className="-ml-1 w-0">{labelSuffix}</span>
-        ) : (
-          labelSuffix
-        )
-      }
       className={bare ? className : `${look.th.replace('text-left', `text-${align}`)} ${className}`}
     />
   )
