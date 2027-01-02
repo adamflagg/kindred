@@ -1067,14 +1067,16 @@ func (s *BunkRequestsSync) purgeZombieBRs(year int, obrPersonIDs map[int]bool) e
 }
 
 // manualSourceField is the source_field the request-review UI's create modal
-// (CreateRequestModal) writes for a request staff entered by hand. It mirrors
+// (CreateRequestModal) writes for what a family told us, typed in by hand. It mirrors
 // SourceField.MANUAL in the Python pipeline.
 const manualSourceField = "manual"
 
 // isHandMadeBunkRequest reports whether a bunk_requests row is, or absorbed, a
-// request staff made by hand. source_field is "manual" for a hand-made row, and
+// request typed in by hand. source_field is "manual" for a hand-made row, and
 // a merged row lists every contributing channel in source_fields, so a merge
-// that swallowed a hand-made request still counts. staff_touched is NOT used:
+// that swallowed a hand-made request still counts. One that the processor put in
+// front of a hand-made request does not: that one keeps a row of its own, which
+// is shown again when this one goes (freeMerged). staff_touched is NOT used:
 // it also flips when staff merely edit an AI-derived row, which is not a
 // hand-made request.
 func isHandMadeBunkRequest(br *core.Record) bool {
@@ -1087,12 +1089,21 @@ func isHandMadeBunkRequest(br *core.Record) bool {
 		// than delete possible staff work.
 		return true
 	}
-	for _, f := range fields {
-		if f == manualSourceField {
-			return true
-		}
+	return slices.Contains(fields, manualSourceField) && !keepsTypedInApart(br)
+}
+
+// keepsTypedInApart reports whether the processor, and not staff, joined a hand-made request to this one:
+// its answer is listed in merged_sources, and no staff merge (merged_from) is noted.
+func keepsTypedInApart(br *core.Record) bool {
+	metadata := requestMetadata(br)
+	if _, merged := metadata["merged_from"]; merged {
+		return false
 	}
-	return false
+	sources, _ := metadata["merged_sources"].([]any)
+	return slices.ContainsFunc(sources, func(source any) bool {
+		from, _ := source.(map[string]any)
+		return from["source_field"] == manualSourceField
+	})
 }
 
 // hasCell reports whether the row has a cell for the column, by getColumn's matching. The file may

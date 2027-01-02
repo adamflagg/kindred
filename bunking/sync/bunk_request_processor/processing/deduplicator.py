@@ -25,15 +25,16 @@ from ..shared.constants import (
 logger = get_logger(__name__)
 
 # Source field priority for dedup tiebreak.
-# Materiality model: admin authority / material parent intent > staff exclusion >
-# staff observation > immaterial parent input. Higher number = higher priority.
+# Materiality model: material parent intent > staff exclusion > staff observation >
+# immaterial parent input. Higher number = higher priority. What the family wrote
+# on the form leads the same thing typed in by hand (but see source_priority).
 # confidence_score breaks ties within rank.
 # It only compares answers of one speaker (request_key), so a parent
 # BUNK_REQUEST_FORM never absorbs a hard STAFF_NOT_BUNK_WITH for the same pair
 # despite outranking it here. Among staff's own, the hard ones come first.
 SOURCE_FIELD_PRIORITY = {
-    SourceField.MANUAL: 4,  # admin-UI staff entry (tied with bunk_with — both top-tier positive intent)
-    SourceField.BUNK_REQUEST_FORM: 4,  # material parent
+    SourceField.BUNK_REQUEST_FORM: 5,  # material parent
+    SourceField.MANUAL: 4,  # material parent, typed in by hand
     SourceField.STAFF_NOT_BUNK_WITH: 3,  # staff exclusion
     SourceField.BUNKING_NOTES: 2,  # staff observation (tied with internal_notes)
     SourceField.INTERNAL_NOTES: 2,  # staff observation (tied with bunking_notes)
@@ -114,13 +115,24 @@ def may_hide(leader: BunkRequest, other: BunkRequest, *, staff_declined: bool = 
     return True
 
 
+def source_priority(source_field: str, request_type: RequestType) -> int:
+    """SOURCE_FIELD_PRIORITY, with a "not with" typed in by hand before the form's: it is a ban, and the form's is
+    not, so behind the form's it would no longer hold."""
+    if source_field == SourceField.MANUAL and request_type == RequestType.NOT_BUNK_WITH:
+        return max(SOURCE_FIELD_PRIORITY.values()) + 1
+    return SOURCE_FIELD_PRIORITY.get(source_field, 0)
+
+
 def source_rank(request: BunkRequest) -> int:
-    """SOURCE_FIELD_PRIORITY, with an old note last: the rules declined it for its age, so no current answer may be
-    hidden behind it. Once staff have worked on it, it counts like any other."""
+    """source_priority, with an old note last: the rules declined it for its age, so no current answer may be
+    hidden behind it. Once staff have worked on it, it counts like any other. A ban that is declined holds nothing, so
+    it is not before the form's."""
     declined_for_its_age = request.status == RequestStatus.DECLINED and request.disposition_reason == STALE_NOTE
     if declined_for_its_age and not request.staff_touched:
         return 0
-    return SOURCE_FIELD_PRIORITY.get(request.source_field, 0)
+    if request.status == RequestStatus.DECLINED:
+        return SOURCE_FIELD_PRIORITY.get(request.source_field, 0)
+    return source_priority(request.source_field, request.request_type)
 
 
 def strongest_first(requests: Iterable[BunkRequest]) -> list[BunkRequest]:

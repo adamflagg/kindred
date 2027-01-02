@@ -1,7 +1,7 @@
-"""Hard staff/manual "do-not-bunk-with" separation constraints (#1541).
+"""Hard "do-not-bunk-with" separation constraints (#1541).
 
 Enforces SolverRule.HARD_MNT: not_bunk_with requests from the staff_not_bunk_with
-form and the admin-UI manual channel become a HARD separation
+form, and those a family told us that are typed in by hand, become a HARD separation
 (bunk[requester] != bunk[target]), not a soft objective term. The single
 parent-paramount carve-out lives in _plan_parent_paramount_yields.
 
@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any
 from bunking.logging_config import get_logger
 from bunking.satisfaction.request_registry import SolverRule, rule_for
 from bunking.sync.bunk_request_processor.core.models import RequestType
+from bunking.sync.bunk_request_processor.shared.constants import SourceField
 
 from .base import SolverContext
 from .bunk_requests import get_or_create_request_sat_var
@@ -46,14 +47,15 @@ def _is_hard_mnt(request: DirectBunkRequest) -> bool:
         return False
 
 
-def _request_order_key(request: DirectBunkRequest) -> tuple[bool, str]:
-    """Request order within one camper's wishes: the family's first pick, then request id.
+def _request_order_key(request: DirectBunkRequest) -> tuple[bool, bool, str]:
+    """Request order within one camper's wishes: the family's first pick, the form's, those typed in by hand, then
+    request id.
 
     The first pick leads because the objective already ranks it first
     (``is_first_requested``, slot 0 of the diminishing-returns stack). The id
     breaks ties so the order never depends on the order rows were fetched in.
     """
-    return (not request.is_first_requested, request.id)
+    return (not request.is_first_requested, request.source_field == SourceField.MANUAL, request.id)
 
 
 def _plan_parent_paramount_yields(
@@ -144,13 +146,8 @@ def _separated_pair(
     return None
 
 
-def add_staff_separation_constraints(ctx: SolverContext) -> None:
-    """Force separation for staff/manual not_bunk_with (HARD_MNT), with MSO carve-out."""
-    if ctx.is_constraint_disabled("staff_separation"):
-        logger.info("staff_separation constraints DISABLED via debug settings")
-        return
-
-    separations = [
+def _separations(ctx: SolverContext) -> list[DirectBunkRequest]:
+    return [
         r
         for requests in ctx.possible_requests.values()
         for r in requests
@@ -158,6 +155,22 @@ def add_staff_separation_constraints(ctx: SolverContext) -> None:
         and r.requested_person_cm_id is not None  # malformed — dropped pre-solve; defensive
         and (r.requester_person_cm_id, r.requested_person_cm_id) not in ctx.staff_nbw_skip_pairs  # IIS probe
     ]
+
+
+def planned_yields(ctx: SolverContext) -> dict[str, dict[str, Any]]:
+    """The separations that will yield, for parent_paramount: one that yields can't be its own family's must-have."""
+    if ctx.is_constraint_disabled("staff_separation"):
+        return {}
+    return _plan_parent_paramount_yields(ctx, _separations(ctx))
+
+
+def add_staff_separation_constraints(ctx: SolverContext) -> None:
+    """Force separation for every HARD_MNT not_bunk_with, with MSO carve-out."""
+    if ctx.is_constraint_disabled("staff_separation"):
+        logger.info("staff_separation constraints DISABLED via debug settings")
+        return
+
+    separations = _separations(ctx)
     yield_plan = _plan_parent_paramount_yields(ctx, separations)
 
     enforced = 0

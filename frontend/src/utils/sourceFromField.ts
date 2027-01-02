@@ -6,8 +6,8 @@
  *
  * This is the authoritative 6→2 mapping that makes RequestSource a
  * deterministic projection of source_field rather than an independent axis.
- * See issue #1142 for context. 'manual' is the admin-UI input channel
- * (CreateRequestModal) — admin entry is staff entry by definition.
+ * See issue #1142 for context. 'manual' is what a family told us, typed in
+ * by hand (CreateRequestModal): it is the family's, never staff's.
  */
 
 type RequestSource = 'family' | 'staff'
@@ -18,7 +18,7 @@ const SOURCE_FIELD_MAP: Readonly<Record<string, RequestSource>> = {
   staff_not_bunk_with: 'staff',
   bunking_notes: 'staff',
   internal_notes: 'staff',
-  manual: 'staff',
+  manual: 'family',
 }
 
 /**

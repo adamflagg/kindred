@@ -55,6 +55,7 @@ from bunking.solver.penalties import (
     min_occupancy_penalty,
     min_occupancy_threshold,  # noqa: F401 — re-exported for centralization-invariant tests
 )
+from bunking.solver.typed_in_order import typed_in_after_the_form
 from bunking.sync.bunk_request_processor.core.models import RequestType
 from bunking.sync.bunk_request_processor.shared.constants import SourceField
 
@@ -246,6 +247,7 @@ class ObjectiveEvaluator:
         for person_requests in requests_by_person.values():
             # Sort by is_first_requested DESC (same as solver)
             person_requests.sort(key=lambda x: x[0].get("is_first_requested", False), reverse=True)
+            in_order = typed_in_after_the_form(person_requests, lambda x: x[0].get("source_field"))
 
             # #1524: use the outer enumerate's `i` so the slot index reflects
             # full-list position (matching the solver's `weight * satisfied_var`
@@ -253,7 +255,7 @@ class ObjectiveEvaluator:
             # satisfied second-pick lands at SECOND_REQUEST_MULTIPLIER, not
             # FIRST. Pre-fix this tracked a satisfied-only counter, overcounting
             # by 2x relative to the solver's ObjectiveValue.
-            for i, (request, is_satisfied) in enumerate(person_requests):
+            for i, (request, is_satisfied) in enumerate(in_order):
                 if not is_satisfied:
                     continue
 

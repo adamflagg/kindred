@@ -100,7 +100,7 @@ class TestStaffSeparationsBroken:
         persons, bunks = _two_cabins()
         requests = [
             _staff_apart("ab", A, B),
-            _staff_apart("ba", B, A, "manual"),
+            _staff_apart("ba", B, A),
             make_request("wish", requester=B, requestee=A),
         ]
 

@@ -32,7 +32,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Protocol
 
-from bunking.sync.bunk_request_processor.core.models import RequestType, source_from_field
+from bunking.sync.bunk_request_processor.core.models import RequestType
 from bunking.sync.bunk_request_processor.shared.constants import SourceField
 
 if TYPE_CHECKING:
@@ -99,14 +99,11 @@ _REGISTRY: dict[tuple[str, str], RequestClass] = {
     (SourceField.INTERNAL_NOTES, _BW): RequestClass(_STAFF, True, SolverRule.SOFT, f"{_MULT}.internal_notes"),
     (SourceField.INTERNAL_NOTES, _NBW): RequestClass(_STAFF, True, SolverRule.SOFT, f"{_MULT}.internal_notes"),
     (SourceField.INTERNAL_NOTES, _AGE): RequestClass(_STAFF, True, SolverRule.SOFT, f"{_MULT}.internal_notes"),
-    # Admin-UI manual entries — no config multiplier today (→ 1.0 default).
-    (SourceField.MANUAL, _BW): RequestClass(_STAFF, True, SolverRule.SOFT, None),
-    (SourceField.MANUAL, _NBW): RequestClass(_STAFF, True, SolverRule.HARD_MNT, None),
-    (SourceField.MANUAL, _AGE): RequestClass(_STAFF, True, SolverRule.SOFT, None),
+    # What a family told us, typed in by hand: the form's rows, but its "not with" is a ban.
+    (SourceField.MANUAL, _BW): RequestClass(_MP, True, SolverRule.HARD_MSO, f"{_MULT}.share_bunk_with"),
+    (SourceField.MANUAL, _NBW): RequestClass(_MP, True, SolverRule.HARD_MNT, f"{_MULT}.do_not_share_with"),
+    (SourceField.MANUAL, _AGE): RequestClass(_MP, True, SolverRule.HARD_MSO, f"{_MULT}.share_bunk_with"),
 }
-
-# The fields staff speak in; the others are the family's
-_STAFFS_FIELDS = frozenset(field for field, _ in _REGISTRY if source_from_field(field) == "staff")
 
 
 def _build_source_to_group() -> dict[str, RequestBucket]:
@@ -184,6 +181,11 @@ def is_hard_separation(source_field: str, request_type: str) -> bool:
         return False
 
 
+def is_staff_separation(source_field: str, request_type: str) -> bool:
+    """True iff it is a hard separation that staff asked for, not one a family told us."""
+    return is_hard_separation(source_field, request_type) and report_group_for(source_field) == RequestBucket.STAFF
+
+
 class _SourcedRequest(Protocol):
     source_field: str
     request_type: Any  # str or RequestType enum — normalised via _rtype_str()
@@ -207,12 +209,13 @@ def would_downgrade_hard_separation(requests: Iterable[_SourcedRequest]) -> bool
     family's — silently downgrading an unconditional separation.
 
     Mirrors the sync's join (one speaker, one request): the family's and staff's
-    stay two. Staff's own and a staff note can be one, because the hard one's
-    source outranks a note's and stays the source of the merged request.
+    stay two. Staff's own and a staff note can be one, and so can the form's and
+    one typed in by hand, because the hard one's source outranks the other's and
+    stays the source of the merged request.
     """
     nbw = [r for r in requests if _rtype_str(r.request_type) == _NBW]
-    return any(is_hard_separation(r.source_field, _NBW) for r in nbw) and any(
-        r.source_field not in _STAFFS_FIELDS for r in nbw
+    return any(is_staff_separation(r.source_field, _NBW) for r in nbw) and any(
+        _SOURCE_TO_GROUP.get(r.source_field) != RequestBucket.STAFF for r in nbw
     )
 
 
@@ -229,7 +232,7 @@ def weight_for(source_field: str, request_type: str, config: ConfigLoader) -> fl
     via `classify()` if the combo is not in the registry — the 14 rows are the
     universe and off-axis data (a strict source paired with a request_type it
     doesn't admit) is a pipeline-hygiene bug we want to fail loudly. Returns
-    neutral 1.0 for valid combos with no weight_key (manual and socialize rows).
+    neutral 1.0 for valid combos with no weight_key (the socialize row).
     """
     rc = classify(source_field, request_type)
     if rc.weight_key is None:

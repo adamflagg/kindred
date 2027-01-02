@@ -191,8 +191,8 @@ def test_unrelated_request_not_caught_by_self_conflict(mock_config):
 
 
 # ---------------------------------------------------------------------------
-# Source scope: self_conflict checks the family's own form only. A pair where
-# either row came from staff (staff form, admin manual entry, AI-parsed staff
+# Source scope: self_conflict checks the family's own words only (the form, and
+# what is typed in by hand: test_typed_in_request_solver.py). A pair where either row came from staff (staff form, AI-parsed staff
 # notes) is not a contradiction for the family to resolve — staff_separation
 # and the objective decide it.
 # ---------------------------------------------------------------------------
@@ -201,14 +201,13 @@ def test_unrelated_request_not_caught_by_self_conflict(mock_config):
 _STAFF_PAIRS = [
     # (bunk_with source, not_bunk_with source)
     ("bunk_request_form", "staff_not_bunk_with"),
-    ("bunk_request_form", "manual"),
     ("bunk_request_form", "bunking_notes"),
     ("bunk_request_form", "internal_notes"),
-    ("manual", "bunk_request_form"),
     ("bunking_notes", "bunk_request_form"),
     ("internal_notes", "bunk_request_form"),
     ("bunking_notes", "staff_not_bunk_with"),
-    ("manual", "manual"),
+    ("manual", "staff_not_bunk_with"),
+    ("manual", "bunking_notes"),
 ]
 
 

@@ -60,6 +60,7 @@ from .observability import (
     _build_stats_dict,
     _count_constraint_types,
 )
+from .typed_in_order import typed_in_after_the_form
 from .working_set import reduce_to_working_set
 
 if TYPE_CHECKING:
@@ -696,8 +697,9 @@ class DirectBunkingSolver:
             # Stable sort by is_first_requested DESC — True (1) before
             # False (0), insertion order preserved among ties.
             request_satisfactions.sort(key=lambda x: x[0].is_first_requested, reverse=True)
+            in_order = typed_in_after_the_form(request_satisfactions, lambda x: x[0].source_field)
 
-            for i, (request, satisfied_var) in enumerate(request_satisfactions):
+            for i, (request, satisfied_var) in enumerate(in_order):
                 base_weight = float(BASE_REQUEST_WEIGHT)
                 # Apply source field multiplier based on CSV fields
                 source_multiplier = self._get_csv_field_multiplier(request)
@@ -1622,9 +1624,9 @@ class DirectBunkingSolver:
         # #1669: parent_nbw_yields are intentionally co-placed (Stream C, #1667),
         # so a yielded NBW must not read as an unmet material-parent request.
         # Excluding them keeps mp_constraint_bug_signal a true "hard constraint
-        # failed to bind" alarm and stops mp_*_total inflation. Staff NBW yields
-        # classify as STAFF (never in material_request_ids), so no exclusion needed.
-        yielded_request_ids: set[str] = {y["nbw_request_id"] for y in self.parent_nbw_yields}
+        # failed to bind" alarm and stops mp_*_total inflation. So is a yielded
+        # "not with" typed in by hand: it is a hard separation and the family's own.
+        yielded_request_ids: set[str] = {y["nbw_request_id"] for y in (*self.parent_nbw_yields, *self.staff_nbw_yields)}
 
         # AG-session age_preference requests are possible and material but have
         # no solver representation by design — AG cabin membership is

@@ -107,8 +107,8 @@ def test_yield_surfaced_in_request_validation_stats(mock_config):
 
 
 # ---------------------------------------------------------------------------
-# Self-conflict must not cancel a staff/manual separation. self_conflict is a
-# parent-form check: a family's bunk-with toward the same child a staff
+# Self-conflict must not cancel a staff separation. self_conflict is a check of
+# the family's own words: a family's bunk-with toward the same child a staff
 # separation names is not a contradiction for the family to resolve, so it is
 # left to staff_separation (enforce, or yield-and-record when it would leave
 # the camper no family wish).
@@ -123,7 +123,7 @@ def _impossible_ids(solver: DirectBunkingSolver) -> set[str]:
     return {item.request_id for item in solver.impossibility_report.flat}
 
 
-@pytest.mark.parametrize("separation_source", ["staff_not_bunk_with", "manual"])
+@pytest.mark.parametrize("separation_source", ["staff_not_bunk_with"])
 @pytest.mark.parametrize("separation_on", ["requester_family", "target_family"])
 def test_family_bunk_with_does_not_cancel_staff_separation(mock_config, separation_source, separation_on):
     """Separation and the family's bunk-with sit on the same camper; the family has other requests.
@@ -245,9 +245,9 @@ def test_every_family_wish_blocked_yields_first_wish_only(mock_config, separatio
     """
     persons, bunks = _roster()
     if separation_on == "camper":
-        seps = [_sep("sep_l", 100, 200), _sep("sep_o", 100, 1000, source="manual")]
+        seps = [_sep("sep_l", 100, 200), _sep("sep_o", 100, 1000)]
     else:
-        seps = [_sep("sep_l", 200, 100), _sep("sep_o", 1000, 100, source="manual")]
+        seps = [_sep("sep_l", 200, 100), _sep("sep_o", 1000, 100)]
     reqs = [
         make_request("bw_l", requester=100, requestee=200, source_field="bunk_request_form"),
         make_request("bw_o", requester=100, requestee=1000, source_field="bunk_request_form"),

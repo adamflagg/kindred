@@ -84,9 +84,9 @@ class SourceField:
     """Canonical source field values — V2 internal names used everywhere post-CSV-import.
 
     Six values describe input channels (parent CSV form, staff CSV form, AI-parsed
-    notes, admin UI). MANUAL is the admin-UI input channel for staff-created
-    requests via CreateRequestModal. All non-parent channels project to "staff" via
-    source_from_field().
+    notes, admin UI). MANUAL is what a family told us, typed in by hand
+    (CreateRequestModal): like the form and the dropdown it projects to "family" via
+    source_from_field(), the rest to "staff".
 
     Python attribute names AND string values both disambiguate from RequestType
     (#1246 + Phase 1 of source/type co-evolution): each name and value uniquely

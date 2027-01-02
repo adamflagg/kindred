@@ -526,8 +526,8 @@ class TestSimplifiedSourcePriority:
     def test_source_field_priority_structure(self):
         """SOURCE_FIELD_PRIORITY contains all 6 source fields with materiality-based ordering.
 
-        Locks the Stage 3 ordering: manual (admin authority) tied with bunk_with
-        (material parent) > not_bunk_with (staff exclusion) > bunking_notes/
+        Locks the ordering: the form > what the family told us, typed in by hand
+        > not_bunk_with (staff exclusion) > bunking_notes/
         internal_notes (staff observation, tied) > socialize_with (immaterial parent).
         Confidence breaks ties within rank.
         """
@@ -543,11 +543,8 @@ class TestSimplifiedSourcePriority:
         assert SourceField.MANUAL in SOURCE_FIELD_PRIORITY
 
         # Materiality ordering
-        assert SOURCE_FIELD_PRIORITY[SourceField.MANUAL] == SOURCE_FIELD_PRIORITY[SourceField.BUNK_REQUEST_FORM]
-        assert (
-            SOURCE_FIELD_PRIORITY[SourceField.BUNK_REQUEST_FORM]
-            > SOURCE_FIELD_PRIORITY[SourceField.STAFF_NOT_BUNK_WITH]
-        )
+        assert SOURCE_FIELD_PRIORITY[SourceField.BUNK_REQUEST_FORM] > SOURCE_FIELD_PRIORITY[SourceField.MANUAL]
+        assert SOURCE_FIELD_PRIORITY[SourceField.MANUAL] > SOURCE_FIELD_PRIORITY[SourceField.STAFF_NOT_BUNK_WITH]
         assert SOURCE_FIELD_PRIORITY[SourceField.STAFF_NOT_BUNK_WITH] > SOURCE_FIELD_PRIORITY[SourceField.BUNKING_NOTES]
         assert SOURCE_FIELD_PRIORITY[SourceField.BUNKING_NOTES] == SOURCE_FIELD_PRIORITY[SourceField.INTERNAL_NOTES]
         assert SOURCE_FIELD_PRIORITY[SourceField.BUNKING_NOTES] > SOURCE_FIELD_PRIORITY[SourceField.SOCIALIZE_WITH]
@@ -1111,19 +1108,19 @@ class TestNotBunkWithHardSeparation:
         assert SourceField.STAFF_NOT_BUNK_WITH in kept_fields, "hard staff row must survive"
         assert SourceField.BUNK_REQUEST_FORM in kept_fields, "parent row must survive"
 
-    def test_manual_and_parent_nbw_kept_separate(self, deduplicator):
+    def test_the_ban_typed_in_by_hand_leads_the_forms(self, deduplicator):
+        """One speaker, one request, and the one that is a ban stays the source of it."""
         result = deduplicator.deduplicate_batch(
             [
                 self._nbw(SourceField.BUNK_REQUEST_FORM, confidence=0.95),
                 self._nbw(SourceField.MANUAL, confidence=0.80),
             ]
         )
-        assert len(result.kept_requests) == 2
-        kept_fields = {r.source_field for r in result.kept_requests}
-        assert SourceField.MANUAL in kept_fields
-        assert SourceField.BUNK_REQUEST_FORM in kept_fields
+        (kept,) = result.kept_requests
+        assert kept.source_field == SourceField.MANUAL
+        assert [r.source_field for r in kept.behind] == [SourceField.BUNK_REQUEST_FORM]
 
-    @pytest.mark.parametrize("hard", [SourceField.STAFF_NOT_BUNK_WITH, SourceField.MANUAL])
+    @pytest.mark.parametrize("hard", [SourceField.STAFF_NOT_BUNK_WITH])
     @pytest.mark.parametrize("note", [SourceField.BUNKING_NOTES, SourceField.INTERNAL_NOTES])
     def test_a_staff_note_goes_behind_the_hard_one_however_sure_it_is(self, deduplicator, hard, note):
         result = deduplicator.deduplicate_batch([self._nbw(note, confidence=0.99), self._nbw(hard, confidence=0.80)])
