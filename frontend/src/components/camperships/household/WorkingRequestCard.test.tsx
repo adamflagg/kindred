@@ -216,7 +216,7 @@ describe('WorkingRequestCard (§6.3, casework)', () => {
     expect(screen.getByLabelText('Round 2 ask')).toHaveValue('1200')
   })
 
-  it('cancels a request with one of the nine reasons', async () => {
+  it('cancels a request with one of the reasons', async () => {
     renderCards([ROW_EMMA])
     await userEvent.click(screen.getByRole('button', { name: 'Cancel Request…' }))
     await chooseAid('Cancel reason', 'medical')

@@ -249,6 +249,30 @@ describe('attentionFor (§4.4; D24, D31)', () => {
     )
   })
 
+  it('names the amount from the day the session is marked, posted here or not, and says no Cancelled (423)', () => {
+    const marked = gridRow({
+      holds: [
+        {
+          code: 'session_not_running',
+          severity: 'hold',
+          message:
+            'This session was cancelled: cancel the request or move it to a session that runs',
+        },
+      ],
+      to_reverse: true,
+      reverse_amount: 1700,
+      queues: ['holds', 'to_reverse'],
+    })
+    for (const shown of [true, false]) {
+      expect(attentionFor(marked, 'to_reverse', TODAY, shown)?.item).toEqual({
+        level: 'note',
+        pill: 'Reverse posting',
+        fact: '$1,700 still live in CampMinder: reverse it there; the row clears on the next sync.',
+      })
+    }
+    expect(attentionFor(marked, 'all', TODAY)?.item.pill).toBe('Session cancelled')
+  })
+
   it('leads a withdrawn or duplicate request to reverse with that word in every view, never Cancelled (F1a/F1b)', () => {
     for (const [status, word] of [
       ['withdrawn', 'Withdrawn'],

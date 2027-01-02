@@ -222,8 +222,9 @@ function gridItem(level: AttentionItem['level'], pill: string, fact: string): At
 function toReversePrefix(row: ApiAidGridRow, cancelledOnShown: boolean): string {
   if (row.request_status === 'withdrawn') return 'Withdrawn: '
   if (row.request_status === 'duplicate') return 'Duplicate: '
-  if (cancelledOnShown) return ''
-  const on = row.cancellation?.on
+  // Still signed up: its session was cancelled, and the row's hold says so (423).
+  if (cancelledOnShown || !row.cancellation) return ''
+  const on = row.cancellation.on
   return `Cancelled${on ? ` ${formatShortDate(on)}` : ''}: `
 }
 
@@ -309,8 +310,9 @@ export function attentionItems(
   }))
   if (row.to_reverse === true) {
     // The server's To reverse means live ledger lines remain, so the amount is what CampMinder
-    // holds (`in_campminder`), not the lock (plan review, number-meaning fix 2).
-    const live = row.confirmation?.in_campminder ?? null
+    // holds, not the lock (plan review, number-meaning fix 2). It comes with the row, as a round not marked
+    // Posted yet has no confirmation.
+    const live = row.reverse_amount ?? row.confirmation?.in_campminder ?? null
     items.push(
       note(
         'Reverse posting',

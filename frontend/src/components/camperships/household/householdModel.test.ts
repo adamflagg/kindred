@@ -375,6 +375,14 @@ describe('words', () => {
     expect(
       cancellationWords({ by: 'kindred', on: '2027-05-02', reason: 'aid_not_enough', note: '' })
     ).toBe('Cancelled in the dashboard May 2 · declined: aid not enough / financial constraints')
+    expect(
+      cancellationWords({
+        by: 'campminder',
+        on: '2027-07-09',
+        reason: 'session_cancelled',
+        note: '',
+      })
+    ).toBe('Cancelled in CampMinder Jul 9 · the camp cancelled the session')
     expect(cancellationWords({ by: 'campminder', on: '2027-06-02', reason: null, note: '' })).toBe(
       // D164: a CampMinder withdrawal arrives with none; the card's Give a Reason… does the asking.
       'Cancelled in CampMinder Jun 2 · none recorded'
