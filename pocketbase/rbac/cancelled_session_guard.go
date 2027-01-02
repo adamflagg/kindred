@@ -20,13 +20,13 @@ import (
 // REQUEST hooks only, and never for a superuser: FastAPI (which signs in as one), the sync jobs and migrations go on
 // writing. Cabin placements need nothing here: every screen sends those to FastAPI.
 func registerCancelledSessionGuard(app core.App) {
-	scenarios := refuseIfCancelled("This session was cancelled, so its scenarios can't be changed.", ownSession)
+	scenarios := refuseIfCancelled("its scenarios can't be changed", ownSession)
 	app.OnRecordCreateRequest("saved_scenarios").BindFunc(scenarios)
 	app.OnRecordUpdateRequest("saved_scenarios").BindFunc(scenarios)
 	app.OnRecordDeleteRequest("saved_scenarios").BindFunc(scenarios)
 
 	// A group that only gets another color or name still saves.
-	groups := refuseIfCancelled("This session was cancelled, so its friend groups can't be deleted or moved.", ownSession)
+	groups := refuseIfCancelled("its friend groups can't be deleted or moved", ownSession)
 	app.OnRecordDeleteRequest("locked_groups").BindFunc(groups)
 	app.OnRecordUpdateRequest("locked_groups").BindFunc(func(e *core.RecordRequestEvent) error {
 		was := e.Record.Original()
@@ -37,16 +37,16 @@ func registerCancelledSessionGuard(app core.App) {
 		return groups(e)
 	})
 
-	members := refuseIfCancelled(
-		"This session was cancelled, so nobody can be taken out of its friend groups.", groupsSession)
+	members := refuseIfCancelled("nobody can be taken out of its friend groups", groupsSession)
 	app.OnRecordDeleteRequest("locked_group_members").BindFunc(members)
 	app.OnRecordUpdateRequest("locked_group_members").BindFunc(members)
 }
 
-// refuseIfCancelled refuses a person's write with message when the session sessionOf names is cancelled, before the
-// write or after it. An all-gender session carries its main session's mark, so its own row answers.
+// refuseIfCancelled refuses a person's write when the session sessionOf names is cancelled, before the write or after
+// it: "This session was cancelled, so <what>.", or "This weekend", as that weekend's own board says it. An all-gender
+// session carries its main session's mark, so its own row answers.
 func refuseIfCancelled(
-	message string, sessionOf func(core.App, *core.Record) (string, error),
+	what string, sessionOf func(core.App, *core.Record) (string, error),
 ) func(*core.RecordRequestEvent) error {
 	return func(e *core.RecordRequestEvent) error {
 		if e.HasSuperuserAuth() {
@@ -68,11 +68,21 @@ func refuseIfCancelled(
 				return err
 			}
 			if sync.SessionIsCancelled(session) {
+				message := fmt.Sprintf("This %s was cancelled, so %s.", calledByStaff(session), what)
 				return apis.NewBadRequestError(message, nil)
 			}
 		}
 		return e.Next() //nolint:wrapcheck // standard PocketBase hook pattern
 	}
+}
+
+// calledByStaff is the word for a session: _WEEKEND_TYPES in api/utils/cancelled.py.
+func calledByStaff(session *core.Record) string {
+	switch session.GetString("session_type") {
+	case "family", "adult", "family_adult":
+		return "weekend"
+	}
+	return "session"
 }
 
 func ownSession(_ core.App, r *core.Record) (string, error) { return r.GetString("session"), nil }

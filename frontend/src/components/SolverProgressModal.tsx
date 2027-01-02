@@ -37,6 +37,7 @@ import {
 import { skippedHeading } from '../services/solver'
 import type { SkippedCamper } from '../types/api-generated'
 import { bunkAreaTone } from '../utils/bunkAreaTone'
+import { saysCancelled } from '../utils/cancelled'
 
 // Solver progress phases
 export type SolverPhase =
@@ -412,12 +413,14 @@ export default function SolverProgressModal({
   ].includes(phase)
   const isComplete = phase === 'completed'
   const isFailed = phase === 'failed'
+  const cancelled = isFailed && saysCancelled(errorMessage)
   const brokenKeepAparts = isComplete ? (stats?.staff_keep_aparts_broken?.length ?? 0) : 0
 
   const Mark = brokenKeepAparts > 0 ? AlertTriangle : config.icon
 
   let sublabel = config.sublabel
-  if (isFailed && saveFailed) sublabel = 'Problem saving the results'
+  if (cancelled) sublabel = 'Nothing was changed'
+  else if (isFailed && saveFailed) sublabel = 'Problem saving the results'
   if (brokenKeepAparts > 0)
     sublabel = `Saved, but ${plural(brokenKeepAparts, 'staff keep-apart')} ${brokenKeepAparts === 1 ? 'was' : 'were'} not kept.`
 
@@ -565,7 +568,7 @@ export default function SolverProgressModal({
           <div className="min-h-0 overflow-y-auto px-5">
             <Card surface="flat" pad="3" tint="rose" testId="solver-failure">
               <StateLine tone="error">{errorMessage}</StateLine>
-              {!saveFailed && (
+              {!saveFailed && !cancelled && (
                 <p className={`${KIT_SMALL} mt-1`}>
                   Try using &quot;Pre-Check&quot; to identify unsatisfiable constraints.
                 </p>

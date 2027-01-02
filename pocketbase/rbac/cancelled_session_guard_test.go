@@ -51,7 +51,8 @@ func newPlansApp(t testing.TB) *tests.TestApp {
 		mustSave(t, app, c)
 		return c
 	}
-	sessions := collection("camp_sessions", &core.TextField{Name: "name"}, &core.DateField{Name: "cancelled_at"})
+	sessions := collection("camp_sessions", &core.TextField{Name: "name"}, &core.TextField{Name: "session_type"},
+		&core.DateField{Name: "cancelled_at"})
 	scenarios := collection("saved_scenarios", &core.TextField{Name: "name"},
 		&core.RelationField{Name: "session", CollectionId: sessions.Id, MaxSelect: 1, Required: true})
 	groups := collection("locked_groups", &core.TextField{Name: "color"},
@@ -124,6 +125,28 @@ func csStored(t *testing.T, app core.App, collection, id string) *core.Record {
 		t.Fatalf("%s %s is gone: %v", collection, id, err)
 	}
 	return r
+}
+
+// TestACancelledWeekendIsCalledAWeekend: the scenarios of a Family Camp or an adult weekend are in the same table, and
+// its board says "weekend" (closed_words in api/utils/cancelled.py).
+func TestACancelledWeekendIsCalledAWeekend(t *testing.T) {
+	app := newPlansApp(t)
+	defer app.Cleanup()
+	send := csSend(t, app, createUser(t, app, viewAsEmail, false, []string{"bunking.manage"}))
+	for kind, called := range map[string]string{
+		"family": "weekend", "adult": "weekend", "family_adult": "weekend", "main": "session", "ag": "session", "": "session",
+	} {
+		session := csStored(t, app, "camp_sessions", csCancelledID)
+		session.Set("session_type", kind)
+		mustSave(t, app, session)
+		want := "This " + called + " was cancelled, so its scenarios can't be changed."
+		for _, method := range []string{http.MethodPatch, http.MethodDelete} {
+			status, answer := send(method, csScenariosURL+"/"+csOfCancelled.scenario, `{"name":"Plan B"}`)
+			if status != http.StatusBadRequest || !strings.Contains(answer, want) {
+				t.Errorf("%q, %s: got %d %s, want 400 %q", kind, method, status, answer, want)
+			}
+		}
+	}
 }
 
 // TestAnOpenBoardCannotChangeACancelledSessionsPlans: a board left open writes straight to PocketBase. While its

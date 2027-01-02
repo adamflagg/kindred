@@ -27,6 +27,10 @@ export function runningOnly<T extends { cancelled_at?: string | null | undefined
 /** The server's own sentence, also inside an answer a service passed on whole (`services/solver.ts`). */
 const CANCELLED_SENTENCE = /This (?:session|weekend) was cancelled, so [^".]+\./
 
+/** Whether what staff are told is that sentence: then it says all there is, and no other advice helps. */
+export const saysCancelled = (words: string | null | undefined): boolean =>
+  CANCELLED_SENTENCE.test(words ?? '')
+
 /**
  * What to tell staff when a write failed: the server's own sentence when it refused because the session or weekend was
  * marked cancelled while their page was open (pocketbase/rbac/cancelled_session_guard.go, api/utils/cancelled.py),
