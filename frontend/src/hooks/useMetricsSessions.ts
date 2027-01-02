@@ -9,7 +9,7 @@
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import { queryKeys, syncDataOptions } from '../utils/queryKeys'
 import { pb } from '../lib/pocketbase'
-import { RUNNING_FILTER } from '../utils/cancelled'
+import { RUNNING_FILTER, runningOnly } from '../utils/cancelled'
 import { sortSessionsByDate } from '../utils/sessionUtils'
 import { useAuth } from '../contexts/AuthContext'
 import {
@@ -52,11 +52,11 @@ export function useMetricsSessions(year: number) {
     queryKey: queryKeys.metricsSessions(year),
     queryFn: async (): Promise<MetricsSession[]> => {
       const sessions = await pb.collection('camp_sessions').getFullList({
-        filter: `year = ${year} && ${RUNNING_FILTER} && (session_type = "main" || session_type = "embedded" || session_type = "quest" || session_type = "scit" || session_type = "tli")`,
+        filter: `year = ${year} && (${RUNNING_FILTER} || session_type = "main") && (session_type = "main" || session_type = "embedded" || session_type = "quest" || session_type = "scit" || session_type = "tli")`,
         sort: 'start_date',
       })
 
-      const mapped = sessions.map((s) => ({
+      const mapped = runningOnly(sessions).map((s) => ({
         cm_id: s.cm_id,
         year: s.year,
         name: s.name,
@@ -68,8 +68,8 @@ export function useMetricsSessions(year: number) {
       }))
 
       // Gate teen sessions to only those overlapping the summer main-session window.
-      // Non-teen sessions pass through unchanged.
-      const window = getSummerWindow(mapped)
+      // Non-teen sessions pass through unchanged. A cancelled main session still dates the summer.
+      const window = getSummerWindow(sessions)
       const gated = mapped.filter(
         (s) =>
           !TEEN_PROGRAM_TYPES.includes(s.session_type as (typeof TEEN_PROGRAM_TYPES)[number]) ||

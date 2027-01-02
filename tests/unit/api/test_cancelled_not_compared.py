@@ -28,7 +28,7 @@ from api.services.velocity_service import VelocityService
 from api.services.waitlist_service import WaitlistService
 from api.utils.cancelled import RUNNING_FILTER, RUNNING_SIGN_UPS_FILTER
 from api.utils.session_metrics import Picked
-from tests.unit.api.cancelled_seasons import CAMP, FIRST, LIVE, OVER, SECOND, TASTE, seasons
+from tests.unit.api.cancelled_seasons import CAMP, CANCELLED, FIRST, LIVE, OVER, SECOND, TASTE, seasons
 
 
 @pytest.fixture(scope="module")
@@ -352,6 +352,25 @@ async def test_geo_data_reads_no_cancelled_session(monkeypatch: pytest.MonkeyPat
     assert [collection for collection, _ in asked] == [CAMP_SESSIONS, ATTENDEES] * 2
     for collection, query in asked:
         assert (RUNNING_FILTER if collection == CAMP_SESSIONS else RUNNING_SIGN_UPS_FILTER) in query
+
+
+@pytest.mark.asyncio
+async def test_geo_data_dates_the_summer_by_every_main_session_on_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A teen program that ran beside a main session since cancelled stays on the page."""
+    filed = [
+        SimpleNamespace(cm_id=FIRST, session_type="main", start_date="2025-06-08", end_date="2025-06-14"),
+        SimpleNamespace(cm_id=SECOND, session_type="main", start_date="2025-07-06", end_date="2025-07-25"),
+        SimpleNamespace(cm_id=1000410, session_type="tli", start_date="2025-06-09", end_date="2025-06-18"),
+    ]
+    for session in filed:
+        session.parent_id, session.cancelled_at = None, CANCELLED if session.cm_id == FIRST else ""
+
+    async def page(_self: Any, _collection: str, _query: dict[str, str]) -> list[Any]:
+        return filed
+
+    monkeypatch.setattr(GeoService, "_page", page)
+    service = GeoService(MagicMock())
+    assert await service._resolve_scope_cm_ids(2025, ["main", "tli"], Picked()) == {SECOND, 1000410}
 
 
 # ---------------------------------------------------------------------------------------------------------------------

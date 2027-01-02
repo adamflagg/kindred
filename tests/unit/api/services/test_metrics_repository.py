@@ -10,7 +10,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from api.utils.cancelled import RUNNING_FILTER
+from api.utils.season_sessions import RUNNING_AND_MAIN_FILTER
 
 
 @dataclass
@@ -442,7 +442,7 @@ class TestMetricsRepositorySessionTypeEscaping:
 
         filter_str = mock_collection.get_full_list.call_args[1]["query_params"]["filter"]
         asked = '(session_type = "main" || session_type = "x\\" || year != \\"0")'
-        assert filter_str == f"(year = 2025 && {RUNNING_FILTER}) && {asked}"  # no cancelled session
+        assert filter_str == f"(year = 2025 && {RUNNING_AND_MAIN_FILTER}) && {asked}"
 
 
 class TestMetricsRepositoryFetchRegistrationDates:

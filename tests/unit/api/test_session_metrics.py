@@ -1254,7 +1254,7 @@ class TestFetchSummerWindows:
         repo = AsyncMock()
 
         async def fetch_sessions(year: int, session_types: list[str] | None = None) -> dict[int, MagicMock]:
-            assert session_types == ["main"]
+            assert session_types == ["main", "scit", "tli"]  # the teens know it when every main was cancelled
             if year == 2025:
                 return {
                     1: create_mock_session(1, "Starter Camp", 2025, "main", "2025-06-08", "2025-06-13"),

@@ -315,3 +315,39 @@ it('each session carries its own season, by which it is named while the next sea
   const { result } = renderHook(() => useMetricsSessions(2025), { wrapper: createWrapper() })
   await waitFor(() => expect(result.current.data?.[0]?.year).toBe(2025))
 })
+
+it('keeps a teen program that runs beside a cancelled main session, and not the main session', async () => {
+  const main = { session_type: 'main', year: 2026 }
+  mockGetFullList.mockResolvedValue([
+    {
+      ...main,
+      cm_id: 1,
+      name: 'Starter Camp',
+      start_date: '2026-06-08',
+      end_date: '2026-06-14',
+      cancelled_at: '2026-03-01 20:00:00.000Z',
+    },
+    {
+      cm_id: 2,
+      year: 2026,
+      name: 'TLI',
+      session_type: 'tli',
+      start_date: '2026-06-09',
+      end_date: '2026-06-18',
+      cancelled_at: '',
+    },
+    {
+      ...main,
+      cm_id: 3,
+      name: 'Session 1',
+      start_date: '2026-06-21',
+      end_date: '2026-07-11',
+      cancelled_at: '',
+    },
+  ])
+  const { result } = renderHook(() => useMetricsSessions(2026), { wrapper: createWrapper() })
+  await waitFor(() => expect(result.current.isSuccess).toBe(true))
+  expect(result.current.data?.map((s) => s.cm_id)).toEqual([2, 3])
+  const callArg = mockGetFullList.mock.lastCall?.[0] as { filter?: string } | undefined
+  expect(callArg?.filter).toContain('(cancelled_at = "" || session_type = "main")')
+})

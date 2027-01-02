@@ -33,9 +33,10 @@ from api.services.camp_calendar import REGISTRATION_PHASE_KEYS
 from api.services.geo_saved_names import saves_for
 from api.services.home_towns import HouseholdAddress, NamedTown, has_no_name_yet, name_towns, set_countries
 from api.services.pb_read import pb_read, pb_read_all
-from api.utils.cancelled import RUNNING_FILTER, RUNNING_SIGN_UPS_FILTER
+from api.utils.cancelled import RUNNING_SIGN_UPS_FILTER
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import live_filter
+from api.utils.season_sessions import RUNNING_AND_MAIN_FILTER, running_sessions
 from api.utils.session_metrics import parse_teen_config_key
 from bunking.session_fees import (
     FeeSession,
@@ -311,14 +312,17 @@ class MetricsRepository:
         Returns:
             Dictionary mapping cm_id (int) to session record.
         """
-        filter_str = f"year = {year} && {RUNNING_FILTER}"
+        filter_str = f"year = {year} && {RUNNING_AND_MAIN_FILTER}"
         if session_types:
-            type_filter = " || ".join(f'session_type = "{pb_escape(t)}"' for t in session_types)
+            # The main sessions always: they date the summer (running_sessions)
+            type_filter = " || ".join(
+                f'session_type = "{pb_escape(t)}"' for t in dict.fromkeys(["main", *session_types])
+            )
             filter_str = f"({filter_str}) && ({type_filter})"
 
-        sessions = await pb_read_all(self.pb.collection(CAMP_SESSIONS), {"filter": filter_str})
-        # Ensure int keys for consistent lookup
-        return {int(getattr(s, "cm_id", 0)): s for s in sessions}
+        return running_sessions(
+            await pb_read_all(self.pb.collection(CAMP_SESSIONS), {"filter": filter_str}), session_types
+        )
 
     async def fetch_session_lineage_rows(self) -> list[Any]:
         """Every row of `session_lineages` (a blank `lineage_season` is 0 / '' here; `rows_from_records`

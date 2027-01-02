@@ -84,7 +84,8 @@ class SessionAvailabilityService:
         if any(getattr(s, "session_type", "") in SUMMER_TEEN_TYPES for s in sessions.values()):
             window = get_summer_window(sessions)
             if window is None:
-                # Requested scope had no main sessions (e.g. teens-only) — fetch mains.
+                # Requested scope had no main sessions (e.g. teens-only), and no session said when its summer is:
+                # fetch mains.
                 window = get_summer_window(await self.repository.fetch_sessions(year, ["main"]))
             sessions = {
                 sid: s

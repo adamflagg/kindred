@@ -58,9 +58,10 @@ from api.services.pb_read import pb_read
 from api.services.season_facts_repository import Editor
 from api.services.season_pairing import scope_across_seasons
 from api.services.session_lineage_loader import load_lineages_if_picked
-from api.utils.cancelled import RUNNING_FILTER, RUNNING_SIGN_UPS_FILTER
+from api.utils.cancelled import RUNNING_SIGN_UPS_FILTER
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
+from api.utils.season_sessions import RUNNING_AND_MAIN_FILTER, running_sessions
 from api.utils.session_metrics import Picked
 from bunking.clear_guard import ClearGuard
 from bunking.geo_normalizer.known_schools import rename_listed_schools
@@ -482,8 +483,10 @@ class GeoService:
         A picked session keeps its AG cabins, teen types are summer-window gated, and
         Family Camp never folds in. An empty set means "nothing matches".
         """
-        sessions_raw: list[Any] = await self._page(CAMP_SESSIONS, {"filter": f"year = {year} && {RUNNING_FILTER}"})
-        sessions = {int(s.cm_id): s for s in sessions_raw if getattr(s, "cm_id", None)}
+        sessions_raw: list[Any] = await self._page(
+            CAMP_SESSIONS, {"filter": f"year = {year} && {RUNNING_AND_MAIN_FILTER}"}
+        )
+        sessions = running_sessions(s for s in sessions_raw if getattr(s, "cm_id", None))
         # The geo pages pick from `year`'s list, so that is the season the pick was made in; its lineage reaches every
         # TLI part of the season (2026-10-14 ruling).
         lineages = await load_lineages_if_picked(MetricsRepository(self.pb), picked)
