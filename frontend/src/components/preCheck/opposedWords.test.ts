@@ -5,6 +5,7 @@ import {
   agesSentence,
   answerLabel,
   declinedSides,
+  leftWords,
   optimizeSentence,
   settledWords,
   warningSentence,
@@ -120,6 +121,33 @@ it('declines the other side, and says which', () => {
   expect(settledWords(pair, 'not_bunk_with')).toBe(
     "Tobias's wish and Walter's wish declined, just now by you."
   )
+})
+
+describe('a pair left as it is', () => {
+  const left = { by: 'Robin Thistlewood', day: '2026-06-03' }
+
+  it('declines nothing', () => {
+    expect(declinedSides(makePair(), 'left')).toEqual([])
+  })
+
+  it('says who left it and when, with the year only when it is not this season', () => {
+    expect(leftWords(makePair({ left }), false, 2026)).toBe('By Robin Thistlewood, Jun 3.')
+    expect(leftWords(makePair({ left: { ...left, day: '2025-11-20' } }), false, 2026)).toBe(
+      'By Robin Thistlewood, Nov 20, 2025.'
+    )
+    expect(leftWords(makePair({ left }), true, 2026)).toBe('Just now by you.')
+  })
+
+  it('says when Optimize then uses neither', () => {
+    const pair = makePair({ code: 'neither', left })
+    expect(leftWords(pair, true, 2026)).toBe('Optimize uses neither, just now by you.')
+    expect(leftWords(pair, false, 2026)).toBe('By Robin Thistlewood, Jun 3. Optimize uses neither.')
+  })
+
+  it("warns only while staff's line stands: the friend group is no surprise, nobody was kept apart", () => {
+    expect(warningSentence(makePair(), 'left')).toMatch(/^As long as staff's line stands/)
+    expect(warningSentence(makeNotePair({ friend_group: 3 }), 'left')).toBeNull()
+  })
 })
 
 it('says which of older and younger counts', () => {

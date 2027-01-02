@@ -333,8 +333,8 @@ export default function PreValidationResultsModal({
 
   const { valid, errors, warnings, statistics, impossibility_report, opposed_requests } = results
 
-  const settled = actions?.settled ?? []
-  const rows = pairsShown(opposed_requests?.pairs ?? [], settled)
+  const rows = pairsShown(opposed_requests?.pairs ?? [], actions?.settled ?? [])
+  const settled = rows.flatMap(({ done }) => done ?? [])
   const pairs = rows.filter(({ pair }) => pair.to_settle)
   const notes = rows.filter(({ pair }) => !pair.to_settle)
   const ages = opposed_requests?.ages ?? []
@@ -344,8 +344,8 @@ export default function PreValidationResultsModal({
   const toSettle = pairs.filter(({ done }) => !done).length
   const toReview = errors.length + warnings.length + toSettle
   const isReady = valid && toReview === 0
-  const isWarned =
-    isReady && settled.some(({ pair, answer }) => warningSentence(pair, answer) !== null)
+  const warned = settled.filter(({ pair, answer }) => warningSentence(pair, answer) !== null)
+  const isWarned = isReady && warned.length > 0
   const isEmpty = isReady && rows.length + ages.length + wishes.length === 0
 
   const requestRate =
@@ -367,7 +367,11 @@ export default function PreValidationResultsModal({
     if (isWarned)
       return {
         title: 'Ready to Run, with a warning',
-        words: 'See the line under the pair you settled',
+        words: warned.some(
+          ({ pair, answer }) => answer !== 'left' || actions?.leftHere.includes(pairKey(pair))
+        )
+          ? 'See the line under the pair you settled'
+          : 'See the line under the pair left as it is',
       }
     if (isEmpty) return { title: 'Ready to Run!', words: 'All requests look good' }
     return {
@@ -417,8 +421,8 @@ export default function PreValidationResultsModal({
     ((camper: OpposedCamper, requestId: string | null) => setOpenRequests({ camper, requestId }))
   const pairList = (list: typeof rows, Row: typeof PairRow | typeof NoteRow) =>
     list.map(({ pair, done }) =>
-      done && actions ? (
-        <SettledRow key={pairKey(pair)} done={done} actions={actions} />
+      done ? (
+        <SettledRow key={pairKey(pair)} done={done} year={actions?.year ?? 0} actions={actions} />
       ) : (
         <Row
           key={pairKey(pair)}

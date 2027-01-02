@@ -271,3 +271,39 @@ describe('a poll that got no answer about the run', () => {
     expect(fetchWithAuth).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('a pair left as it is', () => {
+  const pair = { sessionCmId: 1000001, year: 2026, campers: [12, 11] }
+  const answer = (status: number, body: unknown = null) =>
+    vi.fn().mockResolvedValue(new Response(body === null ? null : JSON.stringify(body), { status }))
+
+  it('is saved with what it said', async () => {
+    const fetchWithAuth = answer(200, { by: 'Robin Thistlewood', day: '2026-06-03' })
+    const left = await solverService.leavePair({ ...pair, said: 'abc' }, fetchWithAuth)
+    expect(left).toEqual({ by: 'Robin Thistlewood', day: '2026-06-03' })
+    const [url, options] = fetchWithAuth.mock.calls[0] as [string, RequestInit]
+    expect([url, options.method]).toEqual(['/api/solver/left-pairs', 'PUT'])
+    expect(JSON.parse(options.body as string)).toEqual({
+      session_cm_id: 1000001,
+      year: 2026,
+      camper_cm_ids: [12, 11],
+      said: 'abc',
+    })
+  })
+
+  it('is taken back', async () => {
+    const fetchWithAuth = answer(204)
+    await solverService.undoLeavePair(pair, fetchWithAuth)
+    expect(fetchWithAuth).toHaveBeenCalledExactlyOnceWith(
+      '/api/solver/left-pairs?session_cm_id=1000001&year=2026&camper_cm_ids=12&camper_cm_ids=11',
+      { method: 'DELETE' }
+    )
+  })
+
+  it('fails loudly', async () => {
+    await expect(
+      solverService.leavePair({ ...pair, said: 'abc' }, answer(500, { detail: 'x' }))
+    ).rejects.toThrow()
+    await expect(solverService.undoLeavePair(pair, answer(403, { detail: 'x' }))).rejects.toThrow()
+  })
+})
