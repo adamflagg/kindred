@@ -44,7 +44,7 @@ describe('SessionFlowSankey', () => {
     const { container } = render(<SessionFlowSankey data={sampleData} title="Session Flow" />)
 
     // Should render a card container
-    expect(container.querySelector('.card-lodge')).toBeInTheDocument()
+    expect(container.querySelector('.card-box')).toBeInTheDocument()
   })
 
   it('uses increased height for the dedicated tab (min 500px)', () => {
@@ -68,7 +68,7 @@ describe('SessionFlowSankey', () => {
     // Should not crash
     const { container } = render(<SessionFlowSankey data={emptyData} title="Empty" />)
 
-    expect(container.querySelector('.card-lodge')).toBeInTheDocument()
+    expect(container.querySelector('.card-box')).toBeInTheDocument()
   })
 })
 

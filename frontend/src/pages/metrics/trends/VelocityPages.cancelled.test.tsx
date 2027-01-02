@@ -150,7 +150,7 @@ vi.mock('../../../hooks/useVelocity', () => ({
 vi.mock('../../../kit/charts/SeasonCharts', () => import('../../../test/seasonChartsStub'))
 
 const tableUnder = (heading: RegExp) =>
-  within(screen.getByRole('heading', { name: heading }).closest<HTMLElement>('.card-lodge')!)
+  within(screen.getByRole('heading', { name: heading }).closest<HTMLElement>('.card-box')!)
 const cells = (heading: RegExp, name: string) =>
   within(tableUnder(heading).getByText(name).closest('tr')!)
     .getAllByRole('cell')

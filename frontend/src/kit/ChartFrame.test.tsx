@@ -8,28 +8,19 @@ function root(container: HTMLElement): HTMLElement {
 }
 
 describe('ChartFrame body', () => {
-  it('block is card-lodge p-4 and appends className', () => {
+  it('block is card-box p-4 and appends className', () => {
     const { container } = render(<ChartFrame className="h-full">x</ChartFrame>)
-    expect(root(container).className).toBe('card-lodge p-4 h-full')
+    expect(root(container).className).toBe('card-box p-4 h-full')
   })
 
   it('block with no className keeps today trailing space', () => {
     const { container } = render(<ChartFrame>x</ChartFrame>)
-    expect(root(container).getAttribute('class')).toBe('card-lodge p-4 ')
+    expect(root(container).getAttribute('class')).toBe('card-box p-4 ')
   })
 
   it('column is a flex column with px-4 pt-4 pb-4', () => {
     const { container } = render(<ChartFrame body="column">x</ChartFrame>)
-    expect(root(container).getAttribute('class')).toBe('card-lodge flex flex-col px-4 pt-4 pb-4 ')
-  })
-
-  it('flat is the bordered rounded frame and ignores className', () => {
-    const { container } = render(
-      <ChartFrame body="flat" className="ignored">
-        x
-      </ChartFrame>
-    )
-    expect(root(container).className).toBe('border-border bg-card rounded-lg border p-4')
+    expect(root(container).getAttribute('class')).toBe('card-box flex flex-col px-4 pt-4 pb-4 ')
   })
 
   it('passes tour to data-tour', () => {
@@ -121,7 +112,7 @@ describe('ChartFrame head', () => {
 
   it('small: 14px h3 with mb-3', () => {
     const { container } = render(
-      <ChartFrame body="flat" head="small" title="T">
+      <ChartFrame head="small" title="T">
         x
       </ChartFrame>
     )

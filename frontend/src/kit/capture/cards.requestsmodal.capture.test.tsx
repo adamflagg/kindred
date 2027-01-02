@@ -1,4 +1,4 @@
-// Kit capture 02b (cards): AllCamperRequestsModal's request card (an <article> on the flat card
+// Kit capture 02b (cards): AllCamperRequestsModal's request card (an <article> on the page box
 // surface). Mocks follow components/AllCamperRequestsModal.test.tsx; data is fictional.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
@@ -66,7 +66,7 @@ describe('card surfaces: all camper requests modal', () => {
       </QueryClientProvider>
     )
     await screen.findAllByText('Liam Garcia', undefined, CAPTURE_WAIT)
-    const card = document.querySelector('article.overflow-hidden.rounded-xl.border')
+    const card = document.querySelector('article.card-box')
     if (!card) throw new Error('request card not found')
     expectFixture('card', 'all-camper-requests-modal-52', normalisedOuterHtml(card))
   })

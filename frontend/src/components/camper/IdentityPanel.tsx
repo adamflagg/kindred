@@ -105,7 +105,7 @@ export function IdentityPanel({
   const openEntry = openKind && cohorts ? cohorts[openKind] : null
 
   return (
-    <Card surface="panel" className="overflow-hidden">
+    <Card className="overflow-hidden">
       <PanelFold
         tone="muted"
         chip={{ tint: 'sky', icon: User }}

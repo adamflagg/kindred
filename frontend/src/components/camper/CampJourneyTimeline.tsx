@@ -39,7 +39,7 @@ export function CampJourneyTimeline({
   const displayState = journeyDisplayState(history.length, isLoading, error)
   const rows = journeyRowsFromHistory(history, currentYear)
   return (
-    <Card surface="panel" className="overflow-hidden">
+    <Card className="overflow-hidden">
       <PanelBand tone="forest" icon={<TreePine className="h-5 w-5" />} title="Camp Journey">
         {/* The shared count line, the same on every journey surface: summers are
             CampMinder's own years_at_camp (summer + teen); family and adult

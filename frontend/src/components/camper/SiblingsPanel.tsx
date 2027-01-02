@@ -45,7 +45,7 @@ export function SiblingsPanel({
   const viewingYear = viewingYearProp ?? globalYear
 
   return (
-    <Card surface="panel" className="overflow-hidden">
+    <Card className="overflow-hidden">
       <PanelBand tone="pink" icon={<Users className="h-5 w-5" />} title={title} />
       <div className="p-5">
         {isLoading ? (

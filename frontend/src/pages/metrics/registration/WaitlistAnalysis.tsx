@@ -708,7 +708,7 @@ export default function WaitlistAnalysis() {
             {data.total_accepted === 0 &&
               data.total_declined === 0 &&
               data.total_waitlisted > 0 && (
-                <div className="card-lodge flex items-start gap-3 p-4">
+                <Card pad="4" className="flex items-start gap-3">
                   <Clock className="text-muted-foreground mt-0.5 h-5 w-5 flex-shrink-0" />
                   <div>
                     <p className="text-foreground text-sm font-medium">Status History Tracking</p>
@@ -718,7 +718,7 @@ export default function WaitlistAnalysis() {
                       status.
                     </p>
                   </div>
-                </div>
+                </Card>
               )}
 
             {pageNotes.length > 0 && <DefinitionNotes notes={pageNotes} />}

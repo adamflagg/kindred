@@ -2,43 +2,23 @@ import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, ChevronUp } from 'luc
 import type { ComponentType, CSSProperties, ReactNode, Ref } from 'react'
 
 import { Chip } from './Chip'
-import { KIT_CARD_HEADING, KIT_PAPER, KIT_SMALL, LIST_STRIP } from './tokens'
+import { CARD_BOX, KIT_CARD_HEADING, KIT_PAPER, KIT_SMALL, LIST_STRIP } from './tokens'
 
 /**
- * Card surfaces (C1 capture, provisional): the box a panel or section sits in, copied class for
- * class from the call sites. `className` carries layout only; padding is `pad`, background tint
- * is `tint`. The two Camperships surfaces carry their own padding and text size, as the
- * constants they replace did, so their call sites use pad `none`.
+ * The box a panel or section sits in. There is one, `box`: a thin border, one corner, a faint shadow, no hover, on
+ * every page (owner, 2026-12-31, #3596). `paper` is the same box in off-white. The two Camperships surfaces carry their
+ * own padding and text size, so their call sites use pad `none`. `className` carries layout only.
  */
 
-export type CardSurface =
-  | 'lodge'
-  | 'flat'
-  | 'flat-bare'
-  | 'kit'
-  | 'paper'
-  | 'panel'
-  | 'panel-white'
-  | 'stone'
-  | 'stone-xl'
-  | 'household'
-  | 'sandbox'
+export type CardSurface = 'box' | 'paper' | 'household' | 'sandbox'
 export type CardPad = 'none' | '2' | '3' | '4' | '4-5' | '4-6' | '5-6' | '6' | '8-10'
 export type CardTint = 'parchment' | 'rose'
 
 const SURFACE: Record<CardSurface, string> = {
-  lodge: 'card-lodge',
-  flat: 'border-border bg-card rounded-xl border',
-  'flat-bare': 'bg-card rounded-xl border',
-  kit: 'bg-card border-border shadow-lodge-sm rounded-xl border',
+  box: CARD_BOX,
   /** Off-white, for a bounded box that sits on a white card and holds white cards of its own. */
-  paper: `${KIT_PAPER} border-border shadow-lodge-sm rounded-xl border`,
-  panel: 'bg-card border-border rounded-2xl border shadow-sm',
-  'panel-white': 'dark:bg-card border-border rounded-2xl border bg-white shadow-sm',
-  stone: 'dark:bg-card dark:border-border rounded-2xl border border-stone-200 bg-white shadow-sm',
-  'stone-xl':
-    'dark:bg-card rounded-xl border border-stone-200 bg-white shadow-sm dark:border-stone-700',
-  household: 'bg-card border-border rounded-xl border px-3 py-2.5 text-[13px] leading-normal',
+  paper: `${CARD_BOX} ${KIT_PAPER}`,
+  household: `${CARD_BOX} px-3 py-2.5 text-[13px] leading-normal`,
   sandbox:
     'bg-card border-border shadow-lodge-sm rounded-[10px] border px-3 pt-[7px] pb-2.5 text-[13.5px] leading-normal',
 }
@@ -62,7 +42,7 @@ const TINT: Record<CardTint, string> = {
 
 export function Card({
   as: Tag = 'div',
-  surface = 'lodge',
+  surface = 'box',
   pad = 'none',
   tint,
   glow = false,
@@ -74,7 +54,7 @@ export function Card({
   data,
   children,
 }: {
-  readonly as?: 'div' | 'section' | 'article'
+  readonly as?: 'div' | 'section' | 'article' | 'aside'
   readonly surface?: CardSurface
   readonly pad?: CardPad
   readonly tint?: CardTint
@@ -96,7 +76,7 @@ export function Card({
     SURFACE[surface],
     PAD[pad],
     tint !== undefined ? TINT[tint] : '',
-    glow ? 'glow-card' : '',
+    glow ? 'glow-card duration-300 ease-out' : '',
     className ?? '',
   ]
     .filter((c) => c !== '')
@@ -158,7 +138,7 @@ export function ListCard({
 }) {
   const { strip, chip } = LIST_STRIP[tone]
   return (
-    <Card surface="flat" className="overflow-hidden" {...(testId !== undefined && { testId })}>
+    <Card className="overflow-hidden" {...(testId !== undefined && { testId })}>
       <div
         data-strip={tone}
         className={`${strip} border-border flex items-center justify-between gap-3 border-b px-3.5 py-2`}
@@ -198,7 +178,7 @@ export function FoldSection({
   readonly children: ReactNode
 }) {
   return (
-    <Card surface="flat" className="overflow-hidden">
+    <Card className="overflow-hidden">
       <button
         className="bg-muted/30 dark:bg-muted/50 hover:bg-muted/50 dark:hover:bg-muted/70 flex w-full items-center justify-between px-5 py-4 transition-colors"
         onClick={onToggle}

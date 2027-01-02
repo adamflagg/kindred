@@ -109,7 +109,7 @@
     "kit/AsideDrawer.tsx": 1,
     "kit/Avatar.tsx": 10,
     "kit/buttonLooks.ts": 2,
-    "kit/CardSurface.tsx": 2,
+    "kit/CardSurface.tsx": 1,
     "kit/charts/Bars.tsx": 1,
     "kit/charts/chartLook.ts": 9,
     "kit/chipLooks.ts": 13,
@@ -148,9 +148,7 @@
     "kit/DialogFrame.tsx": 4,
     "kit/FloatingQueueBadge.tsx": 1,
     "kit/MenuPanel.tsx": 1,
-    "kit/SearchPanel.tsx": 1,
-    "pages/metrics/registration/CancellationAnalysis.tsx": 1,
-    "pages/metrics/registration/WaitlistAnalysis.tsx": 1
+    "kit/SearchPanel.tsx": 1
   },
   "windowConfirm": {},
   "toastImport": {},
@@ -277,7 +275,6 @@
     "components/pipeline-debug/panels/Phase3Detail.tsx": 3,
     "components/pipeline-debug/panels/PrePhase1Detail.tsx": 3,
     "components/pipeline-debug/panels/ValidationDetail.tsx": 3,
-    "components/pipeline-debug/PipelineSidebar.tsx": 1,
     "components/pipeline-debug/sidebar/RequestContext.tsx": 2,
     "components/PostValidationResultsModal.tsx": 1,
     "components/PreValidationResultsModal.tsx": 3,
@@ -333,7 +330,7 @@
     "kit/registry/states.tsx#state": 3,
     "kit/registry/tables.tsx#table": 11,
     "kit/registry/tabs.tsx#switch": 4,
-    "kit/registry/tiles.tsx#card": 21,
+    "kit/registry/tiles.tsx#card": 13,
     "kit/registry/tiles.tsx#chart-frame": 6,
     "kit/registry/toolbars.tsx#toolbar": 21
   },

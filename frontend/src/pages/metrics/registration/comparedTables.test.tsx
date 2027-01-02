@@ -119,7 +119,7 @@ beforeEach(() => {
 })
 
 const ruledCells = (title: string) => {
-  const card = screen.getByRole('heading', { name: title }).closest('.card-lodge')
+  const card = screen.getByRole('heading', { name: title }).closest('.card-box')
   const cells = [...(card?.querySelectorAll('th, td') ?? [])]
   expect(cells.length).toBeGreaterThan(3)
   return cells.filter((cell) => cell.classList.contains('border-l')).length
@@ -143,7 +143,7 @@ describe.each([
 
   it('Session Details: black figures, and red only for a child left without a session', () => {
     renderPage()
-    const card = screen.getByRole('heading', { name: 'Session Details' }).closest('.card-lodge')!
+    const card = screen.getByRole('heading', { name: 'Session Details' }).closest('.card-box')!
     const cells = [...card.querySelectorAll('tbody td')]
     const coloured = cells.filter((cell) =>
       /text-(red|blue|amber|purple|emerald)-/.test(cell.outerHTML)

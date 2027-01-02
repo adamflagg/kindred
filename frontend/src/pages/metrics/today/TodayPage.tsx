@@ -629,7 +629,7 @@ export default function TodayPage() {
         </section>
 
         <div className="flex min-w-0 flex-col gap-2.5">
-          <Card as="section" surface="flat" className="overflow-hidden" testId="today-pace">
+          <Card as="section" className="overflow-hidden" testId="today-pace">
             <PaceHead note={n.pace} />
             <div className="pt-1.5 pr-2.5 pb-2 pl-3.5">
               <CardState
@@ -659,7 +659,7 @@ export default function TodayPage() {
             <FailedLine className="-mb-1" onRetry={() => void recent.refetch()} />
           )}
           {recentError && !recentData ? (
-            <Card as="section" surface="flat">
+            <Card as="section">
               <CardState
                 label="newly enrolled"
                 frame={false}

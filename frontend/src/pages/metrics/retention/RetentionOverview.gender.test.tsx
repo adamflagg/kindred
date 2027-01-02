@@ -85,7 +85,7 @@ function show(data: RetentionMetrics) {
 function table(): HTMLElement {
   return screen
     .getByRole('heading', { name: 'Retention by Gender' })
-    .closest('.card-lodge') as HTMLElement
+    .closest('.card-box') as HTMLElement
 }
 
 describe('Retention › gender identity (#2898)', () => {
@@ -115,7 +115,7 @@ describe('Retention › gender identity (#2898)', () => {
     show(base)
     const pie = screen
       .getByRole('heading', { name: /Returning Campers by Gender/ })
-      .closest('.card-lodge') as HTMLElement
+      .closest('.card-box') as HTMLElement
     // Short under the pie; the table above it already says these are the campers who returned
     expect(pie.textContent).toContain('224 returning campers counted by the Gender field.')
     expect(pie.textContent).not.toContain('with no gender identity answer')
@@ -125,7 +125,7 @@ describe('Retention › gender identity (#2898)', () => {
     show(base)
     const pie = screen
       .getByRole('heading', { name: /Returning Campers by Gender/ })
-      .closest('.card-lodge') as HTMLElement
+      .closest('.card-box') as HTMLElement
     fireEvent.click(within(pie).getByRole('button', { name: 'Non-binary' }))
     expect(setFilterMock).toHaveBeenLastCalledWith({
       type: 'gender',

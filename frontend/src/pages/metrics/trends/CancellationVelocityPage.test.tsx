@@ -813,7 +813,7 @@ describe('CancellationVelocityPage: what a session compares with (owner, 2026-12
     Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
     mockSession.durationParam = '2-week'
     show({}, 1)
-    const table = screen.getByText('All 2-week sessions').closest('.card-lodge') as HTMLElement
+    const table = screen.getByText('All 2-week sessions').closest('.card-box') as HTMLElement
     fireEvent.click(within(table).getByRole('button', { name: /^copy/i }))
     await vi.waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalled())
     const tsv = vi.mocked(navigator.clipboard.writeText).mock.calls[0]![0]
@@ -1017,7 +1017,7 @@ describe('CancellationVelocityPage in the shape of Velocity (owner, 2026-12-26, 
     render(<CancellationVelocityPage />)
     return screen
       .getByRole('heading', { name: 'Cancellations by session, against 2025' })
-      .closest<HTMLElement>('.card-lodge')!
+      .closest<HTMLElement>('.card-box')!
   }
 
   it('By session: the change is a bar, red where more cancelled, with the counts beside the heading', () => {
@@ -1063,7 +1063,7 @@ describe('CancellationVelocityPage in the shape of Velocity (owner, 2026-12-26, 
     const bySession = withSessions()
     const byWeek = screen
       .getByRole('heading', { name: 'Cancellations week by week' })
-      .closest<HTMLElement>('.card-lodge')!
+      .closest<HTMLElement>('.card-box')!
     for (const [card, names] of [
       [bySession, ['Total Cancelled']],
       [byWeek, ['Change', 'Cumulative']],
@@ -1087,7 +1087,7 @@ describe('CancellationVelocityPage in the shape of Velocity (owner, 2026-12-26, 
     render(<CancellationVelocityPage />)
     const card = screen
       .getByRole('heading', { name: 'Cancellations week by week' })
-      .closest<HTMLElement>('.card-lodge')!
+      .closest<HTMLElement>('.card-box')!
     expect(within(card).queryByText('Wk 13')).toBeNull()
     fireEvent.click(within(card).getByRole('button', { name: 'Show all 14 weeks' }))
     expect(within(card).getByText('Wk 13')).toBeInTheDocument()

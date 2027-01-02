@@ -906,7 +906,7 @@ export default function ScenarioComparisonPage() {
       // The pickers stick under the app header, and the figures under the pickers.
       style={{ '--app-chrome-h': `${String(chromeHeight)}px` } as React.CSSProperties}
     >
-      {/* Header - matches card-lodge style with rounded corners, dark mode aware */}
+      {/* Header - rounded corners, dark mode aware */}
       <BackBand
         backTo={keepSeason(`/summer/session/${sessionUrlSegment}/bunks`, search)}
         icon={GitCompare}

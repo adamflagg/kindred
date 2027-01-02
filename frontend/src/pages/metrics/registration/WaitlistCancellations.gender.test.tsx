@@ -100,7 +100,7 @@ function setup(compareYear: number | null, fallback = 7, compFallback = 9) {
 }
 
 function card(title: string): HTMLElement {
-  return screen.getByRole('heading', { name: title }).closest('.card-lodge') as HTMLElement
+  return screen.getByRole('heading', { name: title }).closest('.card-box') as HTMLElement
 }
 
 function footNote(): string | null | undefined {

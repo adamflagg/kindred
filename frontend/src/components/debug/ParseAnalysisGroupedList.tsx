@@ -93,7 +93,7 @@ export function ParseAnalysisGroupedList({
   }
 
   return (
-    <Card surface="kit" className="overflow-hidden">
+    <Card className="overflow-hidden">
       <div className="custom-scrollbar max-h-[700px] overflow-y-auto">
         {filteredItems.map((camper) => {
           const isSelected = selectedCamperCmId === camper.requester_cm_id

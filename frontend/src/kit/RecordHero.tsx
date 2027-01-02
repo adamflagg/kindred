@@ -123,7 +123,7 @@ export function RecordCardHead({
   readonly children?: ReactNode
 }) {
   return (
-    <Card surface="panel-white" pad="6">
+    <Card pad="6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <Link

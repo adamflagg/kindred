@@ -63,9 +63,9 @@ describe('RetentionRateLineChart', () => {
     expect(screen.queryByTestId('bar-chart')).not.toBeInTheDocument()
   })
 
-  it('wraps in card-lodge styling', () => {
+  it('wraps in card-box styling', () => {
     const { container } = render(<RetentionRateLineChart data={sampleData} title="Styled Chart" />)
-    expect(container.querySelector('.card-lodge')).toBeInTheDocument()
+    expect(container.querySelector('.card-box')).toBeInTheDocument()
   })
 
   it('renders responsive container', () => {

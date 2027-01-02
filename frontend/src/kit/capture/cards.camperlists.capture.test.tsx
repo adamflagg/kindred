@@ -64,8 +64,8 @@ describe('card surfaces: camper pages', () => {
       { route: '/camper/1000002' }
     )
     await screen.findByText(/no active enrollments/, undefined, CAPTURE_WAIT)
-    const head = container.querySelector('div.rounded-2xl.border.bg-white')
-    const notice = Array.from(container.querySelectorAll('div.rounded-2xl.border')).find((el) =>
+    const head = container.querySelector('div.card-box')
+    const notice = Array.from(container.querySelectorAll('div.card-box')).find((el) =>
       el.textContent.includes('no active enrollments')
     )
     if (!head || !notice) throw new Error('camper detail cards not found')
@@ -81,7 +81,7 @@ describe('card surfaces: camper pages', () => {
       if (container.querySelector('[data-kit-state="loading"]'))
         throw new Error('table still pending')
     }, CAPTURE_WAIT)
-    const card = container.querySelector('div.overflow-hidden.rounded-2xl.border-stone-200')
+    const card = container.querySelector('div.card-box.overflow-hidden')
     if (!card) throw new Error('results card not found')
     expectFixture('card', 'campers-view-287', normalisedOuterHtml(card))
   })
@@ -93,7 +93,7 @@ describe('card surfaces: camper pages', () => {
       if (container.querySelector('[data-kit-state="loading"]'))
         throw new Error('table still pending')
     }, CAPTURE_WAIT)
-    const card = container.querySelector('div.overflow-hidden.rounded-2xl.border-stone-200')
+    const card = container.querySelector('div.card-box.overflow-hidden')
     if (!card) throw new Error('results card not found')
     expectFixture('card', 'all-campers-view-606', normalisedOuterHtml(card))
   })

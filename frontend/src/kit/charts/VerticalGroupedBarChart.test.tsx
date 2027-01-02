@@ -197,7 +197,7 @@ describe('VerticalGroupedBarChart tooltip', () => {
     // We can't easily trigger the full tooltip in jsdom, but we verify
     // the component renders without error when no renderTooltip is provided
     const { container } = render(<VerticalGroupedBarChart data={sampleData} series={series} />)
-    expect(container.querySelector('.card-lodge')).toBeInTheDocument()
+    expect(container.querySelector('.card-box')).toBeInTheDocument()
   })
 })
 

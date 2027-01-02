@@ -108,7 +108,7 @@ describe('RecordHero (page-head capture)', () => {
       </RecordCardHead>
     )
     const root = container.firstElementChild!
-    expectClasses(root, 'dark:bg-card border-border rounded-2xl border bg-white p-6 shadow-sm')
+    expectClasses(root, 'card-box p-6')
     const row = root.firstElementChild!
     expectClasses(row, 'flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between')
     const col = row.firstElementChild!

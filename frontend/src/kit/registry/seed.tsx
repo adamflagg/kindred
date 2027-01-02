@@ -537,7 +537,7 @@ export const entries: KitEntry[] = [
     'card',
     'PairCard',
     'a card of a two-column compare: title, one line of facts and chips, a note, its buttons',
-    ['card.kit'],
+    ['card.box'],
     () => (
       <PairCard
         title="Session A"
@@ -923,7 +923,7 @@ export const entries: KitEntry[] = [
     'card',
     'Card',
     'surface paper: an off-white box on a white card, holding white cards of its own',
-    ['card.kit'],
+    ['card.box'],
     () => <Card surface="paper">Card content</Card>
   ),
   make(

@@ -492,7 +492,7 @@ describe('WaitlistAnalysis number format', () => {
     )
 
     renderWithClient()
-    const table = screen.getByText('Session Details').closest('.card-lodge') as HTMLElement
+    const table = screen.getByText('Session Details').closest('.card-box') as HTMLElement
     const row = within(table)
       .getByText('Session 1', { selector: 'td' })
       .closest('tr') as HTMLElement
@@ -723,7 +723,7 @@ describe('WaitlistAnalysis — sessions paired through the lineage map', () => {
     )
   }
   const detailRow = (name: string) => {
-    const table = screen.getByText('Session Details').closest('.card-lodge') as HTMLElement
+    const table = screen.getByText('Session Details').closest('.card-box') as HTMLElement
     // This season's rows come first; a session it does not offer follows them, and can share the name
     const [cell] = within(table).getAllByText(name, { exact: false, selector: 'td' })
     return within(cell?.closest('tr') as HTMLElement)
@@ -733,7 +733,7 @@ describe('WaitlistAnalysis — sessions paired through the lineage map', () => {
   const summaryRows = () => {
     const table = screen
       .getByText('Waitlist by Session Comparison')
-      .closest('.card-lodge') as HTMLElement
+      .closest('.card-box') as HTMLElement
     return within(table)
       .getAllByRole('row')
       .slice(1)

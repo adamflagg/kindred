@@ -432,7 +432,7 @@ describe('RegistrationOverview: a length counts At Camp sessions only', () => {
     render(<RegistrationOverview />)
   }
   const lineUnder = (title: string) =>
-    within(screen.getByText(title).closest('.card-lodge') as HTMLElement).queryByText(LINE)
+    within(screen.getByText(title).closest('.card-box') as HTMLElement).queryByText(LINE)
   const SUMMER = ['main', 'embedded', 'ag', 'quest', 'scit', 'tli']
 
   it('All Summer says so under both length charts', () => {
@@ -468,7 +468,7 @@ describe('RegistrationOverview: a length counts At Camp sessions only', () => {
         },
       ],
     })
-    const chart = screen.getByText('Enrollment by Session Length').closest('.card-lodge')
+    const chart = screen.getByText('Enrollment by Session Length').closest('.card-box')
     expect(chart).toHaveTextContent('Session Two')
     expect(chart).not.toHaveTextContent('Session 2')
     setSessionNames([])
@@ -583,7 +583,7 @@ describe('RegistrationOverview: Length Enrollment Comparison', () => {
     const words = screen.getByText(/^Counts camper-sessions.*\(110 and 55\)\.$/).parentElement
     expect(words).not.toHaveClass('pt-2')
     expect(words?.parentElement).toHaveClass('px-4', 'py-2.5', 'border-t')
-    const card = screen.getByText('Length Enrollment Comparison').closest('.card-lodge')
+    const card = screen.getByText('Length Enrollment Comparison').closest('.card-box')
     expect(card?.querySelector('tbody td')).toHaveClass('first:pl-4')
   })
 
@@ -696,7 +696,7 @@ describe('RegistrationOverview: the length bar counts a camper once per session,
     )
     render(<RegistrationOverview />)
   }
-  const chart = (title: string) => screen.getByText(title).closest('.card-lodge') as HTMLElement
+  const chart = (title: string) => screen.getByText(title).closest('.card-box') as HTMLElement
   const line = (campers: number) =>
     `Counts camper-sessions: a camper in two sessions counts in each, so the totals run higher than Total Enrolled (${String(campers)}).`
 

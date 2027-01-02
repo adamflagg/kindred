@@ -157,7 +157,7 @@ export function DisclosureDetails({
       </details>
     )
   }
-  // `ListCard`'s look, for a list that folds: the colour is the strip's, the words stand on the card.
+  // `ListCard`'s look without its shadow, for a list that folds: the colour is the strip's, the words stand on the card.
   const { strip, chip } = LIST_STRIP[variant === 'danger' ? 'stop' : 'warn']
   return (
     <details open={open} className="border-border bg-card overflow-hidden rounded-xl border">

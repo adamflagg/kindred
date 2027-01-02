@@ -520,7 +520,7 @@ export default function AllCampersView() {
       {listError ? (
         <LoadError label="camper" error={listError} onRetry={retryList} />
       ) : (
-        <Card surface="stone" className="overflow-hidden">
+        <Card className="overflow-hidden">
           {/* Results Header */}
           <ToolbarRow
             variant="listCard"

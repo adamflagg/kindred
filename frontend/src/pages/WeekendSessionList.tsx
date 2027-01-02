@@ -313,7 +313,7 @@ export default function WeekendSessionList() {
           ) : (
             <>
               <ShortNamesLine year={currentYear} types={WEEKEND_NAMED} className="px-1" />
-              <Card surface="stone-xl" className="overflow-hidden">
+              <Card className="overflow-hidden">
                 {ordered.map(([status, group]) =>
                   group.length === 0 ? null : (
                     <div key={status}>

@@ -4,6 +4,7 @@ import type { ComponentType, KeyboardEvent, ReactNode } from 'react'
 import { Chip } from './Chip'
 import { DefRef } from './DefinitionNotes'
 import { Money } from './MoneyText'
+import { CARD_BOX, CARD_OPENS } from './tokens'
 
 /**
  * Figure tiles, every look settled (#3695): `StatTile`, the standard tile; `BandFigure` on a band; `LoudCard`, Day 1's. Logic
@@ -50,11 +51,7 @@ export function StatTile(props: StatTileProps) {
       onOpen()
     }
   }
-  const rootClass = [
-    'card-lodge p-4',
-    onOpen ? 'group cursor-pointer hover:bg-muted/30 transition-colors' : '',
-    className,
-  ]
+  const rootClass = [`${CARD_BOX} p-4`, onOpen ? CARD_OPENS : '', className]
     .filter(Boolean)
     .join(' ')
   return (

@@ -1,8 +1,13 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
 import { fireEvent, render, screen } from '@testing-library/react'
 import { Bug, GraduationCap, MapPin, User } from 'lucide-react'
 import { createRef } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
+import ts from '../test/typescriptApi'
 import {
   Card,
   CardHead,
@@ -22,22 +27,9 @@ function root(container: HTMLElement): HTMLElement {
 }
 
 const SURFACES: ReadonlyArray<readonly [CardSurface, string]> = [
-  ['lodge', 'card-lodge'],
-  ['flat', 'border-border bg-card rounded-xl border'],
-  ['flat-bare', 'bg-card rounded-xl border'],
-  ['kit', 'bg-card border-border shadow-lodge-sm rounded-xl border'],
-  ['paper', `${KIT_PAPER} border-border shadow-lodge-sm rounded-xl border`],
-  ['panel', 'bg-card border-border rounded-2xl border shadow-sm'],
-  ['panel-white', 'dark:bg-card border-border rounded-2xl border bg-white shadow-sm'],
-  [
-    'stone',
-    'dark:bg-card dark:border-border rounded-2xl border border-stone-200 bg-white shadow-sm',
-  ],
-  [
-    'stone-xl',
-    'dark:bg-card rounded-xl border border-stone-200 bg-white shadow-sm dark:border-stone-700',
-  ],
-  ['household', 'bg-card border-border rounded-xl border px-3 py-2.5 text-[13px] leading-normal'],
+  ['box', 'card-box'],
+  ['paper', `card-box ${KIT_PAPER}`],
+  ['household', 'card-box px-3 py-2.5 text-[13px] leading-normal'],
   [
     'sandbox',
     'bg-card border-border shadow-lodge-sm rounded-[10px] border px-3 pt-[7px] pb-2.5 text-[13.5px] leading-normal',
@@ -61,25 +53,37 @@ describe('Card', () => {
     expect(root(container).getAttribute('class')).toBe(classes)
   })
 
+  it('never lights up: no look but the clickable tile carries a hover', () => {
+    for (const [surface] of SURFACES) {
+      const { container } = render(<Card surface={surface}>x</Card>)
+      expect(root(container).getAttribute('class')).not.toContain('hover:')
+    }
+  })
+
+  it('renders as an aside', () => {
+    const { container } = render(<Card as="aside">x</Card>)
+    expect(root(container).tagName).toBe('ASIDE')
+  })
+
   it.each(PADS)('pad %s draws its padding', (pad, classes) => {
     const { container } = render(<Card pad={pad}>x</Card>)
-    expect(root(container).getAttribute('class')).toBe(`card-lodge ${classes}`)
+    expect(root(container).getAttribute('class')).toBe(`card-box ${classes}`)
   })
 
   it('tint adds its classes, rose with the important borders', () => {
     const parchment = render(<Card tint="parchment">x</Card>)
     expect(root(parchment.container).getAttribute('class')).toBe(
-      'card-lodge bg-parchment-100/30 dark:bg-bark-900/20'
+      'card-box bg-parchment-100/30 dark:bg-bark-900/20'
     )
     const rose = render(<Card tint="rose">x</Card>)
     expect(root(rose.container).getAttribute('class')).toBe(
-      'card-lodge !border-rose-200 bg-rose-50 dark:!border-rose-800 dark:bg-rose-950/30'
+      'card-box !border-rose-200 bg-rose-50 dark:!border-rose-800 dark:bg-rose-950/30'
     )
   })
 
   it('glow adds glow-card and data-glow-card=""', () => {
     const { container } = render(<Card glow>x</Card>)
-    expect(root(container).getAttribute('class')).toBe('card-lodge glow-card')
+    expect(root(container).getAttribute('class')).toBe('card-box glow-card duration-300 ease-out')
     expect(root(container).getAttribute('data-glow-card')).toBe('')
   })
 
@@ -89,7 +93,7 @@ describe('Card', () => {
         x
       </Card>
     )
-    expect(root(container).getAttribute('class')).toBe('card-lodge p-4 overflow-hidden')
+    expect(root(container).getAttribute('class')).toBe('card-box p-4 overflow-hidden')
   })
 
   it('as section renders a section, as article an article', () => {
@@ -150,9 +154,7 @@ describe('FoldSection', () => {
     expect(button.hasAttribute('type')).toBe(false)
     expect(button.hasAttribute('aria-expanded')).toBe(false)
     expect(closed.container.querySelector('i')).toBeNull()
-    expect(root(closed.container).getAttribute('class')).toBe(
-      'border-border bg-card rounded-xl border overflow-hidden'
-    )
+    expect(root(closed.container).getAttribute('class')).toBe('card-box overflow-hidden')
     fireEvent.click(button)
     expect(onToggle).toHaveBeenCalledTimes(1)
     const open = render(
@@ -377,7 +379,7 @@ describe('ListCard', () => {
       </ListCard>
     )
     const card = screen.getByTestId('c')
-    expect(card).toHaveClass('bg-card', 'border-border')
+    expect(card).toHaveClass('card-box')
     const heading = screen.getByRole('heading', { name: 'Families to contact' })
     expect(heading).toHaveClass(...KIT_CARD_HEADING.split(' '))
     expect(screen.getByText('2 follow-up calls')).toHaveClass(...KIT_SMALL.split(' '))
@@ -401,5 +403,65 @@ describe('ListCard', () => {
     const head = screen.getByTestId('c').firstElementChild!
     expect(head).toHaveClass(...strip.split(' '))
     expect(head.querySelectorAll('.rounded-full')).toHaveLength(0)
+  })
+})
+
+/** The page boxes, and the pieces that hand their own `className` on to one. */
+const BOXES = new Set([
+  'Card',
+  'ChartFrame',
+  'StatTile',
+  'MetricCard',
+  'ChartCard',
+  'ComparisonSummaryTable',
+  'HorizontalBarChart',
+  'StackedHorizontalBarChart',
+  'VerticalBarChart',
+  'VerticalGroupedBarChart',
+  'VerticalStackedBarChart',
+])
+
+/** The page boxes in a source whose own `className` carries a `hover:`. */
+function litBoxes(source: string): string[] {
+  const lit: string[] = []
+  const file = ts.createSourceFile('a.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+  const visit = (node: ts.Node) => {
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const tag = node.tagName.getText(file)
+      const looks = node.attributes.properties.filter(
+        (p) => p.name?.getText(file) === 'className' && /[\s"'`:]hover:/.test(p.getText(file))
+      )
+      if (BOXES.has(tag) && looks.length > 0) lit.push(tag)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(file)
+  return lit
+}
+
+describe('a box that lights up can be clicked', () => {
+  it('no page puts a hover on a box', () => {
+    const src = join(dirname(fileURLToPath(import.meta.url)), '..')
+    const lit = readdirSync(src, { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.tsx') && !file.endsWith('.test.tsx'))
+      .filter((file) => {
+        const source = readFileSync(join(src, file), 'utf8')
+        return source.includes('hover:') && litBoxes(source).length > 0
+      })
+    expect(lit).toEqual([])
+  })
+
+  it.each([
+    ['plain', '<Card className="hover:border-primary/50" />'],
+    ['after a > in a prop', "<Card className={clsx(n > 0 && 'hover:border-primary/50')}>x</Card>"],
+    ['behind another variant', '<Card className="dark:hover:bg-muted">x</Card>'],
+    ['on a chart frame', '<ChartFrame className="hover:bg-muted">x</ChartFrame>'],
+    ['on a piece that hands it on', '<ChartCard className="hover:bg-muted">x</ChartCard>'],
+  ])('sees a hover %s', (_, source) => {
+    expect(litBoxes(source)).toHaveLength(1)
+  })
+
+  it('leaves a child its own hover', () => {
+    expect(litBoxes('<Card><button className="hover:bg-muted" /></Card>')).toEqual([])
   })
 })

@@ -566,7 +566,7 @@ export default function SolverProgressModal({
 
         {isFailed && (
           <div className="min-h-0 overflow-y-auto px-5">
-            <Card surface="flat" pad="3" tint="rose" testId="solver-failure">
+            <Card pad="3" tint="rose" testId="solver-failure">
               <StateLine tone="error">{errorMessage}</StateLine>
               {!saveFailed && !cancelled && (
                 <p className={`${KIT_SMALL} mt-1`}>

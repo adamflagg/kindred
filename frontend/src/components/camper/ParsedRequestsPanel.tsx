@@ -35,7 +35,7 @@ export function ParsedRequestsPanel({ requests }: ParsedRequestsPanelProps) {
   }
 
   return (
-    <Card surface="panel" className="overflow-hidden">
+    <Card className="overflow-hidden">
       <PanelFold
         tone="muted"
         chip={{ tint: 'purple', icon: Bug }}

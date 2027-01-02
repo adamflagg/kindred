@@ -182,7 +182,7 @@ describe('card surfaces: summer debug tools', () => {
         onReparse={noop}
       />
     )
-    const card = container.querySelector('div.shadow-lodge-sm.rounded-xl')
+    const card = container.querySelector('div.card-box')
     if (!card) throw new Error('field card not found')
     expectFixture('card', 'parse-analysis-detail-139', normalisedOuterHtml(card))
   })
@@ -211,8 +211,8 @@ describe('card surfaces: summer debug tools', () => {
 
   it('card-prompt-editor-tab', () => {
     const { container } = render(<PromptEditorTab />)
-    const cards = Array.from(container.querySelectorAll('div.card-lodge'))
-    const editor = container.querySelector('div.shadow-lodge-sm.rounded-xl')
+    const cards = Array.from(container.querySelectorAll('div.card-box'))
+    const editor = container.querySelector('div.card-box.overflow-hidden')
     const saveError = cards.find((c) => c.textContent.includes('Save Failed'))
     if (!editor || !saveError) throw new Error('prompt editor cards not found')
     expectFixture('card', 'prompt-editor-tab-338', normalisedOuterHtml(editor))

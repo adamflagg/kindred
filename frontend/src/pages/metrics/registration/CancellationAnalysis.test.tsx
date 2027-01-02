@@ -184,7 +184,7 @@ describe('CancellationAnalysis session table number format', () => {
     )
 
     render(<CancellationAnalysis />)
-    const table = screen.getByText('Session Details').closest('.card-lodge') as HTMLElement
+    const table = screen.getByText('Session Details').closest('.card-box') as HTMLElement
     const row = within(table)
       .getByText('Session 1', { selector: 'td' })
       .closest('tr') as HTMLElement
@@ -238,7 +238,7 @@ describe('CancellationAnalysis — sessions paired through the lineage map', () 
     )
   }
   const detailRow = (name: string) => {
-    const table = screen.getByText('Session Details').closest('.card-lodge') as HTMLElement
+    const table = screen.getByText('Session Details').closest('.card-box') as HTMLElement
     // This season's rows come first; a session it does not offer follows them, and can share the name
     const [cell] = within(table).getAllByText(name, { exact: false, selector: 'td' })
     return within(cell?.closest('tr') as HTMLElement)
@@ -248,7 +248,7 @@ describe('CancellationAnalysis — sessions paired through the lineage map', () 
   const summaryRows = () => {
     const table = screen
       .getByText('Cancellations by Session Comparison')
-      .closest('.card-lodge') as HTMLElement
+      .closest('.card-box') as HTMLElement
     return within(table)
       .getAllByRole('row')
       .slice(1)
@@ -610,7 +610,7 @@ describe('CancellationAnalysis — same point last year (PM-8 A)', () => {
     has_other_sessions: 70,
   }
   const card = (title: string) =>
-    screen.getByText(title, { exact: false, selector: 'p' }).closest('.card-lodge') as HTMLElement
+    screen.getByText(title, { exact: false, selector: 'p' }).closest('.card-box') as HTMLElement
 
   it('says it compares with the same registration day, in one line', () => {
     comparing()

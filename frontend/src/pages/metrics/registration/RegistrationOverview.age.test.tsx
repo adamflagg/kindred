@@ -93,7 +93,7 @@ beforeEach(() => {
 })
 
 function ageCard(title: string): HTMLElement {
-  return screen.getByText(title).closest('.card-lodge') as HTMLElement
+  return screen.getByText(title).closest('.card-box') as HTMLElement
 }
 
 describe('RegistrationOverview — campers by age (D-UNCOVERED)', () => {

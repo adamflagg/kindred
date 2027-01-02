@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 
 import { POOL_NEGATIVE_INK } from './moneyInk'
-import { KIT_BODY, KIT_CARD_HEADING, KIT_SMALL } from './tokens'
+import { CARD_BOX, KIT_BODY, KIT_CARD_HEADING, KIT_SMALL } from './tokens'
 import { campToday, formatCampTime, formatShortDate } from './dates'
 import { formatMoneyFigure } from './money'
 
@@ -109,7 +109,7 @@ export function WeekCard<T extends WeekFeedItem>({
 }) {
   const today = campToday()
   return (
-    <section className="border-border bg-card overflow-hidden rounded-xl border">
+    <section className={`${CARD_BOX} overflow-hidden`}>
       <div className="flex items-baseline gap-2 px-3.5 pt-[9px]">
         <h2 className={KIT_CARD_HEADING}>This week</h2>
         <span className={KIT_SMALL}>{`Mon ${formatShortDate(weekOf)} – today`}</span>

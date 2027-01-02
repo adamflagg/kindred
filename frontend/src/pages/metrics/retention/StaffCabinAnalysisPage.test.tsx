@@ -87,7 +87,7 @@ describe('StaffCabinAnalysisPage', () => {
     // Beside the title of what the file holds, not in a row of its own (463 a)
     const title = screen.getByRole('heading', { name: 'Staff Cabin Analysis (2025)' })
     expect(title.parentElement?.parentElement).toContainElement(csv)
-    expect(csv.closest('.card-lodge')).toBeNull()
+    expect(csv.closest('.card-box')).toBeNull()
     expect(screen.getByRole('button', { name: /^copy/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Staff/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Overall/ })).toBeInTheDocument()

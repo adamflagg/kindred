@@ -508,7 +508,7 @@ describe('VerticalStackedBarChart is generic (no hardcoded types)', () => {
     const { container } = render(
       <VerticalStackedBarChart data={customData} segments={customSegments} />
     )
-    expect(container.querySelector('.card-lodge')).toBeInTheDocument()
+    expect(container.querySelector('.card-box')).toBeInTheDocument()
     expect(screen.getByText('January')).toBeInTheDocument()
     expect(screen.getByText('February')).toBeInTheDocument()
     expect(screen.getByText('Apples')).toBeInTheDocument()

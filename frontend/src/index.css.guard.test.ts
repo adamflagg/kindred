@@ -22,6 +22,9 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'fs'
 import { resolve } from 'path'
 
+import { SCROLL_BOX, TABLE_CARD } from './kit/kitStyles'
+import { CARD_OPENS, KIT_CARD } from './kit/tokens'
+
 const css = readFileSync(resolve(__dirname, './index.css'), 'utf-8')
 
 function themeBlock(): string {
@@ -50,6 +53,45 @@ describe('index.css — lodge-shadow utilities (#2027)', () => {
       // `shadow-lodge-sm`/`-lg`/`-xl`.
       expect(css).not.toMatch(new RegExp(`\\n\\s*\\.${name}(?![\\w-])\\s*{`))
     })
+  })
+})
+
+describe('index.css — the page box (#3596)', () => {
+  const rule = css.match(/\.card-box\s*{([\s\S]*?)\n {2}}/)?.[1] ?? ''
+  const applied = rule.match(/@apply ([^;]*);/)?.[1]?.split(/\s+/) ?? []
+
+  it('draws one thin border and one corner, and never lights up by itself', () => {
+    expect(applied).toEqual(
+      expect.arrayContaining(['bg-card', 'border-border', 'rounded-xl', 'border'])
+    )
+    expect(css).not.toMatch(/\.card-box:hover/)
+  })
+
+  // One box, one shadow (owner's pick "Thin", #3596): a page box beside a table or a Camperships card is the same box.
+  it.each([
+    ['a table', TABLE_CARD],
+    ['a scrolling table', SCROLL_BOX],
+    ["Camperships' card", KIT_CARD],
+  ])('has the same fill, edge, corner and shadow as the frame of %s', (_, frame) => {
+    const look = (classes: string[]) =>
+      classes.filter((c) => /^(bg|border|rounded|shadow)(-|$)/.test(c)).sort()
+    expect(look(applied)).toEqual(look(frame.split(' ')))
+    expect(rule).not.toContain('box-shadow')
+  })
+
+  // A rule of the components layer, as .card-lodge:hover was: a hover:border-* utility would paint over the red or
+  // amber edge a tile brings itself (Cancellations, Waitlist).
+  it('lights a clickable box without taking the edge colour the box brings itself', () => {
+    const components = css.match(/@layer components {([\s\S]*?)\n}/)?.[1] ?? ''
+    expect(components).toMatch(/\.card-opens:hover {\s*@apply border-primary\/50;/)
+    expect(CARD_OPENS.split(' ')).toContain('card-opens')
+    expect(CARD_OPENS).not.toContain('hover:border-')
+  })
+
+  it('keeps a printed chart in one piece', () => {
+    expect(css).toMatch(
+      /\[data-print-analytics\] \.card-box:not\(:has\(table\)\) {\s*break-inside: avoid;/
+    )
   })
 })
 

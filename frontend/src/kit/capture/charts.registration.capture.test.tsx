@@ -76,7 +76,7 @@ vi.mock('../../hooks/useMetricsSession', () => ({
 describe('chart capture: Registration > Overview', () => {
   it('registration-session-length', () => {
     render(<RegistrationOverview />)
-    const chart = screen.getByText('Enrollment by Session Length').closest('.card-lodge')!
+    const chart = screen.getByText('Enrollment by Session Length').closest('.card-box')!
     expectFixture('chart', 'registration-session-length', normalisedOuterHtml(chart))
   })
 })

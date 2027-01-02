@@ -293,7 +293,7 @@ describe('card surfaces: WeekendRosterPage', () => {
   it('card-lodging-board', async () => {
     const rendered = renderPage('1000001', 'housing')
     const card = await waitFor(() => {
-      const found = rendered.container.querySelector('div.card-lodge.overflow-hidden')
+      const found = rendered.container.querySelector('div.card-box.overflow-hidden')
       if (!found) throw new Error('board card not yet drawn')
       return found
     }, CAPTURE_WAIT)
@@ -303,7 +303,7 @@ describe('card surfaces: WeekendRosterPage', () => {
   it('card-lodging-map', async () => {
     const rendered = renderPage('1000001', 'map')
     const card = await waitFor(() => {
-      const found = rendered.container.querySelector('div.card-lodge.overflow-hidden')
+      const found = rendered.container.querySelector('div.card-box.overflow-hidden')
       if (!found) throw new Error('map card not yet drawn')
       return found
     }, CAPTURE_WAIT)

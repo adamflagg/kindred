@@ -150,10 +150,7 @@ export function LodgingAreasDrawer({ open, onClose }: LodgingAreasDrawerProps) {
 
       <ul className="flex flex-col gap-3">
         {areas.map((area, index) => (
-          <li
-            key={area.id}
-            className="border-border hover:border-primary/50 flex items-center gap-2 rounded-lg border p-3 transition-colors"
-          >
+          <li key={area.id} className="border-border flex items-center gap-2 rounded-lg border p-3">
             <input
               className={`${KIT_FIELD} flex-1`}
               defaultValue={area.name}

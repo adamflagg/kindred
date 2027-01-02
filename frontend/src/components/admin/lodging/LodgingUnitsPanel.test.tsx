@@ -429,6 +429,20 @@ describe('LodgingUnitsPanel', () => {
     })
   })
 
+  it('keeps the room under the last row once a row was ticked, so unticking moves nothing', async () => {
+    const user = userEvent.setup()
+    await renderPanel()
+    const room = () => document.querySelector('.pb-20')
+    const box = screen.getByRole('checkbox', { name: 'Select Cabin A' })
+    expect(room()).toBeNull()
+
+    await user.click(box)
+    expect(room()).not.toBeNull()
+    await user.click(box)
+    expect(box).not.toBeChecked()
+    expect(room()).not.toBeNull()
+  })
+
   it('hides the bulk bar when nothing is selected', async () => {
     await renderPanel()
     expect(screen.queryByRole('button', { name: /Confirm \d+ selected/ })).not.toBeInTheDocument()
@@ -901,6 +915,7 @@ describe('another season picked in the header', () => {
 
     await show(2027)
     expect(bar()).not.toBeInTheDocument()
+    expect(document.querySelector('.pb-20'), 'room for a bar nobody opened').toBeNull()
 
     tick('Select Cabin B')
     fireEvent.click(screen.getByRole('button', { name: 'Confirm 1 selected' }))

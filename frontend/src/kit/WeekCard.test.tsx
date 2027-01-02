@@ -43,6 +43,11 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('WeekCard', () => {
+  it('is the page box, so it matches Committed by week beside it (#3596)', () => {
+    const { container } = renderCard([], () => null)
+    expect(container.querySelector('section')).toHaveClass('card-box')
+  })
+
   it('draws the figures with their change against last week, up in forest and down in amber', () => {
     renderCard([], () => null)
     expect(screen.getByText('Mon Apr 14 – today')).toBeInTheDocument()

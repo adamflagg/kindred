@@ -143,7 +143,7 @@ export function RawDataPanel({ data, year, defaultExpanded = false }: RawDataPan
   const [isExpanded, setIsExpanded] = useState(defaultExpanded)
 
   return (
-    <Card surface="panel" className="overflow-hidden">
+    <Card className="overflow-hidden">
       <PanelFold
         tone="bark"
         chip={{ tint: 'bark', icon: GraduationCap }}
