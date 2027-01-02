@@ -6,7 +6,13 @@ from typing import Any
 
 import pytest
 
-from api.services.opposed_requests import OpposedRequests, answers_to_read, find_opposed_requests
+from api.services.opposed_requests import (
+    Left,
+    LeftPair,
+    OpposedRequests,
+    answers_to_read,
+    find_opposed_requests,
+)
 from bunking.models_v2 import DirectPerson
 from bunking.solver.impossibility import ImpossibilityReport, ImpossibleItem
 
@@ -387,3 +393,85 @@ def test_the_worst_comes_first_then_the_lower_grade() -> None:
         ("one_of_two", 6),
         ("likely_together", 6),
     ]
+
+
+class TestAPairLeftAsItIs:
+    """What each side said is what a pair left as it is goes by: the same answer read again must give the same."""
+
+    def _said(self, *requests: SimpleNamespace, answers: Mapping[tuple[int, str], str] | None = None) -> str:
+        said: str = _only(_find(*requests, answers=answers)).said
+        return said
+
+    def _wish(self, text: str = "Walter please", **more: Any) -> SimpleNamespace:
+        return _request("wish", TOBIAS, "with", WALTER, original_text=text, **more)
+
+    def _field(self, text: str = "Walter", **more: Any) -> SimpleNamespace:
+        return _request("field", TOBIAS, "apart", WALTER, source=FIELD, original_text=text, **more)
+
+    def test_the_same_answers_read_again_say_the_same(self) -> None:
+        again = (
+            _request("new2", TOBIAS, "apart", WALTER, source=FIELD, original_text="walter "),
+            _request(
+                "new1",
+                TOBIAS,
+                "with",
+                WALTER,
+                original_text=" Walter\n  PLEASE",
+                source_fragment="Walter",
+                created="2026-06-01 18:00:00.000Z",
+            ),
+        )
+        assert self._said(*again) == self._said(self._wish(), self._field())
+
+    @pytest.mark.parametrize(
+        "now",
+        [
+            pytest.param({"wish": "Walter please, they are best friends"}, id="the form's text"),
+            pytest.param({"field": "Walter R."}, id="the field's text"),
+        ],
+    )
+    def test_a_changed_text_says_something_else(self, now: dict[str, str]) -> None:
+        changed = self._said(self._wish(now.get("wish", "Walter please")), self._field(now.get("field", "Walter")))
+        assert changed != self._said(self._wish(), self._field())
+
+    def test_a_new_side_and_a_side_that_is_gone_say_something_else(self) -> None:
+        other = _request("other", WALTER, "with", TOBIAS, original_text="Tobias")
+        assert self._said(self._wish(), self._field(), other) != self._said(self._wish(), self._field())
+
+    def test_the_same_text_in_another_field_or_of_the_other_camper_is_another_answer(self) -> None:
+        form = _request("field", TOBIAS, "apart", WALTER, original_text="Walter")
+        turned = _request("field", WALTER, "apart", TOBIAS, source=FIELD, original_text="Walter")
+        said = {self._said(self._wish(), apart) for apart in (self._field(), form, turned)}
+        assert len(said) == 3
+
+    def test_a_note_never_changes_it(self) -> None:
+        note = _request("note", WALTER, "apart", TOBIAS, source=NOTE, original_text="Not with Tobias")
+        assert self._said(self._wish(), self._field(), note) == self._said(self._wish(), self._field())
+
+    def test_a_note_merged_into_the_form_never_changes_it(self) -> None:
+        merged = self._wish(source_fields=[FORM, NOTE])
+        answers = {(TOBIAS, FORM): "Walter  please", (TOBIAS, NOTE): "Wants Walter"}
+        assert self._said(merged, self._field(), answers=answers) == self._said(self._wish(), self._field())
+
+    def test_a_request_staff_typed_goes_by_who_and_what_alone(self) -> None:
+        """Its text is the same made-up sentence every time, and a merge drops it."""
+        typed = [
+            _request("typed", WALTER, "apart", TOBIAS, source=TYPED, original_text=text)
+            for text in ("Manually created Do Not Bunk With request", "")
+        ]
+        assert len({self._said(self._wish(), row) for row in typed}) == 1
+
+    def test_it_is_left_while_both_sides_say_the_same(self) -> None:
+        rows = (self._wish(), self._field())
+        key = (TOBIAS, WALTER)
+        mark = LeftPair(said=self._said(*rows), by="Robin Thistlewood", day="2026-06-03")
+        pair = _only(_find(*rows, left_pairs={key: mark}))
+        assert pair.left == Left(by="Robin Thistlewood", day="2026-06-03")
+        assert pair.to_settle is True
+        changed = _only(_find(self._wish("Walter, or Stellan"), self._field(), left_pairs={key: mark}))
+        assert changed.left is None
+
+    def test_the_mark_of_another_pair_is_not_this_ones(self) -> None:
+        rows = (self._wish(), self._field())
+        mark = LeftPair(said=self._said(*rows), by="Robin Thistlewood", day="2026-06-03")
+        assert _only(_find(*rows, left_pairs={(TOBIAS, STELLAN): mark})).left is None
