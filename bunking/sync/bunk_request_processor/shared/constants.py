@@ -164,13 +164,15 @@ def is_no_preference(text: str) -> bool:
     return any(pattern.match(text) for pattern in NO_PREFERENCE_PATTERNS)
 
 
-# An answer of "N/A" with nothing but punctuation after it, e.g. "N/A -", "NA."
-_ONLY_NA_PATTERN: Pattern[str] = re.compile(r"^n/?a[\s\W]*$", re.IGNORECASE)
+# An answer of "N/A", "no" or "none" with nothing but punctuation around it, e.g. "N/A -", "None.", or only a "-"
+_NOTHING_PATTERN: Pattern[str] = re.compile(
+    r"^\W*(?:n/?a|no(?:ne|body|thing| one)?(?: (?:at this time|right now|for now|yet))?)?\W*$", re.IGNORECASE
+)
 
 
 def asks_for_nothing(text: str) -> bool:
-    """Whether the whole answer is "no preference", "none" or "N/A"."""
-    return is_no_preference(text) or bool(_ONLY_NA_PATTERN.match(text.strip()))
+    """Whether the whole answer is "no preference", "none", "no" or "N/A"."""
+    return is_no_preference(text) or bool(_NOTHING_PATTERN.match(text))
 
 
 # In the metadata of a request made from an answer of staff's "not bunk with" that the AI did not read as one: the name it

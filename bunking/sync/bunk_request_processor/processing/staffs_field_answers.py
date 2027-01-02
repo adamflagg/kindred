@@ -1,8 +1,9 @@
 """What becomes of staff's "not bunk with" answer when the AI does not read it as a request.
 
 Each enrolled camper the answer names in full and the AI left out gets a request of her own. When the AI made none at all,
-so does any other name that stands beside such a one, and without one staff's own words are the name on it. These requests are matched as usual and always wait for
-staff, whatever other answers say of the same camper (owner, 2027-01-01).
+so does any other name that stands beside such a one, and without one staff's own words are the name on it. These
+requests are matched as usual and always wait for staff, whatever other answers say of the same camper (owner,
+2027-01-01).
 """
 
 import re
@@ -10,12 +11,13 @@ from collections.abc import Mapping, Sequence
 from functools import lru_cache
 
 from ..core.models import ParsedRequest, ParseRequest, RequestType
-from ..shared.constants import KEPT_FOR_STAFF, WHOLE_ANSWER, asks_for_nothing
+from ..shared.constants import KEPT_FOR_STAFF, WHOLE_ANSWER, asks_for_nothing, strip_na_prefix
 from ..shared.name_utils import spellings
 
 _spelled = lru_cache(maxsize=8192)(spellings)
 
-_BETWEEN_NAMES_RE = re.compile(r"[,;/&+\n]|\band\b")
+# "Or" with a capital may be a name, and so may what stands before a full stop: "J.", "St."
+_BETWEEN_NAMES_RE = re.compile(r"[,;/|&+\n]|\b(?:and|And|AND|or|OR)\b|\s[-\u2013\u2014]+\s|(?<=[A-Za-z]{3})\.\s")
 
 
 def names_in_full(text: str, names: Mapping[int, Sequence[str]]) -> list[str]:
@@ -58,7 +60,7 @@ def names_left_out(text: str, asked: Sequence[str], names: Mapping[int, Sequence
 
 def _names_beside(text: str, found: Sequence[str]) -> list[str]:
     """What stands between the commas as a name does, each word with a capital, and is none of those `found`."""
-    parts = (part.strip(" .!") for part in _BETWEEN_NAMES_RE.split(text))
+    parts = (part.strip(" .!") for part in _BETWEEN_NAMES_RE.split(strip_na_prefix(text) or text))
     return [
         part
         for part in parts
@@ -94,5 +96,9 @@ def requests_for_staff(
     ]
 
 
-def same_name(one: str, other: str) -> bool:
-    return bool({*_spelled(one)} & {*_spelled(other)})
+def one_name(one: str, other: str) -> bool:
+    """Whether the two are the same name, or one is a part of the other: "Quiana" and "Quiana Voss"."""
+    if {*_spelled(one)} & {*_spelled(other)}:
+        return True
+    words, others = ({*_spelled(name)[0].split()} - {"|"} for name in (one, other))
+    return bool(words and others) and (words <= others or others <= words)

@@ -57,7 +57,7 @@ from ..processing.batch_signals import ResolvedRequest as BSResolvedRequest
 from ..processing.batch_signals import detect_batch_signals
 from ..processing.deduplicator import Deduplicator
 from ..processing.one_name_read_as_two import find_only_child, join_names_read_as_two
-from ..processing.staffs_field_answers import names_in_full, requests_for_staff, same_name
+from ..processing.staffs_field_answers import names_in_full, one_name, requests_for_staff
 from ..resolution.interfaces import ResolutionResult
 from ..resolution.resolution_pipeline import ResolutionPipeline
 from ..resolution.strategies.exact_match import ExactMatchStrategy
@@ -75,6 +75,7 @@ from ..services.staff_note_parser import parse_multi_staff_notes
 from ..shared.constants import (
     AGE_ANSWERS,
     ALL_PROCESSING_FIELDS,
+    KEPT_FOR_STAFF,
     NOTES_FIELDS,
     UNIT_NAMES,
     UNRESOLVED_ID_DEFAULT,
@@ -2346,31 +2347,36 @@ class RequestOrchestrator:
         return self._save_bunk_requests(validated_requests), deduped_keys
 
     def _without_those_staff_have(self, requests: list[BunkRequest]) -> list[BunkRequest]:
-        """Leave out what an earlier run already kept for staff from the same "not bunk with" answer.
+        """Leave out what an earlier run already made from the same "not bunk with" answer, if either was kept for staff.
 
         Staff may have said who was meant, so the unique index no longer knows it. One with staff's own words as its name
-        stands for the whole answer. A changed answer starts over: its requests are deleted by now.
+        stands for the whole answer, and is not made when there is any. A changed answer starts over: its requests are
+        deleted by now.
         """
         left: list[BunkRequest] = []
-        kept: dict[int, list[str] | None] = {}
+        stored: dict[int, list[tuple[str, str]] | None] = {}
         for request in requests:
             camper = request.requester_cm_id
             if request.source_field != SourceField.STAFF_NOT_BUNK_WITH:
                 left.append(request)
                 continue
-            if camper not in kept:
+            if camper not in stored:
                 try:
-                    stored = self.request_repository.kept_for_staff(camper, self.year)
+                    made = self.request_repository.from_staffs_field(camper, self.year)
                     here = self._enrolled_sessions.get(camper, [])  # one left behind in an old session does not count
-                    kept[camper] = [stands_for for session, stands_for in stored if session in here]
+                    stored[camper] = [(name, kept_as) for session, name, kept_as in made if session in here]
                 except Exception as e:
-                    logger.error(f"Could not read the requests kept for staff about {camper}: {e}")
-                    kept[camper] = None
-            there = kept[camper]
+                    logger.error(f"Could not read the requests from staff's answer about {camper}: {e}")
+                    stored[camper] = None
+            there = stored[camper]
             name = str(request.metadata.get("target_name") or "")
+            keep_as = request.metadata.get(KEPT_FOR_STAFF)
             if there is None:
                 self._record_save_failure(request)
-            elif any(stands_for == WHOLE_ANSWER or same_name(stands_for, name) for stands_for in there):
+            elif any(
+                WHOLE_ANSWER in (kept_as, keep_as) or ((kept_as or keep_as) and one_name(before, name))
+                for before, kept_as in there
+            ):
                 self._stats["requests_skipped_existing"] += 1
             else:
                 left.append(request)

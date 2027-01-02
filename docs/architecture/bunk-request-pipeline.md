@@ -411,9 +411,9 @@ An answer in `staff_not_bunk_with` never ends with nothing (owner, 2027-01-01). 
 - When the AI gave none at all, also each other name between the commas beside such a full one ("Quiana Voss, Quinnie").
 - When there is no full name either, one request with staff's own words as its name.
 
-It is matched like any request, but is always Pending, with `needs_review` when a camper was found, and its confidence is 0, so that no later sweep approves it. The enrollment sweep still declines it when the camper is not coming. What a form or a note asks about the same camper does not count: only the field's own request does. An answer of "N/A" or "none" gets nothing, and one whose AI call failed is read by the next run instead.
+It is matched like any request, but is always Pending, with `needs_review` when a camper was found, and its confidence is 0, so that no later sweep approves it. The enrollment sweep still declines it when the camper is not coming. What a form or a note asks about the same camper does not count: only the field's own request does. An answer of only "N/A", "none", "no" or a dash gets nothing, and one whose AI call failed is read by the next run instead.
 
-`kept_for_staff` in the request's metadata says what it stands for: the name, or `*` for the whole answer. When the unchanged answer is read again, a request it already stands for is not made a second time, also when staff have since said which camper was meant (`_without_those_staff_have`).
+`kept_for_staff` in the request's metadata says what it stands for: the name, or `*` for the whole answer. When the unchanged answer is read again, a request it already stands for is not made a second time, also when staff have since said which camper was meant, and nothing is kept for a name the AI did read the first time (`_without_those_staff_have`).
 
 ### Every Answer Has a Request or a Reason
 

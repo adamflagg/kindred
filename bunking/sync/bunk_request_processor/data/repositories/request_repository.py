@@ -295,10 +295,12 @@ class RequestRepository:
                 changed[row.source_field] = now
         return changed
 
-    def kept_for_staff(self, requester_cm_id: int, year: int) -> list[tuple[int, str]]:
-        """(session, what it stands for) of each request kept for staff from the camper's "not bunk with" answer.
+    def from_staffs_field(self, requester_cm_id: int, year: int) -> list[tuple[int, str, str]]:
+        """Each request made from staff's "not bunk with" answer on the camper: its session, the name it was made for,
+        and what it stands for if it was kept for staff (KEPT_FOR_STAFF), else "".
 
-        Also one staff merged into another. Raises when they cannot be read.
+        The name is the one from the answer, also after staff said who was meant. Also one staff merged into another.
+        Raises when they cannot be read.
         """
         rows: list[Any] = self.pb.collection("bunk_requests").get_full_list(
             query_params={
@@ -306,8 +308,8 @@ class RequestRepository:
                 f" && source_field = '{pb_escape(SourceField.STAFF_NOT_BUNK_WITH)}'"
             },
         )
-        kept = ((row.session_id, self._metadata(row).get(KEPT_FOR_STAFF)) for row in rows)
-        return [(session_id, stands_for) for session_id, stands_for in kept if stands_for]
+        stored = ((row.session_id, self._metadata(row)) for row in rows)
+        return [(session, str(d.get("target_name") or ""), str(d.get(KEPT_FOR_STAFF) or "")) for session, d in stored]
 
     def _age_requests(self, requester_cm_id: int, year: int, session_cm_ids: list[int] | None = None) -> list[Any]:
         sessions = " || ".join(f"session_id = {int(session)}" for session in session_cm_ids or [])

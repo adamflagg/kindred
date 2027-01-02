@@ -190,6 +190,14 @@ class TestWhatTheAIDoesNotRead:
             ("Quiana Voss and Quinnie", ["Quinnie"]),
             ("Quiana Voss, they fought last year", []),
             ("Pilar Birdsong, Quiana Voss", []),
+            ("Quiana Voss or Orson Marchetti", ["Orson Marchetti"]),
+            ("Quiana Voss AND Orson Marchetti", ["Orson Marchetti"]),
+            ("Quiana Voss. Orson J. Marchetti", ["Orson J. Marchetti"]),
+            ("Quiana Voss | Orson Marchetti", ["Orson Marchetti"]),
+            ("Quiana Voss - Orson Marchetti", ["Orson Marchetti"]),
+            ("Quiana Voss, Or Marchetti", ["Or Marchetti"]),  # a name, not the small word
+            ("N/A; Quiana Voss", []),
+            ("NA - Quiana Voss", []),
         ],
     )
     async def test_a_name_beside_a_full_one_is_not_lost_either(
@@ -234,7 +242,9 @@ class TestWhatTheAIDoesNotRead:
         assert ai.asked == ["Quiana Voss"]
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize("words", ["N/A", "none", "N/A -"])
+    @pytest.mark.parametrize(
+        "words", ["N/A", "none", "N/A -", "None.", "No", "no one", "Nobody!", "-", "none at this time"]
+    )
     async def test_an_answer_that_asks_for_nothing_gets_none(self, camp: _Summer, ai: _AI, words: str) -> None:
         camp.says(words, field=FIELD)
         ai.gives(words, [])
@@ -371,6 +381,52 @@ class TestReadAgain:
         assert sorted(child for _, child, _, _ in _from(camp)) == [QUIANA, 1006]
 
     @pytest.mark.asyncio
+    async def test_a_first_name_alone_is_the_one_staff_ruled_out(self, camp: _Summer, ai: _AI) -> None:
+        """Staff said Tariq was meant. The AI reads "Quiana" now, which would be approved against her."""
+        camp.says("Quiana Voss", field=FIELD)
+        ai.gives("Quiana Voss", [])
+        await _run(camp)
+        (row,) = camp.requests().values()
+        row.update(status="resolved", staff_touched=True, requestee_id=TARIQ)
+
+        _read_again(camp)
+        ai.gives("Quiana Voss", ["Quiana"])
+        await _run(camp)
+
+        assert [child for _, child, _, _ in _from(camp)] == [TARIQ]
+
+    @pytest.mark.asyncio
+    async def test_what_the_ai_read_the_first_time_stands_for_the_answer(self, camp: _Summer, ai: _AI) -> None:
+        camp.says("not with Quinnie", field=FIELD)
+        ai.gives("not with Quinnie", ["Quinnie"])
+        await _run(camp)
+        (row,) = camp.requests().values()
+        row.update(status="resolved", staff_touched=True, requestee_id=QUIANA)
+
+        _read_again(camp)
+        ai.gives("not with Quinnie", [])
+        await _run(camp)
+
+        assert _from(camp) == [("not_bunk_with", QUIANA, "Quinnie", "resolved")]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("second", [[], ["Quiana Voss"]], ids=["nothing", "only one"])
+    async def test_also_for_one_of_two_names(self, camp: _Summer, ai: _AI, second: list[Any]) -> None:
+        camp.child(1006, "Cedric Lomax")
+        words = "Quiana Voss, Tariq Castellanos"
+        camp.says(words, field=FIELD)
+        ai.gives(words, ["Quiana Voss", "Tariq Castellanos"])
+        await _run(camp)
+        row = next(r for r in camp.requests().values() if r["requestee_id"] == TARIQ)
+        row.update(status="resolved", staff_touched=True, requestee_id=1006)
+
+        _read_again(camp)
+        ai.gives(words, second)
+        await _run(camp)
+
+        assert sorted(child for _, child, _, _ in _from(camp)) == [QUIANA, 1006]
+
+    @pytest.mark.asyncio
     async def test_a_changed_answer_starts_over(self, camp: _Summer, ai: _AI) -> None:
         camp.says("not with Quinnie", field=FIELD)
         ai.gives("not with Quinnie", [])
@@ -401,7 +457,7 @@ class TestReadAgain:
         ai.gives("Quiana Voss", [])
 
         with patch(
-            "bunking.sync.bunk_request_processor.data.repositories.request_repository.RequestRepository.kept_for_staff",
+            "bunking.sync.bunk_request_processor.data.repositories.request_repository.RequestRepository.from_staffs_field",
             side_effect=RuntimeError("busy"),
         ):
             await _run(camp)
