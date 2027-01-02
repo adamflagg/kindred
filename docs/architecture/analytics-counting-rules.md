@@ -69,9 +69,8 @@ cancellations, or that compares one season with another.
   counts as cancelled in that view.
 - **Which statuses.** Registration > Cancellations and Trends > Cancellations count Cancelled, Withdrawn and Dismissed (`LEFT_STATUSES` in
   `api/services/reconstruction.py`). Overview, Today and Trends > Overview count Cancelled only, which Overview and Trends > Overview
-  say in a note. A dismissed camper counts as enrolled on no day, so Velocity's Cancelled, the spots given up, leaves them out. For the
-  same reason the two Cancellations pages differ on one camper: one who moved inside a session and was dismissed from it later. On a past
-  day between the two, Registration > Cancellations counts them as gone since the move, and Trends > Cancellations not until the dismissal.
+  say in a note. All three count as enrolled until the day they left (owner, Jan 1, 2027, for Dismissed), so Velocity's Cancelled, the
+  spots given up, counts all three too.
 - **Units.** Registration > Cancellations, Overview, Today and Trends > Overview count each camper once. The bars by session count a
   camper once per session, and Trends > Cancellations counts cancellations, so both can add up to more.
 - **A camper who cancelled two sessions has one registration day, the earlier one** (owner, 2026-12-28), in the registration months and
@@ -180,7 +179,8 @@ Update this table in the PR that changes a page. Three tests hold it:
 - `tests/unit/api/test_enrolled_agreement.py` serves one season to Today, Overview (its session rows and its length table), Geographic,
   Forecast, Velocity's Enrolled view, Retention and Trends > Overview and expects one count per session, and one per length on Today's,
   Forecast's and Overview's length tables. Overview, both Cancellations pages and Trends > Overview give one cancelled count too,
-  and both Cancellations pages one count of the withdrawn and the dismissed.
+  and both Cancellations pages one count of the withdrawn and the dismissed. A camper who cancelled, withdrew or was dismissed is
+  enrolled until that day on every page.
 - `tests/unit/api/test_programs_never_in_summer.py` reads every summer page with and without the weekend and Bay Area programs and
   expects the same answer.
 

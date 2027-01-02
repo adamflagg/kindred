@@ -42,7 +42,6 @@ from api.services.camp_calendar import (
 from api.services.day_enrolled import by_day_enrolled
 from api.services.extractors import counted_by_binary_field, extract_gender, extract_gender_identity
 from api.services.reconstruction import (
-    CANCELLATION_STATUSES,
     ENROLLMENT_STATUSES,
     LEFT_STATUSES,
     cancelled_day,
@@ -370,7 +369,7 @@ def _further_places(dated: list[Any], row_of: dict[int, int]) -> list[Any]:
     held: dict[tuple[int, int], list[Any]] = defaultdict(list)
     for record in dated:
         key = row_key(record, row_of)
-        if key and record.status_id in ENROLLMENT_STATUSES - CANCELLATION_STATUSES:
+        if key and record.status_id in ENROLLMENT_STATUSES - LEFT_STATUSES.keys():
             held[key].append(record)
     return [
         record for own in held.values() for record in sorted(own, key=lambda r: get_enrollment_date(r) or "9999")[1:]
@@ -392,7 +391,7 @@ def _times_away(
         if key is None or key[1] in programs or record.status_id not in ENROLLMENT_STATUSES or enrolled is None:
             continue
         # One with no day to leave on held none, and never ends the stretch (as in ``people_once``)
-        left = (cancelled_day(record) or date.min) if record.status_id in CANCELLATION_STATUSES else date.max
+        left = (cancelled_day(record) or date.min) if record.status_id in LEFT_STATUSES else date.max
         held[key].append((enrolled, left))
     away: dict[tuple[int, int], list[tuple[date, date]]] = {}
     for key, spots in held.items():
@@ -990,10 +989,11 @@ class VelocityService:
                 if row is None or record.status_id not in ENROLLMENT_STATUSES:
                     continue
                 enrolled, left = registered_day(record) or last_day, None
-                if record.status_id in CANCELLATION_STATUSES:
-                    if enrolled > last_day:
-                        continue  # came and went after it
-                    left = min(max(cancelled_day(record) or enrolled, enrolled), last_day)
+                if record.status_id in LEFT_STATUSES:
+                    gone = cancelled_day(record)
+                    if gone is None or enrolled > last_day:
+                        continue  # no day to leave on, so no spot (as in ``enrolled_on``), or came and went after it
+                    left = min(max(gone, enrolled), last_day)
                 between = tuple(
                     (min(gone, last_day), min(back, last_day))
                     for gone, back in away.get((int(record.person_id), row), [])
@@ -1136,13 +1136,11 @@ class VelocityService:
         cancelled: list[_Cancellation] = []
         rows: set[int] = set()
         for record in people_once(
-            await self.repo.fetch_attendees_with_dates(ctx.year, expand_person=expand_person),
-            row_of,
-            left=LEFT_STATUSES,
+            await self.repo.fetch_attendees_with_dates(ctx.year, expand_person=expand_person), row_of
         ):
             session = get_session_from_expand(record)
             status_id = getattr(record, "status_id", 0) or 0
-            if not session or not (status_id in ENROLLMENT_STATUSES or status_id in LEFT_STATUSES):
+            if not session or status_id not in ENROLLMENT_STATUSES:
                 continue
             row = row_of.get(int(session.cm_id), int(session.cm_id))
             if row not in sessions:

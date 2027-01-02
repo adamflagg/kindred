@@ -69,26 +69,25 @@ was first seen incomplete, or the registration form's); see "Applicants" in `met
 | Status | Applications | Enrolled view | Day applied | Day enrolled | Day left |
 |--------|--------------|---------------|-------------|--------------|----------|
 | Enrolled (2) | Yes | Yes | `effective_date`, repaired | `enrollment_date`, or the first charge if earlier | N/A |
-| Cancelled (32), Withdrawn (256) | Yes | Until the day they left | `effective_date`, repaired | The first charge, else `effective_date` | `enrollment_date` |
+| Cancelled (32), Withdrawn (256), Dismissed (64) | Yes | Until the day they left | `effective_date`, repaired | The first charge, else `effective_date` | `enrollment_date` |
 | None (1), after `incomplete` with nothing between | No, unless `effective_date` moved to the day it was cleared (seasons synced live) | No | `effective_date`, repaired | N/A | N/A |
 | None (1), Applied (4), Waitlisted (8), Left early (16) | Yes | No | `effective_date`, repaired | N/A | N/A |
-| Dismissed (64) | Yes | No | `effective_date`, repaired | N/A | `enrollment_date`, read by both Cancellations pages only |
 | Incomplete (512) | No, never sent in | No | N/A | N/A | N/A |
 
 ## Reconstruction Logic
 
 Every page that counts enrolled campers asks "who was enrolled on day X" of `api/services/day_enrolled.py`
 ([analytics-counting-rules.md](analytics-counting-rules.md) lists them). For each attendee with status in {enrolled,
-cancelled, withdrawn}:
+cancelled, withdrawn, dismissed}:
 
 1. **The day enrolled.** PostDate holds it only until a cancellation overwrites it, so the first charge for the camper and
    session stands in:
    - Enrolled: `enrollment_date`, or the first charge if that is earlier
-   - Cancelled or withdrawn: the first charge, else `effective_date`
-2. **The day left** (cancelled or withdrawn only): `enrollment_date`
+   - Cancelled, withdrawn or dismissed: the first charge, else `effective_date`
+2. **The day left** (cancelled, withdrawn or dismissed only): `enrollment_date`
 3. Enrolled on day X = enrolled by it and not left by it
 
 `effective_date` alone, the day the family applied, is never the day enrolled.
 
-See: `api/services/reconstruction.py` (constants `ENROLLMENT_STATUSES = {2, 32, 256}`, `CANCELLATION_STATUSES = {32, 256}`, and
-`LEFT_STATUSES`, which adds Dismissed (64): who left, for both Cancellations pages)
+See: `api/services/reconstruction.py` (constants `LEFT_STATUSES`: cancelled, withdrawn and dismissed, and
+`ENROLLMENT_STATUSES`: those and enrolled)

@@ -21,8 +21,8 @@ from typing import TYPE_CHECKING, Any
 
 from api.services.camp_calendar import pacific_day
 from api.services.reconstruction import (
-    CANCELLATION_STATUSES,
     ENROLLMENT_STATUSES,
+    LEFT_STATUSES,
     cancelled_day,
     get_enrollment_date,
     registered_day,
@@ -71,7 +71,7 @@ def by_day_enrolled(records: Iterable[Any], first_charges: Mapping[tuple[int, in
     charge's time.
 
     - Enrolled: the status date, or the first charge if that is earlier.
-    - Cancelled or withdrawn: the first charge, else the day they applied. They leave on the status date.
+    - Cancelled, withdrawn or dismissed: the first charge, else the day they applied. They leave on the status date.
 
     Any other status was never enrolled and passes through.
     """
@@ -85,7 +85,7 @@ def by_day_enrolled(records: Iterable[Any], first_charges: Mapping[tuple[int, in
         key = (int(getattr(record, "person_id", 0) or 0), int(getattr(session, "cm_id", 0) or 0))
         charged = pacific_day(first_charges.get(key))
         status_day = pacific_day(getattr(record, "enrollment_date", None))
-        known = [charged] if status in CANCELLATION_STATUSES else [charged, status_day]
+        known = [charged] if status in LEFT_STATUSES else [charged, status_day]
         enrolled = min((day for day in known if day), default=None)
         out.append(
             _DayEnrolled(
@@ -113,8 +113,9 @@ async def fetch_by_day_enrolled(repo: MetricsRepository, year: int, *, expand_pe
 def enrolled_on(records: Iterable[Any], cutoff: date, since: date | None = None) -> tuple[list[Any], list[Any]]:
     """The records as they stood at the end of ``cutoff``: (enrolled, left).
 
-    Enrolled on a day = given a spot by it and not gone by it. ``left`` holds the cancelled and withdrawn records that
-    had gone. ``since`` is Forecast's Week 0: only campers enrolled from that day on count as enrolled.
+    Enrolled on a day = given a spot by it and not gone by it. ``left`` holds the cancelled, withdrawn and dismissed
+    records that had gone; one with no day to leave on held no spot and is in neither. ``since`` is Forecast's Week 0:
+    only campers enrolled from that day on count as enrolled.
 
     ``records`` come from ``by_day_enrolled`` (``people_once`` of them is fine). Any other counted record raises
     TypeError: it would count a camper who got a spot in the end from the day they applied, which no page may do.
@@ -122,11 +123,14 @@ def enrolled_on(records: Iterable[Any], cutoff: date, since: date | None = None)
     enrolled: list[Any] = []
     left: list[Any] = []
     for record in records:
-        if (getattr(record, "status_id", 0) or 0) not in ENROLLMENT_STATUSES:
+        status = getattr(record, "status_id", 0) or 0
+        if status not in ENROLLMENT_STATUSES:
             continue
         if getattr(record, "dated_by_enrollment", False) is not True:
             raise TypeError("enrolled_on counts records dated by by_day_enrolled only")
         gone, came = cancelled_day(record), registered_day(record)
+        if gone is None and status in LEFT_STATUSES:
+            continue
         if gone is not None and gone <= cutoff:
             left.append(record)
         elif came is not None and came <= cutoff and (since is None or since <= came):

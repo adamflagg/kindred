@@ -14,7 +14,7 @@ import pytest
 from api.services.day_enrolled import by_day_enrolled, enrolled_on, fetch_by_day_enrolled
 from api.services.reconstruction import people_once
 
-ENROLLED, WAITLISTED, CANCELLED, WITHDRAWN = 2, 8, 32, 256
+ENROLLED, WAITLISTED, CANCELLED, WITHDRAWN, DISMISSED = 2, 8, 32, 256, 64
 
 
 def record(status: int, applied: str, status_date: str, pid: int = 1000001, sid: int = 1001) -> Any:
@@ -119,11 +119,19 @@ def test_a_day_is_read_as_who_was_enrolled_and_who_had_left() -> None:
     assert [sorted(r.person_id for r in side) for side in (enrolled, left)] == [[1, 3], [4, 5]]
 
 
-def test_a_dismissed_camper_is_enrolled_on_no_day() -> None:
-    """Only the Cancellations pages count one; who was enrolled on a day, or had left by it, does not."""
-    dismissed = record(64, "2026-11-03", "2026-11-20 19:00:00.000Z")
-    for day in (date(2026, 11, 10), date(2026, 11, 30)):
-        assert enrolled_on(people_once(by_day_enrolled([dismissed], {}), {1001: 1001}), day) == ([], [])
+def test_a_dismissed_camper_is_enrolled_until_that_day() -> None:
+    """As one who cancelled or withdrew (owner, Jan 1, 2027)."""
+    dismissed = record(DISMISSED, "2026-11-03", "2026-11-20 19:00:00.000Z")
+    once = people_once(by_day_enrolled([dismissed], {}), {1001: 1001})
+    sides = [enrolled_on(once, date(2026, 11, d)) for d in (2, 3, 19, 20, 30)]
+    assert [(len(enrolled), len(left)) for enrolled, left in sides] == [(0, 0), (1, 0), (1, 0), (0, 1), (0, 1)]
+
+
+@pytest.mark.parametrize("status_id", [CANCELLED, WITHDRAWN, DISMISSED])
+def test_a_camper_who_left_on_no_known_day_is_on_neither_side(status_id: int) -> None:
+    """They are gone, so they can't count as enrolled for good; and Cancellations can't put them on a day either."""
+    undated = by_day_enrolled([record(status_id, "2026-11-03", "")], {})
+    assert enrolled_on(undated, date(2026, 11, 30)) == ([], [])
 
 
 def test_since_leaves_out_who_was_enrolled_before_it() -> None:
