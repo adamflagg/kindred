@@ -686,7 +686,6 @@ export function buildWrites({
 }): SetupWrites {
   const subcategory = String(year)
   const shown = shownRows(rows, edits)
-  // A box that takes nothing shows its stored value, so it never changes.
   const gradeRows = shown.filter((r) => hasGrades(r.section))
   const goalRows = shown.filter((r) => r.takesGoal)
   const changed = (field: SeasonField) => seasonChanged(field, edits, stored)

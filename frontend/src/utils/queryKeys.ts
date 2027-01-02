@@ -1291,8 +1291,7 @@ export interface AidRefresh {
  * - Reports: Statistics, Programs, the committee's tables, Development, its ZIP codes and the
  *   requests behind a count read the priced season and the ledger (slice 4).
  * - Form intake (PR 3): its rows, the Requests band's count, Season's line opened and Find a Camper Not Listed….
- * - Manage › Registration's season read, every season's: whether Round 1 has locked it, and which sessions the approved
- *   rules say aren't running.
+ * - Manage › Registration's season read, every season's: whether Round 1 has locked it.
  * A write that changes which households have aid activity (payer shares) also passes `jumpIndex`.
  * A write to the sources registry or the grantor directory passes `registry`.
  * A rules approval re-prices the season: `invalidateAidRulesQueries({ priced: true })` calls this too.

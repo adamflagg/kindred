@@ -28,9 +28,8 @@ export type AdminSessionWithSection = AdminSession & { section: RegistrationSect
 
 /**
  * Every session Manage > Registration lists: all session types, live (not retired), not cancelled, and not hidden
- * (`hidden`: the cm_ids the season-facts read marks `placeholder`, the holders; undefined removes none). A not-running
- * session is listed, read-only, by the card. A cancelled one is only in the card's cancellation mode (owner,
- * 2026-12-31), which has a read of its own.
+ * (`hidden`: the cm_ids the season-facts read marks `placeholder`, the holders; undefined removes none). A cancelled one
+ * is only in the card's cancellation mode (owner, 2026-12-31), which has a read of its own.
  * Each carries its `section` (utils/sessionTypePredicates `registrationSection`).
  *
  * The read is the year's whole `camp_sessions` and the shaping is a `select`, so the key stays one per year.
