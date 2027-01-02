@@ -303,6 +303,7 @@ process_requests(raw_requests, clear_existing, progress_callback)
     │       │   ├─ Item-level: individual failures tagged, batch continues
     │       │   └─ Phase-level: up to 3 retry rounds (30s/60s/60s delays)
     │       │       with reconciliation logging (transient vs permanent)
+    │       ├─ Staff's "not bunk with": asked once more when the AI found no name in it
     │       └─ Returns list[ParseResult], each containing:
     │           ├─ parsed_requests: list[ParsedRequest] — one per extracted name
     │           │   Each: target_name, request_type, confidence, age_preference,
@@ -379,7 +380,8 @@ process_requests(raw_requests, clear_existing, progress_callback)
     │
     └── 12. MARK ORIGINALS AS PROCESSED
         └─ Set processed=UTC_timestamp on all source original_bunk_requests
-        └─ Except answers whose request failed to save: they stay unprocessed and retry next run
+        └─ First, what became of each answer (see "Every Answer Has a Request or a Reason")
+        └─ Except answers whose AI call or save failed: they stay unprocessed and retry next run
         └─ Prevents reprocessing on next run
 ```
 
@@ -400,6 +402,24 @@ Many last names are first names too, so the AI sometimes gives a full name back 
 - Together they are the full name of exactly one child enrolled that season, the camper not counted. The lookup is the name steps' own: first or preferred name, then what it is short for.
 
 With two children of that name, or three words that can be read as two children, the answer stays as the AI read it. The names after the joined one move up a place, so the first wish stays the first.
+
+### What the AI Leaves Out of Staff's "Not Bunk With"
+
+An answer in `staff_not_bunk_with` never ends with nothing (owner, 2027-01-01). When the AI finds no name in it, Phase 1 asks once more, and a second reply that works is treated like any other. After that `_keep_unread_answers_for_staff` (`processing/staffs_field_answers.py`) adds a `not_bunk_with` for what is still missing:
+
+- Every other enrolled camper whose first or preferred name and last name stand in the answer in full, and whom the AI gave no request for. The AI's "Quiana" counts for one Quiana.
+- When the AI gave none at all, also each other name between the commas beside such a full one ("Quiana Voss, Quinnie").
+- When there is no full name either, one request with staff's own words as its name.
+
+It is matched like any request, but is always Pending, with `needs_review` when a camper was found, and its confidence is 0, so that no later sweep approves it. The enrollment sweep still declines it when the camper is not coming. What a form or a note asks about the same camper does not count: only the field's own request does. An answer of "N/A" or "none" gets nothing, and one whose AI call failed is read by the next run instead.
+
+`kept_for_staff` in the request's metadata says what it stands for: the name, or `*` for the whole answer. When the unchanged answer is read again, a request it already stands for is not made a second time, also when staff have since said which camper was meant (`_without_those_staff_have`).
+
+### Every Answer Has a Request or a Reason
+
+Just before the answers are stamped read, the run logs one line (`orchestrator/answers_read.py`): how many have a request, made now or there already, and for the rest one reason each. The reasons are only N/A, the AI found nothing, no name was given, the name is not in the answer or is a cabin unit, a later entry takes it back, the camper is not enrolled, and no request could be made. Answers left for the next run are counted apart.
+
+Two kinds without a request are also a warning of the run, with the camper's id and the field, never the text: staff's "not bunk with", and a request form that names an enrolled camper in full. The Go job writes warnings to the server log; no screen shows them.
 
 ### Pre-Pipeline Fast Paths
 
@@ -1010,7 +1030,7 @@ The Pipeline Debug page (`/summer/debug/pipeline`) provides:
 
 **PocketBase 400 on large IN clause.** Bulk person lookup with ~240 IDs exceeds PocketBase's URL/filter length limit. Need to chunk bulk lookups into smaller batches.
 
-**OBR processed flag doesn't distinguish success vs error.** When AI fails for an OBR (timeout, 500), the OBR is still marked `processed` with a timestamp — indistinguishable from a successful parse. On re-run without `force=true`, these are skipped as "already processed." PR #794 mitigates this by retrying transient failures (so fewer OBRs silently fail), but does not change the processed-flag logic. Need either: a separate `processed_error` state, or don't set `processed` timestamp when AI returns zero results due to transient failure.
+**~~OBR processed flag doesn't distinguish success vs error.~~** Fixed: an answer whose AI call failed is not stamped read, so the next run reads it (`_hold_back_failed_ai_calls`).
 
 ### P2: Medium
 
