@@ -125,6 +125,10 @@ let priorPlaceholder = false
 const useRetentionMetricsMock = vi.fn()
 const refresh = { error: null as Error | null, refetch: vi.fn() }
 const priorRefresh = { error: null as Error | null, refetch: vi.fn(), isFetched: true }
+vi.mock('../../../hooks/useNotCompared', async () => {
+  const { nothingCancelled } = await import('../../../test/nothingCancelled')
+  return { useNotCompared: () => nothingCancelled }
+})
 vi.mock('../../../hooks/useMetrics', () => ({
   useRetentionMetrics: (...args: unknown[]) => {
     useRetentionMetricsMock(...args)

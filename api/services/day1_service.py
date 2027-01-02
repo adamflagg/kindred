@@ -22,8 +22,8 @@ from api.services.applications import is_applicant, midnight, signed_up_at, sync
 from api.services.camp_calendar import REGISTRATION_TIERS, day1_window
 from api.services.metrics_repository import MetricsRepository
 from api.services.reconstruction import parse_date_only
-from api.services.season_pairing import scope_across_seasons
-from api.services.session_lineage_loader import load_lineages_if_picked
+from api.services.season_pairing import left_out, scope_across_seasons, seasons_not_compared
+from api.services.session_lineage_loader import load_session_lineages
 from api.utils.session_metrics import (
     SUMMER_TEEN_TYPES,
     Picked,
@@ -114,14 +114,25 @@ class Day1Service:
         """
         # The picker lists `year`'s sessions, so that is the season the pick was made in.
         picked = picked.made_in(year)
-        lineages = await load_lineages_if_picked(self.repository, picked)
-        seasons = {} if lineages is None else {year: await self.repository.fetch_sessions(year)}
+        lineages = await load_session_lineages(self.repository)
+        years = (year, year - 1, year - 2)
+        seasons = dict(zip(years, await asyncio.gather(*map(self.repository.fetch_sessions, years)), strict=True))
 
         current, *priors = await asyncio.gather(
-            *(self._count_year(y, session_types, picked, lineages, seasons) for y in (year, year - 1, year - 2))
+            *(self._count_year(y, session_types, picked, lineages, seasons, None if y == year else year) for y in years)
         )
-        all_tiers = [tier for season in (current, *priors) for tier in season.tiers]
-        listed = {c.category for tier in all_tiers for c in tier.categories}
+        for prior in priors:
+            if not prior.tiers:
+                continue
+            prior.not_compared = seasons_not_compared(
+                seasons, year, prior.year, session_types or [*AT_CAMP_TYPES, *QUEST_TYPES], picked, lineages
+            )
+            if prior.not_compared.this_year:  # this year's line keeps them; the change against that season does not
+                beside = await self._count_year(year, session_types, picked, lineages, seasons, prior.year)
+                prior.this_year = beside.tiers
+        listed_in = [tier for season in (current, *priors) for tier in season.tiers]
+        all_tiers = [*listed_in, *(tier for prior in priors for tier in prior.this_year or [])]
+        listed = {c.category for tier in listed_in for c in tier.categories}
         for tier in all_tiers:
             count_of = {c.category: c.count for c in tier.categories}
             tier.categories = [
@@ -138,17 +149,20 @@ class Day1Service:
         picked: Picked = Picked(),
         lineages: SessionLineages | None = None,
         seasons: Mapping[int, Mapping[int, Any]] | None = None,
+        beside: int | None = None,
     ) -> Day1YearData:
         """Count Day 1 registrations for a single year, listing the categories that year has in scope.
 
         Single-pass: iterates attendees once, bucketing each into the tiers whose first 24 hours hold it.
-        ``seasons`` holds every session of the season a session was ``picked`` in, and ``lineages`` finds it in this one.
+        ``seasons`` holds every session of each season, and ``lineages`` finds a ``picked`` one in this one. A session
+        cancelled in the season ``beside`` this one is not counted (``left_out``).
         """
         reg_dates = await self.repository.fetch_registration_dates(year)
         if not reg_dates:
             return Day1YearData(year=year, tiers=[])
 
-        sessions = await self.repository.fetch_sessions(year)
+        seasons = seasons or {year: await self.repository.fetch_sessions(year)}
+        sessions = seasons[year]
         attendees = await self.repository.fetch_attendees_with_dates(year)
 
         season = attendees  # before any narrowing: see `synced_live`
@@ -172,9 +186,7 @@ class Day1Service:
         in_scope = _categories_of(session_types) if session_types is not None else {"at_camp", "quest"}
         compared = None
         if scoped:
-            scope, compared = scope_across_seasons(
-                {**(seasons or {}), year: sessions}, year, session_types, picked, lineages
-            )
+            scope, compared = scope_across_seasons(seasons, year, session_types, picked, lineages, beside=beside)
             if sessions_or_lengths:
                 in_scope = _categories_of([*(session_type_map[cm_id] for cm_id in scope), *picked.kinds])
             attendees = [
@@ -182,6 +194,10 @@ class Day1Service:
                 for att in attendees
                 if (sess := get_session_from_expand(att)) is not None and int(sess.cm_id) in scope
             ]
+
+        elif beside is not None and lineages is not None:
+            gone = left_out(sessions, year, beside, lineages)
+            attendees = [a for a in attendees if (s := get_session_from_expand(a)) is None or int(s.cm_id) not in gone]
 
         tiers: list[_Tier] = []
         for tier_key, date_key, tier_label in REGISTRATION_TIERS:

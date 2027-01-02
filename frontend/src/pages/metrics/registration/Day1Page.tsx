@@ -34,6 +34,9 @@ import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useDay1 } from '../../../hooks/useDay1'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { usePickedName } from '../../../hooks/useAddedIn'
+import { FileNotes } from '../../../components/metrics/fileNotes'
+import { NotComparedLine } from '../../../components/metrics/NotComparedLine'
+import { notComparedInFiles, notComparedNote } from '../../../utils/notCompared'
 import { AddedInSeasonsLine } from '../../../components/metrics/AddedInLine'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { DefinitionNotes, DefRef, type DefinitionNote } from '../../../kit/DefinitionNotes'
@@ -102,7 +105,9 @@ function loudCardProps(
   const priorYear = priorYears.length > 0 ? priorYears[0] : undefined
   const priorTier = priorYear ? findTier(priorYear.tiers, tier.tier) : undefined
   const priorTotal = priorTier?.total.count ?? null
-  const delta = formatDelta(tier.total.count, priorTotal)
+  // Without what that season cancelled, which this one's own figure keeps
+  const comparedTier = priorYear?.this_year ? findTier(priorYear.this_year, tier.tier) : tier
+  const delta = formatDelta(comparedTier?.total.count ?? null, priorTotal)
 
   // Build prior year summary string
   const priorSummaries = priorYears
@@ -304,6 +309,23 @@ function AddedInBySeason({ data }: { data: Day1Response }) {
   return <AddedInSeasonsLine name={name} year={data.year} seasons={seasons} note={ADDED_IN_NOTE} />
 }
 
+/** A season of which a cancellation leaves nothing has no figure here, never 0. */
+const withoutNothing = (data: Day1Response): Day1Response => ({
+  ...data,
+  prior_years: data.prior_years.map((py) =>
+    py.not_compared?.nothing_left ? { ...py, tiers: [] } : py
+  ),
+})
+
+/** What is in no change, in one note: last year's facts, and the year before's where this season cancelled it too. */
+function notComparedIn({ year, prior_years: [last, older] }: Day1Response) {
+  return notComparedNote(
+    'day1',
+    last?.not_compared && { ...last.not_compared, two_year: older?.not_compared?.prior ?? [] },
+    { year, otherYear: year - 1 }
+  )
+}
+
 export default function Day1Page() {
   const { currentYear } = useCurrentYear()
   const { sessionTypesParam, pickedSessions, durationParam } = useMetricsSession()
@@ -336,32 +358,38 @@ export default function Day1Page() {
         label="Day 1 registration"
         emptyMessage="No Day 1 registration data available"
       >
-        {(day1Data) => (
-          <div className="space-y-6">
-            {day1Data.prior_years.some((py) => (py.added_in?.length ?? 0) > 0) && (
-              <AddedInBySeason data={day1Data} />
-            )}
+        {(read) => {
+          const day1Data = withoutNothing(read)
+          return (
+            <div className="space-y-6">
+              <NotComparedLine note={notComparedIn(read)} />
+              {day1Data.prior_years.some((py) => (py.added_in?.length ?? 0) > 0) && (
+                <AddedInBySeason data={day1Data} />
+              )}
 
-            {/* Loud cards: this page's alone (rule 31) */}
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3" data-tour="reg-day1-summary">
-              {day1Data.tiers.map((tier) => (
-                <LoudCard key={tier.tier} {...loudCardProps(tier, day1Data.prior_years)} />
-              ))}
-            </div>
-
-            {/* Comparison table */}
-            {day1Data.tiers.length > 0 && (
-              <div>
-                <h3 className="text-muted-foreground mb-3 text-sm font-semibold uppercase">
-                  Year-over-Year Comparison
-                </h3>
-                <ComparisonTable data={day1Data} currentYear={currentYear} />
+              {/* Loud cards: this page's alone (rule 31) */}
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3" data-tour="reg-day1-summary">
+                {day1Data.tiers.map((tier) => (
+                  <LoudCard key={tier.tier} {...loudCardProps(tier, day1Data.prior_years)} />
+                ))}
               </div>
-            )}
 
-            <DefinitionNotes notes={DAY1_NOTES} />
-          </div>
-        )}
+              {/* Comparison table */}
+              {day1Data.tiers.length > 0 && (
+                <div>
+                  <h3 className="text-muted-foreground mb-3 text-sm font-semibold uppercase">
+                    Year-over-Year Comparison
+                  </h3>
+                  <FileNotes value={notComparedInFiles(notComparedIn(read))}>
+                    <ComparisonTable data={day1Data} currentYear={currentYear} />
+                  </FileNotes>
+                </div>
+              )}
+
+              <DefinitionNotes notes={DAY1_NOTES} />
+            </div>
+          )
+        }}
       </QueryGuard>
     </div>
   )

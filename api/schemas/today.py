@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from api.schemas.not_compared import SeasonsNotCompared
 from api.utils.session_metrics import SessionLength
 
 
@@ -235,6 +236,17 @@ class TodaySessionsResponse(BaseModel):
             "#51: with one session picked, when embedded sessions fold into it or it is part of a split or merge, last "
             "year's enrolled campers in the sessions it compares with and the folded ones, each once. None otherwise"
         ),
+    )
+    headline_compared: int | None = Field(
+        None,
+        description=(
+            "This year's side of the headline's change when last year cancelled a session in view: the campers in the "
+            "others. None when the change compares everybody the headline counts"
+        ),
+    )
+    not_compared: SeasonsNotCompared | None = Field(
+        None,
+        description="What last year or this year cancelled, so no change counts it. None with no comparison at all",
     )
     picked_parts: list[str] | None = Field(
         None,

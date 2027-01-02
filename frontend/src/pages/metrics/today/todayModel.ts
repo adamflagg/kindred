@@ -2,6 +2,9 @@
  * Analytics › Today (#3207 PR 8): the page's pure model, kept apart from the cards so every rule the owner
  * ruled is pinned by a unit test (todayModel.test.ts).
  */
+import { andList } from '../../../utils/andList'
+import { isApart } from '../../../utils/notCompared'
+import type { ApiSeasonsNotCompared } from '../../../types/api-types'
 import type { DefinitionNote } from '../../../kit/DefinitionNotes'
 import type {
   ApiTodayLengthComparison,
@@ -113,6 +116,8 @@ export interface FillRow {
    * sessions this year continue one of last year's), the campers in all its parts, each once.
    */
   readonly compared: number
+  /** Last year cancelled it: in every figure of this year, and nothing stands beside it. */
+  readonly apart: boolean
   /** A part of a split: the other parts' names on the row with the comparison, that row's name on the rest. */
   readonly splitWith: readonly string[] | null
   /** How long the row it is counted with runs, as a length pick can leave that row out of view. */
@@ -139,7 +144,8 @@ export function scopeRows(
   rows: readonly ApiTodaySessionRow[],
   oneSession: boolean,
   types: SessionTypes,
-  year: number
+  year: number,
+  told?: ApiSeasonsNotCompared | null
 ): FillRow[] {
   const only = rows[0]
   // A split's parts compare together, so a part has no comparison by cabin group and stays one row
@@ -160,6 +166,7 @@ export function scopeRows(
       priorParts: p.prior_parts ?? null,
       parts: [{ ...p, label: '' }],
       compared: p.enrolled,
+      apart: isApart(told, only),
       splitWith: null,
       splitLength: null,
     }))
@@ -180,6 +187,7 @@ export function scopeRows(
     priorParts: r.prior_parts ?? null,
     parts: r.parts,
     compared: r.compared_enrolled ?? r.enrolled,
+    apart: isApart(told, r),
     splitWith: r.split_with?.map((name) => listedSessionName(name, types, year)) ?? null,
     splitLength: r.split_length ?? null,
   }))
@@ -307,6 +315,9 @@ export interface LengthFillRow {
   readonly prior: number | null
   readonly priorParts: readonly ApiTodayPriorPart[] | null
   readonly priorSessions: string
+  /** Its sessions last year cancelled, by name, and their campers: in `enrolled`, and in no change. */
+  readonly cancelled: string
+  readonly apart: number
 }
 
 export interface LengthFill {
@@ -336,6 +347,7 @@ export function lengthFill(data: {
   lengths?: ApiTodayLengths | null | undefined
   session_types?: SessionTypes | undefined
   durations?: readonly string[] | undefined
+  not_compared?: ApiSeasonsNotCompared | null | undefined
   year: number
 }): LengthFill | null {
   const lengths = data.lengths
@@ -346,6 +358,7 @@ export function lengthFill(data: {
   const rows = lengths.rows.map((l): LengthFillRow => {
     const here = camp.filter((r) => l.session_cm_ids.includes(r.session_cm_id))
     const names = seasonSessionNames(here.map(namedRow), 'short', year)
+    const gone = here.filter((r) => isApart(data.not_compared, r))
     const waiting = (has: (r: ApiTodaySessionRow) => boolean) => here.filter((r) => !has(r))
     const noMax = waiting((r) => r.max != null)
     const waitsOnMax = noMax.flatMap((r) => (r.max_missing ? maxWaits(r, year) : [short(r)]))
@@ -373,11 +386,17 @@ export function lengthFill(data: {
         'short',
         year - 1
       ).join(' · '),
+      cancelled: andList(gone.map(short)),
+      apart: sum(gone.map((r) => r.enrolled)),
     }
   })
   const ran = rows.flatMap((r) => (r.prior === null ? [] : [r.prior]))
   const fill = fillTotal(scopeRows(camp, false, types, year))
-  const total = { ...fill, compared: fill.enrolled, prior: ran.length ? sum(ran) : null }
+  const total = {
+    ...fill,
+    compared: fill.enrolled - sum(rows.map((r) => r.apart)),
+    prior: ran.length ? sum(ran) : null,
+  }
   const picked = data.durations ?? []
   return {
     rows,
@@ -390,18 +409,20 @@ export function lengthFill(data: {
 
 function lengthNote(
   rows: readonly LengthFillRow[],
-  { enrolled, prior }: FillTotal,
+  { compared, prior }: FillTotal,
   year: number
 ): string | null {
-  const gains = rows.filter((r) => r.prior === null && r.enrolled > 0)
+  const gains = rows.filter((r) => r.prior === null && r.enrolled > r.apart)
   const losses = rows.filter((r) => !r.ran && (r.prior ?? 0) > 0)
   if (prior === null || gains.length + losses.length === 0) return null
   return `${lengthSum({
-    changes: rows.flatMap((r) => (r.ran && r.prior !== null ? [r.enrolled - r.prior] : [])),
-    gains: gains.map((r) => [r.length, r.enrolled]),
+    changes: rows.flatMap((r) =>
+      r.ran && r.prior !== null ? [r.enrolled - r.apart - r.prior] : []
+    ),
+    gains: gains.map((r) => [r.length, r.enrolled - r.apart]),
     losses: losses.map((r) => [r.length, r.prior ?? 0]),
     year,
-    total: enrolled - prior,
+    total: compared - prior,
   })}.`
 }
 

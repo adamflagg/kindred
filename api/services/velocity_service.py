@@ -17,6 +17,7 @@ from functools import partial
 from operator import attrgetter
 from typing import TYPE_CHECKING, Any, Literal
 
+from api.schemas.not_compared import SeasonsNotCompared
 from api.schemas.velocity import (
     DailyDataPoint,
     GenderBasis,
@@ -27,6 +28,7 @@ from api.schemas.velocity import (
     PriorYearSessionSummary,
     PriorYearVelocity,
     SessionGenderBreakdown,
+    ThisYearBeside,
     VelocityCurve,
     VelocityResponse,
     WeeklyDataPoint,
@@ -58,6 +60,7 @@ from api.services.season_pairing import (
     scope_across_seasons,
     season_ran_length,
     season_ran_teens_of_length,
+    seasons_not_compared,
     with_ag,
 )
 from api.services.session_lineage_loader import load_session_lineages
@@ -683,6 +686,7 @@ class VelocityService:
 
         # Build prior year curves
         prior_years: list[PriorYearVelocity] = []
+        not_compared: dict[int, SeasonsNotCompared] = {}
         prior_year_by_gender: list[VelocityCurve] = []
         prior_year_cancelled_to_date: list[PriorYearCancelledSummary] = []
         prior_year_session_summaries: list[PriorYearSessionSummary] = []
@@ -717,9 +721,11 @@ class VelocityService:
                 prior_year_phase_markers[prior_year] = self._build_phase_markers(prior_reg_dates, prior_season_start)
                 prior_season_end = _season_end(prior_season_start)
                 prior_all = await self.repo.fetch_sessions(prior_year)
-                prior_scope, _ = scope_across_seasons(
-                    {year: all_sessions, prior_year: prior_all}, prior_year, session_types, picked, lineages
-                )
+                both = {year: all_sessions, prior_year: prior_all}
+                not_compared[prior_year] = seasons_not_compared(both, year, prior_year, session_types, picked, lineages)
+                if not_compared[prior_year].nothing_left:
+                    continue  # no comparison with a season that was cancelled, never a gain from zero
+                prior_scope, _ = scope_across_seasons(both, prior_year, session_types, picked, lineages, beside=year)
                 prior_sessions = {sid: s for sid, s in prior_all.items() if sid in prior_scope}
                 if picked.sessions and not prior_sessions:
                     # "No match means no line": a picked session the prior year does not have (by its
@@ -742,6 +748,23 @@ class VelocityService:
                 if prior_not_run:
                     # Nothing to compare with, never a gain from zero
                     prior = _SeasonLines(_no_curves(prior_year), [], [], 0)
+                beside: _CurveResult | None = None
+                by_gender_beside: list[VelocityCurve] = []
+                if not_compared[prior_year].this_year:
+                    # This season's own line keeps them; only the change against that season does not
+                    compared_scope, _ = scope_across_seasons(
+                        both, year, session_types, picked, lineages, beside=prior_year
+                    )
+                    compared_sessions = {sid: s for sid, s in sessions.items() if sid in compared_scope}
+                    compared_lines = await self._season_lines(
+                        ctx,
+                        compared_sessions,
+                        lineage_row_map(compared_sessions, lineages, year),
+                        metric=metric,
+                        split=split_by_gender,
+                        identity=identity,
+                    )
+                    beside, by_gender_beside = compared_lines.result, compared_lines.by_gender
                 prior_combined = prior.result.combined
                 prior_years.append(
                     PriorYearVelocity(
@@ -758,14 +781,19 @@ class VelocityService:
                         ),
                         length_not_run=prior_not_run,
                         length_teens_only=prior_teens_only,
+                        beside=None
+                        if beside is None
+                        else ThisYearBeside(
+                            daily=beside.combined.daily, weekly=beside.combined.weekly, by_gender=by_gender_beside
+                        ),
                     )
                 )
 
-                prior_year_cancelled_to_date.append(
-                    self._build_prior_cancelled_summary(
-                        prior_year, prior.result, compared_day, metric=metric, length_not_run=prior_not_run
-                    )
+                cancelled_then = self._build_prior_cancelled_summary(
+                    prior_year, prior.result, compared_day, metric=metric, length_not_run=prior_not_run
                 )
+                cancelled_then.beside = None if beside is None else beside.cancelled_to_date
+                prior_year_cancelled_to_date.append(cancelled_then)
 
                 # A length compares as one total (owner, 2026-12-22), so none of its sessions is matched or added in.
                 # Otherwise one summary per program: keyed by the prior season's rows, naming this season's.
@@ -873,6 +901,7 @@ class VelocityService:
             daily=combined.daily,
             weekly=combined.weekly,
             prior_years=prior_years,
+            not_compared=not_compared,
             prior_year_by_gender=prior_year_by_gender,
             phase_markers=phase_markers,
             session_gender_breakdown=lines.gender_breakdown,

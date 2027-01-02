@@ -30,6 +30,7 @@ from api.services.lodging_cache_warm import schedule_lodging_warm, sync_invalida
 from api.services.metrics_repository import METRICS_READ_TABLES, MetricsRepository
 from api.services.metrics_sql_connection import run_in_metrics_thread
 from api.services.metrics_sql_repository import MetricsSQLRepository
+from api.services.not_compared_service import read_not_compared
 from api.services.other_answers import (
     reads_every_answer,
     registration_for,
@@ -86,11 +87,18 @@ from ..schemas.metrics import (
     SessionLineagesResponse,
     WaitlistMetricsResponse,
 )
+from ..schemas.not_compared import SeasonsNotCompared
 from ..schemas.overview_pairs import OverviewPairsResponse
 from ..schemas.today import RecentSignupsResponse, TodaySessionsResponse
 from ..schemas.velocity import GenderBasis, VelocityResponse
 
 router = APIRouter(prefix="/api/metrics", tags=["metrics"], route_class=PocketBaseRoute)
+
+
+BESIDE_DESCRIPTION = (
+    "The season shown beside this one (Compare on). A session it cancelled is then in no figure of this year either, so "
+    "the two seasons count the same sessions. same_point_of says it already for the earlier season"
+)
 
 
 def _create_repository() -> Any:
@@ -269,6 +277,7 @@ async def get_registration_metrics(
             "(added_in names them). all_parts then has nothing to add"
         ),
     ),
+    beside: int | None = Query(None, ge=2000, le=2100, description=BESIDE_DESCRIPTION),
     user: AuthUser = Depends(get_current_user),
 ) -> RegistrationMetricsResponse:
     """Get registration breakdown metrics for a specific year.
@@ -295,6 +304,7 @@ async def get_registration_metrics(
         "session_types": session_types,
         "statuses": statuses,
         "picked": picked,
+        "beside": beside,
         "same_point_of": same_point_of,
         "same_point_all_year": same_point_all_year,
         "camp_today": camp_today,
@@ -313,6 +323,7 @@ async def get_registration_metrics(
             type_filter,
             status_filter,
             picked=picked,
+            beside=beside,
             same_point_of=same_point_of,
             today=camp_today,
             all_year=same_point_all_year,
@@ -485,6 +496,7 @@ async def get_waitlist_metrics(
             "what was added"
         ),
     ),
+    beside: int | None = Query(None, ge=2000, le=2100, description=BESIDE_DESCRIPTION),
     user: AuthUser = Depends(get_current_user),
 ) -> WaitlistMetricsResponse:
     """Get waitlist analysis metrics.
@@ -503,6 +515,7 @@ async def get_waitlist_metrics(
         "year": year,
         "session_types": session_types,
         "picked": picked,
+        "beside": beside,
         "same_point_of": same_point_of,
         "camp_today": camp_today,
     }
@@ -519,6 +532,7 @@ async def get_waitlist_metrics(
             year=year,
             session_types=type_filter,
             picked=picked,
+            beside=beside,
             same_point_of=same_point_of,
             today=camp_today,
         ),
@@ -561,6 +575,7 @@ async def get_cancellation_metrics(
             "(added_in names them)"
         ),
     ),
+    beside: int | None = Query(None, ge=2000, le=2100, description=BESIDE_DESCRIPTION),
     user: AuthUser = Depends(get_current_user),
 ) -> CancellationMetricsResponse:
     """Get cancellation analysis metrics.
@@ -578,6 +593,7 @@ async def get_cancellation_metrics(
         "year": year,
         "session_types": session_types,
         "picked": picked,
+        "beside": beside,
         "same_point_of": same_point_of,
         "camp_today": camp_today,
     }
@@ -594,6 +610,7 @@ async def get_cancellation_metrics(
             year=year,
             session_types=type_filter,
             picked=picked,
+            beside=beside,
             same_point_of=same_point_of,
             today=camp_today,
         ),
@@ -671,6 +688,7 @@ async def get_drilldown_attendees(
         description="Geographic's other season (city, school and synagogue lists only): the season session_cm_id was "
         "picked in, when it is not this year. The list then reads the sessions the pick compares with, as the number does",
     ),
+    beside: int | None = Query(None, ge=2000, le=2100, description=BESIDE_DESCRIPTION),
     user: AuthUser = Depends(get_current_user),
 ) -> list[DrilldownAttendee]:
     """Get attendee list for a specific breakdown value.
@@ -706,6 +724,7 @@ async def get_drilldown_attendees(
             compare_year=compare_year,
             include_teen_pipeline=include_teen_pipeline,
             returned_only=returned_only,
+            beside=beside,
             as_of=as_of,
         ),
     )
@@ -948,6 +967,31 @@ async def get_session_pairs(
     repository = _create_repository()
     result = await compute_off_loop(repository, overview_pairs(repository, year, compare_year, today=camp_today))
     metrics_cache.set("session_pairs", result, **cache_params)
+    return result
+
+
+@router.get("/not-compared", response_model=SeasonsNotCompared)
+async def get_not_compared(
+    year: int = Query(..., description="The season shown", ge=2000, le=2100),
+    compare_year: int = Query(..., description="The season beside it", ge=2000, le=2100),
+    session_types: str | None = Query("main,embedded,ag,quest", description="The page's session types"),
+    session_cm_id: list[int] | None = Query(None, description="The sessions picked in `year`, by CampMinder ID"),
+    duration: list[SessionLength] | None = Query(None, description=DURATION_DESCRIPTION),
+    whole_types: str | None = Query(None, description=WHOLE_TYPES_DESCRIPTION),
+    user: AuthUser = Depends(get_current_user),
+) -> SeasonsNotCompared:
+    """What two seasons beside each other leave out of a page's view, because camp cancelled the same session in the
+    other one: the facts of the page's note. Names only; the page's own answers hold the numbers."""
+    picked = read_picked(session_cm_id, duration, whole_types, all_parts=True)
+    cache_params = {"year": year, "compare_year": compare_year, "session_types": session_types, "picked": picked}
+    cached: SeasonsNotCompared | None = metrics_cache.get("not_compared", **cache_params)
+    if cached is not None:
+        return cached
+    repository = _create_repository()
+    result = await compute_off_loop(
+        repository, read_not_compared(repository, year, compare_year, parse_summer_session_types(session_types), picked)
+    )
+    metrics_cache.set("not_compared", result, **cache_params)
     return result
 
 

@@ -29,6 +29,14 @@ import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { usePickedParts } from '../../../hooks/usePickedParts'
 import { useAddedIn } from '../../../hooks/useAddedIn'
 import { useOverviewPairs } from '../../../hooks/useOverviewPairs'
+import {
+  listedBeside,
+  nothingToCompare,
+  notComparedInFiles,
+  notComparedNote,
+} from '../../../utils/notCompared'
+import { FileNotes } from '../../../components/metrics/fileNotes'
+import { formatCount } from '../../../utils/numberFormat'
 import { useDrilldown } from '../../../hooks/useDrilldown'
 import { mergeDataForComparison } from '../../../utils/comparisonUtils'
 import {
@@ -214,9 +222,22 @@ export default function RegistrationOverview() {
       ? sessionPairs.data
       : undefined
 
+  // Fetch registration data with optional comparison year
+  const { primary, comparison, notCompared, whole } = useComparisonRegistrationData(
+    currentYear,
+    compareYear,
+    {
+      ...filterOptions,
+      ...allParts,
+      statuses: statusesParam,
+    },
+    { samePoint: true }
+  )
+
   // Drilldown state management
   const { setFilter, drilldownModal } = useDrilldown({
     year: currentYear,
+    beside: listedBeside(notCompared, compareYear),
     sessionCmId: filterOptions.sessionCmId,
     sessionTypes: [...activeSessionTypes],
     statusFilter: [statusesParam],
@@ -248,25 +269,22 @@ export default function RegistrationOverview() {
   const sessionDateLookup = useMemo(() => buildSessionDateLookup(sessions), [sessions])
   const sessionTypeLookup = useMemo(() => buildSessionTypeLookup(sessions), [sessions])
 
-  // Fetch registration data with optional comparison year
-  const { primary, comparison } = useComparisonRegistrationData(
-    currentYear,
-    compareYear,
-    {
-      ...filterOptions,
-      ...allParts,
-      statuses: statusesParam,
-    },
-    { samePoint: true }
-  )
   const { data, isLoading, error, isPlaceholderData } = primary
   // MG-8: a season whose registration dates can't be used has no comparison, never a quiet final
   // A length a season did not run is no program there (Today's words), never 120 against 0
   const { line: unavailableLine, comparison: compData } = samePointUnavailable(
     currentYear,
     comparison?.data,
-    { duration: durationParam, primary: data, compareYear }
+    { duration: durationParam, primary: data, compareYear },
+    nothingToCompare(notCompared, { year: currentYear, otherYear: compareYear ?? currentYear - 1 })
   )
+  const notComparedLine = compData
+    ? notComparedNote('compare', notCompared, {
+        year: currentYear,
+        otherYear: compareYear ?? currentYear - 1,
+        total: whole && `${formatCount(whole.total_enrolled)} campers`,
+      })
+    : null
   const addedIn = useAddedIn(compData, compareYear)
   // The comparison is at the same point only while this season is live
   const waiting = useWaitingForApproval(
@@ -487,7 +505,7 @@ export default function RegistrationOverview() {
     sessionTypeLookup
   )
 
-  return (
+  const page = (
     <Busy
       busy={busy || failed.askingAgain}
       what={String(busyYear)}
@@ -501,6 +519,7 @@ export default function RegistrationOverview() {
           unavailableLine={unavailableLine}
           waiting={waiting}
           addedIn={addedIn}
+          notCompared={notComparedLine}
           year={currentYear}
           compareYear={compareYear}
         />
@@ -1136,4 +1155,5 @@ export default function RegistrationOverview() {
       </WaitingScope>
     </Busy>
   )
+  return <FileNotes value={notComparedInFiles(notComparedLine)}>{page}</FileNotes>
 }

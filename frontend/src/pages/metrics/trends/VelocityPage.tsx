@@ -13,6 +13,8 @@
  * - Week by week, a table of every week
  */
 
+import { FileNotes } from '../../../components/metrics/fileNotes'
+import { notComparedInFiles } from '../../../utils/notCompared'
 import { useCsvFilename } from '../../../hooks/useCsvFilename'
 import { formatCount, formatSignedCount } from '../../../utils/numberFormat'
 import { useMemo, useState } from 'react'
@@ -28,6 +30,8 @@ import {
   countOf,
   priorSessionCount,
   vsPriorSamePoint,
+  cancelledIn,
+  comparedLatest,
   priorSameWeek,
 } from '../../../components/velocity'
 import type {
@@ -44,6 +48,7 @@ import {
 import { VelocityGenderNotes } from '../../../components/velocity/VelocityGenderNotes'
 import { VelocitySeasons } from '../../../components/velocity/VelocitySeasons'
 import { PaceChips, PaceLines, SessionChange } from '../../../components/velocity/SessionPace'
+import { notComparedNotes } from '../../../components/velocity/seasonView'
 import type { SeasonView } from '../../../components/velocity/seasonView'
 import { useVelocityPace } from '../../../components/velocity/useVelocityPace'
 import { AddedInLine } from '../../../components/metrics/AddedInLine'
@@ -114,13 +119,18 @@ export default function VelocityPage() {
   })
   const { phaseLines, comparisonYear } = chartData
   // #3207 PR 12: who is ahead, from the By session table's own rows and prior lookup
+  const isApart = useMemo(
+    () => (data ? cancelledIn(data, comparisonYear, sessions) : () => false),
+    [data, comparisonYear, sessions]
+  )
   const pace = useVelocityPace(
     data,
     chartData.sortedBySession,
     chartData.priorSessionMap,
     comparisonYear,
     durationParam,
-    count
+    count,
+    isApart
   )
   // MG-8: dates that can't be used are no comparison, said in one line under By session
   const paceUnavailableLine = samePointUnavailableLine(currentYear, data)
@@ -189,7 +199,7 @@ export default function VelocityPage() {
     const priorLatest = py?.weekly.at(-1)
     const priorFinal = priorLatest ? countOf(priorLatest, count) : null
 
-    const delta = vsPriorSamePoint(current, priorAtWeek)
+    const delta = vsPriorSamePoint(comparedLatest(data, comparisonYear, count), priorAtWeek)
 
     return {
       current,
@@ -307,7 +317,8 @@ export default function VelocityPage() {
   const sessionColumns: SessionColumnDef[] = [
     {
       header: 'Session',
-      value: velocitySessionName,
+      value: (session) =>
+        `${velocitySessionName(session)}${comparesSessions && isApart(session.session_cm_id) ? ` (cancelled in ${String(comparisonYear)})` : ''}`,
       accessor: velocitySessionName,
       className: 'text-left',
       ...(durationParam && summaryCards
@@ -372,6 +383,7 @@ export default function VelocityPage() {
             value: (session, priorSession) => changeOf(session, priorSession),
             accessor: (session, priorSession) => {
               // A session the comparison year has no match for is new, not missing data
+              if (!priorSession && isApart(session.session_cm_id)) return '—'
               if (!priorSession && comparisonYear != null) {
                 return (
                   <Chip shape="pill" tone="stone">
@@ -420,7 +432,14 @@ export default function VelocityPage() {
   const priorOf = (week: WeeklyDataPoint) =>
     priorWeekMap &&
     priorSameWeek(week, data.combined.weekly, priorWeekMap, summaryCards?.priorAtWeek, count)
-  const vsPriorOf = (week: WeeklyDataPoint) => vsPriorSamePoint(countOf(week, count), priorOf(week))
+  // Without what that year cancelled, where it cancelled something this season runs
+  const besideWeeks = data.prior_years.find((py) => py.year === comparisonYear)?.beside?.weekly
+  const comparedWeek = (week: WeeklyDataPoint) =>
+    besideWeeks ? besideWeeks.find((w) => w.week_number === week.week_number) : week
+  const vsPriorOf = (week: WeeklyDataPoint) => {
+    const mine = comparedWeek(week)
+    return vsPriorSamePoint(mine && countOf(mine, count), priorOf(week))
+  }
   // Nothing comes off applications: only an enrolled camper-session can be cancelled
   const newInWeek = (week: WeeklyDataPoint) =>
     enrolledView ? week.weekly_enrolled : week.weekly_new
@@ -492,7 +511,7 @@ export default function VelocityPage() {
       : []),
   ]
 
-  return (
+  const page = (
     <Busy
       busy={isPlaceholderData}
       what={String(currentYear)}
@@ -586,4 +605,5 @@ export default function VelocityPage() {
       </div>
     </Busy>
   )
+  return <FileNotes value={notComparedInFiles(...notComparedNotes(seasonView))}>{page}</FileNotes>
 }

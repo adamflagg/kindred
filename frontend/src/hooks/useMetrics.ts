@@ -35,6 +35,12 @@ export type MetricsFilterOptions =
  */
 type PickedIn = number
 
+/**
+ * The season shown beside this one (Compare on): a session it cancelled is then in no figure of this year either. Ask it
+ * only when something is left out (`useNotCompared`), or the same numbers are read twice.
+ */
+type Beside = number
+
 export type RegistrationFilterOptions = MetricsFilterOptions & {
   statuses?: string
   /**
@@ -47,6 +53,7 @@ export type RegistrationFilterOptions = MetricsFilterOptions & {
   /** Today's rule: a picked session that runs in parts counts every part, each camper once. */
   allParts?: boolean
   pickedIn?: PickedIn
+  beside?: Beside
 }
 
 /**
@@ -56,6 +63,7 @@ export type RegistrationFilterOptions = MetricsFilterOptions & {
 export type CompareFilterOptions = MetricsFilterOptions & {
   samePointOf?: number
   pickedIn?: PickedIn
+  beside?: Beside
 }
 
 export type HistoricalFilterOptions = MetricsFilterOptions & { years?: string }
@@ -160,7 +168,8 @@ export function useRegistrationMetrics(year: number, options?: RegistrationFilte
       options?.samePointOf,
       options?.samePointAllYear,
       options?.allParts,
-      options?.pickedIn
+      options?.pickedIn,
+      options?.beside
     ),
     queryFn: async (): Promise<RegistrationMetrics> => {
       const params = new URLSearchParams({
@@ -184,6 +193,9 @@ export function useRegistrationMetrics(year: number, options?: RegistrationFilte
       }
       if (options?.pickedIn !== undefined) {
         params.set('picked_in', options.pickedIn.toString())
+      }
+      if (options?.beside !== undefined) {
+        params.set('beside', options.beside.toString())
       }
 
       const response = await fetchWithAuth(`/api/metrics/registration?${params}`)
@@ -260,7 +272,8 @@ export function useWaitlistMetrics(year: number, options?: CompareFilterOptions)
       options?.sessionCmId,
       options?.duration,
       options?.samePointOf,
-      options?.pickedIn
+      options?.pickedIn,
+      options?.beside
     ),
     queryFn: async (): Promise<WaitlistMetrics> => {
       const params = new URLSearchParams({
@@ -276,6 +289,9 @@ export function useWaitlistMetrics(year: number, options?: CompareFilterOptions)
       }
       if (options?.pickedIn !== undefined) {
         params.set('picked_in', options.pickedIn.toString())
+      }
+      if (options?.beside !== undefined) {
+        params.set('beside', options.beside.toString())
       }
 
       const response = await fetchWithAuth(`/api/metrics/waitlist?${params}`)
@@ -304,7 +320,8 @@ export function useCancellationMetrics(year: number, options?: CompareFilterOpti
       options?.sessionCmId,
       options?.duration,
       options?.samePointOf,
-      options?.pickedIn
+      options?.pickedIn,
+      options?.beside
     ),
     queryFn: async (): Promise<CancellationMetrics> => {
       const params = new URLSearchParams({
@@ -320,6 +337,9 @@ export function useCancellationMetrics(year: number, options?: CompareFilterOpti
       }
       if (options?.pickedIn !== undefined) {
         params.set('picked_in', options.pickedIn.toString())
+      }
+      if (options?.beside !== undefined) {
+        params.set('beside', options.beside.toString())
       }
 
       const response = await fetchWithAuth(`/api/metrics/cancellations?${params}`)

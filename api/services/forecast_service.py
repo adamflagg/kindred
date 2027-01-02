@@ -35,8 +35,10 @@ from api.services.day_enrolled import enrolled_on, fetch_by_day_enrolled
 from api.services.forecast_comparison import (
     SECTION_BY_TYPE,
     PriorSeason,
+    apart_enrolled,
     compared_with_partners,
     length_table,
+    not_compared,
     of_lengths,
     outside_rows,
     session_rows,
@@ -50,6 +52,7 @@ from api.services.season_pairing import (
     pair_season,
     picked_in_its_season,
     read_season,
+    season_cancelled,
     season_ran_teens_of_length,
     types_by_name,
     with_ag,
@@ -596,16 +599,25 @@ class ForecastService:
             shown=rows,
         )
 
+        # This year's side of a total leaves out what is in no change: a session last year cancelled, and with a length
+        # picked the other half of a split
+        compared = {k: total.enrolled for k, total in section_totals.items()}
+        everything = grand_total.enrolled
+        if picked.lengths:
+            compared["camp"] = everything = compared_with_partners(rows, prior)
+        section_totals = {
+            k: _comparing(
+                total,
+                compared[k]
+                - apart_enrolled((r for r in rows if SECTION_BY_TYPE.get(r.session_type) == k), season, prior),
+            )
+            for k, total in section_totals.items()
+        }
+        grand_total = _comparing(grand_total, everything - apart_enrolled(rows, season, prior))
+
         lengths: ForecastLengthTable | None = None
         if by_length:
             lengths = length_table(every_row, sessions, prior, two_year, section_totals["camp"], picked.lengths)
-
-        if picked.lengths:
-            compared = compared_with_partners(rows, prior)
-            section_totals = {
-                k: _comparing(total, compared) if k == "camp" else total for k, total in section_totals.items()
-            }
-            grand_total = _comparing(grand_total, compared)
 
         same_point = prior_basis == "same_point"
         prior_day = prior_days[0]
@@ -633,6 +645,10 @@ class ForecastService:
                 whole=whole,
                 lengths=picked.lengths,
             ),
+            not_compared=not_compared(
+                rows, season, prior, two_year, sections, session_types, whole=whole, lengths=picked.lengths
+            ),
+            cancelled_seasons=[y for y in (year, year - 1) if season_cancelled(y, lineages)],
             lengths=lengths,
             durations=list(picked.lengths),
             length_teens_only=not rows and season_ran_teens_of_length(season, picked.lengths),
@@ -679,6 +695,7 @@ class ForecastService:
             if pair is not None:
                 season, shown, lineages = pair
                 pairing = pair_season(season, shown, sessions, lineages, year, prior_year)
+                scope -= pairing.off.keys()
             campers = read_season(records, pairing or SeasonPairing({}, {}, {}), sessions, on_the_day)
             configs = await self._session_configs(prior_year, unread) if with_max else {}
             return PriorSeason(sessions, scope, campers, pairing, configs)

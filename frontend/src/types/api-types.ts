@@ -283,6 +283,9 @@ import type {
   TodaySessionsResponse,
   OverviewPair,
   OverviewPairsResponse,
+  ApartSession,
+  NotCompared,
+  SeasonsNotCompared,
 } from './api-generated'
 
 // ── Social graph types ────────────────────────────────────────────────────────
@@ -728,6 +731,10 @@ export type ApiProgramForecast = ProgramForecast
 /** Registration › Overview's Session Details: the sessions a split or a merge links. Mirrors `api/schemas/overview_pairs.py`. */
 export type ApiOverviewPairs = OverviewPairsResponse
 export type ApiOverviewPair = OverviewPair
+/** What a cancelled session leaves out of a comparison. Mirrors `api/schemas/not_compared.py`; `utils/notCompared.ts` says it. */
+export type ApiApartSession = ApartSession
+export type ApiNotCompared = NotCompared
+export type ApiSeasonsNotCompared = SeasonsNotCompared
 export type ApiTodaySessionRow = TodaySessionRow
 export type ApiTodaySessionPart = TodaySessionPart
 export type ApiTodayPriorPart = TodayPriorPart

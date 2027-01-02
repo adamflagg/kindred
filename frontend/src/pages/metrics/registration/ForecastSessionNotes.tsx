@@ -6,6 +6,7 @@ import { Fragment, type ReactNode } from 'react'
 import type { ForecastOutsideRow, SessionForecast } from '../../../types/forecast'
 import type { ApiTodayPriorPart } from '../../../types/api-types'
 import { formatCount } from '../../../utils/numberFormat'
+import { isApart, notComparedNote } from '../../../utils/notCompared'
 import { sessionName } from '../../../utils/sessionName'
 import { fmtSigned } from './forecastFormat'
 import { Figure, ForecastNotes, Joined, Term, type ForecastRead } from './forecastParts'
@@ -244,7 +245,13 @@ function unmatchedNote(section: SectionInView, read: ForecastRead) {
   const change = section.withTotal ? section.total?.participants_vs_prior_year : null
   const alone = section.groups
     .map((g) => g.session)
-    .filter((s) => s.enrolled > 0 && s.prior_year_count === null && !s.split_with?.length)
+    .filter(
+      (s) =>
+        s.enrolled > 0 &&
+        s.prior_year_count === null &&
+        !s.split_with?.length &&
+        !isApart(read.notCompared[section.key], s)
+    )
   if (change == null || !alone.length) return []
   const text = (
     <>
@@ -269,7 +276,23 @@ export function ForecastSessionNotes({
 }) {
   const { year, showPrior } = read
   const rows = section.groups.map((g) => g.session)
+  const apart = notComparedNote('forecast', showPrior ? read.notCompared[section.key] : null, {
+    year,
+    otherYear: year - 1,
+  })
   const notes = [
+    ...(apart
+      ? [
+          {
+            key: 'not-compared',
+            text: (
+              <>
+                <Term>{apart.label}</Term> {apart.text}
+              </>
+            ),
+          },
+        ]
+      : []),
     ...(showPrior ? dottedNotes(rows, read) : []),
     ...cabinNote(section, showPrior, year).map(({ key, gone }) => ({
       key,

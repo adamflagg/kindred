@@ -13,10 +13,6 @@ import { describe, expect, it } from 'vitest'
  * only handed sessions already asked about to ASKED_FIRST.
  */
 const WORK_LEFT: Record<string, Record<string, string>> = {
-  'lane 3: Analytics': {
-    'hooks/useMetricsSessions.ts': 'the session picker',
-    'hooks/useSeasonHasRows.ts': 'does the season have anything to show',
-  },
   'lane 5: Camperships': {
     'hooks/camperships/useAidSessionCatalog.ts': 'the session pickers and Rules',
     'hooks/camperships/useAidSessionNames.ts': "a request's session, by name",

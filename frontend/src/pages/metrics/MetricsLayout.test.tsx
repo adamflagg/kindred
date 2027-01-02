@@ -54,6 +54,7 @@ vi.mock('../../hooks/useMetricsSessions', () => ({
 // The empty-season gate (PR 4, board 9 A). Default: the season has rows, so pages render.
 interface SeasonRowsResult {
   hasRows: boolean | undefined
+  allCancelled?: boolean
   isLoading: boolean
   error?: Error | null
   refetch?: () => void
@@ -359,6 +360,12 @@ describe('MetricsLayout', () => {
       expect(screen.getByRole('heading', { name: 'Registration' })).toBeInTheDocument()
       expect(screen.getByRole('link', { name: /geographic/i })).toBeInTheDocument()
       expect(screen.getByText('At Camp')).toBeInTheDocument()
+    })
+
+    it('says so when camp cancelled the whole season', () => {
+      mockSeasonRows.mockReturnValue({ hasRows: false, allCancelled: true, isLoading: false })
+      renderWithRouter('/analytics/registration/overview', 'Registration Content')
+      expect(screen.getByText(/All of 2026’s sessions were cancelled/)).toBeInTheDocument()
     })
 
     it('does the same on Retention and Trends pages', () => {

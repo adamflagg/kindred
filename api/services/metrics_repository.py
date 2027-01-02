@@ -33,8 +33,9 @@ from api.services.camp_calendar import REGISTRATION_PHASE_KEYS
 from api.services.geo_saved_names import saves_for
 from api.services.home_towns import HouseholdAddress, NamedTown, has_no_name_yet, name_towns, set_countries
 from api.services.pb_read import pb_read, pb_read_all
+from api.utils.cancelled import RUNNING_FILTER, RUNNING_SIGN_UPS_FILTER
 from api.utils.pb_filters import pb_escape
-from api.utils.retired import LIVE_FILTER, live_filter
+from api.utils.retired import live_filter
 from api.utils.session_metrics import parse_teen_config_key
 from bunking.session_fees import (
     FeeSession,
@@ -43,7 +44,7 @@ from bunking.session_fees import (
     inherit_ag_fees,
     inherit_weekend_fees,
 )
-from bunking.session_lineage import SCOPE_TYPES
+from bunking.session_lineage import LINEAGE_READ_TYPES
 
 if TYPE_CHECKING:
     from pocketbase import PocketBase
@@ -69,6 +70,11 @@ QUESTION_NUMBERS: dict[str, int] = {
     TOTAL_ADULTS_FIELD: 209430,
     ADDITIONAL_ADULTS_FIELD: 36525,
 }
+
+
+def _sign_ups(filter_str: str) -> str:
+    """`filter_str` narrowed to live sign-ups for a session that was not cancelled."""
+    return f"{live_filter(filter_str)} && {RUNNING_SIGN_UPS_FILTER}"
 
 
 def _questions_filter(names: tuple[str, ...]) -> str:
@@ -138,7 +144,7 @@ PERSON_FIELDS: tuple[str, ...] = (
 
 
 # The camp_sessions fields the session lineage resolver reads (bunking/session_lineage.py), on both repositories.
-LINEAGE_SESSION_FIELDS = "year,cm_id,name,session_type,start_date,end_date,retired_at"
+LINEAGE_SESSION_FIELDS = "year,cm_id,name,session_type,start_date,end_date,retired_at,cancelled_at"
 
 
 # The columns behind a HouseholdAddress and a NamedTown (home_towns.py), in the order of their fields.
@@ -230,7 +236,7 @@ class MetricsRepository:
             filter_str = f'year = {year} && status = "{pb_escape(status_filter)}"'
 
         expand = "person,session" if expand_person else "session"
-        return await pb_read_all(self.pb.collection(ATTENDEES), {"filter": live_filter(filter_str), "expand": expand})
+        return await pb_read_all(self.pb.collection(ATTENDEES), {"filter": _sign_ups(filter_str), "expand": expand})
 
     async def fetch_persons(self, year: int) -> dict[int, Any]:
         """Fetch all persons for a given year and return as dict by cm_id.
@@ -296,7 +302,7 @@ class MetricsRepository:
         year: int,
         session_types: list[str] | None = None,
     ) -> dict[int, Any]:
-        """Fetch sessions for a given year and return as dict by cm_id.
+        """Fetch sessions for a given year and return as dict by cm_id. A cancelled one is left out.
 
         Args:
             year: The year to fetch sessions for.
@@ -305,7 +311,7 @@ class MetricsRepository:
         Returns:
             Dictionary mapping cm_id (int) to session record.
         """
-        filter_str = f"year = {year}"
+        filter_str = f"year = {year} && {RUNNING_FILTER}"
         if session_types:
             type_filter = " || ".join(f'session_type = "{pb_escape(t)}"' for t in session_types)
             filter_str = f"({filter_str}) && ({type_filter})"
@@ -320,13 +326,14 @@ class MetricsRepository:
         return await pb_read_all(self.pb.collection(SESSION_LINEAGES))
 
     async def fetch_lineage_sessions(self) -> list[Any]:
-        """Every `camp_sessions` row of a lineage scope type, ALL seasons, for the session lineage resolver.
+        """Every `camp_sessions` row of a lineage scope type, and Hebrew, ALL seasons, for the session lineage resolver.
 
         The resolver's inheritance walks back through earlier seasons, so this never narrows by year. A retired row
-        comes back with its `retired_at` (the resolver drops it), not filtered out. `LINEAGE_SESSION_FIELDS` is what
-        the resolver reads; MetricsSQLRepository selects the same columns.
+        comes back with its `retired_at` (the resolver drops it), not filtered out, and a cancelled one with its
+        `cancelled_at` (it stays in its lineage: `season_pairing.left_out` asks it whether a match was cancelled).
+        `LINEAGE_SESSION_FIELDS` is what the resolver reads; MetricsSQLRepository selects the same columns.
         """
-        type_filter = " || ".join(f'session_type = "{pb_escape(t)}"' for t in sorted(SCOPE_TYPES))
+        type_filter = " || ".join(f'session_type = "{pb_escape(t)}"' for t in sorted(LINEAGE_READ_TYPES))
         return await pb_read_all(
             self.pb.collection(CAMP_SESSIONS), {"filter": type_filter, "fields": LINEAGE_SESSION_FIELDS}
         )
@@ -344,7 +351,8 @@ class MetricsRepository:
             List of bunk_assignment records with person, session, bunk expansion.
         """
         return await pb_read_all(
-            self.pb.collection(BUNK_ASSIGNMENTS), {"filter": f"year = {year}", "expand": "person,session,bunk"}
+            self.pb.collection(BUNK_ASSIGNMENTS),
+            {"filter": f"year = {year} && {RUNNING_SIGN_UPS_FILTER}", "expand": "person,session,bunk"},
         )
 
     async def fetch_summer_enrollment_history(
@@ -375,7 +383,7 @@ class MetricsRepository:
             filter_str = f"({person_filter}) && status_id = 2 && year <= {max_year}"
 
             batch_results = await pb_read_all(
-                self.pb.collection(ATTENDEES), {"filter": live_filter(filter_str), "expand": "session"}
+                self.pb.collection(ATTENDEES), {"filter": _sign_ups(filter_str), "expand": "session"}
             )
             all_results.extend(batch_results)
 
@@ -413,7 +421,7 @@ class MetricsRepository:
         # by joining with sessions data, since attendees don't have session_type directly
 
         return await pb_read_all(
-            self.pb.collection(ATTENDEES), {"filter": live_filter(filter_str), "expand": "person,session"}
+            self.pb.collection(ATTENDEES), {"filter": _sign_ups(filter_str), "expand": "person,session"}
         )
 
     async def fetch_status_history(
@@ -432,7 +440,7 @@ class MetricsRepository:
         Returns:
             List of attendee_status_history records with session/person expansion.
         """
-        filters = [f"year = {year}"]
+        filters = [f"year = {year}", RUNNING_SIGN_UPS_FILTER]
         if old_status is not None:
             filters.append(f'old_status = "{pb_escape(old_status)}"')
         if new_statuses:
@@ -473,7 +481,7 @@ class MetricsRepository:
         """
         filter_str = f"year = {year} && (enrollment_date != '' || effective_date != '')"
         expand = "session,person" if expand_person else "session"
-        return await pb_read_all(self.pb.collection(ATTENDEES), {"filter": live_filter(filter_str), "expand": expand})
+        return await pb_read_all(self.pb.collection(ATTENDEES), {"filter": _sign_ups(filter_str), "expand": expand})
 
     async def fetch_application_times(self, year: int) -> dict[int, list[str]]:
         """When each camper's family saved the registration form (``APPLICATION_FORM_FIELDS``), by CampMinder id."""
@@ -746,7 +754,7 @@ class MetricsRepository:
         false positives from cancelled attendees whose enrollment_date is
         the cancel PostDate rather than the original registration date.
         """
-        base = f"year = {year} && {LIVE_FILTER}"
+        base = _sign_ups(f"year = {year}")
         # 1. effective_date present and before anchor
         eff_filter = f'{base} && effective_date != "" && effective_date < "{pb_escape(anchor_date)}"'
         records = await pb_read(

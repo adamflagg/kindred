@@ -89,6 +89,7 @@ class CancellationService:
         session_types: list[str] | None = None,
         picked: Picked = Picked(),
         same_point_of: int | None = None,
+        beside: int | None = None,
         today: date | None = None,
     ) -> CancellationMetricsResponse:
         """Calculate cancellation metrics.
@@ -107,6 +108,8 @@ class CancellationService:
                 history covers ``year``'s whole registration year, and are None otherwise (a final
                 read too: a season whose history starts after its registration did has no figure to
                 compare). Re-enrolled counts who re-enrolled and is enrolled in the picked scope.
+            beside: The season the page shows beside ``year`` (Compare on): a session it cancelled is in no figure here
+                (``left_out``). ``same_point_of`` already is that season, seen from the earlier one.
             today: Override for the camp today (tests). Only a same-point read uses it.
 
         Returns:
@@ -154,7 +157,14 @@ class CancellationService:
         seasons = {year: year_sessions}
         if picked.picked_in is not None and picked.from_another_season(year):
             seasons[picked.picked_in] = await self.repository.fetch_sessions(picked.picked_in, None)
-        valid_session_ids, compared = scope_across_seasons(seasons, year, effective_types, picked, lineages)
+        valid_session_ids, compared = scope_across_seasons(
+            seasons,
+            year,
+            effective_types,
+            picked,
+            lineages,
+            beside=same_point_of if same_point_of is not None else beside,
+        )
         filtered_sessions = {sid: s for sid, s in year_sessions.items() if sid in valid_session_ids}
         # One row per program: an AG cabin on its parent's row, the parts of a program on one row.
         row_of = lineage_row_map(filtered_sessions, lineages, year)

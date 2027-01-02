@@ -30,16 +30,6 @@ FILTERS = frozenset({"is_cancelled", "RUNNING_FILTER", "RUNNING_SIGN_UPS_FILTER"
 # Work left
 # ---------------------------------------------------------------------------------------------------------------------
 
-LANE_3_ANALYTICS = {
-    "api/services/metrics_repository.py": "fetch_sessions and every sign-up read; fetch_lineage_sessions stays whole",
-    "api/services/metrics_sql_repository.py": "the same reads in SQL; fetch_explorer_sessions stays whole (Session Lineage hides them itself)",
-}
-
-LANE_4_BOARDS_AND_LISTS = {
-    # Weekends, the camper and family pages, Jotform, Geo Data
-    "api/services/geo_service.py": "the people counted on Geo Data and on Analytics > Geographic",
-}
-
 LANE_5_CAMPERSHIPS = {
     "api/services/aid_sync_inputs.py": "the season's sign-ups every aid page is built from",
     "api/services/financial_aid_development_repository.py": "past seasons at camp, for Development",
@@ -102,7 +92,7 @@ TOOLS = {
     "scripts/setup/synthetic/select_subset.py",
 }
 
-WORK_LEFT = (LANE_3_ANALYTICS, LANE_4_BOARDS_AND_LISTS, LANE_5_CAMPERSHIPS)
+WORK_LEFT = (LANE_5_CAMPERSHIPS,)
 LISTS = (*WORK_LEFT, READS_ON_PURPOSE, ASKED_FIRST, NAMES_ONLY, TOOLS)
 
 

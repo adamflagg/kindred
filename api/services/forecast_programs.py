@@ -31,6 +31,7 @@ from api.schemas.forecast import (
     ProgramNotOffered,
     ProgramsNotOffered,
 )
+from api.schemas.not_compared import ApartSession, NotCompared
 from api.services.applications import applied_on, is_applicant, synced_live
 from api.services.camp_calendar import REGISTRATION_TIERS, get_camp_today
 from api.services.day_enrolled import by_day_enrolled, enrolled_on
@@ -41,7 +42,7 @@ from api.services.forecast_service import WEEKEND_TYPES as _WEEKEND
 from api.services.metrics_repository import FamilyRate
 from api.services.reconstruction import parse_date_only, people_once
 from api.services.same_point import read_same_day_point, registration_anchor
-from api.services.season_pairing import as_int
+from api.services.season_pairing import as_int, left_out, match_in
 from api.services.session_lineage_loader import load_session_lineages
 from api.utils.retired import is_retired
 from api.utils.session_metrics import get_person_from_expand, get_session_from_expand, lineage_row_map
@@ -258,7 +259,11 @@ class _Prior:
     gone: dict[str, list[tuple[str, int | None]]]
     """By session type: the programs no row continues, and their people. One counts None when its day is unknown."""
     ran: set[str]
-    """The session types with a program that season."""
+    """The session types with a program that season, apart from the ones in no comparison."""
+    off: list[ApartSession]
+    """That season's programs in no comparison, cancelled this year (``left_out``): in no total."""
+    alone: set[int]
+    """This year's rows the same way, by index: that season cancelled them."""
 
 
 def _opening(season: _Season, programs: Iterable[_Program]) -> tuple[date | None, bool]:
@@ -596,11 +601,35 @@ class ForecastProgramsService:
             )
         gone: dict[str, list[tuple[str, int | None]]] = {}
         day = read.summers_day(prior)  # nothing this year to count days from
+        cancelled_now = left_out(prior.sessions, prior.year, read.year, lineages)
+        cancelled_then = left_out(season.sessions, read.year, prior.year, lineages)
+        off: list[ApartSession] = []
         for program in prior.programs:
-            if program.sessions not in claimed:
+            if program.sessions[0] in cancelled_now:
+                last_row_day = self._cancelled_day(program, prior, lineages, read)
+                people = prior.count(program, last_row_day) if last_row_day else None
+                off.append(_apart(program, people))
+            elif program.sessions not in claimed:
                 people = prior.count(program, day) if day else None
                 gone.setdefault(program.kind, []).append((program.name, people))
-        return _Prior(rows, gone, {p.kind for p in prior.programs})
+        return _Prior(
+            rows,
+            gone,
+            {p.kind for p in prior.programs if p.sessions[0] not in cancelled_now},
+            off,
+            {i for i, program in enumerate(shown) if program.sessions[0] in cancelled_then},
+        )
+
+    @staticmethod
+    def _cancelled_day(program: _Program, prior: _Season, lineages: SessionLineages, read: _Read) -> ReadDay | None:
+        """The day to count ``program`` at when this year cancelled it: the day its row read until then (``_prior_day``),
+        its final once this year's own dates have come. A sign-up calendar of its own went with its sign-ups, so before
+        that it is summer's day."""
+        matches = [
+            m for sid in program.sessions for m in match_in(prior.year, sid, prior.sessions[sid], read.year, lineages)
+        ]
+        starts = [day for match in matches if (day := first_day(match))]
+        return ReadDay() if read.past is None and starts and read.as_of >= max(starts) else read.summers_day(prior)
 
     @staticmethod
     def _prior_day(
@@ -666,13 +695,24 @@ class ForecastProgramsService:
             parts = [ProgramNotOffered(name=n, program_type=kind, prior=people) for kind, n, people in left if people]
             gone.append((sum(p.prior for p in parts), parts) if parts else (None, None))
         (last, last_parts), (older, older_parts) = gone
+        off_last, off_older = ([a for a in p.off if a.session_type in kinds] if p else [] for p in priors)
+        apart = [
+            ApartSession(
+                cm_id=row.session_cm_ids[0], name=row.name, session_type=row.program_type, campers=row.enrolled
+            )
+            for i, row in zip(mine, rows, strict=True)
+            if priors[0] is not None and i in priors[0].alone
+        ]
         not_offered = ProgramsNotOffered(
             prior_year_count=last, prior_parts=last_parts, two_year_prior_count=older, two_year_parts=older_parts
         )
         section = ForecastProgramSection(
             rows=rows,
             not_offered=not_offered if last_parts or older_parts else None,
-            total=_total(name, rows, *totals),
+            not_compared=NotCompared(this_year=apart, prior=off_last, two_year=off_older)
+            if apart or off_last or off_older
+            else None,
+            total=_total(name, rows, *totals, apart=_campers(apart)),
         )
         return section, ran_none
 
@@ -692,9 +732,19 @@ def _derived(row: ProgramForecast, people: int | None, revenue: float | None) ->
     return row
 
 
-def _total(name: str, rows: Sequence[ProgramForecast], prior: int | None, two_year: int | None) -> ProgramForecast:
-    """The rows added up. % of goal, vs budget and the revenue change count only the programs with a goal, as summer's
-    total does; 0 is not a goal."""
+def _apart(program: _Program, people: int | None) -> ApartSession:
+    return ApartSession(cm_id=program.sessions[0], name=program.name, session_type=program.kind, campers=people)
+
+
+def _campers(apart: Iterable[ApartSession]) -> int:
+    return sum(one.campers or 0 for one in apart)
+
+
+def _total(
+    name: str, rows: Sequence[ProgramForecast], prior: int | None, two_year: int | None, *, apart: int
+) -> ProgramForecast:
+    """The rows added up. The change leaves out the ``apart`` people, whose programs are in no comparison. % of goal, vs
+    budget and the revenue change count only the programs with a goal, as summer's total does; 0 is not a goal."""
     with_goal = [r for r in rows if r.participant_goal]
     budgeted = [r for r in with_goal if r.budget_revenue is not None]
     enrolled = sum(r.enrolled for r in rows)
@@ -707,7 +757,7 @@ def _total(name: str, rows: Sequence[ProgramForecast], prior: int | None, two_ye
         participant_goal=_known(r.participant_goal for r in with_goal),
         goal_enrolled=_known(r.enrolled for r in with_goal),
         prior_year_count=prior,
-        participants_vs_prior_year=_less(enrolled, prior),
+        participants_vs_prior_year=_less(enrolled - apart, prior),
         two_year_prior_count=two_year,
         budget_revenue=_known(r.budget_revenue for r in budgeted),
         actual_revenue=_known(r.actual_revenue for r in rows),
@@ -734,6 +784,8 @@ def _everyone(
         prior(1, top.two_year_prior_count, "two_year_prior_count"),
     )
     enrolled = top.enrolled + sum(t.enrolled for t in totals)
+    sets = [*summer.not_compared.values(), *(s.not_compared for s, _ran_none in sections if s.not_compared)]
+    apart = sum(_campers(found.this_year) for found in sets)
     has_goals = top.participant_goal is not None and all(
         section.total.participant_goal is not None for section, _ran_none in sections if section.rows
     )
@@ -744,7 +796,7 @@ def _everyone(
         enrolled=enrolled,
         waitlisted=_known([top.waitlisted, *(t.waitlisted for t in totals)]),
         prior_year_count=last,
-        participants_vs_prior_year=_less(enrolled, last),
+        participants_vs_prior_year=_less(enrolled - apart, last),
         two_year_prior_count=older,
         actual_revenue=_known([top.actual_revenue, *(t.actual_revenue for t in totals)]),
     )

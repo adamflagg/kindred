@@ -63,7 +63,13 @@ interface Props {
 export function SessionFillHead({ data, oneSession: picked, basis, onBasis, notes }: Props) {
   const location = useLocation()
   const oneSession = cabinsOf(data, picked)
-  const rows = scopeRows(data.rows, oneSession !== null, data.session_types ?? {}, data.year)
+  const rows = scopeRows(
+    data.rows,
+    oneSession !== null,
+    data.session_types ?? {},
+    data.year,
+    data.not_compared
+  )
   const byMax = basis === 'max'
   const maxKnown = data.rows.some((r) => r.max != null)
   const goalsKnown =
@@ -131,7 +137,13 @@ export function SessionFillTable({
   notes,
 }: Omit<Props, 'onBasis'>) {
   const oneSession = cabinsOf(data, picked)
-  const rows = scopeRows(data.rows, oneSession !== null, data.session_types ?? {}, data.year)
+  const rows = scopeRows(
+    data.rows,
+    oneSession !== null,
+    data.session_types ?? {},
+    data.year,
+    data.not_compared
+  )
   const total = fillTotal(rows, data.total)
   const groups = fillGroups(rows, data.total?.outside_rows)
   const withTotal =
@@ -203,7 +215,7 @@ export function SessionFillTable({
             sameCell(
               r.compared,
               r.prior,
-              compared === 'same_point' && r.prior == null,
+              compared === 'same_point' && r.prior == null && !r.apart,
               r.priorParts,
               r.splitWith && `${formatCount(r.compared)} together with ${r.splitWith.join(' and ')}`
             )

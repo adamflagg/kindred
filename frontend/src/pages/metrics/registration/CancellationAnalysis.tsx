@@ -27,6 +27,12 @@ import {
 } from 'lucide-react'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
+import {
+  listedBeside,
+  nothingToCompare,
+  notComparedInFiles,
+  notComparedNote,
+} from '../../../utils/notCompared'
 import { useDrilldown } from '../../../hooks/useDrilldown'
 import { useAddedIn } from '../../../hooks/useAddedIn'
 import { useComparisonCancellationData } from '../../../hooks/useComparisonCancellationData'
@@ -60,6 +66,7 @@ import { failedReads } from '../../../utils/failedReads'
 import { LoadError, QueryGuard } from '../../../kit/QueryGuard'
 import { DefinitionNotes } from '../../../kit/DefinitionNotes'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { FileNotes } from '../../../components/metrics/fileNotes'
 import { formatCount, formatPercent, formatSignedCount } from '../../../utils/numberFormat'
 import { CANCELLATIONS_NOTES } from '../cancelledNotes'
 import { describeCancellationsCompareBasis } from './cancellationsCompareBasis'
@@ -172,7 +179,7 @@ export default function CancellationAnalysis() {
   const sessionDateLookup = useMemo(() => buildSessionDateLookup(sessions), [sessions])
   const sessionTypeLookup = useMemo(() => buildSessionTypeLookup(sessions), [sessions])
 
-  const { primary, comparison } = useComparisonCancellationData(
+  const { primary, comparison, notCompared, whole } = useComparisonCancellationData(
     currentYear,
     compareYear,
     filterOptions
@@ -182,8 +189,16 @@ export default function CancellationAnalysis() {
   const { line: unavailableLine, comparison: compData } = samePointUnavailable(
     currentYear,
     comparison?.data,
-    { duration: durationParam, primary: data, compareYear }
+    { duration: durationParam, primary: data, compareYear },
+    nothingToCompare(notCompared, { year: currentYear, otherYear: compareYear ?? currentYear - 1 })
   )
+  const notComparedLine = compData
+    ? notComparedNote('compare', notCompared, {
+        year: currentYear,
+        otherYear: compareYear ?? currentYear - 1,
+        total: whole && `${formatCount(whole.total_cancelled)} campers cancelled`,
+      })
+    : null
   // The compare query keeps its previous result too, so a new compare year gets the busy cue
   // as well: its label must not sit over the last compare year's numbers (D-UNCOVERED, #3207).
   // So does a comparison that is in before both seasons' session lists: they settle NEW and GONE.
@@ -219,6 +234,7 @@ export default function CancellationAnalysis() {
 
   const { setFilter, drilldownModal } = useDrilldown({
     year: currentYear,
+    beside: listedBeside(notCompared, compareYear),
     sessionCmId: filterOptions.sessionCmId,
     sessionTypes: [...activeSessionTypes],
     statusFilter: ['cancelled', 'withdrawn', 'dismissed'],
@@ -313,7 +329,7 @@ export default function CancellationAnalysis() {
     )
   }
 
-  return (
+  const page = (
     <QueryGuard
       onRetry={failed.retry}
       isPlaceholderData={busy || failed.askingAgain}
@@ -331,6 +347,7 @@ export default function CancellationAnalysis() {
               basis={compareBasis}
               unavailableLine={unavailableLine}
               addedIn={addedIn}
+              notCompared={notComparedLine}
               year={currentYear}
               compareYear={compareYear}
             />
@@ -874,4 +891,5 @@ export default function CancellationAnalysis() {
       }}
     </QueryGuard>
   )
+  return <FileNotes value={notComparedInFiles(notComparedLine)}>{page}</FileNotes>
 }

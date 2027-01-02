@@ -1,6 +1,8 @@
 import { DefRef } from '../../../kit/DefinitionNotes'
 import { WaitingLine } from '../../../kit/WaitingLine'
 import { AddedInLine, type AddedInRow } from '../../../components/metrics/AddedInLine'
+import { NotComparedLine } from '../../../components/metrics/NotComparedLine'
+import type { NotComparedNote } from '../../../utils/notCompared'
 import type { CompareBasis } from './overviewCompareBasis'
 
 /**
@@ -14,6 +16,7 @@ export function CompareBasisLine({
   unavailableLine,
   waiting = null,
   addedIn = [],
+  notCompared = null,
   year,
   compareYear = null,
 }: {
@@ -23,6 +26,8 @@ export function CompareBasisLine({
   waiting?: number | null
   /** With a session picked: the compare year's sessions added to it (`useAddedIn`), named on a line of their own. */
   addedIn?: readonly AddedInRow[]
+  /** The sessions both years leave out, because one of them cancelled it. */
+  notCompared?: NotComparedNote | null
   /** The season on screen. */
   year: number
   compareYear?: number | null
@@ -46,11 +51,14 @@ export function CompareBasisLine({
       <WaitingLine count={waiting} />
     </p>
   )
-  if (addedIn.length === 0 || compareYear === null) return line
+  if ((addedIn.length === 0 || compareYear === null) && notCompared === null) return line
   return (
     <div>
       {line}
-      <AddedInLine rows={addedIn} year={year} priorYear={compareYear} className="mt-1" />
+      {compareYear !== null && (
+        <AddedInLine rows={addedIn} year={year} priorYear={compareYear} className="mt-1" />
+      )}
+      <NotComparedLine note={notCompared} className="mt-1" />
     </div>
   )
 }

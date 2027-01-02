@@ -23,12 +23,14 @@ import {
 import { listedSessionName } from '../../../utils/sessionName'
 import { LENGTH_SESSION_TYPES } from '../../../utils/sessionTypePredicates'
 import { buildForecastSections } from '../../../utils/forecastUtils'
+import { notComparedInFiles, notComparedNote, nothingToCompare } from '../../../utils/notCompared'
 import { lengthsInWords, noProgramIn } from '../../../utils/noProgramIn'
 import { forecastNotLoaded } from '../../../utils/forecastNotLoaded'
 import { unreadWords } from '../../../utils/failedReads'
 import { formatLongDate } from '../../../kit/dates'
 import { Busy, FailedLine, LoadError } from '../../../kit/QueryGuard'
 import { useTableSort } from '../../../hooks/useTableSort'
+import { FileNotes } from '../../../components/metrics/fileNotes'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
 import { useCsvFilename } from '../../../hooks/useCsvFilename'
 import { EmptyPanel, LoadingBlock, StateLine } from '../../../kit/States'
@@ -46,7 +48,13 @@ import {
   type ForecastField,
   type SectionInView,
 } from './forecastRows'
-import { ForecastFrame, ForecastHeading, ForecastNotes, type ForecastRead } from './forecastParts'
+import {
+  ForecastFrame,
+  ForecastHeading,
+  ForecastNotes,
+  Term,
+  type ForecastRead,
+} from './forecastParts'
 import { ForecastLengthTable } from './ForecastLengthTable'
 import { ForecastPrograms } from './ForecastPrograms'
 import { csvBasisOf, programCsvRows, sectionsOf } from './forecastPrograms'
@@ -152,12 +160,17 @@ export default function ForecastPage() {
   // Forecast has no compare control, so it says nothing about a season with none set; dates that could not be read are a
   // failed read, and the page says so (`forecastNotLoaded`).
   const showPrior = data.prior_basis !== 'unavailable'
+  const wholeSeason = showPrior
+    ? nothingToCompare(data, { year: currentYear, otherYear: currentYear - 1 })
+    : null
   const read: ForecastRead = {
     year: currentYear,
     priorBasis: data.prior_basis,
     showPrior,
     hasPriorDay: !data.opening || data.prior_as_of_date != null,
     picked: durations,
+    // Said once for the season, never per session, when all of it was cancelled
+    notCompared: wholeSeason === null ? (data.not_compared ?? {}) : {},
     short: (year) => (name) => listedSessionName(name, data.session_types ?? {}, year),
   }
 
@@ -212,7 +225,26 @@ export default function ForecastPage() {
   // The goal's total compares only the sessions that have one, as Today's does; Enrolled stays everyone
   const headlineEnrolled = grand_total.goal_enrolled ?? grand_total.enrolled
   const everySession = sections.flatMap((s) => s.groups.map((g) => g.session))
-  const grandNotes = showGrandTotal
+  const seasons = { year: currentYear, otherYear: currentYear - 1 }
+  // This season cancelled a whole section, which then has no table of its own to say it under
+  const undrawnNotes = Object.entries(showPrior ? read.notCompared : {}).flatMap(([key, told]) => {
+    const note = sections.some((s) => s.key === key)
+      ? null
+      : notComparedNote('forecast', told, seasons)
+    return note
+      ? [
+          {
+            key: `not-compared-${key}`,
+            text: (
+              <>
+                <Term>{note.label}</Term> {note.text}
+              </>
+            ),
+          },
+        ]
+      : []
+  })
+  const goalNotes = showGrandTotal
     ? [
         ...(countsLessThanEnrolled(grand_total)
           ? [
@@ -242,9 +274,16 @@ export default function ForecastPage() {
     withInfants: withPrograms,
     short: read.short(currentYear),
     picked: read.picked,
+    notCompared: read.notCompared,
   }
 
-  return (
+  const fileNotes = showPrior
+    ? [
+        ...Object.values(read.notCompared),
+        ...(shown && withPrograms ? [shown.weekend.not_compared, shown.bay_area.not_compared] : []),
+      ].map((told) => notComparedNote('forecast', told, seasons))
+    : []
+  const page = (
     <Busy
       busy={isPlaceholderData || (allSummer && programs.isPlaceholderData)}
       what={String(currentYear)}
@@ -322,6 +361,7 @@ export default function ForecastPage() {
             </p>
             <WaitingLine count={waiting} />
           </div>
+          {wholeSeason && <p className="text-muted-foreground text-sm">{wholeSeason}</p>}
         </div>
 
         {/* Section tables */}
@@ -375,13 +415,21 @@ export default function ForecastPage() {
               </tbody>
             </ForecastFrame>
           )}
-          <ForecastNotes testId="forecast-total-notes" notes={grandNotes} />
+          <ForecastNotes testId="forecast-total-notes" notes={[...undrawnNotes, ...goalNotes]} />
           {programsNotLoaded && !notLoaded?.includes(programsNotLoaded) && (
             <FailedLine className="" onRetry={() => void programs.refetch()}>
               {programsNotLoaded}
             </FailedLine>
           )}
-          {shown && <ForecastPrograms data={shown} summerBasis={data.prior_basis} />}
+          {shown && (
+            <ForecastPrograms
+              data={shown}
+              summerBasis={data.prior_basis}
+              summerLeavesOut={Object.values(data.not_compared ?? {}).some(
+                (told) => (told.this_year ?? []).length > 0
+              )}
+            />
+          )}
           {allSummer && programs.isLoading && (
             <LoadingBlock>Loading weekend and Bay Area programs...</LoadingBlock>
           )}
@@ -396,4 +444,5 @@ export default function ForecastPage() {
       </WaitingScope>
     </Busy>
   )
+  return <FileNotes value={notComparedInFiles(...fileNotes)}>{page}</FileNotes>
 }

@@ -7,6 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from api.schemas.not_compared import NotCompared
 from api.schemas.today import ForecastOutsideRow, TodayPriorPart
 from api.utils.session_metrics import SessionLength
 
@@ -200,6 +201,10 @@ class ForecastLengthRow(BaseModel):
     by_session: list[LengthOwnComparison] | None = Field(
         None, description="When last year ran none of this length: each session's own comparison instead"
     )
+    not_compared: list[LengthSession] = Field(
+        default_factory=list,
+        description="The sessions of `sessions` that camp cancelled last year: in enrolled, and in no comparison",
+    )
 
 
 class ForecastLengthTable(BaseModel):
@@ -258,6 +263,14 @@ class ForecastResponse(BaseModel):
     )
     outside_rows: dict[str, list[ForecastOutsideRow]] = Field(
         default_factory=dict, description="By section: what the prior totals count beyond the rows; absent when nothing"
+    )
+    not_compared: dict[str, NotCompared] = Field(
+        default_factory=dict,
+        description="By section, what is in no comparison with the earlier seasons; a section with nothing is absent",
+    )
+    cancelled_seasons: list[int] = Field(
+        default_factory=list,
+        description="Of this season and last, the ones with every summer session cancelled: no comparison at all",
     )
     lengths: ForecastLengthTable | None = Field(
         None,
@@ -376,6 +389,9 @@ class ProgramsNotOffered(BaseModel):
 class ForecastProgramSection(BaseModel):
     rows: list[ProgramForecast]
     not_offered: ProgramsNotOffered | None = None
+    not_compared: NotCompared | None = Field(
+        None, description="The programs in no comparison, because the other season cancelled them; None without one"
+    )
     total: ProgramForecast
 
 

@@ -11,6 +11,7 @@ import asyncio
 from typing import TYPE_CHECKING, Any
 
 from api.schemas.metrics import (
+    BesideLastSeason,
     GenderBreakdown,
     HistoricalTrendsResponse,
     NewVsReturning,
@@ -30,7 +31,7 @@ from .breakdown_calculator import calculate_percentage, compute_registration_bre
 from .camp_calendar import default_season_year
 from .extractors import count_binary_fallbacks, extract_gender_identity, is_new_camper
 from .reconstruction import who_left
-from .season_pairing import scope_across_seasons
+from .season_pairing import cancelled_in_view, count_campers_once, scope_across_seasons, seasons_not_compared
 
 if TYPE_CHECKING:
     from .metrics_repository import MetricsRepository
@@ -127,6 +128,21 @@ class HistoricalService:
             )
             if compared is not None:
                 year_metric.added_in = compared.named(sessions_by_year[year], filtered)
+            view = (session_types, picked, lineages)
+            year_metric.cancelled_in_view = cancelled_in_view(sessions_by_year, year, *view)
+            if year - 1 in sessions_by_year:
+                told = year_metric.not_compared = seasons_not_compared(sessions_by_year, year, year - 1, *view)
+                if told.this_year or told.prior:
+                    sides = ((year, year - 1), (year - 1, year))
+                    year_metric.beside_last = BesideLastSeason.model_validate(
+                        {
+                            side: count_campers_once(
+                                all_attendees[years.index(one)],
+                                scope_across_seasons(sessions_by_year, one, *view, beside=other)[0],
+                            )
+                            for side, (one, other) in zip(("this_year", "last_year"), sides, strict=True)
+                        }
+                    )
             year_metrics_list.append(year_metric)
 
         return HistoricalTrendsResponse(years=year_metrics_list)

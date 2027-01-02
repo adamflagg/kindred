@@ -77,6 +77,31 @@ const sampleData: YearMetrics[] = [
   },
 ]
 
+describe('TrendLineChart with a season whose sessions were all cancelled', () => {
+  it.each([
+    ['total', ['total']],
+    ['new_vs_returning', ['new', 'returning']],
+  ] as const)('leaves a gap in %s, never a 0', (metric, lines) => {
+    const cancelled: YearMetrics = {
+      ...sampleData[0]!,
+      year: 2026,
+      total_enrolled: 0,
+      by_gender: [],
+      new_vs_returning: {
+        new_count: 0,
+        returning_count: 0,
+        new_percentage: 0,
+        returning_percentage: 0,
+      },
+      cancelled_in_view: true,
+    }
+    render(<TrendLineChart data={[...sampleData, cancelled]} title="Test" metric={metric} />)
+    const point = capturedChartData.at(-1)!
+    expect(point['year']).toBe(2026)
+    for (const line of lines) expect(point[line] ?? null).toBeNull()
+  })
+})
+
 describe('TrendLineChart', () => {
   it('renders the title', () => {
     render(<TrendLineChart data={sampleData} title="Enrollment Trends" metric="total" />)

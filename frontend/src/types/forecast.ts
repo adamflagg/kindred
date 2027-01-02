@@ -1,4 +1,4 @@
-import type { ApiTodayPriorPart } from './api-types'
+import type { ApiNotCompared, ApiTodayPriorPart } from './api-types'
 import type { DurationCategory } from '../utils/sessionUtils'
 
 /**
@@ -100,6 +100,8 @@ export interface ForecastLengthRow {
   max_enrolled?: number | null
   prior_max?: number | null
   by_session?: ForecastOwnComparison[] | null
+  /** The ones of `sessions` that camp cancelled last year: in Enrolled, and in no comparison. */
+  not_compared?: ForecastLengthSession[]
 }
 
 /** Whole-scope prior totals for a section (camp / quest / teen). */
@@ -146,6 +148,10 @@ export interface ForecastResponse {
   prior_as_of_date?: string | null
   /** Keys: camp, quest, teen. */
   section_totals: Record<string, SessionForecast>
+  /** By section, what is in no comparison because a season cancelled it; a section with nothing is absent. */
+  not_compared?: Record<string, ApiNotCompared>
+  /** Of this season and last, the ones with every summer session cancelled: no comparison at all. */
+  cancelled_seasons?: number[]
   outside_rows?: Record<string, ForecastOutsideRow[]>
   /**
    * At Camp by program length; null with a session picked, and with no camp sessions in scope. Lengths picked keep

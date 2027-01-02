@@ -18,6 +18,8 @@ interface SeasonEmptyStateProps {
   prior: number
   /** The season's enrollment sync has never run: say so rather than "no enrollments". */
   neverSynced: boolean
+  /** Camp cancelled every session of the season: no enrollment is to come. */
+  allCancelled?: boolean | undefined
   /** The season's stored priority registration date, if configured. */
   priorityDate?: string | undefined
   onViewPrior: () => void
@@ -37,14 +39,17 @@ export function SeasonEmptyState({
   year,
   prior,
   neverSynced,
+  allCancelled = false,
   priorityDate,
   onViewPrior,
   today = new Date(),
 }: SeasonEmptyStateProps) {
-  const lead = neverSynced
-    ? `${year} hasn't synced from CampMinder yet`
-    : `No enrollments yet for ${year}`
-  const second = priorityLine(priorityDate, today)
+  const lead = allCancelled
+    ? `All of ${year}’s sessions were cancelled`
+    : neverSynced
+      ? `${year} hasn't synced from CampMinder yet`
+      : `No enrollments yet for ${year}`
+  const second = allCancelled ? null : priorityLine(priorityDate, today)
   return (
     <EmptyPanel
       title={

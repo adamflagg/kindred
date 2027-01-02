@@ -13,6 +13,7 @@ import { useAddedIn } from '../../../hooks/useAddedIn'
 import { useSessionOrder } from '../../../hooks/useSessionOrder'
 import { sessionFlowToSankeyData } from '../../../utils/retentionTransforms'
 import { pickedSessionName } from '../../../utils/sessionName'
+import { FollowsNote } from '../../../components/metrics/FollowsNote'
 import { AddedInLine } from '../../../components/metrics/AddedInLine'
 import { SessionDatesFailed } from '../../../components/metrics/SessionDatesFailed'
 import { SessionFlowSankey } from '../../../components/metrics/SessionFlowSankey'
@@ -73,11 +74,15 @@ export default function SessionFlowPage() {
             source: (name) => pickedSessionName({ name, year: priorYear }),
             target: (name) => pickedSessionName({ name, year: currentYear }),
           })
+          const follows = (
+            <FollowsNote year={currentYear} priorYear={priorYear} view={filterOptions} />
+          )
           return sankeyData ? (
             <div className="space-y-4">
               <SessionDatesFailed last={last} now={now} />
               {/* Each added session is a box of its own on last year's side: say why it is there */}
               <AddedInLine rows={addedIn} year={currentYear} priorYear={priorYear} className="" />
+              {follows}
               <div data-tour="retention-flow-sankey">
                 <SessionFlowSankey
                   data={sankeyData}
@@ -86,7 +91,10 @@ export default function SessionFlowPage() {
               </div>
             </div>
           ) : (
-            <EmptyPanel title="No session flow data available" />
+            <div className="space-y-4">
+              {follows}
+              <EmptyPanel title="No session flow data available" />
+            </div>
           )
         }}
       </QueryGuard>

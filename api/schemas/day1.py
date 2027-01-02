@@ -2,6 +2,7 @@
 
 from pydantic import BaseModel, Field
 
+from api.schemas.not_compared import SeasonsNotCompared
 from api.schemas.today import AddedInPart
 
 
@@ -45,6 +46,14 @@ class Day1YearData(BaseModel):
         default_factory=list,
         description="With one session picked, the embedded sessions of this season added to its match (already in the "
         "counts), each with its own campers who applied in the first 24 hours of a phase",
+    )
+    this_year: list[Day1TierData] | None = Field(
+        None,
+        description="The season shown, counted without the sessions this one cancelled: what a change against this "
+        "season sets beside its `tiers`. None when that is everybody",
+    )
+    not_compared: SeasonsNotCompared | None = Field(
+        None, description="What the two seasons leave out of their change, because it was cancelled"
     )
 
 

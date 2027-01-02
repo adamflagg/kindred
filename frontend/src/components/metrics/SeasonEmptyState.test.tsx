@@ -18,6 +18,23 @@ describe('SeasonEmptyState', () => {
     expect(screen.getByRole('button', { name: 'view 2026' })).toBeInTheDocument()
   })
 
+  it('says camp cancelled the season, not that its enrollments are still to come', () => {
+    render(
+      <SeasonEmptyState
+        year={2020}
+        prior={2019}
+        neverSynced={false}
+        allCancelled
+        priorityDate="2026-11-10"
+        today={new Date('2026-11-01T18:00:00Z')}
+        onViewPrior={vi.fn()}
+      />
+    )
+    expect(screen.getByText(/All of 2020’s sessions were cancelled/)).toBeInTheDocument()
+    expect(screen.queryByText(/No enrollments yet|opens/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'view 2019' })).toBeInTheDocument()
+  })
+
   it('says the season has not synced yet when its enrollment sync never ran', () => {
     render(<SeasonEmptyState year={2027} prior={2026} neverSynced onViewPrior={vi.fn()} />)
     expect(screen.getByText(/2027 hasn.t synced from CampMinder yet/)).toBeInTheDocument()

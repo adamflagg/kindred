@@ -239,3 +239,11 @@ describe('a name staff gave a camp session', () => {
     expect(model.notOffered.map((r) => r.name)).toEqual(['Fifth Session'])
   })
 })
+
+describe('a session the other season cancelled (owner, Jan 1, 2027)', () => {
+  it('is not new, and in no count', () => {
+    const model = buildPaceModel({ ...base, isApart: (cmId) => cmId === 6 })
+    expect(model.counts.new).toBe(0)
+    expect(model.rows.map((r) => r.cmId)).not.toContain(6)
+  })
+})

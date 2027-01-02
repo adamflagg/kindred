@@ -3,6 +3,7 @@ import { Fragment, type ReactNode } from 'react'
 import { TableSortHeader } from '../../../kit/TableSortHeader'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { KIT_NOTES, KIT_SMALL } from '../../../kit/tokens'
+import type { ApiNotCompared } from '../../../types/api-types'
 import { maxGap } from '../../../utils/sessionMax'
 
 const LOOK = TABLE_LOOK.forecast
@@ -17,6 +18,8 @@ export interface ForecastRead {
   readonly hasPriorDay: boolean
   /** The session length picked. Rows of any other length are out of view. */
   readonly picked: readonly string[]
+  /** By section, what a season cancelled, so nothing compares it. */
+  readonly notCompared: Readonly<Record<string, ApiNotCompared>>
   /** The short name of a session of `year` that the answer lists by name alone. */
   readonly short: (year: number) => (name: string) => string
 }

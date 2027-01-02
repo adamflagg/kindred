@@ -12,6 +12,12 @@ import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import Day1Page from './Day1Page'
 import type { Day1Response } from '../../../types/day1'
+import { downloadCsv } from '../../../utils/csvExport'
+
+vi.mock('../../../utils/csvExport', async (original) => ({
+  ...(await original<typeof import('../../../utils/csvExport')>()),
+  downloadCsv: vi.fn(),
+}))
 
 vi.mock('../../../hooks/useCurrentYear', () => ({
   useCurrentYear: vi.fn(() => ({ currentYear: 2026 })),
@@ -249,6 +255,63 @@ describe('Day1Page', () => {
         'Counts each camper who applied from the opening day until 9am the next morning, by when the family sent the application in, not when they started the form. Waitlisted and not yet approved campers are included; an unfinished registration is not. A camper in two programs counts in both rows and once in Total.'
       )
       expect(note.closest('li')).toHaveTextContent(/^1\./)
+    })
+  })
+
+  describe('beside a season that cancelled a session (owner, Jan 1, 2027)', () => {
+    const tier = (count: number) => ({
+      tier: 'priority' as const,
+      tier_label: 'Priority Registration',
+      date: '2025-11-12',
+      window_start: '2025-11-12T09:00:00-08:00',
+      window_end: '2025-11-13T09:00:00-08:00',
+      categories: [{ category: 'at_camp' as const, label: 'At Camp', count }],
+      total: { count },
+      approximate: false,
+    })
+    const taste = { cm_id: 1000401, name: 'Taste of Camp', session_type: 'embedded' }
+    const show = (prior: object, older: object = {}) => {
+      setSession('main,embedded,ag,quest')
+      mockUseDay1.mockReturnValue({
+        data: {
+          year: 2026,
+          tiers: [tier(1100)],
+          prior_years: [
+            { year: 2025, tiers: [tier(950)], ...prior },
+            { year: 2024, tiers: [tier(900)], ...older },
+          ],
+        },
+        isLoading: false,
+        error: null,
+      })
+      return renderPage().container
+    }
+
+    it('keeps everyone in the figure, and the change compares the others', () => {
+      const page = show({ this_year: [tier(1000)], not_compared: { this_year: [taste] } })
+      expect(page).toHaveTextContent('+50 vs 2025')
+      expect(page).toHaveTextContent('1,100')
+      expect(page).toHaveTextContent(
+        'Not compared: Taste of Camp was cancelled in 2025, so it is not in “vs 2025”.'
+      )
+      fireEvent.click(screen.getByRole('button', { name: /CSV/ }))
+      expect(vi.mocked(downloadCsv).mock.lastCall![0]).toMatch(/so it is not in “vs 2025”\."$/)
+    })
+
+    it('names both earlier seasons that leave out what this one cancelled', () => {
+      const page = show({ not_compared: { prior: [taste] } }, { not_compared: { prior: [taste] } })
+      expect(page).toHaveTextContent(
+        'Not compared: Taste of Camp was cancelled in 2026, so 2025 and 2024 leave it out too.'
+      )
+    })
+
+    it('shows no change against a season camp cancelled whole', () => {
+      const page = show({
+        tiers: [tier(0)],
+        not_compared: { cancelled_seasons: [2025], nothing_left: true },
+      })
+      expect(page).toHaveTextContent('2025 is not compared: all its sessions were cancelled.')
+      expect(page).not.toHaveTextContent('vs 2025')
     })
   })
 

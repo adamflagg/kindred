@@ -871,6 +871,25 @@ describe('TrendsOverview — summary cards for a length that did not run in ever
   })
 })
 
+describe('TrendsOverview with the newest season cancelled whole', () => {
+  it('has no latest enrollment, never 0', () => {
+    vi.mocked(useHistoricalTrends).mockReturnValue({
+      data: {
+        years: [
+          { ...mockHistoricalYear, year: 2025 },
+          { ...mockHistoricalYear, total_enrolled: 0, cancelled_in_view: true },
+        ],
+      },
+      isLoading: false,
+      error: null,
+    } as unknown as ReturnType<typeof useHistoricalTrends>)
+    renderWithClient()
+    const card = screen.getByText('Latest Enrollment').parentElement!
+    expect(within(card).getByText('—')).toBeInTheDocument()
+    expect(within(card).queryByText('0')).not.toBeInTheDocument()
+  })
+})
+
 describe('TrendsOverview, "Other answers" (ruling 219)', () => {
   it('is the last group of the synagogue chart, after the fifteen largest names', () => {
     const year = (y: number) => ({

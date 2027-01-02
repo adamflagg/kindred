@@ -43,6 +43,8 @@ interface UseDrilldownOptions {
   countedTogether?: string | undefined
   /** This year is listed as another season's comparison (Geographic) */
   otherSeason?: OtherSeason | undefined
+  /** The season its figure is read beside, when a cancelled session is in neither (`listsBeside`) */
+  beside?: number | undefined
 }
 
 interface UseDrilldownReturn {
@@ -66,6 +68,7 @@ export function useDrilldown({
   allParts,
   countedTogether,
   otherSeason,
+  beside,
 }: UseDrilldownOptions): UseDrilldownReturn {
   const [filter, setFilterState] = useState<DrilldownFilter | null>(null)
 
@@ -92,6 +95,7 @@ export function useDrilldown({
         allParts={allParts}
         countedTogether={countedTogether}
         otherSeason={otherSeason}
+        beside={beside}
         onClose={clearFilter}
       />
     ),

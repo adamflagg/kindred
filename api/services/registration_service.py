@@ -71,6 +71,7 @@ from .reconstruction import who_left
 from .same_point import SamePointUnavailableReason, read_live_same_point, read_same_day_point, registration_anchor
 from .season_pairing import (
     count_campers_once,
+    left_out,
     read_picked_sessions,
     season_ran_length,
     season_ran_teens_of_length,
@@ -111,6 +112,7 @@ class RegistrationService:
         status_filter: list[str] | None = None,
         picked: Picked = Picked(),
         same_point_of: int | None = None,
+        beside: int | None = None,
         today: date | None = None,
         all_year: bool = False,
     ) -> RegistrationMetricsResponse:
@@ -130,6 +132,8 @@ class RegistrationService:
                 season is live, at the registration day it has reached (who was enrolled then,
                 ``day_enrolled.py``); after it, as ``year`` stands now.
                 Needs the enrolled status filter.
+            beside: The season the page shows beside ``year`` (Compare on): a session it cancelled is in no figure here
+                (``left_out``). ``same_point_of`` already is that season, seen from the earlier one.
             today: Override for the camp today (tests). Only a same-point read uses it.
             all_year: Today's rule (PM-8 A): read ``year`` at the same registration day even after
                 ``same_point_of``'s season is over, never at its final. With no anchor to read a day
@@ -187,6 +191,10 @@ class RegistrationService:
         sessions = await self.repo.fetch_sessions(year, session_types)
         sessions_all = sessions if session_types is None else await self.repo.fetch_sessions(year, None)
         lineages = await load_session_lineages(self.repo)
+        # Sessions the season beside this one cancelled are in no figure here, as if nobody had asked for them
+        beside = same_point_of if same_point_of is not None else beside
+        gone = set() if beside is None else left_out(sessions_all, year, beside, lineages).keys()
+        sessions = {sid: s for sid, s in sessions.items() if sid not in gone}
         pick = await read_picked_sessions(self.repo, year, sessions_all, session_types, picked, lineages)
         duration_session_ids = resolve_duration_sessions(sessions, picked.lengths) if picked.lengths else None
 
@@ -200,6 +208,8 @@ class RegistrationService:
             restrict_ids = cohort_ids if duration_session_ids is None else cohort_ids & duration_session_ids
         else:
             restrict_ids = duration_session_ids
+        if gone:
+            restrict_ids = (set(sessions_all) if restrict_ids is None else restrict_ids) - gone
         # A move is asked of every session in view: from the picked part of a program to another part is one too
         rows_ids = restrict_ids
         if pick is not None:

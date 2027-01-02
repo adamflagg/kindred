@@ -5,7 +5,7 @@
 """
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
@@ -117,14 +117,17 @@ class Seasons:
     sent_in: Mapping[int, dict[tuple[int, int], str]] = field(default_factory=dict)
     retired: Iterable[int] = ()
     """Sessions CampMinder stopped returning. As in production, only the lineage read says so."""
+    cancelled: Iterable[tuple[int, int]] = ()
+    """(Season, session): no read serves it or its people, but the lineages still know it, with its mark."""
     broken: int | None = None
     """A season whose records can't be read."""
 
     def repo(self) -> AsyncMock:
         repo = AsyncMock()
+        cancelled = set(self.cancelled)
 
         async def fetch_sessions(year: int, types: Any = None) -> dict[int, Any]:
-            found = self.sessions.get(year, {})
+            found = {sid: s for sid, s in self.sessions.get(year, {}).items() if (year, sid) not in cancelled}
             return {sid: s for sid, s in found.items() if types is None or s.session_type in types}
 
         async def live(year: int, status_filter: Any = None, **_: Any) -> list[Any]:
@@ -134,7 +137,7 @@ class Seasons:
         async def dated(year: int, **_: Any) -> list[Any]:
             if year == self.broken:
                 raise RuntimeError("no such table")
-            return self.records.get(year, [])
+            return [r for r in self.records.get(year, []) if (year, r.expand["session"].cm_id) not in cancelled]
 
         async def persons(year: int) -> dict[int, Any]:
             return {
@@ -183,6 +186,8 @@ class Seasons:
         for session in repo.fetch_lineage_sessions.return_value:
             if session.cm_id in self.retired:
                 session.retired_at = "2026-11-01 06:00:00.000Z"
+            if (session.year, session.cm_id) in cancelled:
+                session.cancelled_at = "2026-11-01 06:00:00.000Z"
         return repo
 
     async def programs(self, **kwargs: Any) -> ForecastProgramsResponse:
@@ -758,3 +763,75 @@ class TestAllPrograms:
         page = await Seasons({}).programs(summer=unavailable)
 
         assert (page.all_programs.prior_year_count, page.all_programs.two_year_prior_count) == (None, None)
+
+
+def _all_over(**fields: Any) -> Seasons:
+    """Three seasons of Family Camp 1 and 2 and two Hebrew classes, everybody in on the day registration opened."""
+    people = {2027: (3, 5, 2, 1), 2026: (4, 6, 3, 2), 2025: (5, 7, 4, 3)}
+    records = {
+        year: [
+            app(1000 * place + n, sid, OPENINGS[year]["priority_reg_date"])
+            for place, (sid, count) in enumerate(zip((FC1, FC2, HEBREW_1, HEBREW_2), counts, strict=True))
+            for n in range(count)
+        ]
+        for year, counts in people.items()
+    }
+    return Seasons(records, **fields)
+
+
+@pytest.mark.asyncio
+class TestACancelledProgram:
+    """Cancelled in one season, it is not compared with the other's: the change, the totals and All programs."""
+
+    async def test_cancelled_last_year_it_counts_this_year_and_in_no_change(self) -> None:
+        page = await _all_over(cancelled=[(2026, FC1), (2026, ALONE_1)]).programs()
+        weekend = row(page.weekend, "Family Camp 1: Memorial Day")
+        assert (weekend.enrolled, weekend.prior_year_count, weekend.participants_vs_prior_year) == (3, None, None)
+        assert weekend.two_year_prior_count == 5
+        total = page.weekend.total
+        assert (total.enrolled, total.prior_year_count, total.participants_vs_prior_year) == (8, 6, -1)
+        assert page.weekend.not_offered is None
+        assert page.weekend.not_compared is not None
+        [told] = page.weekend.not_compared.this_year
+        assert (told.cm_id, told.name, told.session_type, told.campers) == (
+            FC1, "Family Camp 1: Memorial Day", "family", 3,
+        )  # fmt: skip
+        everyone = page.all_programs
+        assert (everyone.enrolled, everyone.prior_year_count, everyone.participants_vs_prior_year) == (111, 101, 7)
+
+    async def test_cancelled_this_year_it_leaves_last_years_figures(self) -> None:
+        page = await _all_over(cancelled=[(2027, FC1), (2027, ALONE_1)]).programs()
+        total = page.weekend.total
+        assert (total.enrolled, total.prior_year_count, total.participants_vs_prior_year) == (5, 6, -1)
+        assert total.two_year_prior_count == 7
+        assert page.weekend.not_offered is None
+        assert page.weekend.not_compared is not None
+        assert [(s.name, s.campers) for s in page.weekend.not_compared.prior] == [("Family Camp 1: Memorial Day", 4)]
+        assert [s.campers for s in page.weekend.not_compared.two_year] == [5]
+
+    async def test_what_leaves_last_year_is_counted_on_the_day_its_row_was(self) -> None:
+        """Once the weekend's own day has come, a row reads last year at its final, so somebody who signed up late there
+        is in what leaves; before it, at the same day of registration."""
+        seasons = _all_over(cancelled=[(2027, FC1), (2027, ALONE_1)])
+        late = {**seasons.records, 2026: [*seasons.records[2026], app(99, FC1, "2026-04-20")]}
+        for today, people in ((date(2027, 6, 1), 5), (date(2026, 12, 1), 4)):
+            page = await replace(seasons, records=late).programs(today=today)
+            assert page.weekend.not_compared is not None
+            assert [s.campers for s in page.weekend.not_compared.prior] == [people]
+
+    async def test_hebrew_is_one_program_cancelled_only_with_every_class(self) -> None:
+        one = await _all_over(cancelled=[(2026, HEBREW_1)]).programs()
+        hebrew = row(one.bay_area, "Hebrew")
+        assert (hebrew.enrolled, hebrew.prior_year_count) == (3, 2)
+        assert one.bay_area.not_compared is None
+        both = await _all_over(cancelled=[(2026, HEBREW_1), (2026, HEBREW_2)]).programs()
+        hebrew = row(both.bay_area, "Hebrew")
+        assert (hebrew.enrolled, hebrew.prior_year_count, hebrew.participants_vs_prior_year) == (3, None, None)
+        assert both.bay_area.not_compared is not None
+        assert [(s.name, s.campers) for s in both.bay_area.not_compared.this_year] == [("Hebrew", 3)]
+
+    async def test_all_programs_still_compares_when_a_section_lost_all_it_had(self) -> None:
+        page = await _all_over(cancelled=[(2027, HEBREW_1), (2027, HEBREW_2)]).programs()
+        everyone = page.all_programs
+        assert page.bay_area.total.prior_year_count is None or page.bay_area.total.prior_year_count == 0
+        assert (everyone.enrolled, everyone.prior_year_count, everyone.participants_vs_prior_year) == (108, 100, 8)

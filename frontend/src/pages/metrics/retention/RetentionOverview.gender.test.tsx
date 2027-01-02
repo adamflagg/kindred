@@ -38,6 +38,10 @@ const base: RetentionMetrics = {
 
 const useRetentionMetricsMock = vi.fn()
 const setFilterMock = vi.fn()
+vi.mock('../../../hooks/useNotCompared', async () => {
+  const { nothingCancelled } = await import('../../../test/nothingCancelled')
+  return { useNotCompared: () => nothingCancelled }
+})
 vi.mock('../../../hooks/useSessionLineages', async () => {
   const { loadedLineages } = await import('../../../test/lineageFixtures')
   return { useSessionLineages: () => loadedLineages() }

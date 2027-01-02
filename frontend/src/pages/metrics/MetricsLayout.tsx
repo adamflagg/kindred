@@ -136,7 +136,7 @@ function PrintableBody({
  */
 function SeasonGatedOutlet() {
   const { currentYear } = useCurrentYear()
-  const { hasRows, error, refetch } = useSeasonHasRows(currentYear)
+  const { hasRows, allCancelled, error, refetch } = useSeasonHasRows(currentYear)
   const freshness = useAnalyticsFreshness(currentYear)
   // Asked for only while the season is empty: year 0 leaves the query off.
   const priorityDate = usePriorityRegDate(hasRows === false ? currentYear : 0)
@@ -171,6 +171,7 @@ function SeasonGatedOutlet() {
       <SeasonEmptyState
         year={currentYear}
         prior={currentYear - 1}
+        allCancelled={allCancelled}
         neverSynced={freshness.kind === 'never'}
         priorityDate={priorityDate}
         onViewPrior={() => viewSeason(currentYear - 1)}

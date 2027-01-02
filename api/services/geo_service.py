@@ -58,6 +58,7 @@ from api.services.pb_read import pb_read
 from api.services.season_facts_repository import Editor
 from api.services.season_pairing import scope_across_seasons
 from api.services.session_lineage_loader import load_lineages_if_picked
+from api.utils.cancelled import RUNNING_FILTER, RUNNING_SIGN_UPS_FILTER
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
 from api.utils.session_metrics import Picked
@@ -481,7 +482,7 @@ class GeoService:
         A picked session keeps its AG cabins, teen types are summer-window gated, and
         Family Camp never folds in. An empty set means "nothing matches".
         """
-        sessions_raw: list[Any] = await self._page(CAMP_SESSIONS, {"filter": f"year = {year}"})
+        sessions_raw: list[Any] = await self._page(CAMP_SESSIONS, {"filter": f"year = {year} && {RUNNING_FILTER}"})
         sessions = {int(s.cm_id): s for s in sessions_raw if getattr(s, "cm_id", None)}
         # The geo pages pick from `year`'s list, so that is the season the pick was made in; its lineage reaches every
         # TLI part of the season (2026-10-14 ruling).
@@ -507,7 +508,7 @@ class GeoService:
         if cached is not None:
             return cached
 
-        att_filter = f"year = {year} && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER}"
+        att_filter = f"year = {year} && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER} && {RUNNING_SIGN_UPS_FILTER}"
         if session_types or picked != Picked():
             scope_ids = await self._resolve_scope_cm_ids(year, session_types, picked)
             if not scope_ids:
@@ -554,7 +555,7 @@ class GeoService:
             return set()
 
         id_clauses = [f"session.cm_id = {int(sid)}" for sid in sorted(duration_ids)]
-        att_filter = f"year = {year} && ({' || '.join(id_clauses)}) && {LIVE_FILTER}"
+        att_filter = f"year = {year} && ({' || '.join(id_clauses)}) && {LIVE_FILTER} && {RUNNING_SIGN_UPS_FILTER}"
 
         attendees: list[Any] = await self._page(ATTENDEES, {"filter": att_filter, "fields": "person"})
         result = {a.person for a in attendees if a.person}

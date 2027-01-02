@@ -15,6 +15,14 @@ import { useMemo } from 'react'
 import { AlertTriangle, CheckCircle, XCircle, Users, Clock } from 'lucide-react'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
+import {
+  listedBeside,
+  nothingToCompare,
+  notComparedInFiles,
+  notComparedNote,
+} from '../../../utils/notCompared'
+import { FileNotes } from '../../../components/metrics/fileNotes'
+import { NotComparedLine } from '../../../components/metrics/NotComparedLine'
 import { useDrilldown } from '../../../hooks/useDrilldown'
 import { useComparisonWaitlistData } from '../../../hooks/useComparisonWaitlistData'
 import { useAddedIn } from '../../../hooks/useAddedIn'
@@ -172,7 +180,7 @@ export default function WaitlistAnalysis() {
   const sessionDateLookup = useMemo(() => buildSessionDateLookup(sessions), [sessions])
   const sessionTypeLookup = useMemo(() => buildSessionTypeLookup(sessions), [sessions])
 
-  const { primary, comparison } = useComparisonWaitlistData(
+  const { primary, comparison, notCompared, whole } = useComparisonWaitlistData(
     currentYear,
     pickedCompareYear,
     filterOptions
@@ -181,10 +189,14 @@ export default function WaitlistAnalysis() {
   // PM-8 A: a past waitlist can't be rebuilt for a day, so while registration is live the tab has no
   // comparison at all (one plain line says why); after the season it compares with the final. The
   // compare picker stays as it is: it is shared by every Registration tab, which do compare.
-  const compareView = waitlistCompareView(pickedCompareYear, comparison?.data, currentYear, {
-    duration: durationParam,
-    primary: data,
-  })
+  const seasonsBeside = { year: currentYear, otherYear: pickedCompareYear ?? currentYear - 1 }
+  const compareView = waitlistCompareView(
+    pickedCompareYear,
+    comparison?.data,
+    currentYear,
+    { duration: durationParam, primary: data },
+    nothingToCompare(notCompared, seasonsBeside)
+  )
   // The session lineage map pairs this season's sessions with the compare year's, never by name;
   // a comparison waits for it (`docs/reference/session-lineages.md`).
   const lineages = useSessionLineages()
@@ -225,6 +237,7 @@ export default function WaitlistAnalysis() {
 
   const { setFilter, drilldownModal } = useDrilldown({
     year: currentYear,
+    beside: listedBeside(notCompared, pickedCompareYear),
     sessionCmId: filterOptions.sessionCmId,
     sessionTypes: [...activeSessionTypes],
     statusFilter: ['waitlisted'],
@@ -310,7 +323,13 @@ export default function WaitlistAnalysis() {
     )
   }
 
-  return (
+  const notComparedLine = compData
+    ? notComparedNote('compare', notCompared, {
+        ...seasonsBeside,
+        total: whole && `${formatCount(whole.total_waitlisted)} campers waitlisted`,
+      })
+    : null
+  const page = (
     <QueryGuard
       onRetry={failed.retry}
       isPlaceholderData={busy || failed.askingAgain}
@@ -330,6 +349,8 @@ export default function WaitlistAnalysis() {
             {compareYear !== null && (
               <AddedInLine rows={addedIn} year={currentYear} priorYear={compareYear} className="" />
             )}
+
+            <NotComparedLine note={notComparedLine} />
 
             <ShortNamesLine year={currentYear} types={summerNamed(activeSessionTypes)} />
 
@@ -711,4 +732,5 @@ export default function WaitlistAnalysis() {
       }}
     </QueryGuard>
   )
+  return <FileNotes value={notComparedInFiles(notComparedLine)}>{page}</FileNotes>
 }

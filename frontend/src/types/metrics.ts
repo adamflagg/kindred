@@ -1,6 +1,7 @@
 /**
  * Types for metrics API responses.
  */
+import type { ApiSeasonsNotCompared } from './api-types'
 import type { ApiTodayPriorPart } from './api-types'
 
 export interface GenderBreakdown {
@@ -329,6 +330,12 @@ export interface YearMetrics {
    * for backward compatibility with callers built before this field existed.
    */
   has_cancellation_data?: boolean
+  /** Camp cancelled every session in view: there is no figure, never 0. */
+  cancelled_in_view?: boolean
+  /** What this season and the one before leave out of their change; none for the first season. */
+  not_compared?: ApiSeasonsNotCompared | null
+  /** With something left out: the two figures the change reads, in place of the two totals. */
+  beside_last?: { this_year: number; last_year: number } | null
   /** With a session picked: the embedded sessions of this year added to its match, each with its own figure. */
   added_in?: ApiTodayPriorPart[]
 }

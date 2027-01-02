@@ -14,6 +14,13 @@ import { makeClient, renderCapture } from '../../test/captureStateHarness'
 
 /** What the next metrics fetch answers; keyed by a url fragment. */
 const answers = vi.hoisted((): { url: string; body: unknown } => ({ url: '', body: null }))
+vi.mock('../../hooks/useNotCompared', async (importOriginal) => {
+  const { nothingCancelled } = await import('../../test/nothingCancelled')
+  return {
+    ...(await importOriginal<typeof import('../../hooks/useNotCompared')>()),
+    useNotCompared: () => nothingCancelled,
+  }
+})
 vi.mock('../../hooks/useWaitingForApproval', () => ({ useWaitingForApproval: () => null }))
 vi.mock('../../hooks/useApiWithAuth', () => ({
   useApiWithAuth: () => ({

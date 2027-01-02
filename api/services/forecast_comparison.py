@@ -31,11 +31,13 @@ from api.schemas.forecast import (
     LengthSession,
     SessionForecast,
 )
+from api.schemas.not_compared import ApartSession, NotCompared
 from api.schemas.today import ForecastOutsideRow, TodayPriorPart
 from api.services.season_pairing import (
     SeasonCampers,
     SeasonPairing,
     ag_children,
+    apart_sessions,
     as_int,
     count_prior_by_session,
     own_figure,
@@ -121,6 +123,14 @@ class PriorSeason:
         if self.pairing is None:
             return [], []
         return list(self.pairing.matched.get(row, ())), [s for s in self.pairing.folded(row) if s in self.scope]
+
+    def apart(self, row: SessionForecast, sessions: Mapping[int, Any]) -> bool:
+        """Whether this year's row is in no comparison with this season, which cancelled the same session. A teen
+        program's row is every session of it."""
+        alone = self.pairing.alone if self.pairing is not None else {}
+        if row.session_type in SUMMER_TEEN_TYPES:
+            return any(_type(sessions[sid]) == row.session_type for sid in alone)
+        return row.session_cm_id in alone
 
     def figure(self, row: int) -> tuple[int | None, list[TodayPriorPart] | None]:
         """The row's figure and its breakdown, the way Today reads them."""
@@ -389,6 +399,59 @@ def total_priors(
     return season.by_section(ids)
 
 
+def apart_enrolled(rows: Iterable[SessionForecast], sessions: Mapping[int, Any], prior: PriorSeason | None) -> int:
+    """This year's campers in the rows no change counts (``PriorSeason.apart``)."""
+    if prior is None:
+        return 0
+    return sum(r.enrolled for r in rows if r.parent_cm_id is None and prior.apart(r, sessions))
+
+
+def not_compared(
+    rows: Sequence[SessionForecast],
+    sessions: Mapping[int, Any],
+    prior: PriorSeason | None,
+    two_year: PriorSeason | None,
+    sections: Iterable[str],
+    types: Collection[str],
+    *,
+    whole: Collection[str] | None,
+    lengths: Collection[str] = (),
+) -> dict[str, NotCompared]:
+    """By section, the sessions in no comparison: the ``rows`` on screen last year cancelled, and the earlier sessions
+    this year cancelled that a total here would count. ``whole`` and ``lengths`` as in ``total_priors``."""
+
+    def off(season: PriorSeason | None, section: str) -> list[ApartSession]:
+        gone = season.pairing.off if season is not None and season.pairing is not None else {}
+        if season is None or not gone:
+            return []
+        here = {
+            sid: lead
+            for sid, lead in gone.items()
+            if SECTION_BY_TYPE.get(kind := _type(season.sessions[lead])) == section
+            and kind in types
+            and (whole is None or kind in whole)
+            and (not lengths or session_length(season.sessions[lead], season.sessions) in lengths)
+        }
+        return apart_sessions(here, season.sessions, lambda sid: season.places_in([sid]))
+
+    out: dict[str, NotCompared] = {}
+    for section in sections:
+        found = NotCompared(
+            this_year=[
+                ApartSession(
+                    cm_id=r.session_cm_id, name=r.session_name, session_type=r.session_type, campers=r.enrolled
+                )
+                for r in _in_section(rows, section)
+                if prior is not None and prior.apart(r, sessions)
+            ],
+            prior=off(prior, section),
+            two_year=off(two_year, section),
+        )
+        if found.this_year or found.prior or found.two_year:
+            out[section] = found
+    return out
+
+
 def compared_with_partners(rows: Sequence[SessionForecast], prior: PriorSeason | None) -> int:
     """This year's side of the total of the picked lengths' ``rows``: their enrolled, unless a split runs in two lengths. Its
     parts compare together on one row, so that row brings the parts out of view, and a part shown without it none."""
@@ -550,6 +613,8 @@ def length_table(
         enrolled = sum(r.enrolled for r in here)
         prior_sessions, two_year_sessions = _named(prior, before), _named(two_year, older.get(length, []))
         prior_count = sum(s.count for s in prior_sessions) if before else None
+        apart = [r for r in here if prior is not None and prior.apart(r, sessions)]
+        vs_prior = None if prior_count is None else enrolled - sum(r.enrolled for r in apart) - prior_count
         goal: int | None = _total(r.participant_goal for r in here)
         limit: int | None = _total(r.max for r in here)
         out.append(
@@ -564,13 +629,16 @@ def length_table(
                     "two_year_sessions": two_year_sessions,
                     "enrolled": enrolled,
                     "prior_year_count": prior_count,
-                    "participants_vs_prior_year": enrolled - prior_count if here and prior_count is not None else None,
+                    "participants_vs_prior_year": vs_prior if len(here) > len(apart) else None,
                     "two_year_prior_count": sum(s.count for s in two_year_sessions) if two_year_sessions else None,
                     "participant_goal": goal,
                     "pct_of_goal": round(enrolled / goal * 100, 1) if goal else None,
                     "max": limit,
                     "prior_max": max_then(before),
-                    "by_session": [by_itself(r) for r in here] if prior and prior.pairing and not before else None,
+                    "by_session": [by_itself(r) for r in here if r not in apart]
+                    if prior and prior.pairing and not before and len(here) > len(apart)
+                    else None,
+                    "not_compared": [LengthSession(name=r.session_name, count=r.enrolled) for r in apart],
                 }
             )
         )
@@ -580,7 +648,7 @@ def length_table(
         camp = _compared(
             camp,
             {
-                "compared_enrolled": None,
+                "compared_enrolled": camp.enrolled - sum(s.count for r in out for s in r.not_compared),
                 "prior_year_count": _sum_known(r.prior_year_count for r in out),
                 "participants_vs_prior_year": None,
                 "two_year_prior_count": _sum_known(r.two_year_prior_count for r in out),

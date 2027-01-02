@@ -999,3 +999,148 @@ describe('Forecast with a length picked: a plain filter (owner, 2026-12-23)', ()
     expect(await screen.findByText(/No forecast data available/)).toBeInTheDocument()
   })
 })
+
+describe('Forecast beside a season that cancelled a session (owner, Jan 1, 2027)', () => {
+  const TASTE = row({
+    session_cm_id: 9100001,
+    session_name: 'Taste of Camp',
+    session_type: 'embedded',
+    enrolled: 100,
+  })
+  const ONE = row({
+    session_cm_id: 9100002,
+    session_name: 'Session 2',
+    enrolled: 1000,
+    prior_year_count: 950,
+    participants_vs_prior_year: 50,
+  })
+  const ALL = row({
+    session_cm_id: 0,
+    session_name: 'Total',
+    session_type: 'total',
+    enrolled: 1100,
+    compared_enrolled: 1000,
+    prior_year_count: 950,
+    participants_vs_prior_year: 50,
+  })
+  const apart = (campers: number) => ({
+    cm_id: 9100001,
+    name: 'Taste of Camp',
+    session_type: 'embedded',
+    campers,
+  })
+  const taste = [{ name: 'Taste of Camp', count: 100 }]
+  const thirdSeason: Partial<ForecastResponse> = {
+    sessions: [TASTE, ONE],
+    grand_total: ALL,
+    section_totals: { camp: ALL },
+    outside_rows: {},
+    not_compared: { camp: { this_year: [apart(100)], prior: [], two_year: [] } },
+    lengths: {
+      rows: [
+        length({
+          length: '1-week',
+          sessions: taste,
+          not_compared: taste,
+          enrolled: 100,
+          by_session: [
+            {
+              session_name: 'Taste of Camp',
+              enrolled: 100,
+              prior_year_count: null,
+              prior_sessions: [],
+              prior_max: null,
+              split_with: null,
+            },
+          ],
+        }),
+        length({
+          length: '2-week',
+          sessions: [{ name: 'Session 2', count: 1000 }],
+          prior_sessions: [{ name: 'Session 2', count: 950 }],
+          enrolled: 1000,
+          prior_year_count: 950,
+          participants_vs_prior_year: 50,
+        }),
+      ],
+      total: length({
+        length: null,
+        enrolled: 1100,
+        prior_year_count: 950,
+        participants_vs_prior_year: 50,
+      }),
+    },
+  }
+
+  it('says once that it counts in Enrolled and not in the change, and calls it nothing else', async () => {
+    show(thirdSeason)
+    await sessionTable()
+    const notes = screen.getByTestId('forecast-session-notes')
+    expect(notes).toHaveTextContent(
+      'Not compared: Taste of Camp was cancelled in 2026, so its 100 count in Enrolled but not in the change.'
+    )
+    expect(document.body).not.toHaveTextContent(/no match|no 1-week program/)
+  })
+
+  it('names it in the length table, whose line shows a dash and whose total needs no explaining', async () => {
+    show(thirdSeason)
+    const week = within(await lengthTable())
+      .getAllByRole('row')
+      .find((r) => r.textContent.startsWith('1 week'))!
+    expect(week).toHaveTextContent('2026 Taste of Camp cancelled')
+    expect(cells(week).slice(2, 5)).toEqual(['100', '---', '---'])
+    expect(screen.queryByTestId('forecast-length-notes')?.textContent ?? '').not.toMatch(/make/)
+  })
+
+  it('says the earlier seasons leave out what this one cancelled', async () => {
+    show({
+      ...thirdSeason,
+      sessions: [ONE],
+      not_compared: { camp: { this_year: [], prior: [apart(90)], two_year: [apart(80)] } },
+      lengths: null,
+    })
+    await sessionTable()
+    expect(screen.getByTestId('forecast-session-notes')).toHaveTextContent(
+      'Not compared: Taste of Camp was cancelled in 2027, so 2026 (90) and 2025 (80) leave it out too.'
+    )
+    await csvNames()
+    expect(vi.mocked(downloadCsv).mock.calls.at(-1)![0]).toMatch(
+      /\n"Not compared: Taste of Camp was cancelled in 2027, so 2026 \(90\) and 2025 \(80\) leave it out too\."$/
+    )
+  })
+
+  it('says it under the last table when this season cancelled a whole section, which then has none', async () => {
+    const quest = { cm_id: 9100009, name: 'River Quest', session_type: 'quest', campers: 60 }
+    show({
+      ...thirdSeason,
+      not_compared: {
+        ...thirdSeason.not_compared,
+        quest: { this_year: [], prior: [quest], two_year: [] },
+      },
+    })
+    await sessionTable()
+    expect(screen.getByTestId('forecast-total-notes')).toHaveTextContent(
+      'Not compared: River Quest was cancelled in 2027, so 2026 (60) leaves it out too.'
+    )
+    expect(screen.getByTestId('forecast-total-notes')).not.toHaveTextContent('Taste of Camp')
+  })
+
+  it('names the season when all of it was cancelled, and no session', async () => {
+    show({ ...thirdSeason, cancelled_seasons: [2026], lengths: null })
+    await sessionTable()
+    expect(
+      screen.getByText('2026 is not compared: all its sessions were cancelled.')
+    ).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent('Taste of Camp was cancelled')
+  })
+
+  it('writes the same into the files', async () => {
+    show(thirdSeason)
+    const names = await csvNames()
+    expect(names).toContain('Taste of Camp (cancelled in 2026)')
+    expect(vi.mocked(downloadCsv).mock.calls.at(-1)![0]).toContain('Total (1,000 compared)')
+    fireEvent.click(screen.getAllByRole('button', { name: /CSV/ })[1]!)
+    const csv = vi.mocked(downloadCsv).mock.calls.at(-1)![0]
+    expect(csv).toContain('Taste of Camp cancelled')
+  })
+})

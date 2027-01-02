@@ -3,6 +3,12 @@ import { describe, expect, it, vi } from 'vitest'
 import type { YearMetrics } from '../../types/metrics'
 import { YearByYearTable } from './YearByYearTable'
 import { buildYearRows } from './yearByYearRows'
+import { downloadCsv } from '../../utils/csvExport'
+
+vi.mock('../../utils/csvExport', async (original) => ({
+  ...(await original<typeof import('../../utils/csvExport')>()),
+  downloadCsv: vi.fn(),
+}))
 
 function y(year: number, total: number, extra: Partial<YearMetrics> = {}): YearMetrics {
   return {
@@ -222,5 +228,66 @@ describe('YearByYearTable: one line per row, under four group headings', () => {
       'Cancelled',
       'Cancel %',
     ])
+  })
+})
+
+describe('a year whose neighbour cancelled a session (owner, Jan 1, 2027)', () => {
+  const taste = { cm_id: 1000401, name: 'Taste of Camp', session_type: 'embedded', campers: null }
+  // Taste of Camp 90, cancelled, 100; the rest 900, 950, 1,000
+  const CAMP = [
+    y(2023, 990),
+    y(2024, 950, {
+      not_compared: { prior: [taste] },
+      beside_last: { this_year: 950, last_year: 900 },
+    }),
+    y(2025, 1100, {
+      not_compared: { this_year: [taste] },
+      beside_last: { this_year: 1000, last_year: 950 },
+    }),
+  ]
+
+  it('keeps each total, and compares the sessions both years ran', () => {
+    const rows = buildYearRows(CAMP, null)
+    expect(rows.map((r) => r.total)).toEqual([990, 950, 1100])
+    expect(rows.map((r) => r.change)).toEqual([null, 50, 50])
+  })
+
+  it('does the same on the live row, whose last year already leaves it out', () => {
+    const rows = buildYearRows(CAMP, {
+      year: 2025,
+      priorYear: 2024,
+      priorTotal: 940,
+      asOf: '2024-12-31',
+    })
+    expect(rows.at(-1)!.change).toBe(60)
+  })
+
+  it('says so under the table', () => {
+    const { container } = render(<YearByYearTable years={CAMP} live={null} />)
+    expect(container).toHaveTextContent(
+      'Not compared: Taste of Camp was cancelled in 2024, so it is in no change next to that year.'
+    )
+    fireEvent.click(screen.getByRole('button', { name: /CSV/ }))
+    expect(vi.mocked(downloadCsv).mock.lastCall![0]).toMatch(
+      /\n"Not compared: Taste of Camp was cancelled in 2024, [^\n]*"$/
+    )
+  })
+
+  it('shows dashes for a year camp cancelled whole, and no change on either side of it', () => {
+    const years = [
+      y(2019, 900),
+      y(2020, 0, {
+        cancelled_in_view: true,
+        not_compared: { cancelled_seasons: [2020], nothing_left: true },
+      }),
+      y(2021, 800, { not_compared: { cancelled_seasons: [2020], nothing_left: true } }),
+    ]
+    expect(buildYearRows(years, null).map((r) => r.change)).toEqual([null, null, null])
+    const { container } = render(<YearByYearTable years={years} live={null} />)
+    const cells = within(screen.getByText('2020').closest('tr')!)
+      .getAllByRole('cell')
+      .map((c) => c.textContent)
+    expect(new Set(cells.slice(1))).toEqual(new Set(['—']))
+    expect(container.textContent.match(/2020 is not compared/g)).toHaveLength(1)
   })
 })
