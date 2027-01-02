@@ -9,6 +9,8 @@
  */
 import { describe, it, expect } from 'vitest'
 import { render, screen, within, fireEvent } from '@testing-library/react'
+import { bunkFile } from './bunkGrid'
+import { csvFilename } from './exportFilename'
 import { SessionBunkHeatmap } from './SessionBunkHeatmap'
 import type { RetentionBySessionBunk } from '../../types/metrics'
 import type { SessionDateLookup } from '../../utils/sessionUtils'
@@ -46,12 +48,26 @@ function getColumnHeaders(table: HTMLElement): string[] {
 }
 
 describe('SessionBunkHeatmap CSV (#3207 PR 10)', () => {
-  it('offers Copy and Download CSV when it knows the season, and not otherwise', () => {
-    const { unmount } = render(<SessionBunkHeatmap data={sampleData} year={2026} />)
-    expect(screen.getByRole('button', { name: /download csv/i })).toBeInTheDocument()
-    unmount()
+  it('leaves Copy and Download CSV to the page, whose title names all three tables (463 a)', () => {
     render(<SessionBunkHeatmap data={sampleData} />)
-    expect(screen.queryByRole('button', { name: /download csv/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('the file holds one row per session and bunk with data: boys, girls, all-gender, in cabin order', () => {
+    const agBunk = { session: 'AG 2', bunk: 'AG-8', base_count: 3, returned_count: 1 }
+    const file = bunkFile([{ ...agBunk, retention_rate: 1 / 3 }, ...sampleData], {}, 2026)
+    expect(file).toEqual({
+      filename: csvFilename(2026, 'Returning campers by bunk'),
+      headers: ['Session', 'Bunk', 'Campers', 'Returned', 'Retention %'],
+      rows: [
+        ['Session 1', 'B-1', 10, 8, 80],
+        ['Session 1', 'B-2', 12, 3, 25],
+        ['Session 2', 'B-1', 8, 6, 75],
+        ['Session 1', 'G-1', 10, 5, 50],
+        ['Session 2', 'G-2', 9, 1, 11.1],
+        ['AG 2', 'AG-8', 3, 1, 33.3],
+      ],
+    })
   })
 })
 

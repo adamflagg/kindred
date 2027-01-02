@@ -23,6 +23,7 @@ import {
   TABLE_LOOK,
   airy,
   cardEdge,
+  heatInCard,
   inCard,
   levelHead,
   narrowSides,
@@ -332,6 +333,17 @@ describe('the two looks', () => {
     }
   })
 
+  it('a heat map in a card: to its edges, its names 16px in and its boxes of colour up to the end', () => {
+    const look = heatInCard(TABLE_LOOK.figures)
+    for (const slot of ['th', 'rowHead', 'tdTint', 'tdMid'] as const) {
+      expect(look[slot]).toContain('first:pl-4')
+      expect(look[slot]).not.toContain('last:pr-4')
+      expect(look[slot]).toContain('py-2')
+      expect(look[slot]).toContain(KIT_RULE)
+    }
+    expect(look.titleBar).toContain('px-4')
+    expect(look.titleBar).toContain('h-[46px]')
+  })
   it('the title over a table, and the notes under it, stand on the same edge as its first column', () => {
     expect(figures.titleBar).toContain(' px-2 ')
     expect(figures.notes).toContain('px-2')

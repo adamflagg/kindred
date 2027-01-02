@@ -131,7 +131,6 @@ describe('card surfaces: analytics components', () => {
   it('card-session-bunk-heatmap', () => {
     const { container } = render(
       <SessionBunkHeatmap
-        year={2026}
         data={[
           {
             session: 'Session 1',

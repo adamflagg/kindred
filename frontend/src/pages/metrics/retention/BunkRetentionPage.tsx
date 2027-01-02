@@ -15,6 +15,8 @@ import { useSessionOrder } from '../../../hooks/useSessionOrder'
 import { useBunkStaff } from '../../../hooks/useBunkStaff'
 import { SessionDatesFailed } from '../../../components/metrics/SessionDatesFailed'
 import { SessionBunkHeatmap } from '../../../components/metrics/SessionBunkHeatmap'
+import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
+import { bunkFile } from '../../../components/metrics/bunkGrid'
 import { Busy, QueryGuard } from '../../../kit/QueryGuard'
 import { EmptyPanel } from '../../../kit/States'
 export default function BunkRetentionPage() {
@@ -39,10 +41,15 @@ export default function BunkRetentionPage() {
   // The rows are last year's sessions, so they stand in last year's order.
   const last = useSessionOrder(priorYear)
 
+  const busy = isPlaceholderData || last.busy
+  // The file holds all three tables, so its buttons stand beside the page's title (463 a), while the tables are up
+  const rows = isLoading || last.isLoading ? undefined : data?.by_session_bunk
+  const file = rows ? bunkFile(rows, last.dateLookup, currentYear) : null
+
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-start justify-between">
+      <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-foreground flex items-center gap-2 text-lg font-semibold">
             <BedDouble className="text-primary h-5 w-5" />
@@ -52,11 +59,14 @@ export default function BunkRetentionPage() {
             Percentage of campers from each bunk who returned to camp in any form
           </p>
         </div>
+        {file !== null && file.rows.length > 0 && (
+          <TableExportButtons {...file} waitingFor={busy ? String(currentYear) : null} />
+        )}
       </div>
 
       <QueryGuard
         onRetry={() => void refetch()}
-        isPlaceholderData={isPlaceholderData || last.busy}
+        isPlaceholderData={busy}
         loadingLabel={String(currentYear)}
         isLoading={isLoading || last.isLoading}
         error={error}
@@ -79,7 +89,6 @@ export default function BunkRetentionPage() {
                   data={data.by_session_bunk}
                   sessionDateLookup={last.dateLookup}
                   bunkStaff={bunkStaffData}
-                  year={currentYear}
                 />
               </div>
             </Busy>

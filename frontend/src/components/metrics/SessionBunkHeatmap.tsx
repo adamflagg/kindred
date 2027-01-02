@@ -12,51 +12,33 @@
 import { useMemo, useState, useCallback } from 'react'
 import type { RetentionBySessionBunk } from '../../types/metrics'
 import type { SessionDateLookup } from '../../utils/sessionUtils'
-import { compareByDateThenName } from '../../utils/sessionUtils'
 import type { BunkStaffInfo } from '../../hooks/useBunkStaff'
 import { BunkCellTooltip } from './BunkStaffTooltip'
-import { bunkSortKey } from '../../utils/bunkNaming'
 import { formatRate } from '../../utils/numberFormat'
 import { getRetentionCellColor as getCellColor } from '../../utils/retentionColors'
-import { TableExportButtons } from './TableExportButtons'
-import { csvFilename } from './exportFilename'
+import { bunkGrid } from './bunkGrid'
 import { HEAT_TONE } from '../../kit/charts/chartLook'
 import { KeyRow, KeySwatch } from '../../kit/Legend'
-import { TABLE_LOOK, roomy } from '../../kit/tableLooks'
+import { TABLE_LOOK, heatInCard } from '../../kit/tableLooks'
 import { Card } from '../../kit/CardSurface'
 
-const LOOK = roomy(TABLE_LOOK.figures)
+const LOOK = heatInCard(TABLE_LOOK.figures)
 /** A cabin's name stays on one line; the box scrolls sideways when they don't all fit. */
 const CABIN = LOOK.thMid.replace('whitespace-normal', 'whitespace-nowrap')
 /** The sessions stay at the left while the cabins scroll, with the line beside them their own, so it stays too. */
 const PIN = 'sticky left-0 z-10 border-r [&+*]:border-l-0'
 
-type BunkCategory = 'boys' | 'girls' | 'ag'
-
-const CATEGORY_LABELS: Record<BunkCategory, string> = {
-  boys: 'Boys Cabins',
-  girls: 'Girls Cabins',
-  ag: 'All-Gender Cabins',
-}
-
-const CATEGORY_ORDER: BunkCategory[] = ['boys', 'girls', 'ag']
-
-function categorizeBunk(bunk: string): BunkCategory | null {
-  if (bunk.startsWith('AG-')) return 'ag'
-  if (bunk.startsWith('B-')) return 'boys'
-  if (bunk.startsWith('G-')) return 'girls'
-  return null
-}
-
 interface BunkHeatmapTableProps {
   title: string
-  sessions: string[]
-  bunks: string[]
-  lookup: Map<string, RetentionBySessionBunk>
-  bunkStaff?: Map<string, BunkStaffInfo[]> | undefined
+  sessions: readonly string[]
+  bunks: readonly string[]
+  at: (session: string, bunk: string) => RetentionBySessionBunk | undefined
+  bunkStaff: Map<string, BunkStaffInfo[]> | undefined
+  /** Nothing over it: the card's own edge is its line. */
+  first: boolean
 }
 
-function BunkHeatmapTable({ title, sessions, bunks, lookup, bunkStaff }: BunkHeatmapTableProps) {
+function BunkHeatmapTable({ title, sessions, bunks, at, bunkStaff, first }: BunkHeatmapTableProps) {
   const [hoveredCell, setHoveredCell] = useState<{ session: string; bunk: string } | null>(null)
   const [tooltipPos, setTooltipPos] = useState({ x: 0, y: 0 })
 
@@ -79,13 +61,15 @@ function BunkHeatmapTable({ title, sessions, bunks, lookup, bunkStaff }: BunkHea
     setHoveredCell(null)
   }, [])
 
-  const hoveredItem = hoveredCell ? lookup.get(`${hoveredCell.session}|${hoveredCell.bunk}`) : null
+  const hoveredItem = hoveredCell ? at(hoveredCell.session, hoveredCell.bunk) : null
   const hoveredStaff =
     hoveredCell && staffMap ? staffMap.get(`${hoveredCell.session}|${hoveredCell.bunk}`) : undefined
 
   return (
-    <div data-section>
-      <h4 className="text-muted-foreground mb-3 text-sm font-semibold">{title}</h4>
+    <div data-section className={first ? undefined : 'border-border border-t'}>
+      <div className={LOOK.titleBar}>
+        <h4 className="text-foreground text-base font-semibold">{title}</h4>
+      </div>
       <div className="overflow-x-auto">
         <table className={LOOK.tableHeat}>
           <thead>
@@ -100,14 +84,14 @@ function BunkHeatmapTable({ title, sessions, bunks, lookup, bunkStaff }: BunkHea
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody className={LOOK.bodyEnd}>
             {sessions.map((session) => (
               <tr key={session} className={LOOK.rowMid}>
                 <th scope="row" className={`${LOOK.rowHead} ${PIN}`}>
                   {session}
                 </th>
                 {bunks.map((bunk) => {
-                  const item = lookup.get(`${session}|${bunk}`)
+                  const item = at(session, bunk)
                   const hasStaff = staffMap?.has(`${session}|${bunk}`)
                   if (!item) {
                     return (
@@ -169,124 +153,21 @@ interface SessionBunkHeatmapProps {
   data: RetentionBySessionBunk[]
   sessionDateLookup?: SessionDateLookup
   bunkStaff?: Map<string, BunkStaffInfo[]> | undefined
-  /** The season shown; names the CSV file. Without it there is no Copy or Download CSV. */
-  year?: number | undefined
 }
 
 export function SessionBunkHeatmap({
   data,
   sessionDateLookup = {},
   bunkStaff,
-  year,
 }: SessionBunkHeatmapProps) {
-  // The generic is load-bearing. Both `categoryBunks` maps are built as
-  // `Record<string, string[]>` but read with a `BunkCategory` key, and the
-  // empty-data branch returns a bare `{}`. Without an annotation those two
-  // branches infer as a union (`Record<string, string[]> | {}`) that cannot be
-  // indexed at all (tsc TS7053). This used to be held together by four
-  // `as Partial<Record<BunkCategory, string[]>>` assertions, which
-  // no-unnecessary-type-assertion flagged and #2669's sweep removed; stating
-  // the memo's return type once is what they were approximating.
-  const { categoryBunks, categorySessions, lookup } = useMemo<{
-    categoryBunks: Partial<Record<BunkCategory, string[]>>
-    categorySessions: Partial<Record<BunkCategory, string[]>>
-    lookup: Map<string, RetentionBySessionBunk>
-  }>(() => {
-    if (!data.length)
-      return {
-        categoryBunks: {},
-        categorySessions: {},
-        lookup: new Map(),
-      }
-
-    const bunksByCategory = new Map<BunkCategory, Set<string>>()
-    const sessionsByCategory = new Map<BunkCategory, Set<string>>()
-    const map = new Map<string, RetentionBySessionBunk>()
-
-    for (const item of data) {
-      const cat = categorizeBunk(item.bunk)
-      if (!cat) continue // skip bunks with non-standard prefixes
-
-      let bunkSet = bunksByCategory.get(cat)
-      if (!bunkSet) {
-        bunkSet = new Set()
-        bunksByCategory.set(cat, bunkSet)
-      }
-      bunkSet.add(item.bunk)
-
-      let sessSet = sessionsByCategory.get(cat)
-      if (!sessSet) {
-        sessSet = new Set()
-        sessionsByCategory.set(cat, sessSet)
-      }
-      sessSet.add(item.session)
-
-      map.set(`${item.session}|${item.bunk}`, item)
-    }
-
-    const catBunks: Record<string, string[]> = {}
-    for (const [cat, bunkSet] of bunksByCategory) {
-      catBunks[cat] = [...bunkSet].sort((a, b) => bunkSortKey(a) - bunkSortKey(b))
-    }
-
-    const catSessions: Record<string, string[]> = {}
-    for (const [cat, sessSet] of sessionsByCategory) {
-      catSessions[cat] = [...sessSet].sort((a, b) => compareByDateThenName(a, b, sessionDateLookup))
-    }
-
-    return {
-      categoryBunks: catBunks,
-      categorySessions: catSessions,
-      lookup: map,
-    }
-  }, [data, sessionDateLookup])
-
-  const hasData = CATEGORY_ORDER.some((cat) => (categoryBunks[cat]?.length ?? 0) > 0)
-  if (!hasData) return null
-
-  // The grid as a file: one row per session and bunk that has data, in cabin order (#3207 PR 10).
-  const csvRows = CATEGORY_ORDER.flatMap((cat) =>
-    (categorySessions[cat] ?? []).flatMap((session) =>
-      (categoryBunks[cat] ?? []).flatMap((bunk) => {
-        const item = lookup.get(`${session}|${bunk}`)
-        return item
-          ? [
-              [
-                session,
-                bunk,
-                item.base_count,
-                item.returned_count,
-                Math.round(item.retention_rate * 1000) / 10,
-              ],
-            ]
-          : []
-      })
-    )
-  )
+  const tables = useMemo(() => bunkGrid(data, sessionDateLookup), [data, sessionDateLookup])
+  if (tables.length === 0) return null
 
   return (
-    <Card pad="4">
-      {year !== undefined && (
-        <div className="mb-3 flex justify-end">
-          <TableExportButtons
-            filename={csvFilename(year, 'Returning campers by bunk')}
-            headers={['Session', 'Bunk', 'Campers', 'Returned', 'Retention %']}
-            rows={csvRows}
-          />
-        </div>
-      )}
-      <div className="space-y-6">
-        {CATEGORY_ORDER.filter((cat) => (categoryBunks[cat]?.length ?? 0) > 0).map((cat) => (
-          <BunkHeatmapTable
-            key={cat}
-            title={CATEGORY_LABELS[cat]}
-            sessions={categorySessions[cat] ?? []}
-            bunks={categoryBunks[cat] ?? []}
-            lookup={lookup}
-            bunkStaff={bunkStaff}
-          />
-        ))}
-      </div>
+    <Card className="overflow-clip">
+      {tables.map(({ key, ...table }, i) => (
+        <BunkHeatmapTable key={key} {...table} bunkStaff={bunkStaff} first={i === 0} />
+      ))}
 
       {/* Legend */}
       <KeyRow

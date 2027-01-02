@@ -25,7 +25,7 @@ const LOOK: Record<string, { needle: string; files: string[] }> = {
     files: ['frontend/src/pages/metrics/today/TodayPage.tsx'],
   },
   'legend.key-row-heat': {
-    needle: 'mt-4 flex items-center gap-3 text-xs',
+    needle: 'border-border flex items-center gap-3 border-t px-4 py-2.5 text-xs',
     files: [
       'frontend/src/components/metrics/SessionBunkHeatmap.tsx',
       'frontend/src/pages/metrics/retention/StaffCabinAnalysisPage.tsx',

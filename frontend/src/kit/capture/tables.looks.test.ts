@@ -325,3 +325,31 @@ describe("Today's session fill never cuts a line of words", () => {
     for (const line of lines) expect(line).not.toHaveClass('overflow-hidden')
   })
 })
+
+describe("a heat map reaches its card's edges (owner, 2027-01-01, 463 a)", () => {
+  const boxOf = (file: string) => {
+    const box = document.createElement('div')
+    box.innerHTML = readFileSync(join(FIXTURE_ROOT, `${file}.html`), 'utf-8')
+    return box
+  }
+  it.each(HEAT_MAPS)(
+    '%s: its names stand 16px in, its last box of colour ends at the edge',
+    (file) => {
+      for (const row of tablesIn(file).flatMap((table) => [...table.querySelectorAll('tr')])) {
+        const name = row.firstElementChild
+        // Availability's second heading row starts with the grades: Session spans both
+        if (name?.classList.contains('sticky')) expect(name).toHaveClass('first:pl-4')
+        expect(row.lastElementChild).not.toHaveClass('last:pr-4')
+      }
+    }
+  )
+  it.each(HEAT_MAPS)('%s: one line under the last row, brought by what follows', (file) => {
+    for (const table of tablesIn(file)) {
+      const body = table.querySelector('tbody')
+      // Side by side, the shorter of two tables closes with its own line
+      if (!table.closest('.grid')) expect(body).toHaveClass('[&>tr:last-child>*]:border-b-0')
+    }
+    const keys = [...boxOf(file).querySelectorAll('[data-tour$="legend"]')]
+    for (const key of keys) expect(key).toHaveClass('border-t', 'px-4', 'py-2.5')
+  })
+})

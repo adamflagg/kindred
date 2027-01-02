@@ -20,7 +20,7 @@ import { WaitlistTooltip } from '../../../components/metrics/WaitlistTooltip'
 import { useDrilldown } from '../../../hooks/useDrilldown'
 import { useTableSort, type SortHeads } from '../../../hooks/useTableSort'
 import { TableSortHeader } from '../../../kit/TableSortHeader'
-import { HEAD_TINT, TABLE_LOOK, roomy } from '../../../kit/tableLooks'
+import { HEAD_TINT, TABLE_LOOK, heatInCard } from '../../../kit/tableLooks'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
 import { useCsvFilename } from '../../../hooks/useCsvFilename'
 import type { SortValue } from '../../../utils/tableSort'
@@ -52,7 +52,7 @@ function statusForGrade({ min_grade: min, max_grade: max, status }: Judged, grad
   return min !== null && max !== null && (grade < min || grade > max) ? 'na' : status
 }
 
-const LOOK = roomy(TABLE_LOOK.figures)
+const LOOK = heatInCard(TABLE_LOOK.figures)
 /** A waitlist's pill is 2px higher than words: every row is as high as one with a pill. */
 const ROW = `${LOOK.rowMid} h-[35px]`
 const CELL = `${LOOK.tdTint} min-w-10`
@@ -458,6 +458,17 @@ function Legend() {
   )
 }
 
+/** What stands under a table in the same card brings the line between them. */
+const UNDER = 'border-border border-t'
+
+function SectionTitle({ children }: { children: string }) {
+  return (
+    <div className={LOOK.titleBar}>
+      <h4 className="text-foreground text-base font-semibold">{children}</h4>
+    </div>
+  )
+}
+
 function SessionsTable({
   sessions,
   handlers,
@@ -529,7 +540,7 @@ function SessionsTable({
             />
           </tr>
         </thead>
-        <tbody>
+        <tbody className={LOOK.bodyEnd}>
           {sessions.map((session) => (
             <tr key={session.session_cm_id} className={ROW}>
               <td className={`${LOOK.rowHead} ${PIN}`}>{session.session_name}</td>
@@ -721,117 +732,126 @@ export default function SessionAvailability() {
 
             <ShortNamesLine year={currentYear} types={summerNamed(activeSessionTypes)} />
 
-            <Card pad="4" tour="reg-availability-heatmap">
-              <div className="space-y-6">
-                {/* Camp sessions matrix (main + embedded) */}
-                {campSessions.length > 0 && (
+            <Card tour="reg-availability-heatmap" className="overflow-clip">
+              {/* Camp sessions matrix (main + embedded) */}
+              {campSessions.length > 0 && (
+                <SessionsTable
+                  sessions={inTable(shownCamp)}
+                  handlers={waitlistHandlers}
+                  sort={sort}
+                />
+              )}
+
+              {/* AG Sessions + Teen Programs share one row: AG is the wide
+                    2/3 column, the teen box slides into the narrow 1/3 column.
+                    Either may be absent depending on the selected scope. */}
+              {(ag_sessions.length > 0 || teenSessions.length > 0) && (
+                <div
+                  className={`grid grid-cols-1 lg:grid-cols-3 ${campSessions.length > 0 ? UNDER : ''}`}
+                >
+                  {/* AG Sessions */}
+                  {ag_sessions.length > 0 && (
+                    <div
+                      data-section="ag"
+                      className={
+                        teenSessions.length > 0 ? 'min-w-0 lg:col-span-2' : 'min-w-0 lg:col-span-3'
+                      }
+                    >
+                      <SectionTitle>AG Sessions</SectionTitle>
+                      <div className="overflow-x-auto">
+                        <table className={LOOK.tableHeat}>
+                          <thead>
+                            <tr>
+                              <th className={`${LOOK.th} ${PIN}`}>Session</th>
+                              {GRADES.map((g) => (
+                                <th key={g} className={HEAD.allGender}>
+                                  {gradeLabel(g)}
+                                </th>
+                              ))}
+                              <th className={HEAD.allGender}>WL</th>
+                            </tr>
+                          </thead>
+                          <tbody
+                            className={ag_sessions.length < teenSessions.length ? '' : LOOK.bodyEnd}
+                          >
+                            {ag_sessions.map((session) => (
+                              <tr key={session.session_cm_id} className={ROW}>
+                                <td className={`${LOOK.rowHead} ${PIN}`}>
+                                  {sessionName(session.session_name, 'short', currentYear)}
+                                </td>
+                                <AGSessionRow session={session} {...waitlistHandlers} />
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Teen Programs (SCIT / TLI) — 11th & 12th grade only */}
+                  {teenSessions.length > 0 && (
+                    <div
+                      data-section="teen"
+                      className={
+                        ag_sessions.length > 0
+                          ? `min-w-0 lg:col-span-1 ${UNDER} lg:border-t-0 lg:border-l`
+                          : 'min-w-0 lg:col-span-3'
+                      }
+                    >
+                      <SectionTitle>Teen Programs</SectionTitle>
+                      <div className="overflow-x-auto">
+                        <table className={LOOK.tableHeat}>
+                          <thead>
+                            <tr>
+                              <th className={`${LOOK.th} ${PIN}`}>Session</th>
+                              {TEEN_GRADES.map((g) => (
+                                <th key={g} className={HEAD.teen}>
+                                  {gradeLabel(g)}
+                                </th>
+                              ))}
+                              <th className={HEAD.teen}>WL</th>
+                            </tr>
+                          </thead>
+                          {/* Beside a longer table it ends first, so its last row keeps its line */}
+                          <tbody
+                            className={teenSessions.length < ag_sessions.length ? '' : LOOK.bodyEnd}
+                          >
+                            {teenSessions.map((session) => (
+                              <tr
+                                key={`${session.session_type}-${session.session_cm_id}`}
+                                className={ROW}
+                              >
+                                <td className={`${LOOK.rowHead} ${PIN}`}>{session.session_name}</td>
+                                <TeenSessionRow
+                                  session={session}
+                                  {...waitlistHandlers}
+                                  onTeenCellClick={handleTeenCellClick}
+                                />
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Quest sessions */}
+              {questSessions.length > 0 && (
+                <div
+                  className={
+                    campSessions.length + ag_sessions.length + teenSessions.length > 0 ? UNDER : ''
+                  }
+                >
+                  <SectionTitle>Quests</SectionTitle>
                   <SessionsTable
-                    sessions={inTable(shownCamp)}
+                    sessions={inTable(shownQuest)}
                     handlers={waitlistHandlers}
                     sort={sort}
                   />
-                )}
-
-                {/* AG Sessions + Teen Programs share one row: AG is the wide
-                    2/3 column, the teen box slides into the narrow 1/3 column.
-                    Either may be absent depending on the selected scope. */}
-                {(ag_sessions.length > 0 || teenSessions.length > 0) && (
-                  <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-                    {/* AG Sessions */}
-                    {ag_sessions.length > 0 && (
-                      <div
-                        data-section="ag"
-                        className={teenSessions.length > 0 ? 'lg:col-span-2' : 'lg:col-span-3'}
-                      >
-                        <h4 className="text-muted-foreground mb-3 text-sm font-semibold">
-                          AG Sessions
-                        </h4>
-                        <div className="overflow-x-auto">
-                          <table className={LOOK.tableHeat}>
-                            <thead>
-                              <tr>
-                                <th className={`${LOOK.th} ${PIN}`}>Session</th>
-                                {GRADES.map((g) => (
-                                  <th key={g} className={HEAD.allGender}>
-                                    {gradeLabel(g)}
-                                  </th>
-                                ))}
-                                <th className={HEAD.allGender}>WL</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {ag_sessions.map((session) => (
-                                <tr key={session.session_cm_id} className={ROW}>
-                                  <td className={`${LOOK.rowHead} ${PIN}`}>
-                                    {sessionName(session.session_name, 'short', currentYear)}
-                                  </td>
-                                  <AGSessionRow session={session} {...waitlistHandlers} />
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Teen Programs (SCIT / TLI) — 11th & 12th grade only */}
-                    {teenSessions.length > 0 && (
-                      <div
-                        data-section="teen"
-                        className={ag_sessions.length > 0 ? 'lg:col-span-1' : 'lg:col-span-3'}
-                      >
-                        <h4 className="text-muted-foreground mb-3 text-sm font-semibold">
-                          Teen Programs
-                        </h4>
-                        <div className="overflow-x-auto">
-                          <table className={LOOK.tableHeat}>
-                            <thead>
-                              <tr>
-                                <th className={`${LOOK.th} ${PIN}`}>Session</th>
-                                {TEEN_GRADES.map((g) => (
-                                  <th key={g} className={HEAD.teen}>
-                                    {gradeLabel(g)}
-                                  </th>
-                                ))}
-                                <th className={HEAD.teen}>WL</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {teenSessions.map((session) => (
-                                <tr
-                                  key={`${session.session_type}-${session.session_cm_id}`}
-                                  className={ROW}
-                                >
-                                  <td className={`${LOOK.rowHead} ${PIN}`}>
-                                    {session.session_name}
-                                  </td>
-                                  <TeenSessionRow
-                                    session={session}
-                                    {...waitlistHandlers}
-                                    onTeenCellClick={handleTeenCellClick}
-                                  />
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Quest sessions */}
-                {questSessions.length > 0 && (
-                  <div>
-                    <h4 className="text-muted-foreground mb-3 text-sm font-semibold">Quests</h4>
-                    <SessionsTable
-                      sessions={inTable(shownQuest)}
-                      handlers={waitlistHandlers}
-                      sort={sort}
-                    />
-                  </div>
-                )}
-              </div>
+                </div>
+              )}
 
               <Legend />
             </Card>

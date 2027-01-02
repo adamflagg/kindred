@@ -194,7 +194,7 @@ const PLAIN_NOTES = 'flex flex-col gap-2 empty:hidden [&>*]:mt-0 [&>*]:border-t-
 /**
  * THE RULE for a table inside a card on a page of cards, as on every Analytics page (owner, 2027-01-01, 449 to 451):
  * no light lines, only the firm one a group of columns starts on; `roomy`; on the card's edge; and one line under its
- * last row only where a note or a link follows (with `bodyEnd` on its `<tbody>`). A heat map is `roomy` alone: each
+ * last row only where a note or a link follows (with `bodyEnd` on its `<tbody>`). A heat map is `heatInCard`: each
  * cell is a box of colour, so it keeps its lines. Day 1, Forecast, Today and Manage's tables are not in this rule.
  */
 export const inCard = <Look extends TableLookClasses>(look: Look) =>
@@ -202,6 +202,16 @@ export const inCard = <Look extends TableLookClasses>(look: Look) =>
     if (slot === 'notes') return `${classes} ${UNDER_TABLE} ${PLAIN_NOTES}`
     return slot === 'footBar' ? `${classes.replace('py-2 ', '')} ${UNDER_TABLE}` : classes
   })
+
+/**
+ * THE RULE for a heat map in a card, on its own or under others (owner, 2027-01-01, 463 a): `roomy`, and to the card's
+ * edges with no white round it. Its names stand 16px in, its last box of colour ends at the edge. Each table's name
+ * wears `titleBar`; a last row has no line of its own (`bodyEnd`), the next title or the key (`KeyRow`) brings it.
+ */
+export const heatInCard = <Look extends TableLookClasses>(look: Look) =>
+  mapLook(cardEdge(roomy(look)), (classes, slot) =>
+    slot === 'titleBar' ? `${classes} h-[46px]` : classes.replace(' last:pr-4', '')
+  )
 
 /** For a table whose columns fit a 1280px screen only so: 6px or 4px at a cell's sides in place of 8. */
 export const narrowSides = <Look extends TableLookClasses>(look: Look, sides: 'px-1.5' | 'px-1') =>

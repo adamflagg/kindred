@@ -26,13 +26,14 @@ import { invalidateLodgingRegistryQueries } from '../../../utils/queryKeys'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { formatAliasYears } from './aliasRules'
 import { LodgingAliasForm } from './LodgingAliasForm'
-import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { TABLE_LOOK, cardEdge } from '../../../kit/tableLooks'
 import { Card } from '../../../kit/CardSurface'
 import { askConfirm } from '../../../kit/confirm'
 import { ToolbarRow, ToolbarText } from '../../../kit/ToolbarParts'
 import { ToolbarSearch } from '../../../kit/ToolbarSearch'
 
-const LOOK = TABLE_LOOK.figures
+/** To the card's edges, its first and last column 16px in (owner, 2027-01-01, 463 a). */
+const LOOK = cardEdge(TABLE_LOOK.figures)
 
 export function LodgingAliasesPanel() {
   const queryClient = useQueryClient()
@@ -192,10 +193,10 @@ export function LodgingAliasesPanel() {
             // an empty array, only for absent data.
             <EmptyPanel title="No aliases yet." />
           ) : (
-            <Card pad="4" className="overflow-x-auto">
+            <Card className="overflow-x-auto">
               <ToolbarRow
-                variant="list"
-                className="mb-2"
+                variant="listCard"
+                className="px-4!"
                 right={
                   <ToolbarSearch
                     type="search"
@@ -222,7 +223,7 @@ export function LodgingAliasesPanel() {
                     <th className={LOOK.th} />
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className={LOOK.bodyEnd}>
                   {visibleAliases(aliases, filter).map((alias) => {
                     const members = alias.expand?.member_units ?? []
                     return (

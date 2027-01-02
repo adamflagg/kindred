@@ -314,7 +314,7 @@ describe('Analytics components', () => {
         retention_rate: 0.111,
       },
     ]
-    const { container } = render(<SessionBunkHeatmap data={data} year={2026} />)
+    const { container } = render(<SessionBunkHeatmap data={data} />)
     expectFixture('table', 'session-bunk-heatmap', tablesOf(container))
   })
 })
