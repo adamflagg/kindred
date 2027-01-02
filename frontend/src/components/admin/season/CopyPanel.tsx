@@ -114,7 +114,8 @@ export function CopyPanel({
     <>
       Copy from {lastYear}{' '}
       <span className={`${KIT_SMALL} ml-1 font-normal`}>
-        Fills blanks only. Nothing already set for {year} changes.
+        Fills blanks only. Nothing already set for {year} changes, except a cancelled session&apos;s
+        shared fee.
       </span>
     </>
   )

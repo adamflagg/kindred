@@ -116,7 +116,7 @@ export interface PopulatePreview {
   priceItems: PreviewPriceItem[]
   /**
    * Last year's fees import cannot carry, listed for staff: a Family Camp row holding only one of the fee and the
-   * infant fee (the server refuses one alone, and a refused row would fail the whole import).
+   * infant fee, and a fee with cents (the server refuses both, and a refused row would fail the whole import).
    */
   priceSkipped: PreviewSkippedPrice[]
   /** This year's Round 1 has posted, so its prices are refused: import carries none. */
@@ -315,6 +315,18 @@ function halfFilledReason(r: Omit<SessionPriceRow, 'cm_id'>): string | null {
   if (r.family_rate_standard === null && r.family_rate_infant !== null)
     return 'last year had an infant fee but no fee; Family Camp needs both'
   return null
+}
+
+/** Why a fee with cents cannot be carried (the server takes whole dollars); null when every one is whole. */
+function centsReason(r: Omit<SessionPriceRow, 'cm_id'>): string | null {
+  const hasCents = (n: number | null) => n !== null && !Number.isInteger(n)
+  const named = [
+    ...(hasCents(r.price) || hasCents(r.family_rate_standard) ? ['fee'] : []),
+    ...(hasCents(r.family_rate_infant) ? ['infant fee'] : []),
+  ]
+  return named.length === 0
+    ? null
+    : `last year's ${named.join(' and ')} had cents; fees are whole dollars`
 }
 
 // ── Registration date field labels ───────────────────────────────────
@@ -641,11 +653,13 @@ export function buildPreview(
       const targetType = m.currentSession.session_type
       const previous = shapedFor(targetType, prevByCmId.get(m.previousSession.cm_id))
       if (!hasPrice(previous)) continue
-      // A half-filled Family Camp row is refused by the server, and one refused row fails the whole import: leave it
-      // out and say so, and carry the rest.
-      const halfFilled = halfFilledReason(previous)
-      if (halfFilled !== null) {
-        priceSkipped.push({ sessionName: m.currentSession.name, reason: halfFilled })
+      const existing = hasPrice(shapedFor(targetType, curByCmId.get(m.currentSession.cm_id)))
+      // The server refuses a half-filled Family Camp row and a fee with cents, and one refused row fails the whole
+      // import: leave it out and say so, and carry the rest. A fee already set this year is never sent, so cents in
+      // last year's are nothing to act on.
+      const refused = halfFilledReason(previous) ?? (existing ? null : centsReason(previous))
+      if (refused !== null) {
+        priceSkipped.push({ sessionName: m.currentSession.name, reason: refused })
         continue
       }
       priceItems.push({
@@ -654,7 +668,7 @@ export function buildPreview(
         previousSessionName: m.matchType === 'alias' ? m.previousSession.name : null,
         previous,
         targetCmId: m.currentSession.cm_id,
-        existing: hasPrice(shapedFor(targetType, curByCmId.get(m.currentSession.cm_id))),
+        existing,
       })
     }
   }
