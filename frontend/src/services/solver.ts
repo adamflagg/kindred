@@ -115,6 +115,56 @@ export interface ImpossibilityReport {
   by_bucket_count?: Record<string, number>
 }
 
+export interface OpposedCamper {
+  cm_id: number
+  name: string
+  grade: number
+  gender: string | null
+  /** The cabin on this board now. */
+  cabin: string | null
+}
+
+/** One request of a pair, or of a camper asked older and younger. */
+export interface OpposedSide {
+  request_id: string
+  requester_cm_id: number
+  requestee_cm_id: number | null
+  request_type: string
+  source_field: string
+  source_fields: string[]
+  direction: string | null
+  /** The part of the answer the request was read from. */
+  fragment: string | null
+  /** One per field behind the request; a note has one per line, newest first. `day` is "2026-06-12". */
+  answers: { source_field: string; day: string | null; text: string }[]
+  /** Optimize throws it out: the same form says the opposite. */
+  unused: boolean
+  staff_touched: boolean
+}
+
+export interface OpposedPair {
+  campers: OpposedCamper[]
+  sides: OpposedSide[]
+  code: 'hard_apart' | 'neither' | 'one_of_two' | 'likely_together' | 'likely_apart'
+  /** A form, staff's field or a request typed by staff says apart. Only notes saying it is advice. */
+  to_settle: boolean
+  /** How many campers are in the friend group that holds both. */
+  friend_group: number | null
+}
+
+export interface OpposedAges {
+  camper: OpposedCamper
+  sides: OpposedSide[]
+  code: 'form_counts' | 'none_counts' | 'one_of_two'
+  friend_first: boolean
+}
+
+/** Requests that go against each other (api/services/opposed_requests.py). */
+export interface OpposedRequests {
+  pairs: OpposedPair[]
+  ages: OpposedAges[]
+}
+
 export interface SolverLocalizationCamper {
   cm_id: number
   name: string
@@ -186,6 +236,8 @@ interface ValidationResult {
     }
   }
   impossibility_report: ImpossibilityReport
+  /** Only Pre-Check's own window reads it. */
+  opposed_requests?: OpposedRequests
 }
 
 /** Full statistics payload returned by the post-check validation endpoint. */

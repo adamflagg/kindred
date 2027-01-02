@@ -45,6 +45,20 @@ const RED_SECTION = {
   impossibility_report: makeImpossibilityReport({
     total_impossible: 1,
     affected_campers: 1,
+    by_reason: {
+      cross_session: [
+        {
+          request_id: 'r1',
+          reason_code: 'cross_session',
+          reason_message: '',
+          request_type: 'bunk_with',
+          requester: { cm_id: 500, name: 'Olivia Chen', grade: 6, gender: 'F' },
+          requestee: null,
+          detail: {},
+          bucket: 'material_parent' as const,
+        },
+      ],
+    },
     mp_campers_entirely_impossible: [
       {
         cm_id: 500,

@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { CHIP_SHAPES, CHIP_TONES } from './chipLooks'
 import { DisclosureButton, DisclosureDetails, DisclosureSection } from './Disclosure'
-import { KIT_BAND_STOP, KIT_BAND_WARN } from './tokens'
 
 const set = (s: string) => new Set(s.split(/\s+/).filter(Boolean))
 const classSet = (el: Element) => set(el.getAttribute('class') ?? '')
@@ -147,39 +146,26 @@ describe('Disclosure', () => {
     }
   })
 
-  it.each([
-    [
-      'danger',
-      'border-border bg-card overflow-hidden rounded-xl border',
-      `${KIT_BAND_STOP} text-foreground flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-[13.5px] leading-normal font-bold [&::-webkit-details-marker]:hidden`,
-      `${CHIP_SHAPES.pill} ${CHIP_TONES.red} flex-none`,
-    ],
-    [
-      'warn',
-      'border-border bg-card overflow-hidden rounded-xl border',
-      `${KIT_BAND_WARN} text-foreground flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-[13.5px] leading-normal font-bold [&::-webkit-details-marker]:hidden`,
-      `${CHIP_SHAPES.pill} ${CHIP_TONES.amber} flex-none`,
-    ],
-  ] as const)(
-    '%s details: open, bare span summary, count pill',
-    (variant, details, summary, pill) => {
-      const { container } = render(
-        <DisclosureDetails variant={variant} summary="Two campers" count={2} open>
-          <p>inner</p>
-        </DisclosureDetails>
-      )
-      const el = container.querySelector('details')!
-      expect(el.hasAttribute('open')).toBe(true)
-      expectClasses(el, details)
-      const sum = container.querySelector('summary')!
-      expectClasses(sum, summary)
-      const [text, count] = Array.from(sum.children)
-      expect(text!.hasAttribute('class')).toBe(false)
-      expect(text!.textContent).toBe('Two campers')
-      expectClasses(count!, pill)
-      expect(count!.textContent).toBe('2')
-    }
-  )
+  it('tells: a grey strip with an arrow, the small words and the count, closed by default', () => {
+    const { container } = render(
+      <DisclosureDetails variant="tells" summary="Older against younger" note="one each" count={2}>
+        <p>inner</p>
+      </DisclosureDetails>
+    )
+    const el = container.querySelector('details')!
+    expect(el.hasAttribute('open')).toBe(false)
+    expectClasses(el, 'group border-border bg-card overflow-hidden rounded-xl border')
+    const sum = container.querySelector('summary')!
+    expectClasses(
+      sum,
+      'bg-muted/60 text-foreground flex cursor-pointer list-none items-center gap-2 px-3 py-1.5 text-[13.5px] leading-normal font-bold [&::-webkit-details-marker]:hidden'
+    )
+    expect(sum.textContent).toBe('Older against youngerone each2')
+    expectClasses(
+      sum.lastElementChild!,
+      `${CHIP_SHAPES.pill} ${CHIP_TONES.stone} ml-auto flex-none`
+    )
+  })
 
   it('plain: no pill, uppercase summary, closed by default, on colours that have a dark side', () => {
     const { container } = render(

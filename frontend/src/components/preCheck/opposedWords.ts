@@ -1,0 +1,102 @@
+import type { OpposedAges, OpposedCamper, OpposedPair, OpposedSide } from '../../services/solver'
+import { formatSourceField } from '../../utils/formatSourceField'
+import { formatLongDate, formatShortDate } from '../../kit/dates'
+
+// Every sentence about what Optimize will do stands in this file and nowhere else: the solver's weights may change, and
+// then only these change. Each was checked against the solver rule its code stands for (api/services/opposed_requests.py).
+
+/** What staff decide for a pair: the kind of request that stays. */
+export type PairAnswer = 'bunk_with' | 'not_bunk_with'
+
+const FIRST_LINE: Record<OpposedPair['code'], string> = {
+  hard_apart: 'Optimize keeps them apart, unless a family would then get none of its wishes.',
+  neither: '', // names the camper, below
+  one_of_two: 'Optimize can keep only one of the two.',
+  likely_together: 'Optimize will most likely put them together: a note is advice.',
+  likely_apart: 'Optimize will most likely keep them apart: a note is advice.',
+}
+
+/** Over the folded notes, when each of them stands against a form. */
+export const NOTES_FOLD = 'Optimize follows the form. Change one only if the note is right.'
+
+const firstName = (name: string) => name.split(' ')[0] ?? name
+
+function firstNameOf(cmId: number, campers: OpposedCamper[]): string {
+  return firstName(campers.find((camper) => camper.cm_id === cmId)?.name ?? `#${String(cmId)}`)
+}
+
+export function optimizeSentence(pair: OpposedPair): string {
+  if (pair.friend_group !== null)
+    return pair.code === 'hard_apart'
+      ? "Staff's line says apart, the friend group says together: Optimize can't do both."
+      : 'Optimize keeps them together: they are in one friend group.'
+  const unused = pair.sides.find((side) => side.unused)
+  if (pair.code === 'neither' && unused)
+    return `Optimize uses neither of ${firstNameOf(unused.requester_cm_id, pair.campers)}'s two answers until you decline one.`
+  return FIRST_LINE[pair.code]
+}
+
+/** What still gets in the way of a run, before an answer or after one; null when nothing does. */
+export function warningSentence(pair: OpposedPair, answer?: PairAnswer): string | null {
+  if (answer === 'bunk_with') return null
+  if (pair.code === 'hard_apart')
+    return "As long as staff's line stands, Optimize may have to loosen its rules for the whole board."
+  return answer && pair.friend_group !== null
+    ? 'They are still in one friend group, so Optimize keeps them together.'
+    : null
+}
+
+export function agesSentence({ sides, code, friend_first }: OpposedAges): string {
+  if (code === 'one_of_two') return FIRST_LINE.one_of_two
+  if (code === 'none_counts')
+    return `Optimize uses neither.${friend_first ? ' Their friend requests come first.' : ''}`
+  const others = sides.filter((side) => side.source_field !== 'bunk_request_form').map(ageSource)
+  return `The form counts, not ${[...new Set(others)].map((source) => `the ${source}`).join(' or ')}.`
+}
+
+const isNote = (source: string) => source === 'bunking_notes' || source === 'internal_notes'
+
+/** "form", "dropdown" or "note": where an older or younger wish stands. */
+export function ageSource({ source_field }: OpposedSide): string {
+  if (source_field === 'bunk_request_form') return 'form'
+  if (source_field === 'socialize_with') return 'dropdown'
+  return isNote(source_field) ? 'note' : "staff's own request"
+}
+
+export function onlyNotes(side: OpposedSide): boolean {
+  return side.source_fields.every(isNote)
+}
+
+/** Whose answer it is, where it stands and its day: "Do NOT Share Bunk With, on Tobias, Apr 24". */
+export function answerLabel(
+  side: OpposedSide,
+  answer: OpposedSide['answers'][number],
+  campers: OpposedCamper[],
+  year: number
+): string {
+  const who = firstNameOf(side.requester_cm_id, campers)
+  const where =
+    answer.source_field === 'bunk_request_form'
+      ? `${who}'s form`
+      : `${formatSourceField(answer.source_field)}, on ${who}`
+  if (answer.day === null) return `${where}, no date`
+  const thisSeason = answer.day.startsWith(String(year))
+  return `${where}, ${thisSeason ? formatShortDate(answer.day) : formatLongDate(answer.day)}`
+}
+
+/** The requests an answer declines: every one that asks for the opposite. */
+export function declinedSides(pair: OpposedPair, answer: PairAnswer): OpposedSide[] {
+  return pair.sides.filter((side) => side.request_type !== answer)
+}
+
+/** What an answer did, after the names. */
+export function settledWords(pair: OpposedPair, answer: PairAnswer): string {
+  const gone = declinedSides(pair, answer).map((side) => {
+    if (onlyNotes(side)) return 'the note'
+    if (!side.source_fields.includes('bunk_request_form')) return "staff's line"
+    const who = firstNameOf(side.requester_cm_id, pair.campers)
+    return `${who}'s ${side.request_type === 'bunk_with' ? 'wish' : 'keep-apart'}`
+  })
+  const all = [...new Set(gone)].join(' and ')
+  return `${all.charAt(0).toUpperCase()}${all.slice(1)} declined, just now by you.`
+}

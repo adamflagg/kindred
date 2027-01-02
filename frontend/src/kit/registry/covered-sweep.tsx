@@ -446,7 +446,7 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     note: 'filled face drawn in Summer (LockGroupActionBar)',
   },
   foldRowIconXs: {
-    origin: [c('LockGroupPanel.tsx')],
+    origin: [c('preCheck/OpposedRows.tsx'), c('LockGroupPanel.tsx')],
     note: 'icon face drawn in Summer (LockGroupPanel)',
   },
   detailsFoldRow: {
