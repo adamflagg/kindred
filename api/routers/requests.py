@@ -468,16 +468,17 @@ async def merge_requests(
             detail="All requests must be in the same session to merge",
         )
 
-    # Guard: a hard staff/manual "do not bunk with" and a parent/notes "do not
-    # bunk with" for the same pair are kept as SEPARATE rows (mirrors the
-    # auto-dedup partition in deduplicator.py) so the hard separation is always
-    # preserved. Refuse a manual merge that would collapse them.
+    # Guard: a hard staff/manual "do not bunk with" and a parent's for the same
+    # pair are kept as SEPARATE rows (one speaker, one request, as the sync's
+    # join in deduplicator.py) so the hard separation is always preserved.
+    # Refuse a manual merge that would collapse them. Staff's own and a staff
+    # note can be merged: the hard one stays the source.
     if would_downgrade_hard_separation(requests_to_merge):
         raise HTTPException(
             status_code=400,
             detail=(
                 "Cannot merge a hard staff/manual 'do not bunk with' request with a "
-                "parent or notes 'do not bunk with' for the same pair: they are kept "
+                "parent 'do not bunk with' for the same pair: they are kept "
                 "as separate rows to preserve the hard separation."
             ),
         )

@@ -3,9 +3,9 @@
 The pure predicate (`would_downgrade_hard_separation`) is unit-tested in
 tests/unit/bunking/satisfaction/test_request_registry.py. These tests assert
 the ENDPOINT wiring: `merge_requests` calls the predicate and raises 400 when a
-hard staff/manual not_bunk_with would be collapsed with a parent/notes
-not_bunk_with for the same pair, while a safe two-parent NBW merge is NOT
-blocked.
+hard staff/manual not_bunk_with would be collapsed with a parent's
+not_bunk_with for the same pair, while a merge of staff's own answers, or a safe
+two-parent NBW merge, is NOT blocked.
 
 The endpoint is an `async def`; we drive it directly via `asyncio.run(...)`,
 leaving the `user` param as its `Depends(...)` default (the guard never reads
@@ -98,6 +98,24 @@ def test_merge_blocks_parent_plus_staff_nbw(monkeypatch: pytest.MonkeyPatch) -> 
 
     assert exc_info.value.status_code == 400
     assert _GUARD_MSG in exc_info.value.detail
+
+
+@pytest.mark.parametrize("keep", ["r10000000000000", "r20000000000000"])
+def test_merge_allows_staffs_field_and_a_staff_note(monkeypatch: pytest.MonkeyPatch, keep: str) -> None:
+    """The sync makes one request of the two, so staff can too. Whichever they keep, staff's field stays the source, so
+    the separation stays a hard rule."""
+    records = {
+        "r10000000000000": _nbw_record("r10000000000000", "bunking_notes", confidence_score=0.95),
+        "r20000000000000": _nbw_record("r20000000000000", "staff_not_bunk_with", confidence_score=0.80),
+    }
+    request_repo, _ = _patch_repos(monkeypatch, records)
+
+    body = MergeRequestsRequest(request_ids=list(records), keep_target_from=keep, final_type="not_bunk_with")
+    result = asyncio.run(merge_requests(body))
+
+    (write,) = request_repo.kept_request_write.call_args_list
+    assert result.merged_request_id == "r20000000000000"
+    assert write.kwargs["source_field"] == "staff_not_bunk_with"
 
 
 def test_merge_allows_two_parent_nbw(monkeypatch: pytest.MonkeyPatch) -> None:
