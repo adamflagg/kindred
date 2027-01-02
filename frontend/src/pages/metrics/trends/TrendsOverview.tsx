@@ -297,6 +297,9 @@ export default function TrendsOverview() {
   const datesUnread = (retention?.dates_unread ?? []).filter((y) =>
     data.years.some((shown) => shown.year === y)
   )
+  // Last year has no same day to read (its dates failed, or none are set): nothing is compared with it there
+  const lastYearHasNoDay =
+    retention?.years.find((t) => t.to_year === currentYear - 1)?.same_point_rate === null
   // Until last year's same day is in, the live row has no change to show
   const samePointPending =
     samePointData === undefined && (trendsIsLastPick || retention?.prior_basis !== 'final')
@@ -477,7 +480,7 @@ export default function TrendsOverview() {
         </div>
 
         {unavailableLine && <p className="text-muted-foreground text-sm">{unavailableLine}</p>}
-        {retention?.prior_basis && !unavailableLine && !datesUnread.includes(currentYear - 1) && (
+        {retention?.prior_basis && !unavailableLine && !(samePoint && lastYearHasNoDay) && (
           <p className="text-muted-foreground text-sm">
             {samePoint ? (
               <>

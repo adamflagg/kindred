@@ -349,7 +349,7 @@ export function YearByYearTable({
                 <tr key={r.year} className={LOOK.rowMid}>
                   <td className={TD.year}>
                     {r.year}
-                    {hasRetention && r.retentionBasis === 'same point' && (
+                    {r.retentionToDate && (
                       <span className="text-muted-foreground ml-1.5 text-xs font-normal">
                         to date
                       </span>

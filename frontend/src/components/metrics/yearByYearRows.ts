@@ -32,6 +32,8 @@ export interface YearRow {
   noEnrollment: boolean
   /** Retention into this year, percent (#3207 PR 11): of the year before's campers, the share enrolled now. */
   retention: number | null
+  /** That share is still rising: the season is registering, whether or not the year before can be read on that day. */
+  retentionToDate: boolean
   /** In points: against the year before's final, or, on the live row, the year before at the same registration day. */
   retentionChange: number | null
   retentionBasis: 'final' | 'same point' | null
@@ -110,6 +112,7 @@ export function buildYearRows(
       noEnrollment,
       // Null when the server sends no rate (PM-4: a season nobody attended, or the one after it with no base)
       retention: intoRate === null ? null : intoRate * 100,
+      retentionToDate: liveRetention && intoRate !== null,
       retentionChange,
       retentionBasis: retentionChange === null ? null : liveRetention ? 'same point' : 'final',
     }

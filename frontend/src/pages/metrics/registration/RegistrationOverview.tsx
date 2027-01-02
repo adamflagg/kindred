@@ -366,8 +366,13 @@ export default function RegistrationOverview() {
       ? { lineages: lineages.data, year: currentYear, priorYear: compareYear }
       : null
   // Without the list of splits, merges and added sessions no session's own match is known, so none is compared
+  // Also while Try again waits: a read with no answer yet loses its error then (`utils/failedReads.ts`)
   const pairsUnread =
-    compData !== undefined && linksSessions && !samePairs && sessionPairs.error != null
+    compData !== undefined &&
+    linksSessions &&
+    !samePairs &&
+    (sessionPairs.error != null || sessionPairs.isFetched)
+  const pairsAskedAgain = pairsUnread && sessionPairs.error == null
   const pairsUnreadWords = `Which sessions split, merged or were added since ${String(compareYear)} could not be loaded, so no session is compared with ${String(compareYear)}.`
   const pairsUnreadLine = pairsUnread && (
     <FailedLine className="" onRetry={() => void sessionPairs.refetch()}>
@@ -518,7 +523,7 @@ export default function RegistrationOverview() {
 
   const page = (
     <Busy
-      busy={busy || failed.askingAgain}
+      busy={busy || failed.askingAgain || pairsAskedAgain}
       what={String(busyYear)}
       refreshFailed={failed.error !== null}
       failedWords={failed.words}

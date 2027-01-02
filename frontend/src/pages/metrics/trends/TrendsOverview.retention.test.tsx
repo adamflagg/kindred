@@ -3,7 +3,7 @@
  * the live point and its change (PM-9 A replaced the dashed same-day line) and the Year-by-Year table's Retention columns, while live; finals after.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 // --- module mocks ---
@@ -234,7 +234,7 @@ describe('while registration is live', () => {
 })
 
 describe("while registration is live, with an earlier season's registration dates not read", () => {
-  const unread = (years: number[], as_of_date = '2025-10-16') => {
+  const unread = (years: number[], as_of_date = '2025-10-16', blank = years) => {
     trends(true)
     const { data, ...rest } = vi.mocked(useRetentionTrends)(2026, {})
     vi.mocked(useRetentionTrends).mockReturnValue({
@@ -244,7 +244,7 @@ describe("while registration is live, with an earlier season's registration date
         as_of_date,
         dates_unread: years,
         years: data?.years.map((y) =>
-          years.includes(y.to_year) ? { ...y, same_point_rate: null } : y
+          blank.includes(y.to_year) ? { ...y, same_point_rate: null } : y
         ),
       },
     } as unknown as ReturnType<typeof useRetentionTrends>)
@@ -281,6 +281,7 @@ describe("while registration is live, with an earlier season's registration date
 
   it("keeps this season's point to date, with no change, when last year's are the ones missing", () => {
     const { container } = unread([2025], '2024-10-17')
+    expect(within(live()).getByText('to date')).toBeInTheDocument()
     expect(within(live()).queryByText(/pts/)).toBeNull()
     expect(screen.queryByText('vs same point last year.')).toBeNull()
     expect(container).toHaveTextContent(/2026 so far6/)
@@ -296,6 +297,18 @@ describe("while registration is live, with an earlier season's registration date
     ).toBeInTheDocument()
     expect(screen.queryByText('vs same point last year.')).toBeNull()
     expect(screen.queryByText("vs last year's final.")).toBeNull()
+  })
+
+  it('claims no same-day comparison when last year has no registration dates set', () => {
+    unread([], '2024-10-17', [2025])
+    vi.mocked(useRegistrationMetrics).mockReturnValue({
+      data: { prior_basis: 'final', total_enrolled: 1680 },
+    } as unknown as ReturnType<typeof useRegistrationMetrics>)
+    cleanup()
+    renderWithClient()
+    expect(within(live()).getByText('to date')).toBeInTheDocument()
+    expect(screen.queryByText('vs same point last year.')).toBeNull()
+    expect(screen.queryByText(/could not be loaded/)).toBeNull()
   })
 
   it('says nothing of a season that is not on the page', () => {

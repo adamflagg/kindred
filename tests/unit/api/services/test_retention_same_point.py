@@ -483,6 +483,13 @@ class TestRetentionTrendsSamePoint:
         assert [y.to_year for y in result.years if y.same_point_rate is not None] == [CURRENT]
 
     @pytest.mark.asyncio
+    async def test_no_earlier_season_asked_for_is_an_empty_answer(self) -> None:
+        result = await RetentionTrendsService(_trend_repo(self.TREND_ROWS)).calculate_retention_trends(
+            CURRENT, num_years=0, same_point=True, today=date(2026, 3, 2)
+        )
+        assert (result.years, result.as_of_date) == ([], None)
+
+    @pytest.mark.asyncio
     async def test_unreadable_dates_say_unavailable_not_final(self) -> None:
         """MG-8: the Trends table and retention line must not read final-vs-final on a failed read."""
         repo = _trend_repo(self.TREND_ROWS)

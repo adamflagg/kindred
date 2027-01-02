@@ -246,8 +246,8 @@ class RetentionTrendsService:
             transition.same_point_as_of = cutoff.isoformat()
 
         # Last year's day; without one, that of the newest earlier season that has one, else this season's own
-        *earlier, newest = retention_years
-        as_of_date = next((t.same_point_as_of for t in [*reversed(earlier), newest] if t.same_point_as_of), None)
+        by_age = [*reversed(retention_years[:-1]), *retention_years[-1:]]
+        as_of_date = next((t.same_point_as_of for t in by_age if t.same_point_as_of), None)
         return {
             "prior_basis": "same_point",
             "day_offset": point.day_offset,

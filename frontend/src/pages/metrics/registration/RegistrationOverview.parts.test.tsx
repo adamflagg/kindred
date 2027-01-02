@@ -171,13 +171,14 @@ describe('RegistrationOverview with one part of a split picked', () => {
 
 describe('RegistrationOverview when the split and merged sessions could not be read', () => {
   const words = /Which sessions split, merged or were added since 2025 could not be loaded/
-  const fails = (comparison: object | null) => {
+  const fails = (comparison: object | null, read: object = { error: new Error('timed out') }) => {
     const refetch = vi.fn()
     show(null, metrics(2026, 84, PARTS), comparison, undefined, 2025)
     vi.mocked(useOverviewPairs).mockReturnValue({
       data: undefined,
-      error: new Error('timed out'),
+      isFetched: true,
       refetch,
+      ...read,
     } as unknown as ReturnType<typeof useOverviewPairs>)
     cleanup()
     render(<RegistrationOverview />)
@@ -215,6 +216,19 @@ describe('RegistrationOverview when the split and merged sessions could not be r
       expect(read.map((r) => r[1])).toEqual(expect.arrayContaining(['48', '40']))
       expect(table).not.toHaveTextContent(/NEW|GONE|not offered|89/)
     }
+  })
+
+  // A read with no answer yet loses its error while it is asked again, and is handed the last comparison's answer
+  it.each([
+    ['nothing', undefined],
+    ["another season's answer", { year: 2026, prior_year: 2024, pairs: [] }],
+  ])('compares nothing while Try again waits, with %s to show meanwhile', (_, data) => {
+    fails(THREE, { data, error: null })
+    expect(screen.getAllByText(words)).toHaveLength(2)
+    expect(screen.getByText('Loading 2025…')).toBeInTheDocument()
+    expect(cells('Session 3 North').slice(-2)).toEqual(['—', '—'])
+    expect(cells('Total placements').slice(-2)).toEqual(['—', '—'])
+    expect(screen.queryByText(/^(NEW|GONE)$/)).toBeNull()
   })
 
   it("says so in both tables' files too, where the columns are blank", () => {
