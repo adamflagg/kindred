@@ -102,7 +102,7 @@ const CARD_ENTRIES: KitEntry[] = [
       'box',
       CARD_SITES,
       ['card.household', 'card.fold-card'],
-      'the page box: one thin border, one corner, no shadow, never lights up (owner, 2026-12-31)',
+      'the page box: one thin border, one corner, the faint shadow of a table frame, never lights up (owner, 2026-12-31)',
       { pad: '4' }
     ),
     status: 'final',

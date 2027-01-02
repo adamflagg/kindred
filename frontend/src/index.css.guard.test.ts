@@ -22,7 +22,8 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'fs'
 import { resolve } from 'path'
 
-import { CARD_OPENS } from './kit/tokens'
+import { SCROLL_BOX, TABLE_CARD } from './kit/kitStyles'
+import { CARD_OPENS, KIT_CARD } from './kit/tokens'
 
 const css = readFileSync(resolve(__dirname, './index.css'), 'utf-8')
 
@@ -56,13 +57,26 @@ describe('index.css — lodge-shadow utilities (#2027)', () => {
 })
 
 describe('index.css — the page box (#3596)', () => {
+  const rule = css.match(/\.card-box\s*{([\s\S]*?)\n {2}}/)?.[1] ?? ''
+  const applied = rule.match(/@apply ([^;]*);/)?.[1]?.split(/\s+/) ?? []
+
   it('draws one thin border and one corner, and never lights up by itself', () => {
-    const rule = css.match(/\.card-box\s*{([\s\S]*?)\n {2}}/)?.[1] ?? ''
-    expect(rule).toMatch(/@apply [^;]*\bbg-card\b/)
-    expect(rule).toMatch(/@apply [^;]*\bborder-border\b/)
-    expect(rule).toMatch(/@apply [^;]*\brounded-xl border;/)
-    expect(rule).not.toContain('shadow')
+    expect(applied).toEqual(
+      expect.arrayContaining(['bg-card', 'border-border', 'rounded-xl', 'border'])
+    )
     expect(css).not.toMatch(/\.card-box:hover/)
+  })
+
+  // One box, one shadow (owner's pick "Thin", #3596): a page box beside a table or a Camperships card is the same box.
+  it.each([
+    ['a table', TABLE_CARD],
+    ['a scrolling table', SCROLL_BOX],
+    ["Camperships' card", KIT_CARD],
+  ])('has the same fill, edge, corner and shadow as the frame of %s', (_, frame) => {
+    const look = (classes: string[]) =>
+      classes.filter((c) => /^(bg|border|rounded|shadow)(-|$)/.test(c)).sort()
+    expect(look(applied)).toEqual(look(frame.split(' ')))
+    expect(rule).not.toContain('box-shadow')
   })
 
   // A rule of the components layer, as .card-lodge:hover was: a hover:border-* utility would paint over the red or

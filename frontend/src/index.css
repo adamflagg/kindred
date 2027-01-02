@@ -528,10 +528,10 @@
   }
 
   /* The page box: the one box every page uses (kit/CardSurface.tsx, ChartFrame, StatTile). One thin border, one
-     corner, no shadow. It has no :hover on purpose: a box that lights up is one you can click (CARD_OPENS,
-     kit/tokens.ts). The boards' cards, dialogs and menus keep .card-lodge. */
+     corner, and the same faint shadow as the tables' frames and KIT_CARD. It has no :hover on purpose: a box that
+     lights up is one you can click (CARD_OPENS, kit/tokens.ts). The boards' cards, dialogs and menus keep .card-lodge. */
   .card-box {
-    @apply bg-card border-border relative rounded-xl border;
+    @apply bg-card border-border shadow-lodge-sm relative rounded-xl border;
   }
 
   /* The edge of a page box that opens something (CARD_OPENS). In this layer, so a border colour the box brings

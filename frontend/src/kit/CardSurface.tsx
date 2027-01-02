@@ -5,9 +5,9 @@ import { Chip } from './Chip'
 import { CARD_BOX, KIT_CARD_HEADING, KIT_PAPER, KIT_SMALL, LIST_STRIP } from './tokens'
 
 /**
- * The box a panel or section sits in. There is one, `box`: a thin border, one corner, no hover, on every page (owner,
- * 2026-12-31, #3596). `paper` is the same box in off-white. The two Camperships surfaces carry their own padding and
- * text size, so their call sites use pad `none`. `className` carries layout only.
+ * The box a panel or section sits in. There is one, `box`: a thin border, one corner, a faint shadow, no hover, on
+ * every page (owner, 2026-12-31, #3596). `paper` is the same box in off-white. The two Camperships surfaces carry their
+ * own padding and text size, so their call sites use pad `none`. `className` carries layout only.
  */
 
 export type CardSurface = 'box' | 'paper' | 'household' | 'sandbox'
