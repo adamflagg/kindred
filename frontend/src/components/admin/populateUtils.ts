@@ -653,9 +653,11 @@ export function buildPreview(
       const targetType = m.currentSession.session_type
       const previous = shapedFor(targetType, prevByCmId.get(m.previousSession.cm_id))
       if (!hasPrice(previous)) continue
+      const existing = hasPrice(shapedFor(targetType, curByCmId.get(m.currentSession.cm_id)))
       // The server refuses a half-filled Family Camp row and a fee with cents, and one refused row fails the whole
-      // import: leave it out and say so, and carry the rest.
-      const refused = halfFilledReason(previous) ?? centsReason(previous)
+      // import: leave it out and say so, and carry the rest. A fee already set this year is never sent, so cents in
+      // last year's are nothing to act on.
+      const refused = halfFilledReason(previous) ?? (existing ? null : centsReason(previous))
       if (refused !== null) {
         priceSkipped.push({ sessionName: m.currentSession.name, reason: refused })
         continue
@@ -666,7 +668,7 @@ export function buildPreview(
         previousSessionName: m.matchType === 'alias' ? m.previousSession.name : null,
         previous,
         targetCmId: m.currentSession.cm_id,
-        existing: hasPrice(shapedFor(targetType, curByCmId.get(m.currentSession.cm_id))),
+        existing,
       })
     }
   }

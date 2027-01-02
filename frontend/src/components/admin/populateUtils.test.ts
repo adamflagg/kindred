@@ -1121,6 +1121,31 @@ describe('buildPreview skips a fee with cents and says why', () => {
     ])
     expect(result.summary.toCreate).toBe(2)
   })
+
+  // Already set, so it would never be sent: telling staff to set it would be wrong every time the panel opens.
+  it('names no fee this year already has: that one is already set', () => {
+    const result = buildPreview(
+      [match(1001, 'main'), match(4001, 'family')],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      2026,
+      {
+        previous: [row(1001, 3400.5, null, null), row(4001, null, 440.25, 110)],
+        current: [row(1001, 3600, null, null), row(4001, null, 460, 120)],
+        locked: false,
+      }
+    )
+    expect(result.priceSkipped).toEqual([])
+    expect(result.priceItems.map((i) => [i.targetCmId, i.existing])).toEqual([
+      [1001, true],
+      [4001, true],
+    ])
+    expect(result.summary.toCreate).toBe(0)
+  })
 })
 
 describe('buildPreview counts a budget row as set only for the goal it holds (c)', () => {
