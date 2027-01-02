@@ -593,6 +593,22 @@ describe('AllCamperRequestsModal inline actions', () => {
     await waitFor(() => expect(screen.queryByText(/approve this request\?/i)).toBeNull())
   })
 
+  it('says which request was saved, also when the window closed before the save ended', async () => {
+    let saveEnds = (_: unknown) => {}
+    updateMock.mockReturnValueOnce(new Promise((done) => (saveEnds = done)))
+    bunkRequestsFixture = [pendingBunkWith]
+    personsFixture = [{ cm_id: 1000002, first_name: 'Liam', last_name: 'Garcia', year: 2026 }]
+    const onSaved = vi.fn()
+    const { unmount } = renderModal({ onSaved })
+    fireEvent.click(await screen.findByRole('button', { name: /^approve$/i }))
+    fireEvent.click(await screen.findByRole('button', { name: /^confirm$/i }))
+    await waitFor(() => expect(updateMock).toHaveBeenCalled())
+    expect(onSaved).not.toHaveBeenCalled()
+    unmount()
+    saveEnds({})
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith('req1'))
+  })
+
   it('shows an error toast and keeps the popover open when the mutation fails', async () => {
     updateMock.mockReset()
     updateMock.mockRejectedValue(new Error('network down'))

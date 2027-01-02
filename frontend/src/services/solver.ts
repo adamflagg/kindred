@@ -145,7 +145,7 @@ export interface OpposedSide {
 export interface OpposedPair {
   campers: OpposedCamper[]
   sides: OpposedSide[]
-  code: 'hard_apart' | 'neither' | 'one_of_two' | 'likely_together' | 'likely_apart'
+  code: 'hard_apart' | 'neither' | 'one_of_two' | 'likely_together' | 'likely_apart' | 'locked'
   /** A form, staff's field or a request typed by staff says apart. Only notes saying it is advice. */
   to_settle: boolean
   /** How many campers are in the friend group that holds both. */

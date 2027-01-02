@@ -82,13 +82,23 @@ class _Route:
         self.mocks = mocks
 
     def post(
-        self, rows: list[SimpleNamespace], report: ImpossibilityReport | None = None, scenario: str | None = None
+        self,
+        rows: list[SimpleNamespace],
+        report: ImpossibilityReport | None = None,
+        scenario: str | None = None,
+        locked: tuple[int, ...] = (),
     ) -> dict[str, Any]:
         self.mocks["fetch_session_data_v2"].return_value = ([], [], rows, [], [])
         self.mocks["prepare_direct_solver_input"].return_value = _board(rows)
         self.mocks["validate_impossibility"].return_value = report or ImpossibilityReport()
         resp = self.client.post(
-            "/api/solver/pre-validate", json={"session_cm_id": 1000001, "year": 2026, "scenario": scenario}
+            "/api/solver/pre-validate",
+            json={
+                "session_cm_id": 1000001,
+                "year": 2026,
+                "scenario": scenario,
+                "locked_bunk_cm_ids": list(locked),
+            },
         )
         assert resp.status_code == 200, resp.text
         body: dict[str, Any] = resp.json()
@@ -136,6 +146,12 @@ def test_an_own_form_against_the_field_is_in_the_reply(route: _Route) -> None:
         ("f", "2026-04-21"),
     ]
     assert body["opposed_requests"]["ages"] == []
+
+
+def test_a_locked_cabin_that_holds_one_of_them_is_said(route: _Route) -> None:
+    rows = [_row("w", "bunk_with", "bunk_request_form"), _row("f", "not_bunk_with", "staff_not_bunk_with")]
+    [pair] = route.post(rows, scenario="sc1", locked=(5,))["opposed_requests"]["pairs"]
+    assert pair["code"] == "locked"
 
 
 def test_a_board_without_any_reads_nothing_more(route: _Route) -> None:

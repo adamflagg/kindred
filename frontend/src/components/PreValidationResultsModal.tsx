@@ -616,6 +616,7 @@ export default function PreValidationResultsModal({
           requesterName={openRequests.camper.name}
           year={actions.year}
           currentRequestId={openRequests.requestId}
+          onSaved={actions.savedElsewhere}
         />
       )}
       {/* CamperDetailsPanel calls useBunkRequestContext() unconditionally;
