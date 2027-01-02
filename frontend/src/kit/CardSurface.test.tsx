@@ -7,6 +7,7 @@ import { Bug, GraduationCap, MapPin, User } from 'lucide-react'
 import { createRef } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
+import ts from '../test/typescriptApi'
 import {
   Card,
   CardHead,
@@ -405,16 +406,48 @@ describe('ListCard', () => {
   })
 })
 
+const BOXES = new Set(['Card', 'ChartFrame', 'StatTile', 'MetricCard'])
+
+/** The page boxes in a source whose own `className` carries a `hover:`. */
+function litBoxes(source: string): string[] {
+  const lit: string[] = []
+  const file = ts.createSourceFile('a.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+  const visit = (node: ts.Node) => {
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const tag = node.tagName.getText(file)
+      const looks = node.attributes.properties.filter(
+        (p) => p.name?.getText(file) === 'className' && /[\s"'`:]hover:/.test(p.getText(file))
+      )
+      if (BOXES.has(tag) && looks.length > 0) lit.push(tag)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(file)
+  return lit
+}
+
 describe('a box that lights up can be clicked', () => {
-  it('no page puts a hover on a Card', () => {
+  it('no page puts a hover on a box', () => {
     const src = join(dirname(fileURLToPath(import.meta.url)), '..')
     const lit = readdirSync(src, { recursive: true, encoding: 'utf8' })
       .filter((file) => file.endsWith('.tsx') && !file.endsWith('.test.tsx'))
-      .filter((file) =>
-        (readFileSync(join(src, file), 'utf8').match(/<Card\s[^>]*>/g) ?? []).some((tag) =>
-          /(?:^|[\s"'`])hover:/.test(tag)
-        )
-      )
+      .filter((file) => {
+        const source = readFileSync(join(src, file), 'utf8')
+        return source.includes('hover:') && litBoxes(source).length > 0
+      })
     expect(lit).toEqual([])
+  })
+
+  it.each([
+    ['plain', '<Card className="hover:border-primary/50" />'],
+    ['after a > in a prop', "<Card className={clsx(n > 0 && 'hover:border-primary/50')}>x</Card>"],
+    ['behind another variant', '<Card className="dark:hover:bg-muted">x</Card>'],
+    ['on a chart frame', '<ChartFrame className="hover:bg-muted">x</ChartFrame>'],
+  ])('sees a hover %s', (_, source) => {
+    expect(litBoxes(source)).toHaveLength(1)
+  })
+
+  it('leaves a child its own hover', () => {
+    expect(litBoxes('<Card><button className="hover:bg-muted" /></Card>')).toEqual([])
   })
 })

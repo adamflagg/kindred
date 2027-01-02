@@ -22,6 +22,8 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'fs'
 import { resolve } from 'path'
 
+import { CARD_OPENS } from './kit/tokens'
+
 const css = readFileSync(resolve(__dirname, './index.css'), 'utf-8')
 
 function themeBlock(): string {
@@ -61,6 +63,15 @@ describe('index.css — the page box (#3596)', () => {
     expect(rule).toMatch(/@apply [^;]*\brounded-xl border;/)
     expect(rule).not.toContain('shadow')
     expect(css).not.toMatch(/\.card-box:hover/)
+  })
+
+  // A rule of the components layer, as .card-lodge:hover was: a hover:border-* utility would paint over the red or
+  // amber edge a tile brings itself (Cancellations, Waitlist).
+  it('lights a clickable box without taking the edge colour the box brings itself', () => {
+    const components = css.match(/@layer components {([\s\S]*?)\n}/)?.[1] ?? ''
+    expect(components).toMatch(/\.card-opens:hover {\s*@apply border-primary\/50;/)
+    expect(CARD_OPENS.split(' ')).toContain('card-opens')
+    expect(CARD_OPENS).not.toContain('hover:border-')
   })
 
   it('keeps a printed chart in one piece', () => {

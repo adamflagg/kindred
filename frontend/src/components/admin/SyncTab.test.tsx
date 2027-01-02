@@ -1183,7 +1183,7 @@ describe('SyncTab header', () => {
       'Run Sync',
     ])
     expect(within(header()).getAllByRole('checkbox')).toHaveLength(2)
-    expect(header().closest('.bg-card')).toBeNull()
+    expect(header().closest('.card-box, .bg-card')).toBeNull()
     expect(header().querySelector('select')).toBeNull()
   })
 

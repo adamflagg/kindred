@@ -179,7 +179,7 @@ const RAW_DL = /<dl[\s>]/g
 const RAW_NAV_LINK = /\bnav-link-lodge\b/g
 /** A forest page band's outer string: the rounded-xl (lander, aid, frame) or flex (bar) form. */
 const RAW_PAGE_BAND = /\bfrom-forest-700 to-forest-800 (?:rounded-xl|flex)\b/g
-/** The page box and the lodge card (index.css), drawn by kit Card. */
+/** The page box (index.css), drawn by kit Card, and the lodge card of the boards, dialogs and menus. */
 const RAW_CARD = /\bcard-(?:lodge|box)\b/g
 /** downloadCsv imported from utils/csvExport, under its own name or another (`downloadCsv as save`). */
 const IMPORTS_DOWNLOAD_CSV =

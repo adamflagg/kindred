@@ -49,7 +49,7 @@ const glow = useGlowGroup<HTMLDivElement>()
 
 **What it costs:** one animation frame per burst of pointer moves, measuring each card's rectangle once and writing two custom properties. Nothing runs when the pointer is outside the group. That is trivial for a handful of cards. **Before using it on a dense surface** (dozens of cards), cache the rectangles and refresh them on resize and scroll, rather than measuring every card every frame.
 
-**Why both layers are backgrounds, not pseudo-elements:** a pseudo-element laid over the card paints above its non-positioned content, and one drawn over the border is clipped by any `overflow: hidden` on the card — the mockup hit the second. Painting the spotlight and the border light as `background` layers (`padding-box` and `border-box`) keeps both under the content and out of reach of clipping. `.glow-card` holds its border colour transparent so the border layer shows through, including over `.card-lodge:hover`.
+**Why both layers are backgrounds, not pseudo-elements:** a pseudo-element laid over the card paints above its non-positioned content, and one drawn over the border is clipped by any `overflow: hidden` on the card — the mockup hit the second. Painting the spotlight and the border light as `background` layers (`padding-box` and `border-box`) keeps both under the content and out of reach of clipping. `.glow-card` holds its border colour transparent so the border layer shows through, also over `.card-box`'s own border colour.
 
 ---
 

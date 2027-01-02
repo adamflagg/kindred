@@ -30,7 +30,7 @@ describe('StatTile', () => {
     expect(tile.getAttribute('role')).toBe('button')
     expect(tile.tabIndex).toBe(0)
     expect(tile.className).toBe(
-      'card-box p-4 group cursor-pointer hover:border-primary/50 hover:bg-muted/30 transition-colors'
+      'card-box p-4 card-opens group cursor-pointer hover:bg-muted/30 transition-colors'
     )
     expect(tile.querySelector('svg.ml-auto')).not.toBeNull()
     fireEvent.keyDown(tile, { key: 'Enter' })

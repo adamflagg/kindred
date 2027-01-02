@@ -512,9 +512,8 @@
        that ships today: border-color + box-shadow are the :hover lift below,
        and background-color + opacity are what kindred#2528's drag-signal wash
        (bg-primary/20) and dim (opacity-40) animate through on this class.
-       Consumers that add their own `transition-all` utility (BunkCard,
-       ParseIntentCard, ProgramLandingPage) override this per-element and are
-       unaffected either way. */
+       Consumers that add their own `transition-all` utility (BunkCard)
+       override this per-element and are unaffected either way. */
     @apply transition-[border-color,box-shadow,background-color,opacity] duration-300 ease-out;
     box-shadow:
       0 1px 2px hsl(var(--shadow-color) / 0.06),
@@ -533,6 +532,12 @@
      kit/tokens.ts). The boards' cards, dialogs and menus keep .card-lodge. */
   .card-box {
     @apply bg-card border-border relative rounded-xl border;
+  }
+
+  /* The edge of a page box that opens something (CARD_OPENS). In this layer, so a border colour the box brings
+     itself wins over it. */
+  .card-opens:hover {
+    @apply border-primary/50;
   }
 
   /* Glow card — the house hover effect (docs/reference/ui-uplift.md).
@@ -565,8 +570,8 @@
     transition-property: box-shadow, opacity, --glow-fill;
   }
 
-  /* The border colour must stay clear so the border-box gradient shows —
-     including over `.card-lodge:hover`, which would otherwise paint it. */
+  /* The border colour must stay clear so the border-box gradient shows, also over
+     `.card-box`'s own border colour. */
   .glow-card,
   .glow-card:hover {
     border-color: transparent;
