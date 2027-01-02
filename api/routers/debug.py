@@ -1241,7 +1241,8 @@ async def get_pipeline_run_summary(
         pb.collection(DEBUG_PIPELINE_SUMMARY).get_list,
         page=page,
         per_page=per_page,
-        query_params={"filter": filter_str, "sort": "-final_confidence"},
+        # As `pb_read_all` orders ties: many rows share a confidence, and one at a page edge must not come back twice
+        query_params={"filter": filter_str, "sort": "-final_confidence,@rowid,id"},
     )
 
     items = [_pb_record_to_summary_item(r) for r in result.items]

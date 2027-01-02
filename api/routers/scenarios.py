@@ -57,14 +57,7 @@ logger = get_logger(__name__)
 
 router = APIRouter(prefix="/api/scenarios", tags=["scenarios"], route_class=PocketBaseRoute)
 
-# Every `get_full_list` call below pages through LIMIT/OFFSET without an
-# ORDER BY unless one is given, and SQLite may then return a different row
-# order per request -- a row past the first page can be skipped or
-# duplicated across pages. An average summer scenario alone holds more draft
-# rows than one page (the SDK's default is 100), so this is a live risk for a
-# session-scoped read here, not a
-# hypothetical. Same defect class `lodging_repository.py`'s own
-# `STABLE_SORT` documents; the record id is stable and indexed.
+# The order of a whole read whose order nothing shows. The record id is stable and indexed.
 STABLE_SORT = "id"
 
 

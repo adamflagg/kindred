@@ -339,6 +339,38 @@ async def test_each_read_asks_for_a_thousand_rows_in_an_order_that_ends_on_id(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("name", "placed", "placed_order"),
+    [
+        ("check bunking", "bunk_assignments", "person,session,bunk,@rowid,id"),
+        ("check a scenario", "bunk_assignments_draft", "@rowid,id"),
+    ],
+)
+async def test_check_bunking_gets_its_rows_in_the_order_it_always_did(
+    name: str, placed: str, placed_order: str, client: httpx.AsyncClient, serve: Any
+) -> None:
+    """The issues on the panel follow the order of the rows, so each read names the order SQLite gave it unasked."""
+    pb = serve(SummerPocketBase())
+    await READS[name](client, pb)
+    asked = {(table, params["sort"]) for table, params in pb.asked if params.get("expand") != "bunk,person,session"}
+    assert asked >= {
+        ("bunk_plans", "bunk,session,cm_id,@rowid,id"),
+        ("bunks", "cm_id,@rowid,id"),
+        ("attendees", "session,@rowid,id"),
+        ("persons", "cm_id,@rowid,id"),
+        ("bunk_requests", "session_id,@rowid,id"),
+        (placed, placed_order),
+    }
+
+
+@pytest.mark.asyncio
+async def test_a_page_of_a_runs_summary_orders_the_rows_that_tie(client: httpx.AsyncClient, serve: Any) -> None:
+    pb = serve(SummerPocketBase())
+    await READS["run summary"](client, pb)
+    assert [params["sort"] for _, params in pb.asked] == ["-final_confidence,@rowid,id"]
+
+
+@pytest.mark.asyncio
 async def test_nothing_waits_for_ever_with_one_slot_for_everything(
     client: httpx.AsyncClient, serve: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:

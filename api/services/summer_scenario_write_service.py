@@ -45,12 +45,7 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
-# Mirrors `api/routers/scenarios.py`'s own `STABLE_SORT` (and
-# `LodgingRepository`'s identically-named constant): every `get_full_list`
-# call below pages through LIMIT/OFFSET without an ORDER BY unless one is
-# given, and SQLite may then return a different row order per request -- a
-# row past the first page can be skipped or duplicated. The record id is
-# stable and indexed.
+# Mirrors `api/routers/scenarios.py`'s own `STABLE_SORT`. New rows are made in this order.
 STABLE_SORT = "id"
 
 

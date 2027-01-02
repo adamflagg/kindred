@@ -140,9 +140,16 @@ async def validate_bunking(
         # Use pre-built filter from SessionContext for relation fields
         session_relation_filter = ctx.session_pb_id_filter
 
+        # The order of the rows is the order of the issues on the panel, and decides between grades that tie. Each
+        # read sorts by the index SQLite walked while it had no sort, so Check Bunking says the same as before.
         # Fetch bunk plans for all related sessions (expand bunk relation)
         bunk_plans_data = await pb_read_all(
-            pb.collection(BUNK_PLANS), {"filter": f"({session_relation_filter}) && year = {ctx.year}", "expand": "bunk"}
+            pb.collection(BUNK_PLANS),
+            {
+                "filter": f"({session_relation_filter}) && year = {ctx.year}",
+                "expand": "bunk",
+                "sort": "bunk,session,cm_id",
+            },
         )
 
         # Extract unique bunk CampMinder IDs from expanded plans
@@ -158,7 +165,9 @@ async def validate_bunking(
         bunks_data = []
         if bunk_cm_ids:
             bunk_filter = " || ".join(f"cm_id = {cm_id}" for cm_id in bunk_cm_ids)
-            bunks_data = await pb_read_all(pb.collection(BUNKS), {"filter": f"({bunk_filter}) && year = {ctx.year}"})
+            bunks_data = await pb_read_all(
+                pb.collection(BUNKS), {"filter": f"({bunk_filter}) && year = {ctx.year}", "sort": "cm_id"}
+            )
 
         # Build bunk list from year-filtered query
         bunks = _build_validator_bunks(bunks_data)
@@ -170,6 +179,7 @@ async def validate_bunking(
             {
                 "filter": f"({session_relation_filter}) && year = {ctx.year} && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER}",
                 "expand": "session",
+                "sort": "session",
             },
         )
 
@@ -192,7 +202,9 @@ async def validate_bunking(
 
             async def fetch_person_chunk(chunk_ids: list[int]) -> list[Any]:
                 person_filter = " || ".join(f"cm_id = {cm_id}" for cm_id in chunk_ids)
-                return await pb_read_all(pb.collection(PERSONS), {"filter": f"({person_filter}) && year = {ctx.year}"})
+                return await pb_read_all(
+                    pb.collection(PERSONS), {"filter": f"({person_filter}) && year = {ctx.year}", "sort": "cm_id"}
+                )
 
             chunk_results = await asyncio.gather(*[fetch_person_chunk(chunk) for chunk in chunks])
 
@@ -236,14 +248,18 @@ async def validate_bunking(
             filter_str = (
                 f'scenario = "{pb_escape(request.scenario)}" && ({session_relation_filter}) && year = {ctx.year}'
             )
+            # A board with all-gender sessions was read in the order the rows were made, one without by camper
+            order = "person" if len(ctx.related_session_ids) == 1 else ""
             assignments_data = await pb_read_all(
-                pb.collection(BUNK_ASSIGNMENTS_DRAFT), {"filter": filter_str, "expand": "person,session,bunk"}
+                pb.collection(BUNK_ASSIGNMENTS_DRAFT),
+                {"filter": filter_str, "expand": "person,session,bunk", "sort": order},
             )
         else:
             # Query main assignments
             filter_str = f"({session_relation_filter}) && year = {ctx.year}"
             assignments_data = await pb_read_all(
-                pb.collection(BUNK_ASSIGNMENTS), {"filter": filter_str, "expand": "person,session,bunk"}
+                pb.collection(BUNK_ASSIGNMENTS),
+                {"filter": filter_str, "expand": "person,session,bunk", "sort": "person,session,bunk"},
             )
 
         assignments = []
@@ -288,7 +304,8 @@ async def validate_bunking(
         requests_data = await pb_read_all(
             pb.collection(BUNK_REQUESTS),
             {
-                "filter": f'({ctx.session_id_filter}) && year = {ctx.year} && status != "declined" && {NOT_MERGED_AWAY_FILTER}'
+                "filter": f'({ctx.session_id_filter}) && year = {ctx.year} && status != "declined" && {NOT_MERGED_AWAY_FILTER}',
+                "sort": "session_id",
             },
         )
 
