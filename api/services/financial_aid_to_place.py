@@ -414,7 +414,9 @@ def reclaw(season: Season, ledger: SeasonLedger, request_ids: Iterable[str]) -> 
         again = {request_id: season.priced[request_id]}
         if request_id in season.inputs:  # money placed on a cancelled session stands there, as the live read prices it
             inputs = {request_id: season.inputs[request_id]}
-            money_on_cancelled_sessions(ledger, inputs, again, document, season.requests, season.shares)
+            money_on_cancelled_sessions(
+                ledger, inputs, again, document, season.requests, season.shares, season.sessions
+            )
         priced = again[request_id]
         fresh = replace(priced, rounds=tuple(replace(v, clawed_back=False) for v in priced.rounds))
         scope = request_scope(season.requests[request_id], season.shares.get(request_id, ()))

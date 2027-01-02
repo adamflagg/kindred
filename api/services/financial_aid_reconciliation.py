@@ -707,12 +707,25 @@ def clawback_eligible(status: str, *, cancelled: bool) -> bool:
 def session_cancelled(request: RequestRecord, sessions: Mapping[int, SessionRow], rules: AidRules | None) -> bool:
     """The request's session (or an AG session's parent) was cancelled, as pricing reads it. CampMinder taking its
     money back is then a refund, with no repost to wait for, so the clawback reads it as on a cancelled request. Never an
-    unconfirmed duplicate's: staff still resolve the pair, and its money stays Posted meanwhile (`clawback_eligible`)."""
+    unconfirmed duplicate's: staff still resolve the pair, and its money stays Posted meanwhile (`clawback_eligible`).
+    With no approved rules nothing is priced, and the session's own mark, as it stands today, answers."""
     if request.status == STATUS_DUPLICATE_PENDING:
         return False
     session = sessions.get(request.session_cm_id)
+    if rules is None:
+        return session is not None and session.cancelled
     parent = session.parent_cm_id if session is not None and session.session_type == "ag" else 0
-    return rules is not None and session_not_running(rules, request.session_cm_id, parent or None)
+    return session_not_running(rules, request.session_cm_id, parent or None)
+
+
+def _may_be_hers(line: CampLine, request: PlaceableRequest, others: Collection[int]) -> bool:
+    """Whether a line no request takes can be this request's: neither CampMinder nor a staff placement names another
+    camper with a request (`others`), and it is for no other program. Go's own guess at a person counts for nothing;
+    its program does, as where a line finds its request (`_household_request`)."""
+    placed_on = line.attributed_person_cm_id if line.attribution_level == "override" else 0
+    if line.person_cm_id in others or placed_on in others:
+        return False
+    return line.program_family in ("", "other", request.program_family)
 
 
 def money_on_cancelled_sessions(
@@ -722,6 +735,7 @@ def money_on_cancelled_sessions(
     rules: AidRules | None,
     requests: Mapping[str, RequestRecord],
     shares: Mapping[str, Sequence[PayerShareRecord]],
+    sessions: Mapping[int, SessionRow],
     at: datetime | None = None,
 ) -> None:
     """Each request held because its session was cancelled, priced again knowing what CampMinder holds on it, in place:
@@ -730,7 +744,8 @@ def money_on_cancelled_sessions(
 
     Aid the office entered for the family, naming no child, is on the account too, and no request takes it until staff
     place it: it counts here until they do, or until CampMinder takes it back (owner, 423). Nobody knows yet whose it
-    is, so a sibling's may count as well. Only a line that names another camper with a request is left out."""
+    is, so a sibling's may count as well. Only a line that names another camper with a request, or another program, is
+    left out (`_may_be_hers`)."""
     asked = {request.person_cm_id for request in requests.values()} - {0}
     for request_id, item in items.items():
         if not any(hold.code == SESSION_NOT_RUNNING for hold in priced[request_id].holds):
@@ -738,7 +753,8 @@ def money_on_cancelled_sessions(
         request = requests[request_id]
         family = ledger.family_lines(request_scope(request, shares.get(request_id, ())))
         others = asked - {request.person_cm_id}
-        lines = (*ledger.lines(request_id), *(line for line in family if line.person_cm_id not in others))
+        hers = placeable(request, sessions, ())
+        lines = (*ledger.lines(request_id), *(line for line in family if _may_be_hers(line, hers, others)))
         items[request_id] = replace(
             item,
             in_campminder=_live_net(lines, at),

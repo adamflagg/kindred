@@ -296,6 +296,32 @@ async def test_aid_placed_on_a_sibling_stops_counting_for_her() -> None:
     assert _committed(await _season(store)) == Decimal(0)
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("program", "counts"), [("", True), ("other", True), ("summer", True), ("family_camp", False), ("quest", False)]
+)
+async def test_aid_entered_for_another_program_is_not_hers(program: str, counts: bool) -> None:
+    """It names no child, but its description says what it pays for, as where a line finds its request."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    store.camp_lines = [replace(seed_line(store, 9001, "1500", person=0), program_family=program)]
+    assert _committed(await _season(store)) == Decimal(1500 if counts else 0)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("level", "counts"), [("override", False), ("person", True)])
+async def test_aid_staff_placed_on_a_sibling_is_not_hers_once_his_request_is_gone(level: str, counts: bool) -> None:
+    """No request takes the line any more, but staff said whose it is. The sync's own guess is no such word."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    seed_request(store, "reqliam00000001", person=1000012, session=1000103, status="withdrawn")
+    line = seed_line(store, 9001, "1500", person=0)
+    store.camp_lines = [replace(line, attribution_level=level, attributed_person_cm_id=1000012)]
+    season = await _season(store)
+    assert [ln.transaction_cm_id for ln in season.ledger.family_lines([1000001])] == [9001]
+    assert _committed(season) == Decimal(1500 if counts else 0)
+
+
 # -- To reverse: from the day of the mark (owner, 423) ----------------------------------------------------------------
 
 
@@ -314,6 +340,16 @@ async def test_live_aid_on_a_cancelled_session_is_to_reverse_with_its_amount(hel
     assert "to_reverse" in row.queues
     assert "waiting_on_family" not in row.queues
     assert row.cancellation is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("marked", [False, True])
+async def test_live_aid_is_to_reverse_before_the_seasons_rules_are_approved_too(marked: bool) -> None:
+    """Nothing prices the season yet; the session's own mark says it was cancelled."""
+    store = _emma("1500")
+    store.sessions = [replace(s, cancelled=marked and s.cm_id == SESSION_2) for s in store.sessions]
+    (row,) = (await _service(store, FakeRules(None)).grid(YEAR)).rows
+    assert (row.to_reverse, row.reverse_amount) == (marked, 1500.0 if marked else None)
 
 
 @pytest.mark.asyncio
@@ -452,6 +488,23 @@ async def test_a_past_date_counts_aid_that_names_no_child_and_gives_no_reason_be
     for day in (date(2027, 5, 25), date(2027, 6, 5)):
         reasons.append((await service.past_season(YEAR, day)).cancellations[EMMA].reason)
     assert reasons == [None, "session_cancelled"]
+
+
+@pytest.mark.asyncio
+async def test_a_past_date_with_no_approved_rules_does_not_read_todays_mark() -> None:
+    """The marks as of a date come with its rules; the session's own mark says nothing about when."""
+
+    async def no_grants(year: int) -> list[RegisterRow]:
+        return []
+
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    log_seeded(store, SEEDED)
+    store.sessions = [replace(s, cancelled=s.cm_id == SESSION_2) for s in store.sessions]
+    store.enrollments = [EnrollmentState(1000011, 1000001, SESSION_2, 32, date(2027, 5, 20))]
+    service = FinancialAidDecisionsService(store, FakeRules(None), no_grants, clock=lambda: JUL1)
+    assert (await service.past_season(YEAR, date(2027, 5, 25))).cancellations[EMMA].reason is None
+    assert (await service.season(YEAR)).cancellations[EMMA].reason == "session_cancelled"
 
 
 @pytest.mark.asyncio

@@ -1922,8 +1922,9 @@ def _past_cancellations(
     """Decision 11: each request's cancellation as of `day`, built by the rule the past figures use, so 6(b)'s
     Appeals list (which reads the row's cancellation) agrees with Round 2 asks so far. CampMinder's first, dated by
     its latest cancelled registration on or before the day (`_cancelled_in_campminder`'s rule, under the record as
-    it stood then or as it is now); else Kindred's as recorded by then. As cancellations_by_request orders them. `called_off`: the requests whose session
-    was marked cancelled by then, for the reason that fills itself in (`reason_now`)."""
+    it stood then or as it is now); else Kindred's as recorded by then. As cancellations_by_request orders them.
+    `called_off`: the requests whose session was marked cancelled by then, for the reason that fills itself in
+    (`reason_now`)."""
     by_id = {s.cm_id: s for s in sessions}
     now = {r.id: r for r in today}
     out: dict[str, Cancellation] = {}
@@ -2609,7 +2610,7 @@ class FinancialAidDecisionsService:
             _posted_ids(rounds),
             splits=splits,
         )
-        money_on_cancelled_sessions(ledger, items, priced, document, by_request, shares_of)
+        money_on_cancelled_sessions(ledger, items, priced, document, by_request, shares_of, session_map)
         # CS-30: a grant the family had before its Round 1 offer, on no one, holds the offer. Priced once without it
         # (a $0 Round 1 has nothing to lower), then again for each request it holds; UNRELEASABLE, so no release lifts it.
         # A scenario priced as if nothing were posted still holds by the real posts (lead default 2026-12-17, the
@@ -3101,13 +3102,16 @@ class FinancialAidDecisionsService:
         # lines. Undated, still today's: a line's funder-type reclassification and Go's attribution.
         posted_unknown: frozenset[str] = frozenset()
         past_ledger: SeasonLedger | None = None
-        called_off = frozenset(rid for rid, r in requests.items() if session_cancelled(r, session_map, document))
+        # Only with rules: they carry the marks as of the date, where a session's own mark is today's.
+        called_off = frozenset(
+            rid for rid, r in requests.items() if document is not None and session_cancelled(r, session_map, document)
+        )
 
         def hold_offers(ledger: SeasonLedger) -> None:
             """CS-30, as live: the dated register's lines and the dated ledger's unplaced lines, live by then, hold
             the rebuilt requests, before the clawback reads them. A request that keeps 3c-1's figures is left out,
             and so is its post: the family's first post can only come later, so the hold errs toward holding."""
-            money_on_cancelled_sessions(ledger, items, priced, document, requests, shares_of, at)
+            money_on_cancelled_sessions(ledger, items, priced, document, requests, shares_of, session_map, at)
             offers = grant_offers(
                 [requests[rid] for rid in items], items, priced, rounds, in_kindred, session_map, document
             )

@@ -215,7 +215,8 @@ class UntickedMoneyOut(BaseModel):
     match: bool = False
 
 
-# The ten cancel reasons (D141's nine and "the camp cancelled the session"; api.services.financial_aid_cancellations.CancelReason; a test pins them equal).
+# The ten cancel reasons (D141's nine and "the camp cancelled the session";
+# api.services.financial_aid_cancellations.CancelReason; a test pins them equal).
 CancelReasonOut = Literal[
     "aid_not_enough",
     "medical",
