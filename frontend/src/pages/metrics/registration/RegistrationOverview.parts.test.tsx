@@ -179,11 +179,37 @@ describe('RegistrationOverview when the split and merged sessions could not be r
     return refetch
   }
 
-  it('keeps the page, says so over Session Details and asks again', () => {
+  it('keeps the page, says so over both session tables and asks again from either', () => {
     const refetch = fails(THREE)
     expect(enrolledCard()).toHaveTextContent('84')
-    fireEvent.click(within(screen.getByText(words)).getByRole('button', { name: 'Try again' }))
-    expect(refetch).toHaveBeenCalledOnce()
+    const lines = screen.getAllByText(words)
+    expect(lines).toHaveLength(2)
+    for (const line of lines) {
+      expect(line).toHaveTextContent('so no session is compared with 2025.')
+      fireEvent.click(within(line).getByRole('button', { name: 'Try again' }))
+    }
+    expect(refetch).toHaveBeenCalledTimes(2)
+    const upper = screen.getByText('Session Enrollment Comparison')
+    expect(lines[0]?.compareDocumentPosition(upper)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('neither table shows a change, NEW, GONE or a last-year figure for a session', () => {
+    fails(THREE)
+    const tables = [
+      screen.getByText('Session Enrollment Comparison').closest('.card-lodge') as HTMLElement,
+      screen.getByText('Total placements').closest('table') as HTMLElement,
+    ]
+    for (const table of tables) {
+      const rows = within(table).getAllByRole('row').slice(1)
+      const read = rows.map((r) =>
+        within(r)
+          .getAllByRole('cell')
+          .map((c) => c.textContent)
+      )
+      expect(read.map((r) => r.slice(-2))).toEqual(rows.map(() => ['—', '—']))
+      expect(read.map((r) => r[1])).toEqual(expect.arrayContaining(['48', '40']))
+      expect(table).not.toHaveTextContent(/NEW|GONE|not offered|89/)
+    }
   })
 
   it('is silent with nothing to compare', () => {

@@ -167,7 +167,7 @@ export function ComparisonSummaryTable({
                   : []
                 return row.skipChange
                   ? [
-                      `${row.name} (${row.note ?? ''})`,
+                      row.note ? `${row.name} (${row.note})` : row.name,
                       row.primaryValue,
                       null,
                       null,
@@ -301,7 +301,9 @@ export function ComparisonSummaryTable({
                     )}
                   </td>
                   <td className={`${LOOK.tdWrap} text-right ${changeClass}`}>
-                    {row.skipChange ? null : (
+                    {row.skipChange ? (
+                      !row.note && '—'
+                    ) : (
                       <span className="flex items-center justify-end gap-1">
                         {unmatched ? (
                           <Chip shape="pill" tone="stone">

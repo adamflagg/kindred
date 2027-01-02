@@ -365,6 +365,15 @@ export default function RegistrationOverview() {
     compareYear !== null && lineages.data
       ? { lineages: lineages.data, year: currentYear, priorYear: compareYear }
       : null
+  // Without the list of splits, merges and added sessions no session's own match is known, so none is compared
+  const pairsUnread =
+    compData !== undefined && linksSessions && !samePairs && sessionPairs.error != null
+  const pairsUnreadLine = pairsUnread && (
+    <FailedLine className="" onRetry={() => void sessionPairs.refetch()}>
+      Which sessions split, merged or were added since {compareYear} could not be loaded, so no
+      session is compared with {compareYear}.
+    </FailedLine>
+  )
   // Sessions both seasons ran, with nobody enrolled in one of them: rows at 0 for the two session tables alone
   const atZero =
     seasons && compData
@@ -375,7 +384,7 @@ export default function RegistrationOverview() {
     seasons && priorSessions
       ? buildSessionComparisonData(
           [...data.by_session, ...atZero.current],
-          priorSessions,
+          pairsUnread ? null : priorSessions,
           seasons,
           sessionDateLookup,
           sessionTypeLookup,
@@ -417,7 +426,9 @@ export default function RegistrationOverview() {
         ...(atCamp
           ? {
               campers: { primary: data.total_enrolled, compare: compData.total_enrolled },
-              sessionTableCompare: sessionTable.compareData.reduce((n, p) => n + p.value, 0),
+              sessionTableCompare: pairsUnread
+                ? undefined
+                : sessionTable.compareData.reduce((n, p) => n + p.value, 0),
             }
           : {}),
       }),
@@ -893,6 +904,7 @@ export default function RegistrationOverview() {
                 percentageLabel="Capacity"
               />
             </div>
+            {pairsUnreadLine}
             <ComparisonSummaryTable
               title="Session Enrollment Comparison"
               sortable
@@ -1123,13 +1135,7 @@ export default function RegistrationOverview() {
           </div>
         )}
 
-        {/* Without them each session below is set against one of last year's */}
-        {compData && linksSessions && !samePairs && sessionPairs.error && (
-          <FailedLine className="" onRetry={() => void sessionPairs.refetch()}>
-            Which sessions split, merged or were added since {compareYear} could not be loaded, so
-            Session Details compares each session with one of {compareYear}&apos;s.
-          </FailedLine>
-        )}
+        {pairsUnreadLine}
 
         {/* Session Details Table */}
         <Card className="overflow-hidden" tour="reg-overview-session-table">
@@ -1141,6 +1147,7 @@ export default function RegistrationOverview() {
             compareYear={compareYear}
             lineages={lineages.data}
             pairs={samePairs?.pairs}
+            pairsUnread={pairsUnread}
             run={sessionsRun}
             picked={
               selectedSessionCmId !== null && compData
