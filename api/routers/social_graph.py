@@ -199,10 +199,7 @@ async def get_session_social_graph(
         pre_scope_graph = graph
         if unit_slugs or bunk_codes:
             session_bunks_resp = await pb_read_all(pb.collection(BUNKS), {"filter": f"year = {year}"})
-            bunk_records = [
-                {"cm_id": b.cm_id, "name": b.name}  # type: ignore[attr-defined]
-                for b in session_bunks_resp
-            ]
+            bunk_records = [{"cm_id": b.cm_id, "name": b.name} for b in session_bunks_resp]
             in_scope_bunk_cm_ids = resolve_scope_bunk_ids(
                 units=unit_slugs,
                 bunk_codes=bunk_codes,

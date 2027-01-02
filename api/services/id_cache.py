@@ -48,7 +48,7 @@ class IDLookupCache:
 
         persons = await pb_read_all(self.pb.collection(PERSONS), {"filter": f"cm_id = {cm_id} && year = {self.year}"})
         if persons:
-            pb_id = persons[0].id
+            pb_id: str = persons[0].id
             self._person_cm_to_pb[cm_id] = pb_id
             self._person_pb_to_cm[pb_id] = cm_id
             return pb_id
@@ -61,7 +61,7 @@ class IDLookupCache:
 
         bunks = await pb_read_all(self.pb.collection(BUNKS), {"filter": f"cm_id = {cm_id} && year = {self.year}"})
         if bunks:
-            pb_id = bunks[0].id
+            pb_id: str = bunks[0].id
             self._bunk_cm_to_pb[cm_id] = pb_id
             self._bunk_pb_to_cm[pb_id] = cm_id
             return pb_id
@@ -76,7 +76,7 @@ class IDLookupCache:
             self.pb.collection(CAMP_SESSIONS), {"filter": f"cm_id = {cm_id} && year = {self.year}"}
         )
         if sessions:
-            pb_id = sessions[0].id
+            pb_id: str = sessions[0].id
             self._session_cm_to_pb[cm_id] = pb_id
             self._session_pb_to_cm[pb_id] = cm_id
             return pb_id
@@ -199,7 +199,7 @@ class IDLookupCache:
                 },
             )
             if plans:
-                pb_id = plans[0].id
+                pb_id: str = plans[0].id
                 self._bunk_plan_cache[cache_key] = pb_id
                 return pb_id
             else:

@@ -55,8 +55,22 @@ MAIN = _session("session00000001", SESSION, "main", 0)
 AG = _session("session00000002", AG_SESSION, "ag", SESSION)
 PILAR = _person("person000000001", CAMPER, "Pilar", "Birdsong")
 NELL = _person("person000000002", FRIEND, "Nell", "Alvarado")
-OAK = {"id": "cabin0000000001", "cm_id": CABIN, "year": YEAR, "name": "G-1", "gender": "F", "max_size": 12}
-ELM = {"id": "cabin0000000002", "cm_id": OTHER_CABIN, "year": YEAR, "name": "G-2", "gender": "F", "max_size": 12}
+OAK: dict[str, Any] = {
+    "id": "cabin0000000001",
+    "cm_id": CABIN,
+    "year": YEAR,
+    "name": "G-1",
+    "gender": "F",
+    "max_size": 12,
+}
+ELM: dict[str, Any] = {
+    "id": "cabin0000000002",
+    "cm_id": OTHER_CABIN,
+    "year": YEAR,
+    "name": "G-2",
+    "gender": "F",
+    "max_size": 12,
+}
 
 
 def _placed(row_id: str, person: dict[str, Any], bunk: dict[str, Any]) -> dict[str, Any]:
@@ -386,7 +400,7 @@ async def test_nothing_waits_for_ever_with_one_slot_for_everything(
 async def test_a_save_does_not_wait_behind_reads(client: httpx.AsyncClient, serve: Any) -> None:
     release = threading.Event()
     pb = serve(SummerPocketBase(release))
-    reads = [asyncio.create_task(READS["cabin's record id"](client, pb)) for _ in range(PB_READ_CONCURRENCY + 1)]
+    reads = [asyncio.ensure_future(READS["cabin's record id"](client, pb)) for _ in range(PB_READ_CONCURRENCY + 1)]
     try:
         async with asyncio.timeout(4):  # the reads give up waiting for `release` after five
             while pb.reading < PB_READ_CONCURRENCY:

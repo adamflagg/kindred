@@ -104,7 +104,7 @@ async def collect_bunk_cross_scope(
     bunk_name_by_cm_id: dict[int, str] = {}
     if cross_scope_node_ids:
         bunks_resp = await pb_read_all(pb.collection(BUNKS), {"filter": f"year = {year}"})
-        bunk_name_by_cm_id = {b.cm_id: b.name for b in bunks_resp}  # type: ignore[attr-defined]
+        bunk_name_by_cm_id = {b.cm_id: b.name for b in bunks_resp}
 
     ghosts: list[GhostNode] = []
     for node_id in cross_scope_node_ids:
