@@ -210,6 +210,7 @@ def test_nobody_else_decides_what_is_not_compared() -> None:
         "api/services/person_housing_rules.py",  # the last weekend somebody slept at camp
         "api/services/bunking_reads.py",  # the cabins campers had last season, for the board
         "api/services/data_fetcher.py",  # the same, for the solver
+        "api/services/financial_aid_past_seasons_service.py",  # a family's own past season shows no stay at a cancelled one
     }
     found = set()
     for path in sorted((REPO / "api").rglob("*.py")):
