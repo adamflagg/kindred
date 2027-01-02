@@ -7,7 +7,6 @@ This router handles:
 - Individual ego network generation
 """
 
-import asyncio
 from itertools import batched
 from typing import Annotated, Any
 
@@ -24,7 +23,6 @@ from bunking.logging_config import get_logger
 from bunking.rbac.dependencies import require_manage_for_scenario
 
 from ..constants.collections import BUNK_REQUESTS, BUNKS, PERSONS
-from ..constants.paging import PB_PAGE_SIZE
 from ..dependencies import graph_cache, pb
 from ..schemas import (
     BunkGraphMetrics,
@@ -35,6 +33,7 @@ from ..schemas import (
     SocialGraphResponse,
 )
 from ..services.camp_calendar import default_season_year
+from ..services.pb_read import pb_read, pb_read_all
 from ..services.session_utils import read_related_session_ids, refuse_cancelled_session
 from ..settings import get_settings
 
@@ -51,7 +50,7 @@ router = APIRouter(tags=["social-graph"], route_class=PocketBaseRoute)
 _PERSON_LABEL_FIELDS = "cm_id,first_name,last_name,grade,years_at_camp"
 
 
-def _fetch_person_labels(cm_ids: list[int], year: int) -> dict[int, Any]:
+async def _fetch_person_labels(cm_ids: list[int], year: int) -> dict[int, Any]:
     """This year's persons rows for the graph's nodes, keyed by cm_id.
 
     One read (per 100 ids, to keep the filter under the URL limit) instead of
@@ -59,15 +58,13 @@ def _fetch_person_labels(cm_ids: list[int], year: int) -> dict[int, Any]:
     request, cache hit included, so labelling a cached 356-camper graph cost
     356 sequential round trips. A node with no row is absent, and the caller
     labels it "Person <id>". A failed read raises, like the graph's own reads.
-
-    Synchronous: callers run it through asyncio.to_thread.
     """
     by_cm_id: dict[int, Any] = {}
     for chunk in batched(cm_ids, 100, strict=False):
         cm_id_filter = " || ".join(f"cm_id = {cm_id}" for cm_id in chunk)
-        persons = pb.collection(PERSONS).get_full_list(
-            batch=PB_PAGE_SIZE,
-            query_params={"filter": f"year = {year} && ({cm_id_filter})", "fields": _PERSON_LABEL_FIELDS},
+        persons = await pb_read_all(
+            pb.collection(PERSONS),
+            {"filter": f"year = {year} && ({cm_id_filter})", "fields": _PERSON_LABEL_FIELDS},
         )
         for person in persons:
             cm_id = getattr(person, "cm_id", None)
@@ -155,7 +152,7 @@ async def get_session_social_graph(
         else:
             # Check if session has any bunk requests first (bunk_requests uses session_id field).
             # A failed check is an error like any failed read of the graph, not "no requests".
-            requests_check = await asyncio.to_thread(
+            requests_check = await pb_read(
                 pb.collection(BUNK_REQUESTS).get_list,
                 1,
                 1,  # Just check if any exist
@@ -189,7 +186,7 @@ async def get_session_social_graph(
             # from bunk_assignments_draft when a scenario is active.
             # In a worker thread: the build is synchronous PocketBase + NetworkX
             # work, and on the event loop it would stall every other request.
-            graph = await asyncio.to_thread(builder.build_social_network, year, session_cm_id, scenario_id=scenario_id)
+            graph = await pb_read(builder.build_social_network, year, session_cm_id, scenario_id=scenario_id)
 
             # Cache under a scenario-scoped key so production and scenario
             # graphs are stored independently.
@@ -201,14 +198,8 @@ async def get_session_social_graph(
         cross_scope_node_ids: set[int] = set()
         pre_scope_graph = graph
         if unit_slugs or bunk_codes:
-            session_bunks_resp = await asyncio.to_thread(
-                pb.collection(BUNKS).get_full_list,
-                query_params={"filter": f"year = {year}"},
-            )
-            bunk_records = [
-                {"cm_id": b.cm_id, "name": b.name}  # type: ignore[attr-defined]
-                for b in session_bunks_resp
-            ]
+            session_bunks_resp = await pb_read_all(pb.collection(BUNKS), {"filter": f"year = {year}"})
+            bunk_records = [{"cm_id": b.cm_id, "name": b.name} for b in session_bunks_resp]
             in_scope_bunk_cm_ids = resolve_scope_bunk_ids(
                 units=unit_slugs,
                 bunk_codes=bunk_codes,
@@ -230,7 +221,7 @@ async def get_session_social_graph(
 
         # Convert to response format. Person details must be this year's row
         # to get the correct grade.
-        person_by_cm_id = await asyncio.to_thread(_fetch_person_labels, list(graph.nodes()), year)
+        person_by_cm_id = await _fetch_person_labels(list(graph.nodes()), year)
         nodes = []
         for node_id in graph.nodes():
             node_data = graph.nodes[node_id]
@@ -439,9 +430,7 @@ async def get_bunk_social_graph(
 
         # Get bunk details first
         try:
-            bunk = await asyncio.to_thread(
-                pb.collection(BUNKS).get_first_list_item, f"cm_id = {bunk_cm_id} && year = {year}"
-            )
+            bunk = await pb_read(pb.collection(BUNKS).get_first_list_item, f"cm_id = {bunk_cm_id} && year = {year}")
             bunk_name = bunk.name
         except Exception:
             bunk_name = f"Bunk {bunk_cm_id}"
@@ -463,7 +452,7 @@ async def get_bunk_social_graph(
             # Build bunk-specific graph with only request and sibling edges.
             # Pass scenario_id so membership is sourced from the scenario's
             # draft assignments when active.
-            bunk_graph = await asyncio.to_thread(
+            bunk_graph = await pb_read(
                 builder.build_bunk_graph,
                 year,
                 bunk_cm_id,
@@ -499,7 +488,7 @@ async def get_bunk_social_graph(
 
         # Convert nodes. Person details must be this year's row to get the
         # correct grade.
-        person_by_cm_id = await asyncio.to_thread(_fetch_person_labels, bunk_member_ids, year)
+        person_by_cm_id = await _fetch_person_labels(bunk_member_ids, year)
         nodes = []
         for node_id in bunk_graph.nodes():
             node_data = bunk_graph.nodes[node_id]

@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 from unittest.mock import Mock, patch
 
 import pytest
+from pocketbase.errors import ClientResponseError
 
 from pocketbase import PocketBase  # here, not in the test: conftest swaps in a mock while one runs
 
@@ -441,6 +442,17 @@ class TestDebugParseRepositoryClearAll:
         assert mock_collection.delete.call_count == 2
         mock_collection.delete.assert_any_call("debug_1")
         mock_collection.delete.assert_any_call("debug_2")
+
+    def test_clear_all_goes_on_past_a_record_somebody_else_just_deleted(
+        self, repository: DebugParseRepository, mock_pb_client: tuple[Mock, Mock]
+    ) -> None:
+        """Two people can clear at the same time: each clear runs in a thread of its own."""
+        _, mock_collection = mock_pb_client
+        mock_collection.get_list.side_effect = [Mock(items=[Mock(id="debug_1"), Mock(id="debug_2")]), Mock(items=[])]
+        mock_collection.delete.side_effect = [ClientResponseError("gone", status=404), True]
+
+        assert repository.clear_all() == 1
+        mock_collection.delete.assert_called_with("debug_2")
 
     def test_clear_all_returns_zero_when_empty(
         self, repository: DebugParseRepository, mock_pb_client: tuple[Mock, Mock]

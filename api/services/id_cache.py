@@ -4,8 +4,6 @@ ID Translation Cache Service.
 Provides efficient CM ID <-> PB ID translations with caching.
 """
 
-import asyncio
-
 from api.constants.collections import (
     ATTENDEES,
     BUNK_PLANS,
@@ -13,6 +11,7 @@ from api.constants.collections import (
     CAMP_SESSIONS,
     PERSONS,
 )
+from api.services.pb_read import pb_read, pb_read_all
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
 from api.utils.session_metrics import get_person_from_expand
@@ -47,12 +46,9 @@ class IDLookupCache:
         if cm_id in self._person_cm_to_pb:
             return self._person_cm_to_pb[cm_id]
 
-        persons = await asyncio.to_thread(
-            self.pb.collection(PERSONS).get_full_list,
-            query_params={"filter": f"cm_id = {cm_id} && year = {self.year}"},
-        )
+        persons = await pb_read_all(self.pb.collection(PERSONS), {"filter": f"cm_id = {cm_id} && year = {self.year}"})
         if persons:
-            pb_id = persons[0].id
+            pb_id: str = persons[0].id
             self._person_cm_to_pb[cm_id] = pb_id
             self._person_pb_to_cm[pb_id] = cm_id
             return pb_id
@@ -63,12 +59,9 @@ class IDLookupCache:
         if cm_id in self._bunk_cm_to_pb:
             return self._bunk_cm_to_pb[cm_id]
 
-        bunks = await asyncio.to_thread(
-            self.pb.collection(BUNKS).get_full_list,
-            query_params={"filter": f"cm_id = {cm_id} && year = {self.year}"},
-        )
+        bunks = await pb_read_all(self.pb.collection(BUNKS), {"filter": f"cm_id = {cm_id} && year = {self.year}"})
         if bunks:
-            pb_id = bunks[0].id
+            pb_id: str = bunks[0].id
             self._bunk_cm_to_pb[cm_id] = pb_id
             self._bunk_pb_to_cm[pb_id] = cm_id
             return pb_id
@@ -79,12 +72,11 @@ class IDLookupCache:
         if cm_id in self._session_cm_to_pb:
             return self._session_cm_to_pb[cm_id]
 
-        sessions = await asyncio.to_thread(
-            self.pb.collection(CAMP_SESSIONS).get_full_list,
-            query_params={"filter": f"cm_id = {cm_id} && year = {self.year}"},
+        sessions = await pb_read_all(
+            self.pb.collection(CAMP_SESSIONS), {"filter": f"cm_id = {cm_id} && year = {self.year}"}
         )
         if sessions:
-            pb_id = sessions[0].id
+            pb_id: str = sessions[0].id
             self._session_cm_to_pb[cm_id] = pb_id
             self._session_pb_to_cm[pb_id] = cm_id
             return pb_id
@@ -96,7 +88,7 @@ class IDLookupCache:
             return self._person_pb_to_cm[pb_id]
 
         try:
-            person = await asyncio.to_thread(self.pb.collection(PERSONS).get_one, pb_id)
+            person = await pb_read(self.pb.collection(PERSONS).get_one, pb_id)
             cm_id_val = getattr(person, "cm_id", None)
             if cm_id_val is None:
                 return None
@@ -113,7 +105,7 @@ class IDLookupCache:
             return self._bunk_pb_to_cm[pb_id]
 
         try:
-            bunk = await asyncio.to_thread(self.pb.collection(BUNKS).get_one, pb_id)
+            bunk = await pb_read(self.pb.collection(BUNKS).get_one, pb_id)
             cm_id_val = getattr(bunk, "cm_id", None)
             if cm_id_val is None:
                 return None
@@ -130,7 +122,7 @@ class IDLookupCache:
             return self._session_pb_to_cm[pb_id]
 
         try:
-            session = await asyncio.to_thread(self.pb.collection(CAMP_SESSIONS).get_one, pb_id)
+            session = await pb_read(self.pb.collection(CAMP_SESSIONS).get_one, pb_id)
             cm_id_val = getattr(session, "cm_id", None)
             if cm_id_val is None:
                 return None
@@ -144,9 +136,9 @@ class IDLookupCache:
     async def batch_load_persons(self, session_cm_id: int, year: int) -> None:
         """Pre-load person mappings for all attendees in a session."""
         try:
-            attendees = await asyncio.to_thread(
-                self.pb.collection(ATTENDEES).get_full_list,
-                query_params={
+            attendees = await pb_read_all(
+                self.pb.collection(ATTENDEES),
+                {
                     "filter": f"session.cm_id = {session_cm_id} && year = {year} && {LIVE_FILTER}",
                     "expand": "person",
                 },
@@ -163,9 +155,9 @@ class IDLookupCache:
     async def batch_load_bunks(self, session_cm_id: int, year: int) -> None:
         """Pre-load bunk mappings for all bunks in a session's bunk plans."""
         try:
-            bunk_plans = await asyncio.to_thread(
-                self.pb.collection(BUNK_PLANS).get_full_list,
-                query_params={"filter": f"session_cm_id = {session_cm_id} && year = {year}", "expand": "bunk"},
+            bunk_plans = await pb_read_all(
+                self.pb.collection(BUNK_PLANS),
+                {"filter": f"session_cm_id = {session_cm_id} && year = {year}", "expand": "bunk"},
             )
             for plan in bunk_plans:
                 if hasattr(plan, "expand") and plan.expand and "bunk" in plan.expand:
@@ -200,14 +192,14 @@ class IDLookupCache:
 
         # Look up the bunk_plan using PB IDs
         try:
-            plans = await asyncio.to_thread(
-                self.pb.collection(BUNK_PLANS).get_full_list,
-                query_params={
+            plans = await pb_read_all(
+                self.pb.collection(BUNK_PLANS),
+                {
                     "filter": f'bunk = "{pb_escape(bunk_pb_id)}" && session = "{pb_escape(session_pb_id)}" && year = {year}'
                 },
             )
             if plans:
-                pb_id = plans[0].id
+                pb_id: str = plans[0].id
                 self._bunk_plan_cache[cache_key] = pb_id
                 return pb_id
             else:

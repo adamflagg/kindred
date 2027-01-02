@@ -14,6 +14,7 @@ from itertools import batched
 from typing import Any
 
 from api.constants.collections import BUNK_ASSIGNMENTS, PERSONS
+from api.services.pb_read import pb_read_all
 from api.utils.cancelled import is_cancelled
 from api.utils.pb_filters import pb_escape
 from api.utils.session_metrics import get_person_from_expand, get_session_from_expand
@@ -24,7 +25,6 @@ from bunking.session_lineage import SessionLineages
 # terms come to about 3,000 characters, under PocketBase's 3,500-character
 # filter limit; `cm_id = N` terms are shorter.
 _PRIOR_YEAR_ID_CHUNK = 100
-_PRIOR_YEAR_BATCH = 1000
 
 
 async def fetch_prior_year_bunking(
@@ -51,12 +51,10 @@ async def fetch_prior_year_bunking(
         return []
 
     async def read(collection: str, terms: list[str], params: dict[str, Any]) -> list[Any]:
-        rows: list[Any] = await asyncio.to_thread(
-            pb_client.collection(collection).get_full_list,
-            batch=_PRIOR_YEAR_BATCH,
-            query_params={"filter": f"({' || '.join(terms)}) && year = {prior_year}", **params},
+        return await pb_read_all(
+            pb_client.collection(collection),
+            {"filter": f"({' || '.join(terms)}) && year = {prior_year}", **params},
         )
-        return rows
 
     person_reads = await asyncio.gather(
         *[

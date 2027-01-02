@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from fastapi import HTTPException
 
 from api.constants.collections import BUNK_ASSIGNMENTS_DRAFT, BUNK_PLANS, BUNKS, PERSONS, SAVED_SCENARIOS
-from api.constants.paging import PB_PAGE_SIZE
+from api.services.pb_read import pb_read, pb_read_all
 from api.utils.pb_filters import pb_escape
 from bunking.logging_config import get_logger
 from bunking.models import ScenarioAssignmentMove
@@ -76,7 +76,7 @@ class SummerAssignmentService:
 
         ``locked`` None leaves an existing row's lock alone and creates a row unlocked.
         """
-        await asyncio.to_thread(self.pb.collection(SAVED_SCENARIOS).get_one, scenario_id)
+        await pb_read(self.pb.collection(SAVED_SCENARIOS).get_one, scenario_id)
 
         session_pb_ids = await self._sessions(ctx, {move.session_cm_id for move in moves})
         people = await self._by_cm_id(PERSONS, "Person", [move.person_id for move in moves], ctx.year)
@@ -152,11 +152,7 @@ class SummerAssignmentService:
         found: dict[int, Any] = {}
         for chunk in batched(wanted, _ID_CHUNK, strict=False):
             terms = " || ".join(f"cm_id = {int(cm_id)}" for cm_id in chunk)
-            rows = await asyncio.to_thread(
-                self.pb.collection(collection).get_full_list,
-                batch=PB_PAGE_SIZE,
-                query_params={"filter": f"({terms}) && year = {year}"},
-            )
+            rows = await pb_read_all(self.pb.collection(collection), {"filter": f"({terms}) && year = {year}"})
             found |= {int(getattr(row, "cm_id", 0)): row for row in rows}
         for cm_id in wanted:
             if cm_id not in found:
@@ -173,22 +169,18 @@ class SummerAssignmentService:
         found: dict[str, dict[str, str]] = {}
         for chunk in batched(sorted(person_pb_ids), _ID_CHUNK, strict=False):
             terms = " || ".join(f'person = "{pb_escape(pb_id)}"' for pb_id in chunk)
-            rows = await asyncio.to_thread(
-                self.pb.collection(BUNK_ASSIGNMENTS_DRAFT).get_full_list,
-                batch=PB_PAGE_SIZE,
-                query_params={"filter": f'scenario = "{pb_escape(scenario_id)}" && ({terms}) && year = {year}'},
+            rows = await pb_read_all(
+                self.pb.collection(BUNK_ASSIGNMENTS_DRAFT),
+                {"filter": f'scenario = "{pb_escape(scenario_id)}" && ({terms}) && year = {year}'},
             )
             for row in rows:
                 found.setdefault(getattr(row, "person", ""), {})[getattr(row, "session", "")] = row.id
         return found
 
     async def _bunk_plan(self, bunk_cm_id: int, session_cm_id: int, bunk_name: str, year: int) -> str:
-        plans = await asyncio.to_thread(
-            self.pb.collection(BUNK_PLANS).get_full_list,
-            batch=PB_PAGE_SIZE,
-            query_params={
-                "filter": f"bunk.cm_id = {int(bunk_cm_id)} && session.cm_id = {int(session_cm_id)} && year = {year}"
-            },
+        plans = await pb_read_all(
+            self.pb.collection(BUNK_PLANS),
+            {"filter": f"bunk.cm_id = {int(bunk_cm_id)} && session.cm_id = {int(session_cm_id)} && year = {year}"},
         )
         if not plans:
             logger.warning(f"No bunk_plan found: bunk_cm_id={bunk_cm_id}, session_cm_id={session_cm_id}, year={year}")

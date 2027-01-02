@@ -12,6 +12,7 @@ for cores and contaminate walltime measurements.
 import asyncio
 from typing import Any
 
+from api.services.pb_read import pb_read
 from api.utils.pb_filters import pb_escape
 from bunking.config import current_settings
 from bunking.logging_config import get_logger
@@ -34,7 +35,7 @@ async def _mark_remaining(run_ids: list[str], start_idx: int, status: str, pb: A
 
     When ``pb`` is provided, the PocketBase row for each orphan is also
     updated so frontend refresh-recovery doesn't see stale 'pending' rows
-    after a cancel/crash. PB calls are wrapped in :func:`asyncio.to_thread`
+    after a cancel/crash. PB calls run in a thread,
     so the blocking SDK doesn't stall the event loop. PB errors are
     swallowed: this runs in cleanup paths and must not crash the orchestrator.
     """
@@ -46,9 +47,7 @@ async def _mark_remaining(run_ids: list[str], start_idx: int, status: str, pb: A
         if pb is None:
             continue
         try:
-            rec = await asyncio.to_thread(
-                pb.collection(SOLVER_RUNS).get_first_list_item, f'run_id = "{pb_escape(orphan)}"'
-            )
+            rec = await pb_read(pb.collection(SOLVER_RUNS).get_first_list_item, f'run_id = "{pb_escape(orphan)}"')
             await asyncio.to_thread(pb.collection(SOLVER_RUNS).update, rec.id, {"status": status})
         except Exception as e:
             logger.warning("Failed to sync orphan %s to PocketBase: %s", orphan, e)
@@ -83,7 +82,7 @@ async def run_sweep(
             raise ValueError("run_ids and time_budgets must be same length")
 
         try:
-            frozen_config = await asyncio.to_thread(current_settings)
+            frozen_config = await pb_read(current_settings)
         except Exception:
             await _mark_remaining(run_ids, 0, "failed", pb=pb)
             raise

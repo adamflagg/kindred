@@ -10,9 +10,9 @@ Source labels are pre-rendered at run time so historical rows survive
 scenario rename or deletion.
 """
 
-import asyncio
 from typing import Any
 
+from api.services.pb_read import pb_read
 from bunking.logging_config import get_logger
 from bunking.session_name import shown_name
 
@@ -29,7 +29,7 @@ async def _lookup_session_short_name(pb: Any, session_cm_id: int, year: int) -> 
     divergence is preferable to a failed run.
     """
     try:
-        record = await asyncio.to_thread(
+        record = await pb_read(
             pb.collection("camp_sessions").get_first_list_item,
             f"cm_id = {session_cm_id} && year = {year}",
         )

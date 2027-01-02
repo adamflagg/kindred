@@ -269,8 +269,13 @@ class DebugParseRepository:
                     break
 
                 for record in result.items:
-                    self.pb.collection(self.COLLECTION_NAME).delete(record.id)
-                    deleted_count += 1
+                    try:
+                        self.pb.collection(self.COLLECTION_NAME).delete(record.id)
+                        deleted_count += 1
+                    except ClientResponseError as e:
+                        # 404: somebody else deleted it since the read
+                        if e.status != 404:
+                            raise
 
             return deleted_count
         except Exception as e:

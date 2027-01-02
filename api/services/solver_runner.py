@@ -14,6 +14,7 @@ from typing import Any
 from fastapi import HTTPException
 from pocketbase.errors import ClientResponseError
 
+from api.services.pb_read import pb_read
 from api.utils.pb_error import pb_error_to_http
 from api.utils.pb_filters import pb_escape
 from bunking.config import ConfigLoader, current_settings, snapshot_config
@@ -50,7 +51,7 @@ async def _persist_run_record(
     """
     if sweep_id is not None:
         try:
-            existing = await asyncio.to_thread(
+            existing = await pb_read(
                 task_pb.collection(SOLVER_RUNS).get_first_list_item,
                 f'run_id = "{pb_escape(run_id)}"',
             )
@@ -79,7 +80,7 @@ async def resolve_session_relation(pb: PocketBase, session_cm_id: int, year: int
     Non-404 errors propagate so writes don't silently drop real failures.
     """
     try:
-        rec = await asyncio.to_thread(
+        rec = await pb_read(
             pb.collection(CAMP_SESSIONS).get_first_list_item,
             f"cm_id = {int(session_cm_id)} && year = {int(year)}",
         )
@@ -220,7 +221,7 @@ async def run_solver_task_v2(
         )
 
         # One copy for the whole run, and the record is of that copy: a setting saved while it solves is for the next.
-        config_service = frozen_config or await asyncio.to_thread(current_settings)
+        config_service = frozen_config or await pb_read(current_settings)
         minimal_details["config_snapshot"] = record_settings(config_service)
 
         # Run solver (main + AG sessions are automatically fetched together).

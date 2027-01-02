@@ -32,6 +32,7 @@ from api.services.financial_aid_intake_repository import FinancialAidIntakeRepos
 from api.services.financial_aid_intake_service import INTAKE_CLOSED_SEASON, FinancialAidIntakeService, IntakeReport
 from api.services.financial_aid_rules_service import AidRulesRepository, FinancialAidRulesService
 from api.services.geo_service import GeoService
+from api.services.pb_read import pb_read
 from api.services.season_facts_repository import SeasonFactsRepository
 from api.services.season_facts_rules import SeasonFactsRules
 from api.services.session_names_service import SessionNamesRepository, SessionNamesService
@@ -282,7 +283,7 @@ async def run_process_requests(
         )
 
         session_repo = SessionRepository(pb_client)
-        session_cm_ids = await asyncio.to_thread(session_repo.resolve_session_cm_ids, session, year)
+        session_cm_ids = await pb_read(session_repo.resolve_session_cm_ids, session, year)
 
         return await process_bunk_requests(
             data_source="database",
