@@ -51,7 +51,7 @@ describe('CreateRequestModal — always-mounted conversion (kindred#2538)', () =
     const { rerender } = renderModal({ isOpen: true })
     // The heading, not `getByText` — the footer's submit button carries the
     // same words, so a bare text query matches two nodes.
-    expect(screen.getByRole('heading', { name: 'Create Request' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Add a request' })).toBeInTheDocument()
 
     rerender(
       <CreateRequestModal sessionId={1000001} year={2026} onClose={vi.fn()} isOpen={false} />
@@ -59,14 +59,14 @@ describe('CreateRequestModal — always-mounted conversion (kindred#2538)', () =
 
     // Still painted on the close frame — this is the exit fade having
     // something to fade.
-    expect(screen.getByRole('heading', { name: 'Create Request' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Add a request' })).toBeInTheDocument()
 
     // ...and GONE once the leave finishes. Both halves are required: the
     // presence assertion alone passes vacuously against the unconverted
     // component, which hardcodes `isOpen={true}` and so ignores the prop
     // entirely and never unmounts at all.
     await waitFor(() =>
-      expect(screen.queryByRole('heading', { name: 'Create Request' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Add a request' })).not.toBeInTheDocument()
     )
   })
 
@@ -94,9 +94,9 @@ describe('CreateRequestModal — always-mounted conversion (kindred#2538)', () =
     const user = userEvent.setup()
     const { rerender } = renderModal({ isOpen: true, nonce: 1 })
 
-    const notes = await screen.findByLabelText(/Notes/i)
+    const notes = await screen.findByLabelText(/What they said/)
     await user.type(notes, 'draft that must not survive')
-    expect(screen.getByLabelText(/Notes/i)).toHaveValue('draft that must not survive')
+    expect(screen.getByLabelText(/What they said/)).toHaveValue('draft that must not survive')
 
     // Close and reopen with no `await` between the two rerenders, so the leave
     // is still in flight — the case a nonce exists for (kindred#2553 for why
@@ -120,16 +120,16 @@ describe('CreateRequestModal — always-mounted conversion (kindred#2538)', () =
       />
     )
 
-    expect(await screen.findByLabelText(/Notes/i)).toHaveValue('')
+    expect(await screen.findByLabelText(/What they said/)).toHaveValue('')
   })
 
   it('reopening clears the requester search rather than showing the abandoned one', async () => {
     const user = userEvent.setup()
     const { rerender } = renderModal({ isOpen: true, nonce: 1 })
 
-    const search = await screen.findByLabelText(/Requester/i)
+    const search = await screen.findByLabelText('Camper')
     await user.type(search, 'Rivera')
-    expect(screen.getByLabelText(/Requester/i)).toHaveValue('Rivera')
+    expect(screen.getByLabelText('Camper')).toHaveValue('Rivera')
 
     rerender(
       <CreateRequestModal
@@ -150,15 +150,15 @@ describe('CreateRequestModal — always-mounted conversion (kindred#2538)', () =
       />
     )
 
-    expect(await screen.findByLabelText(/Requester/i)).toHaveValue('')
+    expect(await screen.findByLabelText('Camper')).toHaveValue('')
   })
 
   it('reopening restores the default request type rather than the previously chosen one', async () => {
     const { rerender } = renderModal({ isOpen: true, nonce: 1 })
 
     await screen.findByText('Request Type')
-    await chooseAid('Request Type', 'Not Bunk With')
-    expect(aidPicked('Request Type')).toBe('Not Bunk With')
+    await chooseAid('Request Type', 'Apart')
+    expect(aidPicked('Request Type')).toBe('Apart')
 
     rerender(
       <CreateRequestModal
@@ -180,6 +180,6 @@ describe('CreateRequestModal — always-mounted conversion (kindred#2538)', () =
     )
 
     await screen.findByText('Request Type')
-    expect(aidPicked('Request Type')).toBe('Bunk With')
+    expect(aidPicked('Request Type')).toBe('Together')
   })
 })

@@ -43,7 +43,7 @@ const allGender = (one: ReturnType<typeof camper>) => ({
 })
 const onClose = vi.fn()
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-const dialog = (isOpen: boolean, nonce: number) => (
+const dialog = (isOpen: boolean, nonce: number, requesterCmId?: number) => (
   <QueryClientProvider client={client}>
     <CreateRequestModal
       sessionId={1000001}
@@ -51,10 +51,11 @@ const dialog = (isOpen: boolean, nonce: number) => (
       onClose={onClose}
       isOpen={isOpen}
       nonce={nonce}
+      requesterCmId={requesterCmId}
     />
   </QueryClientProvider>
 )
-let show: (isOpen: boolean, nonce: number) => void
+let show: (isOpen: boolean, nonce: number, requesterCmId?: number) => void
 
 beforeEach(() => {
   db.attendees = [
@@ -71,21 +72,18 @@ beforeEach(() => {
   onClose.mockReset()
   client.clear()
   const { rerender } = render(dialog(true, 1))
-  show = (isOpen, nonce) => rerender(dialog(isOpen, nonce))
+  show = (isOpen, nonce, requesterCmId) => rerender(dialog(isOpen, nonce, requesterCmId))
 })
 
-const FIELDS = { requester: 'Search for requester...', target: 'Search for target person...' }
+const FIELDS = { requester: 'Camper', target: 'Friend' }
 async function type(field: keyof typeof FIELDS, typed: string) {
-  fireEvent.change(await screen.findByPlaceholderText(FIELDS[field]), { target: { value: typed } })
+  fireEvent.change(await screen.findByLabelText(FIELDS[field]), { target: { value: typed } })
 }
 async function pick(field: keyof typeof FIELDS, typed: string, shown = typed) {
   await type(field, typed)
   fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${shown}`) }))
 }
-const submit = () =>
-  fireEvent.click(
-    screen.getAllByRole('button', { name: 'Create Request' }).find((b) => b.tagName === 'BUTTON')!
-  )
+const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Add a request' }))
 
 describe('the searches', () => {
   it.each(['Theodore Winterbourne', 'teddy winterbourne'])(
@@ -117,10 +115,71 @@ describe('what is saved', () => {
         session_id: 1000003,
         requester_id: 3,
         requestee_id: 4,
-        original_text: 'Manually created Bunk With request',
       })
     )
     expect(db.asked.mock.calls[0]?.[0]).toContain('session_id = 1000003')
+  })
+})
+
+describe('what the family said', () => {
+  const save = async () => {
+    await pick('requester', 'Theodore Winterbourne', 'Theodore')
+    await pick('target', 'Vikram Igwe')
+    submit()
+    await waitFor(() => expect(db.create).toHaveBeenCalledTimes(1))
+    return db.create.mock.calls[0]?.[0] as Record<string, unknown>
+  }
+  it('is saved as their words, not as a note of Kindred', async () => {
+    fireEvent.change(await screen.findByLabelText('What they said (optional)'), {
+      target: { value: '  Mom called, they were bunkmates at school  ' },
+    })
+    const saved = await save()
+    expect(saved).toMatchObject({
+      source_field: 'manual',
+      status: 'resolved',
+      original_text: 'Mom called, they were bunkmates at school',
+    })
+    expect(saved).not.toHaveProperty('parse_notes')
+  })
+  it('stays empty when staff write nothing, never a made-up sentence', async () => {
+    const saved = await save()
+    expect(saved).toMatchObject({ original_text: '' })
+    expect(saved).not.toHaveProperty('parse_notes')
+  })
+})
+
+describe('the window', () => {
+  it('has the tinted head of the kit, with the same words as its button', async () => {
+    const head = screen.getByTestId('dialog-head')
+    expect(within(head).getByRole('heading')).toHaveTextContent('Add a request')
+    expect(head).toHaveTextContent('For what a family tells you. It counts like their form.')
+    expect(screen.getByRole('button', { name: 'Add a request' })).toBeInTheDocument()
+  })
+  it('closes the names on a pick, and lets go of the camper when the name is typed over', async () => {
+    await pick('requester', 'Theodore Winterbourne', 'Theodore')
+    await pick('target', 'Vikram Igwe')
+    expect(screen.queryByRole('button', { name: /^Vikram/ })).toBeNull()
+    expect(screen.queryByText(/^Selected/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Add a request' })).toBeEnabled()
+    await type('target', 'Marl')
+    expect(screen.getByRole('button', { name: 'Add a request' })).toBeDisabled()
+  })
+  it('asks who to keep apart from', async () => {
+    await screen.findByLabelText('Friend')
+    await chooseAid('Request Type', 'Apart')
+    expect(await screen.findByLabelText('Apart from')).toBeInTheDocument()
+  })
+  it('opens with the camper it was opened from, and the cursor in Friend', async () => {
+    show(false, 1)
+    show(true, 2, 2)
+    expect(await screen.findByLabelText('Camper')).toHaveValue('Vikram Igwe')
+    await waitFor(() => expect(screen.getByLabelText('Friend')).toHaveFocus())
+    await pick('target', 'Theodore Winterbourne', 'Theodore')
+    submit()
+    await waitFor(() => expect(db.create).toHaveBeenCalledTimes(1))
+    expect(db.create).toHaveBeenCalledWith(
+      expect.objectContaining({ requester_id: 2, requestee_id: 1 })
+    )
   })
 })
 
@@ -128,8 +187,8 @@ describe('the request type', () => {
   it('keeps the picked camper when staff pick the type it already has', async () => {
     await pick('requester', 'Theodore Winterbourne', 'Theodore')
     await pick('target', 'Vikram Igwe')
-    await chooseAid('Request Type', 'Bunk With')
-    expect(screen.getByText('Selected: Vikram Igwe')).toBeInTheDocument()
+    await chooseAid('Request Type', 'Together')
+    expect(screen.getByLabelText('Friend')).toHaveValue('Vikram Igwe')
   })
 })
 
@@ -151,7 +210,7 @@ describe('a camper asked for twice', () => {
     fireEvent.click(box.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByText('Conflict Detected')).toBeNull()
     expect(onClose).not.toHaveBeenCalled()
-    expect(screen.getByText('Selected: Vikram Igwe')).toBeInTheDocument()
+    expect(screen.getByLabelText('Friend')).toHaveValue('Vikram Igwe')
   })
 
   it("is saved at once when the other one is staff's: each keeps its own", async () => {

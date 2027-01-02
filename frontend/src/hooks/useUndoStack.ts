@@ -1,9 +1,9 @@
 /**
  * useUndoStack Hook
  *
- * Client-only in-session undo stack for request actions (approve / decline).
+ * Client-only in-session undo stack for request actions: every step staff take on the Requests page.
  *
- * - Capacity: 3 entries. Pushing a 4th drops the oldest.
+ * - Capacity: 10 entries. Pushing an 11th drops the oldest.
  * - Entries are React state — the stack clears on page refresh (by design).
  * - Each entry captures an `inverse` function that, when called, reverts
  *   the action on the server (e.g. PATCH status back to 'pending').
@@ -24,7 +24,7 @@ export interface UndoEntry {
 }
 
 export interface UseUndoStackResult {
-  /** Push a new entry onto the stack (oldest drops off at capacity > 3). */
+  /** Push a new entry onto the stack (the oldest drops off when it is full). */
   push: (entry: UndoEntry) => void
   /** Pop and return the top entry (LIFO). Returns undefined if empty. */
   pop: () => UndoEntry | undefined
@@ -38,7 +38,7 @@ export interface UseUndoStackResult {
   canUndo: boolean
 }
 
-const MAX_STACK_SIZE = 3
+const MAX_STACK_SIZE = 10
 
 export function useUndoStack(): UseUndoStackResult {
   // The ref is the source of truth for synchronous reads (pop must return

@@ -274,7 +274,7 @@ export function awayWords(id: number, book: Book): string {
 
 // ── The question one request asks ────────────────────────────────────────
 export type Kind = 'who' | 'sure' | 'age' | 'changed'
-export const KINDS: readonly { value: Kind; label: string }[] = [
+export const KINDS: ReadonlyArray<{ value: Kind; label: string }> = [
   { value: 'who', label: 'Who is meant?' },
   { value: 'sure', label: 'The right camper?' },
   { value: 'age', label: 'Older or younger kids?' },
@@ -476,7 +476,7 @@ export function kindredSays(r: Req): { sure: string; note: string } | undefined 
 
 // ── The lists ────────────────────────────────────────────────────────────
 /** Every word typed starts a name of the camper or of the friend, so two names find a pair. */
-export function isFound(typed: string, ...who: (Person | undefined)[]): boolean {
+export function isFound(typed: string, ...who: Array<Person | undefined>): boolean {
   const names = who.flatMap((p) =>
     p
       ? [p.first_name, p.last_name, p.preferred_name].flatMap((n) => [

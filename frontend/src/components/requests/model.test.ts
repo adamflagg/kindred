@@ -104,7 +104,7 @@ describe('a camper Kindred found, but not for sure', () => {
     expect(sure({ requested_person_name: 'camille yilmaz' }).title).toBe(
       'Greta Nakagawa asked for Camille Yilmaz. The right camper?'
     )
-    expect(sure({ request_type: 'not_bunk_with' as Req['request_type'] }).title).toBe(
+    expect(sure({ request_type: 'not_bunk_with' }).title).toBe(
       'Keep Greta Nakagawa apart from Camille Yilmaz?'
     )
   })

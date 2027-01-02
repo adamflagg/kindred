@@ -15,11 +15,11 @@ const SOURCE_FIELD_LABELS: Record<string, string> = {
   // DB wire values (SourceField constants)
   bunk_request_form: 'Bunk Request Form',
   staff_not_bunk_with: 'Do NOT Share Bunk With',
-  manual: 'Family told us', // typed in by hand, with the Requests tab's Create button
+  manual: 'Family told us', // typed in by hand, in the window "Add a request"
   // Shared keys (same in both contexts)
   bunking_notes: 'Bunking Notes',
   internal_notes: 'Internal Notes',
-  socialize_with: 'Social With Checkbox',
+  socialize_with: 'Age dropdown',
 }
 
 export function formatSourceField(field: string): string {

@@ -137,6 +137,14 @@ export const queryKeys = {
   // automatically invalidates the tab-badge count without additional call sites.
   bunkRequestsCount: (selectedSession: string, year: number, ...rest: unknown[]) =>
     ['bunk-requests', 'count', selectedSession, year, ...rest] as const,
+  // The Requests tab's list: every live request of a session and the all-gender ones under it.
+  sessionRequests: (sessionCmIds: readonly number[], year: number) =>
+    ['bunk-requests', 'session', sessionCmIds, year] as const,
+  // Where the friends are who are asked for but not enrolled in that session.
+  friendPlaces: (sessionCmIds: readonly number[], year: number, friendCmIds: readonly number[]) =>
+    ['friend-places', sessionCmIds, year, friendCmIds] as const,
+  lastYearCabins: (sessionCmId: number, year: number, camperCmIds: readonly number[]) =>
+    ['last-year-cabins', sessionCmId, year, camperCmIds] as const,
   // Solver/movement status derived from bunk requests (no parameters — global flag).
   bunkRequestStatus: () => ['bunk-request-status'] as const,
 
@@ -702,6 +710,8 @@ export const queryKeys = {
   // source linkages. Pass `includeSourceLinks: true` to invalidate these.
   sourceLinksPrefix: () => ['source-links'] as const,
   expandedSourceLinksPrefix: () => ['expanded-source-links'] as const,
+  /** The answers a joined request came from, with their words. */
+  expandedSourceLinks: (requestId: string) => ['expanded-source-links', requestId] as const,
   /** What is merged into one request: the Split window's list. */
   absorbedRequests: (requestId: string | undefined) => ['absorbed-requests', requestId] as const,
   /** The link to its own answer. Under the same prefix: a merge or a split changes both. */
