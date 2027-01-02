@@ -405,13 +405,29 @@ describe("a request filed for the camper's other session", () => {
     await waitFor(() => expect(screen.getAllByText('Unmet')).toHaveLength(1))
   })
 
-  it('is listed without a mark also when that session was cancelled, which the board does not read', async () => {
+  it('is listed without a mark also when no read knows that session', async () => {
     world.sessions = [SESSION_2, AG_2]
     enrol(SESSION_2)
     world.requests = [friendRequest('here', 1002), friendRequest('there', 1003)]
     openPanel(onBoard)
     expect(await screen.findAllByText('Emma Johnson')).toHaveLength(2)
     await waitFor(() => expect(screen.getAllByText('Unmet')).toHaveLength(1))
+  })
+
+  it('is neither listed nor counted while that session is marked cancelled', async () => {
+    enrol(SESSION_2)
+    world.requests = [friendRequest('here', 1002), friendRequest('there', 1003)]
+    world.sessions = [SESSION_2, AG_2, { ...SESSION_3, cancelled_at: '2026-05-01 19:00:00.000Z' }]
+    const { unmount } = openPanel(onBoard)
+    const count = () => screen.getByRole('button', { name: /Bunking Preferences/ }).textContent
+    expect(await screen.findAllByText('Emma Johnson')).toHaveLength(1)
+    expect(count()).toContain('1')
+    unmount()
+
+    world.sessions = [SESSION_2, AG_2, { ...SESSION_3, cancelled_at: '' }]
+    openPanel(onBoard)
+    expect(await screen.findAllByText('Emma Johnson')).toHaveLength(2)
+    expect(count()).toContain('2')
   })
 
   it("is marked when it is the board's own all-gender session", async () => {

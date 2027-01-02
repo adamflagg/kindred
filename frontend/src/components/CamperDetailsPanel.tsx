@@ -52,6 +52,7 @@ import {
 } from '../utils/satisfactionLookup'
 import type { RequestBucket, SatisfactionEntry } from '../types/satisfaction'
 import type { EnhancedBunkRequest } from '../hooks/camper/useAllBunkRequests'
+import { fetchCamperRequests } from '../hooks/camper/fetchCamperRequests'
 import { useOriginalBunkData } from '../hooks/camper/useOriginalBunkData'
 import { fetchParentMainSessions } from '../hooks/camper/fetchCamperJourney'
 import { useCamperJourney } from '../hooks/camper/useCamperJourney'
@@ -99,7 +100,6 @@ import { LoadError, FailedLine } from '../kit/QueryGuard'
 import { useRetryFailedReads } from '../hooks/useRetryFailedReads'
 import { EmptyPanel, LoadingBlock, StateLine } from '../kit/States'
 import { RUNNING_FILTER } from '../utils/cancelled'
-import { NOT_MERGED_AWAY } from '../utils/bunkRequestFilters'
 import { calledFullName, calledName } from '../utils/nickname'
 
 // Panel-augmented bunk request: extends the PB `BunkRequestsResponse` (the
@@ -633,10 +633,8 @@ export default function CamperDetailsPanel({
 
       // Panel surfaces only resolved rows. Pending (e.g. SAME_AGE
       // staff-review) and declined rows are shown via RequestReviewPanel.
-      const filter = `requester_id = ${camper.person_cm_id} && year = ${currentYear} && status = "resolved" && ${NOT_MERGED_AWAY}`
-      const requests = await pb.collection('bunk_requests').getFullList<BunkRequestsResponse>({
-        filter,
-        sort: '-is_first_requested,request_type',
+      const requests = await fetchCamperRequests(camper.person_cm_id, currentYear, {
+        resolvedOnly: true,
       })
 
       const requestedPersonCmIds = new Set<number>()
@@ -844,7 +842,7 @@ export default function CamperDetailsPanel({
   //
   // A request filed for the camper's other session gets no mark: this board does not hold that session's cabins, and
   // the server answers only for its own. Its all-gender sessions are on it, and an all-gender one without a stored main
-  // session (the board finds those by name) is judged here. A session the read does not have was cancelled: no mark.
+  // session (the board finds those by name) is judged here. A session the read does not have gets none either.
   const { data: yearSessions } = useQuery({
     ...boardYearSessionsQuery(currentYear),
     enabled: hasClientView && bunkRequests.some((r) => r.session_id !== openedFromSessionCmId),

@@ -9,8 +9,9 @@ import type { BunkRequestsResponse } from '../types/pocketbase-types'
 const mockGetFullList = vi.fn()
 vi.mock('../lib/pocketbase', () => ({
   pb: {
-    collection: vi.fn(() => ({
-      getFullList: mockGetFullList,
+    // No session is marked cancelled here; the tests below answer for the requests and the names.
+    collection: vi.fn((name: string) => ({
+      getFullList: name === 'camp_sessions' ? () => Promise.resolve([]) : mockGetFullList,
     })),
   },
 }))

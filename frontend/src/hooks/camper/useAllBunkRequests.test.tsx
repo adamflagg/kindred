@@ -51,12 +51,15 @@ describe('useAllBunkRequests', () => {
     expect(asked.filter).not.toContain('status')
   })
 
-  it.each(['bunk_requests', 'persons'])('reports a failed %s read', async (collection) => {
-    down.collection = collection
-    const { result } = renderHook(() => useAllBunkRequests(1000001, 2026), { wrapper })
-    await waitFor(() => {
-      expect(result.current.isLoading).toBe(false)
-    })
-    expect(result.current.error?.message).toBe('read timed out')
-  })
+  it.each(['bunk_requests', 'camp_sessions', 'persons'])(
+    'reports a failed %s read',
+    async (collection) => {
+      down.collection = collection
+      const { result } = renderHook(() => useAllBunkRequests(1000001, 2026), { wrapper })
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false)
+      })
+      expect(result.current.error?.message).toBe('read timed out')
+    }
+  )
 })
