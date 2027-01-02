@@ -1015,9 +1015,7 @@ describe("last year's fees, once ticked", () => {
       [1002, 6800],
       [5001, 1500],
       [5002, 1500],
-      [7002, 900],
-      // What the card's box shows: the first session's own fee, not the one copied beside it.
-      [7003, 950],
+      // Nothing for B*Mitzvah: its box shows this year's fee. The next Save gives that to 7002 and 7003.
     ])
     expect(document.body.textContent).not.toContain('Marked')
   })
@@ -1047,8 +1045,111 @@ describe("last year's fees, once ticked", () => {
     expect(pricePuts()[0]?.map((p) => [p.cm_id, p.price])).toEqual([
       [1001, 3400],
       [1002, 6800],
-      [7002, 900],
     ])
+  })
+
+  it("give a session marked cancelled the whole-dollar fee copied into its empty box, never last year's cents", async () => {
+    backend.sessions = [
+      ...SESSIONS,
+      ...bothYears(7001, 'B*Mitzvah Year 1', 'bmitzvah'),
+      ...bothYears(7002, 'B*Mitzvah Year 2', 'bmitzvah'),
+      session(2026, 7003, 'B*Mitzvah Year 3', 'bmitzvah', { cancelled_at: MARKED_AT }),
+    ]
+    facts({ previous: [...LAST_FEES, factsPrice(7001, 900.5), factsPrice(7002, 900)] })
+    await copyFees()
+    expect(pricePuts()[0]?.map((p) => [p.cm_id, p.price])).toEqual([
+      [1001, 3400],
+      [1002, 6800],
+      [7002, 900],
+      [7003, 900],
+    ])
+  })
+
+  // SCIT, TLI and B*Mitzvah each have one fee box for all their sessions. What it shows is what Copy reads: a session
+  // with no fee yet, behind a box with this year's, took last year's, and if it came first the next Save spread it.
+  describe('behind one shared box', () => {
+    const shared = (type: string, name: string) => {
+      const on = (year: number, cm_id: number, day: string) =>
+        session(year, cm_id, `${name} ${String(cm_id)}`, type, {
+          start_date: `${String(year)}-06-${day}`,
+        })
+      backend.sessions = [
+        ...SESSIONS,
+        ...[2025, 2026].flatMap((year) => [on(year, 6001, '10'), on(year, 6002, '12')]),
+      ]
+    }
+    const LAST = [...LAST_FEES, factsPrice(6001, 900), factsPrice(6002, 900)]
+    const sent = (put: number) => pricePuts()[put]?.map((p) => [p.cm_id, p.price])
+
+    it.each([
+      ['scit', 'SCIT Fee'],
+      ['tli', 'TLI Fee'],
+      ['bmitzvah', /^B\*Mitzvah Fee$/],
+    ])("%s: this year's fee stays when the first session has none yet", async (type, feeBox) => {
+      shared(type, 'Program')
+      facts({ previous: LAST, current: [factsPrice(6002, 950)] })
+      await copyFees()
+      expect(sent(0)).toEqual([
+        [1001, 3400],
+        [1002, 6800],
+      ])
+      expect(await findBox(feeBox)).toHaveValue('950')
+      // The card's own Save then gives the session without a fee this year's.
+      await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
+      await waitFor(() => expect(pricePuts()).toHaveLength(2))
+      expect(sent(1)).toEqual([[6001, 950]])
+    })
+
+    it('counts every session of a filled box as already set', async () => {
+      shared('bmitzvah', 'Program')
+      facts({ previous: LAST, current: [factsPrice(6002, 950)] })
+      const { user } = await openDetails()
+      expect(screen.getByText('2 sessions, at 2025 amounts · 2 already set')).toBeInTheDocument()
+      await user.click(tick(FEES))
+      const row = screen.getByRole('cell', { name: 'Program 6001' }).closest('tr') as HTMLElement
+      expect(within(row).getByText('already set')).toBeInTheDocument()
+    })
+
+    it("does not list last year's cents for a session whose box is filled", async () => {
+      shared('bmitzvah', 'Program')
+      facts({
+        previous: [...LAST_FEES, factsPrice(6001, 900.5)],
+        current: [factsPrice(6002, 950)],
+      })
+      const { user } = await open()
+      await copyButton()
+      await user.click(tick(FEES))
+      expect(screen.queryByText(/had cents/)).toBeNull()
+    })
+
+    it('fills every session when the box has no fee', async () => {
+      shared('tli', 'Program')
+      facts({ previous: LAST })
+      await copyFees()
+      expect(sent(0)).toEqual([
+        [1001, 3400],
+        [1002, 6800],
+        [6001, 900],
+        [6002, 900],
+      ])
+    })
+
+    it('a SCIT session outside the summer has its own box, so the shared one does not stop it', async () => {
+      shared('scit', 'Program')
+      const fall = (year: number) =>
+        session(year, 6003, 'Program 6003', 'scit', {
+          start_date: `${String(year)}-10-01`,
+          end_date: `${String(year)}-10-03`,
+        })
+      backend.sessions = [...backend.sessions, fall(2025), fall(2026)]
+      facts({ previous: [...LAST, factsPrice(6003, 200)], current: [factsPrice(6002, 950)] })
+      await copyFees()
+      expect(sent(0)).toEqual([
+        [1001, 3400],
+        [1002, 6800],
+        [6003, 200],
+      ])
+    })
   })
 
   it("follow a renamed weekend's lineage, never a name", async () => {

@@ -160,7 +160,7 @@ const hasGrades = (section: RegistrationSection) =>
 const holdsAFee = (p: FactsPrice | undefined) =>
   p !== undefined && FEE_FIELDS.some((f) => p[f] !== null)
 
-export const isWholeFee = (value: number | string | null): value is number =>
+const isWholeFee = (value: number | string | null): value is number =>
   typeof value === 'number' && value > 0 && Number.isInteger(value)
 
 // ---------------------------------------------------------------------------

@@ -29,7 +29,13 @@ import {
   type PopulatePreview,
   type SessionData,
 } from '../populateUtils'
-import { FEE_FIELDS, adultRegWeekends, buildRows, isWholeFee, setupNames } from './seasonSetupModel'
+import {
+  FEE_FIELDS,
+  adultRegWeekends,
+  buildRows,
+  setupNames,
+  type SetupRow,
+} from './seasonSetupModel'
 import { refreshConfigReads } from './useSeasonSetup'
 
 export const COPY_GROUPS = ['dates', 'grades', 'caps', 'goals', 'fees'] as const
@@ -118,6 +124,17 @@ interface SeasonReads {
   facts: SeasonFacts
 }
 
+/** The card's rows with their fees: they say which sessions share one box. */
+function feeRows(year: number, sessions: readonly CopySession[], facts: SeasonFacts): SetupRow[] {
+  const holders = new Set(facts.prices.filter((p) => p.placeholder).map((p) => p.cm_id))
+  const window = getSummerWindow([...sessions])
+  const season = sortSessionsByDate(liveOnly(sessions).filter((s) => !holders.has(s.cm_id))).map(
+    (s) => ({ ...s, section: registrationSection(s, window), parent_id: s.parent_id ?? null })
+  )
+  const marked = season.filter((s) => isCancelled(s.cancelled_at))
+  return buildRows(runningOnly(season), [], [], facts, year, marked)
+}
+
 /** What last year holds, and which of it this year has already. */
 function previewOf(
   year: number,
@@ -158,6 +175,11 @@ function previewOf(
       matches: matchSessions(feeTargets, last.sessions, lineages),
       previous: last.facts.prices,
       current: now.facts.prices,
+      boxIsSet: new Set(
+        feeRows(year, now.sessions, now.facts)
+          .filter((row) => row.memberPrices.some((p) => p !== null))
+          .flatMap((row) => row.priceCmIds)
+      ),
       locked: now.facts.locked,
     }
   )
@@ -174,18 +196,10 @@ function cancelledFees(
   copied: readonly SessionPriceChange[]
 ): SessionPriceChange[] {
   const copiedFee = new Map(copied.map((p) => [p.cm_id, p.price]))
-  const holders = new Set(facts.prices.filter((p) => p.placeholder).map((p) => p.cm_id))
-  const window = getSummerWindow([...sessions])
-  const season = sortSessionsByDate(liveOnly(sessions).filter((s) => !holders.has(s.cm_id))).map(
-    (s) => ({ ...s, section: registrationSection(s, window), parent_id: s.parent_id ?? null })
-  )
-  const marked = season.filter((s) => isCancelled(s.cancelled_at))
-  return buildRows(runningOnly(season), [], [], facts, year, marked).flatMap((row) => {
-    if (!row.priceCmIds.some((id) => copiedFee.has(id))) return []
-    const now = row.priceCmIds.map((id, i) => row.memberPrices[i] ?? copiedFee.get(id) ?? null)
-    const price = now.find((p) => p !== null) ?? null
-    // The server refuses cents, and with them every other fee in the PUT (`priceWrites` guards the same).
-    if (!isWholeFee(price)) return []
+  return feeRows(year, sessions, facts).flatMap((row) => {
+    // A box that held a fee is never copied to, so every fee here is last year's, in whole dollars.
+    const price = row.priceCmIds.map((id) => copiedFee.get(id) ?? null).find((p) => p !== null)
+    if (price === undefined) return []
     const rates = { family_rate_standard: null, family_rate_infant: null }
     return row.cancelledCmIds.map((cm_id) => ({ cm_id, price, ...rates }))
   })
