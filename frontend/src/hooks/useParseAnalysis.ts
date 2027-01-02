@@ -85,6 +85,14 @@ export function useParsePhase1Only() {
     return () => refreshResults(queryClient)
   }, [unseen, queryClient])
 
+  const mayStillRead = (ids?: string[]) => {
+    const state = queryClient.getQueryState<string[]>(READ_NOW)
+    const reads = state?.data ?? NONE
+    return (
+      state?.status !== 'success' || (ids?.some((id) => reads.includes(id)) ?? reads.length > 0)
+    )
+  }
+
   return {
     ...mutation,
     isPending: running > 0 || serverReads.length > 0,
@@ -92,13 +100,14 @@ export function useParsePhase1Only() {
     unseen,
     cannotAsk,
     askServer: () => void server.refetch(),
-    /** As of now, for a click or a run that took its time: whether the server reads any of these, or can't say. */
-    mayStillRead: (ids?: string[]) => {
-      const state = queryClient.getQueryState<string[]>(READ_NOW)
-      const reads = state?.data ?? NONE
-      return (
-        state?.status === 'error' || (ids?.some((id) => reads.includes(id)) ?? reads.length > 0)
-      )
+    /** No answer from the server: none yet, or it can't be reached. */
+    unknown: !server.isSuccess,
+    /** By its last answer, for a run that took its time: whether the server reads any of these, or can't say. */
+    mayStillRead,
+    /** The same, asked now: a run somebody else started since the page opened is not in the last answer. */
+    askMayStillRead: async (ids?: string[]) => {
+      await server.refetch()
+      return mayStillRead(ids)
     },
   }
 }

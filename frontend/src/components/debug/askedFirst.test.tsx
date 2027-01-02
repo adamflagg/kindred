@@ -63,10 +63,17 @@ beforeEach(() => {
   clearStatus = 200
 })
 
+/** It is off until the server has said that it reads nothing. */
+async function clickClearAll() {
+  const button = screen.getByRole('button', { name: /Clear All/ })
+  await waitFor(() => expect(button).toBeEnabled())
+  fireEvent.click(button)
+}
+
 describe('Parse Analysis: Clear All', () => {
   it('asks about ALL results when nothing is filtered, and clears them on Clear Results', async () => {
     open(<ParseAnalysisTab />)
-    fireEvent.click(await screen.findByRole('button', { name: /Clear All/ }))
+    await clickClearAll()
     expect(screen.getByRole('dialog', { name: 'Clear ALL debug results?' })).toHaveTextContent(
       'This clears every parse analysis result.'
     )
@@ -77,7 +84,7 @@ describe('Parse Analysis: Clear All', () => {
 
   it('clears nothing on Cancel', async () => {
     open(<ParseAnalysisTab />)
-    fireEvent.click(await screen.findByRole('button', { name: /Clear All/ }))
+    await clickClearAll()
     press('Cancel')
     await act(() => Promise.resolve())
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -87,7 +94,7 @@ describe('Parse Analysis: Clear All', () => {
 
 /** Clear what the page shows, and the address of the one request it sends. */
 async function cleared() {
-  fireEvent.click(screen.getByRole('button', { name: /Clear All/ }))
+  await clickClearAll()
   expect(screen.getByRole('dialog', { name: 'Clear debug results?' })).toBeInTheDocument()
   press('Clear Results')
   await waitFor(() => expect(writes).toHaveBeenCalledTimes(1))
@@ -126,7 +133,7 @@ describe('Parse Analysis: Clear All clears no more than the page shows', () => {
 
   it('with nothing picked: everything, with no filter', async () => {
     open(<ParseAnalysisTab />)
-    fireEvent.click(screen.getByRole('button', { name: /Clear All/ }))
+    await clickClearAll()
     press('Clear Results')
     await waitFor(() => expect(writes).toHaveBeenCalledWith('DELETE', '/api/debug/parse-analysis'))
   })
@@ -138,7 +145,7 @@ describe('Parse Analysis: a Clear that fails half way', () => {
     open(<ParseAnalysisTab />)
     const lists = () => reads.mock.calls.filter(([url]) => String(url).includes('requests-grouped'))
     await waitFor(() => expect(lists()).toHaveLength(1))
-    fireEvent.click(screen.getByRole('button', { name: /Clear All/ }))
+    await clickClearAll()
     press('Clear Results')
     await waitFor(() => expect(lists()).toHaveLength(2))
   })

@@ -42,6 +42,8 @@ let answerReparse = allRead
 let serverReads: string[] | null = []
 /** One answer to that the test gives when it likes. */
 let serverAnswer: Promise<Response> | undefined
+/** The same for a Clear. */
+let clearAnswer: Promise<Response> | undefined
 const reparsed = vi.hoisted(() => vi.fn())
 const asked = vi.hoisted(() => vi.fn())
 const cleared = vi.hoisted(() => vi.fn())
@@ -54,7 +56,10 @@ const fetchWithAuth = (url: string, options?: RequestInit) => {
     reparsed(body)
     return answerReparse(body.original_request_ids)
   }
-  if (options?.method === 'DELETE') cleared(url)
+  if (options?.method === 'DELETE') {
+    cleared(url)
+    if (clearAnswer) return clearAnswer
+  }
   if (url.includes('parse-phase1-only')) {
     if (serverAnswer) return serverAnswer
     return serverReads === null
@@ -80,6 +85,7 @@ beforeEach(() => {
   answerReparse = allRead
   serverReads = []
   serverAnswer = undefined
+  clearAnswer = undefined
   listed = CAMPERS
 })
 
@@ -438,30 +444,61 @@ describe('when the connection breaks', () => {
     )
   })
 
+  // The page opened while nothing ran, so it has no reason to ask again by itself
   it.each([
     ['Clear All', 'Clear Results', 'nothing was cleared'],
     ['Reparse All (6)', 'Reparse Answers', 'nothing was sent'],
   ])(
-    'does nothing on %s when the server turns out to be reading once the question is answered',
+    'does nothing on %s when somebody else started a run since the page opened',
     async (button, yes, nothing) => {
-      let say: (answer: Response) => void = () => {}
-      serverAnswer = new Promise((resolve) => {
-        say = resolve
-      })
       await openAndType('')
+      await waitFor(() => expect(all(button)).toBeEnabled())
       fireEvent.click(all(button))
-      say(new Response(JSON.stringify({ original_request_ids: ['pilar1'] })))
-      await screen.findByText(/^The server is still reading 1 answer\./)
+      serverReads = ['pilar1']
       press(yes)
       await waitFor(() =>
         expect(toast.error).toHaveBeenCalledWith(
           `The server may still be reading answers, so ${nothing}`
         )
       )
+      expect(await screen.findByText(/^The server is still reading 1 answer\./)).toBeInTheDocument()
       expect(reparsed).not.toHaveBeenCalled()
       expect(cleared).not.toHaveBeenCalled()
     }
   )
+
+  it.each([
+    ['Clear debug results', 'nothing was cleared'],
+    ['Reparse visible fields', 'nothing was sent'],
+  ])('does nothing on a camper\'s own "%s" then either', async (title, nothing) => {
+    await openAndType('Birdsong')
+    await waitFor(() => expect(isOff(title, 'Pilar Birdsong')).toBe(false))
+    serverReads = ['pilar1']
+    fireEvent.click(screen.getByTitle(title))
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        `The server may still be reading answers, so ${nothing}`
+      )
+    )
+    expect(reparsed).not.toHaveBeenCalled()
+    expect(cleared).not.toHaveBeenCalled()
+  })
+
+  it('is off until the server has said for the first time whether it reads', async () => {
+    let say: (answer: Response) => void = () => {}
+    serverAnswer = new Promise((resolve) => {
+      say = resolve
+    })
+    await openAndType('')
+    for (const name of ['Reparse All (6)', 'Clear All']) expect(all(name)).toBeDisabled()
+    for (const title of ['Reparse visible fields', 'Clear debug results'])
+      expect(isOff(title, 'Tariq Castellanos')).toBe(true)
+    expect(screen.queryByText(UNKNOWN, { exact: false })).toBeNull()
+
+    say(new Response(JSON.stringify({ original_request_ids: [] })))
+    await waitFor(() => expect(all('Reparse All (6)')).toBeEnabled())
+    expect(all('Clear All')).toBeEnabled()
+  })
 
   it('is off on a page opened while the server still reads', async () => {
     serverReads = ['pilar1', 'pilar2']
@@ -470,4 +507,25 @@ describe('when the connection breaks', () => {
     expect(all('Reparsing...')).toBeDisabled()
     expect(all('Clear All')).toBeDisabled()
   })
+})
+
+it('keeps every Reparse off while Clear All runs, which would delete what it saves', async () => {
+  let done: (answer: Response) => void = () => {}
+  clearAnswer = new Promise((resolve) => {
+    done = resolve
+  })
+  await openAndType('Birdsong')
+  const clearAll = screen.getByRole('button', { name: 'Clear All' })
+  await waitFor(() => expect(clearAll).toBeEnabled())
+  fireEvent.click(clearAll)
+  press('Clear Results')
+  await waitFor(() => expect(cleared).toHaveBeenCalled())
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Reparse All (2)' })).toBeDisabled()
+  )
+  expect(screen.getByTitle('Reparse visible fields')).toBeDisabled()
+
+  done(new Response(JSON.stringify({ deleted_count: 2 })))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Reparse All (2)' })).toBeEnabled())
+  expect(screen.getByTitle('Reparse visible fields')).toBeEnabled()
 })

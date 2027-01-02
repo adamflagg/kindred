@@ -32,7 +32,7 @@ interface ParseAnalysisFiltersProps {
   onClearAll: () => void
   isReparsing: boolean
   isClearing: boolean
-  /** Nothing may be reparsed or cleared now, whether or not a run is known. */
+  /** Nothing may be reparsed or cleared now: a Clear runs, or the server has not said whether it reads. */
   locked?: boolean
   selectedCount: number
 }

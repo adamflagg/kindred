@@ -149,6 +149,9 @@ export function ParseAnalysisTab() {
     ])
   }, [reparsingCmIds, serverReads, groupedData?.items])
 
+  // Before the server's first answer too, and while a Clear runs: it would delete what a run saves
+  const locked = parsePhase1Mutation.unknown || clearMutation.isPending
+
   // Get the selected camper's data
   const selectedCamper = useMemo(() => {
     if (!selectedCamperCmId || !groupedData?.items) return null
@@ -191,6 +194,13 @@ export function ParseAnalysisTab() {
     setSelectedCamperCmId(cmId)
   }
 
+  // Asked at the click: the page can't know of a run that somebody else started since it opened
+  const stillReading = async (so: string, ids?: string[]) => {
+    const reads = await parsePhase1Mutation.askMayStillRead(ids)
+    if (reads) toast.error(`The server may still be reading answers, so ${so}`)
+    return reads
+  }
+
   // Reads these answers again and says how many were read, and how many were not. The server leaves the rest
   // out when the AI is away, so a failed one is any that did not come back read.
   const reparse = async (campers: CamperGroupedRequests[], noun: 'field' | 'request') => {
@@ -200,6 +210,7 @@ export function ParseAnalysisTab() {
 
     setReparsingCmIds((prev) => new Set([...prev, ...cmIds]))
     try {
+      if (await stillReading('nothing was sent', ids)) return
       const { results } = await parsePhase1Mutation.mutateAsync({
         original_request_ids: ids,
         force_reparse: true,
@@ -245,10 +256,10 @@ export function ParseAnalysisTab() {
     setClearingCmIds((prev) => new Set(prev).add(cmId))
 
     try {
+      const ids = fieldsWithDebug.map((f) => f.original_request_id)
+      if (await stillReading('nothing was cleared', ids)) return
       // Clear each field's debug result
-      await Promise.all(
-        fieldsWithDebug.map((f) => clearSingleMutation.mutateAsync(f.original_request_id))
-      )
+      await Promise.all(ids.map((id) => clearSingleMutation.mutateAsync(id)))
       toast.success(
         `Cleared ${fieldsWithDebug.length} debug result${fieldsWithDebug.length !== 1 ? 's' : ''}`
       )
@@ -272,13 +283,6 @@ export function ParseAnalysisTab() {
   // The number of AI calls, for the button and the question
   const listedCount = useMemo(() => answerIdsOf(listedCampers).length, [listedCampers])
 
-  // While the question stood open the server may have said that it still reads, or stopped answering
-  const stillReading = (so: string) => {
-    const reads = parsePhase1Mutation.mayStillRead()
-    if (reads) toast.error(`The server may still be reading answers, so ${so}`)
-    return reads
-  }
-
   // Handle bulk reparse (the answers of the campers listed). It asks first: with nothing picked that is the whole season
   const handleReparseAll = async () => {
     const search = searchQuery.trim()
@@ -294,7 +298,7 @@ export function ParseAnalysisTab() {
       message: `For ${currentYear}: ${picked}. The AI reads each answer again, one AI call per answer.`,
       confirmLabel: 'Reparse Answers',
     })
-    if (!yes || stillReading('nothing was sent')) return
+    if (!yes) return
 
     await reparse(listedCampers, 'request')
   }
@@ -324,7 +328,7 @@ export function ParseAnalysisTab() {
       confirmLabel: 'Clear Results',
       danger: true,
     })
-    if (!yes || stillReading('nothing was cleared')) return
+    if (!yes || (await stillReading('nothing was cleared'))) return
 
     try {
       const result = await clearMutation.mutateAsync(scopedFilters)
@@ -356,7 +360,7 @@ export function ParseAnalysisTab() {
         onClearAll={handleClearAll}
         isReparsing={parsePhase1Mutation.isPending}
         isClearing={clearMutation.isPending}
-        locked={cannotAsk}
+        locked={locked}
         selectedCount={listedCount}
       />
       {unseen &&
@@ -394,7 +398,7 @@ export function ParseAnalysisTab() {
               isLoading={isLoadingGrouped}
               reparsingCmIds={readingCmIds}
               clearingCmIds={clearingCmIds}
-              locked={cannotAsk}
+              locked={locked}
               onReparseCamper={handleReparseCamper}
               onClearCamper={handleClearCamper}
               searchQuery={searchQuery}
@@ -419,7 +423,7 @@ export function ParseAnalysisTab() {
               isLoading={isLoadingDetail}
               onReparse={handleDetailReparse}
               isReparsing={selectedCamperCmId ? readingCmIds.has(selectedCamperCmId) : false}
-              locked={cannotAsk}
+              locked={locked}
             />
           )}
         </div>
