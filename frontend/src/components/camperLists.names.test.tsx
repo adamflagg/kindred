@@ -92,6 +92,13 @@ const LISTS = [
   ],
 ] as const
 
+/** First name, last name, nickname. */
+const SEARCHED = [
+  ['Theodore', 'Winterbourne', '"Teddy"'],
+  ['Anna  Lise', "O'McGyamfi-Rook", 'AL'],
+  ['Anaïs', 'de la Fontanilla', ''],
+] as const
+
 describe.each(LISTS)('%s', (_name, brunoCalledRook, list) => {
   const open = async (...campers: Camper[]) => {
     state.campers = campers
@@ -127,29 +134,25 @@ describe.each(LISTS)('%s', (_name, brunoCalledRook, list) => {
     }
   })
 
-  it('still finds everything the old search found', async () => {
-    const people = [
-      camper('Theodore', 'Winterbourne', '"Teddy"'),
-      camper('Anna  Lise', "O'McGyamfi-Rook", 'AL'),
-      camper('Anaïs', 'de la Fontanilla'),
-    ]
-    await open(...people)
-    // The old rule: what was typed is one piece of the printed name, the first name, the last name or the nickname.
-    const old = people.flatMap((c, i) => {
-      const { first_name: first = '', last_name: last = '', preferred_name: nick = '' } = c
+  // A person a test, as each piece redraws the page: all three people in one test came near its 5 seconds on a busy
+  // machine. All three are still on the list each time.
+  it.each(SEARCHED)(
+    'still finds everything the old search found: %s %s',
+    async (first, last, nick) => {
+      await open(...SEARCHED.map(([f, l, n]) => camper(f, l, n)))
+      // The old rule: what was typed is one piece of the printed name, the first name, the last name or the nickname.
       const bare = nick.replace(/^["']|["']$/g, '')
-      return [`${first} ${last}`, `${first} "${bare}" ${last}`, nick].map(
-        (text) => [i, text] as const
-      )
-    })
-    for (const [i, text] of old) {
-      for (let from = 0; from < text.length; from += 3) {
-        const typed = text.slice(from, from + 9)
+      // A set, as the two printed names begin alike: no piece is typed twice.
+      const pieces = new Set<string>()
+      for (const text of [`${first} ${last}`, `${first} "${bare}" ${last}`, nick]) {
+        for (let from = 0; from < text.length; from += 3) pieces.add(text.slice(from, from + 9))
+      }
+      for (const typed of pieces) {
         type(typed)
-        expect(rows().join('|'), typed).toContain(people[i]?.last_name)
+        expect(rows().join('|'), typed).toContain(last)
       }
     }
-  })
+  )
 
   it('prints a name with its own capitals', async () => {
     await open(camper('LeAnn', 'McGyamfi', 'DJ'), camper('Greta', 'de la Rook'))
