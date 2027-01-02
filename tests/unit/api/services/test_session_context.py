@@ -59,7 +59,7 @@ class TestBuildSessionContext:
         from api.services.session_context import build_session_context
 
         # Setup mock for finding the main session
-        def mock_get_full_list(query_params=None):
+        def mock_get_full_list(batch=100, query_params=None):
             filter_str = query_params.get("filter", "")
             if "cm_id = 12345 && year = 2025" in filter_str:
                 return [mock_main_session]
@@ -73,11 +73,8 @@ class TestBuildSessionContext:
         mock_collection.get_full_list = mock_get_full_list
         mock_pb_client.collection.return_value = mock_collection
 
-        with patch("api.services.session_utils.asyncio.to_thread", new=AsyncMock(side_effect=lambda f, **kw: f(**kw))):
-            with patch(
-                "api.services.session_context.asyncio.to_thread", new=AsyncMock(side_effect=lambda f, **kw: f(**kw))
-            ):
-                ctx = await build_session_context(12345, 2025, mock_pb_client)
+        with patch("api.services.pb_read.asyncio.to_thread", new=AsyncMock(side_effect=lambda f, **kw: f(**kw))):
+            ctx = await build_session_context(12345, 2025, mock_pb_client)
 
         assert ctx.session_cm_id == 12345
         assert ctx.year == 2025
@@ -100,9 +97,7 @@ class TestBuildSessionContext:
         mock_collection.get_full_list = Mock(return_value=[])
         mock_pb_client.collection.return_value = mock_collection
 
-        with patch(
-            "api.services.session_context.asyncio.to_thread", new=AsyncMock(side_effect=lambda f, **kw: f(**kw))
-        ):
+        with patch("api.services.pb_read.asyncio.to_thread", new=AsyncMock(side_effect=lambda f, **kw: f(**kw))):
             with pytest.raises(HTTPException) as exc_info:
                 await build_session_context(99999, 2025, mock_pb_client)
 
@@ -115,7 +110,7 @@ class TestBuildSessionContext:
         """Session exists in different year raises HTTPException 404."""
         from api.services.session_context import build_session_context
 
-        def mock_get_full_list(query_params=None):
+        def mock_get_full_list(batch=100, query_params=None):
             filter_str = query_params.get("filter", "")
             # Session exists for 2025 but not 2024
             if "year = 2024" in filter_str:
@@ -128,9 +123,7 @@ class TestBuildSessionContext:
         mock_collection.get_full_list = mock_get_full_list
         mock_pb_client.collection.return_value = mock_collection
 
-        with patch(
-            "api.services.session_context.asyncio.to_thread", new=AsyncMock(side_effect=lambda f, **kw: f(**kw))
-        ):
+        with patch("api.services.pb_read.asyncio.to_thread", new=AsyncMock(side_effect=lambda f, **kw: f(**kw))):
             with pytest.raises(HTTPException) as exc_info:
                 await build_session_context(12345, 2024, mock_pb_client)
 
@@ -142,7 +135,7 @@ class TestBuildSessionContext:
         """Embedded session has no related AG sessions."""
         from api.services.session_context import build_session_context
 
-        def mock_get_full_list(query_params=None):
+        def mock_get_full_list(batch=100, query_params=None):
             filter_str = query_params.get("filter", "")
             if "cm_id = 11111 && year = 2025" in filter_str:
                 return [mock_embedded_session]
@@ -157,11 +150,8 @@ class TestBuildSessionContext:
         mock_collection.get_full_list = mock_get_full_list
         mock_pb_client.collection.return_value = mock_collection
 
-        with patch("api.services.session_utils.asyncio.to_thread", new=AsyncMock(side_effect=lambda f, **kw: f(**kw))):
-            with patch(
-                "api.services.session_context.asyncio.to_thread", new=AsyncMock(side_effect=lambda f, **kw: f(**kw))
-            ):
-                ctx = await build_session_context(11111, 2025, mock_pb_client)
+        with patch("api.services.pb_read.asyncio.to_thread", new=AsyncMock(side_effect=lambda f, **kw: f(**kw))):
+            ctx = await build_session_context(11111, 2025, mock_pb_client)
 
         assert ctx.session_cm_id == 11111
         assert ctx.session_type == "embedded"
@@ -174,7 +164,7 @@ class TestBuildSessionContext:
         """Filter strings use correct format for PocketBase queries."""
         from api.services.session_context import build_session_context
 
-        def mock_get_full_list(query_params=None):
+        def mock_get_full_list(batch=100, query_params=None):
             filter_str = query_params.get("filter", "")
             if "cm_id = 12345 && year = 2025" in filter_str:
                 return [mock_main_session]
@@ -188,11 +178,8 @@ class TestBuildSessionContext:
         mock_collection.get_full_list = mock_get_full_list
         mock_pb_client.collection.return_value = mock_collection
 
-        with patch("api.services.session_utils.asyncio.to_thread", new=AsyncMock(side_effect=lambda f, **kw: f(**kw))):
-            with patch(
-                "api.services.session_context.asyncio.to_thread", new=AsyncMock(side_effect=lambda f, **kw: f(**kw))
-            ):
-                ctx = await build_session_context(12345, 2025, mock_pb_client)
+        with patch("api.services.pb_read.asyncio.to_thread", new=AsyncMock(side_effect=lambda f, **kw: f(**kw))):
+            ctx = await build_session_context(12345, 2025, mock_pb_client)
 
         # session_relation_filter uses "session.cm_id = X" format
         assert ctx.session_relation_filter == "session.cm_id = 12345 || session.cm_id = 67890"
@@ -209,7 +196,7 @@ class TestBuildSessionContext:
         """Going on with the main session alone would solve and show a board without its all-gender cabins."""
         from api.services.session_context import build_session_context
 
-        def mock_get_full_list(query_params=None):
+        def mock_get_full_list(batch=100, query_params=None):
             if 'session_type = "ag"' in query_params["filter"]:
                 raise ClientResponseError("Response error", status=500)
             return [mock_main_session]

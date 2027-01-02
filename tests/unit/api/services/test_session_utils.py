@@ -64,7 +64,7 @@ class TestGetRelatedSessionIds:
         """
         from api.services.session_utils import read_related_session_ids
 
-        def mock_get_full_list(query_params=None):
+        def mock_get_full_list(batch=100, query_params=None):
             filter_str = (query_params or {}).get("filter", "")
             if f"cm_id = {mock_main_session.cm_id} && year = 2025" in filter_str:
                 return [mock_main_session]
@@ -76,7 +76,7 @@ class TestGetRelatedSessionIds:
         mock_collection.get_full_list = mock_get_full_list
         mock_pb_client.collection.return_value = mock_collection
 
-        with patch("api.services.session_utils.asyncio.to_thread", new=AsyncMock(side_effect=lambda f, **kw: f(**kw))):
+        with patch("api.services.pb_read.asyncio.to_thread", new=AsyncMock(side_effect=lambda f, **kw: f(**kw))):
             result = await read_related_session_ids(12345, 2025, mock_pb_client)
 
         assert 0 not in result, f"cm_id=0 must not appear in related_ids; got {result}"
@@ -91,7 +91,7 @@ class TestGetRelatedSessionIds:
         """
         from api.services.session_utils import read_related_session_ids
 
-        def mock_get_full_list(query_params=None):
+        def mock_get_full_list(batch=100, query_params=None):
             filter_str = (query_params or {}).get("filter", "")
             if f"cm_id = {mock_main_session.cm_id} && year = 2025" in filter_str:
                 return [mock_main_session]
@@ -103,7 +103,7 @@ class TestGetRelatedSessionIds:
         mock_collection.get_full_list = mock_get_full_list
         mock_pb_client.collection.return_value = mock_collection
 
-        with patch("api.services.session_utils.asyncio.to_thread", new=AsyncMock(side_effect=lambda f, **kw: f(**kw))):
+        with patch("api.services.pb_read.asyncio.to_thread", new=AsyncMock(side_effect=lambda f, **kw: f(**kw))):
             with patch("api.services.session_utils.logger") as mock_logger:
                 await read_related_session_ids(12345, 2025, mock_pb_client)
 
@@ -120,7 +120,7 @@ class TestGetRelatedSessionIds:
         """AG session with a valid positive cm_id is included in result."""
         from api.services.session_utils import read_related_session_ids
 
-        def mock_get_full_list(query_params=None):
+        def mock_get_full_list(batch=100, query_params=None):
             filter_str = (query_params or {}).get("filter", "")
             if f"cm_id = {mock_main_session.cm_id} && year = 2025" in filter_str:
                 return [mock_main_session]
@@ -132,7 +132,7 @@ class TestGetRelatedSessionIds:
         mock_collection.get_full_list = mock_get_full_list
         mock_pb_client.collection.return_value = mock_collection
 
-        with patch("api.services.session_utils.asyncio.to_thread", new=AsyncMock(side_effect=lambda f, **kw: f(**kw))):
+        with patch("api.services.pb_read.asyncio.to_thread", new=AsyncMock(side_effect=lambda f, **kw: f(**kw))):
             result = await read_related_session_ids(12345, 2025, mock_pb_client)
 
         assert 12345 in result
@@ -144,7 +144,7 @@ class TestGetRelatedSessionIds:
         """When there are no AG sessions, only the main session id is returned."""
         from api.services.session_utils import read_related_session_ids
 
-        def mock_get_full_list(query_params=None):
+        def mock_get_full_list(batch=100, query_params=None):
             filter_str = (query_params or {}).get("filter", "")
             if f"cm_id = {mock_main_session.cm_id} && year = 2025" in filter_str:
                 return [mock_main_session]
@@ -154,7 +154,7 @@ class TestGetRelatedSessionIds:
         mock_collection.get_full_list = mock_get_full_list
         mock_pb_client.collection.return_value = mock_collection
 
-        with patch("api.services.session_utils.asyncio.to_thread", new=AsyncMock(side_effect=lambda f, **kw: f(**kw))):
+        with patch("api.services.pb_read.asyncio.to_thread", new=AsyncMock(side_effect=lambda f, **kw: f(**kw))):
             result = await read_related_session_ids(12345, 2025, mock_pb_client)
 
         assert result == [12345]
@@ -169,7 +169,7 @@ class TestGetRelatedSessionIds:
         """
         from api.services.session_utils import read_related_session_ids
 
-        def mock_get_full_list(query_params=None):
+        def mock_get_full_list(batch=100, query_params=None):
             filter_str = (query_params or {}).get("filter", "")
             if f"cm_id = {mock_main_session.cm_id} && year = 2025" in filter_str:
                 return [mock_main_session]
@@ -181,7 +181,7 @@ class TestGetRelatedSessionIds:
         mock_collection.get_full_list = mock_get_full_list
         mock_pb_client.collection.return_value = mock_collection
 
-        with patch("api.services.session_utils.asyncio.to_thread", new=AsyncMock(side_effect=lambda f, **kw: f(**kw))):
+        with patch("api.services.pb_read.asyncio.to_thread", new=AsyncMock(side_effect=lambda f, **kw: f(**kw))):
             result = await read_related_session_ids(12345, 2025, mock_pb_client)
 
         assert 12345 in result

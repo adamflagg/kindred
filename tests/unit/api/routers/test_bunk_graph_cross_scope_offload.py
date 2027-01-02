@@ -158,7 +158,7 @@ def cross_scope_client() -> Generator[tuple[TestClient, dict[str, int]]]:
         patch("api.routers.social_graph.pb", mock_pb),
         patch("api.routers.social_graph.graph_cache", mock_cache),
         patch("bunking.graph.bunk_cross_scope.OptimizedSocialGraphBuilder", return_value=mock_builder),
-        patch("bunking.graph.bunk_cross_scope.asyncio.to_thread", _spy_to_thread),
+        patch("api.services.pb_read.asyncio.to_thread", _spy_to_thread),
     ):
         client = TestClient(app)
         yield client, recorded

@@ -114,7 +114,7 @@ async def test_keeps_the_year_wide_reads_row_order_for_a_camper() -> None:
     await fetch_prior_year_bunking(pb, [1000001], PRIOR)
 
     (assignments_read,) = pb.reads_of("bunk_assignments")
-    assert assignments_read["sort"] == "person,session,bunk"
+    assert assignments_read["sort"] == "person,session,bunk,@rowid,id"
 
 
 @pytest.mark.asyncio
