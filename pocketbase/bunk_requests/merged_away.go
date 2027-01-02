@@ -22,6 +22,9 @@ const (
 	BeforeJoinKey = "before_join"
 	// SplitApartKey is on both requests of a merge that staff split.
 	SplitApartKey = "split_apart"
+	// OnlyNamedKey is on a request for a camper whom an answer only names (processing/only_named.py). The processor puts
+	// it behind any request for that camper, also of another kind or speaker: then it is no part of a join.
+	OnlyNamedKey = "only_named"
 )
 
 // What the processor's join writes on the request that leads (_WRITTEN_BY_A_JOIN in deduplicator.py).
@@ -201,7 +204,8 @@ func joinedInto(r *core.Record, id string) bool {
 
 // saveStaffEdit saves an edit by staff. When it changes who or what a request is about, the answers the processor
 // had hidden behind it do not say that, so in the same transaction each is a request of its own again. Only one
-// that writes the same name stays when staff pick another child: what they say about the name goes for it too.
+// that writes the same name stays when staff pick another child: what they say about the name goes for it too. And
+// one that only names the child stays when staff change the kind: that is what it would ask them.
 func saveStaffEdit(e *core.RecordRequestEvent) error {
 	changed := asksElse(e.Record, e.Record.Original())
 	if len(changed) == 0 {
@@ -219,7 +223,8 @@ func saveStaffEdit(e *core.RecordRequestEvent) error {
 		free, still := []*core.Record{}, []*core.Record{}
 		for _, r := range behind {
 			sameName := writtenName(r) != "" && writtenName(r) == writtenName(e.Record)
-			if !joinedInto(r, e.Record.Id) || (sameName && slices.Equal(changed, whatItAsks[:1])) {
+			answered := onlyNames(r) && (sameName || !slices.Contains(changed, "requestee_id"))
+			if !joinedInto(r, e.Record.Id) || answered || (sameName && slices.Equal(changed, whatItAsks[:1])) {
 				still = append(still, r)
 				continue
 			}
@@ -230,6 +235,11 @@ func saveStaffEdit(e *core.RecordRequestEvent) error {
 		}
 		return e.Next()
 	})
+}
+
+// onlyNames reports whether it is for a camper whom an answer only names.
+func onlyNames(r *core.Record) bool {
+	return metadataOf(r)[OnlyNamedKey] == true
 }
 
 // comeApart makes each of free a request of its own, as it was, and takes its answers off kept. The caller saves
@@ -414,7 +424,8 @@ func takeBackAdded(
 	}
 }
 
-// strongestFirst puts the requests in the order the one they are behind lists their answers in.
+// strongestFirst puts the requests in the order the one they are behind lists their answers in. One that it does not
+// list is no part of the join (OnlyNamedKey) and is left out.
 func strongestFirst(requests []*core.Record, sources []any) []*core.Record {
 	place := func(r *core.Record) int {
 		return slices.IndexFunc(sources, func(source any) bool {
@@ -422,15 +433,16 @@ func strongestFirst(requests []*core.Record, sources []any) []*core.Record {
 			return answer["source_field"] == r.GetString("source_field")
 		})
 	}
-	return slices.SortedStableFunc(slices.Values(requests), func(a, b *core.Record) int { return place(a) - place(b) })
+	joined := slices.DeleteFunc(slices.Clone(requests), func(r *core.Record) bool { return place(r) < 0 })
+	return slices.SortedStableFunc(slices.Values(joined), func(a, b *core.Record) int { return place(a) - place(b) })
 }
 
 // settlesName reports whether the request says enough of the name to settle one that waits with a first name
-// alone (_settle_by_full_name in deduplicator.py).
+// alone (_settles_name in deduplicator.py).
 func settlesName(r *core.Record) bool {
 	_, waits := metadataOf(r)["first_name_not_enough"]
 	_, reason := standing(r)
-	return !waits && reason != "stale_dated_note"
+	return !waits && reason != "stale_dated_note" && !onlyNames(r)
 }
 
 // givesFullerName is _note_fuller_name in deduplicator.py.

@@ -3,7 +3,7 @@
 Handles all database operations related to BunkRequest records."""
 
 import json
-from collections.abc import Collection
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any
@@ -278,7 +278,12 @@ class RequestRepository:
             return 0
 
     def delete_from_answer(
-        self, requester_cm_id: int, source_field: str, year: int, *, still_only_named: Collection[int | str] = ()
+        self,
+        requester_cm_id: int,
+        source_field: str,
+        year: int,
+        *,
+        still_only_named: Callable[[int | None, str], bool] = lambda *_: False,
     ) -> int:
         """Delete every request made from one camper's answer to one question, in any session.
 
@@ -287,9 +292,9 @@ class RequestRepository:
         pocketbase/sync/bunk_requests.go). Raises when a request cannot be read or deleted.
 
         Args:
-            still_only_named: The campers this run finds only named again (processing/only_named.py), by id and by name,
-                as staff may have said since who was meant. One staff declined as such stays, so they are not asked
-                twice. One the sync declined, for another session or a change of session, is made again
+            still_only_named: Whether the camper's answers still only name this one (processing/only_named.py), by id and
+                by name, as staff may have said since who was meant. One staff declined as such stays, so they are not
+                asked twice. One the sync declined, for another session or a change of session, is made again
 
         Returns:
             Number of requests deleted
@@ -309,9 +314,8 @@ class RequestRepository:
                 continue
             metadata = self._metadata(row)
             by_staff = row.staff_touched and SESSION_MOVE_KEY not in metadata
-            declined = row.status == RequestStatus.DECLINED.value and by_staff
-            named_again = {row.requestee_id, metadata.get("target_name")} & {*still_only_named}
-            if declined and named_again and ONLY_NAMED in metadata:
+            declined = row.status == RequestStatus.DECLINED.value and by_staff and ONLY_NAMED in metadata
+            if declined and still_only_named(row.requestee_id or None, str(metadata.get("target_name") or "")):
                 continue
             requests.delete(row.id)
             deleted += 1

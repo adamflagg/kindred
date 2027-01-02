@@ -6,6 +6,7 @@ import hashlib
 import re
 from collections.abc import Awaitable, Callable
 from copy import deepcopy
+from functools import partial
 from itertools import zip_longest
 from typing import TYPE_CHECKING, Any
 
@@ -369,6 +370,7 @@ class RequestOrchestrator:
         self._why_without: dict[tuple[int, str], str] = {}
         # (requester, camper) of this run's requests for a camper an answer only names, by id and by name
         self._only_named: set[tuple[int, int | str]] = set()
+        self._asked_by: dict[int, list[tuple[str | None, int | None]]] = {}
         # (requester_cm_id, source_field) -> original_bunk_requests id, for the rows of the current
         # run, and the ids among them whose request could not be saved.
         self._source_request_ids: dict[tuple[int, str], str] = {}
@@ -756,6 +758,7 @@ class RequestOrchestrator:
             others = [one for one in named if requester not in one.campers]
             left += [(answer, one, friends + i) for i, one in enumerate(others, start=1)]
 
+        self._asked_by = asked_by
         rows: dict[tuple[int, tuple[int, ...]], tuple[ParsedRequest, dict[str, Any]]] = {}
         for answer, one, position in left:
             requester = answer.requester_cm_id
@@ -1087,6 +1090,7 @@ class RequestOrchestrator:
         }
         self._failed_source_request_ids = set()
         self._with_request, self._why_without, self._only_named = set(), {}, set()
+        self._asked_by = {}
 
         # Convert raw requests to ParseRequest objects
         parse_requests, pre_parsed_results = await self._prepare_parse_requests(raw_requests)
@@ -2389,9 +2393,8 @@ class RequestOrchestrator:
                 if self._was_not_read(requester, field):
                     continue
                 try:
-                    named = {camper for by, camper in self._only_named if by == requester}
                     cleared += self.request_repository.delete_from_answer(
-                        requester, field, self.year, still_only_named=named
+                        requester, field, self.year, still_only_named=partial(self._still_only_named, requester)
                     )
                 except Exception as e:
                     # What is left would hide the new request, so the answer waits for the next run.
@@ -2399,6 +2402,28 @@ class RequestOrchestrator:
                     self._failed_source_request_ids.add(self._source_request_ids[(requester, field)])
         if cleared:
             logger.info(f"Removed {cleared} requests made from answers that have changed since")
+
+    def _still_only_named(self, requester: int, camper: int | None, name: str) -> bool:
+        """Whether an answer names the camper now, by the match or by the name, and this run has no request for them.
+
+        An answer this run did not read counts by its text: read a night later, it would ask staff again about a camper
+        they declined. Raises when the answers cannot be read.
+        """
+        if {(requester, camper), (requester, name)} & self._only_named:
+            return True
+        people = self._enrolled_people()
+        meant = Named(
+            (*([camper] if camper else []), *(c for n in who_is_named(name, people) for c in n.campers)), name
+        )
+        if is_asked_for(meant, self._asked_by.get(requester, []), people):
+            return False
+        return any(
+            {*meant.campers} & {*named.campers}
+            for field, text in self.source_link_repository.answers_of(requester, self.year).items()
+            if field in ANSWERS_WITH_NAMES
+            and ((requester, field) not in self._source_request_ids or self._was_not_read(requester, field))
+            for named in who_is_named(text, people)
+        )
 
     async def _create_bunk_requests(
         self, resolved_requests: list[tuple[ParsedRequest, dict[str, Any]]]

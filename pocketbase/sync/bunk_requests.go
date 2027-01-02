@@ -545,7 +545,7 @@ func (s *BunkRequestsSync) saveChangedAnswer(answer *core.Record, key answerKey,
 		if err != nil {
 			return err
 		}
-		return readSharersAgain(txApp, requests, key, year, true)
+		return readSharersAgain(txApp, requests, key, year)
 	})
 	if err != nil {
 		return fmt.Errorf("updating record for person %d field %s: %w", key.personCMID, key.field, err)
@@ -571,10 +571,10 @@ func machineRequestsFrom(app core.App, key answerKey, year int) ([]*core.Record,
 // changed: what else was made from it stays.
 //
 // A camper whom two answers only name has one request too (processing/only_named.py), which does not list
-// the other answer, so that one is found by the name in it. When staff declined it, the processor leaves the
-// decline while it finds the name in another answer (declinesStay). With a cleared answer the decline goes too,
-// and the other one is left alone: read again, it would ask them a second time.
-func readSharersAgain(app core.App, requests []*core.Record, key answerKey, year int, declinesStay bool) error {
+// the other answer, so that one is found by the name in it. Not when staff declined it: read again, the other one
+// would ask them a second time. The processor keeps such a decline while another answer has the name
+// (delete_from_answer in request_repository.py).
+func readSharersAgain(app core.App, requests []*core.Record, key answerKey, year int) error {
 	sharers := map[string]bool{}
 	var onlyNamed []string
 	for _, br := range requests {
@@ -599,7 +599,7 @@ func readSharersAgain(app core.App, requests []*core.Record, key answerKey, year
 		}
 		// One declined for a session move staff did not decline
 		staffDeclined := br.GetBool("staff_touched") && br.GetString("status") == "declined" && metadata.SessionMove == nil
-		if metadata.OnlyNamed && (declinesStay || !staffDeclined) {
+		if metadata.OnlyNamed && !staffDeclined {
 			onlyNamed = append(onlyNamed, metadata.TargetName)
 		}
 	}
@@ -687,7 +687,7 @@ func (s *BunkRequestsSync) withdrawAnswer(answers []*core.Record, key answerKey,
 		if err != nil {
 			return err
 		}
-		if err := readSharersAgain(txApp, requests, key, year, false); err != nil {
+		if err := readSharersAgain(txApp, requests, key, year); err != nil {
 			return err
 		}
 		for _, br := range requests {

@@ -167,10 +167,8 @@ def hidden_by(leader: BunkRequest, others: list[BunkRequest], *, staff_declined:
 def _settles_name(others: list[BunkRequest]) -> BunkRequest | None:
     """The answer that says more than the first name of the same child. An old note was declined for its age and
     settles nothing, and nor does one that only names the child."""
-    unsure = (STALE_NOTE, ONLY_NAMED)
-    return next(
-        (r for r in others if FIRST_NAME_NOT_ENOUGH not in r.metadata and r.disposition_reason not in unsure), None
-    )
+    unsure = {FIRST_NAME_NOT_ENOUGH, ONLY_NAMED}
+    return next((r for r in others if not unsure & {*r.metadata} and r.disposition_reason != STALE_NOTE), None)
 
 
 def take_apart(request: BunkRequest, with_own_request: set[str]) -> None:

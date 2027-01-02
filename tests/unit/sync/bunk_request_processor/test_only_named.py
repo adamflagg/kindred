@@ -375,6 +375,32 @@ class TestReadAgain:
         assert _pilars(camp) == [(FORM, "bunk_with", TARIQ, "declined", REASON)]
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("note", ["not read in this run", "the AI call fails"])
+    async def test_it_also_stays_when_this_run_did_not_read_the_note(self, camp: _Summer, ai: _AI, note: str) -> None:
+        """The note has the name all the same: read a night later, it would ask staff again."""
+        camp.says("She sat with Tariq Castellanos", field=NOTES)
+        camp.stored_answer(f"{NOTES} p1")["processed"] = "2026-03-02"
+        ai.gives("She sat with Tariq Castellanos", "refused")
+
+        await self._declined_then(camp, ai, "Nobody", [], read_again=note == "the AI call fails")
+        assert _pilars(camp) == [(FORM, "bunk_with", TARIQ, "declined", REASON)]
+
+        ai.gives("She sat with Tariq Castellanos", [])
+        camp.stored_answer(f"{NOTES} p1")["processed"] = ""
+        await _run(camp)
+        assert _pilars(camp) == [(FORM, "bunk_with", TARIQ, "declined", REASON)]
+
+    @pytest.mark.asyncio
+    async def test_but_not_in_place_of_a_request_when_a_note_names_the_camper(self, camp: _Summer, ai: _AI) -> None:
+        """Both have one place in the database: the decline would keep out what the family asks for now."""
+        camp.says("She sat with Tariq Castellanos", field=NOTES)
+        camp.stored_answer(f"{NOTES} p1")["processed"] = "2026-03-02"
+
+        await self._declined_then(camp, ai, "Please with Tariq Castellanos", ["Tariq Castellanos"])
+
+        assert _pilars(camp) == [_read(TARIQ)]
+
+    @pytest.mark.asyncio
     async def test_and_when_the_name_is_gone_so_is_the_row(self, camp: _Summer, ai: _AI) -> None:
         await self._declined_then(camp, ai, "Nobody", [])
 
@@ -543,12 +569,42 @@ class TestAnotherAnswerAsksForTheCamperLater:
         assert row["metadata"]["joined_into"] == real["id"]
 
     @pytest.mark.asyncio
+    async def test_it_stays_behind_when_a_third_answer_joins_that_request(self, camp: _Summer, ai: _AI) -> None:
+        row = await self._named_then(camp, ai, "staff_not_bunk_with", "Tariq Castellanos", APART)
+
+        camp.says("Apart from Tariq Castellanos", field=OTHER_NOTES)
+        ai.gives("Apart from Tariq Castellanos", [("Tariq Castellanos", APART)])
+        await _run(camp)
+
+        (real,) = camp.shown()
+        assert real["source_fields"] == ["staff_not_bunk_with", OTHER_NOTES]
+        assert row["merged_into"] == row["metadata"]["joined_into"] == real["id"]
+
+    @pytest.mark.asyncio
     async def test_a_first_name_alone_still_waits_for_its_own_reason(self, camp: _Summer, ai: _AI) -> None:
         """That the note has the full name says nothing of what the other answer asks for."""
         tariq = next(p for p in camp.tables["persons"].values() if p["cm_id"] == TARIQ)
         tariq["grade"] = 8
 
         await self._named_then(camp, ai, OTHER_NOTES, "Tariq", WITH)
+
+        (real,) = camp.shown()
+        assert (real["status"], real["disposition_reason"]) == ("pending", "first_name_grades_apart")
+
+    @pytest.mark.asyncio
+    async def test_also_when_the_note_was_declined_for_her_session_and_is_back(self, camp: _Summer, ai: _AI) -> None:
+        """The sweep gives it another reason (enrollment_change); it still only names her."""
+        tariq = next(p for p in camp.tables["persons"].values() if p["cm_id"] == TARIQ)
+        tariq["grade"] = 8
+        camp.says("She sat with Tariq Castellanos", field=NOTES)
+        ai.gives("She sat with Tariq Castellanos", [])
+        await _run(camp)
+        (row,) = camp.requests().values()
+        row["disposition_reason"] = "enrollment_change"
+
+        camp.says("About Tariq", field=OTHER_NOTES)
+        ai.gives("About Tariq", [("Tariq", WITH)])
+        await _run(camp)
 
         (real,) = camp.shown()
         assert (real["status"], real["disposition_reason"]) == ("pending", "first_name_grades_apart")
