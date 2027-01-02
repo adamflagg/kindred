@@ -15,7 +15,7 @@ import { KIT_BTN, KIT_BTN2, KIT_NOTE_SCROLL } from '../kit/tokens'
 import { unreadWords } from '../utils/failedReads'
 import { formatSourceField } from '../utils/formatSourceField'
 import { requestTypeLabel } from '../utils/requestTypeLabel'
-import { ageWishText } from './requestEditableHelpers'
+import { ageText } from './requestEditableHelpers'
 
 interface SourceLinkData {
   original_request_id: string
@@ -156,7 +156,7 @@ function SplitRequestForm({
   // Helper to render target display
   const renderTarget = () => {
     if (request.request_type === 'age_preference') {
-      return <span className="font-medium">{ageWishText(request.age_preference_target)}</span>
+      return <span className="font-medium">{ageText(request.age_preference_target)}</span>
     }
 
     const requestedName = request.requested_person_name
@@ -333,7 +333,7 @@ function SplitRequestForm({
                         >
                           {link.request_type === 'age_preference' ? (
                             <>
-                              {ageWishText(link.age_preference_target)}{' '}
+                              {ageText(link.age_preference_target)}{' '}
                               <span className="text-muted-foreground text-xs">
                                 ({formatSourceField(link.source_field)})
                               </span>

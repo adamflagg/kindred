@@ -1,4 +1,4 @@
-// Kit capture 12c (date): the request surfaces' date text (review panel, split modal, parsed panel,
+// Kit capture 12c (date): the request surfaces' date text (split modal, parsed panel,
 // post-check footer) in two time zones (commit A). Their text uses the viewer's locale, so the zone
 // is the only thing these fixtures vary.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -8,14 +8,11 @@ import { MemoryRouter } from 'react-router'
 import { describe, it, vi } from 'vitest'
 
 import PostValidationResultsModal from '../../components/PostValidationResultsModal'
-import RequestReviewPanel from '../../components/RequestReviewPanel'
 import SplitRequestModal from '../../components/SplitRequestModal'
 import { ParsedRequestsPanel } from '../../components/camper/ParsedRequestsPanel'
-import type { PersonsResponse } from '../../types/pocketbase-types'
 import { useZone, ZONES } from './dateZones'
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
-import { CAPTURE_WAIT } from './wait'
 
 const requests = [
   {
@@ -57,11 +54,6 @@ vi.mock('../../providers/BunkRequestProvider', () => ({
   BunkRequestProvider: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }))
 
-const seedPersons = [
-  { cm_id: 9100, first_name: 'Emma', last_name: 'Johnson', year: 2025 },
-  { cm_id: 9101, first_name: 'Liam', last_name: 'Garcia', year: 2025 },
-] as unknown as PersonsResponse[]
-
 const stats = {
   total_campers: 50,
   assigned_campers: 50,
@@ -91,28 +83,6 @@ const client = () => new QueryClient({ defaultOptions: { queries: { retry: false
 
 describe.each(ZONES)('request dates in %s', (zone, tag) => {
   useZone(zone)
-
-  it('RequestReviewPanel created line', async () => {
-    render(
-      <QueryClientProvider client={client()}>
-        <MemoryRouter>
-          <RequestReviewPanel sessionId={1001} year={2025} seedPersons={seedPersons} />
-        </MemoryRouter>
-      </QueryClientProvider>
-    )
-    const expand = await screen.findByTestId('request-row-expand-button', undefined, CAPTURE_WAIT)
-    fireEvent.click(expand)
-    const detail = await screen.findByTestId(
-      'request-row-expanded-content',
-      undefined,
-      CAPTURE_WAIT
-    )
-    const created = Array.from(detail.querySelectorAll('span')).find((s) =>
-      s.textContent.startsWith('Created:')
-    )
-    if (!created) throw new Error('Created line not found')
-    expectFixture('date', `request-review-panel-1408-${tag}`, normalisedOuterHtml(created))
-  })
 
   it('SplitRequestModal added line', () => {
     render(

@@ -120,7 +120,7 @@ describe('computeTargetUpdate', () => {
 describe('RequestEditableHeader rendering', () => {
   it('renders the type picker (EditableRequestType) for any request', () => {
     renderHeader()
-    expect(screen.getByRole('button', { name: /^Bunk With$/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Together$/i })).toBeInTheDocument()
   })
 
   it('renders the target picker for a non-age request', () => {
@@ -137,13 +137,13 @@ describe('RequestEditableHeader rendering', () => {
         age_preference_target: 'older',
       }
     )
-    expect(screen.getByRole('button', { name: /Prefers older/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Older kids' })).toBeInTheDocument()
   })
 
   it('emits onUpdate with computeTypeUpdate output when type changes', () => {
     const { onUpdate } = renderHeader()
-    fireEvent.click(screen.getByRole('button', { name: /^Bunk With$/i }))
-    fireEvent.click(screen.getByRole('button', { name: /^Age Preference$/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^Together$/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^Older or younger kids$/i }))
     expect(onUpdate).toHaveBeenCalledWith({
       request_type: 'age_preference',
       requestee_id: null,
@@ -162,7 +162,7 @@ describe('RequestEditableHeader rendering', () => {
       }
     )
     fireEvent.click(screen.getByRole('button', { name: /Select preference/i }))
-    fireEvent.click(screen.getByRole('button', { name: /Prefers younger/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Younger kids' }))
     expect(onUpdate).toHaveBeenCalledWith({
       age_preference_target: 'younger',
     })

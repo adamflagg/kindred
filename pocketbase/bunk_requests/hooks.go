@@ -3,6 +3,7 @@ package bunkrequests
 import (
 	"log/slog"
 	"sync"
+	"time"
 
 	"github.com/pocketbase/pocketbase/core"
 )
@@ -21,6 +22,16 @@ type pairCoords struct {
 // ReasonSessionMismatch, because its camper had left the session. While the note
 // is there, that job puts the request back if the camper returns.
 const SessionMoveKey = "before_session_move"
+
+// StatusDayKey is the metadata key that says when a request's status last changed, whoever changed it. `updated` moves
+// with every save, so it can't say since when a request stands approved, declined or pending. A request without the key
+// has not changed since it was made, or last changed before the key was kept.
+const StatusDayKey = "status_changed_at"
+
+// StatusPutBackKey is sent in the metadata by an Undo on the Requests page, and never stored: the StatusDayKey the
+// request had before the step that is undone, or "" when it had none. An Undo changes the status too, but the request
+// then stands as it did since that day.
+const StatusPutBackKey = "status_put_back"
 
 // ReasonSessionMismatch is the disposition_reason staff read as "Different sessions".
 const ReasonSessionMismatch = "session_mismatch"
@@ -65,6 +76,7 @@ func wireHooks(app core.App) {
 	})
 	app.OnRecordUpdate("bunk_requests").BindFunc(func(e *core.RecordEvent) error {
 		captureOldCoords(e)
+		keepStatusDay(e.Record)
 		err := e.Next()
 		if err != nil && e.Record != nil && e.Record.Id != "" {
 			// AfterUpdateSuccess won't fire, so cleanup the cache entry
@@ -86,6 +98,56 @@ func wireHooks(app core.App) {
 		runRecompute(e)
 		return e.Next()
 	})
+}
+
+// keepStatusDay notes the moment on a request whose status this save changes, and keeps the one that is there when a
+// writer puts its own metadata in place of it. An Undo brings its own (StatusPutBackKey).
+func keepStatusDay(r *core.Record) {
+	if putBackStatusDay(r) {
+		return
+	}
+	day := time.Now().UTC().Format(time.RFC3339)
+	if r.GetString("status") == r.Original().GetString("status") {
+		var before map[string]any
+		if err := r.Original().UnmarshalJSONField("metadata", &before); err != nil {
+			return
+		}
+		if day, _ = before[StatusDayKey].(string); day == "" {
+			return
+		}
+	}
+	metadata := map[string]any{}
+	if err := r.UnmarshalJSONField("metadata", &metadata); err != nil {
+		return // not an object, so there is nowhere to note it
+	}
+	if metadata == nil { // stored as null
+		metadata = map[string]any{}
+	}
+	if metadata[StatusDayKey] == day {
+		return
+	}
+	metadata[StatusDayKey] = day
+	r.Set("metadata", metadata)
+}
+
+// putBackStatusDay sets the day an Undo sends, and reports whether it sent one.
+func putBackStatusDay(r *core.Record) bool {
+	metadata := map[string]any{}
+	if err := r.UnmarshalJSONField("metadata", &metadata); err != nil {
+		return false
+	}
+	sent, undone := metadata[StatusPutBackKey]
+	if !undone {
+		return false
+	}
+	delete(metadata, StatusPutBackKey)
+	if day, _ := sent.(string); day != "" {
+		metadata[StatusDayKey] = day
+	} else {
+		delete(metadata, StatusDayKey)
+	}
+	r.Set("metadata", metadata)
+	return true
 }
 
 // releaseOnStaffSave makes a request declined for a session move staff's own again:

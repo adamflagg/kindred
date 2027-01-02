@@ -1,21 +1,20 @@
-import { useState } from 'react'
+import { useId, useRef, useState, type Ref } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from '../kit/toast'
-import { Search } from 'lucide-react'
+import { MessageSquarePlus, Search } from 'lucide-react'
 import { pb } from '../lib/pocketbase'
 import {
   BunkRequestsRequestTypeOptions,
   BunkRequestsStatusOptions,
   type BunkRequestsResponse,
-  type PersonsResponse,
 } from '../types/pocketbase-types'
+import { DialogHead } from '../kit/DialogHead'
 import { Modal } from '../kit/Modal'
 import { invalidateRequestQueries, queryKeys } from '../utils/queryKeys'
 import { useStillShown } from '../hooks/useStillShown'
 import { useSessionCamperPersons, type SessionCamperPerson } from '../hooks/useSessionCamperPersons'
 import { matchesPersonName, nameWithNickname } from '../utils/nickname'
 import { findRepeatedRequest, saveRefusedWords } from '../utils/requestRepeats'
-import { requestTypeLabel } from '../utils/requestTypeLabel'
 import { RepeatedRequestDialog } from './RepeatedRequestDialog'
 import { inAllGenderCabin } from './requestEditableHelpers'
 import { FailedLine } from '../kit/QueryGuard'
@@ -35,6 +34,8 @@ import {
 interface CreateRequestModalProps {
   sessionId: number
   year: number
+  /** Opened from a camper: their name stands there already, and the cursor is in the next field. */
+  requesterCmId?: number | undefined
   onClose: () => void
   /**
    * kindred#2538 tier 2b. The dialog is ALWAYS MOUNTED so ui/Modal's 150ms
@@ -56,13 +57,73 @@ interface CreateRequestModalProps {
 type RequestType = 'bunk_with' | 'not_bunk_with' | 'age_preference'
 
 const AGE_PREFERENCES = [
-  { value: 'older', label: 'Older (same grade + one above)' },
-  { value: 'younger', label: 'Younger (same grade + one below)' },
+  { value: 'older', label: 'Older kids (same grade + one above)' },
+  { value: 'younger', label: 'Younger kids (same grade + one below)' },
 ] as const
 
+const fullName = (camper: SessionCamperPerson) => `${camper.first_name} ${camper.last_name}`
+
+/** A camper of the session, looked up by name. Picking one closes the names; typing over it looks again. */
+function CamperField({
+  label,
+  typed,
+  onType,
+  picked,
+  onPick,
+  found,
+  rowText,
+  ref,
+}: {
+  readonly label: string
+  readonly typed: string
+  readonly onType: (typed: string) => void
+  readonly picked: SessionCamperPerson | null
+  readonly onPick: (camper: SessionCamperPerson) => void
+  readonly found: readonly SessionCamperPerson[]
+  readonly rowText: (camper: SessionCamperPerson) => string
+  readonly ref?: Ref<HTMLInputElement>
+}) {
+  const id = useId()
+  return (
+    <div>
+      <label htmlFor={id} className={`${KIT_FIELD_LABEL} mb-2`}>
+        {label}
+      </label>
+      <div className="relative">
+        <Search className={KIT_FIELD_GLYPH} />
+        <input
+          id={id}
+          ref={ref}
+          type="text"
+          autoComplete="off"
+          placeholder="Search for a camper..."
+          value={picked ? fullName(picked) : typed}
+          onChange={(e) => onType(e.target.value)}
+          className={`${KIT_FIELD_SEARCH} w-full`}
+        />
+      </div>
+      {typed && !picked && (
+        <SearchResults>
+          {found.length === 0 ? (
+            <SearchResultsEmpty>No campers found</SearchResultsEmpty>
+          ) : (
+            found.slice(0, 10).map((camper) => (
+              <SearchResultsRow key={camper.id} onClick={() => onPick(camper)} picked={false}>
+                {rowText(camper)}
+              </SearchResultsRow>
+            ))
+          )}
+        </SearchResults>
+      )}
+    </div>
+  )
+}
+
+/** "Add a request": what a family told staff, typed in by hand. It counts like the family's form. */
 export default function CreateRequestModal({
   sessionId,
   year,
+  requesterCmId,
   onClose,
   isOpen = true,
   nonce,
@@ -71,8 +132,10 @@ export default function CreateRequestModal({
   const [requestType, setRequestType] = useState<RequestType>('bunk_with')
   const [requesterSearch, setRequesterSearch] = useState('')
   const [targetSearch, setTargetSearch] = useState('')
-  const [selectedRequester, setSelectedRequester] = useState<SessionCamperPerson | null>(null)
-  const [selectedTarget, setSelectedTarget] = useState<PersonsResponse | null>(null)
+  const [pickedRequester, setPickedRequester] = useState<SessionCamperPerson | null>(null)
+  /** Staff typed over the camper the window was opened from. */
+  const [otherRequester, setOtherRequester] = useState(false)
+  const [selectedTarget, setSelectedTarget] = useState<SessionCamperPerson | null>(null)
   const [agePreferenceTarget, setAgePreferenceTarget] = useState<'older' | 'younger'>('older')
   const [notes, setNotes] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -95,7 +158,7 @@ export default function CreateRequestModal({
   // fading <Modal> and snaps it away mid-leave.
   //
   // The correction is safe precisely where a remount would have been: all
-  // eight initializers below are static constants, so re-running them by hand
+  // the initializers below are static constants, so re-running them by hand
   // reproduces a fresh mount exactly. NewScenarioModal genuinely needed the
   // remount because its `copyFrom` default is DERIVED from a prop.
   //
@@ -110,7 +173,8 @@ export default function CreateRequestModal({
     setRequestType('bunk_with')
     setRequesterSearch('')
     setTargetSearch('')
-    setSelectedRequester(null)
+    setPickedRequester(null)
+    setOtherRequester(false)
     setSelectedTarget(null)
     setAgePreferenceTarget('older')
     setNotes('')
@@ -131,6 +195,12 @@ export default function CreateRequestModal({
     isRefetchError: campersStale,
     refetch: refetchCampers,
   } = useSessionCamperPersons(sessionId, year, { enabled: isOpen })
+
+  const openedFrom = campers.find((camper) => camper.cm_id === requesterCmId)
+  const selectedRequester = pickedRequester ?? (otherRequester ? null : (openedFrom ?? null))
+  const requesterField = useRef<HTMLInputElement>(null)
+  const targetField = useRef<HTMLInputElement>(null)
+  const titleId = useId()
 
   // Filter campers based on search
   const filteredRequesters = campers.filter((camper) => {
@@ -160,8 +230,7 @@ export default function CreateRequestModal({
       status: BunkRequestsStatusOptions.resolved, // Manually created requests go directly to resolved
       confidence_score: 1.0, // Full confidence for manual entries
       source_field: 'manual', // Required field: what a family told us, typed in by hand
-      original_text: `Manually created ${requestTypeLabel(requestType)} request`,
-      parse_notes: notes || 'Created through admin interface',
+      original_text: notes.trim(), // the family's words; nothing when staff wrote nothing
       is_active: true, // Manually created requests are active
     }
     if (requestType === 'age_preference') {
@@ -181,13 +250,16 @@ export default function CreateRequestModal({
     onSuccess: () => {
       invalidateRequestQueries(queryClient)
       void queryClient.invalidateQueries({ queryKey: queryKeys.sessionCampers(sessionId, year) })
-      toast.success('Request created successfully')
+      toast.success('Request added')
       onClose()
     },
     onError: (error) => {
       console.error('Failed to create request:', error)
       toast.error(
-        saveRefusedWords(error, error instanceof Error ? error.message : 'Failed to create request')
+        saveRefusedWords(
+          error,
+          error instanceof Error ? error.message : 'Failed to add the request'
+        )
       )
     },
   })
@@ -227,7 +299,7 @@ export default function CreateRequestModal({
       } catch (error) {
         // Not known to be the only one, so not saved.
         console.error('Failed to look for a repeated request', error)
-        toast.error('Failed to create request')
+        toast.error('Failed to add the request')
         return
       } finally {
         if (stillShown()) setIsSubmitting(false)
@@ -237,9 +309,9 @@ export default function CreateRequestModal({
   }
 
   const headerContent = (
-    <div className="border-border border-b p-6 pr-14">
-      <h2 className="font-display text-xl font-bold">Create Request</h2>
-    </div>
+    <DialogHead titleId={titleId} title="Add a request" icon={MessageSquarePlus}>
+      For what a family tells you. It counts like their form.
+    </DialogHead>
   )
 
   const footerContent = (
@@ -258,7 +330,7 @@ export default function CreateRequestModal({
         className={KIT_BTN}
       >
         {isSubmitting && <Spinner size="4" />}
-        Create Request
+        Add a request
       </button>
     </div>
   )
@@ -270,6 +342,8 @@ export default function CreateRequestModal({
       header={headerContent}
       footer={footerContent}
       size="lg"
+      ariaLabelledBy={titleId}
+      initialFocusRef={requesterCmId === undefined ? requesterField : targetField}
       noPadding
       scrollable
     >
@@ -307,104 +381,48 @@ export default function CreateRequestModal({
                   if (type === requestType) return
                   setRequestType(type)
                   setSelectedTarget(null)
+                  setTargetSearch('')
                 }}
               />
             </div>
 
-            {/* Requester */}
-            <div>
-              <label htmlFor="create-request-requester" className={`${KIT_FIELD_LABEL} mb-2`}>
-                Requester
-              </label>
-              <div className="relative">
-                <Search className={KIT_FIELD_GLYPH} />
-                <input
-                  id="create-request-requester"
-                  type="text"
-                  placeholder="Search for requester..."
-                  value={requesterSearch}
-                  onChange={(e) => setRequesterSearch(e.target.value)}
-                  className={`${KIT_FIELD_SEARCH} w-full`}
-                />
-              </div>
-              {requesterSearch && (
-                <SearchResults>
-                  {filteredRequesters.length === 0 ? (
-                    <SearchResultsEmpty>No campers found</SearchResultsEmpty>
-                  ) : (
-                    filteredRequesters.slice(0, 10).map((camper) => (
-                      <SearchResultsRow
-                        key={camper.id}
-                        onClick={() => {
-                          setSelectedRequester(camper)
-                          setRequesterSearch(`${camper.first_name} ${camper.last_name}`)
-                        }}
-                        picked={selectedRequester?.id === camper.id}
-                      >
-                        {rowText(camper)}
-                      </SearchResultsRow>
-                    ))
-                  )}
-                </SearchResults>
-              )}
-              {selectedRequester && (
-                <div className="text-muted-foreground mt-2 text-sm">
-                  Selected: {selectedRequester.first_name} {selectedRequester.last_name}
-                </div>
-              )}
-            </div>
+            <CamperField
+              label="Camper"
+              ref={requesterField}
+              typed={requesterSearch}
+              onType={(typed) => {
+                setRequesterSearch(typed)
+                setPickedRequester(null)
+                setOtherRequester(true)
+              }}
+              picked={selectedRequester}
+              onPick={setPickedRequester}
+              found={filteredRequesters}
+              rowText={rowText}
+            />
 
-            {/* Target (for non-age preference) */}
             {requestType !== 'age_preference' && (
-              <div>
-                <label htmlFor="create-request-target" className={`${KIT_FIELD_LABEL} mb-2`}>
-                  Target Person
-                </label>
-                <div className="relative">
-                  <Search className={KIT_FIELD_GLYPH} />
-                  <input
-                    id="create-request-target"
-                    type="text"
-                    placeholder="Search for target person..."
-                    value={targetSearch}
-                    onChange={(e) => setTargetSearch(e.target.value)}
-                    className={`${KIT_FIELD_SEARCH} w-full`}
-                  />
-                </div>
-                {targetSearch && (
-                  <SearchResults>
-                    {filteredTargets.length === 0 ? (
-                      <SearchResultsEmpty>No campers found</SearchResultsEmpty>
-                    ) : (
-                      filteredTargets.slice(0, 10).map((camper) => (
-                        <SearchResultsRow
-                          key={camper.id}
-                          onClick={() => {
-                            setSelectedTarget(camper)
-                            setTargetSearch(`${camper.first_name} ${camper.last_name}`)
-                          }}
-                          picked={selectedTarget?.id === camper.id}
-                        >
-                          {rowText(camper)}
-                        </SearchResultsRow>
-                      ))
-                    )}
-                  </SearchResults>
-                )}
-                {selectedTarget && (
-                  <div className="text-muted-foreground mt-2 text-sm">
-                    Selected: {selectedTarget.first_name} {selectedTarget.last_name}
-                  </div>
-                )}
-              </div>
+              <CamperField
+                label={requestType === 'not_bunk_with' ? 'Apart from' : 'Friend'}
+                ref={targetField}
+                typed={targetSearch}
+                onType={(typed) => {
+                  setTargetSearch(typed)
+                  setSelectedTarget(null)
+                }}
+                picked={selectedTarget}
+                onPick={setSelectedTarget}
+                found={filteredTargets}
+                rowText={rowText}
+              />
             )}
 
             {/* Age Preference Target */}
             {requestType === 'age_preference' && (
               <div>
-                <div className={`${KIT_FIELD_LABEL} mb-2`}>Age Preference</div>
+                <div className={`${KIT_FIELD_LABEL} mb-2`}>Older or younger</div>
                 <Picker<'older' | 'younger'>
-                  label="Age Preference"
+                  label="Older or younger"
                   size="field"
                   fill
                   value={agePreferenceTarget}
@@ -417,13 +435,13 @@ export default function CreateRequestModal({
             {/* Notes */}
             <div>
               <label htmlFor="create-request-notes" className={`${KIT_FIELD_LABEL} mb-2`}>
-                Notes (Optional)
+                What they said (optional)
               </label>
               <textarea
                 id="create-request-notes"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="Any additional notes about this request..."
+                placeholder="In their words, as far as you remember"
                 className={`${KIT_FIELD_AREA} w-full`}
               />
             </div>

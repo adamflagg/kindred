@@ -248,8 +248,6 @@ export const entries: KitEntry[] = [
 /** The well a look's call sites draw around it; none where the group sits in a toolbar row. */
 const WELL_OF: Readonly<Record<SwitchLook, SwitchWellLook | null>> = {
   'well-icon': 'well-wrap',
-  check: null,
-  'check-caps': null,
 }
 
 const SWITCH_LABELS = ['All', 'Open', 'Closed'] as const
@@ -299,10 +297,10 @@ function swWell(key: SwitchWellLook, origin: string[], nearest: string[], note: 
       createElement(
         'div',
         { className: SWITCH_WELL[key] },
-        <SwitchButton look="check" on onClick={noop}>
+        <SwitchButton look="well-icon" on onClick={noop}>
           {`Well ${key}`}
         </SwitchButton>,
-        <SwitchButton look="check" on={false} onClick={noop}>
+        <SwitchButton look="well-icon" on={false} onClick={noop}>
           Other
         </SwitchButton>
       ),
@@ -316,18 +314,6 @@ export const switchEntries: KitEntry[] = [
     ['components/weekend/HouseholdRosterTable.tsx'],
     ['switch.segmented'],
     'several can be ticked, each with a leading icon'
-  ),
-  swLook(
-    'check',
-    ['components/RequestReviewPanel.tsx'],
-    ['switch.check-caps'],
-    'several can be ticked; check icon when on'
-  ),
-  swLook(
-    'check-caps',
-    ['components/RequestReviewPanel.tsx'],
-    ['switch.check'],
-    'several can be ticked; check icon when on, capitalised'
   ),
   swWell(
     'well-wrap',

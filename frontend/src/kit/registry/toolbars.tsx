@@ -56,7 +56,6 @@ const SETTLED = new Set<string>([
   'listCard',
   'listCardEdge',
   'listDialog',
-  'listTitle',
   'listLead',
   'listCount',
   'picked',
@@ -162,15 +161,9 @@ const TEXTS: ReadonlyArray<
   readonly [ToolbarTextVariant, readonly string[], readonly string[], string]
 > = [
   [
-    'listTitle',
-    ['frontend/src/components/RequestReviewPanel.tsx'],
-    ['toolbar.text-list-lead'],
-    "the list's name",
-  ],
-  [
     'listLead',
     ['frontend/src/components/CampersView.tsx', 'frontend/src/components/AllCampersView.tsx'],
-    ['toolbar.text-list-title', 'toolbar.lead'],
+    ['toolbar.lead'],
     'how many are in the list, first on its row',
   ],
   [
@@ -193,12 +186,6 @@ const TEXTS: ReadonlyArray<
     ],
     ['toolbar.text-list-lead'],
     '"N selected" in the box for ticked rows',
-  ],
-  [
-    'bulkPreview',
-    ['frontend/src/components/RequestReviewPanel.tsx'],
-    [],
-    'Requests bulk bar names preview, truncating',
   ],
   ['graphTitle', ['frontend/src/components/SocialNetworkGraph.tsx'], [], 'Social graph title h3'],
   [

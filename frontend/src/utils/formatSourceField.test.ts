@@ -8,7 +8,7 @@ describe('formatSourceField', () => {
       ['do_not_share_with', 'Do NOT Share Bunk With'],
       ['bunking_notes', 'Bunking Notes'],
       ['internal_notes', 'Internal Notes'],
-      ['socialize_with', 'Social With Checkbox'],
+      ['socialize_with', 'Age dropdown'],
     ])('maps %s -> %s', (input, expected) => {
       expect(formatSourceField(input)).toBe(expected)
     })

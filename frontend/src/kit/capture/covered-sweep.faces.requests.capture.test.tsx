@@ -1,22 +1,19 @@
-// Capture proof for family `button` (12b, commit A): the filled faces inside the request review
-// panel (conflict dialog, bulk bar, bulk confirm) and its sibling modals, drawn from the UNMIGRATED
-// code. Mocks follow toolbars.requests.capture.test.tsx.
+// Capture proof for family `button` (12b, commit A): the filled faces inside the windows of the
+// Requests page and its siblings, drawn from the UNMIGRATED code.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, it, vi } from 'vitest'
 
 import BunkSwapModal from '../../components/BunkSwapModal'
 import MergeRequestsModal from '../../components/MergeRequestsModal'
 import NewScenarioModal from '../../components/NewScenarioModal'
-import RequestReviewPanel from '../../components/RequestReviewPanel'
 import ScenarioEditModal from '../../components/ScenarioEditModal'
 import SplitRequestModal from '../../components/SplitRequestModal'
 import type { BunkWithCampers } from '../../types/app-types'
-import type { BunkRequestsResponse, PersonsResponse } from '../../types/pocketbase-types'
+import type { BunkRequestsResponse } from '../../types/pocketbase-types'
 import { expectFixture } from './fixture'
 import { snip } from './snip'
-import { CAPTURE_WAIT } from './wait'
 
 const requests = [
   {
@@ -96,12 +93,6 @@ vi.mock('../../hooks/useCurrentYear', () => ({
   useCurrentYear: () => ({ currentYear: 2026, setCurrentYear: vi.fn() }),
 }))
 
-const seedPersons = [
-  { cm_id: 9100, first_name: 'Emma', last_name: 'Johnson', year: 2025 },
-  { cm_id: 9101, first_name: 'Liam', last_name: 'Garcia', year: 2025 },
-  { cm_id: 9102, first_name: 'Olivia', last_name: 'Chen', year: 2025 },
-] as unknown as PersonsResponse[]
-
 function withQuery(ui: React.ReactElement) {
   return (
     <QueryClientProvider
@@ -110,19 +101,6 @@ function withQuery(ui: React.ReactElement) {
       <MemoryRouter>{ui}</MemoryRouter>
     </QueryClientProvider>
   )
-}
-
-async function renderPanel(): Promise<void> {
-  render(withQuery(<RequestReviewPanel sessionId={1001} year={2025} seedPersons={seedPersons} />))
-  await waitFor(() => {
-    if (document.querySelectorAll('[data-request-row-id]').length !== 2) throw new Error('rows')
-  }, CAPTURE_WAIT)
-}
-
-function tickAll(): void {
-  for (const row of Array.from(document.querySelectorAll<HTMLElement>('[data-request-row-id]'))) {
-    fireEvent.click(row.querySelector<HTMLInputElement>('input[type="checkbox"]')!)
-  }
 }
 
 function bunk(id: string, name: string, gender: 'M' | 'F'): BunkWithCampers {
@@ -165,70 +143,6 @@ function mergedRequest(id: string): BunkRequestsResponse {
 }
 
 describe('button capture 12b: request panel and sibling modals', () => {
-  it('RequestReviewPanel.tsx:1636,:1644 bulk bar approve and merge (forestTouch / solidTouch)', async () => {
-    await renderPanel()
-    tickAll()
-    await screen.findByText('2 selected', undefined, CAPTURE_WAIT)
-    const bar = screen.getByRole('toolbar')
-    expectFixture(
-      'button',
-      'request-review-panel-1636',
-      snip([bar.querySelector('button.bg-forest-700')!])
-    )
-    expectFixture(
-      'button',
-      'request-review-panel-1644',
-      snip([screen.getByTitle('Merge these two requests into one')])
-    )
-  })
-
-  it('RequestReviewPanel.tsx:1709 bulk confirm approve and decline (approveMd / rejectMd)', async () => {
-    await renderPanel()
-    tickAll()
-    await screen.findByText('2 selected', undefined, CAPTURE_WAIT)
-    const bar = screen.getByRole('toolbar')
-    fireEvent.click(bar.querySelector('button.bg-forest-700')!)
-    const approve = await screen.findByRole('dialog', undefined, CAPTURE_WAIT)
-    expectFixture(
-      'button',
-      'request-review-panel-1709-approve',
-      snip([
-        Array.from(approve.querySelectorAll('button')).find((b) => b.textContent === 'Approve')!,
-      ])
-    )
-    fireEvent.click(screen.getByText('Cancel'))
-    fireEvent.click(bar.querySelector('button.bg-red-700')!)
-    const decline = await screen.findByRole('dialog', undefined, CAPTURE_WAIT)
-    expectFixture(
-      'button',
-      'request-review-panel-1709-decline',
-      snip([
-        Array.from(decline.querySelectorAll('button')).find((b) => b.textContent === 'Decline')!,
-      ])
-    )
-  })
-
-  it('RequestReviewPanel.tsx:1597,:1604 conflict dialog merge and create anyway (solidMdIcon / amberMd)', async () => {
-    state.repeated = { ...requests[1], source_field: 'share_bunk_with' }
-    try {
-      await renderPanel()
-      const row = document.querySelector<HTMLElement>('[data-request-row-id]')!
-      fireEvent.click(
-        Array.from(row.querySelectorAll('button')).find((b) => b.textContent === 'Bunk With')!
-      )
-      fireEvent.click(await within(row).findByText('Not Bunk With', undefined, CAPTURE_WAIT))
-      const merge = await screen.findByText('Merge Requests', undefined, CAPTURE_WAIT)
-      expectFixture('button', 'request-review-panel-1597', snip([merge.closest('button')!]))
-      expectFixture(
-        'button',
-        'request-review-panel-1604',
-        snip([screen.getByText('Create Anyway')])
-      )
-    } finally {
-      state.repeated = undefined
-    }
-  })
-
   it('BunkSwapModal.tsx:106 confirm swap (solidMdShadow)', () => {
     const source = bunk('g9', 'G-9', 'F')
     render(

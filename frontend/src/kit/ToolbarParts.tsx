@@ -98,11 +98,9 @@ export function ToolbarRow({
 }
 
 export type ToolbarTextVariant =
-  | 'listTitle'
   | 'listLead'
   | 'listCount'
   | 'picked'
-  | 'bulkPreview'
   | 'graphTitle'
   | 'mutedSm'
   | 'dangerSm'
@@ -118,14 +116,12 @@ type TextTag = 'span' | 'div' | 'p' | 'h2' | 'h3'
 const LIST_LEAD = 'text-foreground font-sans text-sm font-bold whitespace-nowrap'
 
 const TOOLBAR_TEXTS: Record<ToolbarTextVariant, { tag: TextTag; className: string }> = {
-  listTitle: { tag: 'h2', className: LIST_LEAD },
   listLead: { tag: 'span', className: LIST_LEAD },
   listCount: { tag: 'span', className: 'text-muted-foreground whitespace-nowrap tabular-nums' },
   picked: {
     tag: 'span',
     className: 'text-foreground flex items-center gap-2 text-sm font-semibold tabular-nums',
   },
-  bulkPreview: { tag: 'span', className: 'text-muted-foreground hidden truncate text-sm sm:block' },
   graphTitle: {
     tag: 'h3',
     className: 'font-display text-foreground flex min-w-0 shrink items-center gap-2 font-semibold',

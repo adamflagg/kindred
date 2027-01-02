@@ -2,153 +2,80 @@
  * Changing a request's type or camper so that it repeats another of the same camper's requests asks first
  * ("Conflict Detected"). The question is about the edit just made, never the one before it.
  */
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter } from 'react-router'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { camper, request, tables } from '../test/requestsBench'
+import { db, resetDb } from '../test/requestsDb'
+import { answer, click, openPage, openRow, press, row } from '../test/requestsPage'
 import { invalidateRequestQueries } from '../utils/queryKeys'
-import RequestReviewPanel from './RequestReviewPanel'
 
-interface Row {
-  id: string
-  requester_id: number
-  requestee_id: number
-  request_type: string
-  source_field: string
-  status?: string
-}
-type Stored = Record<string, unknown>
-const db = vi.hoisted(() => {
-  const rows: Array<Record<string, unknown>> = []
-  /** The rows a PocketBase filter lets through: (a = 1 || a = 2) && b = "x". */
-  const matching = (filter: string) =>
-    db.rows.filter((r) =>
-      filter.split(' && ').every((part) =>
-        part
-          .replace(/[()]/g, '')
-          .split(' || ')
-          .some((test) => {
-            const [, field = '', value = ''] = /^(\w+) = (.*)$/.exec(test.trim()) ?? []
-            return String(r[field] ?? 'null') === value.replace(/['"]/g, '')
-          })
-      )
-    )
-  const db = { rows, matching, update: vi.fn(), fail: false }
-  return db
-})
-
-vi.mock('../lib/pocketbase', () => ({
-  pb: {
-    authStore: { token: '' },
-    collection: (name: string) => ({
-      getFullList: ({ filter = '' }: { filter?: string } = {}) => {
-        if (db.fail && filter.includes('requester_id')) return Promise.reject(new Error('offline'))
-        return Promise.resolve(name === 'bunk_requests' ? db.matching(filter) : [])
-      },
-      getList: () => Promise.resolve({ items: [], totalItems: 0 }),
-      update: db.update,
-    }),
-  },
-}))
-const toasts = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }))
-vi.mock('../kit/toast', () => ({ toast: toasts }))
+vi.mock('../lib/pocketbase', () => import('../test/requestsDb'))
 vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'u1' }, isLoading: false }),
 }))
-// The camper picker has its own tests; here one click picks camper 102.
-vi.mock('./EditableRequestTarget', () => ({
-  default: ({ onChange }: { onChange: (u: { requestee_id: number | null }) => void }) => (
-    <>
-      <button onClick={() => onChange({ requestee_id: 102 })}>Pick 102</button>
-      <button onClick={() => onChange({ requestee_id: null })}>Clear</button>
-    </>
-  ),
-}))
+const toasts = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }))
+vi.mock('../kit/toast', () => ({ default: toasts, toast: toasts }))
 
-const row = (id: string, requester_id: number, requestee_id: number, type: string): Row => ({
-  id,
-  requester_id,
-  requestee_id,
-  request_type: type,
-  // Each from its own answer, so the database takes a duplicate without a word.
-  source_field: `field_${id}`,
-})
-const stored = (r: Row): Stored => ({
-  status: 'resolved',
-  ...r,
-  session_id: 1000002,
-  year: 2026,
-  confidence_score: 1,
-  merged_into: '',
-  metadata: {},
-})
+const CAMPERS = [
+  camper(1, 'Pilar Birdsong'),
+  camper(2, 'Quiana Voss'),
+  camper(3, 'Bianca Quesada'),
+  camper(4, 'Katya Popescu'),
+]
+/** Both the family's, each from its own answer, so the database takes a repeat without a word. */
+const first = (id: string, more: object = {}) =>
+  request(1, { id, requestee_id: 2, status: 'resolved' as never, ...more })
+const second = (id: string, more: object = {}) =>
+  first(id, { source_field: 'manual', source_fields: null, ...more })
+const APART = { request_type: 'not_bunk_with' }
 
-/** Press the status chips the list needs: it opens on Pending alone. */
-const alsoShow = (...statuses: string[]) => {
-  for (const status of statuses) fireEvent.click(screen.getByRole('button', { name: status }))
+async function open(at: string, ...rows: Array<ReturnType<typeof request>>) {
+  resetDb(tables(CAMPERS, rows))
+  const page = openPage({ at: `/?list=all&open=${at}` })
+  await waitFor(() => expect(openRow()).toBe(at))
+  return page
 }
-
-let client: QueryClient
-function renderPanel(rows: Row[], show: string[] = ['resolved', 'declined']) {
-  db.rows = rows.map(stored)
-  client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter>
-        <RequestReviewPanel sessionId={1000002} year={2026} />
-      </MemoryRouter>
-    </QueryClientProvider>
-  )
-  if (show.length > 0) alsoShow(...show)
-}
-
-const TYPES = ['Bunk With', 'Not Bunk With', 'Age Preference']
-const typeButton = (line: HTMLElement) =>
-  within(line)
-    .getAllByRole('button')
-    .find((b) => TYPES.includes(b.textContent.trim()))
-/** A camper's row of one type. No name is on file, so the panel calls them "Person <id>". */
-async function rowOf(requester: number, type: string): Promise<HTMLElement> {
-  for (const name of await screen.findAllByText(`Person ${requester}`)) {
-    let el: HTMLElement | null = name
-    while (el && !within(el).queryByText('Pick 102')) el = el.parentElement
-    if (el && typeButton(el)?.textContent.trim() === type) return el
-  }
-  throw new Error(`no ${type} row for ${requester}`)
-}
-async function changeType(requester: number, from: string, to: string) {
-  const line = await rowOf(requester, from)
-  fireEvent.click(typeButton(line)!)
-  fireEvent.click(within(line).getByRole('button', { name: to }))
+async function pick(name: string) {
+  press('s')
+  fireEvent.change(await screen.findByPlaceholderText('Any camper in Session 2'), {
+    target: { value: name },
+  })
+  answer(new RegExp(`^⏎\\s*${name}`))
 }
 const asked = () => screen.queryByText('Conflict Detected')
 
-beforeEach(() => {
-  db.update.mockReset().mockResolvedValue({})
-  db.fail = false
-  toasts.error.mockReset()
-})
+beforeEach(() => toasts.error.mockReset())
 
 describe('an edit that repeats another request', () => {
   it('asks on the first clashing edit, and saves nothing until staff answer', async () => {
-    renderPanel([row('a', 201, 102, 'not_bunk_with'), row('b', 201, 102, 'bunk_with')])
-    await changeType(201, 'Not Bunk With', 'Bunk With')
-    expect(await screen.findByText('Conflict Detected')).toBeInTheDocument()
+    await open('a', first('a', APART), second('b'))
+    answer('Together')
+    const box = (await screen.findByText('Conflict Detected')).closest('[data-kit-dialog]')
+    expect(box).toHaveTextContent('Type: Together')
+    expect(box).toHaveTextContent('Source: Family told us')
+    expect(box).toHaveTextContent('Status: Approved')
+    expect(db.update).not.toHaveBeenCalled()
+  })
+
+  it('takes no key while it asks', async () => {
+    await open('a', first('a', APART), second('b'))
+    answer('Together')
+    await screen.findByText('Conflict Detected')
+    press('d')
+    press('ArrowDown')
+    expect(openRow()).toBe('a')
     expect(db.update).not.toHaveBeenCalled()
   })
 
   it('saves a clean edit after it without asking, and never about the first pair', async () => {
-    renderPanel([
-      row('a', 201, 102, 'not_bunk_with'),
-      row('b', 201, 102, 'bunk_with'),
-      row('c', 202, 103, 'bunk_with'),
-    ])
-    await changeType(201, 'Not Bunk With', 'Bunk With')
+    await open('a', first('a', APART), second('b'), request(3, { id: 'c', requestee_id: 4 }))
+    answer('Together')
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
-    fireEvent.click(within(await rowOf(202, 'Bunk With')).getByText('Pick 102'))
+    fireEvent.click(row('c')!)
+    await pick('Quiana Voss')
     await waitFor(() => expect(db.update).toHaveBeenCalledTimes(1))
-    expect(db.update).toHaveBeenCalledWith('c', expect.objectContaining({ requestee_id: 102 }))
+    expect(db.update).toHaveBeenCalledWith('c', expect.objectContaining({ requestee_id: 2 }))
     expect(asked()).toBeNull()
   })
 
@@ -167,12 +94,13 @@ describe('an edit that repeats another request', () => {
       await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
       const [url, { body }] = post.mock.calls[0] as [string, { body: string }]
       expect(url).toBe('/api/requests/merge')
-      return JSON.parse(body) as unknown
+      const sent = JSON.parse(body) as { request_ids: string[] }
+      return { ...sent, request_ids: sent.request_ids.toSorted() }
     }
 
     it('offers the type just picked, on the request it was picked for', async () => {
-      renderPanel([row('a', 201, 102, 'not_bunk_with'), row('b', 201, 102, 'bunk_with')])
-      await changeType(201, 'Not Bunk With', 'Bunk With')
+      await open('a', first('a', APART), second('b'))
+      answer('Together')
       expect(await mergeAsOffered()).toEqual({
         request_ids: ['a', 'b'],
         keep_target_from: 'a',
@@ -182,11 +110,8 @@ describe('an edit that repeats another request', () => {
 
     // The merge keeps the offered request's status, so offering a declined one would hide the live one behind it.
     it('offers the request that is not declined, when the edited one is', async () => {
-      renderPanel([
-        { ...row('a', 201, 102, 'not_bunk_with'), status: 'declined' },
-        row('b', 201, 102, 'bunk_with'),
-      ])
-      await changeType(201, 'Not Bunk With', 'Bunk With')
+      await open('a', first('a', { ...APART, status: 'declined' }), second('b'))
+      answer('Together')
       expect(await mergeAsOffered()).toEqual({
         request_ids: ['a', 'b'],
         keep_target_from: 'b',
@@ -196,11 +121,8 @@ describe('an edit that repeats another request', () => {
 
     // Picking a camper approves a request, so the merge it leads to does too (owner, 2026-12-26).
     it('offers the camper just picked, not the one before, and approves the result', async () => {
-      renderPanel([
-        row('a', 201, 103, 'bunk_with'),
-        { ...row('b', 201, 102, 'bunk_with'), status: 'pending' },
-      ])
-      fireEvent.click((await screen.findAllByText('Pick 102'))[0]!)
+      await open('a', first('a', { requestee_id: 3 }), second('b', { status: 'pending' }))
+      await pick('Quiana Voss')
       expect(await mergeAsOffered()).toEqual({
         request_ids: ['a', 'b'],
         keep_target_from: 'b',
@@ -211,115 +133,72 @@ describe('an edit that repeats another request', () => {
   })
 
   it('sees a request that became the same after the page opened', async () => {
-    renderPanel([row('a', 201, 102, 'not_bunk_with'), row('c', 202, 103, 'bunk_with')])
-    await rowOf(201, 'Not Bunk With')
-    db.rows = [
-      row('a', 201, 102, 'not_bunk_with'),
-      row('c', 202, 103, 'bunk_with'),
-      row('new', 201, 102, 'bunk_with'),
-    ].map(stored)
+    const { client } = await open('a', first('a', APART))
+    db.tables['bunk_requests']?.push({ ...second('new') })
     invalidateRequestQueries(client)
-    await waitFor(() => expect(screen.getAllByText('Person 201').length).toBeGreaterThan(1))
-    await changeType(201, 'Not Bunk With', 'Bunk With')
+    await waitFor(() => expect(row('new')).toBeDefined())
+    answer('Together')
     expect(await screen.findByText('Conflict Detected')).toBeInTheDocument()
     expect(db.update).not.toHaveBeenCalled()
   })
 
   it('never takes two requests that name no camper for the same one', async () => {
-    renderPanel([row('a', 201, 0, 'not_bunk_with'), row('b', 201, 0, 'bunk_with')])
-    await changeType(201, 'Not Bunk With', 'Bunk With')
+    await open('a', first('a', { ...APART, requestee_id: 0 }), second('b', { requestee_id: 0 }))
+    answer('Together')
     await waitFor(() => expect(db.update).toHaveBeenCalledTimes(1))
     expect(asked()).toBeNull()
   })
 
-  // The tab opens on Pending alone, so the approved request a pick repeats is not among the rows on screen.
-  describe('of a request the filters hide', () => {
-    const hiddenPair = (over: Partial<Row> = {}) =>
-      renderPanel(
-        [
-          { ...row('a', 201, 103, 'bunk_with'), status: 'pending' },
-          { ...row('b', 201, 102, 'bunk_with'), status: 'resolved', ...over },
-        ],
-        []
+  // The tab opens on Pending, so the approved request a pick repeats is not among the rows on screen.
+  describe('of a request that is not in the list', () => {
+    const hidden = async (more: object = {}) => {
+      resetDb(
+        tables(CAMPERS, [
+          first('a', { requestee_id: 3, status: 'pending' }),
+          second('b', { ...more }),
+        ])
       )
-    const pick = async () => fireEvent.click(await screen.findByText('Pick 102'))
-
-    it('asks too, saves nothing yet, and names the other request in words staff know', async () => {
-      hiddenPair({ source_field: 'bunk_request_form' })
-      await pick()
-      const box = (await screen.findByText('Conflict Detected')).closest('[data-kit-dialog]')
-      expect(box).toHaveTextContent('Type: Bunk With')
-      expect(box).toHaveTextContent('Source: Bunk Request Form')
-      expect(box).toHaveTextContent('Status: Resolved')
-      expect(db.update).not.toHaveBeenCalled()
-    })
-
-    it('merges with it, though it is not in the list, and selects no row that is not', async () => {
-      const post = vi.fn().mockResolvedValue(new Response('{}'))
-      vi.stubGlobal('fetch', post)
-      hiddenPair()
-      await pick()
-      fireEvent.click(await screen.findByRole('button', { name: 'Merge Requests' }))
-      await screen.findByRole('button', { name: /^Final request type: / })
-      expect(screen.getByText('1 selected')).toBeInTheDocument()
-      fireEvent.click(screen.getAllByRole('button', { name: 'Merge Requests' }).at(-1)!)
-      await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
-      vi.unstubAllGlobals()
-      const [, { body }] = post.mock.calls[0] as [string, { body: string }]
-      expect(JSON.parse(body)).toEqual({
-        request_ids: ['a', 'b'],
-        keep_target_from: 'b',
-        final_type: 'bunk_with',
-        status: 'resolved',
-      })
-    })
+      openPage()
+      await waitFor(() => expect(openRow()).toBe('a'))
+      expect(row('b')).toBeUndefined()
+      await pick('Quiana Voss')
+      await screen.findByText('Conflict Detected')
+    }
 
     it('saves both when staff say so', async () => {
-      hiddenPair()
-      await pick()
-      fireEvent.click(await screen.findByRole('button', { name: 'Create Anyway' }))
+      await hidden()
+      click('Create Anyway')
       await waitFor(() => expect(db.update).toHaveBeenCalledTimes(1))
       expect(asked()).toBeNull()
     })
 
     // The database keeps one request per source, so the save would only fail.
     it('offers no Create Anyway when both come from the same source', async () => {
-      hiddenPair({ source_field: 'field_a' })
-      await pick()
-      await screen.findByText('Conflict Detected')
+      await hidden({ source_field: 'bunk_request_form' })
       expect(screen.queryByRole('button', { name: 'Create Anyway' })).toBeNull()
       expect(screen.getByRole('button', { name: 'Merge Requests' })).toBeInTheDocument()
     })
   })
 
-  it('never asks when staff clear the camper, even with another request for the one before', async () => {
-    renderPanel([row('a', 201, 102, 'bunk_with'), row('b', 201, 102, 'bunk_with')])
-    await rowOf(201, 'Bunk With')
-    fireEvent.click(screen.getAllByText('Clear')[0]!)
-    await waitFor(() => expect(db.update).toHaveBeenCalledTimes(1))
-    expect(db.update).toHaveBeenCalledWith('a', expect.objectContaining({ requestee_id: null }))
-    expect(asked()).toBeNull()
-  })
-
   it('saves nothing when it could not find out, and says it failed', async () => {
-    renderPanel([row('a', 201, 103, 'bunk_with')])
-    const line = await rowOf(201, 'Bunk With')
-    db.fail = true
-    fireEvent.click(within(line).getByText('Pick 102'))
+    await open('a', first('a', { requestee_id: 3 }))
+    db.down.add('requester_id')
+    await pick('Quiana Voss')
     await waitFor(() => expect(toasts.error).toHaveBeenCalledWith('Failed to update request'))
     expect(db.update).not.toHaveBeenCalled()
   })
 
   it('says why when the database refuses the save as a repeat', async () => {
+    await open('a', first('a', { requestee_id: 3 }))
     db.update.mockRejectedValue({
       response: { data: { requester_id: { code: 'validation_not_unique' } } },
     })
-    renderPanel([row('a', 201, 103, 'bunk_with')])
-    fireEvent.click(within(await rowOf(201, 'Bunk With')).getByText('Pick 102'))
+    await pick('Quiana Voss')
     await waitFor(() =>
       expect(toasts.error).toHaveBeenCalledWith(
         expect.stringMatching(/^Not saved: this camper already has the same request/)
       )
     )
+    expect(openRow()).toBe('a')
   })
 })

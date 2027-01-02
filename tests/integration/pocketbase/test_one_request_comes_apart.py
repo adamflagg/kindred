@@ -179,7 +179,9 @@ async def test_a_note_that_goes_takes_what_it_brought_with_it(camper: JoinedCamp
     assert field.parse_notes == ""
     alone = JoinedCamper(camper.scratch, camper.routes)
     alone.night(_first_name_alone(STAFF_NOT))
-    assert field.metadata == alone.rows()[STAFF_NOT].metadata, "nothing of the note is left"
+    # PocketBase notes the day a status changed (`keepStatusDay`), and this one did: it waits again.
+    left = {key: value for key, value in field.metadata.items() if key != "status_changed_at"}
+    assert left == alone.rows()[STAFF_NOT].metadata, "nothing of the note is left"
     assert camper.links() == {(STAFF_NOT, STAFF_NOT, True)}
 
 

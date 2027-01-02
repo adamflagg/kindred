@@ -46,12 +46,6 @@ const LAYERED: Array<[DialogFrameVariant, string, string, string]> = [
     'bg-card border-border shadow-lodge-xl relative w-full max-w-md rounded-2xl border p-5',
   ],
   [
-    'bulk',
-    'fixed inset-0 z-50 flex items-center justify-center',
-    'absolute inset-0 bg-black/50',
-    'bg-card border-border relative mx-4 w-full max-w-sm rounded-xl border p-6 shadow-xl',
-  ],
-  [
     'progress',
     'fixed inset-0 z-[9999] flex items-center justify-center',
     'animate-in fade-in absolute inset-0 bg-black/40 backdrop-blur-sm duration-200',
@@ -104,10 +98,10 @@ describe('DialogFrame', () => {
     expect(card.getAttribute('aria-labelledby')).toBe('t')
   })
 
-  it('bulk forwards cardRef to the card', () => {
+  it('swap forwards cardRef to the card', () => {
     const ref = createRef<HTMLDivElement>()
     const { container } = render(
-      <DialogFrame variant="bulk" cardRef={ref}>
+      <DialogFrame variant="swap" cardRef={ref}>
         x
       </DialogFrame>
     )
@@ -216,7 +210,7 @@ describe('DialogFrame', () => {
 })
 
 describe('DialogFrame marks itself for the buttons inside it (design-language §4)', () => {
-  it.each([...ONE_LAYER.map(([v]) => v), 'swap', 'bulk', 'progress'] as DialogFrameVariant[])(
+  it.each([...ONE_LAYER.map(([v]) => v), 'swap', 'progress'] as DialogFrameVariant[])(
     '%s: its buttons grow to 32px',
     (variant) => {
       const { getByText } = render(

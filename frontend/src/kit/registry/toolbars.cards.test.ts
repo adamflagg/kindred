@@ -38,7 +38,7 @@ describe('toolbar rows hand their card surfaces to Card', () => {
     expect(toolbar.filter((e) => e.export === 'ToolbarSearch')).toHaveLength(2)
   })
 
-  it('counts 21 provisional toolbar entries', () => {
-    expect(toolbar.filter((e) => e.status === 'provisional')).toHaveLength(21)
+  it('counts 20 provisional toolbar entries', () => {
+    expect(toolbar.filter((e) => e.status === 'provisional')).toHaveLength(20)
   })
 })

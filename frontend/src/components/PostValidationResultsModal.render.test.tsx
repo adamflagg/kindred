@@ -826,7 +826,7 @@ describe('PostValidationResultsModal — Details by request source order', () =>
 
     // Get the visible row labels in render order
     const labels = screen.getAllByText(
-      /Bunk Request Form|Do NOT Share Bunk With|Bunking Notes|Internal Notes|Social With Checkbox/
+      /Bunk Request Form|Do NOT Share Bunk With|Bunking Notes|Internal Notes|Age dropdown/
     )
     const order = labels.map((el) => el.textContent)
     expect(order).toEqual([
@@ -834,7 +834,7 @@ describe('PostValidationResultsModal — Details by request source order', () =>
       'Do NOT Share Bunk With',
       'Bunking Notes',
       'Internal Notes',
-      'Social With Checkbox',
+      'Age dropdown',
     ])
   })
 })

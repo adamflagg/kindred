@@ -61,7 +61,7 @@ describe('useRepeatCheck', () => {
     const { rerender, answer } = pending()
     rerender({ scope: 'Vikram' })
     await answer()
-    await waitFor(() => expect(save).toHaveBeenCalledWith({ id: 'a', updates }))
+    await waitFor(() => expect(save).toHaveBeenCalledWith({ id: 'a', request, updates }))
     expect(toasts.error).not.toHaveBeenCalled()
   })
 

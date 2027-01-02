@@ -231,14 +231,14 @@ describe('MergeRequestsModal', () => {
 
     it('says which one asks for older and which for younger', () => {
       expect(targets([age('req_1', 'older'), age('req_2', 'younger')])).toEqual([
-        'Target: Prefers older',
-        'Target: Prefers younger',
+        'Target: Older kids',
+        'Target: Younger kids',
       ])
     })
 
     it('says so where nobody chose', () => {
       expect(targets([age('req_1', 'older'), age('req_2', '')])).toEqual([
-        'Target: Prefers older',
+        'Target: Older kids',
         'Target: Older or younger not chosen',
       ])
     })
@@ -329,21 +329,21 @@ describe('MergeRequestsModal', () => {
       it('follows the kept request when staff pick the other one', () => {
         open()
         fireEvent.click(screen.getByDisplayValue('req_2'))
-        expect(aidPicked('Final request type')).toBe('Not Bunk With')
+        expect(aidPicked('Final request type')).toBe('Apart')
       })
 
       it('still follows it after staff picked the type it already had', async () => {
         open()
-        await chooseAid('Final request type', 'Bunk With')
+        await chooseAid('Final request type', 'Together')
         fireEvent.click(screen.getByDisplayValue('req_2'))
-        expect(aidPicked('Final request type')).toBe('Not Bunk With')
+        expect(aidPicked('Final request type')).toBe('Apart')
       })
 
       it('stays on the type staff picked themselves', async () => {
         open()
-        await chooseAid('Final request type', 'Age Preference')
+        await chooseAid('Final request type', 'Older or younger kids')
         fireEvent.click(screen.getByDisplayValue('req_2'))
-        expect(aidPicked('Final request type')).toBe('Age Preference')
+        expect(aidPicked('Final request type')).toBe('Older or younger kids')
       })
     })
   })
@@ -386,7 +386,7 @@ describe('MergeRequestsModal', () => {
       )
 
       const text = screen.getByRole('dialog').textContent
-      expect(text).toContain('Type: Not Bunk With')
+      expect(text).toContain('Type: Apart')
       expect(text).toContain('Combined Source Fields:Do NOT Share Bunk WithBunk Request Form')
       expect(text).not.toMatch(/[a-z]_[a-z]/)
     })

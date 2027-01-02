@@ -44,11 +44,9 @@ const ROWS: ReadonlyArray<readonly [ToolbarRowVariant, readonly string[]]> = [
 ]
 
 const TEXTS: ReadonlyArray<readonly [ToolbarTextVariant, string, string]> = [
-  ['listTitle', 'H2', 'text-foreground font-sans text-sm font-bold whitespace-nowrap'],
   ['listLead', 'SPAN', 'text-foreground font-sans text-sm font-bold whitespace-nowrap'],
   ['listCount', 'SPAN', 'text-muted-foreground whitespace-nowrap tabular-nums'],
   ['picked', 'SPAN', 'text-foreground flex items-center gap-2 text-sm font-semibold tabular-nums'],
-  ['bulkPreview', 'SPAN', 'text-muted-foreground hidden truncate text-sm sm:block'],
   [
     'graphTitle',
     'H3',

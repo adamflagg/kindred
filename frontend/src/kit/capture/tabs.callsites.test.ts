@@ -76,7 +76,7 @@ const CALL_SITES: CallSite[] = [
   },
   {
     file: 'components/RequestReviewPanel.tsx',
-    uses: ['SwitchButton'],
+    uses: ['Segmented'],
     gone: ['bg-forest-100 dark:bg-forest-900/50 text-forest-800'],
   },
   // Family Camp
@@ -289,8 +289,6 @@ describe('a switch that picks one thing', () => {
         : []
     )
     expect([...new Set(drawn)].sort()).toEqual([
-      'components/RequestReviewPanel.tsx check',
-      'components/RequestReviewPanel.tsx check-caps',
       'components/weekend/HouseholdRosterTable.tsx well-icon',
     ])
   })

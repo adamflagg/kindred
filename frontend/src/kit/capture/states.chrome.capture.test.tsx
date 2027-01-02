@@ -241,18 +241,18 @@ describe('state capture: request modals', () => {
     ])
     renderCapture(<CreateRequestModal sessionId={1000001} year={2026} onClose={noop} />)
     await screen.findByText('Request Type', undefined, CAPTURE_WAIT)
-    await chooseAid('Request Type', 'Age Preference')
-    fireEvent.change(screen.getByLabelText('Requester'), { target: { value: 'Emma' } })
+    await chooseAid('Request Type', 'Older or younger kids')
+    fireEvent.change(screen.getByLabelText('Camper'), { target: { value: 'Emma' } })
     await userEvent.click(await screen.findByRole('button', { name: 'Emma Johnson' }, CAPTURE_WAIT))
-    await userEvent.click(screen.getByRole('button', { name: 'Create Request' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add a request' }))
     await waitFor(() => {
-      const btn = screen.getByRole('button', { name: 'Create Request' })
+      const btn = screen.getByRole('button', { name: 'Add a request' })
       if (!btn.querySelector('.animate-spin')) throw new Error('not submitting')
     }, CAPTURE_WAIT)
     expectFixture(
       'state',
       'create-request-modal-submitting',
-      stateOuterHtml(screen.getByRole('button', { name: 'Create Request' }))
+      stateOuterHtml(screen.getByRole('button', { name: 'Add a request' }))
     )
   })
 })

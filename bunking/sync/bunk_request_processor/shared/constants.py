@@ -34,6 +34,10 @@ BEFORE_JOIN = "before_join"
 # On both requests of a merge that staff split: the sync never joins them again (SplitApartKey there).
 SPLIT_APART = "split_apart"
 
+# The day a request's status last changed, which PocketBase keeps (StatusDayKey in pocketbase/bunk_requests/hooks.go).
+# It is about that request alone, so nothing that makes one request of several takes it over.
+STATUS_DAY_KEY = "status_changed_at"
+
 # CampMinder attendee status IDs — used in session enrollment filtering
 ENROLLED_STATUS_ID = 2  # Active enrolled attendee
 

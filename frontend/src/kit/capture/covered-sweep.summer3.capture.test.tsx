@@ -1,11 +1,9 @@
-// Capture proof for family `button` (12a, commit A): the Camper details panel footer and the
-// request review toolbar, which sit inside heavy hosts; each fixture is the face only.
-import { fireEvent, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+// Capture proof for family `button` (12a, commit A): the Camper details panel footer,
+// which sits inside a heavy host; the fixture is the face only.
+import { screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import CamperDetailsPanel from '../../components/CamperDetailsPanel'
-import RequestReviewPanel from '../../components/RequestReviewPanel'
 import { render, waitFor } from '../../test/testUtils'
 import { mockPerson } from '../../test/mockData'
 import { expectFixture } from './fixture'
@@ -117,8 +115,6 @@ vi.mock('../../contexts/LockGroupContext', () => ({
   }),
 }))
 
-const q = (sel: string) => Array.from(document.body.querySelectorAll(sel))
-
 describe('button capture 12a: heavy Summer hosts', () => {
   it('components/CamperDetailsPanel.tsx:1375,:1390,:1399 full details, CampMinder and close', async () => {
     const emma = mockPerson({ id: 'pb-emma', cm_id: 100, grade: 6, year: 2025, household_id: 0 })
@@ -154,34 +150,4 @@ describe('button capture 12a: heavy Summer hosts', () => {
       snip([link, campminder, close].map((el) => el))
     )
   })
-
-  it('components/RequestReviewPanel.tsx:1013,:1037 create and undo', async () => {
-    mockRequests.mockResolvedValue([
-      {
-        id: 'req-approve-1',
-        requester_id: 100,
-        requestee_id: 101,
-        session_id: 1001,
-        year: 2025,
-        status: 'pending',
-        request_type: 'bunk_with',
-        confidence_score: 0.9,
-      },
-    ])
-    render(<RequestReviewPanel sessionId={1001} year={2025} />)
-    const approve = (await screen.findAllByTitle('Approve', {}, { timeout: 3000 }))[0]!
-    fireEvent.click(approve)
-    await userEvent
-      .setup()
-      .click(await screen.findByRole('button', { name: 'Confirm' }, CAPTURE_WAIT))
-    await waitFor(() => expect(q('button[aria-label^="Undo"]').length).toBe(1), { timeout: 3000 })
-    expectFixture(
-      'button',
-      'request-review-panel-1013',
-      snip([
-        ...q('button.bg-forest-700').filter((b) => b.textContent.includes('Create')),
-        ...q('button[aria-label^="Undo"]'),
-      ])
-    )
-  }, 15000)
 })

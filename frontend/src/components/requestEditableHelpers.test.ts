@@ -2,7 +2,7 @@
  * Tests for requestEditableHelpers — TDD tests written before fixes.
  */
 import { describe, it, expect } from 'vitest'
-import { computeTypeUpdate, computeTargetUpdate, ageWishText } from './requestEditableHelpers'
+import { computeTypeUpdate, computeTargetUpdate, ageText } from './requestEditableHelpers'
 
 // ---------------------------------------------------------------------------
 // computeTypeUpdate
@@ -87,11 +87,11 @@ describe('computeTargetUpdate', () => {
   })
 })
 
-describe('ageWishText', () => {
+describe('ageText', () => {
   it('says older, younger, or that nobody chose', () => {
-    expect(['older', 'younger', '', undefined].map(ageWishText)).toEqual([
-      'Prefers older',
-      'Prefers younger',
+    expect(['older', 'younger', '', undefined].map(ageText)).toEqual([
+      'Older kids',
+      'Younger kids',
       'Older or younger not chosen',
       'Older or younger not chosen',
     ])

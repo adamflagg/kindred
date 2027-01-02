@@ -107,7 +107,10 @@ describe('button capture 12a: Summer dialogs and pages', () => {
     expectFixture(
       'button',
       'create-request-modal-179',
-      snip([...byText('Cancel'), ...byText('Create Request')])
+      snip([
+        ...byText('Cancel'),
+        ...byText('Add a request').filter((el) => el.tagName === 'BUTTON'),
+      ])
     )
   })
 

@@ -16,7 +16,6 @@ export type DialogFrameVariant =
   | 'trace'
   // Layered: outer, scrim div, card.
   | 'swap'
-  | 'bulk'
   | 'progress'
   | 'social-graph'
   // A card on the page that grows into a window and back.
@@ -57,11 +56,6 @@ const LAYERED: Readonly<Record<string, { outer: string; scrim: string; card: str
     scrim: 'absolute inset-0 bg-black/40',
     card: 'bg-card border-border shadow-lodge-xl relative w-full max-w-md rounded-2xl border p-5',
   },
-  bulk: {
-    outer: 'fixed inset-0 z-50 flex items-center justify-center',
-    scrim: 'absolute inset-0 bg-black/50',
-    card: 'bg-card border-border relative mx-4 w-full max-w-sm rounded-xl border p-6 shadow-xl',
-  },
   progress: {
     outer: 'fixed inset-0 z-[9999] flex items-center justify-center',
     scrim: 'animate-in fade-in absolute inset-0 bg-black/40 backdrop-blur-sm duration-200',
@@ -89,7 +83,7 @@ export interface DialogFrameProps {
   children: ReactNode
   /** Layered variants: the scrim's click (undefined renders no handler, as `progress` does while running). */
   onScrimClick?: (() => void) | undefined
-  /** The card's dialog semantics, set by the callers that have them today (`swap`, `bulk`). */
+  /** The card's dialog semantics, set by the callers that have them today (`swap`). */
   role?: 'dialog'
   'aria-modal'?: boolean
   'aria-labelledby'?: string

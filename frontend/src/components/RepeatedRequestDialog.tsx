@@ -47,7 +47,8 @@ export function RepeatedRequestDialog({
           <span className="font-medium">Source:</span> {formatSourceField(existing.source_field)}
         </div>
         <div className="text-sm">
-          <span className="font-medium">Status:</span> {sentenceCase(existing.status)}
+          <span className="font-medium">Status:</span>{' '}
+          {existing.status === 'resolved' ? 'Approved' : sentenceCase(existing.status)}
         </div>
       </div>
       {sameSource && (

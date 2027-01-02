@@ -3,7 +3,7 @@
  *
  * Tests the in-session undo stack for request actions (approve/decline).
  * Stack is client-only: React state, cleared on page refresh.
- * Capacity: up to 3 entries (oldest drops off when a 4th is pushed).
+ * Capacity: up to 10 entries (the oldest drops off when an 11th is pushed).
  *
  * Following TDD: These tests are written FIRST to define expected behavior.
  */
@@ -65,25 +65,24 @@ describe('useUndoStack', () => {
       expect(result.current.canUndo).toBe(true)
     })
 
-    it('drops the oldest entry when a 4th is pushed (capacity 3)', () => {
+    it('drops the oldest entry when an 11th is pushed (capacity 10)', () => {
       const { result } = renderHook(() => useUndoStack())
-      const inv1 = vi.fn().mockResolvedValue(undefined)
-      const inv2 = vi.fn().mockResolvedValue(undefined)
-      const inv3 = vi.fn().mockResolvedValue(undefined)
-      const inv4 = vi.fn().mockResolvedValue(undefined)
-
       act(() => {
-        result.current.push({ id: 'req1', label: 'Action 1', inverse: inv1 })
-        result.current.push({ id: 'req2', label: 'Action 2', inverse: inv2 })
-        result.current.push({ id: 'req3', label: 'Action 3', inverse: inv3 })
-        result.current.push({ id: 'req4', label: 'Action 4', inverse: inv4 })
+        for (let n = 1; n <= 11; n++) {
+          result.current.push({
+            id: `req${n}`,
+            label: `Action ${n}`,
+            inverse: vi.fn().mockResolvedValue(undefined),
+          })
+        }
       })
-
-      // Stack stays at 3
-      expect(result.current.stackSize).toBe(3)
-      expect(result.current.canUndo).toBe(true)
-      // Peek should show the most recent entry
-      expect(result.current.peek()?.label).toBe('Action 4')
+      expect(result.current.stackSize).toBe(10)
+      expect(result.current.peek()?.label).toBe('Action 11')
+      const left: Array<string | undefined> = []
+      act(() => {
+        for (let n = 0; n < 10; n++) left.push(result.current.pop()?.label)
+      })
+      expect(left.at(-1)).toBe('Action 2')
     })
 
     it('deduplicates by id — pushing same id twice yields stack length 1 with latest entry', () => {

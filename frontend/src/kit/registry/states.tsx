@@ -140,7 +140,7 @@ export const entries: KitEntry[] = [
     'line-loading',
     'StateLine',
     'final',
-    ['components/RequestReviewPanel.tsx', 'components/pipeline-debug/NewTraceModal.tsx'],
+    ['components/requests/Words.tsx', 'components/pipeline-debug/NewTraceModal.tsx'],
     ['line', 'busy'],
     'The line with a small mark before the words.',
     () => <StateLine loading>Loading source details...</StateLine>,

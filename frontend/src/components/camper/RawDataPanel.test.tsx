@@ -18,7 +18,7 @@ describe('RawDataPanel labels', () => {
     render(<RawDataPanel data={fixture as never} year={2026} defaultExpanded={true} />)
     expect(screen.getByText('Bunk Request Form')).toBeTruthy()
     expect(screen.getByText('Do NOT Share Bunk With')).toBeTruthy()
-    expect(screen.getByText('Social With Checkbox')).toBeTruthy()
+    expect(screen.getByText('Age dropdown')).toBeTruthy()
     expect(screen.getByText('Internal Notes')).toBeTruthy()
     expect(screen.getByText('Bunking Notes')).toBeTruthy()
   })
