@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { everyReadIn } from '../test/everyReadIn'
+
 const SESSIONS = [
   {
     id: 's2',
@@ -44,23 +46,24 @@ describe('SessionList rows', () => {
     vi.useRealTimers()
   })
 
-  const renderList = (path = '/summer/sessions') =>
+  const renderList = async (path = '/summer/sessions') => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
-      <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-      >
+      <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={[path]}>
           <SessionList />
         </MemoryRouter>
       </QueryClientProvider>
     )
+    await everyReadIn(client)
+  }
 
   it.each(['America/Los_Angeles', 'America/New_York'])(
     'shows the stored days themselves in %s',
     async (tz) => {
       vi.stubEnv('TZ', tz)
-      renderList()
-      expect(await screen.findByText('Jun 14 - Jun 28')).toBeInTheDocument()
+      await renderList()
+      expect(screen.getByText('Jun 14 - Jun 28')).toBeInTheDocument()
     }
   )
 
@@ -71,13 +74,13 @@ describe('SessionList rows', () => {
     vi.stubEnv('TZ', 'America/New_York')
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(now))
-    renderList()
-    expect(await screen.findByText(heading)).toBeInTheDocument()
+    await renderList()
+    expect(screen.getByText(heading)).toBeInTheDocument()
   })
 
   it('keeps the linked season when a session is opened', async () => {
-    renderList('/summer/sessions?year=2026')
-    expect(await screen.findByRole('link', { name: /Session 2/ })).toHaveAttribute(
+    await renderList('/summer/sessions?year=2026')
+    expect(screen.getByRole('link', { name: /Session 2/ })).toHaveAttribute(
       'href',
       '/summer/session/2?year=2026'
     )

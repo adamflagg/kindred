@@ -1,3 +1,4 @@
+import { everyReadIn } from '../../test/everyReadIn'
 import { AIRY_FIGURES_SHAPE, litRows, shapeOfTable } from '../../test/tableShape'
 import { describe, it, expect, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -44,20 +45,22 @@ const globals = {
 describe('SheetsTab', () => {
   it('says the workbooks failed to load, not that there are none', async () => {
     getFullList.mockRejectedValue(new Error('offline'))
-    renderTab()
+    const client = renderTab()
+    await everyReadIn(client)
 
-    expect(await screen.findByText(/Failed to load workbooks: offline/)).toBeInTheDocument()
+    expect(screen.getByText(/Failed to load workbooks: offline/)).toBeInTheDocument()
     expect(screen.queryByText('No workbooks yet')).not.toBeInTheDocument()
 
     getFullList.mockResolvedValue([globals])
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByRole('table')).toHaveTextContent('1,234')
+    await everyReadIn(client)
+    expect(screen.getByRole('table')).toHaveTextContent('1,234')
   })
 
   it('is the sheet with air, and its rows light up: a click opens the workbook', async () => {
     getFullList.mockResolvedValue([globals])
-    renderTab()
-    const table = await screen.findByRole('table')
+    await everyReadIn(renderTab())
+    const table = screen.getByRole('table')
     expect(shapeOfTable(table)).toEqual(AIRY_FIGURES_SHAPE)
     expect(litRows([...table.querySelectorAll('tbody tr')])).toHaveLength(1)
   })
@@ -66,21 +69,22 @@ describe('SheetsTab', () => {
   it('keeps the loaded table when a refresh fails, and says it failed', async () => {
     getFullList.mockResolvedValue([globals])
     const client = renderTab()
-    expect(await screen.findByRole('table')).toBeInTheDocument()
+    await everyReadIn(client)
+    expect(screen.getByRole('table')).toBeInTheDocument()
 
     getFullList.mockRejectedValue(new Error('offline'))
     await act(() => client.refetchQueries({ queryKey: queryKeys.sheetsWorkbooks() }))
+    await everyReadIn(client)
 
-    const note = await screen.findByText(/The last refresh failed/)
+    const note = screen.getByText(/The last refresh failed/)
     expect(note.closest('[data-kit-state]')).toBeNull() // one line over the table, not the large failed note
     expect(screen.getByRole('table')).toHaveTextContent('1,234')
     expect(screen.getByRole('button', { name: 'Full Export' })).toBeInTheDocument()
 
     getFullList.mockResolvedValue([globals])
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    await waitFor(() => {
-      expect(screen.queryByText(/last refresh failed/)).not.toBeInTheDocument()
-    })
+    await everyReadIn(client)
+    expect(screen.queryByText(/last refresh failed/)).not.toBeInTheDocument()
   })
 
   // The server's answer to a press while an export runs (handleMultiWorkbookExport's 409), as the
@@ -94,8 +98,8 @@ describe('SheetsTab', () => {
         data: { error: running, message: running, status: 'running' },
       })
     )
-    renderTab()
-    await userEvent.click(await screen.findByRole('button', { name: 'Full Export' }))
+    await everyReadIn(renderTab())
+    await userEvent.click(screen.getByRole('button', { name: 'Full Export' }))
 
     await waitFor(() => {
       expect(toastError).toHaveBeenCalledWith('Sheets Export sync is already running.')

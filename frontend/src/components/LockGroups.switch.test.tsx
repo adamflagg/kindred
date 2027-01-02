@@ -7,6 +7,8 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { everyReadIn } from '../test/everyReadIn'
+
 const GROUP = { id: 'group-1', name: 'Birdsong, Voss', color: '#ec4899' }
 const MEMBERS = [{ id: 'member-1', group: 'group-1', attendee: 'att-1' }]
 
@@ -56,7 +58,8 @@ const OTHERS: Array<[string, Board]> = [
 ]
 
 let refreshed: unknown[][]
-function show(ui: (board: Board) => ReactElement) {
+/** The first board, with its groups and then their members read and drawn. Gives back what opens another one. */
+async function show(ui: (board: Board) => ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   vi.spyOn(client, 'invalidateQueries').mockImplementation((filters) => {
     refreshed.push([...(filters?.queryKey ?? [])])
@@ -67,6 +70,7 @@ function show(ui: (board: Board) => ReactElement) {
   )
   year.now = HERE.season
   const { rerender } = render(page(HERE))
+  await everyReadIn(client)
   return (board: Board) => {
     year.now = board.season
     rerender(page(board))
@@ -78,20 +82,20 @@ beforeEach(() => {
   refreshed = []
 })
 
-const SAVES: Array<[string, () => Promise<unknown>, string[]]> = [
+const SAVES: Array<[string, () => void, string[]]> = [
   [
     'a new colour',
-    async () => fireEvent.click(await screen.findByTitle('#ef4444')),
+    () => fireEvent.click(screen.getByTitle('#ef4444')),
     ['locked-groups', 'locked-groups-panel'],
   ],
   [
     'a delete',
-    async () => fireEvent.click(await screen.findByRole('button', { name: 'Delete group' })),
+    () => fireEvent.click(screen.getByRole('button', { name: 'Delete group' })),
     ['locked-group-members', 'locked-group-members-panel', 'locked-groups', 'locked-groups-panel'],
   ],
   [
     'a camper taken out',
-    async () => fireEvent.click(await screen.findByTitle('Remove from group')),
+    () => fireEvent.click(screen.getByTitle('Remove from group')),
     ['locked-group-members', 'locked-group-members-panel'],
   ],
 ]
@@ -116,8 +120,8 @@ describe('the Friend Groups panel', () => {
   it.each(CASES)(
     '$what: reads its own board again when another $other is open by then',
     async ({ press, reads, next }) => {
-      const open = show(panel(() => GROUP.id))
-      await press()
+      const open = await show(panel(() => GROUP.id))
+      press()
       await waitFor(() => expect(save.sent).toHaveBeenCalledTimes(1))
       open(next)
       await act(async () => save.finish())
@@ -130,8 +134,8 @@ describe('the Friend Groups panel', () => {
   )
 
   it('a new colour: reads its own season again when another one is open by then', async () => {
-    const open = show(panel(() => GROUP.id))
-    await SAVES[0]?.[1]()
+    const open = await show(panel(() => GROUP.id))
+    SAVES[0]?.[1]()
     await waitFor(() => expect(save.sent).toHaveBeenCalledTimes(1))
     open({ ...HERE, season: 2025 })
     await act(async () => save.finish())
@@ -141,8 +145,8 @@ describe('the Friend Groups panel', () => {
   })
 
   it('a delete leaves the group open that staff picked since', async () => {
-    const open = show(panel((board) => (board.plan === HERE.plan ? GROUP.id : 'group-9')))
-    await SAVES[1]?.[1]()
+    const open = await show(panel((board) => (board.plan === HERE.plan ? GROUP.id : 'group-9')))
+    SAVES[1]?.[1]()
     await waitFor(() => expect(save.sent).toHaveBeenCalledTimes(1))
     open({ ...HERE, plan: 'scn-2' })
     await act(async () => save.finish())
