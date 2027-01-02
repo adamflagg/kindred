@@ -76,7 +76,7 @@ export interface PreviewPriceItem {
   previous: Omit<SessionPriceRow, 'cm_id'>
   /** This year's session the prices go to (written through the prices endpoint, never a config row). */
   targetCmId: number
-  /** True when this year's session already has a price: import never overwrites one. */
+  /** True when this year's session, or the box it shares, already has a price: import never overwrites one. */
   existing: boolean
 }
 
@@ -92,6 +92,8 @@ export interface PricesInput {
   matches?: SessionMatch[]
   previous: SessionPriceRow[]
   current: SessionPriceRow[]
+  /** This year's sessions behind a fee box that shows a fee, their own or one they share: each is already set. */
+  boxIsSet?: ReadonlySet<number>
   locked: boolean
 }
 
@@ -653,7 +655,10 @@ export function buildPreview(
       const targetType = m.currentSession.session_type
       const previous = shapedFor(targetType, prevByCmId.get(m.previousSession.cm_id))
       if (!hasPrice(previous)) continue
-      const existing = hasPrice(shapedFor(targetType, curByCmId.get(m.currentSession.cm_id)))
+      const target = m.currentSession.cm_id
+      const existing =
+        hasPrice(shapedFor(targetType, curByCmId.get(target))) ||
+        (prices.boxIsSet?.has(target) ?? false)
       // The server refuses a half-filled Family Camp row and a fee with cents, and one refused row fails the whole
       // import: leave it out and say so, and carry the rest. A fee already set this year is never sent, so cents in
       // last year's are nothing to act on.
@@ -667,7 +672,7 @@ export function buildPreview(
         matchType: m.matchType,
         previousSessionName: m.matchType === 'alias' ? m.previousSession.name : null,
         previous,
-        targetCmId: m.currentSession.cm_id,
+        targetCmId: target,
         existing,
       })
     }
