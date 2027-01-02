@@ -10,7 +10,7 @@ import { TableExportButtons } from '../../../components/metrics/TableExportButto
 import { useCsvFilename } from '../../../hooks/useCsvFilename'
 import { useTableSort } from '../../../hooks/useTableSort'
 import { useWaiting } from '../../../kit/waiting'
-import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { TABLE_LOOK, narrowSides } from '../../../kit/tableLooks'
 import type {
   ForecastLengthRow,
   ForecastLengthSession,
@@ -43,7 +43,7 @@ import {
 } from './forecastParts'
 import { PRIOR_FIELDS, maxCountsLessThanEnrolled } from './forecastRows'
 
-const LOOK = TABLE_LOOK.forecast
+const LOOK = narrowSides(TABLE_LOOK.figures, 'px-1.5')
 const MUTED = 'text-muted-foreground'
 /** A row is as tall as its list of sessions; its figures stay on the first line. */
 const TOP = 'align-top'
@@ -193,18 +193,18 @@ function LengthRow({
 }) {
   const waiting = useWaiting()
   const total = row.length === null
-  const num = `${LOOK.tdNum} ${TOP}`
-  const strong = `${total ? LOOK.tdNum : LOOK.tdStrong} ${TOP}`
+  const num = total ? `${LOOK.totalNum} ${TOP}` : LOOK.tdNum
+  const strong = total ? num : `${num} font-medium`
   const ran = total || row.sessions.length > 0
   const change = row.participants_vs_prior_year
   const compares = row.sessions.length > cancelledLastYear(row).length
   const oneSided = read.hasPriorDay && !total && (row.prior_year_count == null) === compares
   return (
-    <tr className={total ? LOOK.totalRow : LOOK.row}>
-      <td className={`${LOOK.td} align-top ${total ? '' : 'font-medium'}`}>
+    <tr>
+      <td className={total ? `${LOOK.totalCell} ${TOP}` : `${LOOK.td} font-medium`}>
         {lineName(row, read)}
       </td>
-      <td className="px-2 py-2 align-top text-xs leading-5">
+      <td className={total ? LOOK.totalCell : `${LOOK.tdWrap} text-xs leading-5`}>
         {!total && <Counted row={row} read={read} />}
       </td>
       <td className={strong}>{ran ? formatCount(row.enrolled) : NO_FIGURE}</td>
@@ -415,9 +415,9 @@ export function ForecastLengthTable({
       </ForecastHeading>
       <ForecastFrame>
         <thead>
-          <tr className={LOOK.headRow}>
+          <tr>
             <ForecastSortHead label="Length" field="length" sort={sort} align="left" />
-            <th className={`${LOOK.thSort} text-left`}>
+            <th className={LOOK.th}>
               <span className="font-medium">Sessions counted</span>
             </th>
             {head('Enrolled', 'enrolled')}

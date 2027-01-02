@@ -1052,6 +1052,33 @@ describe('CancellationVelocityPage in the shape of Velocity (owner, 2026-12-26, 
     expect(card).toHaveTextContent('Both on the same registration day.')
   })
 
+  it("Week by week's title stands on the edge of the page's other cards, 16px in", () => {
+    render(<CancellationVelocityPage />)
+    const title = screen.getByRole('heading', { name: 'Cancellations week by week' })
+    expect(title.parentElement).toHaveClass('px-4')
+  })
+
+  it('Total Cancelled, Change and Cumulative are black, as Applications is on Velocity', () => {
+    // owner, 2027-01-01 (451 a)
+    const bySession = withSessions()
+    const byWeek = screen
+      .getByRole('heading', { name: 'Cancellations week by week' })
+      .closest<HTMLElement>('.card-lodge')!
+    for (const [card, names] of [
+      [bySession, ['Total Cancelled']],
+      [byWeek, ['Change', 'Cumulative']],
+    ] as const) {
+      const heads = within(card).getAllByRole('columnheader')
+      for (const name of names) {
+        const at = heads.findIndex((head) => head.textContent.startsWith(name))
+        expect(at, name).toBeGreaterThan(0)
+        const cells = [...card.querySelectorAll(`tbody tr > :nth-child(${String(at + 1)})`)]
+        expect(cells.length).toBeGreaterThan(0)
+        for (const cell of cells) expect(cell.outerHTML, name).not.toMatch(/text-(red|emerald)-/)
+      }
+    }
+  })
+
   it('shows twelve weeks, the rest behind a button', () => {
     const weeks = Array.from({ length: 14 }, (_, i) =>
       wk({ week_start: `w${String(i)}`, week_number: i + 1, week_label: `Wk ${String(i + 1)}` })

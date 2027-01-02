@@ -180,6 +180,7 @@ describe('Analytics components', () => {
     } as PriorYearSessionSummary
     const { container } = render(
       <SessionBreakdownTable
+        title="By session"
         sortedBySession={[curve(), curve({ session_cm_id: 1000002, session_name: 'Session 2' })]}
         priorSessionMap={new Map([[1000001, prior]])}
         exportFile="session-breakdown.csv"
@@ -205,6 +206,7 @@ describe('Analytics components', () => {
   it('weekly-delta-table', () => {
     const { container } = render(
       <WeeklyDeltaTable
+        title="Week by week"
         weeks={[
           week(),
           week({

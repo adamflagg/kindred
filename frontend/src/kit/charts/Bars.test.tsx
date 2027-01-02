@@ -86,6 +86,17 @@ describe('FillMeter', () => {
     expect(stripes.getAttribute('style')).toBe('left: 60%; width: 40%;')
   })
 
+  it('in a list it is the slim bright bar of the charts beside it', () => {
+    const { container } = render(<FillMeter pct={120} over={20} look="list" />)
+    const el = container.firstElementChild as HTMLElement
+    expect(el).toHaveClass('h-2')
+    expect(el).not.toHaveClass('h-2.5')
+    const [fill, stripes] = Array.from(el.children) as [HTMLElement, HTMLElement]
+    expect(fill.className).toBe('absolute inset-y-0')
+    expect(fill.style.background).toBe('rgb(0, 179, 119)')
+    expect(stripes.className).toBe(`absolute inset-y-0 ${STRIPES}`)
+  })
+
   it('draws no stripes when nothing is over', () => {
     const { container } = render(<FillMeter pct={50} over={0} />)
     expect((container.firstElementChild as HTMLElement).children).toHaveLength(1)

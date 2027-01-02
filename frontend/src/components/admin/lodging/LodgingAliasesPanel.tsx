@@ -32,7 +32,7 @@ import { askConfirm } from '../../../kit/confirm'
 import { ToolbarRow, ToolbarText } from '../../../kit/ToolbarParts'
 import { ToolbarSearch } from '../../../kit/ToolbarSearch'
 
-const LOOK = TABLE_LOOK.lodging
+const LOOK = TABLE_LOOK.figures
 
 export function LodgingAliasesPanel() {
   const queryClient = useQueryClient()
@@ -214,7 +214,7 @@ export function LodgingAliasesPanel() {
               </ToolbarRow>
               <table className={LOOK.table}>
                 <thead>
-                  <tr className={LOOK.headRow}>
+                  <tr>
                     <th className={LOOK.th}>Cabin string</th>
                     <th className={LOOK.th}>Resolves to</th>
                     <th className={LOOK.th}>Years</th>
@@ -226,9 +226,9 @@ export function LodgingAliasesPanel() {
                   {visibleAliases(aliases, filter).map((alias) => {
                     const members = alias.expand?.member_units ?? []
                     return (
-                      <tr key={alias.id} className={LOOK.row}>
-                        <td className={LOOK.tdMono}>{alias.alias_string}</td>
-                        <td className={LOOK.td}>
+                      <tr key={alias.id} className={LOOK.rowMid}>
+                        <td className={`${LOOK.tdWrap} font-mono text-xs`}>{alias.alias_string}</td>
+                        <td className={LOOK.tdWrap}>
                           <p>{members.map((unit) => unit.name).join(', ')}</p>
                           <p className="text-muted-foreground text-xs">
                             {members.length > 1
@@ -236,11 +236,11 @@ export function LodgingAliasesPanel() {
                               : 'Single unit'}
                           </p>
                         </td>
-                        <td className={LOOK.td}>
+                        <td className={LOOK.tdWrap}>
                           {formatAliasYears(alias.valid_from_year, alias.valid_to_year)}
                         </td>
-                        <td className={LOOK.tdMuted}>{alias.source_field}</td>
-                        <td className={LOOK.tdEnd}>
+                        <td className={`${LOOK.tdMuted} text-xs`}>{alias.source_field}</td>
+                        <td className={LOOK.tdNum}>
                           <button
                             type="button"
                             onClick={() => {

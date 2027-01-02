@@ -6,6 +6,7 @@
 import clsx from 'clsx'
 import { STRIPES, TRACK } from '../kitStyles'
 import {
+  CHART_HUE,
   DIVERGING_TONE,
   FOREST_FILL,
   SPEND_OVER_STRIPES,
@@ -83,24 +84,35 @@ export function RatioBar({ pct }: { readonly pct: number }) {
   )
 }
 
+/**
+ * How full something is, what is over it striped. `list` is the slim bar of a list among charts (Session Details), in
+ * the charts' own green; the other is Today's, in forest.
+ */
 export function FillMeter({
   pct,
   over,
+  look = 'forest',
   testId,
 }: {
   readonly pct: number | null
   readonly over: number
+  readonly look?: 'forest' | 'list'
   readonly testId?: string
 }) {
-  if (pct === null) return <span className={`block h-2.5 rounded-full ${TRACK}`} />
+  const height = look === 'list' ? 'h-2' : 'h-2.5'
+  if (pct === null) return <span className={`block ${height} rounded-full ${TRACK}`} />
   return (
     <span
       data-testid={testId}
-      className={`relative block h-2.5 min-w-0 overflow-hidden rounded-full ${TRACK}`}
+      className={`relative block ${height} min-w-0 overflow-hidden rounded-full ${TRACK}`}
     >
       <i
-        className={`${FOREST_FILL} absolute inset-y-0`}
-        style={{ left: 0, width: pctText(Math.min(pct, 100)) }}
+        className={look === 'list' ? 'absolute inset-y-0' : `${FOREST_FILL} absolute inset-y-0`}
+        style={{
+          left: 0,
+          width: pctText(Math.min(pct, 100)),
+          ...(look === 'list' && { background: CHART_HUE.green }),
+        }}
       />
       {over > 0 && (
         <i

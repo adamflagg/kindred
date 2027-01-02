@@ -22,10 +22,14 @@ import { TableExportButtons } from './TableExportButtons'
 import { csvFilename } from './exportFilename'
 import { HEAT_TONE } from '../../kit/charts/chartLook'
 import { KeyRow, KeySwatch } from '../../kit/Legend'
-import { TABLE_LOOK } from '../../kit/tableLooks'
+import { TABLE_LOOK, roomy } from '../../kit/tableLooks'
 import { Card } from '../../kit/CardSurface'
 
-const LOOK = TABLE_LOOK.heatmap
+const LOOK = roomy(TABLE_LOOK.figures)
+/** A cabin's name stays on one line; the box scrolls sideways when they don't all fit. */
+const CABIN = LOOK.thMid.replace('whitespace-normal', 'whitespace-nowrap')
+/** The sessions stay at the left while the cabins scroll, with the line beside them their own, so it stays too. */
+const PIN = 'sticky left-0 z-10 border-r [&+*]:border-l-0'
 
 type BunkCategory = 'boys' | 'girls' | 'ag'
 
@@ -83,12 +87,14 @@ function BunkHeatmapTable({ title, sessions, bunks, lookup, bunkStaff }: BunkHea
     <div data-section>
       <h4 className="text-muted-foreground mb-3 text-sm font-semibold">{title}</h4>
       <div className="overflow-x-auto">
-        <table className={LOOK.table}>
+        <table className={LOOK.tableHeat}>
           <thead>
             <tr>
-              <th className={LOOK.pinHead} />
+              <th
+                className={`${LOOK.th.replace('whitespace-normal', 'whitespace-nowrap')} ${PIN}`}
+              />
               {bunks.map((bunk) => (
-                <th key={bunk} className={LOOK.th}>
+                <th key={bunk} className={CABIN}>
                   {bunk}
                 </th>
               ))}
@@ -96,8 +102,8 @@ function BunkHeatmapTable({ title, sessions, bunks, lookup, bunkStaff }: BunkHea
           </thead>
           <tbody>
             {sessions.map((session) => (
-              <tr key={session}>
-                <th scope="row" className={LOOK.pinCell}>
+              <tr key={session} className={LOOK.rowMid}>
+                <th scope="row" className={`${LOOK.rowHead} ${PIN}`}>
                   {session}
                 </th>
                 {bunks.map((bunk) => {
@@ -112,13 +118,13 @@ function BunkHeatmapTable({ title, sessions, bunks, lookup, bunkStaff }: BunkHea
                       // aria-query's <td> schema is ambiguous between
                       // "cell" and "gridcell". getByRole('cell') still
                       // matches via the implicit role.
-                      <td key={bunk} className={LOOK.tdEmpty}>
+                      <td key={bunk} className={`${LOOK.tdMid} text-muted-foreground min-w-10`}>
                         —
                       </td>
                     )
                   }
                   const cellClass = [
-                    LOOK.td,
+                    `${LOOK.tdTint} min-w-10 font-medium`,
                     getCellColor(item.retention_rate),
                     hasStaff ? 'cursor-help' : 'cursor-default',
                   ].join(' ')

@@ -20,7 +20,7 @@ import { WaitlistTooltip } from '../../../components/metrics/WaitlistTooltip'
 import { useDrilldown } from '../../../hooks/useDrilldown'
 import { useTableSort } from '../../../hooks/useTableSort'
 import { TableSortHeader } from '../../../kit/TableSortHeader'
-import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { HEAD_TINT, TABLE_LOOK, roomy } from '../../../kit/tableLooks'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
 import { useCsvFilename } from '../../../hooks/useCsvFilename'
 import type { SortValue } from '../../../utils/tableSort'
@@ -52,10 +52,25 @@ function statusForGrade({ min_grade: min, max_grade: max, status }: Judged, grad
   return min !== null && max !== null && (grade < min || grade > max) ? 'na' : status
 }
 
-const LOOK = TABLE_LOOK.availability
+const LOOK = roomy(TABLE_LOOK.figures)
+/** A waitlist's pill is 2px higher than words: every row is as high as one with a pill. */
+const ROW = `${LOOK.rowMid} h-[35px]`
+const CELL = `${LOOK.tdTint} min-w-10`
+/** The sessions stay at the left while the grades scroll, with the line beside them their own, so it stays too. */
+const PIN = 'sticky left-0 z-10 border-r [&+*]:border-l-0'
+/** Between the girls' grades and the boys': plain white from head to foot, so no row line crosses it. */
+const GAP = `${LOOK.tdBare.replace('border-b ', '')} w-3`
+const HEAD = {
+  girlsTop: `${LOOK.thTint} ${HEAD_TINT.girlsTop}`,
+  girls: `${LOOK.thTint} ${HEAD_TINT.girls}`,
+  boysTop: `${LOOK.thTint} ${HEAD_TINT.boysTop}`,
+  boys: `${LOOK.thTint} ${HEAD_TINT.boys}`,
+  allGender: `${LOOK.thTint} ${HEAD_TINT.allGender}`,
+  teen: `${LOOK.thTint} ${HEAD_TINT.teen}`,
+}
 
 function cellClass(status: Status): string {
-  const base = LOOK.td
+  const base = CELL
   switch (status) {
     case 'open':
       return `${base} ${AVAIL_TONE.open}`
@@ -238,7 +253,7 @@ function SessionRow({
         )
       })}
       {/* WL pill column */}
-      <td className={LOOK.td}>
+      <td className={`${LOOK.tdMid} min-w-10`}>
         {hasWaitlist ? (
           <ChipButton
             shape="pill"
@@ -318,7 +333,7 @@ function AGSessionRow({
         )
       })}
       {/* WL pill column */}
-      <td className={LOOK.td}>
+      <td className={`${LOOK.tdMid} min-w-10`}>
         {hasWaitlist ? (
           <ChipButton
             shape="pill"
@@ -384,7 +399,7 @@ function TeenSessionRow({
         )
       })}
       {/* WL pill column */}
-      <td className={LOOK.td}>
+      <td className={`${LOOK.tdMid} min-w-10`}>
         {hasWaitlist ? (
           <ChipButton
             shape="pill"
@@ -459,7 +474,7 @@ function SessionsTable({
 }) {
   return (
     <div className="overflow-x-auto">
-      <table className={LOOK.table}>
+      <table className={LOOK.tableHeat}>
         <thead>
           <tr>
             <TableSortHeader
@@ -469,7 +484,7 @@ function SessionsTable({
               align="left"
               direction={sort.direction('name')}
               onSort={() => sort.toggle('name')}
-              className={LOOK.pinHead}
+              className={`${LOOK.th} ${PIN}`}
             />
             <TableSortHeader
               bare
@@ -479,9 +494,9 @@ function SessionsTable({
               title="Sort by places available"
               direction={sort.direction('girls')}
               onSort={() => sort.toggle('girls')}
-              className={LOOK.thGirls}
+              className={HEAD.girlsTop}
             />
-            <th rowSpan={2} className={LOOK.gapHead} aria-hidden="true" />
+            <th rowSpan={2} className={GAP} aria-hidden="true" />
             <TableSortHeader
               bare
               colSpan={GRADES.length + 1}
@@ -490,12 +505,12 @@ function SessionsTable({
               title="Sort by places available"
               direction={sort.direction('boys')}
               onSort={() => sort.toggle('boys')}
-              className={LOOK.thBoys}
+              className={HEAD.boysTop}
             />
           </tr>
           <tr>
             {GRADES.map((g) => (
-              <th key={`g-${g}`} className={LOOK.th}>
+              <th key={`g-${g}`} className={HEAD.girls}>
                 {gradeLabel(g)}
               </th>
             ))}
@@ -506,10 +521,10 @@ function SessionsTable({
               title="Sort by waitlisted"
               direction={sort.direction('girlsWl')}
               onSort={() => sort.toggle('girlsWl')}
-              className={LOOK.th}
+              className={HEAD.girls}
             />
             {GRADES.map((g) => (
-              <th key={`b-${g}`} className={LOOK.thBoysSub}>
+              <th key={`b-${g}`} className={HEAD.boys}>
                 {gradeLabel(g)}
               </th>
             ))}
@@ -520,16 +535,16 @@ function SessionsTable({
               title="Sort by waitlisted"
               direction={sort.direction('boysWl')}
               onSort={() => sort.toggle('boysWl')}
-              className={LOOK.thBoysSub}
+              className={HEAD.boys}
             />
           </tr>
         </thead>
         <tbody>
           {sessions.map((session) => (
-            <tr key={session.session_cm_id}>
-              <td className={LOOK.pinCell}>{session.session_name}</td>
+            <tr key={session.session_cm_id} className={ROW}>
+              <td className={`${LOOK.rowHead} ${PIN}`}>{session.session_name}</td>
               <SessionRow session={session} gender="girls" {...handlers} />
-              <td className={LOOK.gap} aria-hidden="true" />
+              <td className={GAP} aria-hidden="true" />
               <SessionRow session={session} gender="boys" {...handlers} />
             </tr>
           ))}
@@ -742,22 +757,22 @@ export default function SessionAvailability() {
                           AG Sessions
                         </h4>
                         <div className="overflow-x-auto">
-                          <table className={LOOK.table}>
+                          <table className={LOOK.tableHeat}>
                             <thead>
                               <tr>
-                                <th className={LOOK.pinHead}>Session</th>
+                                <th className={`${LOOK.th} ${PIN}`}>Session</th>
                                 {GRADES.map((g) => (
-                                  <th key={g} className={LOOK.thPurpleSub}>
+                                  <th key={g} className={HEAD.allGender}>
                                     {gradeLabel(g)}
                                   </th>
                                 ))}
-                                <th className={LOOK.thPurpleSub}>WL</th>
+                                <th className={HEAD.allGender}>WL</th>
                               </tr>
                             </thead>
                             <tbody>
                               {ag_sessions.map((session) => (
-                                <tr key={session.session_cm_id}>
-                                  <td className={LOOK.pinCell}>
+                                <tr key={session.session_cm_id} className={ROW}>
+                                  <td className={`${LOOK.rowHead} ${PIN}`}>
                                     {sessionName(session.session_name, 'short', currentYear)}
                                   </td>
                                   <AGSessionRow session={session} {...waitlistHandlers} />
@@ -779,22 +794,27 @@ export default function SessionAvailability() {
                           Teen Programs
                         </h4>
                         <div className="overflow-x-auto">
-                          <table className={LOOK.table}>
+                          <table className={LOOK.tableHeat}>
                             <thead>
                               <tr>
-                                <th className={LOOK.pinHead}>Session</th>
+                                <th className={`${LOOK.th} ${PIN}`}>Session</th>
                                 {TEEN_GRADES.map((g) => (
-                                  <th key={g} className={LOOK.thTealSub}>
+                                  <th key={g} className={HEAD.teen}>
                                     {gradeLabel(g)}
                                   </th>
                                 ))}
-                                <th className={LOOK.thTealSub}>WL</th>
+                                <th className={HEAD.teen}>WL</th>
                               </tr>
                             </thead>
                             <tbody>
                               {teenSessions.map((session) => (
-                                <tr key={`${session.session_type}-${session.session_cm_id}`}>
-                                  <td className={LOOK.pinCell}>{session.session_name}</td>
+                                <tr
+                                  key={`${session.session_type}-${session.session_cm_id}`}
+                                  className={ROW}
+                                >
+                                  <td className={`${LOOK.rowHead} ${PIN}`}>
+                                    {session.session_name}
+                                  </td>
                                   <TeenSessionRow
                                     session={session}
                                     {...waitlistHandlers}

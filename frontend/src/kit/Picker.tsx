@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from 'react'
 
+import { RowTick } from './Checkbox'
 import { holdList, keepClear, placeList } from './listPlace'
 import { multiPickerWords, namesOf, type PickerOption, type PinnedRow } from './pickerWords'
 import {
@@ -98,9 +99,8 @@ const ANALYTICS_LIST_END = `${ANALYTICS_LIST_BASE} right-0`
 /** A choice in a labelled row: an option in a column of its own. */
 const PINNED_CHOICE = `${KIT_PICKER_OPTION} text-foreground w-[76px] flex-none`
 
-const BOX =
-  'border-border bg-card text-primary-foreground absolute left-1.5 inline-flex h-3 w-3 items-center justify-center rounded-[3px] border text-[9px] leading-none'
-const BOX_ON = 'bg-primary border-primary'
+/** Where a row's box stands: the row's left padding leaves it the room. */
+const TICK = 'absolute left-1'
 
 function faceOf(size: PickerBase<string>['size'], fill: boolean | undefined): string {
   if (fill !== true) return size === 'field' ? KIT_PICKER_FIELD : KIT_PICKER
@@ -493,14 +493,12 @@ function HeldPickerMulti<V extends string | number>({
                     className={`${KIT_PICKER_OPTION} ${option.level === 'heading' ? 'font-bold' : ''}`}
                     style={{ paddingLeft: indent ? 40 : 24 }}
                   >
-                    <span
-                      className={`${BOX} ${on || part ? BOX_ON : ''}`}
+                    <RowTick
+                      on={on}
+                      part={part}
+                      className={TICK}
                       style={{ left: indent ? 22 : 6 }}
-                      data-testid="tick"
-                      aria-hidden
-                    >
-                      {on ? '✓' : part ? '–' : ''}
-                    </span>
+                    />
                     <span className={STEADY} data-label={option.label}>
                       {option.label}
                     </span>
@@ -587,9 +585,7 @@ export function PickerMulti<V extends string | number>(
               >
                 {({ selected }) => (
                   <>
-                    <span className={`${BOX} ${selected ? BOX_ON : ''}`} aria-hidden>
-                      {selected ? '✓' : ''}
-                    </span>
+                    <RowTick on={selected} className={TICK} />
                     {option.label}
                   </>
                 )}

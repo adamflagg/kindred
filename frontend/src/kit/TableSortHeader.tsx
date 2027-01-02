@@ -7,7 +7,7 @@ const JUSTIFY = { left: 'justify-start', right: 'justify-end', center: 'justify-
 
 /**
  * A sortable column header for an Analytics table (#3207 PR 10): the shared SortableColumnHeader in the
- * metrics tables' header look, with a faint two-way arrow on every unsorted column so the headers read
+ * head of the table's own look, with a faint two-way arrow on every unsorted column so the headers read
  * as clickable without a hover (owner taste). The sorted column shows its direction.
  */
 export interface TableSortHeaderProps {
@@ -17,6 +17,8 @@ export interface TableSortHeaderProps {
   /** Which side the label sits, matching the column's cells; 'center' for a grouped band. */
   readonly align?: 'left' | 'right' | 'center'
   readonly className?: string
+  /** Its table's own look, with the choices made there (`inCard`, `roomy`); `figures` unless told. */
+  readonly look?: { readonly th: string }
   /** Replaces the default header look, for a matrix with its own cell styling. */
   readonly bare?: boolean
   readonly labelSuffix?: ReactNode
@@ -39,6 +41,7 @@ export function TableSortHeader({
   onSort,
   align = 'right',
   className = '',
+  look = TABLE_LOOK.figures,
   bare = false,
   labelSuffix,
   hangMarks = false,
@@ -56,7 +59,7 @@ export function TableSortHeader({
       indicator={
         hangMarks ? (
           <span
-            className={`absolute text-[10px] ${labelSuffix === undefined ? '-right-2' : '-right-3.5'}`}
+            className={`absolute inset-y-0 flex items-center text-[10px] ${labelSuffix === undefined ? '-right-2' : '-right-3.5'}`}
           >
             {arrow}
           </span>
@@ -78,9 +81,9 @@ export function TableSortHeader({
       title={title}
       colSpan={colSpan}
       rowSpan={rowSpan}
-      className={bare ? className : `${TABLE_LOOK.report.th} text-${align} ${className}`}
+      className={bare ? className : `${look.th.replace('text-left', `text-${align}`)} ${className}`}
       layoutClassName={`items-center gap-1 ${JUSTIFY[align]}`}
-      buttonClassName={`font-medium${hangMarks ? ' relative' : ''}`}
+      buttonClassName={`font-semibold${hangMarks ? ' relative' : ''}`}
     />
   )
 }

@@ -18,19 +18,28 @@ import {
   TH,
   TH_GREY,
 } from './kitStyles'
-import { TD_LABEL, TH_LABEL } from './reportStyles'
 import { KIT_BODY } from './tokens'
-import { TABLE_LOOK, airy } from './tableLooks'
+import {
+  TABLE_LOOK,
+  airy,
+  cardEdge,
+  inCard,
+  levelHead,
+  narrowSides,
+  noLines,
+  roomy,
+  startsGroup,
+} from './tableLooks'
 
 const GRID_LOOKS = ['permissionsGrid']
 const looks = Object.entries(TABLE_LOOK) as Array<[string, Record<string, string>]>
 
 describe('TABLE_LOOK shape', () => {
-  it('has the 26 looks', () => {
-    expect(looks).toHaveLength(26)
+  it('has the 12 looks', () => {
+    expect(looks).toHaveLength(12)
   })
 
-  it('a page outside Analytics has no look of its own once it wears one of the two', () => {
+  it('a page has no look of its own once it wears one of the two', () => {
     const gone = [
       'grid',
       'users',
@@ -40,6 +49,20 @@ describe('TABLE_LOOK shape', () => {
       'lodgingStatus',
       'rolesMatrix',
       'requestGrid',
+      'report',
+      'reportTight',
+      'drillDown',
+      'reportCompact',
+      'retentionGender',
+      'yearGrid',
+      'forecast',
+      'heatmap',
+      'heatmapStaff',
+      'availability',
+      'reportMid',
+      'scenarioChanges',
+      'lodging',
+      'audit',
     ]
     expect(gone.filter((name) => name in TABLE_LOOK)).toEqual([])
   })
@@ -73,7 +96,7 @@ describe('derived Camperships looks are built from the kit grid', () => {
     expect(ruled.tableFit).toBe(ruled.table.replace('w-full', 'w-auto'))
   })
 
-  it('compact, decision, household, compare, reportMid', () => {
+  it('compact, decision, household, compare', () => {
     expect(TABLE_LOOK.compact.totalCell).toContain(KIT_BAND)
     expect(TABLE_LOOK.compact.totalCell).toContain(KIT_BAND_EDGE)
     expect(TABLE_LOOK.decision.th).toBe(HH_TH)
@@ -85,11 +108,6 @@ describe('derived Camperships looks are built from the kit grid', () => {
     expect(TABLE_LOOK.compare.table).toBe(
       `${KIT_BODY} w-full table-fixed border-separate border-spacing-0 tabular-nums`
     )
-    expect(TABLE_LOOK.reportMid.table).toBe(TABLE)
-    expect(TABLE_LOOK.reportMid.th).toBe(TH_LABEL)
-    expect(TABLE_LOOK.reportMid.td).toBe(
-      TD_LABEL.replace('align-top', 'align-middle').replace('min-w-28 ', '')
-    )
     expect(TABLE_LOOK.history.th).toBe(`${TH} whitespace-nowrap sticky top-0 z-30`)
     expect(TABLE_LOOK.history.thMoney).toBe(
       `${TH.replace('text-left', 'text-right')} whitespace-nowrap sticky top-0 z-30`
@@ -99,8 +117,6 @@ describe('derived Camperships looks are built from the kit grid', () => {
 
 describe('carried over from the modules that held these strings', () => {
   const ALIGN = /\btext-(left|right|center)\b/g
-  const RAW_PALETTE =
-    /\b(bg|text|border)-(?:(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|forest|bark|berry|parchment)-\d|(?:white|black)\b)/
 
   it('the ruled header aliases the kit TH (scenarioStyles: GROUP_HEAD)', () => {
     expect(TABLE_LOOK.ruled.thNum).toMatch(/\btext-right\b/)
@@ -116,111 +132,15 @@ describe('carried over from the modules that held these strings', () => {
       expect([...s.matchAll(ALIGN)].length).toBeLessThanOrEqual(1)
     }
   })
-
-  it('the audit look is the Audit Log constants, with no raw palette colour', () => {
-    const audit = TABLE_LOOK.audit
-    expect(audit.wrap).toBe(
-      'bg-card border-border shadow-lodge-sm overflow-hidden rounded-xl border'
-    )
-    expect(audit.th).toBe(
-      'text-table-head border-border border-b px-3 py-2 text-left text-sm font-medium'
-    )
-    expect(audit.row).toBe(
-      'border-border hover:bg-muted/30 border-b transition-colors last:border-0'
-    )
-    expect(audit.td).toBe('px-3 py-2.5 align-top')
-    for (const s of Object.values(audit)) expect(s).not.toMatch(RAW_PALETTE)
-  })
-})
-
-describe('card head bars and table frames (the rows handed over from plan 02)', () => {
-  // Identifier-swap proof (INDEX R4) for the sites no capture fixture renders: SessionDetailsTable,
-  // the ComparisonSummaryTable empty card, VelocityPage and CancellationVelocityPage.
-  const HEAD_BAR = 'border-border border-b px-4 py-3'
-  const HEAD_BAR_SPLIT = 'border-border flex items-center justify-between gap-3 border-b px-4 py-3'
-
-  it('the head bar above a report card equals the literal its sites wrote', () => {
-    expect(TABLE_LOOK.report.headBar).toBe(HEAD_BAR)
-    expect(TABLE_LOOK.reportCompact.headBar).toBe(HEAD_BAR)
-    expect(TABLE_LOOK.retentionGender.headBar).toBe(HEAD_BAR)
-    expect(TABLE_LOOK.report.headBarSplit).toBe(HEAD_BAR_SPLIT)
-    expect(TABLE_LOOK.reportTight.headBarSplit).toBe(HEAD_BAR_SPLIT)
-  })
-
-  it('the bare frames equal the literals their sites wrote', () => {
-    expect(TABLE_LOOK.yearGrid.wrap).toBe('border-border overflow-x-auto rounded-xl border')
-    expect(TABLE_LOOK.yearGrid.wrap).toBe(TABLE_LOOK.forecast.wrap)
-    expect(TABLE_LOOK.compact.wrap).toBe(
-      'bg-card border-border w-full overflow-hidden rounded-lg border'
-    )
-  })
 })
 
 /** The strings each look's table, th and td (head and row for a grid) must equal. */
 const PINNED: Array<[string, string, string, string]> = [
-  ['report', 'w-full text-sm', 'text-table-head px-4 py-3 font-medium', 'px-4 py-3'],
-  [
-    'reportTight',
-    'w-full text-sm',
-    'text-table-head px-1 py-3 font-medium whitespace-nowrap first:pl-4 last:pr-4',
-    'px-1 py-3 first:pl-4 last:pr-4',
-  ],
-  [
-    'drillDown',
-    'w-full text-sm',
-    'text-table-head hover:text-foreground px-4 py-3 text-left font-medium',
-    'text-foreground px-4 py-3 whitespace-nowrap',
-  ],
-  ['reportCompact', 'w-full text-sm', 'px-4 py-2 text-left font-medium', 'px-4 py-2'],
-  ['retentionGender', 'w-full text-sm', 'text-table-head px-4 py-2 font-medium', 'px-4 py-2'],
   [
     'sideTable',
     'text-foreground border-collapse text-[12.5px]',
     'px-1.5 py-0.5 whitespace-nowrap text-table-head border-border border-b text-[11.5px] font-medium text-right',
     'px-1.5 py-0.5 whitespace-nowrap text-right tabular-nums',
-  ],
-  [
-    'yearGrid',
-    'w-full border-collapse',
-    'border-border border-b px-3 py-2 text-left text-xs font-semibold',
-    'px-3 py-2 text-sm',
-  ],
-  [
-    'forecast',
-    'w-full border-collapse',
-    'px-2 py-2 text-right text-xs font-semibold',
-    'px-2 py-2 text-sm whitespace-nowrap',
-  ],
-  [
-    'heatmap',
-    'w-full border-separate border-spacing-0 text-xs',
-    'text-table-head px-2 py-2 text-center font-medium',
-    'min-w-[2.5rem] border border-border/50 px-2 py-2 text-center font-medium',
-  ],
-  [
-    'heatmapStaff',
-    'w-full border-separate border-spacing-0 text-xs',
-    'text-table-head px-2 py-2 text-center font-medium',
-    'border-border/50 min-w-[2.5rem] cursor-help border px-2 py-2 text-center',
-  ],
-  [
-    'availability',
-    'w-full border-separate border-spacing-0 text-xs',
-    'text-table-head border-border border-b bg-pink-50/50 px-2 py-2 text-center font-medium dark:bg-pink-950/20',
-    'border-border/50 min-w-[2.5rem] border px-2 py-2 text-center',
-  ],
-  [
-    'scenarioChanges',
-    'w-full text-sm',
-    'text-table-head px-2 py-1.5 text-left text-xs font-semibold tracking-wider uppercase',
-    'px-2 py-[7px]',
-  ],
-  ['lodging', 'w-full text-left text-sm', 'pb-2', 'py-1.5'],
-  [
-    'audit',
-    'w-full table-fixed text-sm',
-    'text-table-head border-border border-b px-3 py-2 text-left text-sm font-medium',
-    'px-3 py-2.5 align-top',
   ],
   [
     'share',
@@ -265,12 +185,6 @@ const PINNED: Array<[string, string, string, string]> = [
     TH,
     `${TD.replace('align-top', 'align-middle').replace('overflow-hidden ', '')} whitespace-nowrap`,
   ],
-  [
-    'reportMid',
-    TABLE,
-    TH_LABEL,
-    TD_LABEL.replace('align-top', 'align-middle').replace('min-w-28 ', ''),
-  ],
 ]
 
 describe('TABLE_LOOK pins each look', () => {
@@ -292,6 +206,15 @@ describe('TABLE_LOOK pins each look', () => {
     expect(Object.values(figures).join(' ')).not.toMatch(/\b(gray|bark|parchment|stone|white)\b/)
   })
 
+  it("a donut's legend blends into its card: no fill, no lines between columns or rows", () => {
+    // owner, 2027-01-01: "they're supposed to blend into the graph as the legend"
+    for (const [slot, value] of Object.entries(TABLE_LOOK.sideTable)) {
+      expect(value, slot).not.toMatch(/(^| )bg-/)
+      expect(value, slot).not.toMatch(/(^| )border-l/)
+      if (slot.startsWith('td')) expect(value, slot).not.toMatch(/(^| )border-/)
+    }
+  })
+
   it('pins the div grid', () => {
     expect(TABLE_LOOK.permissionsGrid.head).toBe(
       'text-table-head border border-transparent px-4 text-[11px] font-bold tracking-wider uppercase'
@@ -300,7 +223,7 @@ describe('TABLE_LOOK pins each look', () => {
   })
 })
 
-/** The two looks every table outside Analytics wears (owner, 2026-12-31, question 359). */
+/** The two looks every table outside Camperships wears (owner, 2026-12-31, question 359). */
 describe('the two looks', () => {
   const { figures, list } = TABLE_LOOK
   const cells = (look: Readonly<Record<string, string>>, start: string) =>
@@ -318,6 +241,8 @@ describe('the two looks', () => {
   it('both have the grey head, never a white one', () => {
     for (const look of [figures, list])
       for (const [slot, value] of cells(look, 'th')) {
+        // Availability's girls' and boys' grades bring their own colour, never white
+        if (slot === 'thTint') continue
         expect(value, slot).toMatch(/(^| )bg-muted( |$)/)
         expect(value, slot).not.toMatch(/\bbg-(card|white)\b/)
       }
@@ -349,6 +274,141 @@ describe('the two looks', () => {
     }
   })
 
+  it('a cell that brings its own fill is the middle cell without the white one, and a head likewise', () => {
+    for (const look of [figures, list]) {
+      expect(look.tdTint).toBe(look.tdMid.replace(` ${CELL_BG}`, ''))
+      expect(look.tdTint).not.toMatch(/\bbg-/)
+      expect(look.thTint).toBe(look.thMid.replace('bg-muted ', ''))
+      expect(look.thTint).not.toMatch(/\bbg-/)
+      expect(look.totalNum).toBe(`${look.totalCell} text-right`)
+    }
+  })
+
+  it('the first column of a group takes the firmer line, in a look without light lines too', () => {
+    for (const slot of ['th', 'thNum', 'td', 'tdNum', 'tdTint', 'totalNum'] as const) {
+      expect(startsGroup(figures[slot]), slot).toBe(figures[slot].replace(KIT_RULE, KIT_RULE_GROUP))
+      expect(startsGroup(figures[slot])).not.toContain(KIT_RULE)
+      // owner, 2027-01-01 (449 a): no lines, only the firm ones between groups
+      expect(startsGroup(list[slot])).toBe(`${list[slot]} ${KIT_RULE_GROUP}`)
+    }
+  })
+
+  it('roomy is 8px over and under every cell, total and head, a head one line of 16px in its middle', () => {
+    // owner, 2027-01-01 (450 a): rows of 37 and header rows of 33, the line under them counted
+    for (const look of [figures, list, noLines(figures), narrowSides(figures, 'px-1')]) {
+      const open = roomy(look)
+      expect(Object.keys(open)).toEqual(Object.keys(look))
+      for (const [slot, value] of Object.entries(look) as Array<[keyof typeof look, string]>) {
+        if (/^(th([A-Z]|$)|rowHead)/.test(slot)) {
+          for (const c of [' py-2 ', ' leading-4 ', ' align-middle '])
+            expect(` ${open[slot]} `, slot).toContain(c)
+          expect(open[slot], slot).not.toMatch(/py-\[5px\]|leading-tight|align-bottom/)
+        } else if (/^(td|total)/.test(slot)) {
+          expect(open[slot], slot).toBe(value.replace('py-[5px]', 'py-2'))
+        } else expect(open[slot], slot).toBe(value)
+      }
+      expect(open.totalNum).toContain(' py-2 ')
+      expect(open.tdTint).toContain(' py-2 ')
+    }
+  })
+
+  it('a table in a card: no light lines, roomy, on the edge of its card, and one line under it only if words follow', () => {
+    for (const look of [figures, list, narrowSides(figures, 'px-1')]) {
+      const carded = inCard(look)
+      const plain = cardEdge(roomy(noLines(look)))
+      expect(Object.keys(carded)).toEqual(Object.keys(look))
+      for (const [slot, value] of Object.entries(plain) as Array<[keyof typeof look, string]>)
+        if (slot !== 'notes' && slot !== 'footBar') expect(carded[slot], slot).toBe(value)
+      // The line comes with the words under it, whole width, 10px over and under them; no words, no line
+      for (const slot of ['notes', 'footBar'] as const) {
+        expect(` ${carded[slot]} `, slot).toContain(' border-border border-t ')
+        expect(` ${carded[slot]} `, slot).toContain(' px-4 ')
+        expect(` ${carded[slot]} `, slot).toContain(' py-2.5 ')
+      }
+      expect(carded.notes).toContain('empty:hidden')
+      // A note's own line and room would be a second one
+      for (const c of ['[&>*]:mt-0', '[&>*]:border-t-0', '[&>*]:pt-0'])
+        expect(carded.notes).toContain(c)
+    }
+  })
+
+  it('the title over a table, and the notes under it, stand on the same edge as its first column', () => {
+    expect(figures.titleBar).toContain(' px-2 ')
+    expect(figures.notes).toContain('px-2')
+    expect(list.titleBar).toContain(' px-3 ')
+    expect(list.notes).toContain('px-3')
+    for (const look of [figures, list]) expect(look.titleBar).toContain('border-b')
+  })
+
+  it("on the card's own edge, the title, the notes and the two end columns stand 16px in, and nothing else moves", () => {
+    for (const look of [
+      figures,
+      list,
+      noLines(figures),
+      airy(list),
+      narrowSides(figures, 'px-1'),
+    ]) {
+      const edged = cardEdge(look)
+      expect(Object.keys(edged)).toEqual(Object.keys(look))
+      for (const slot of ['titleBar', 'notes', 'footBar', 'groupCell'] as const) {
+        expect(edged[slot], slot).toMatch(/(^| )px-4( |$)/)
+        expect(edged[slot], slot).not.toMatch(/(^| )px-[^4]/)
+      }
+      for (const slot of [
+        'th',
+        'thNum',
+        'rowHead',
+        'td',
+        'tdNum',
+        'tdWrap',
+        'totalCell',
+      ] as const) {
+        expect(edged[slot], slot).toMatch(/ first:pl-4 last:pr-4( |$)/)
+        expect(edged[slot], slot).not.toMatch(/first:pl-[^4]|last:pr-[^4]/)
+      }
+      for (const slot of ['frame', 'table', 'tableHeat', 'tdBare', 'bodyEnd', 'pin'] as const)
+        expect(edged[slot], slot).toBe(look[slot])
+    }
+  })
+
+  it("a level head is the kit's own, one pixel taller over its letters, and touches nothing else", () => {
+    // owner, 2027-01-01: "not valigned center". A 15px line leaves 8px over the letters and 9 under them
+    for (const look of [figures, list, noLines(figures), narrowSides(figures, 'px-1')]) {
+      const level = levelHead(look)
+      expect(Object.keys(level)).toEqual(Object.keys(look))
+      for (const [slot, value] of Object.entries(look) as Array<[keyof typeof look, string]>) {
+        const isHead = /^th([A-Z]|$)/.test(slot)
+        expect(level[slot], slot).toBe(isHead ? value.replace('leading-tight', 'leading-4') : value)
+        if (isHead) expect(level[slot], slot).toContain(' leading-4 ')
+      }
+    }
+  })
+
+  it('figures without lines drop them from every head, cell and total, and nothing else', () => {
+    const plain = noLines(figures)
+    expect(Object.keys(plain)).toEqual(Object.keys(figures))
+    for (const [slot, value] of Object.entries(figures) as Array<[keyof typeof figures, string]>) {
+      expect(plain[slot], slot).toBe(value.replace(` ${KIT_RULE} first:border-l-0`, ''))
+      expect(plain[slot], slot).not.toMatch(/\bborder-l\b/)
+    }
+    // The grey head and the line under each row stay
+    expect(plain.th).toContain('bg-muted')
+    expect(plain.td).toContain('border-b')
+  })
+
+  it('narrow sides change the side padding of every head, cell and total, and nothing else', () => {
+    for (const look of [figures, list]) {
+      const narrow = narrowSides(look, 'px-1')
+      expect(narrow.titleBar).toBe(look.titleBar)
+      expect(Object.keys(narrow)).toEqual(Object.keys(look))
+      for (const [slot, value] of Object.entries(look) as Array<[keyof typeof look, string]>)
+        if (slot !== 'titleBar')
+          expect(narrow[slot], slot).toBe(value.replace(/(^| )px-2(?= |$)/, '$1px-1'))
+      expect(narrow.thNum).toContain(' px-1 ')
+      expect(narrow.totalNum).toContain(' px-1 ')
+    }
+  })
+
   it('a cell sets each of its properties once', () => {
     const ONCE = [
       /(?:^| )align-\w+/g,
@@ -357,7 +417,16 @@ describe('the two looks', () => {
       /(?:^| )py-\S+/g,
       /(?:^| )bg-(?!linear)\S+/g,
     ]
-    for (const look of [figures, list, airy(figures), airy(list)])
+    for (const look of [
+      figures,
+      list,
+      airy(figures),
+      airy(list),
+      cardEdge(list),
+      roomy(figures),
+      inCard(figures),
+      inCard(list),
+    ])
       for (const [slot, value] of [...cells(look, 'th'), ...cells(look, 'td')])
         for (const once of ONCE)
           expect([...value.matchAll(once)].length, `${slot}: ${value}`).toBeLessThanOrEqual(1)

@@ -72,12 +72,13 @@ import {
 import { shownAge } from '../utils/displayAge'
 import { calledName } from '../utils/nickname'
 import { EmptyPanel, LoadingBlock, StateLine } from '../kit/States'
-import { TABLE_LOOK } from '../kit/tableLooks'
+import { TABLE_LOOK, airy } from '../kit/tableLooks'
 import { Chip } from '../kit/Chip'
 import { Card, MovePill } from '../kit/CardSurface'
 import { ToolbarRow, ToolbarText } from '../kit/ToolbarParts'
 
-const LOOK = TABLE_LOOK.scenarioChanges
+/** A list of campers, with air (owner, 2026-12-31). */
+const LOOK = airy(TABLE_LOOK.list)
 
 const BUNK_AREA_LABEL: Readonly<Record<BunkArea, string>> = {
   all: 'All',
@@ -1120,7 +1121,7 @@ export default function ScenarioComparisonPage() {
                     {viewMode === 'changes' && (
                       <>
                         <table className={LOOK.table}>
-                          <thead className={LOOK.thead}>
+                          <thead>
                             <tr>
                               <th className={LOOK.th}>Camper</th>
                               <th className={LOOK.th}>Grade</th>
@@ -1129,56 +1130,65 @@ export default function ScenarioComparisonPage() {
                               <th className={LOOK.th}>To</th>
                             </tr>
                           </thead>
-                          <tbody className={LOOK.tbody}>
+                          <tbody>
                             {filteredChanges.moved.map((change) => (
-                              <tr key={`moved-${change.camper.personCmId}`} className={LOOK.row}>
-                                <td className={LOOK.tdLabel}>{change.camper.name}</td>
-                                <td className={LOOK.tdMuted}>
+                              <tr key={`moved-${change.camper.personCmId}`} className={LOOK.rowMid}>
+                                <td className={`${LOOK.tdWrap} font-medium`}>
+                                  {change.camper.name}
+                                </td>
+                                <td className={`${LOOK.tdWrap} text-muted-foreground`}>
                                   {formatGradeOrdinal(change.camper.grade)}
                                 </td>
-                                <td className={LOOK.td}>
+                                <td className={LOOK.tdWrap}>
                                   <Chip shape="pill" tone="amber">
                                     <ArrowLeftRight className="h-3 w-3" />
                                     Moved
                                   </Chip>
                                 </td>
-                                <td className={LOOK.tdText}>{change.fromBunk.name}</td>
-                                <td className={LOOK.tdText}>{change.toBunk.name}</td>
+                                <td className={LOOK.tdWrap}>{change.fromBunk.name}</td>
+                                <td className={LOOK.tdWrap}>{change.toBunk.name}</td>
                               </tr>
                             ))}
                             {filteredChanges.newlyAssigned.map((change) => (
-                              <tr key={`assigned-${change.camper.personCmId}`} className={LOOK.row}>
-                                <td className={LOOK.tdLabel}>{change.camper.name}</td>
-                                <td className={LOOK.tdMuted}>
+                              <tr
+                                key={`assigned-${change.camper.personCmId}`}
+                                className={LOOK.rowMid}
+                              >
+                                <td className={`${LOOK.tdWrap} font-medium`}>
+                                  {change.camper.name}
+                                </td>
+                                <td className={`${LOOK.tdWrap} text-muted-foreground`}>
                                   {formatGradeOrdinal(change.camper.grade)}
                                 </td>
-                                <td className={LOOK.td}>
+                                <td className={LOOK.tdWrap}>
                                   <Chip shape="pill" tone="ok">
                                     <CheckCircle2 className="h-3 w-3" />
                                     Assigned
                                   </Chip>
                                 </td>
-                                <td className={LOOK.tdMuted}>—</td>
-                                <td className={LOOK.tdText}>{change.toBunk.name}</td>
+                                <td className={`${LOOK.tdWrap} text-muted-foreground`}>—</td>
+                                <td className={LOOK.tdWrap}>{change.toBunk.name}</td>
                               </tr>
                             ))}
                             {filteredChanges.newlyUnassigned.map((change) => (
                               <tr
                                 key={`unassigned-${change.camper.personCmId}`}
-                                className={LOOK.row}
+                                className={LOOK.rowMid}
                               >
-                                <td className={LOOK.tdLabel}>{change.camper.name}</td>
-                                <td className={LOOK.tdMuted}>
+                                <td className={`${LOOK.tdWrap} font-medium`}>
+                                  {change.camper.name}
+                                </td>
+                                <td className={`${LOOK.tdWrap} text-muted-foreground`}>
                                   {formatGradeOrdinal(change.camper.grade)}
                                 </td>
-                                <td className={LOOK.td}>
+                                <td className={LOOK.tdWrap}>
                                   <Chip shape="pill" tone="stone">
                                     <AlertTriangle className="h-3 w-3" />
                                     Unassigned
                                   </Chip>
                                 </td>
-                                <td className={LOOK.tdText}>{change.fromBunk.name}</td>
-                                <td className={LOOK.tdMuted}>—</td>
+                                <td className={LOOK.tdWrap}>{change.fromBunk.name}</td>
+                                <td className={`${LOOK.tdWrap} text-muted-foreground`}>—</td>
                               </tr>
                             ))}
                           </tbody>

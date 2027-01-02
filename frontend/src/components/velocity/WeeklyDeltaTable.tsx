@@ -3,12 +3,13 @@ import type { WeeklyDataPoint } from '../../types/velocity'
 import { PhaseBadge } from '../../pages/metrics/trends/PhaseBadge'
 import type { SortValue } from '../../utils/tableSort'
 import { TableExportButtons } from '../metrics/TableExportButtons'
-import { TABLE_LOOK } from '../../kit/tableLooks'
+import { CELL_BG } from '../../kit/kitStyles'
+import { TABLE_LOOK, inCard } from '../../kit/tableLooks'
 import { EmptyPanel } from '../../kit/States'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
 import { formatCount } from '../../utils/numberFormat'
 
-const LOOK = TABLE_LOOK.report
+const LOOK = inCard(TABLE_LOOK.figures)
 
 export interface DeltaColumnDef {
   header: string
@@ -19,6 +20,7 @@ export interface DeltaColumnDef {
 }
 
 interface WeeklyDeltaTableProps {
+  title: string
   weeks: WeeklyDataPoint[]
   priorWeekMap: Map<number, WeeklyDataPoint> | null
   columns: DeltaColumnDef[]
@@ -33,6 +35,7 @@ interface WeeklyDeltaTableProps {
 }
 
 export function WeeklyDeltaTable({
+  title,
   weeks,
   priorWeekMap,
   columns,
@@ -42,8 +45,14 @@ export function WeeklyDeltaTable({
   currentWeek,
 }: WeeklyDeltaTableProps) {
   const [showAll, setShowAll] = useState(false)
+  const heading = <h3 className="text-foreground text-base font-semibold">{title}</h3>
   if (weeks.length === 0) {
-    return <EmptyPanel frame={false} title="No weekly data available" />
+    return (
+      <>
+        <div className={LOOK.titleBar}>{heading}</div>
+        <EmptyPanel frame={false} title="No weekly data available" />
+      </>
+    )
   }
 
   const currentIndex =
@@ -63,12 +72,14 @@ export function WeeklyDeltaTable({
   )
   const renderWeek = (week: WeeklyDataPoint) => {
     const priorPoint = priorWeekMap?.get(week.week_number)
+    // A week of fewer than seven days is amber: its row's fill shows through cells without one of their own
+    const cell = week.is_partial ? LOOK.tdWrap.replace(` ${CELL_BG}`, '') : LOOK.tdWrap
     return (
       <tr
         key={week.week_start}
-        className={`${LOOK.row} ${week.is_partial ? 'bg-amber-50/50 dark:bg-amber-950/20' : ''}`}
+        className={`${LOOK.rowMid} ${week.is_partial ? 'bg-amber-50/50 dark:bg-amber-950/20' : ''}`}
       >
-        <td className={LOOK.tdLabel}>
+        <td className={`${cell} font-medium`}>
           {week.week_label}
           {phaseByWeek?.get(week.week_number)?.map((marker) => (
             <PhaseBadge key={marker.phase} phase={marker.phase} label={marker.label} />
@@ -80,7 +91,7 @@ export function WeeklyDeltaTable({
           )}
         </td>
         {columns.map((col) => (
-          <td key={col.header} className={`${LOOK.td} ${col.className ?? ''}`}>
+          <td key={col.header} className={`${cell} ${col.className ?? ''}`}>
             {col.accessor(week, priorPoint)}
           </td>
         ))}
@@ -89,9 +100,10 @@ export function WeeklyDeltaTable({
   }
 
   return (
-    <div className="overflow-x-auto">
-      {exportFile !== undefined && (
-        <div className="flex justify-end px-4 py-2">
+    <>
+      <div className={LOOK.titleBar}>
+        {heading}
+        {exportFile !== undefined && (
           <TableExportButtons
             filename={exportFile}
             headers={['Week', ...columns.map((col) => col.header)]}
@@ -103,36 +115,41 @@ export function WeeklyDeltaTable({
               ]
             })}
           />
-        </div>
-      )}
-      <table className={LOOK.table}>
-        <thead>
-          <tr className={LOOK.headRow}>
-            <th className={LOOK.thLeft}>Week</th>
-            {columns.map((col) => (
-              <th key={col.header} className={`${LOOK.th} ${col.className ?? 'text-left'}`}>
-                {col.header}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {shown.map(renderWeek)}
-          {gapped && (
-            <tr className={LOOK.row} data-app-chrome>
-              <td colSpan={columns.length + 1} className={`${LOOK.td} text-center`}>
-                {toggle}
-              </td>
+        )}
+      </div>
+      <div className="overflow-x-auto">
+        <table className={LOOK.table}>
+          <thead>
+            <tr>
+              <th className={LOOK.th}>Week</th>
+              {columns.map((col) => (
+                <th
+                  key={col.header}
+                  className={LOOK.th.replace('text-left', col.className ?? 'text-left')}
+                >
+                  {col.header}
+                </th>
+              ))}
             </tr>
-          )}
-          {gapped && renderWeek(current)}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className={LOOK.bodyEnd}>
+            {shown.map(renderWeek)}
+            {gapped && (
+              <tr data-app-chrome>
+                <td colSpan={columns.length + 1} className={`${LOOK.td} text-center`}>
+                  {toggle}
+                </td>
+              </tr>
+            )}
+            {gapped && renderWeek(current)}
+          </tbody>
+        </table>
+      </div>
       {weeks.length > firstWeeks && !gapped && (
         <div className={LOOK.footBar} data-app-chrome>
           {toggle}
         </div>
       )}
-    </div>
+    </>
   )
 }

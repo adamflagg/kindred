@@ -578,6 +578,15 @@ describe('RegistrationOverview: Length Enrollment Comparison', () => {
     ).toBeInTheDocument()
   })
 
+  it('leaves the same room over its note as under it, on the edge of the first column (owner, 2027-01-01)', () => {
+    show({ ...thisYear, total_enrolled: 110 }, { ...lastYear, total_enrolled: 55 })
+    const words = screen.getByText(/^Counts camper-sessions.*\(110 and 55\)\.$/).parentElement
+    expect(words).not.toHaveClass('pt-2')
+    expect(words?.parentElement).toHaveClass('px-4', 'py-2.5', 'border-t')
+    const card = screen.getByText('Length Enrollment Comparison').closest('.card-lodge')
+    expect(card?.querySelector('tbody td')).toHaveClass('first:pl-4')
+  })
+
   it('hides itself when one length is all there is, as it would only repeat the cards', () => {
     show(
       { ...thisYear, by_session_length_by_session: [len('2-week', [[1, 'Session 2', 70]])] },

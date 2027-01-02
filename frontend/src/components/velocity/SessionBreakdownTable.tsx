@@ -5,10 +5,12 @@ import { useTableSort } from '../../hooks/useTableSort'
 import type { SortValue } from '../../utils/tableSort'
 import { TableSortHeader } from '../../kit/TableSortHeader'
 import { TableExportButtons } from '../metrics/TableExportButtons'
-import { TABLE_LOOK } from '../../kit/tableLooks'
+import { TABLE_LOOK, inCard } from '../../kit/tableLooks'
 import { EmptyPanel } from '../../kit/States'
 
-const LOOK = TABLE_LOOK.report
+const LOOK = inCard(TABLE_LOOK.figures)
+/** With no line to part them, a column of bars stands 32px clear of the figures before it. */
+const CLEAR = 'pl-8'
 
 export interface SessionColumnDef {
   header: string
@@ -25,6 +27,11 @@ export interface SessionColumnDef {
 }
 
 interface SessionBreakdownTableProps {
+  title: string
+  /** Chips after the title. */
+  beside?: ReactNode
+  /** Under the table: what its figures compare. */
+  notes?: ReactNode
   sortedBySession: VelocityCurve[]
   /** Keyed by current session cm_id when matched, else by canonical session name. */
   priorSessionMap: Map<number, PriorYearSessionSummary>
@@ -34,6 +41,9 @@ interface SessionBreakdownTableProps {
 }
 
 export function SessionBreakdownTable({
+  title,
+  beside,
+  notes,
   sortedBySession,
   priorSessionMap,
   columns,
@@ -46,8 +56,20 @@ export function SessionBreakdownTable({
     ...columns.filter((col) => col.lowestFirst).map((col) => col.header),
   ])
   const hasTotal = columns.some((col) => col.total)
+  const heading = (
+    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+      <h3 className="text-foreground text-base font-semibold">{title}</h3>
+      {beside}
+    </div>
+  )
   if (sortedBySession.length === 0 && !hasTotal) {
-    return <EmptyPanel frame={false} title="No session data available" />
+    return (
+      <>
+        <div className={LOOK.titleBar}>{heading}</div>
+        <EmptyPanel frame={false} title="No session data available" />
+        {notes && <div className={LOOK.notes}>{notes}</div>}
+      </>
+    )
   }
 
   const priorOf = (session: VelocityCurve) => sessionPriorOf(session, priorSessionMap)
@@ -62,10 +84,14 @@ export function SessionBreakdownTable({
       ? sort.apply(sortedBySession, (session) => sorted.value?.(session, priorOf(session)))
       : sortedBySession
 
+  const clear = (col: SessionColumnDef, i: number) =>
+    i === 0 || col.className?.includes('text-right') ? '' : CLEAR
+
   return (
-    <div className="overflow-x-auto">
-      {sortable && (
-        <div className="flex justify-end px-4 pb-2">
+    <>
+      <div className={LOOK.titleBar}>
+        {heading}
+        {sortable && (
           <TableExportButtons
             filename={exportFile}
             headers={columns.map((col) => col.header)}
@@ -76,53 +102,67 @@ export function SessionBreakdownTable({
               ...(hasTotal ? [columns.map((col) => col.total?.value ?? null)] : []),
             ]}
           />
-        </div>
-      )}
-      <table className={LOOK.table}>
-        <thead>
-          <tr className={LOOK.headRow}>
-            {onPage.map((col) =>
-              sortable && col.value ? (
-                <TableSortHeader
-                  key={col.header}
-                  label={col.header}
-                  align={col.className?.includes('text-right') ? 'right' : 'left'}
-                  direction={directionOf(col.header)}
-                  onSort={() => sort.toggle(col.header)}
-                />
-              ) : (
-                <th key={col.header} className={`${LOOK.th} ${col.className ?? 'text-left'}`}>
-                  {col.header}
-                </th>
-              )
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {shown.map((session) => {
-            const priorSession = priorOf(session)
+        )}
+      </div>
+      <div className="overflow-x-auto">
+        <table className={LOOK.table}>
+          <thead>
+            <tr>
+              {onPage.map((col, i) =>
+                sortable && col.value ? (
+                  <TableSortHeader
+                    key={col.header}
+                    look={LOOK}
+                    label={col.header}
+                    align={col.className?.includes('text-right') ? 'right' : 'left'}
+                    className={clear(col, i)}
+                    direction={directionOf(col.header)}
+                    onSort={() => sort.toggle(col.header)}
+                  />
+                ) : (
+                  <th
+                    key={col.header}
+                    className={`${LOOK.th.replace('text-left', col.className ?? 'text-left')} ${clear(col, i)}`}
+                  >
+                    {col.header}
+                  </th>
+                )
+              )}
+            </tr>
+          </thead>
+          <tbody className={LOOK.bodyEnd}>
+            {shown.map((session) => {
+              const priorSession = priorOf(session)
 
-            return (
-              <tr key={session.session_cm_id} className={LOOK.row}>
-                {onPage.map((col) => (
-                  <td key={col.header} className={`${LOOK.td} ${col.className ?? ''}`}>
-                    {col.accessor(session, priorSession)}
+              return (
+                <tr key={session.session_cm_id} className={LOOK.rowMid}>
+                  {onPage.map((col, i) => (
+                    <td
+                      key={col.header}
+                      className={`${LOOK.tdWrap} ${col.className ?? ''} ${clear(col, i)}`}
+                    >
+                      {col.accessor(session, priorSession)}
+                    </td>
+                  ))}
+                </tr>
+              )
+            })}
+            {hasTotal && (
+              <tr>
+                {onPage.map((col, i) => (
+                  <td
+                    key={col.header}
+                    className={`${LOOK.totalCell} ${col.className ?? ''} ${clear(col, i)}`}
+                  >
+                    {col.total?.cell}
                   </td>
                 ))}
               </tr>
-            )
-          })}
-          {hasTotal && (
-            <tr className={LOOK.totalRow}>
-              {onPage.map((col) => (
-                <td key={col.header} className={`${LOOK.totalCell} ${col.className ?? ''}`}>
-                  {col.total?.cell}
-                </td>
-              ))}
-            </tr>
-          )}
-        </tbody>
-      </table>
-    </div>
+            )}
+          </tbody>
+        </table>
+      </div>
+      {notes && <div className={LOOK.notes}>{notes}</div>}
+    </>
   )
 }

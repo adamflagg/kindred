@@ -45,7 +45,7 @@ import {
 } from '../../../components/metrics/genderIdentityNotes'
 import { genderNote, shownFallbackSeasons } from '../../../components/metrics/genderNotes'
 import { DefinitionNotes } from '../../../kit/DefinitionNotes'
-import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { TABLE_LOOK, inCard, startsGroup } from '../../../kit/tableLooks'
 import { useSessionLineages } from '../../../hooks/useSessionLineages'
 import { pairedSummaryItems, uncomparedRows } from '../../../utils/sessionPairing'
 import { PairedSessionName } from '../../../components/metrics/PairedSessionName'
@@ -59,10 +59,10 @@ import type { WaitlistSessionBreakdown } from '../../../types/metrics'
 import { failedReads } from '../../../utils/failedReads'
 import { LoadError, QueryGuard } from '../../../kit/QueryGuard'
 import { deltaInk } from '../../../utils/deltaTokens'
-import { CHART_HUE } from '../../../kit/charts/chartLook'
+import { CHART_HUE, groupColor } from '../../../kit/charts/chartLook'
 import { Card } from '../../../kit/CardSurface'
 
-const LOOK = TABLE_LOOK.reportCompact
+const LOOK = inCard(TABLE_LOOK.figures)
 
 /** "Wait: average 58 days, median 51": how long the campers on an offer card waited. Nothing when no date says. */
 function waitLine(average: number | null | undefined, median: number | null | undefined) {
@@ -130,7 +130,7 @@ export function transformWaitlistSessionData(
     ...enrolledList.map(([id, name], i) => ({
       key: `session_${id}`,
       label: name,
-      color: SESSION_COLORS[i % SESSION_COLORS.length] ?? CHART_HUE.green,
+      color: groupColor(SESSION_COLORS, i),
     })),
   ]
   const data: StackedBarDataItem[] = sorted.map((item) => {
@@ -442,7 +442,7 @@ export default function WaitlistAnalysis() {
 
             {/* Session Chart */}
             {detailRows.length > 0 && primarySession && (
-              <div data-tour="reg-waitlist-sessions">
+              <div className="space-y-6" data-tour="reg-waitlist-sessions">
                 {data.by_session.length > 0 && (
                   <div className={isComparing ? 'grid grid-cols-1 gap-6 lg:grid-cols-2' : ''}>
                     <StackedHorizontalBarChart
@@ -616,39 +616,39 @@ export default function WaitlistAnalysis() {
             {/* Session Details Table */}
             {detailRows.length > 0 && (
               <Card className="overflow-hidden">
-                <div className={LOOK.headBar}>
+                <div className={LOOK.titleBar}>
                   <h3 className="text-foreground text-base font-semibold">Session Details</h3>
                 </div>
                 <div className="overflow-x-auto">
                   <table className={LOOK.table}>
                     <thead>
-                      <tr className={LOOK.headRow}>
+                      <tr>
                         <th className={LOOK.th}>Session</th>
                         <th className={LOOK.thNum}>
-                          <span className="inline-flex items-center gap-1">
+                          <span className="flex items-center justify-end gap-1">
                             <AlertTriangle className="h-3 w-3 text-red-500" />
                             No Enrollment
                           </span>
                         </th>
                         <th className={LOOK.thNum}>
-                          <span className="inline-flex items-center gap-1">
+                          <span className="flex items-center justify-end gap-1">
                             <Users className="h-3 w-3 text-amber-500" />
                             Has Enrollment
                           </span>
                         </th>
-                        <th className={LOOK.thNumRuled}>
-                          <span className="inline-flex items-center gap-1">
+                        <th className={startsGroup(LOOK.thNum)}>
+                          <span className="flex items-center justify-end gap-1">
                             <CheckCircle className="h-3 w-3 text-emerald-500" />
                             Accepted
                           </span>
                         </th>
                         <th className={LOOK.thNum}>
-                          <span className="inline-flex items-center gap-1">
+                          <span className="flex items-center justify-end gap-1">
                             <XCircle className="h-3 w-3 text-red-500" />
                             Declined
                           </span>
                         </th>
-                        <th className={LOOK.thNumRuled}>Total</th>
+                        <th className={startsGroup(LOOK.thNum)}>Total</th>
                         {isComparing && compData && (
                           <>
                             <th className={LOOK.thNum}>{compareYear} Total</th>
@@ -657,15 +657,15 @@ export default function WaitlistAnalysis() {
                         )}
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody className={LOOK.bodyEnd}>
                       {detailRows.map((row) => {
                         const session = row.current ?? (row.offered ? NO_WAITLIST : null)
                         const compTotal = row.prior?.value ?? null
                         const delta =
                           compTotal !== null ? (session?.waitlisted ?? 0) - compTotal : null
                         return (
-                          <tr key={row.key} className={LOOK.row}>
-                            <td className={LOOK.tdLabel}>
+                          <tr key={row.key} className={LOOK.rowMid}>
+                            <td className={`${LOOK.tdWrap} font-medium`}>
                               <PairedSessionName row={row} year={currentYear} />
                             </td>
                             <td className={LOOK.tdNum}>
@@ -680,15 +680,11 @@ export default function WaitlistAnalysis() {
                               </span>
                             </td>
                             <td className={LOOK.tdNum}>{formatCount(session?.has_enrollment)}</td>
-                            <td
-                              className={`${LOOK.tdNumRuled} text-emerald-600 dark:text-emerald-400`}
-                            >
+                            <td className={startsGroup(LOOK.tdNum)}>
                               {formatCount(session?.accepted)}
                             </td>
-                            <td className={`${LOOK.tdNum} text-red-600 dark:text-red-400`}>
-                              {formatCount(session?.declined)}
-                            </td>
-                            <td className={LOOK.tdStrongRuled}>
+                            <td className={LOOK.tdNum}>{formatCount(session?.declined)}</td>
+                            <td className={`${startsGroup(LOOK.tdNum)} font-medium`}>
                               {formatCount(session?.waitlisted)}
                             </td>
                             {isComparing && compData && (

@@ -906,7 +906,8 @@ describe('ForecastPage sort headers (#3207 PR 10 scan)', () => {
     renderWithProviders(<ForecastPage />)
     const header = (await screen.findByText('Budget Rev')).closest('th')!
     const classes = header.className.split(/\s+/)
-    expect(classes).toEqual(expect.arrayContaining(['hidden', 'lg:table-cell', 'px-2']))
+    // 6px a side: with a line between columns, 14 of them fit a 1280px screen only so
+    expect(classes).toEqual(expect.arrayContaining(['hidden', 'lg:table-cell', 'px-1.5']))
   })
 
   it('right-aligns a number header over its right-aligned column', async () => {

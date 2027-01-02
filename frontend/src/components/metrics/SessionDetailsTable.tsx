@@ -19,10 +19,15 @@ import { TableSortHeader } from '../../kit/TableSortHeader'
 import { useWaiting } from '../../kit/waiting'
 import { TableExportButtons } from './TableExportButtons'
 import { useCsvFilename } from '../../hooks/useCsvFilename'
-import { TABLE_LOOK } from '../../kit/tableLooks'
+import { TABLE_LOOK, inCard } from '../../kit/tableLooks'
+import { FillMeter } from '../../kit/charts/Bars'
 import { KIT_SMALL } from '../../kit/tokens'
 
-const LOOK = TABLE_LOOK.report
+/** A list of sessions, with air (owner, 2026-12-31): a name and a few figures, no lines between them. */
+const LOOK = inCard(TABLE_LOOK.list)
+
+/** The figures stand close to the names, and the bar takes the room that is left (owner, 2027-01-01). */
+const WIDTH = { name: 170, figure: 84, prior: 110, words: 220 } as const
 
 /** The words a picked split adds under its change, as Today's Session fill does. */
 const TOGETHER_LINE = `${KIT_SMALL} block font-normal`
@@ -33,10 +38,27 @@ function deltaClass(delta: number | null, waiting: boolean): string {
   return deltaInk(delta ?? 0, 'up-good', waiting)
 }
 
-function utilizationClass(utilization: number): string {
-  if (utilization > 100) return 'text-red-600 dark:text-red-400'
-  if (utilization >= 90) return 'text-emerald-600 dark:text-emerald-400'
-  return 'text-foreground'
+/** Over its Capacity is red (owner, 2027-01-01); a nearly full session is not green. */
+const percentInk = (pct: number | null) =>
+  pct === null ? 'text-muted-foreground' : pct > 100 ? 'text-red-600 dark:text-red-400' : ''
+
+/**
+ * The percent, and its bar as in the drawing he picked: full at the Capacity, what is over it striped. With Compare
+ * (`held`) two columns follow it, so it stops at the drawing's 420px; without, it runs to the card's edge.
+ */
+function Utilization({ pct, held }: { pct: number | null; held: boolean }) {
+  return (
+    <span className="flex items-center gap-2.5">
+      <span className={`w-[52px] flex-none text-right ${percentInk(pct)}`}>
+        {pct === null ? '—' : formatPercent(pct)}
+      </span>
+      {pct !== null && (
+        <span className={`min-w-0 flex-1 ${held ? 'max-w-[420px]' : ''}`}>
+          <FillMeter pct={pct} over={Math.max(0, pct - 100)} look="list" testId="utilization-bar" />
+        </span>
+      )}
+    </span>
+  )
 }
 
 /**
@@ -122,6 +144,9 @@ export function SessionDetailsTable({
   const totals = sessionDetailTotals(naturalRows)
   const totalCompared = totals.compared === null ? null : `${formatCount(totals.compared)} compared`
 
+  /** Words under a change ("84 together with Session 3 South") need more than a figure's width. */
+  const deltaWords = totalCompared !== null || naturalRows.some((row) => row.together !== null)
+
   const headers = [
     'Session',
     'Enrolled',
@@ -153,7 +178,7 @@ export function SessionDetailsTable({
 
   return (
     <>
-      <div className={LOOK.headBarSplit}>
+      <div className={LOOK.titleBar}>
         <h3 className="text-foreground text-base font-semibold">Session Details</h3>
         <TableExportButtons
           filename={csvFile(currentYear, 'Session Details')}
@@ -163,37 +188,57 @@ export function SessionDetailsTable({
       </div>
       <div className="overflow-x-auto">
         <table className={LOOK.table}>
+          <colgroup>
+            <col style={{ width: WIDTH.name }} />
+            <col style={{ width: WIDTH.figure }} />
+            <col style={{ width: WIDTH.figure }} />
+            <col />
+            {comparing && (
+              <>
+                <col style={{ width: WIDTH.prior }} />
+                <col style={{ width: deltaWords ? WIDTH.words : WIDTH.figure }} />
+              </>
+            )}
+          </colgroup>
           <thead>
-            <tr className={LOOK.headRow}>
+            <tr>
               <TableSortHeader
+                look={LOOK}
                 label="Session"
                 align="left"
                 direction={sort.direction('name')}
                 onSort={() => sort.toggle('name')}
               />
               <TableSortHeader
+                look={LOOK}
                 label="Enrolled"
                 direction={sort.direction('enrolled')}
                 onSort={() => sort.toggle('enrolled')}
               />
               <TableSortHeader
+                look={LOOK}
                 label="Capacity"
                 direction={sort.direction('capacity')}
                 onSort={() => sort.toggle('capacity')}
               />
               <TableSortHeader
+                look={LOOK}
                 label="Utilization"
+                align="left"
+                className="pl-7"
                 direction={sort.direction('utilization')}
                 onSort={() => sort.toggle('utilization')}
               />
               {comparing && (
                 <>
                   <TableSortHeader
+                    look={LOOK}
                     label={`${String(compareYear)} Enrolled`}
                     direction={sort.direction('prior')}
                     onSort={() => sort.toggle('prior')}
                   />
                   <TableSortHeader
+                    look={LOOK}
                     label="Delta"
                     direction={sort.direction('delta')}
                     onSort={() => sort.toggle('delta')}
@@ -204,8 +249,9 @@ export function SessionDetailsTable({
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row.key} className={LOOK.row}>
-                <td className={LOOK.tdLabel}>
+              <tr key={row.key} className={LOOK.rowMid}>
+                {/* One line whatever it says of last year: the bar gives the room */}
+                <td className={`${LOOK.td} font-medium`}>
                   {rowName(row)}
                   {row.priorName && (
                     <span className="text-muted-foreground ml-1 text-xs">
@@ -219,23 +265,26 @@ export function SessionDetailsTable({
                   )}
                 </td>
                 <td className={LOOK.tdNum}>{formatCount(row.enrolled)}</td>
-                <td className={LOOK.tdNum}>
-                  {row.noMax ? (
+                {row.noMax !== null && row.noMax !== notSet() ? (
+                  // Words, as on Today: over the two columns they stand for, so Capacity stays by its names
+                  <td colSpan={2} className={LOOK.tdWrap}>
                     <span className={KIT_SMALL}>{row.noMax}</span>
-                  ) : (
-                    formatCount(row.capacity)
-                  )}
-                </td>
-                <td className={LOOK.tdDelta}>
-                  {row.utilization !== null ? (
-                    <span className={utilizationClass(row.utilization)}>
-                      {formatPercent(row.utilization)}
-                    </span>
-                  ) : (
-                    <span className="text-muted-foreground">—</span>
-                  )}
-                  {row.maxWith && <span className={TOGETHER_LINE}>with {row.maxWith}</span>}
-                </td>
+                  </td>
+                ) : (
+                  <>
+                    <td className={LOOK.tdNum}>
+                      {row.noMax ? (
+                        <span className={KIT_SMALL}>{row.noMax}</span>
+                      ) : (
+                        formatCount(row.capacity)
+                      )}
+                    </td>
+                    <td className={`${LOOK.tdWrap} pl-7`}>
+                      <Utilization pct={row.utilization} held={comparing} />
+                      {row.maxWith && <span className={TOGETHER_LINE}>with {row.maxWith}</span>}
+                    </td>
+                  </>
+                )}
                 {comparing && (
                   <>
                     <td className={LOOK.tdNum}>
@@ -247,7 +296,7 @@ export function SessionDetailsTable({
                         {formatCount(row.priorEnrolled)}
                       </FoldedFigure>
                     </td>
-                    <td className={`${LOOK.tdDelta} ${deltaClass(row.delta, waiting)}`}>
+                    <td className={`${LOOK.tdWrap} text-right ${deltaClass(row.delta, waiting)}`}>
                       {row.delta !== null
                         ? formatSignedCount(row.delta)
                         : row.together === null && '—'}
@@ -257,32 +306,26 @@ export function SessionDetailsTable({
                 )}
               </tr>
             ))}
-            <tr className={LOOK.totalRow}>
+            <tr>
               <td className={LOOK.totalCell}>{TOTAL_LABEL}</td>
-              <td className={LOOK.tdNum}>{formatCount(totals.enrolled)}</td>
-              <td className={LOOK.tdNum}>
+              <td className={LOOK.totalNum}>{formatCount(totals.enrolled)}</td>
+              <td className={LOOK.totalNum}>
                 {totals.capacity === null ? (
                   <span className={KIT_SMALL}>{notSet()}</span>
                 ) : (
                   formatCount(totals.capacity)
                 )}
               </td>
-              <td className={LOOK.tdDelta}>
-                {totals.utilization !== null ? (
-                  <span className={utilizationClass(totals.utilization)}>
-                    {formatPercent(totals.utilization)}
-                  </span>
-                ) : (
-                  <span className="text-muted-foreground">—</span>
-                )}
+              <td className={`${LOOK.totalCell} pl-7`}>
+                <Utilization pct={totals.utilization} held={comparing} />
                 {totals.inMax !== null && (
                   <span className={TOGETHER_LINE}>{formatCount(totals.inMax)} compared</span>
                 )}
               </td>
               {comparing && (
                 <>
-                  <td className={LOOK.tdNum}>{formatCount(totals.priorEnrolled)}</td>
-                  <td className={`${LOOK.tdDelta} ${deltaClass(totals.delta, waiting)}`}>
+                  <td className={LOOK.totalNum}>{formatCount(totals.priorEnrolled)}</td>
+                  <td className={`${LOOK.totalNum} ${deltaClass(totals.delta, waiting)}`}>
                     {formatSignedCount(totals.delta)}
                     {totalCompared && <span className={TOGETHER_LINE}>{totalCompared}</span>}
                   </td>

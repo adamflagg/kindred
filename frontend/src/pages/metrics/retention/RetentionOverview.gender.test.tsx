@@ -143,6 +143,11 @@ describe('Retention › gender identity (#2898)', () => {
     )
   })
 
+  it('ends at its total row when it has no note: no empty strip (owner, 2027-01-01)', () => {
+    show({ ...base, gender_fallback_count: 0, gender_fallback_returned_count: 0 })
+    expect(table().lastElementChild?.querySelector('table')).not.toBeNull()
+  })
+
   it('does not at 25% or under, and shows no note at 0', () => {
     const first = show({ ...base, gender_fallback_count: 250, gender_fallback_returned_count: 100 })
     expect(table().textContent).not.toContain('Read with care')

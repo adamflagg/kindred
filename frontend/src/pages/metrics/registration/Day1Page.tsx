@@ -23,7 +23,7 @@
  */
 
 import { formatShortDate } from '../../../kit/dates'
-import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { TABLE_LOOK, startsGroup } from '../../../kit/tableLooks'
 import { KIT_TH_GREY } from '../../../kit/tokens'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
 import { useCsvFilename } from '../../../hooks/useCsvFilename'
@@ -42,7 +42,13 @@ import { QueryGuard } from '../../../kit/QueryGuard'
 import { DefinitionNotes, DefRef, type DefinitionNote } from '../../../kit/DefinitionNotes'
 import type { Day1Response, Day1TierData, Day1YearData } from '../../../types/day1'
 
-const LOOK = TABLE_LOOK.yearGrid
+const LOOK = TABLE_LOOK.figures
+const THIS_YEAR = LOOK.thNum
+  .replace(KIT_TH_GREY, 'text-foreground')
+  .replace('font-semibold', 'font-bold')
+const PAST_YEAR = LOOK.thNum.replace('font-semibold', 'font-normal')
+/** The years of one phase are a group: its first column takes the firmer line. */
+const group = (classes: string, column: number) => (column === 0 ? startsGroup(classes) : classes)
 
 const DAY1_NOTE =
   'Counts each camper who applied from the opening day until 9am the next morning, by when the family sent the application in, not when they started the form. Waitlisted and not yet approved campers are included; an unfinished registration is not. A camper in two programs counts in both rows and once in Total.'
@@ -241,28 +247,26 @@ function ComparisonTable({ data, currentYear }: ComparisonTableProps) {
           rows={csvRows}
         />
       </div>
-      <div className={LOOK.wrap}>
+      <div className={LOOK.frame}>
         <table className={LOOK.table}>
           <thead>
             {/* Tier group headers */}
-            <tr className={LOOK.headRow}>
+            <tr>
               <th className={LOOK.th} />
               {TIER_LABELS.map((tl) => (
-                <th key={tl.tier} colSpan={years.length} className={LOOK.thGroup}>
+                <th key={tl.tier} colSpan={years.length} className={startsGroup(LOOK.thMid)}>
                   {tl.label}
                 </th>
               ))}
             </tr>
             {/* Year sub-headers */}
-            <tr className={LOOK.subHeadRow}>
-              <th className={LOOK.thSub} />
+            <tr>
+              <th className={LOOK.th} />
               {TIER_LABELS.map((tl) =>
                 years.map((year, yi) => (
                   <th
                     key={`${tl.tier}-${year}`}
-                    className={`${LOOK.thYear} ${
-                      year === currentYear ? 'font-bold' : `${KIT_TH_GREY} font-normal`
-                    } ${yi === 0 ? 'border-l' : ''}`}
+                    className={group(year === currentYear ? THIS_YEAR : PAST_YEAR, yi)}
                   >
                     {year}
                   </th>
@@ -272,17 +276,20 @@ function ComparisonTable({ data, currentYear }: ComparisonTableProps) {
           </thead>
           <tbody>
             {rowCategories.map((row) => (
-              <tr key={row.key} className={row.key === 'total' ? LOOK.totalRow : LOOK.row}>
-                <td className={LOOK.td}>{row.label}</td>
+              <tr key={row.key} className={LOOK.rowMid}>
+                <td className={row.key === 'total' ? LOOK.totalCell : LOOK.tdWrap}>{row.label}</td>
                 {TIER_LABELS.map((tl) =>
                   years.map((year, yi) => {
                     const { display, isCurrentYear } = getCellValue(row.key, tl.tier, year)
                     return (
                       <td
                         key={`${tl.tier}-${year}-${row.key}`}
-                        className={`${LOOK.tdNum} ${
-                          isCurrentYear ? 'font-bold' : 'text-muted-foreground'
-                        } ${yi === 0 ? 'border-border border-l' : ''}`}
+                        className={group(
+                          row.key === 'total'
+                            ? `${LOOK.totalNum} ${isCurrentYear ? '' : 'text-muted-foreground'}`
+                            : `${LOOK.tdNum} ${isCurrentYear ? 'font-bold' : 'text-muted-foreground'}`,
+                          yi
+                        )}
                       >
                         {display}
                       </td>

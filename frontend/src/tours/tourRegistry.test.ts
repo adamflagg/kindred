@@ -112,6 +112,15 @@ describe('tourRegistry', () => {
       expect(definition.layers).toEqual(['metrics-header', 'registration-intro'])
     })
 
+    it('says what Session Details draws: a bar, red above 100%, and no green from 90%', async () => {
+      const { steps } = await loadTourDefinition('registration-overview')
+      const words = steps.find((step) => step.popover?.title === 'Session Details')?.popover
+        ?.description
+      expect(words).toMatch(/bar is full at 100%/)
+      expect(words).toMatch(/red above 100%/)
+      expect(words).not.toMatch(/90%|green/i)
+    })
+
     it('loads the trends-velocity tour definition', async () => {
       const definition = await loadTourDefinition('trends-velocity')
       expect(definition).toBeDefined()

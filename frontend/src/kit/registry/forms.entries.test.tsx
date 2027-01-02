@@ -9,6 +9,7 @@ import { CAPTURED_FAMILIES } from './index'
 
 const SETTLED_IDS = [
   'checkbox.box',
+  'checkbox.row-tick',
   'checkbox.radio',
   'checkbox.radio-hidden',
   'checkbox.tick',

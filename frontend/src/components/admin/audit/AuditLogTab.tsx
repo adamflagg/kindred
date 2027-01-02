@@ -46,10 +46,11 @@ import {
   type SentencePart,
 } from './auditSentences'
 import { parseAuditQuery, selectType, serializeAuditQuery, updateAuditQuery } from './auditUrlState'
-import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { TABLE_LOOK, airy } from '../../../kit/tableLooks'
 import { TEXT_LOOK } from '../../../kit/textLooks'
 
-const LOOK = TABLE_LOOK.audit
+/** A list, with air (owner, 2026-12-31). */
+const LOOK = airy(TABLE_LOOK.list)
 
 /** Fields shown inline before "show all N" (spec §6). */
 const INLINE_FIELDS = 3
@@ -136,8 +137,8 @@ function BeforeAfterCells({
   if (changes.length === 0) {
     return (
       <>
-        <td className={`${LOOK.td} text-muted-foreground text-sm`}>—</td>
-        <td className={`${LOOK.td} text-muted-foreground text-sm`}>—</td>
+        <td className={`${LOOK.tdWrap} text-muted-foreground text-sm`}>—</td>
+        <td className={`${LOOK.tdWrap} text-muted-foreground text-sm`}>—</td>
       </>
     )
   }
@@ -159,7 +160,7 @@ function BeforeAfterCells({
     ))
   return (
     <>
-      <td className={`${LOOK.td} text-sm`}>
+      <td className={`${LOOK.tdWrap} text-sm`}>
         {side('before')}
         {!expanded && changes.length > INLINE_FIELDS && (
           <button type="button" onClick={onExpand} className={KIT_LINK_SM}>
@@ -167,7 +168,7 @@ function BeforeAfterCells({
           </button>
         )}
       </td>
-      <td className={`${LOOK.td} text-sm`}>{side('after')}</td>
+      <td className={`${LOOK.tdWrap} text-sm`}>{side('after')}</td>
     </>
   )
 }
@@ -182,24 +183,21 @@ function AuditRow({
   const [expanded, setExpanded] = useState(false)
   const changes = fieldChanges(entry)
   return (
-    <tr className={LOOK.row} data-testid="audit-row">
-      <td
-        className={`${LOOK.td} text-muted-foreground cursor-help whitespace-nowrap tabular-nums`}
-        title={whenTitle(entry)}
-      >
+    <tr data-testid="audit-row">
+      <td className={`${LOOK.td} text-muted-foreground cursor-help`} title={whenTitle(entry)}>
         {whenLabel(entry.created)}
       </td>
-      <td className={LOOK.td}>
+      <td className={LOOK.tdWrap}>
         <span className="block truncate" title={actorLabel(entry)}>
           {actorLabel(entry)}
         </span>
       </td>
-      <td className={LOOK.td}>
+      <td className={LOOK.tdWrap}>
         <Chip shape="pill" tone={TYPE_TONE[entry.type]}>
           {TYPE_LABEL[entry.type]}
         </Chip>
       </td>
-      <td className={LOOK.td}>
+      <td className={LOOK.tdWrap}>
         <Sentence parts={describeEntry(entry)} />
         {entry.type === 'pb_admin' && entry.collection && (
           <div className={TEXT_LOOK.monoNote}>
@@ -377,7 +375,7 @@ export function AuditLogTab() {
               </span>
               <span>Admins only · entries can&apos;t be edited or deleted</span>
             </ToolbarRow>
-            <div className={LOOK.wrap}>
+            <div className={LOOK.frame}>
               {page.items.length === 0 ? (
                 <EmptyPanel frame={false} title="No events match." />
               ) : (
@@ -385,8 +383,8 @@ export function AuditLogTab() {
                   {/* `table-fixed` pins every column to its `w-*`, including Before/After
                       — otherwise a long unbroken value grows the column instead of wrapping
                       inside it (kindred#2880). */}
-                  <table className={LOOK.table}>
-                    <thead className={LOOK.thead}>
+                  <table className={`${LOOK.table} table-fixed`}>
+                    <thead>
                       <tr>
                         <th className={`${LOOK.th} w-[166px]`}>When</th>
                         <th className={`${LOOK.th} w-[140px]`}>Who</th>

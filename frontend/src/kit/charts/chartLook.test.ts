@@ -3,6 +3,7 @@ import {
   AVAIL_TONE,
   CATEGORY_FALLBACK,
   CATEGORY_PALETTE,
+  groupColor,
   CHART_BORDER,
   CHART_CARD,
   CHART_FOREGROUND,
@@ -58,6 +59,44 @@ describe('chartLook', () => {
     expect(CHART_MUTED).toBe('hsl(var(--muted))')
     expect(CHART_INK_FAINT).toBe('hsl(var(--muted-foreground) / 0.45)')
   })
+
+  /** OKLab, where equal distances look equally far apart. */
+  const lab = (hsl: string) => {
+    const [h = 0, s = 0, l = 0] = (hsl.match(/[\d.]+/g) ?? []).map(Number)
+    const f = (n: number) => {
+      const k = (n + h / 30) % 12
+      const c =
+        l / 100 -
+        (s / 100) * Math.min(l / 100, 1 - l / 100) * Math.max(-1, Math.min(k - 3, 9 - k, 1))
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+    }
+    const [r, g, b] = [f(0), f(8), f(4)]
+    const L = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+    const M = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+    const S = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+    return [
+      0.2104542553 * L + 0.793617785 * M - 0.0040720468 * S,
+      1.9779984951 * L - 2.428592205 * M + 0.4505937099 * S,
+      0.0259040371 * L + 0.7827717662 * M - 0.808675766 * S,
+    ] as const
+  }
+
+  it.each([
+    ['CATEGORY_PALETTE', CATEGORY_PALETTE],
+    ['YEAR_PALETTE', YEAR_PALETTE],
+  ])(
+    'gives 15 groups 15 colours you can tell apart, the first ones as they were: %s',
+    (_, palette) => {
+      const colors = Array.from({ length: 15 }, (_x, i) => groupColor(palette, i))
+      expect(colors.slice(0, palette.length)).toEqual(palette)
+      for (const [i, a] of colors.entries())
+        for (const b of colors.slice(i + 1)) {
+          const [p, q] = [lab(a), lab(b)]
+          const apart = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])
+          expect(apart, `${a} and ${b}`).toBeGreaterThan(0.08)
+        }
+    }
+  )
 
   it('keeps the palettes in their original order', () => {
     expect(CATEGORY_PALETTE).toEqual([

@@ -30,7 +30,7 @@ const registrationOverviewTour: TourDefinition = {
       popover: {
         title: 'Session Details',
         description:
-          "Each session's campers against its capacity: the most we would enroll, typed as its Max in Manage › Registration. Green is 90% or more of it, red is over it.",
+          "Each session's campers against its capacity: the most we would enroll, typed as its Max in Manage › Registration. The bar is full at 100%, what is over it is striped, and the percent is red above 100%.",
         side: 'top',
         align: 'start',
       },

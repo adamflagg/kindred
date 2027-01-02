@@ -10,6 +10,13 @@ import { sessionName } from '../../../utils/sessionName'
 import type { SortValue } from '../../../utils/tableSort'
 import { vsPriorLabel, type PriorBasis } from './forecastFormat'
 import type { ForecastRead } from './forecastParts'
+import { TABLE_LOOK, narrowSides } from '../../../kit/tableLooks'
+
+const LOOK = narrowSides(TABLE_LOOK.figures, 'px-1.5')
+
+/** A figure's cell, in a row of the table or in its total. */
+export const figureCell = (kind: 'session' | 'cabin' | 'total') =>
+  kind === 'total' ? LOOK.totalNum : LOOK.tdNum
 
 export type ForecastField =
   | 'name'

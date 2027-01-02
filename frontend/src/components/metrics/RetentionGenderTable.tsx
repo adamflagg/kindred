@@ -11,13 +11,15 @@ import {
   sortByIdentityOrder,
 } from '../../kit/genderIdentity'
 import { GenderFallbackLine, ReadWithCareLine } from './genderIdentityNotes'
+import { needsReadWithCare } from './genderNotes'
 import { priorOverallRate, type RetentionCompareView } from '../../utils/retentionCompare'
 import { RetentionChange } from './RetentionChange'
 import { DefRef } from '../../kit/DefinitionNotes'
-import { TABLE_LOOK } from '../../kit/tableLooks'
+import { TABLE_LOOK, inCard } from '../../kit/tableLooks'
 import { Card } from '../../kit/CardSurface'
 
-const LOOK = TABLE_LOOK.retentionGender
+/** No lines between its columns (owner, 2027-01-01). */
+const LOOK = inCard(TABLE_LOOK.figures)
 
 export function RetentionGenderTable({
   data,
@@ -41,22 +43,25 @@ export function RetentionGenderTable({
   compare?: RetentionCompareView | undefined
 }) {
   const rows = sortByIdentityOrder(data.by_gender, (g) => g.gender)
+  const fallback = data.gender_fallback_count ?? 0
+  const hasNotes =
+    (noteN !== undefined && fallback > 0) || needsReadWithCare(fallback, data.base_year_total)
   const priorRate = new Map((prior?.by_gender ?? []).map((g) => [g.gender, g.retention_rate]))
   return (
     <Card className="overflow-hidden">
-      <div className={LOOK.headBar}>
+      <div className={LOOK.titleBar}>
         <h3 className="text-foreground text-base font-semibold">Retention by Gender</h3>
       </div>
       <div className="overflow-x-auto">
         <table className={LOOK.table}>
           <thead>
-            <tr className={LOOK.headRow}>
-              <th className={`${LOOK.th} text-left`}>Gender</th>
-              <th className={`${LOOK.th} text-right`}>{baseYear} campers</th>
-              <th className={`${LOOK.th} text-right`}>Returned {compareYear}</th>
-              <th className={`${LOOK.th} text-right`}>Retention</th>
+            <tr>
+              <th className={LOOK.th}>Gender</th>
+              <th className={LOOK.thNum}>{baseYear} campers</th>
+              <th className={LOOK.thNum}>Returned {compareYear}</th>
+              <th className={LOOK.thNum}>Retention</th>
               {compare && (
-                <th className={`${LOOK.th} text-right`}>
+                <th className={LOOK.thNum}>
                   Change
                   <DefRef n={compare.noteN} />
                 </th>
@@ -65,8 +70,8 @@ export function RetentionGenderTable({
           </thead>
           <tbody>
             {rows.map((g) => (
-              <tr key={g.gender} className={LOOK.row}>
-                <td className={LOOK.tdLabel}>
+              <tr key={g.gender} className={LOOK.rowMid}>
+                <td className={`${LOOK.tdWrap} font-medium`}>
                   <span
                     className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm align-[-1px]"
                     style={{ backgroundColor: genderIdentityColor(g.gender) }}
@@ -87,13 +92,13 @@ export function RetentionGenderTable({
                 )}
               </tr>
             ))}
-            <tr className={LOOK.totalRow}>
+            <tr>
               <td className={LOOK.totalCell}>All</td>
-              <td className={LOOK.tdNum}>{formatCount(data.base_year_total)}</td>
-              <td className={LOOK.tdNum}>{formatCount(data.returned_count)}</td>
-              <td className={LOOK.tdNum}>{formatRate(data.overall_retention_rate)}</td>
+              <td className={LOOK.totalNum}>{formatCount(data.base_year_total)}</td>
+              <td className={LOOK.totalNum}>{formatCount(data.returned_count)}</td>
+              <td className={LOOK.totalNum}>{formatRate(data.overall_retention_rate)}</td>
               {compare && prior && (
-                <td className={LOOK.tdNum}>
+                <td className={LOOK.totalNum}>
                   <RetentionChange
                     rate={data.overall_retention_rate}
                     priorRate={priorOverallRate(prior)}
@@ -105,22 +110,20 @@ export function RetentionGenderTable({
           </tbody>
         </table>
       </div>
-      <div className="px-4 pb-3">
-        {noteN !== undefined && (
-          <GenderFallbackLine
-            n={noteN}
-            count={data.gender_fallback_count ?? 0}
-            season={`${baseYear} campers`}
+      {hasNotes && (
+        <div className={LOOK.notes}>
+          {noteN !== undefined && (
+            <GenderFallbackLine n={noteN} count={fallback} season={`${baseYear} campers`} />
+          )}
+          <ReadWithCareLine
+            season={baseYear}
+            base={data.base_year_total}
+            returned={data.returned_count}
+            fallback={fallback}
+            fallbackReturned={data.gender_fallback_returned_count ?? 0}
           />
-        )}
-        <ReadWithCareLine
-          season={baseYear}
-          base={data.base_year_total}
-          returned={data.returned_count}
-          fallback={data.gender_fallback_count ?? 0}
-          fallbackReturned={data.gender_fallback_returned_count ?? 0}
-        />
-      </div>
+        </div>
+      )}
     </Card>
   )
 }

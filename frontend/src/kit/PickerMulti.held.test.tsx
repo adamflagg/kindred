@@ -43,12 +43,14 @@ function Held({ start = ['a1', 'a2'] }: { start?: string[] }) {
 }
 const button = () => screen.getByRole('button', { name: /^Sessions/ })
 const row = (name: string) => screen.getByRole('option', { name: new RegExp(`^.?${name}`) })
-const tick = (name: string) => within(row(name)).getByTestId('tick').textContent
+/** What a row's box shows: ✓ ticked, – some of what it covers, nothing else. */
+const shown = (option: HTMLElement) => {
+  const box = within(option).getByTestId<HTMLInputElement>('tick')
+  return box.checked ? '✓' : box.indeterminate ? '–' : ''
+}
+const tick = (name: string) => shown(row(name))
 const ticks = () =>
-  screen
-    .getAllByRole('option')
-    .map((o) => o.textContent)
-    .flatMap((words) => (/^[✓–]/.test(words) ? [words.slice(1)] : []))
+  screen.getAllByRole('option').flatMap((o) => (shown(o) === '' ? [] : [o.textContent]))
 const list = () => screen.queryByRole('listbox')
 
 beforeEach(() => {
@@ -159,7 +161,8 @@ describe('PickerMulti, held', () => {
     const open = screen.getByRole('listbox')
     expect(within(open).queryByRole('button')).toBeNull()
     // `data-label` keeps a bold name's room and is no text of its own
-    expect(open.textContent).toBe('–Everything✓Group A2✓First✓SecondGroup B1Third')
+    expect(open.textContent).toBe('EverythingGroup A2FirstSecondGroup B1Third')
+    expect(ticks()).toEqual(['Everything', 'Group A2', 'First', 'Second'])
     // Nor does the button widen it, which grows with each tick
     expect(open).not.toHaveClass('min-w-full')
   })

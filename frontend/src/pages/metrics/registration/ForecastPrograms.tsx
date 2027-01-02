@@ -6,7 +6,7 @@
  */
 import { Fragment, type ReactNode } from 'react'
 import { formatLongDate } from '../../../kit/dates'
-import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { TABLE_LOOK, narrowSides } from '../../../kit/tableLooks'
 import { useWaiting } from '../../../kit/waiting'
 import type { ApiForecastPrograms, ApiProgramForecast } from '../../../types/api-types'
 import { notComparedNote } from '../../../utils/notCompared'
@@ -28,10 +28,10 @@ import {
   sectionsOf,
   type ProgramSectionInView,
 } from './forecastPrograms'
-import { outsideLabel } from './forecastRows'
+import { figureCell, outsideLabel } from './forecastRows'
 import { FigureRow, Genders, OutsideRow, ROW_WORDS } from './ForecastSessionTable'
 
-const LOOK = TABLE_LOOK.forecast
+const LOOK = narrowSides(TABLE_LOOK.figures, 'px-1.5')
 const NONE = <span className="text-muted-foreground">--</span>
 
 function ProgramHead({
@@ -47,15 +47,15 @@ function ProgramHead({
   const prior = showPrior ? ['Prior Yr', vsPriorLabel(basis), '2yr Prior'] : []
   return (
     <thead>
-      <tr className={LOOK.headRow}>
-        <th className={`${LOOK.thSort} text-left`}>Program</th>
+      <tr>
+        <th className={LOOK.th}>Program</th>
         {[...before, '% Goal', 'vs Budget', ...prior].map((h) => (
-          <th key={h} className={LOOK.th}>
+          <th key={h} className={LOOK.thNum}>
             {h}
           </th>
         ))}
         {['Budget Rev', 'Actual Rev', 'Delta $', 'Rev%'].map((h) => (
-          <th key={h} className={`hidden ${LOOK.th} lg:table-cell`}>
+          <th key={h} className={`hidden ${LOOK.thNum} lg:table-cell`}>
             {h}
           </th>
         ))}
@@ -105,9 +105,11 @@ function ProgramRow({
       prior={
         showPrior && (
           <>
-            <td className={LOOK.tdNum}>{fmt(row.prior_year_count)}</td>
-            <td className={`${LOOK.tdNum} ${deltaColor(change, waiting)}`}>{fmtSigned(change)}</td>
-            <td className={LOOK.tdNum}>{fmt(row.two_year_prior_count)}</td>
+            <td className={figureCell(kind)}>{fmt(row.prior_year_count)}</td>
+            <td className={`${figureCell(kind)} ${deltaColor(change, waiting)}`}>
+              {fmtSigned(change)}
+            </td>
+            <td className={figureCell(kind)}>{fmt(row.two_year_prior_count)}</td>
           </>
         )
       }

@@ -4,7 +4,6 @@
 import type { ReactNode } from 'react'
 import { FoldedFigure } from '../../../components/metrics/FoldedFigure'
 import { FillMeter } from '../../../kit/charts/Bars'
-import { TD_NUMBER } from '../../../kit/reportStyles'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { KIT_SMALL } from '../../../kit/tokens'
 import type { ApiTodayPriorPart } from '../../../types/api-types'
@@ -13,7 +12,9 @@ import { formatCount } from '../../../utils/numberFormat'
 import { Change } from './todayParts'
 import { fillPct, type FillBasis } from './todayModel'
 
-const LOOK = TABLE_LOOK.reportMid
+const LOOK = TABLE_LOOK.figures
+/** A line of small words across the figures it stands for; a long one wraps, so no session's name is cut. */
+export const SMALL = `${LOOK.tdWrap} text-muted-foreground text-xs`
 
 /** The words under or in place of a comparison: the number cell never wraps, these do. */
 export const SPLIT_LINE = `${KIT_SMALL} block font-normal whitespace-normal`
@@ -44,26 +45,30 @@ export function BasisCells({
   of,
   basis,
   gap,
+  total = false,
 }: {
   enrolled: number
   of: number | null
   basis: FillBasis
   gap: string | null
+  /** In the total row. */
+  total?: boolean
 }) {
   if (gap !== null) {
     return (
-      <td colSpan={3} className={LOOK.tdMuted}>
+      <td colSpan={3} className={total ? `${LOOK.totalCell} text-muted-foreground text-xs` : SMALL}>
         {gap}
       </td>
     )
   }
   return (
     <>
-      <td className={TD_NUMBER}>{formatCount(of)}</td>
-      <td className={LOOK.td}>
+      <td className={total ? LOOK.totalNum : LOOK.tdNum}>{formatCount(of)}</td>
+      <td className={total ? LOOK.totalCell : LOOK.td}>
         <FillBar enrolled={enrolled} of={of} basis={basis} />
       </td>
-      <td className={TD_NUMBER}>{fillPct(enrolled, of)}</td>
+      {/* 4px at its left: a full session's 100% is 2px too wide for the column otherwise, and would be cut */}
+      <td className={`${total ? LOOK.totalNum : LOOK.tdNum} pl-1`}>{fillPct(enrolled, of)}</td>
     </>
   )
 }

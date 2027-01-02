@@ -85,7 +85,7 @@ vi.mock('../../../hooks/useMetricsSession', () => ({
   useMetricsSession: vi.fn(),
 }))
 
-function setup(compareYear: number | null, primary = y2018) {
+function setup(compareYear: number | null, primary = y2018, comparison = y2017) {
   vi.mocked(useMetricsSession).mockReturnValue({
     selectedSessionCmId: null,
     sessions: [],
@@ -97,7 +97,7 @@ function setup(compareYear: number | null, primary = y2018) {
   } as unknown as ReturnType<typeof useMetricsSession>)
   vi.mocked(useComparisonRegistrationData).mockReturnValue({
     primary: { data: primary, isLoading: false, error: null, refetch: vi.fn() },
-    comparison: compareYear === null ? null : { data: y2017, isPlaceholderData: false },
+    comparison: compareYear === null ? null : { data: comparison, isPlaceholderData: false },
   } as unknown as ReturnType<typeof useComparisonRegistrationData>)
   return render(<RegistrationOverview />)
 }
@@ -161,6 +161,11 @@ describe('Registration › gender identity (#2898)', () => {
     expect(within(table).getByText(/: campers with no gender identity answer/).textContent).toBe(
       '2 12 in 2018 and 15 in 2017: campers with no gender identity answer, counted by the Gender field.'
     )
+  })
+
+  it('ends the comparison table at its last row when no camper fell back: no empty strip (owner, 2027-01-01)', () => {
+    setup(2017, { ...y2018, gender_fallback_count: 0 }, { ...y2017, gender_fallback_count: 0 })
+    expect(card('Gender Comparison').lastElementChild?.querySelector('table')).not.toBeNull()
   })
 
   it('draws no note line and no note when no camper fell back (#73 a)', () => {

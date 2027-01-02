@@ -127,7 +127,7 @@ describe('state capture: analytics panels', () => {
     )
   })
   it('WeeklyDeltaTable none', () => {
-    render(<WeeklyDeltaTable weeks={[]} priorWeekMap={null} columns={[]} />)
+    render(<WeeklyDeltaTable title="Week by week" weeks={[]} priorWeekMap={null} columns={[]} />)
     expectFixture(
       'state',
       'weekly-delta-table-none',
@@ -135,7 +135,14 @@ describe('state capture: analytics panels', () => {
     )
   })
   it('SessionBreakdownTable none', () => {
-    render(<SessionBreakdownTable sortedBySession={[]} priorSessionMap={new Map()} columns={[]} />)
+    render(
+      <SessionBreakdownTable
+        title="By session"
+        sortedBySession={[]}
+        priorSessionMap={new Map()}
+        columns={[]}
+      />
+    )
     expectFixture(
       'state',
       'session-breakdown-table-none',

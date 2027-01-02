@@ -150,6 +150,14 @@ describe('YearByYearTable — a year with nobody enrolled', () => {
     expect(within(row).queryByText('No camp')).not.toBeInTheDocument()
   })
 
+  // On one line it is 97px wide: fifteen columns then scroll sideways at 1280 and at 1440
+  it('lets "None enrolled" wrap, so the table still fits its card', () => {
+    render(<YearByYearTable years={YEARS_WITH_GAP} live={null} scoped />)
+    const row = screen.getByText('2020').closest('tr')!
+    expect(within(row).getByText('None enrolled').closest('td')).toHaveClass('whitespace-normal')
+    expect(screen.getByText('2021').closest('tr')!.querySelector('.whitespace-normal')).toBeNull()
+  })
+
   it('leaves every other year as it was', () => {
     render(<YearByYearTable years={YEARS_WITH_GAP} live={null} />)
     const row = screen.getByText('2021').closest('tr')!

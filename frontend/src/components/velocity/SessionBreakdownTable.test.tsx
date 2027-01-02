@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { SessionBreakdownTable } from './SessionBreakdownTable'
 import type { VelocityCurve, PriorYearSessionSummary } from '../../types/velocity'
 
@@ -54,6 +54,7 @@ describe('SessionBreakdownTable', () => {
   ]
 
   const defaultProps = {
+    title: 'By session',
     sortedBySession: [makeSession()],
     priorSessionMap: new Map<number, PriorYearSessionSummary>(),
     columns: defaultColumns,
@@ -64,6 +65,46 @@ describe('SessionBreakdownTable', () => {
     expect(screen.getByText('Session')).toBeInTheDocument()
     expect(screen.getByText('Enrolled')).toBeInTheDocument()
     expect(screen.getByText('Weeks')).toBeInTheDocument()
+  })
+
+  it('has its title, the chips beside it and its buttons in one bar, on the edge of its card', () => {
+    render(
+      <SessionBreakdownTable {...defaultProps} exportFile="x.csv" beside={<span>2 ahead</span>} />
+    )
+    const bar = screen.getByRole('heading', { name: 'By session' }).closest('.border-b')
+    expect(bar).toHaveClass('px-4')
+    expect(bar).toContainElement(screen.getByText('2 ahead'))
+    expect(bar).toContainElement(screen.getByRole('button', { name: 'Copy' }))
+  })
+
+  it('says what its figures compare under the last row, with one line between, and none without words', () => {
+    const { rerender } = render(<SessionBreakdownTable {...defaultProps} notes={<p>a note</p>} />)
+    expect(screen.getByRole('table').querySelector('tbody')).toHaveClass(
+      '[&>tr:last-child>*]:border-b-0'
+    )
+    expect(screen.getByText('a note').parentElement).toHaveClass('border-t', 'px-4')
+    rerender(<SessionBreakdownTable {...defaultProps} />)
+    expect(screen.getByRole('table').parentElement?.nextElementSibling).toBeNull()
+  })
+
+  it('a column of bars stands 32px clear of the figures before it, its head too', () => {
+    const bars = { header: 'vs 2025', accessor: () => '+3', className: 'text-left w-[250px]' }
+    for (const exportFile of [undefined, 'x.csv']) {
+      const { unmount } = render(
+        <SessionBreakdownTable
+          {...defaultProps}
+          columns={[...defaultColumns, { ...bars, value: () => 3 }]}
+          {...(exportFile === undefined ? {} : { exportFile })}
+        />
+      )
+      const heads = screen.getAllByRole('columnheader')
+      const cells = within(screen.getByText('+3').closest('tr')!).getAllByRole('cell')
+      for (const row of [heads, cells]) {
+        expect(row.at(-1)).toHaveClass('pl-8')
+        for (const other of row.slice(0, -1)) expect(other).not.toHaveClass('pl-8')
+      }
+      unmount()
+    }
   })
 
   it('renders one row per session', () => {
@@ -198,6 +239,7 @@ describe('SessionBreakdownTable sort and CSV (#3207 PR 10)', () => {
   it('keeps date order until a click, then sorts a number column high to low and flips', () => {
     render(
       <SessionBreakdownTable
+        title="By session"
         sortedBySession={sessions}
         priorSessionMap={new Map()}
         columns={columns}
@@ -215,6 +257,7 @@ describe('SessionBreakdownTable sort and CSV (#3207 PR 10)', () => {
   it('a column that asks for its lowest first gets it on the first click, and flips', () => {
     render(
       <SessionBreakdownTable
+        title="By session"
         sortedBySession={sessions}
         priorSessionMap={new Map()}
         columns={[columns[0]!, { ...columns[1]!, lowestFirst: true }]}
@@ -232,6 +275,7 @@ describe('SessionBreakdownTable sort and CSV (#3207 PR 10)', () => {
     Object.assign(navigator, { clipboard: { writeText } })
     render(
       <SessionBreakdownTable
+        title="By session"
         sortedBySession={sessions.slice(0, 1)}
         priorSessionMap={new Map()}
         columns={[
@@ -261,6 +305,7 @@ describe('SessionBreakdownTable sort and CSV (#3207 PR 10)', () => {
   it('a sort stays with its column when the columns change, and goes when it does', () => {
     const table = (cols: typeof columns) => (
       <SessionBreakdownTable
+        title="By session"
         sortedBySession={sessions}
         priorSessionMap={new Map()}
         columns={cols}
@@ -287,6 +332,7 @@ describe('SessionBreakdownTable sort and CSV (#3207 PR 10)', () => {
   it('with no session but a total to show, it is the total row and not the empty message', () => {
     render(
       <SessionBreakdownTable
+        title="By session"
         sortedBySession={[]}
         priorSessionMap={new Map()}
         columns={[{ ...columns[0]!, total: { cell: 'All 2-week sessions', value: 'All' } }]}
@@ -299,6 +345,7 @@ describe('SessionBreakdownTable sort and CSV (#3207 PR 10)', () => {
   it('has no sort or export without a file name', () => {
     render(
       <SessionBreakdownTable
+        title="By session"
         sortedBySession={sessions}
         priorSessionMap={new Map()}
         columns={columns}
@@ -312,6 +359,7 @@ describe('SessionBreakdownTable sort and CSV (#3207 PR 10)', () => {
     Object.assign(navigator, { clipboard: { writeText } })
     render(
       <SessionBreakdownTable
+        title="By session"
         sortedBySession={sessions}
         priorSessionMap={new Map()}
         columns={[

@@ -69,6 +69,26 @@ export const YEAR_PALETTE: readonly string[] = [
   CHART_HUE.rose,
 ]
 
+/** After a palette's own colours: the hues it leaves out, then seven more no chart used before. */
+const MORE_HUES: readonly string[] = [
+  CHART_HUE.lime,
+  CHART_HUE.orange,
+  CHART_HUE.teal,
+  'hsl(240, 60%, 56%)',
+  'hsl(300, 60%, 78%)',
+  'hsl(50, 40%, 36%)',
+  'hsl(180, 55%, 76%)',
+  'hsl(0, 35%, 38%)',
+  'hsl(210, 30%, 45%)',
+  'hsl(320, 35%, 60%)',
+]
+
+/** The colour of a chart's nth group: fifteen before one comes back, so a legend never names two groups with one. */
+export function groupColor(palette: readonly string[], index: number): string {
+  const all = [...palette, ...MORE_HUES.filter((hue) => !palette.includes(hue))]
+  return all[index % all.length] ?? CATEGORY_FALLBACK
+}
+
 export const SESSION_PALETTE: readonly string[] = [
   '#059669',
   '#2563eb',

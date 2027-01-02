@@ -338,6 +338,63 @@ describe('ComparisonSummaryTable sortable (#3207 PR 10)', () => {
   })
 })
 
+describe('ComparisonSummaryTable: lines, and what closes it (owner, 2027-01-01)', () => {
+  const props = {
+    title: 'Gender Comparison',
+    primaryYear: 2026,
+    compareYear: 2025,
+    primaryData: [
+      { name: 'Girl/woman', value: 50 },
+      { name: 'Boy/man', value: 40 },
+    ],
+    compareData: [
+      { name: 'Girl/woman', value: 45 },
+      { name: 'Boy/man', value: 44 },
+    ],
+  }
+  const cells = (container: HTMLElement) => [...container.querySelectorAll('th, td')]
+  const ruled = (container: HTMLElement) =>
+    cells(container).filter((cell) => cell.classList.contains('border-l')).length
+
+  it.each([false, true])('has no line between its columns (sortable: %s)', (sortable) => {
+    // owner, 2027-01-01 (449 a)
+    const { container } = render(
+      <ComparisonSummaryTable {...props} sortable={sortable} totalLabel="All" />
+    )
+    expect(cells(container).length).toBeGreaterThan(8)
+    expect(ruled(container)).toBe(0)
+  })
+
+  it('its figures stand at the same places in every comparison: 38, 16, 24 and 22% of the width', () => {
+    const { container } = render(<ComparisonSummaryTable {...props} />)
+    expect([...container.querySelectorAll('col')].map((col) => col.style.width)).toEqual([
+      '38%',
+      '16%',
+      '24%',
+      '22%',
+    ])
+  })
+
+  const OPEN = '[&>tr:last-child>*]:border-b-0'
+  it("a note under the last row brings its own line, so the row's line goes", () => {
+    const { container } = render(<ComparisonSummaryTable {...props} footer={<p>a note</p>} />)
+    expect(container.querySelector('tbody')).toHaveClass(OPEN)
+  })
+
+  it("ends on its card's own line, never on two", () => {
+    // owner, 2027-01-01, on Trends: "a line at the bottom of the table and another line under it"
+    const { container } = render(<ComparisonSummaryTable {...props} />)
+    expect(container.querySelector('tbody')).toHaveClass(OPEN)
+  })
+
+  it("keeps the last row's line over a total", () => {
+    const { container } = render(
+      <ComparisonSummaryTable {...props} totalLabel="All" footer={<p>a note</p>} />
+    )
+    expect(container.querySelector('tbody')).not.toHaveClass(OPEN)
+  })
+})
+
 describe('ComparisonSummaryTable footer (#2898)', () => {
   it('renders the footer under the table', () => {
     render(
