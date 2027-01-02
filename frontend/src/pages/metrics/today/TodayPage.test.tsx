@@ -1881,9 +1881,10 @@ describe('Today › the embedded add (PR 8b)', () => {
     withSessions(undefined, { error: new Error('boom'), refetch })
     renderPage()
     const pace = screen.getByTestId('today-pace')
-    expect(pace).toHaveTextContent(/Failed to load pace data: boom/)
-    // The Pace card draws the box, so the failed panel inside it has none of its own.
-    expect(pace.querySelector('[data-kit-state="error"]')).not.toHaveClass('border')
+    expect(pace).toHaveTextContent('Pace could not be loaded. Try again')
+    expect(pace).not.toHaveTextContent('boom')
+    // One line in the card, as everywhere else on the page, not the failed panel
+    expect(pace.querySelector('[data-kit-state="error"]')).toBeNull()
     fireEvent.click(within(pace).getByRole('button', { name: 'Try again' }))
     expect(refetch).toHaveBeenCalled()
   })
